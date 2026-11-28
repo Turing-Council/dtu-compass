@@ -10,6 +10,19 @@
 
 ---
 
+## Development
+
+Needs [uv](https://docs.astral.sh/uv/), [pnpm](https://pnpm.io/), [just](https://just.systems/) and Docker.
+
+```sh
+just up          # db + api (:8000) + web (:3000) via docker compose; `just down` stops it
+just lint        # ruff + eslint
+just typecheck   # mypy + tsc
+just test        # pytest
+```
+
+`just --list` shows every task. Run `uv sync` in `backend/` and `pnpm install` in `web/` first for the local checks.
+
 - **Architecture & Planning:** [`docs/rebuild/`](docs/rebuild/README.md)
 - **Contributing:** [`CONTRIBUTING.md`](CONTRIBUTING.md) · AI agents: [`AGENTS.md`](AGENTS.md) · [Security](SECURITY.md)
 - **License:** [MIT](LICENSE)

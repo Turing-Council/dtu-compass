@@ -24,7 +24,7 @@ build/
 *.egg-info/
 
 # Node / Web
-web/node_modules/
+node_modules/
 web/.next/
 web/out/
 web/.turbo/
@@ -35,3 +35,5 @@ data/
 raw_html/
 *.onnx
 *.sqlite3
+web/coverage/
+.pnpm-store/
