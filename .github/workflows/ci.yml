@@ -2,20 +2,8 @@ name: CI
 
 on:
   pull_request:
-    paths:
-      - "backend/**"
-      - "web/**"
-      - "infra/**"
-      - "justfile"
-      - ".github/workflows/ci.yml"
   push:
     branches: [main]
-    paths:
-      - "backend/**"
-      - "web/**"
-      - "infra/**"
-      - "justfile"
-      - ".github/workflows/ci.yml"
 
 permissions:
   contents: read
@@ -27,6 +15,8 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      UV_LOCKED: "1" # fail if uv.lock is stale
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
@@ -35,15 +25,12 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - uses: extractions/setup-just@v4
-      - run: uv sync --frozen
+      - run: uv sync --locked
         working-directory: backend
-      - run: just lint-backend typecheck-backend test-backend
+      - run: just lint-backend typecheck-backend test-domain-cov
 
   web:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -54,7 +41,14 @@ jobs:
           node-version: lts/*
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
+      - uses: extractions/setup-just@v4
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm build
+        working-directory: web
+      - run: just lint-web typecheck-web build-web
+
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f infra/docker-compose.yml config -q
+      - run: docker compose -f infra/docker-compose.yml build

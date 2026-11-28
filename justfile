@@ -13,23 +13,30 @@ down:
 
 lint: lint-backend lint-web
 typecheck: typecheck-backend typecheck-web
-test: test-backend
+test: test-backend test-domain-cov
 
 lint-backend:
-    cd backend && uv run ruff check . && uv run ruff format --check .
+    cd backend && uv run --locked ruff check . && uv run --locked ruff format --check .
 
 lint-web:
     cd web && pnpm lint
 
 typecheck-backend:
-    cd backend && uv run mypy
+    cd backend && uv run --locked mypy
 
 typecheck-web:
     cd web && pnpm typecheck
 
 # No web tests yet.
 test-backend:
-    cd backend && uv run pytest --cov=dtuca
+    cd backend && uv run --locked pytest --cov=dtuca --cov-report=
+
+# OPS-02: domain/ keeps >= 90% coverage (passes while it is empty). Run after test-backend.
+test-domain-cov: test-backend
+    cd backend && uv run --locked coverage report --include='dtuca/domain/*' --fail-under=90
+
+build-web:
+    cd web && pnpm build
 
 # Placeholder until the Alembic setup lands (db/).
 migrate:
