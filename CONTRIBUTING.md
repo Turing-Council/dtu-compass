@@ -34,7 +34,7 @@ Copy [`docs/decisions/000-template.md`](docs/decisions/000-template.md) when a c
 
 ## Local setup
 
-The code scaffold doesn't exist yet (M0, issue #4). Once it lands, `just up` starts the full stack and `just --list` shows every task.
+`just up` starts the full stack and `just --list` shows every task. See the README's Development section.
 
 ## Reporting security issues
 

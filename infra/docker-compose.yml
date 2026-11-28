@@ -1,0 +1,46 @@
+# Local stack (OPS-04). Credentials come from infra/.env (copy infra/.env.example);
+# the fallbacks below are dev-only values so a bare `docker compose up` also works.
+name: dtu-compass
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dtuca}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dtuca-dev-only}
+      POSTGRES_DB: ${POSTGRES_DB:-dtuca}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ../backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-dtuca}:${POSTGRES_PASSWORD:-dtuca-dev-only}@db:5432/${POSTGRES_DB:-dtuca}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: ../web
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  db-data:
