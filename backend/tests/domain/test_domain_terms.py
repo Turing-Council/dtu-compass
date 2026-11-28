@@ -1,0 +1,92 @@
+import pytest
+
+from dtuca.domain.terms import (
+    Period,
+    Term,
+    academic_year_terms,
+    parse_academic_year,
+    parse_term,
+    span_terms,
+    term_from_exam_period,
+    term_from_semester_code,
+)
+
+ALL = ["2027-autumn", "2028-jan", "2028-spring", "2028-jun", "2028-jul", "2028-aug"]
+
+
+def test_term_roundtrip_and_order() -> None:
+    terms = [parse_term(s) for s in ALL]
+    assert all(t is not None for t in terms)
+    assert [str(t) for t in terms] == ALL
+    assert terms == sorted(terms, key=lambda t: t.ordinal if t else 0)
+    first, second = parse_term("2027-autumn"), parse_term("2028-jan")
+    assert first is not None
+    assert second is not None
+    assert first < second <= second
+    assert second > first
+
+
+def test_term_comparison_with_other_type_raises() -> None:
+    with pytest.raises(TypeError):
+        _ = Term(2027, Period.AUTUMN) < 3
+
+
+@pytest.mark.parametrize("raw", ["2027-winter", "27-autumn", "autumn", ""])
+def test_parse_term_rejects_malformed(raw: str) -> None:
+    assert parse_term(raw) is None
+
+
+def test_parse_term_is_lenient_about_case_and_space() -> None:
+    assert parse_term(" 2027-Autumn ") == Term(2027, Period.AUTUMN)
+
+
+def test_ordinal_roundtrip_and_shift() -> None:
+    t = Term(2027, Period.AUTUMN)
+    assert Term.from_ordinal(t.ordinal) == t
+    assert [str(t + i) for i in range(6)] == ALL
+    assert str(t + 6) == "2028-autumn"
+    assert str(t + 7) == "2029-jan"
+    assert Term(2028, Period.AUG) + 1 == Term(2028, Period.AUTUMN)
+
+
+def test_academic_year() -> None:
+    assert [str(t) for t in academic_year_terms(2027)] == ALL
+    assert {t.academic_year for t in academic_year_terms(2027)} == {"2027-2028"}
+    assert parse_academic_year("2024-2025") == 2024
+    assert parse_academic_year("2024/25") == 2024
+    assert parse_academic_year("2024-25") == 2024
+    assert parse_academic_year("2024-2026") is None
+    assert parse_academic_year("junk") is None
+
+
+@pytest.mark.parametrize(
+    ("term", "code", "exam"),
+    [
+        ("2024-autumn", "E24", "Winter-2024"),
+        ("2025-jan", "E24", "Winter-2024"),
+        ("2025-spring", "F25", "Summer-2025"),
+        ("2025-jun", "F25", "Summer-2025"),
+        ("2025-jul", "F25", "Summer-2025"),
+        ("2025-aug", "F25", "Summer-2025"),
+    ],
+)
+def test_semester_and_exam_period_names(term: str, code: str, exam: str) -> None:
+    t = parse_term(term)
+    assert t is not None
+    assert t.semester_code == code
+    assert t.exam_period_name == exam
+
+
+def test_semester_codes_to_terms() -> None:
+    assert term_from_semester_code("E24") == Term(2024, Period.AUTUMN)
+    assert term_from_semester_code("f 25") == Term(2025, Period.SPRING)
+    assert term_from_semester_code("E-23") == Term(2023, Period.AUTUMN)
+    assert term_from_semester_code("X24") is None
+    assert term_from_exam_period("Winter-2024") == Term(2024, Period.AUTUMN)
+    assert term_from_exam_period("summer-2025") == Term(2025, Period.SPRING)
+    assert term_from_exam_period("Autumn-2025") is None
+
+
+def test_span_terms() -> None:
+    assert [str(t) for t in span_terms(Term(2028, Period.SPRING), 2)] == ["2028-spring", "2028-jun"]
+    assert span_terms(Term(2028, Period.SPRING), 0) == []

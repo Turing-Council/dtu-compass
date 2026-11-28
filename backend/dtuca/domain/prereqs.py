@@ -1,0 +1,129 @@
+"""Prerequisite text to structured edges (CAT-09).
+
+`01001/01003, 02101. Recommended: 02105` becomes the OR-group {01001, 01003} (any one satisfies it),
+the group {02101}, and a recommended group {02105}. A clause is turned into edges only when it is
+nothing but codes and connectors; anything else (prose, an ambiguous "a, b or c") becomes an
+informational hint and never an edge.
+"""
+
+import re
+from dataclasses import dataclass
+from enum import StrEnum
+
+from dtuca.domain.codes import extract_codes
+
+_MARKER = re.compile(
+    r"\b(recommended|mandatory|anbefalet|obligatorisk)\b(?:\s+(?:academic\s+)?prerequisites?)?\s*:",
+    re.IGNORECASE,
+)
+_SENTENCE = re.compile(r"\.(?=\s|$)|[;\n]")
+_ITEM_SEPARATOR = re.compile(r"[,&+]")
+_WORD_AND = re.compile(r"\s+(?:and|og)\s+", re.IGNORECASE)
+_OR = re.compile(r"\s+(?:or|eller)\s+|/", re.IGNORECASE)
+_WORD_OR = re.compile(r"\s(?:or|eller)\s", re.IGNORECASE)
+_FILLER = re.compile(r"\b(?:courses?|kurser?|the)\b|[()]", re.IGNORECASE)
+_BULLET = re.compile(r"^\s*[-*•]\s*")
+_NOTHING = frozenset({"none", "no", "ingen", "n/a", "na", "-", "\u2013", ""})
+
+
+class PrereqKind(StrEnum):
+    MANDATORY = "mandatory"
+    RECOMMENDED = "recommended"
+    LEGACY = "legacy"  # DTU's old "Recommended Academic prerequisites" field
+
+
+_MARKER_KINDS = {
+    "recommended": PrereqKind.RECOMMENDED,
+    "anbefalet": PrereqKind.RECOMMENDED,
+    "mandatory": PrereqKind.MANDATORY,
+    "obligatorisk": PrereqKind.MANDATORY,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class PrereqGroup:
+    """Alternatives: taking any one of `codes` satisfies the group."""
+
+    codes: tuple[str, ...]
+    kind: PrereqKind
+
+
+@dataclass(frozen=True, slots=True)
+class PrereqHint:
+    """A clause we could not parse confidently; shown to the student, never checked."""
+
+    text: str
+    kind: PrereqKind
+
+
+@dataclass(frozen=True, slots=True)
+class PrereqParse:
+    groups: tuple[PrereqGroup, ...]
+    hints: tuple[PrereqHint, ...]
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"<[^>]+>", "\n", text.replace("<br />", "\n").replace("<br>", "\n"))
+
+
+def _item_groups(item: str) -> list[tuple[str, ...]] | None:
+    """Groups of one comma-separated item, or `None` if it is not purely codes and connectors."""
+    codes = extract_codes(item)
+    if not codes:
+        return None
+    rest = item.upper()
+    for code in codes:
+        rest = rest.replace(code, " ")
+    rest = _OR.sub(" ", _WORD_AND.sub(" ", _FILLER.sub(" ", rest)))
+    if rest.strip(" \t.:-\u2013"):
+        return None
+    return [tuple(extract_codes(p)) for p in _WORD_AND.split(item) if extract_codes(p)]
+
+
+def _parse_sentence(sentence: str) -> tuple[list[tuple[str, ...]], list[str]]:
+    """(groups, hints) of one sentence."""
+    if "," in sentence and _WORD_OR.search(sentence) and extract_codes(sentence):
+        # "a, b or c": does "or" bind only b, or the whole list? Don't guess.
+        return [], [sentence]
+    groups: list[tuple[str, ...]] = []
+    hints: list[str] = []
+    for item in _ITEM_SEPARATOR.split(sentence):
+        if not item.strip():
+            continue
+        parsed = _item_groups(item)
+        if parsed is None:
+            hints.append(item.strip())
+        else:
+            groups += parsed
+    return groups, hints
+
+
+def parse_prereqs(text: str | None, default_kind: PrereqKind = PrereqKind.MANDATORY) -> PrereqParse:
+    """Parse one prerequisite field.
+
+    `default_kind` is the kind of the field the text came from; `Recommended:` / `Mandatory:`
+    markers inside the text switch the kind for what follows.
+    """
+    groups: dict[tuple[tuple[str, ...], PrereqKind], None] = {}
+    hints: dict[tuple[str, PrereqKind], None] = {}
+    if text is None:
+        return PrereqParse((), ())
+    parts = _MARKER.split(_clean(text))
+    kind = default_kind
+    for index, part in enumerate(parts):
+        if index % 2 == 1:  # a captured marker word
+            kind = _MARKER_KINDS[part.lower()]
+            continue
+        for raw in _SENTENCE.split(part):
+            sentence = _BULLET.sub("", raw).strip()
+            if sentence.casefold() in _NOTHING:
+                continue
+            found, unparsed = _parse_sentence(sentence)
+            for codes in found:
+                groups.setdefault((codes, kind))
+            for hint in unparsed:
+                hints.setdefault((" ".join(hint.split()), kind))
+    return PrereqParse(
+        tuple(PrereqGroup(codes, k) for codes, k in groups),
+        tuple(PrereqHint(t, k) for t, k in hints),
+    )
