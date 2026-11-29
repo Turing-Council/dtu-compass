@@ -129,7 +129,9 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `SENTRY_DSN_API` | no | no | Sentry DSN for the api (not secret). Empty means Sentry is off |
 | `SENTRY_DSN_WEB` | no | no | Sentry DSN for the web (not secret). Empty means Sentry is off |
 | `SENTRY_ENVIRONMENT` | no | no | `production` (the compose default) |
-| `SENTRY_TRACES_SAMPLE_RATE` | no | no | empty (tracing off) or e.g. `0.01`. Adding Sentry variables in Dokploy's UI: `compose.saveEnvironment` replaces the whole env (ADR-008), so append them in the Environment tab |
+| `SENTRY_TRACES_SAMPLE_RATE` | no | no | empty means the app default `0.01` once a DSN is set; `0` turns tracing off |
+
+Add the Sentry variables in the Environment tab, not with `compose.saveEnvironment`, which replaces the whole env (ADR-008).
 
 The compose file sets these itself, so don't add them in Dokploy:
 
