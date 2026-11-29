@@ -1,7 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { type CourseMiss, readCourseMiss } from "@/lib/course-miss";
+import { splitLocale } from "@/lib/i18n";
 
 /** Routes the CDN caches (02-architecture §4.6): a nonce there would be shared by every viewer. */
 const CDN_CACHED = /^\/(course|templates|p)(\/|$)/;
+const YEAR = /^\d{4}-\d{4}$/;
+// Read here, not from lib/api/client: that module pulls the API client and React into the proxy bundle.
+const API_URL = process.env.API_URL || "http://localhost:8000";
 
 /**
  * Content-Security-Policy (SEC-01, ADR-002). Uncached pages get a per-request nonce with
@@ -26,30 +31,88 @@ function contentSecurityPolicy(nonce: string | null): string {
 }
 
 /**
- * Every page: sets the CSP (Next reads the nonce from the request header and puts it on its own
- * scripts; the root layout reads `x-nonce` for the theme script).
- * `/course/*`: redirects lower-case codes to the canonical upper-case URL (CRS-01), and passes the code
- * to the course not-found page, which needs it for "did you mean" suggestions.
+ * Does the course (or that year of it) exist? `null` = yes, or we can't tell: the API is down or answered with
+ * anything but its own "course_not_found" (see readCourseMiss), so the page itself answers 5xx and the CDN
+ * never caches a false 404. Otherwise what the API says about the miss, for the not-found page.
+ * A cheap `detail=summary` call, made only on a CDN miss. Malformed codes and years are a miss without a call.
  */
-export function proxy(request: NextRequest) {
+async function courseMiss(code: string, year: string | undefined): Promise<CourseMiss | null> {
+  if (!/^[A-Z0-9]{1,10}$/.test(code) || (year !== undefined && !YEAR.test(year))) return {};
+  const query = new URLSearchParams({ codes: code, detail: "summary" });
+  if (year) query.set("academic_year", year);
+  try {
+    const res = await fetch(`${API_URL}/api/v1/get_courses?${query}`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    if (res.ok) return null;
+    const miss = readCourseMiss(res.status, await res.json().catch(() => null));
+    if (!miss) console.error(`proxy: get_courses for ${code} answered ${res.status}, not course_not_found: passing the request through`);
+    return miss;
+  } catch (e) {
+    console.error("proxy: get_courses failed, passing the request through:", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+// Marks a request we rewrote ourselves. Next runs the proxy a second time on the target of a rewrite, and
+// that second run must keep what the first decided. A random per-process value, so a client can't forge it
+// (a forged marker could otherwise plant a locale or a 404 body in a CDN-cached URL).
+const PASS = crypto.randomUUID();
+const INTERNAL = ["x-nonce", "x-locale", "x-course-miss", "x-proxy-pass"]; // set here, never trusted from a client
+
+/**
+ * Every request: sets the locale from the URL (`/da/…` is Danish; next.config.ts strips the prefix so the
+ * same routes serve both languages) and the CSP (Next reads the nonce from the request header and puts it on
+ * its own scripts; the root layout reads `x-nonce` for the theme script).
+ * `/course/*`: `/course/xxxxx` is a random course (v1); lower-case codes redirect to the canonical upper-case
+ * URL (CRS-01); a course or year that doesn't exist is rewritten to the course-not-found page with status 404
+ * (a `notFound()` thrown from the page renders as an empty client-side error shell in Next 16, see docs/design/README.md).
+ */
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const headers = new Headers(request.headers);
-  if (pathname.startsWith("/course/")) {
-    const [, , code = "", ...rest] = pathname.split("/");
+
+  if (headers.get("x-proxy-pass") === PASS) {
+    headers.delete("x-proxy-pass");
+    const response = NextResponse.next({ request: { headers }, status: 404 });
+    response.headers.set("Content-Security-Policy", headers.get("content-security-policy") ?? contentSecurityPolicy(null));
+    return response;
+  }
+  for (const h of INTERNAL) headers.delete(h);
+
+  const [locale, path] = splitLocale(pathname);
+  const prefix = locale === "da" ? "/da" : "";
+  headers.set("x-locale", locale);
+
+  let rewriteTo: string | null = null;
+  if (path === "/course-not-found") {
+    rewriteTo = `${prefix}/not-a-page`; // the internal page is only reachable through the rewrite below: a real URL 404s
+  } else if (path.startsWith("/course/")) {
+    const [, , code = "", ...rest] = path.split("/");
+    if (code.toLowerCase() === "xxxxx") return NextResponse.redirect(new URL(`${prefix}/random`, request.url), 302);
     if (code !== code.toUpperCase()) {
       const url = request.nextUrl.clone();
-      url.pathname = ["", "course", code.toUpperCase(), ...rest].join("/");
+      url.pathname = [prefix, "course", code.toUpperCase(), ...rest].join("/");
       return NextResponse.redirect(url, 308);
     }
-    headers.set("x-course-code", code);
-    headers.set("x-course-year", rest[0] ?? "");
+    const miss = rest.length <= 1 ? await courseMiss(code, rest[0] || undefined) : null;
+    if (miss) {
+      headers.set("x-course-miss", encodeURIComponent(JSON.stringify({ code, year: rest[0] ?? null, ...miss })));
+      headers.set("x-proxy-pass", PASS);
+      rewriteTo = `${prefix}/course-not-found`;
+    }
   }
-  const nonce = CDN_CACHED.test(pathname) ? null : btoa(crypto.randomUUID());
+
+  const nonce = CDN_CACHED.test(path) ? null : btoa(crypto.randomUUID());
   const csp = contentSecurityPolicy(nonce);
   headers.set("content-security-policy", csp);
-  headers.delete("x-nonce"); // never trust a client-sent nonce: only ours reaches the layout
   if (nonce) headers.set("x-nonce", nonce);
-  const response = NextResponse.next({ request: { headers } });
+  let response: NextResponse;
+  if (rewriteTo) {
+    const url = request.nextUrl.clone();
+    url.pathname = rewriteTo;
+    response = NextResponse.rewrite(url, { request: { headers }, status: 404 });
+  } else {
+    response = NextResponse.next({ request: { headers } });
+  }
   response.headers.set("Content-Security-Policy", csp);
   return response;
 }

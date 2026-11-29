@@ -1,17 +1,18 @@
 // The whole /search state lives in the URL, readably (SRCH-07): ?q=algorithms&level=BSc&lang=English.
 // Pure functions (no framework imports), tested in tests/search-params.test.mjs.
 
-/** Multi-value filters: URL key → search_courses parameter. Values are the API's own strings. */
+/** Multi-value filters: URL key → search_courses parameter. Values are the API's own strings; labels are in lib/i18n.ts. */
 export const FILTERS = {
-  level: { api: "levels", label: "Level" },
-  lang: { api: "languages", label: "Language" },
-  period: { api: "periods", label: "Period" },
-  dept: { api: "departments", label: "Department" },
-  exam: { api: "exam_forms", label: "Exam" },
-  scale: { api: "grading_scales", label: "Grading" },
-  slot: { api: "slots", label: "Slot" },
-  xslot: { api: "exclude_slots", label: "Not in slot" },
-  xday: { api: "exclude_days", label: "Not on" },
+  level: { api: "levels" },
+  lang: { api: "languages" },
+  period: { api: "periods" },
+  dept: { api: "departments" },
+  exam: { api: "exam_forms" },
+  scale: { api: "grading_scales" },
+  slot: { api: "slots" },
+  xslot: { api: "exclude_slots" },
+  xday: { api: "exclude_days" },
+  campus: { api: "campuses" },
 } as const;
 export type FilterKey = keyof typeof FILTERS;
 

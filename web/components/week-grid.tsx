@@ -1,14 +1,15 @@
-import { DAYS, HALVES, slotCell } from "@/lib/format";
+import { HALVES, slotCell } from "@/lib/format";
+import { EN, type I18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-
-const SEASONS = { E: "Autumn", F: "Spring" } as const;
 
 /**
  * Mini week grid of DTU schedule slots (CRS-02): Mon–Fri × morning/afternoon, plus the evening row
  * when a course uses it. One grid per season. Filled cells carry the slot code as text, so colour is
  * never the only signal (UX-01). Codes outside the weekly grid (3-week periods) are not drawn here.
  */
-export function WeekGrid({ slots, className }: { slots: string[]; className?: string }) {
+export function WeekGrid({ slots, className, i18n = EN }: { slots: string[]; className?: string; i18n?: I18n }) {
+  const { days, periods } = i18n.t;
+  const SEASONS = { E: periods.autumn, F: periods.spring } as const;
   const cells = slots.map(slotCell).filter((c) => c !== null);
   if (cells.length === 0) return null;
   const seasons = (["E", "F"] as const).filter((s) => cells.some((c) => c.season === s));
@@ -23,7 +24,7 @@ export function WeekGrid({ slots, className }: { slots: string[]; className?: st
             <thead>
               <tr>
                 <td />
-                {DAYS.map((d) => (
+                {days.map((d) => (
                   <th key={d} scope="col" className="w-9 text-caption font-normal text-muted-foreground">
                     {d}
                   </th>
@@ -36,7 +37,7 @@ export function WeekGrid({ slots, className }: { slots: string[]; className?: st
                   <th scope="row" className="pr-1 text-right font-mono text-label font-normal text-muted-foreground tabular-nums">
                     {half === 2 ? "18–22" : HALVES[half]}
                   </th>
-                  {DAYS.map((d, day) => {
+                  {days.map((d, day) => {
                     const hit = mine.find((c) => c.day === day && c.half === half);
                     return (
                       <td

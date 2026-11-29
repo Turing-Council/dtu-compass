@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from "react";
 import { SampleSize } from "@/components/sample-size";
+import { EN, type I18n } from "@/lib/i18n";
 import { GRADE_STEPS, type Grade, percentShares, shareLabel } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
@@ -30,8 +31,9 @@ export function GradeDistribution({
   grades,
   passFail,
   hidden = false,
-  caption = "Grade distribution",
+  caption,
   className,
+  i18n = EN,
 }: {
   grades?: Partial<Record<Grade, number>> | null;
   passFail?: { passed: number; failed: number } | null;
@@ -39,19 +41,22 @@ export function GradeDistribution({
   /** Shown above the chart and used as the table caption, e.g. the exam term. */
   caption?: string;
   className?: string;
+  i18n?: I18n;
 }) {
   const hatch = useId();
+  const t = i18n.t.grades;
+  caption ??= t.caption;
   const groups: Group[] = [];
   if (grades) {
     const bars = GRADE_STEPS.map((g) => ({ label: g, count: grades[g] ?? 0, fail: g === "00" || g === "-3" }));
-    if (bars.some((b) => b.count > 0)) groups.push({ name: "7-step scale", bars });
+    if (bars.some((b) => b.count > 0)) groups.push({ name: t.scale, bars });
   }
   if (passFail && passFail.passed + passFail.failed > 0) {
     groups.push({
-      name: "Pass/fail",
+      name: t.passFail,
       bars: [
-        { label: "Pass", count: passFail.passed, fail: false },
-        { label: "Fail", count: passFail.failed, fail: true },
+        { label: t.pass, count: passFail.passed, fail: false },
+        { label: t.fail, count: passFail.failed, fail: true },
       ],
     });
   }
@@ -59,9 +64,9 @@ export function GradeDistribution({
 
   let body;
   if (hidden) {
-    body = <Note>Grades are hidden for this term: 3 or fewer students took the exam.</Note>;
+    body = <Note>{t.hidden}</Note>;
   } else if (groups.length === 0) {
-    body = <Note>No grade data for this term.</Note>;
+    body = <Note>{t.none}</Note>;
   } else {
     body = groups.map((group) => {
       const counts = group.bars.map((b) => b.count);
@@ -72,7 +77,7 @@ export function GradeDistribution({
         <div key={group.name} className="mt-4 first:mt-0">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <span className="text-caption">{group.name}</span>
-            <SampleSize n={n} one="student" other="students" />
+            <SampleSize n={n} one={i18n.t.units.student[0]} other={i18n.t.units.student[1]} i18n={i18n} />
           </div>
           <div
             aria-hidden
@@ -118,9 +123,9 @@ export function GradeDistribution({
               <svg aria-hidden viewBox="0 0 12 12" className="size-3 border border-chart-fail">
                 <rect width="12" height="12" fill={`url(#${hatch})`} />
               </svg>
-              Hatched: not passed
+              {t.hatched}
             </span>
-            <span>Bars scaled to the most common grade</span>
+            <span>{t.scaled}</span>
           </span>
         )}
       </figcaption>
@@ -137,13 +142,13 @@ export function GradeDistribution({
       {/* sr-only on a wrapper: tables ignore width, so an sr-only table can widen the page. */}
       {groups.length > 0 && !hidden && (
         <div className="sr-only">
-          <table>
+          <table className="whitespace-normal">
             <caption>{caption}</caption>
             <thead>
               <tr>
-                <th scope="col">Grade</th>
-                <th scope="col">Students</th>
-                <th scope="col">Share of group</th>
+                <th scope="col">{t.colGrade}</th>
+                <th scope="col">{t.colStudents}</th>
+                <th scope="col">{t.colShare}</th>
               </tr>
             </thead>
             {groups.map((group) => {
@@ -153,14 +158,14 @@ export function GradeDistribution({
                 <tbody key={group.name}>
                   <tr>
                     <th scope="rowgroup" colSpan={3}>
-                      {group.name}, {n} students
+                      {t.groupRow(group.name, n.toLocaleString(i18n.tag))}
                     </th>
                   </tr>
                   {group.bars.map((b, i) => (
                     <tr key={b.label}>
                       <th scope="row">{b.label}</th>
                       <td>{b.count}</td>
-                      <td>{n < MIN_SHARE_N ? "too few to show" : shareLabel(b.count, pct[i])}</td>
+                      <td>{n < MIN_SHARE_N ? t.tooFew : shareLabel(b.count, pct[i])}</td>
                     </tr>
                   ))}
                 </tbody>

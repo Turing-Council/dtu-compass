@@ -1,13 +1,13 @@
 // Pure display helpers (no framework imports, so node:test can load this file directly).
 
 /** A number with fixed decimals, or null for missing data (CAT-11: never render 0 for "no data"). */
-export function fixed(v: number | null | undefined, digits = 1): string | null {
-  return v == null ? null : v.toLocaleString("en", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export function fixed(v: number | null | undefined, digits = 1, tag = "en"): string | null {
+  return v == null ? null : v.toLocaleString(tag, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-/** ECTS without a trailing ".0": 5, 7.5, 2.5. */
-export function ects(v: number | null | undefined): string | null {
-  return v == null ? null : v.toLocaleString("en", { maximumFractionDigits: 1 });
+/** ECTS without a trailing ".0": 5, 7.5, 2.5. `tag` is the number-format locale (default English). */
+export function ects(v: number | null | undefined, tag = "en"): string | null {
+  return v == null ? null : v.toLocaleString(tag, { maximumFractionDigits: 1 });
 }
 
 const PERIODS: Record<string, string> = {
@@ -19,15 +19,15 @@ const PERIODS: Record<string, string> = {
   aug: "August",
 };
 
-/** "autumn" → "Autumn", "jun" → "June"; unknown values pass through. */
-export function periodLabel(p: string): string {
-  return PERIODS[p] ?? p;
+/** "autumn" → "Autumn", "jun" → "June"; unknown values pass through. `names` is the locale's table. */
+export function periodLabel(p: string, names: Record<string, string> = PERIODS): string {
+  return names[p] ?? p;
 }
 
 /** "2025-autumn" → "Autumn 2025"; anything else passes through. */
-export function termLabel(term: string): string {
+export function termLabel(term: string, names: Record<string, string> = PERIODS): string {
   const m = /^(\d{4})-(\w+)$/.exec(term);
-  return m && PERIODS[m[2]] ? `${PERIODS[m[2]]} ${m[1]}` : term;
+  return m && names[m[2]] ? `${names[m[2]]} ${m[1]}` : term;
 }
 
 /** karakterer.dtu.dk exam period of a term: autumn and January → Winter-<year of autumn>, the rest Summer-<year>. */
@@ -66,20 +66,20 @@ export function slotCell(slot: string): { season: "E" | "F"; day: number; half: 
 }
 
 /** "E1A" → "Mon 8–12"; null for unknown codes. */
-export function slotTime(slot: string): string | null {
+export function slotTime(slot: string, days: readonly string[] = DAYS): string | null {
   const c = slotCell(slot);
   if (!c) return null;
-  return `${["Mon", "Tue", "Wed", "Thu", "Fri"][c.day]} ${c.half === 2 ? "18–22" : HALVES[c.half]}`;
+  return `${days[c.day]} ${c.half === 2 ? "18–22" : HALVES[c.half]}`;
 }
 
 /** Weekly times of a set of slot codes, in week order and without repeats: ["Mon 8–12", "Thu 13–17"]. */
-export function slotTimes(slots: string[]): string[] {
+export function slotTimes(slots: string[], days: readonly string[] = DAYS): string[] {
   const cells = slots.flatMap((s) => {
     const c = slotCell(s);
     return c ? [{ c, s }] : [];
   });
   cells.sort((a, b) => a.c.day - b.c.day || a.c.half - b.c.half);
-  return [...new Set(cells.map(({ s }) => slotTime(s)!))];
+  return [...new Set(cells.map(({ s }) => slotTime(s, days)!))];
 }
 
 /** Initials for an avatar: "Anne Marie Jensen" → "AJ". */

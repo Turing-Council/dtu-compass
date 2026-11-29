@@ -162,7 +162,7 @@ function Components() {
           </PopoverTrigger>
           <PopoverContent align="start">
             <PopoverTitle className="font-medium">How the rating is calculated</PopoverTitle>
-            <PopoverDescription>Mean of the &ldquo;overall&rdquo; question across 812 responses (sample data).</PopoverDescription>
+            <PopoverDescription>Mean of the learning, motivation and feedback answers across 812 responses (sample data).</PopoverDescription>
           </PopoverContent>
         </Popover>
         {/* Tooltips only repeat an accessible name. */}

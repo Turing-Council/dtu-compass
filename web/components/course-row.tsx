@@ -4,33 +4,37 @@ import { MIN_SHARE_N } from "@/components/grade-distribution";
 import { SMALL_SAMPLE } from "@/components/sample-size";
 import type { CourseHit } from "@/lib/api/client";
 import { ects, fixed, periodLabel, slotTimes } from "@/lib/format";
+import { EN, type I18n } from "@/lib/i18n";
 
 /** Column template shared by the header row and every result row (desktop). */
 export const ROW_GRID =
   "lg:grid lg:grid-cols-[minmax(0,1fr)_2.5rem_9.5rem_repeat(4,5.25rem)] lg:items-baseline lg:gap-x-4";
 
-/** Sample-size units: `full` for screen readers, `short` shown once in the header (wide) or per cell (narrow). */
-const RESPONSES = { full: "responses", short: "responses" };
-const STUDENTS = { full: "students per term", short: "students" };
+type Units = { full: string; short: string };
 
 /** Header for the result list on wide screens; it carries the sample-size units so rows show just the numbers. */
-export function CourseRowHeader() {
+export function CourseRowHeader({ i18n = EN }: { i18n?: I18n }) {
+  const r = i18n.t.searchPage.row;
+  const [RESPONSES, STUDENTS]: Units[] = [
+    { full: r.responsesFull, short: r.responsesShort },
+    { full: r.studentsFull, short: r.studentsShort },
+  ];
   return (
     <div aria-hidden className={`label-mono hidden border-b pb-2 text-muted-foreground ${ROW_GRID}`}>
-      <span>Course</span>
-      <span className="text-right">ECTS</span>
-      <span>When</span>
-      <HeaderCell label="Rating" unit={RESPONSES} />
-      <HeaderCell label="Workload" unit={RESPONSES} />
-      <HeaderCell label="Pass rate" unit={STUDENTS} />
-      <HeaderCell label="Avg grade" unit={STUDENTS} />
+      <span>{r.course}</span>
+      <span className="text-right">{r.ects}</span>
+      <span>{r.when}</span>
+      <HeaderCell label={r.rating} unit={RESPONSES} i18n={i18n} />
+      <HeaderCell label={r.workload} unit={RESPONSES} i18n={i18n} />
+      <HeaderCell label={r.passRate} unit={STUDENTS} i18n={i18n} />
+      <HeaderCell label={r.avgGrade} unit={STUDENTS} i18n={i18n} />
     </div>
   );
 }
 
-function HeaderCell({ label, unit }: { label: string; unit: { full: string; short: string } }) {
+function HeaderCell({ label, unit, i18n }: { label: string; unit: Units; i18n: I18n }) {
   return (
-    <span className="text-right" title={`Sample size: ${unit.full}`}>
+    <span className="text-right" title={i18n.t.units.sampleSizeTitle(unit.full)}>
       {label}
       <span className="block font-normal opacity-70">{unit.short}</span>
     </span>
@@ -43,59 +47,67 @@ function HeaderCell({ label, unit }: { label: string; unit: { full: string; shor
  * all says it once, and every number carries its sample size (unit in the header on wide screens, in
  * the cell on small ones and for screen readers) with a text marker below SMALL_SAMPLE (UX-05).
  */
-export function CourseRow({ c }: { c: CourseHit }) {
+export function CourseRow({ c, i18n = EN }: { c: CourseHit; i18n?: I18n }) {
+  const { t, tag, href } = i18n;
+  const r = t.searchPage.row;
+  const [RESPONSES, STUDENTS]: Units[] = [
+    { full: r.responsesFull, short: r.responsesShort },
+    { full: r.studentsFull, short: r.studentsShort },
+  ];
   const hidden = c.grade_state === "hidden";
   const passFail = c.grading_scale?.toLowerCase().includes("pass") && c.avg_grade == null;
   const few = c.students_per_term != null && c.students_per_term < MIN_SHARE_N;
-  const times = slotTimes(c.slots);
+  const times = slotTimes(c.slots, t.days);
   const noNumbers = !hidden && [c.rating, c.workload, c.pass_pct, c.avg_grade].every((v) => v == null);
   return (
     <li className={`border-b py-3 ${ROW_GRID}`}>
-      <Link href={`/course/${c.code}`} className="group block min-w-0 rounded-sm text-pretty">
+      <Link href={href(`/course/${c.code}`)} className="group block min-w-0 rounded-sm text-pretty">
         <span className="label-mono mr-2 text-muted-foreground">{c.code}</span>
         <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">
           {/* Keep a short last word ("1", "II") with the word before it: no orphaned digit on its own line. */}
-          {(c.title_en ?? c.title_da ?? c.code).replace(/ (\S{1,3})$/, " $1")}
+          {((i18n.locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code).replace(/ (\S{1,3})$/, " $1")}
         </span>
-        {c.discontinued && <span className="ml-2 label-mono text-muted-foreground">Discontinued</span>}
+        {c.discontinued && <span className="ml-2 label-mono text-muted-foreground">{t.course.discontinued}</span>}
       </Link>
       <dl className="contents">
-        <Cell label="ECTS" className="lg:text-right">
-          {ects(c.ects) ?? <Missing />}
+        <Cell label={r.ects} className="lg:text-right">
+          {ects(c.ects, tag) ?? <Missing text={t.common.noData} />}
         </Cell>
-        <Cell label="When" className="text-caption">
+        <Cell label={r.when} className="text-caption">
           {c.offered_periods.length || times.length ? (
             <>
-              <span className="text-muted-foreground lg:block">{c.offered_periods.map(periodLabel).join(", ")}</span>
+              <span className="text-muted-foreground lg:block">{c.offered_periods.map((p) => periodLabel(p, t.periods)).join(", ")}</span>
               {times.length > 0 && <span className="ml-1.5 lg:ml-0 lg:block lg:whitespace-nowrap">{times.join(" · ")}</span>}
             </>
           ) : (
-            <Missing text="Not published" />
+            <Missing text={r.notPublished} />
           )}
         </Cell>
         {noNumbers ? (
           <div className="mt-2 lg:col-span-4 lg:mt-0 lg:text-right">
-            <dt className="sr-only">Grades and evaluations</dt>
+            <dt className="sr-only">{r.gradesAndEvals}</dt>
             <dd>
-              <Missing text="No grades or evaluations yet" />
+              <Missing text={r.none} />
             </dd>
           </div>
         ) : (
           <>
-            <Metric label="Rating" value={fixed(c.rating)} unit="/5" n={c.votes} nUnit={RESPONSES} />
-            <Metric label="Workload" value={fixed(c.workload)} unit="/5" n={c.votes} nUnit={RESPONSES} />
+            <Metric label={r.rating} value={fixed(c.rating, 1, tag)} unit="/5" n={c.votes} nUnit={RESPONSES} i18n={i18n} />
+            <Metric label={r.workload} value={fixed(c.workload, 1, tag)} unit="/5" n={c.votes} nUnit={RESPONSES} i18n={i18n} />
             <Metric
-              label="Pass rate"
-              value={hidden || few ? null : fixed(c.pass_pct, 0)}
-              missing={hidden ? "Hidden" : few ? "Too few" : undefined}
+              label={r.passRate}
+              value={hidden || few ? null : fixed(c.pass_pct, 0, tag)}
+              missing={hidden ? r.hidden : few ? r.tooFew : undefined}
+              i18n={i18n}
               unit="%"
               n={c.students_per_term}
               nUnit={STUDENTS}
             />
             <Metric
-              label="Avg grade"
-              value={hidden || passFail || few ? null : fixed(c.avg_grade)}
-              missing={hidden ? "Hidden" : passFail ? "Pass/fail" : few ? "Too few" : undefined}
+              label={r.avgGrade}
+              value={hidden || passFail || few ? null : fixed(c.avg_grade, 1, tag)}
+              missing={hidden ? r.hidden : passFail ? r.passFailShort : few ? r.tooFew : undefined}
+              i18n={i18n}
               n={c.students_per_term}
               nUnit={STUDENTS}
             />
@@ -122,20 +134,22 @@ function Metric({
   n,
   nUnit,
   missing,
+  i18n,
 }: {
   label: string;
   value: string | null;
   unit?: string;
   n: number | null;
-  nUnit: { full: string; short: string };
+  nUnit: Units;
   missing?: string;
+  i18n: I18n;
 }) {
   return (
     <div className="mt-2 inline-flex w-1/2 flex-col pr-4 align-top tabular-nums sm:w-1/4 lg:mt-0 lg:w-auto lg:items-end lg:pr-0">
       <dt className="label-mono text-muted-foreground lg:sr-only">{label}</dt>
       <dd className="lg:text-right">
         {value === null ? (
-          <Missing text={missing ?? "No data"} />
+          <Missing text={missing ?? i18n.t.common.noData} />
         ) : (
           <>
             {value}
@@ -145,13 +159,13 @@ function Metric({
       </dd>
       {value !== null && n !== null && (
         <dd className="label-mono text-muted-foreground lg:text-right">
-          {n.toLocaleString("en")}
+          {n.toLocaleString(i18n.tag)}
           <span className="sr-only"> {nUnit.full}</span>
           <span aria-hidden className="lg:hidden"> {nUnit.short}</span>
           {n < SMALL_SAMPLE && (
             <span className="ml-1.5 inline-flex items-center gap-1">
               <span aria-hidden className="size-1.5 rounded-full bg-warning" />
-              small
+              {i18n.t.sample.smallShort}
             </span>
           )}
         </dd>

@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Poppins } from "next/font/google";
 import { headers } from "next/headers";
 import { THEME_SCRIPT } from "@/components/theme-toggle";
+import { getI18n } from "@/lib/i18n-server";
+import { OG_LOCALE } from "@/lib/seo";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -19,14 +21,19 @@ const jetbrainsMono = JetBrains_Mono({
 // Every page renders per request; the CDN is the only page cache (02-architecture §4.6).
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  // SITE_URL is read at build time (web/Dockerfile build arg).
-  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
-  title: { default: "DTU Compass", template: "%s · DTU Compass" },
-  description: "Grades, course evaluations and prerequisites for DTU courses. By Turing Council.",
-  manifest: "/site.webmanifest",
-  openGraph: { siteName: "DTU Compass", type: "website" },
-};
+// Site-wide defaults; pages add their title, description and canonical/hreflang (lib/seo.ts).
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getI18n();
+  return {
+    // SITE_URL is read at build time (web/Dockerfile build arg).
+    metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
+    title: { default: "DTU Compass", template: "%s · DTU Compass" },
+    description: t.siteDescription,
+    manifest: "/site.webmanifest",
+    openGraph: { siteName: "DTU Compass", type: "website", locale: OG_LOCALE[locale] },
+    twitter: { card: "summary_large_image" },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#030F4F",
@@ -35,8 +42,9 @@ export const viewport: Viewport = {
 /** Root shell: fonts, theme script and skip link. Header and footer live in the route-group layouts. */
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const nonce = (await headers()).get("x-nonce") ?? undefined; // set by proxy.ts on uncached pages (ADR-002)
+  const { t } = await getI18n();
   return (
-    <html lang="en" className={`${poppins.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang={t.htmlLang} className={`${poppins.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Static string, no user input: applies a saved theme before first paint. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
@@ -46,7 +54,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           href="#main"
           className="scheme-dark sr-only z-50 rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
         >
-          Skip to content
+          {t.skip}
         </a>
         {children}
       </body>

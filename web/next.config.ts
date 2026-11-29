@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
+  // Danish (`/da/…`) is served by the same routes as English: the prefix is stripped here, after proxy.ts
+  // has read it to set the locale for the request (lib/i18n-server.ts). The URL stays as the visitor typed it.
+  async rewrites() {
+    return { beforeFiles: [{ source: "/da", destination: "/" }, { source: "/da/:path*", destination: "/:path*" }], afterFiles: [], fallback: [] };
+  },
   turbopack: {
     rules: {
       "*.css": {

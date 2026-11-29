@@ -3,6 +3,7 @@ import { PORTS } from "../playwright.config";
 
 const API = `http://localhost:${PORTS.api}`;
 const DOWN = `http://localhost:${PORTS.downWeb}`;
+const STRAY = `http://localhost:${PORTS.strayWeb}`;
 
 test("search, then open a course page", async ({ page }) => {
   await page.goto("/");
@@ -27,11 +28,13 @@ test("search, then open a course page", async ({ page }) => {
   expect(await page.content()).not.toContain("alert(1)");
 });
 
-test("a course view makes one get_courses call for the course", async ({ page, request }) => {
+test("a course view makes one full get_courses call for the course", async ({ page, request }) => {
   await request.get(`${API}/__calls`); // clear the log
-  await page.goto("/course/00105");
+  await page.goto("/course/00456"); // a course no other test opens, as the log is shared by parallel tests
   const calls: string[] = await (await request.get(`${API}/__calls`)).json();
-  expect(calls.filter((c) => c.startsWith("/api/v1/get_courses?codes=00105&"))).toHaveLength(1);
+  // The page, its metadata and its not-found state share one lookup; proxy.ts adds one cheap summary call to tell 404 from 200.
+  expect(calls.filter((c) => c.startsWith("/api/v1/get_courses?codes=00456&detail=full"))).toHaveLength(1);
+  expect(calls.filter((c) => c.startsWith("/api/v1/get_courses?codes=00456&detail=summary"))).toHaveLength(1);
 });
 
 test("grade distributions switch by term", async ({ page }) => {
@@ -99,10 +102,75 @@ test("unknown course is a real 404 with suggestions", async ({ page }) => {
   await expect(page.getByRole("link", { name: "2025-2026" })).toBeVisible();
 });
 
+// #56: the 404 is server-rendered inside the root layout (not Next's empty client-side error shell).
+test("course 404s are server-rendered with the theme script, the shell and noindex", async ({ request }) => {
+  for (const [path, heading] of [
+    ["/course/00199", "No course 00199"],
+    ["/course/00105/2019-2020", "00105 wasn’t offered in 2019-2020"],
+    ["/course/00105/not-a-year", "No course 00105"],
+    ["/da/course/00199", "Intet kursus 00199"],
+  ] as const) {
+    const res = await request.get(path);
+    expect(res.status(), path).toBe(404);
+    const html = await res.text();
+    expect(html, path).not.toContain("__next_error__");
+    expect(html, path).toContain(heading);
+    expect(html, path).toContain('localStorage.getItem("theme")'); // the head script, so a saved dark theme applies
+    expect(html, path).toContain('name="robots" content="noindex'); // not indexed
+    expect(html, path).toContain(path.startsWith("/da") ? "Gå til indhold" : "Skip to content"); // the root layout's skip link
+    // Cached under the same CSP as any /course page: inline scripts allowed, no nonce.
+    expect(res.headers()["content-security-policy"], path).toContain("script-src 'self' 'unsafe-inline'");
+  }
+});
+
+test("a saved dark theme applies to a course 404", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+  const res = await page.goto("/course/00199");
+  expect(res?.status()).toBe(404);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("the internal not-found page can't be reached or forged directly", async ({ request }) => {
+  const forged: Record<string, string>[] = [{}, { "x-proxy-pass": "guess", "x-course-miss": encodeURIComponent('{"code":"EVIL1"}') }];
+  for (const headers of forged) {
+    const res = await request.get("/course-not-found", { headers });
+    expect(res.status()).toBe(404);
+    expect(await res.text()).not.toContain("EVIL1");
+  }
+});
+
 test("lower-case codes redirect to the canonical URL", async ({ request }) => {
   const res = await request.get("/course/ab123", { maxRedirects: 0 });
   expect(res.status()).toBe(308);
   expect(res.headers().location).toMatch(/\/course\/AB123$/);
+});
+
+test("v1 redirects: /course/xxxxx and /random go to a random course, /browse maps its filters, /faq works", async ({ request }) => {
+  for (const path of ["/course/xxxxx", "/course/XXXXX", "/random"]) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBeGreaterThanOrEqual(300);
+    expect(res.status(), path).toBeLessThan(400);
+    expect(res.headers().location, path).toMatch(/\/random$|\/course\/[A-Z0-9]{5}$/);
+  }
+  const slash = await request.get("/random/", { maxRedirects: 0 });
+  expect(slash.headers().location).toMatch(/\/random$/);
+  const browse = await request.get("/browse?dk=language&eng=language&bsc=course_type&Mon%208-12=timetable&sort_by=rating", { maxRedirects: 0 });
+  expect(browse.status()).toBe(301);
+  expect(browse.headers().location).toMatch(/\/search\?lang=Danish&lang=English&level=BSc&slot=E1A&slot=F1A&sort=rating&order=desc$/);
+  expect((await request.get("/browse", { maxRedirects: 0 })).headers().location).toMatch(/\/search$/);
+  const recommender = await request.get("/recommender", { maxRedirects: 0 });
+  expect(recommender.status()).toBe(302); // temporary until /discover exists
+  expect(recommender.headers().location).toMatch(/\/search$/);
+  expect((await request.get("/faq")).status()).toBe(200);
+  // The Danish prefix survives every redirect.
+  expect((await request.get("/da/browse?eng=language", { maxRedirects: 0 })).headers().location).toMatch(/\/da\/search\?lang=English$/);
+  expect((await request.get("/da/course/ab123", { maxRedirects: 0 })).headers().location).toMatch(/\/da\/course\/AB123$/);
+});
+
+test("a v1 browse link lands on a working search", async ({ page }) => {
+  await page.goto("/browse?eng=language&bsc=course_type");
+  await expect(page).toHaveURL(/\/search\?lang=English&level=BSc$/);
+  await expect(page.getByRole("heading", { level: 2, name: /courses?$/ })).toBeVisible();
 });
 
 test("security headers are set", async ({ request }) => {
@@ -122,6 +190,12 @@ const CSP_ROUTES = [
   "/course/00105",
   "/course/00700/2025-2026",
   "/course/00199",
+  "/course/00105/2019-2020",
+  "/da",
+  "/da/course/00105",
+  "/da/course/00199",
+  "/methodology",
+  "/da/methodology",
   "/no-such-page",
   // Dotted paths that aren't assets still get the full policy.
   "/foo.bar",
@@ -129,7 +203,7 @@ const CSP_ROUTES = [
   "/course/00105.x",
   "/p/abc.html",
 ];
-const CDN_CACHED = /^\/(course|templates|p)\//;
+const CDN_CACHED = /^\/(da\/)?(course|templates|p)\//;
 
 test("a client-sent x-nonce never reaches the page", async ({ request }) => {
   for (const path of ["/search", "/course/00105"]) {
@@ -162,12 +236,12 @@ test("pages run with zero CSP violations", async ({ page }) => {
     localStorage.setItem("theme", "dark");
   });
   for (const path of CSP_ROUTES) {
-    const res = await page.goto(path);
-    // The inline theme script ran. (Course 404s come as Next's client-rendered error shell, which has no head script.)
-    if (!(path.startsWith("/course/") && res?.status() === 404)) await expect(page.locator("html"), path).toHaveAttribute("data-theme", "dark");
+    await page.goto(path);
+    // The inline theme script ran, on 404s too.
+    await expect(page.locator("html"), path).toHaveAttribute("data-theme", "dark");
     // Hydrated: the client-side theme toggle reacts.
-    await page.getByRole("button", { name: /^Theme: Dark/ }).click();
-    await expect(page.getByRole("button", { name: /^Theme: System/ }), path).toBeVisible();
+    await page.getByRole("button", { name: /^(Theme|Tema): (Dark|Mørkt)/ }).click();
+    await expect(page.getByRole("button", { name: /^(Theme|Tema): System/ }), path).toBeVisible();
     await page.evaluate(() => localStorage.setItem("theme", "dark"));
   }
   // Client-side navigation from a nonce page into a course page loads its chunks under the policy.
@@ -189,10 +263,22 @@ test("API unavailable: a 5xx the CDN won't cache, never 200 or 404", async ({ re
   await expect(page.getByRole("heading", { name: "The course catalogue is not available right now" })).toBeVisible();
 });
 
+// A routing 404 (wrong API_URL, API version mismatch) is a fault, not a missing course: never a 404 a CDN would cache.
+test("an API that answers a generic 404 gives a 5xx, never a course 404", async ({ request }) => {
+  for (const path of ["/course/00105", "/course/00199", "/course/00105/2024-2025", "/course/TEXT1", "/da/course/00105"]) {
+    const res = await request.get(`${STRAY}${path}`);
+    expect(res.status(), path).toBeGreaterThanOrEqual(500);
+    expect(res.headers()["cache-control"], path).toContain("no-store");
+    expect(await res.text(), path).not.toContain("No course");
+  }
+  // Malformed codes and years don't need the API to be a 404.
+  expect((await request.get(`${STRAY}/course/00105/not-a-year`)).status()).toBe(404);
+});
+
 for (const width of [320, 375]) {
   test(`no horizontal scroll at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    for (const path of ["/", "/search?q=algorithms", "/course/00105", "/course/00701", "/course/00999", "/connect"]) {
+    for (const path of ["/", "/search?q=algorithms", "/course/00105", "/course/00701", "/course/00999", "/connect", "/da/course/00105", "/da/search?q=algorithms", "/about", "/faq", "/methodology", "/da/methodology", "/data", "/privacy", "/course/00199"]) {
       await page.goto(path);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, path).toBeLessThanOrEqual(0);
@@ -223,5 +309,178 @@ test.describe("without JavaScript", () => {
     await expect(page.getByText("No courses match all of these.")).toBeVisible();
     await page.getByRole("link", { name: "Remove Level: MSc" }).click();
     await expect(page.getByRole("heading", { name: "2 courses" })).toBeVisible();
+  });
+});
+
+test.describe("language", () => {
+  test("Danish is a /da URL with lang, Danish UI strings and the Danish title first", async ({ page }) => {
+    await page.goto("/da/course/00105");
+    await expect(page.locator("html")).toHaveAttribute("lang", "da");
+    await expect(page).toHaveTitle("00105 Algoritmer og datastrukturer 1 · DTU Compass");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algoritmer og datastrukturer 1");
+    await expect(page.getByRole("heading", { name: "Passer det i din uge" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Før du starter" })).toBeVisible();
+    await expect(page.getByText("812 besvarelser").first()).toBeVisible();
+    // Danish number format and periods.
+    await expect(page.getByText("7,5 ECTS")).toBeVisible();
+    await expect(page.getByText("Dansk, Engelsk", { exact: true })).toBeVisible(); // language and level labels are translated
+    await expect(page.getByText("Bachelor", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Efterår 2025$|^Forår 2026$/ }).first()).toBeVisible();
+    // Links stay in Danish.
+    await expect(page.getByRole("link", { name: "Om", exact: true })).toHaveAttribute("href", "/da/about");
+    await page.getByRole("link", { name: /^00110/ }).first().click();
+    await expect(page).toHaveURL(/\/da\/course\/00110$/);
+  });
+
+  test("English course pages keep the English title and lang", async ({ page }) => {
+    await page.goto("/course/00105");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algorithms and Data Structures 1");
+    await expect(page.getByText("Algoritmer og datastrukturer 1")).toBeVisible(); // the other language's title, as a subtitle
+  });
+
+  test("canonical, hreflang and Open Graph are per language", async ({ request }) => {
+    for (const [path, self] of [["/course/00105", "/course/00105"], ["/da/course/00105", "/da/course/00105"]]) {
+      const html = await (await request.get(path)).text();
+      expect(html, path).toContain(`rel="canonical" href="http://localhost:3200${self}"`);
+      expect(html, path).toMatch(/hrefLang="en" href="[^"]*\/course\/00105"/);
+      expect(html, path).toMatch(/hrefLang="da" href="[^"]*\/da\/course\/00105"/);
+      expect(html, path).toMatch(/hrefLang="x-default" href="[^"]*\/course\/00105"/);
+      expect(html, path).toMatch(/property="og:image" content="[^"]*opengraph-image\.png/);
+      expect(html, path).toContain(`property="og:url" content="http://localhost:3200${self}"`);
+    }
+  });
+
+  test("the cached course HTML does not vary with cookies, Accept-Language or a client-sent locale", async ({ request }) => {
+    const dressed = await (
+      await request.get("/course/00105", { headers: { cookie: "locale=da; NEXT_LOCALE=da", "accept-language": "da-DK,da;q=0.9", "x-locale": "da" } })
+    ).text();
+    expect(dressed).toContain('<html lang="en"');
+    expect(dressed).toContain("Fits your week");
+    expect(dressed).not.toContain("Passer det i din uge");
+    expect(dressed).toContain('rel="canonical" href="http://localhost:3200/course/00105"');
+    // The same URL is also the same without them: every Danish page has its own /da URL instead.
+    const plain = await (await request.get("/course/00105")).text();
+    expect(plain).toContain("Fits your week");
+  });
+
+  test("the switch is a plain link to the same page in the other language, without JavaScript", async ({ browser }) => {
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const page = await ctx.newPage();
+    await page.goto("/search?q=algorithms&level=BSc");
+    const sw = page.getByRole("link", { name: "Dansk: dette site på dansk" });
+    await expect(sw).toHaveAttribute("href", "/da/search?q=algorithms&level=BSc");
+    await sw.click();
+    await expect(page).toHaveURL(/\/da\/search\?q=algorithms&level=BSc$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "da");
+    await expect(page.getByRole("link", { name: "English: this site in English" })).toHaveAttribute("href", "/search?q=algorithms&level=BSc");
+    await ctx.close();
+  });
+
+  test("switching language follows soft navigation, and a Danish choice is remembered", async ({ page }) => {
+    await page.goto("/search?q=algorithms");
+    await page.getByRole("link", { name: /Algorithms and Data Structures 1/ }).click(); // client-side navigation
+    await expect(page).toHaveURL(/\/course\/00105$/);
+    await page.getByRole("link", { name: "Dansk: dette site på dansk" }).click();
+    await expect(page).toHaveURL(/\/da\/course\/00105$/);
+    expect(await page.evaluate(() => localStorage.getItem("locale"))).toBe("da");
+    // A later visit to an English URL goes to its Danish twin before first paint...
+    await page.goto("/about");
+    await expect(page).toHaveURL(/\/da\/about$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "da");
+    // ...until English is chosen again.
+    await page.getByRole("link", { name: "English: this site in English" }).click();
+    await expect(page).toHaveURL(/\/about$/);
+    await page.goto("/faq");
+    await expect(page).toHaveURL(/\/faq$/);
+  });
+
+  test("the search form and links stay in the language", async ({ page }) => {
+    await page.goto("/da");
+    await page.getByRole("searchbox", { name: "Søg i kurser" }).fill("algorithms");
+    await page.getByRole("button", { name: "Søg" }).click();
+    await expect(page).toHaveURL(/\/da\/search\?q=algorithms/);
+    await expect(page.getByRole("heading", { name: "2 kurser" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Algoritmer og datastrukturer 1/ })).toHaveAttribute("href", "/da/course/00105");
+  });
+});
+
+test.describe("info pages and SEO files", () => {
+  test("About, FAQ, How it's calculated, Data and Privacy render in both languages", async ({ page }) => {
+    for (const [path, h1] of [
+      ["/about", "About DTU Compass"],
+      ["/faq", "Frequently asked questions"],
+      ["/methodology", "How it's calculated"],
+      ["/data", "Data and freshness"],
+      ["/privacy", "Privacy"],
+      ["/da/about", "Om DTU Compass"],
+      ["/da/faq", "Ofte stillede spørgsmål"],
+      ["/da/methodology", "Sådan regner vi"],
+      ["/da/data", "Data og aktualitet"],
+      ["/da/privacy", "Privatliv"],
+    ]) {
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 }), path).toHaveText(h1);
+    }
+  });
+
+  test("About credits DTU Course Analyzer and Jonatan Rasmussen", async ({ page }) => {
+    await page.goto("/about");
+    await expect(page.getByText("Jonatan Rasmussen")).toBeVisible();
+    await expect(page.getByRole("link", { name: "DTU Course Analyzer on GitHub" })).toHaveAttribute("href", /JonatanRasmussen/);
+  });
+
+  test("Methodology states each metric's formula", async ({ page }) => {
+    await page.goto("/methodology");
+    for (const id of ["grades", "hidden", "evaluations", "students", "best-value"]) await expect(page.locator(`#${id}`)).toBeVisible();
+    await expect(page.getByText(/Average grade = Σ\(grade × students\)/)).toBeVisible();
+    await expect(page.getByText(/Overworked = /)).toBeVisible();
+    await expect(page.getByText(/z-score/)).toBeVisible();
+  });
+
+  test("Data shows freshness from get_dataset_info, the licence and DTU as source", async ({ page }) => {
+    await page.goto("/data");
+    await expect(page.getByText("20 November 2026")).toBeVisible();
+    await expect(page.getByText("1 September 2026")).toBeVisible();
+    await expect(page.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
+    await expect(page.getByText(/Technical University of Denmark/)).toBeVisible();
+  });
+
+  test("Privacy says no cookies, and none are set", async ({ page, context }) => {
+    await page.goto("/privacy");
+    await expect(page.getByText(/No cookies/).first()).toBeVisible();
+    await page.goto("/course/00105");
+    expect(await context.cookies()).toEqual([]);
+  });
+
+  test("the footer links to every info page", async ({ page }) => {
+    await page.goto("/");
+    const footer = page.getByRole("navigation", { name: "Footer" });
+    for (const [name, href] of [["About", "/about"], ["FAQ", "/faq"], ["How it's calculated", "/methodology"], ["Data", "/data"], ["Privacy", "/privacy"]]) {
+      await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+    }
+  });
+
+  test("robots.txt and sitemap.xml", async ({ request }) => {
+    const robots = await (await request.get("/robots.txt")).text();
+    expect(robots).toContain("Sitemap: http://localhost:3200/sitemap.xml");
+    expect(robots).toMatch(/Disallow: \/search/);
+    const res = await request.get("/sitemap.xml");
+    expect(res.status()).toBe(200);
+    const xml = await res.text();
+    expect(xml).toContain("<loc>http://localhost:3200/course/00105</loc>");
+    expect(xml).toContain("<loc>http://localhost:3200/da/course/00105</loc>");
+    expect(xml).toContain('hreflang="da" href="http://localhost:3200/da/course/00105"');
+    expect(xml).toContain("<loc>http://localhost:3200/methodology</loc>");
+    expect(xml).not.toContain("/course/00100"); // discontinued courses are left out
+  });
+
+  test("the sitemap's course list is cached in the process, so a crawler hit doesn't fan out to the API", async ({ request }) => {
+    await request.get("/sitemap.xml"); // builds (or reuses) the list
+    await request.get(`${API}/__calls`); // clear the log
+    expect((await request.get("/sitemap.xml")).status()).toBe(200);
+    const calls: string[] = await (await request.get(`${API}/__calls`)).json();
+    expect(calls.filter((c) => c.startsWith("/api/v1/search_courses?") && c.includes("sort=code"))).toHaveLength(0);
   });
 });
