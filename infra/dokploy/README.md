@@ -184,14 +184,17 @@ the field names against `/swagger`.
    - `compass-api` stays *unhealthy* (`/readyz` answers 503), so Traefik doesn't route to it until
      the first release is published. This is expected.
    - Run "Verify network isolation" (above). Don't go on until it passes.
-8. **First release.** This is a polite fetch of the current year from DTU plus the cached v1
-   history, so it takes a while. Run it in `compass-pipeline`, either through a schedule's "Run
-   now" or from the container terminal:
+8. **First release.** Built from the cached v1 history only: it downloads the 49 hash-checked v1
+   files into the raw store and does not touch DTU. Run it in `compass-pipeline`, either through a
+   schedule's "Run now" or from the container terminal:
    ```
-   python -m dtuca.pipeline run --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish
+   python -m dtuca.pipeline run --sources v1 --years 2020-2021..2026-2027 --publish
    ```
    - It exits 0 once the release is live, and the api turns healthy within 30 s.
    - If it exits 1, read the report. Don't use `--force` without the maintainer.
+   - Then run the first current-year refresh (live DTU pages of 2026-2027 on top of v1), the two
+     commands of "Refreshing the catalogue" in the [runbook](../../docs/runbook.md), preferably
+     detached as described there. It is polite and takes a while.
    - Then run `python -m dtuca.pipeline templates draft --start-year 2026`, review the drafts and
      approve them (runbook).
 9. **Smoke test.** Run `just smoke https://compass.turingcouncil.com`. Add `EXPECT_RELEASE=<id>`
@@ -211,14 +214,23 @@ the field names against `/swagger`.
 | Name | Service | Cron | Command |
 |---|---|---|---|
 | feedback-purge (FDB-04) | `compass-pipeline` | `30 3 * * *` | `python -m dtuca.pipeline feedback purge` |
-| pipeline-refresh (PIPE-08) | `compass-pipeline` | `0 4 * * 1` | `python -m dtuca.pipeline run --sources v1,info,grades,evals --years 2025-2026..2026-2027 --publish` |
+| catalogue-info (PIPE-08) | `compass-pipeline` | `0 4 * * 1` | `{ python -m dtuca.pipeline fetch --sources info --years 2026-2027 --max-age 6d && python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; } > /data/raw-store/refresh-info.log 2>&1` |
 | pg-dump (SCAL-04) | `compass-db` | `0 2 * * *` | `pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > /backups/dtuca-$(date +%F).dump && find /backups -name '*.dump' -mtime +30 -delete` |
 
-- **pipeline-refresh.** Weekly during registration periods; outside them, change the cron to
-  monthly (`0 4 1 * *`, PIPE-08).
+- **catalogue-info.** Weekly during registration periods; outside them, change the cron to
+  monthly (`0 4 15 * *`, PIPE-08). `--max-age 6d` keeps a weekly run from skipping pages fetched
+  just under 7 days earlier.
+  - It fetches the current year only and builds the full release (v1 history plus live pages) from
+    the raw store. The year range of `run` must stay complete: a shorter one loses offerings and
+    validation blocks the release.
   - Raw pages younger than 7 days aren't refetched.
   - The run lock stops two runs from overlapping.
-  - The live release pins v1, so the refresh keeps using it.
+  - The years are written out in the command: edit them at each academic-year rollover (order in
+    the runbook).
+  - Add a second schedule for grades and evaluations (`catalogue-results`, `0 14 1 * *`, or by hand
+    after an exam period or an evaluation release). Keep the jobs apart: `fetch` takes no run lock,
+    so overlapping jobs double the requests and the second `run` exits 3. See "Refreshing the catalogue" in the
+    [runbook](../../docs/runbook.md) for the commands, when to run them and how to run them detached.
 - **Backups are incomplete: #92 tracks the gap (P0:launch).** The dump lands on the `db-backups`
   volume on the same node, so losing the node loses both the database and its dumps. #92 covers
   the R2 (EU) off-node copy, WAL archiving for the 15-minute RPO, and the restore drill.
