@@ -1,4 +1,4 @@
-"""``python -m dtuca.pipeline fetch|parse|run|publish|rollback``."""
+"""``python -m dtuca.pipeline fetch|parse|run|publish|rollback|export|import|parity``."""
 
 import argparse
 import asyncio
@@ -13,6 +13,7 @@ from dtuca.pipeline.fetch.sources import classify
 from dtuca.pipeline.sources import v1
 from dtuca.pipeline.validate import ValidationReport
 
+PARITY_DIR = Path(__file__).parents[3] / "docs" / "parity"
 V1_SOURCE = "v1"  # the historical dataset (dtuca.pipeline.sources.v1), next to info,grades,evals
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
@@ -97,6 +98,15 @@ def _build_parser() -> argparse.ArgumentParser:
     im.add_argument("--publish", action="store_true", help="switch the live release to it")
     im.add_argument("--if-empty", action="store_true", help="do nothing if a release is published")
     im.add_argument("--force", action="store_true", help="publish although validation failed")
+    pa = sub.add_parser(
+        "parity", help="compare our metrics for 50 courses with v1's table (DQ-02), write a report"
+    )
+    pa.add_argument("--release", default="current", help="'current' (default) or a release id")
+    pa.add_argument("--reference", type=Path, help="v1's course_df.csv (default: the pinned one)")
+    pa.add_argument(
+        "--out-dir", type=Path, default=PARITY_DIR, help="report.md and report.json go here"
+    )
+    pa.add_argument("--write-fixture", type=Path, help="also write the CI fixture to this folder")
     return p
 
 
@@ -306,6 +316,43 @@ def _transfer(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parity(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from dtuca.db.session import make_engine
+    from dtuca.pipeline import parity
+
+    if args.release != "current" and not args.release.isdecimal():
+        print(f"bad --release {args.release!r}: expected current or a release id")
+        return 2
+    engine = make_engine()
+    try:
+        with Session(engine) as session:
+            data, info, v1_input = parity.load_release(session, args.release)
+        path = args.reference or parity.fetch_reference(
+            args.raw_store / "v1-reference" / "course_df.csv"
+        )
+        report = parity.make_report(data, path, info, v1_input)
+    except (parity.ParityError, ValueError, OSError) as e:
+        print(e)
+        return 2
+    finally:
+        engine.dispose()
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    (args.out_dir / "report.md").write_text(parity.report_markdown(report), encoding="utf-8")
+    (args.out_dir / "report.json").write_text(parity.report_json(report), encoding="utf-8")
+    if args.write_fixture:
+        parity.write_fixture(args.write_fixture, data, path, report)
+    n = {s: report.count(s) for s in (parity.EQUAL, parity.EXPLAINED, parity.UNEXPLAINED)}
+    print(
+        f"parity of {len(report.courses)} courses: " + ", ".join(f"{k}={v}" for k, v in n.items())
+    )
+    print(f"report: {args.out_dir}")
+    for code, m in report.unexplained[:20]:
+        print(f"  unexplained: {code} {m.metric}: ours {m.ours}, v1 {m.reference}")
+    return 1 if n[parity.UNEXPLAINED] else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     if args.command in ("fetch",):
@@ -316,4 +363,6 @@ def main(argv: list[str] | None = None) -> int:
         return _switch(args)
     if args.command in ("export", "import"):
         return _transfer(args)
+    if args.command == "parity":
+        return _parity(args)
     return _parse(args)

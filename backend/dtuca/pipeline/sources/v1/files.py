@@ -54,6 +54,17 @@ class Pin:
         return [n for n in names_for(years) if n in self.files]
 
 
+# v1's final website table (all derived metrics per course), the reference of the parity report
+# (DQ-02). Not part of the manifest (that lists ``scraped_data/``): downloaded by
+# ``pipeline parity`` and checked against this hash, which belongs to ``COMMIT``.
+REFERENCE_PATH = "website/static/csv_files/course_df.csv"
+REFERENCE_SHA256 = "72e07b9f79ad29fccd53f826f532d52c9c2a89dbe4b2a060be38c23cf8f53447"
+
+
+def reference_url(commit: str) -> str:
+    return f"{HOST}/{REPO}/{check_commit(commit)}/{REFERENCE_PATH}"
+
+
 def pinned() -> Pin:
     data = json.loads(_MANIFEST.read_text(encoding="utf-8"))
     return Pin(data["commit"], data["files"])

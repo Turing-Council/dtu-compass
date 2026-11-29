@@ -1,0 +1,25 @@
+{
+ "population": {
+  "examples": [
+   "01002 F26: table 1179, ours 1183",
+   "01004 F26: table 176, ours 177",
+   "01037 F26: table 408, ours 409",
+   "02180 F26: table 333, ours 326",
+   "02231 F26: table none, ours 6"
+  ],
+  "in_table_and_release": 1744,
+  "in_table_not_in_release": 2,
+  "table_disagrees_with_its_input": 49,
+  "unexplained_cells_if_included": 88
+ },
+ "reference": {
+  "commit": "8e71e43c768b61b4347f734dd4d1a636081a3b8e",
+  "file": "website/static/csv_files/course_df.csv",
+  "pinned": true,
+  "sha256": "72e07b9f79ad29fccd53f826f532d52c9c2a89dbe4b2a060be38c23cf8f53447"
+ },
+ "release": {
+  "description": "built from v1's scraped files only (commit `8e71e43c768b61b4347f734dd4d1a636081a3b8e`)",
+  "v1_input": true
+ }
+}

@@ -47,6 +47,27 @@ test("grade distributions switch by term", async ({ page }) => {
   await expect(page.getByText("Grades are hidden for this term")).toBeVisible();
 });
 
+test("bug18: failing grade bars are hatched and every bar has a visible label", async ({ page }) => {
+  await page.goto("/course/00105");
+  const bars = await page
+    .locator("figure svg rect[class*='chart']")
+    .evaluateAll((els) => els.map((e) => ({ fail: e.classList.contains("stroke-chart-fail"), fill: e.getAttribute("fill") })));
+  expect(bars.some((b) => b.fail) && bars.some((b) => !b.fail)).toBe(true);
+  for (const b of bars) expect(b.fail ? b.fill?.startsWith("url(#") : b.fill === null).toBe(true); // colour is not the only signal
+  const label = page.locator("figure span.tabular-nums").first();
+  await expect(label).toBeVisible();
+  expect(await label.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+  expect(await label.evaluate((e) => getComputedStyle(e).color)).not.toMatch(/, 0\)$|transparent/);
+});
+
+test("bug07: a missing 'Learning objectives' section is left out, never printed as None", async ({ page }) => {
+  await page.goto("/course/00701"); // every text field is null
+  await expect(page.getByRole("heading", { name: "Learning objectives" })).toHaveCount(0);
+  await expect(page.getByText("None", { exact: true })).toHaveCount(0);
+  await page.goto("/course/00105");
+  await expect(page.getByRole("heading", { name: "Learning objectives" })).toHaveCount(1);
+});
+
 test("pass/fail courses say so instead of 'No data'", async ({ page }) => {
   await page.goto("/course/00700");
   await expect(page.getByText("Pass/fail", { exact: true }).first()).toBeVisible();

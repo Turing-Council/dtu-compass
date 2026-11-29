@@ -100,19 +100,21 @@ def own_terms(
 
 
 def predecessor_chain(code: str, previous: Mapping[str, Sequence[str]]) -> list[str]:
-    """Predecessors of ``code`` in priority order: listed order, depth first, each code once
-    (so a cycle ends the walk instead of looping)."""
+    """Predecessors of ``code`` in priority order, breadth first (CAT-17): every course the code
+    lists itself, in listed order, then theirs (depth 2) in order, and so on; each code once, so a
+    cycle ends the walk instead of looping."""
     seen = {code}
     order: list[str] = []
-
-    def walk(c: str) -> None:
-        for p in previous.get(c, ()):
-            if p not in seen:
-                seen.add(p)
-                order.append(p)
-                walk(p)
-
-    walk(code)
+    level = [code]
+    while level:
+        nxt: list[str] = []
+        for c in level:
+            for p in previous.get(c, ()):
+                if p not in seen:
+                    seen.add(p)
+                    order.append(p)
+                    nxt.append(p)
+        level = nxt
     return order
 
 
