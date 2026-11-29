@@ -42,6 +42,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from dtuca.db import models as m
+from dtuca.pipeline.embed import embed_candidate
 from dtuca.pipeline.normalise.rows import ReleaseRows
 from dtuca.pipeline.publish import PUBLISH_LOCK, current_release_id, load_previous, publish
 from dtuca.pipeline.validate import validate
@@ -242,6 +243,7 @@ def import_release(
         except (KeyError, TypeError, ValueError, ArithmeticError) as e:  # malformed line or value
             raise ImportFormatError(f"{path}: malformed content ({type(e).__name__}: {e})") from e
     if publish_it and rid != live:
+        embed_candidate(session, rid)  # PIPE-09: adds what the file lacks; no-op without a model
         publish(session, rid, force=force)
     return rid, reuse is None
 

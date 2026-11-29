@@ -1,9 +1,10 @@
 import hashlib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 import pytest
 
+from dtuca.catalogue.embeddings import reset_embedder
 from dtuca.pipeline.fetch import RawStore
 from dtuca.pipeline.fetch.client import FetchRequest
 from dtuca.pipeline.fetch.sources import (
@@ -18,6 +19,21 @@ from dtuca.pipeline.sources.v1 import files as v1_files
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pipeline"
 V1_FIXTURES = Path(__file__).parent / "fixtures" / "v1"
+
+
+@pytest.fixture(autouse=True)
+def _no_embedding_model(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Iterator[None]:
+    """Unit tests never load (or look for) a real model; they install a fake with set_embedder.
+    Only tests marked ``model`` see the real ``EMBEDDING_MODEL_DIR``."""
+    if not request.node.get_closest_marker("model"):
+        monkeypatch.setenv("EMBEDDING_MODEL_DIR", str(tmp_path / "no-models"))
+    reset_embedder()
+    yield
+    reset_embedder()
+
+
 _DEPARTMENT_ROW = "<tr><td><label>Department</label>"
 
 

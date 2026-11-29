@@ -1,1 +1,6 @@
-from catalogue.course_fixtures import course_snapshot, source  # noqa: F401
+from catalogue.course_fixtures import (  # noqa: F401
+    course_snapshot,
+    embedded_snapshot,
+    embedder,
+    source,
+)

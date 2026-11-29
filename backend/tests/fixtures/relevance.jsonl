@@ -1,0 +1,35 @@
+{"query": "how to build a compiler that translates a programming language into machine code", "expected": ["02247", "02343"]}
+{"query": "designing and analysing efficient algorithms and data structures", "expected": ["02105", "02110"]}
+{"query": "reinforcement learning agents and optimal control", "expected": ["02465"]}
+{"query": "deep neural networks for analysing images", "expected": ["02516", "02501", "02510", "02456"]}
+{"query": "how encryption and secure protocols work", "expected": ["02231", "02232", "01425", "02278"]}
+{"query": "writing programs in a functional language", "expected": ["02157"]}
+{"query": "recovering three dimensional geometry from camera images", "expected": ["02504"]}
+{"query": "design of bridges and large load-bearing structures", "expected": ["41968"]}
+{"query": "fire safety engineering of buildings", "expected": ["41931", "41B13", "41933", "41B06", "41B24"]}
+{"query": "forecasting with time series models", "expected": ["02417", "02427", "02960"]}
+{"query": "how an operating system manages processes, memory and files", "expected": ["02159", "02335"]}
+{"query": "foundations of quantum theory for physics students", "expected": ["10102", "10104", "10112"]}
+{"query": "special relativity and Lorentz transformations", "expected": ["10405"]}
+{"query": "management of fisheries and fish stocks", "expected": ["25107", "25202", "25203", "25204", "25210"]}
+{"query": "planning problems in operations and supply chain management", "expected": ["42587", "42402", "62C02", "42B77", "42380"]}
+{"query": "machine learning methods for modelling data with Python", "expected": ["02452"]}
+{"query": "Monte Carlo simulation of random processes", "expected": ["02443"]}
+{"query": "introductory statistics for engineers", "expected": ["02323", "02402", "02403"]}
+{"query": "solving differential equations numerically on a computer", "expected": ["02601", "02689"]}
+{"query": "computer graphics, rendering and 3D modelling", "expected": ["02561"]}
+{"query": "parallel and multicore computer systems", "expected": ["02258"]}
+{"query": "leadership and personal development for managers", "expected": ["62I01", "62B06"]}
+{"query": "agile software development with real customers", "expected": ["02369"]}
+{"query": "assessing the environmental impact of a product over its life cycle", "expected": ["12772", "12773", "12775"]}
+{"query": "aerodynamics and loads on wind turbine rotors", "expected": ["46300", "46310", "46320", "46415"]}
+{"query": "combustion engines and fuels", "expected": ["41346", "41348", "41349", "41343"]}
+{"query": "biochemistry of proteins and enzymes in the cell", "expected": ["27022", "23934"]}
+{"query": "behaviour of soil and foundations in geotechnical engineering", "expected": ["12411", "12412", "12421", "12422", "12552"]}
+{"query": "optical imaging of light interacting with biological tissue", "expected": ["22511", "22513"]}
+{"query": "robot kinematics and control", "expected": ["34753", "34752"]}
+{"query": "relational databases and SQL", "expected": ["02170", "02327"]}
+{"query": "multivariate data analysis and statistical methods for high dimensional data", "expected": ["02409"]}
+{"query": "brandsikring af bygninger", "expected": ["41931", "41B13", "41933", "41B06", "41B24"]}
+{"query": "sandsynlighedsregning og statistik", "expected": ["02405", "02323", "02402", "02403"]}
+{"query": "ledelse og personlig udvikling", "expected": ["62I01", "62B06"]}

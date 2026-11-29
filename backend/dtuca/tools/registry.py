@@ -9,8 +9,9 @@ are ``null`` (CAT-11); a section the caller did not ask for is declared with ``s
 left out of the JSON instead.
 
 Rate limits (SEC-03, §7) are not enforced yet; ``cost`` is the weight a limiter will use:
-``search_courses`` 1, ``get_courses`` 1 per 10 codes (summary) or per code (full), so the static
-weight is the minimum. SEC-03's "a call with ``codes[]`` is never treated as a cached read" is
+``search_courses`` 1 (more once it embeds a query: ``mode`` is in its input), ``recommend_courses``
+3, ``get_courses`` 1 per 10 codes (summary) or per code (full), so the static weight is the minimum.
+SEC-03's "a call with ``codes[]`` is never treated as a cached read" is
 about that cost accounting, which is not implemented yet. It does not change the §5 REST rule:
 ``GET /api/v1/get_courses`` stays CDN-cacheable like every course-only read.
 """

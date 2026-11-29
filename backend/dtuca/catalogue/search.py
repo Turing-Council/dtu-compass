@@ -10,6 +10,13 @@ Tuesday afternoon, ...); a course without a known slot has no schedule and sorts
 
 Sorting puts courses with no data last in either direction (§5 #19) and breaks ties by code.
 
+Semantic stage (§4.3, SRCH-01): ``mode="semantic"`` always embeds the query; ``mode="submit"`` (an
+explicit Enter, not autocomplete) does so for a query of 3+ words whose best fuzzy score is below
+``FUZZY_LOW``; ``mode="auto"`` never does. Cosine against the course vectors ranks the courses that
+pass the filters (the best ``SEMANTIC_TOP_K``), then reciprocal-rank fusion merges that ranking with
+the fuzzy one. An exact course-code hit skips the stage. Without vectors or an embedder the search
+stays fuzzy (``SearchPage.semantic`` is False).
+
 ``best_value`` (SRCH-06 preset) = z(rating) - z(workload). The z-scores use the population mean
 and standard deviation over every course in the snapshot that has at least 10 evaluation votes
 and both a rating and a workload average; courses outside that pool have no ``best_value`` and
@@ -22,9 +29,11 @@ import binascii
 import hashlib
 import json
 from bisect import bisect_left
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Annotated, Literal
 
+import numpy as np
+from numpy.typing import NDArray
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 from rapidfuzz import fuzz, process
 from rapidfuzz.utils import default_process
@@ -35,6 +44,10 @@ from dtuca.domain.slots import Weekday
 
 MAX_LIMIT = 50
 FUZZY_CUTOFF = 60.0
+FUZZY_LOW = 99.0  # WRatio on titles only reaches this when the query is (about) a title
+SEMANTIC_MIN_WORDS = 3
+SEMANTIC_TOP_K = 100
+RRF_K = 60
 SUMMARY_METRICS = ("rating", "workload", "avg_grade", "fail_pct")
 
 SortKey = Literal[
@@ -83,6 +96,10 @@ def _day_alias(v: object) -> object:
 
 # On the type, not on the model, so the flattened GET query model carries it too.
 DayName = Annotated[Weekday, BeforeValidator(_day_alias)]
+
+
+QueryEmbed = Callable[[str], NDArray[np.float32]]  # text -> unit vector (a cached ONNX call)
+SearchMode = Literal["auto", "submit", "semantic"]
 
 
 class InvalidCursorError(ValueError):
@@ -196,6 +213,7 @@ class SearchRequest(BaseModel):
 
     filter: CourseFilter = Field(default_factory=CourseFilter)
     q: str | None = Field(default=None, max_length=200)
+    mode: SearchMode = "auto"  # see the module docstring
     sort: SortKey = "relevance"  # without q, relevance falls back to code
     order: Literal["asc", "desc"] | None = None  # default: desc for relevance/best_value, else asc
     limit: int = Field(default=20, ge=1, le=MAX_LIMIT)
@@ -243,9 +261,10 @@ class SearchPage(BaseModel):
     next_cursor: str | None
     facets: dict[str, dict[str, int]] | None = None  # facet -> value -> count given the others
     summary: dict[str, SummaryStats] | None = None  # over the whole result set, not the page
+    semantic: bool = False  # the embedding stage ran and contributed to the ranking
 
 
-def _hit(snap: Snapshot, code: str) -> CourseHit:
+def hit(snap: Snapshot, code: str) -> CourseHit:
     o, r = snap.latest[code], snap.rows[code]
     return CourseHit(
         code=code,
@@ -309,6 +328,42 @@ def _text_scores(snap: Snapshot, q: str) -> dict[str, float]:
     return scores
 
 
+# --- semantic stage -------------------------------------------------------------------------
+
+
+def _wants_semantic(req: SearchRequest, text: dict[str, float] | None) -> bool:
+    best = max((text or {}).values(), default=0.0)
+    if not req.q or best >= 1000.0:  # an exact code
+        return False
+    if req.mode == "semantic":
+        return True
+    return req.mode == "submit" and len(req.q.split()) >= SEMANTIC_MIN_WORDS and best < FUZZY_LOW
+
+
+def _fuse(*rankings: list[str]) -> dict[str, float]:
+    """Reciprocal-rank fusion: the score of a code is the sum of 1 / (RRF_K + rank)."""
+    out: dict[str, float] = {}
+    for ranking in rankings:
+        for rank, code in enumerate(ranking, start=1):
+            out[code] = out.get(code, 0.0) + 1.0 / (RRF_K + rank)
+    return out
+
+
+def _semantic_ranking(
+    snap: Snapshot, q: str, embed: QueryEmbed, among: frozenset[str], min_cosine: float
+) -> list[str]:
+    """The ``SEMANTIC_TOP_K`` codes of ``among`` closest to the query (cosine >= ``min_cosine``),
+    best first."""
+    emb = snap.embeddings
+    codes = sorted(c for c in among if emb and c in emb.index)
+    if emb is None or not codes:
+        return []
+    sims = emb.matrix[[emb.index[c] for c in codes]] @ embed(q)
+    k = min(SEMANTIC_TOP_K, len(codes))
+    best = [i for i in np.argpartition(-sims, k - 1)[:k] if sims[i] >= min_cosine]
+    return [codes[i] for i in sorted(best, key=lambda i: (-sims[i], codes[i]))]
+
+
 # --- filtering ------------------------------------------------------------------------------
 
 
@@ -332,13 +387,9 @@ def _in_ranges(r: Row, f: CourseFilter) -> bool:
     )
 
 
-def _filter(
-    snap: Snapshot, f: CourseFilter, text: dict[str, float] | None
-) -> tuple[frozenset[str], dict[str, frozenset[str]]]:
+def _filter(snap: Snapshot, f: CourseFilter) -> tuple[frozenset[str], dict[str, frozenset[str]]]:
     """Returns (codes passing every constraint but the facet fields, the facet constraints)."""
     base = snap.all_codes if f.include_discontinued else snap.current
-    if text is not None:
-        base = base.intersection(text)
     if f.within_codes:
         base = base.intersection(f.within_codes)
     if f.teacher_id is not None:
@@ -354,6 +405,12 @@ def _filter(
         if (values := getattr(f, name))
     }
     return base, facet_sets
+
+
+def matching(snap: Snapshot, f: CourseFilter) -> frozenset[str]:
+    """Codes passing the whole filter (shared with ``recommend``: REC-03)."""
+    base, facet_sets = _filter(snap, f)
+    return base.intersection(*facet_sets.values())
 
 
 def _facet_counts(
@@ -405,12 +462,12 @@ def _fingerprint(req: SearchRequest) -> str:
     return hashlib.blake2s(raw.encode(), digest_size=6).hexdigest()
 
 
-def _encode_cursor(release_id: int, fingerprint: str, offset: int) -> str:
+def encode_cursor(release_id: int, fingerprint: str, offset: int) -> str:
     raw = json.dumps([release_id, fingerprint, offset]).encode()
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def _decode_offset(cursor: str, release_id: int, fingerprint: str) -> int:
+def decode_offset(cursor: str, release_id: int, fingerprint: str) -> int:
     """Offset to resume from; 0 (restart) when the cursor is from another release or query."""
     try:
         rid, fp, offset = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
@@ -423,27 +480,40 @@ def _decode_offset(cursor: str, release_id: int, fingerprint: str) -> int:
     return offset if (rid, fp) == (release_id, fingerprint) else 0
 
 
-def search(snap: Snapshot, req: SearchRequest) -> SearchPage:
+def search(
+    snap: Snapshot, req: SearchRequest, embed: QueryEmbed | None = None, min_cosine: float = 0.0
+) -> SearchPage:
+    """``embed`` is None when no model is loaded for this release: the semantic stage is skipped."""
     f = req.filter
     text = _text_scores(snap, req.q) if req.q and req.q.strip() else None
-    base, facet_sets = _filter(snap, f, text)
+    base, facet_sets = _filter(snap, f)
+    semantic = False
+    if embed and snap.embeddings and req.q and _wants_semantic(req, text):
+        passing = base.intersection(*facet_sets.values())
+        near = _semantic_ranking(snap, req.q, embed, passing, min_cosine)
+        scores = text or {}
+        fuzzy = sorted((c for c in scores if c in passing), key=lambda c: (-scores[c], c))
+        text, semantic = _fuse(near, fuzzy), True
+    if text is not None:
+        base = base.intersection(text)
     matched = base.intersection(*facet_sets.values())
 
     desc = req.order == "desc" or (req.order is None and req.sort in _DEFAULT_DESC)
     ordered = _order(snap, matched, req.sort, desc, text, req.seed)
 
     fp = _fingerprint(req)
-    start = _decode_offset(req.cursor, snap.release_id, fp) if req.cursor else 0
+    start = decode_offset(req.cursor, snap.release_id, fp) if req.cursor else 0
     end = start + req.limit
     return SearchPage(
         release_id=snap.release_id,
         total=len(ordered),
-        items=[_hit(snap, c) for c in ordered[start:end]],
-        next_cursor=_encode_cursor(snap.release_id, fp, end) if end < len(ordered) else None,
+        items=[hit(snap, c) for c in ordered[start:end]],
+        next_cursor=encode_cursor(snap.release_id, fp, end) if end < len(ordered) else None,
         facets=_facet_counts(snap, f, base, facet_sets) if req.facets else None,
         summary=(
             {m: summarise(getattr(snap.rows[c], m) for c in matched) for m in SUMMARY_METRICS}
             if req.summary
             else None
         ),
+        semantic=semantic,
     )

@@ -40,6 +40,11 @@ jobs:
       - uses: extractions/setup-just@v4
       - run: uv sync --locked
         working-directory: backend
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/dtuca/models # the pinned embedding model; the key follows its pins
+          key: embedding-model-${{ hashFiles('backend/dtuca/catalogue/embeddings.py') }}
+      - run: just fetch-model # also runs the `model` tests on real course text (they skip without it)
       - run: just lint-backend typecheck-backend test-domain-cov
 
   web:

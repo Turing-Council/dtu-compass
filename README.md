@@ -32,9 +32,13 @@ just seed infra/seed/local/full-release.jsonl.gz         # import and publish it
 
 `seed-full` stops and prints the validation report if it fails; a human reads the first report before anything is published. Any release can be moved between databases with `python -m dtuca.pipeline export --release current --out FILE` and `import --in FILE --publish` (idempotent). `just seed-demo-build` regenerates the demo seed from a raw store.
 
+### Semantic search and recommendations
+
+Meaning-based search (`search_courses` with `mode="semantic"`) and `recommend_courses` use a small ONNX embedding model that runs on the CPU. It is not committed: the api image fetches it at build time (pinned revision and sha256), and the pipeline embeds each release's courses with it. Locally, `just fetch-model` downloads it to `~/.cache/dtuca/models` (override with `EMBEDDING_MODEL_DIR`); `python -m dtuca.pipeline.embed --download` adds vectors to a release that has none (run it before publishing: the api reloads only when the release changes). `RECOMMEND_TEXT_WEIGHT` (default 0.5) sets the share of the interests text when `recommend_courses` gets a basket too. Without the model everything else works, search stays fuzzy and `recommend_courses` answers 503.
+
 ## Connect your AI (MCP)
 
-The api serves the public tools (search, course details, dataset info) at `http://localhost:8000/mcp/public`.
+The api serves the public tools (search, recommendations, course details, dataset info) at `http://localhost:8000/mcp/public`.
 
 ```sh
 claude mcp add --transport http dtu-compass http://localhost:8000/mcp/public

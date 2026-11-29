@@ -40,6 +40,10 @@ class DepartmentOut(_Model):
 class GetDatasetInfoOut(_Model):
     release_id: int
     data_as_of: DataAsOf
+    embedding_model: str | None = Field(
+        description="Model that made the course vectors (semantic search, recommend_courses); "
+        "null when the release has none."
+    )
     counts: DatasetCounts
     academic_years: list[str] = Field(description="Newest first.")
     study_lines: list[StudyLineOut]
@@ -84,6 +88,7 @@ def get_dataset_info(ctx: ToolCtx, inp: GetDatasetInfoIn) -> GetDatasetInfoOut:
     return GetDatasetInfoOut(
         release_id=snap.release_id,
         data_as_of=ctx.data_as_of,
+        embedding_model=snap.embeddings.model if snap.embeddings else None,
         counts=DatasetCounts(
             courses=len(snap.all_codes),
             current_courses=len(snap.current),
