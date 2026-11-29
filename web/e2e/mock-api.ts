@@ -4,6 +4,10 @@
 // and the planner's validate_plan / make_plan_link / list_templates / get_shared_plan, for the e2e tests and screenshots.
 // `MOCK_UNAVAILABLE=1` answers every tool call with 503, like an API that is still loading its catalogue.
 // `MOCK_GENERIC_404=1` answers every API call with a routing 404 (`{"code":"not_found"}`), like a misconfigured API_URL.
+// `POST /api/v1/report_data_issue` accepts a report for a known course; a note containing `[mock:429]` answers like the
+// real per-IP limit (429 rate_limited with retry_after_seconds), `[mock:503]` like an API that is down.
+// `POST /__thresholds` {"MIN_SHARE_N": 2000, ...} changes the published thresholds and starts a new release id, like a
+// release that changed backend/dtuca/domain/metrics.py (an empty body restores the fixture's values).
 // `GET /__calls` returns every API request seen so far and clears the log (`?keep` leaves it), for tests that count calls.
 import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -360,6 +364,8 @@ function shared(b: S["GetSharedPlanIn"]): [number, unknown] {
 }
 
 const calls: string[] = [];
+let release = 1;
+let thresholdOverrides: Record<string, number> = {};
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
@@ -369,6 +375,12 @@ createServer(async (req, res) => {
   }
   let body = "";
   for await (const chunk of req) body += chunk;
+  if (url.pathname === "/__thresholds") {
+    thresholdOverrides = JSON.parse(body || "{}");
+    release += 1;
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ release }));
+  }
   calls.push(url.pathname + url.search + (body ? ` ${body}` : ""));
   const send = (status: number, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json" });
@@ -389,7 +401,16 @@ createServer(async (req, res) => {
   }
   if (url.pathname === "/api/v1/get_dataset_info") {
     // Formulas are opt-in (include=formulas), like the real tool.
-    return send(200, url.searchParams.getAll("include").includes("formulas") ? DATASET : { ...DATASET, formulas: [] });
+    const formulas = DATASET.formulas?.map((f) => ({ ...f, thresholds: f.thresholds.map((t) => ({ ...t, value: thresholdOverrides[t.name] ?? t.value })) }));
+    const info = { ...DATASET, release_id: release };
+    return send(200, url.searchParams.getAll("include").includes("formulas") ? { ...info, formulas } : { ...info, formulas: [] });
+  }
+  if (url.pathname === "/api/v1/report_data_issue") {
+    const input = JSON.parse(body || "{}");
+    if (!COURSES.some((c) => c.code === input.course_code)) return send(404, { code: "course_not_found", message: "No such course.", fix: "Find the code with search_courses." });
+    if (String(input.note ?? "").includes("[mock:429]")) return send(429, { code: "rate_limited", message: "Too many reports from this address.", fix: "Wait about 5 minutes.", retry_after_seconds: 240 });
+    if (String(input.note ?? "").includes("[mock:503]")) return send(503, { code: "catalogue_loading", message: "The catalogue is loading.", fix: "Retry in a few seconds." });
+    return send(200, { report_id: "00000000-0000-4000-8000-000000000001", status: "received", course_code: input.course_code, dataset_release_id: release, data_as_of: DATA_AS_OF, next_steps: [] });
   }
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));

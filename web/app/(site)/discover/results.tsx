@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
-import { api, ApiError, type RecommendIn, type Schemas } from "@/lib/api/client";
+import { api, ApiError, getThresholds, type RecommendIn, type Schemas } from "@/lib/api/client";
 import { isWeak, rankBand, reasons, TOP_FEW } from "@/lib/discover";
 import { plural } from "@/lib/grades";
 import type { I18n, Locale } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { readState, toFilter } from "@/lib/search-params";
+import type { Thresholds } from "@/lib/thresholds";
 
 const PAGE_SIZE = 20; // REC-08: paginated, never more than 50
 const VIA_SHOWN = 3;
@@ -26,8 +27,9 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
   const offset = cursor ? Math.max(0, Math.floor(Number(params.offset?.[0])) || 0) : 0;
   let res: Schemas["RecommendCoursesOut"];
   let titles: Map<string, string>;
+  let thresholds: Thresholds;
   try {
-    [res, titles] = await Promise.all([
+    [res, titles, thresholds] = await Promise.all([
       api.recommendCourses({
         basket_codes: basket,
         interests_text: interests || null,
@@ -42,6 +44,7 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
             () => new Map<string, string>(),
           )
         : new Map<string, string>(),
+      getThresholds(),
     ]);
   } catch (e) {
     return <Failure error={e} i18n={i18n} />;
@@ -107,7 +110,7 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
               const band = rankBand(rank);
               const why = reasons(c.breakdown, c.score);
               return (
-                <CourseRow key={c.code} c={c} rank={rank} i18n={i18n} plainLink>
+                <CourseRow key={c.code} c={c} rank={rank} i18n={i18n} thresholds={thresholds} plainLink>
                   {band !== 2 && <span className="label-mono mt-1 block text-muted-foreground">{d.bands[band]}</span>}
                   {inputs > 1 && rank <= TOP_FEW && (
                     <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-caption font-normal">

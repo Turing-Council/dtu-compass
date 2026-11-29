@@ -5,6 +5,7 @@ import { SearchForm } from "@/components/search-form";
 import { Badge } from "@/components/ui/badge";
 import { getI18n } from "@/lib/i18n-server";
 import { SAMPLE_COURSE } from "@/lib/sample-data";
+import { FALLBACK_THRESHOLDS } from "@/lib/thresholds";
 import { alternates } from "@/lib/seo";
 
 const EXAMPLES = ["02105", "01005", "02450"];
@@ -47,7 +48,7 @@ export default async function Home() {
             <p className="font-semibold">
               <span className="label-mono">{SAMPLE_COURSE.code}</span> {t.home.sampleTitle}
             </p>
-            <GradeDistribution grades={SAMPLE_COURSE.grades} caption={t.home.sampleCaption} className="mt-5" i18n={i18n} />
+            <GradeDistribution grades={SAMPLE_COURSE.grades} caption={t.home.sampleCaption} className="mt-5" i18n={i18n} thresholds={FALLBACK_THRESHOLDS} />
           </div>
         </div>
         <BitGridStrip />

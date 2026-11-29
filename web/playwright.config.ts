@@ -1,15 +1,17 @@
 import { defineConfig } from "@playwright/test";
 
 // Smoke test of the built app (`pnpm build` first) against e2e/mock-api.ts: no backend needed.
-// It runs the standalone server.js that ships in the Docker image three times: against a healthy mock API,
-// against one that answers 503 (catalogue loading) and against one that answers a routing 404 (wrong API_URL).
-export const PORTS = { api: 8100, web: 3200, downApi: 8101, downWeb: 3201, strayApi: 8102, strayWeb: 3202 };
+// It runs the standalone server.js that ships in the Docker image five times: against a healthy mock API,
+// against one that answers 503 (catalogue loading), against one that answers a routing 404 (wrong API_URL) and
+// against one whose published thresholds a test changes (e2e/thresholds.spec.ts) and
+// against one that only e2e/report.spec.ts reads the call log of (other tests clear the shared log).
+export const PORTS = { api: 8100, web: 3200, downApi: 8101, downWeb: 3201, strayApi: 8102, strayWeb: 3202, thresholdsApi: 8103, thresholdsWeb: 3203, reportApi: 8104, reportWeb: 3204 };
 
 const standalone = (port: number, api: number) => ({
   command: "node .next/standalone/server.js", // static/ and public/ are copied in by `just test-web-e2e`
   port,
   // The /discover rate limit (lib/rate-limit.ts) is per client and every test is one client: lift it here.
-  env: { PORT: String(port), HOSTNAME: "127.0.0.1", API_URL: `http://localhost:${api}`, SITE_URL: `http://localhost:${port}`, DISCOVER_RATE_PER_MINUTE: "100000" },
+  env: { PORT: String(port), HOSTNAME: "127.0.0.1", API_URL: `http://localhost:${api}`, SITE_URL: `http://localhost:${port}`, DISCOVER_RATE_PER_MINUTE: "100000", REPORT_RATE_PER_MINUTE: "100000" },
   reuseExistingServer: !process.env.CI,
 });
 
@@ -22,8 +24,12 @@ export default defineConfig({
     { command: `node e2e/mock-api.ts ${PORTS.api}`, port: PORTS.api, reuseExistingServer: !process.env.CI },
     { command: `node e2e/mock-api.ts ${PORTS.downApi}`, port: PORTS.downApi, env: { MOCK_UNAVAILABLE: "1" }, reuseExistingServer: !process.env.CI },
     { command: `node e2e/mock-api.ts ${PORTS.strayApi}`, port: PORTS.strayApi, env: { MOCK_GENERIC_404: "1" }, reuseExistingServer: !process.env.CI },
+    { command: `node e2e/mock-api.ts ${PORTS.thresholdsApi}`, port: PORTS.thresholdsApi, reuseExistingServer: !process.env.CI },
+    { command: `node e2e/mock-api.ts ${PORTS.reportApi}`, port: PORTS.reportApi, reuseExistingServer: !process.env.CI },
     standalone(PORTS.web, PORTS.api),
     standalone(PORTS.downWeb, PORTS.downApi),
     standalone(PORTS.strayWeb, PORTS.strayApi),
+    standalone(PORTS.thresholdsWeb, PORTS.thresholdsApi),
+    standalone(PORTS.reportWeb, PORTS.reportApi),
   ],
 });

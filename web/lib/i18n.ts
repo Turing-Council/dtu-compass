@@ -100,7 +100,7 @@ const en = {
     missing: {
       none: ["No data", "Not available for this course"],
       hidden: ["Hidden", "Not shown for 3 or fewer students"],
-      few: ["Too few", "Fewer than 5 students: not shown"],
+      few: ["Too few", "Fewer than {n} students: not shown"], // {n}: thresholds.minShareN
       passfail: ["Pass/fail", "Graded pass/fail, so there is no average"],
     } as Record<"none" | "hidden" | "few" | "passfail", [string, string]>,
   },
@@ -210,6 +210,27 @@ const en = {
     fewVotes: (n: number) => `Fewer than ${n} responses: read with care.`,
     overworked: (pct: string) => `${pct}% said the course took much more time than its ECTS suggest.`,
     answersCaption: (label: string, lo: string, hi: string) => `${label}: answers from 1 (${lo}) to 5 (${hi})`,
+    // Client strings of the "Report a data issue" island (FDB-01): plain text, `{n}` is filled in by report-island-body.tsx.
+    report: {
+      prompt: "Does something here differ from DTU's own pages?",
+      open: "Report a data issue",
+      kind: "What is wrong?",
+      kinds: { schedule: "Schedule (slots, periods, exam)", prereqs: "Prerequisites", grades: "Grades or evaluations", other: "Something else" } as Record<string, string>,
+      note: "Details (optional)",
+      noteHint: "What is wrong and what it should say. Plain text, no personal data.",
+      count: "{n} of {max} bytes",
+      privacy: "Anonymous. We send the course code, what you picked and your note, nothing else.",
+      send: "Send report",
+      sending: "Sending…",
+      trap: "Leave this empty",
+      thanks: "Thanks — we'll check it.",
+      needKind: "Choose what is wrong.",
+      tooLong: "The note is over the 4 KB limit. Shorten it.",
+      limited: "Too many reports from this network. Try again in a few minutes.",
+      limitedAfter: "Too many reports from this network. Try again in about {n} min.",
+      unavailable: "We couldn't send the report. Your text is still here: try again in a moment.",
+      invalid: "We couldn't accept that report. Check the note and try again.",
+    },
     metaDescription: (code: string, title: string, facts: string, text: string) =>
       `Grades, evaluations and prerequisites for DTU course ${code} ${title} (${facts}). ${text}`,
     metaFacts: (ects: string | null, levels: string, langs: string) =>
@@ -649,7 +670,7 @@ const en = {
         },
         {
           q: "Why does a course say “Too few” or “Hidden”?",
-          a: "DTU hides grades when 3 or fewer students took an exam. We don't show an average or shares below 5 students, because a handful of people says very little. Every number shows how many students it is based on.",
+          a: "DTU hides grades when 3 or fewer students took an exam. We don't show an average or shares below {n} students, because a handful of people says very little. Every number shows how many students it is based on.",
         },
         {
           q: "Why is there no average grade for a course?",
@@ -845,7 +866,7 @@ const da: Dict = {
     missing: {
       none: ["Ingen data", "Ikke tilgængelig for dette kursus"],
       hidden: ["Skjult", "Vises ikke ved 3 studerende eller færre"],
-      few: ["For få", "Under 5 studerende: vises ikke"],
+      few: ["For få", "Under {n} studerende: vises ikke"],
       passfail: ["Bestået/ikke bestået", "Bedømmes bestået/ikke bestået, så der er intet gennemsnit"],
     },
   },
@@ -955,6 +976,26 @@ const da: Dict = {
     fewVotes: (n) => `Færre end ${n} besvarelser: læs med forbehold.`,
     overworked: (pct) => `${pct} % sagde, at kurset tog meget mere tid, end ECTS-pointene tilsiger.`,
     answersCaption: (label, lo, hi) => `${label}: svar fra 1 (${lo}) til 5 (${hi})`,
+    report: {
+      prompt: "Afviger noget her fra DTU's egne sider?",
+      open: "Rapportér en datafejl",
+      kind: "Hvad er forkert?",
+      kinds: { schedule: "Skema (moduler, perioder, eksamen)", prereqs: "Forudsætninger", grades: "Karakterer eller evalueringer", other: "Noget andet" },
+      note: "Detaljer (valgfrit)",
+      noteHint: "Hvad er forkert, og hvad skal der stå. Almindelig tekst, ingen personoplysninger.",
+      count: "{n} af {max} byte",
+      privacy: "Anonymt. Vi sender kursuskoden, dit valg og din tekst, intet andet.",
+      send: "Send rapport",
+      sending: "Sender…",
+      trap: "Lad stå tomt",
+      thanks: "Tak — vi kigger på det.",
+      needKind: "Vælg, hvad der er forkert.",
+      tooLong: "Teksten er over grænsen på 4 KB. Gør den kortere.",
+      limited: "For mange rapporter fra dette netværk. Prøv igen om et par minutter.",
+      limitedAfter: "For mange rapporter fra dette netværk. Prøv igen om ca. {n} min.",
+      unavailable: "Vi kunne ikke sende rapporten. Din tekst er her stadig: prøv igen om lidt.",
+      invalid: "Vi kunne ikke tage imod rapporten. Tjek teksten og prøv igen.",
+    },
     metaDescription: (code, title, facts, text) => `Karakterer, evalueringer og forudsætninger for DTU-kurset ${code} ${title} (${facts}). ${text}`,
     metaFacts: (ects, levels, langs) => [ects && `${ects} ECTS`, levels, langs].filter(Boolean).join(", "),
   },
@@ -1390,7 +1431,7 @@ const da: Dict = {
         },
         {
           q: "Hvorfor står der “For få” eller “Skjult” ved et kursus?",
-          a: "DTU skjuler karakterer, når 3 studerende eller færre var til eksamen. Vi viser hverken gennemsnit eller andele under 5 studerende, fordi en lille håndfuld siger meget lidt. Hvert tal viser, hvor mange studerende det bygger på.",
+          a: "DTU skjuler karakterer, når 3 studerende eller færre var til eksamen. Vi viser hverken gennemsnit eller andele under {n} studerende, fordi en lille håndfuld siger meget lidt. Hvert tal viser, hvor mange studerende det bygger på.",
         },
         {
           q: "Hvorfor er der intet karaktergennemsnit for et kursus?",

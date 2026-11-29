@@ -5,6 +5,7 @@ import { BitGridStrip } from "@/components/bit-grid-strip";
 import { CompassMark } from "@/components/compass-mark";
 import { GradeDistribution } from "@/components/grade-distribution";
 import { MetricTile } from "@/components/metric-tile";
+import { FALLBACK_THRESHOLDS } from "@/lib/thresholds";
 import { SearchForm } from "@/components/search-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -143,8 +144,8 @@ function Components() {
           <CardDescription>Autumn · Mon 8–12 · written exam, 4 hours, all aids.</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-2">
-          <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleUnit={GRADED} />
-          <MetricTile label="Avg grade" value="6.9" sampleSize={294} sampleUnit={GRADED} />
+          <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleUnit={GRADED} thresholds={FALLBACK_THRESHOLDS} />
+          <MetricTile label="Avg grade" value="6.9" sampleSize={294} sampleUnit={GRADED} thresholds={FALLBACK_THRESHOLDS} />
         </CardContent>
         <CardFooter className="justify-between gap-2">
           <span className="text-caption text-muted-foreground">Sample data</span>
@@ -183,7 +184,7 @@ function Components() {
           Design and analysis of algorithms and data structures.
         </TabsContent>
         <TabsContent value="grades">
-          <GradeDistribution grades={SAMPLE_COURSE.grades} caption={SAMPLE_COURSE.caption} />
+          <GradeDistribution grades={SAMPLE_COURSE.grades} caption={SAMPLE_COURSE.caption} thresholds={FALLBACK_THRESHOLDS} />
         </TabsContent>
         <TabsContent value="reviews" className="text-muted-foreground">
           Evaluation distributions go here.
@@ -283,16 +284,16 @@ export default function StyleguidePage() {
       <Section id="primitives" title="Data primitives">
         <ThemePair>
           <div className="grid grid-cols-2 gap-2">
-            <MetricTile label="Rating" value="4.1" unit="/ 5" sampleSize={812} detail="Top 20% in department" />
-            <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleUnit={GRADED} />
-            <MetricTile label="Workload" value="High" sampleSize={1} />
-            <MetricTile label="Avg grade" value={null} sampleSize={null} missing="hidden" />
-            <MetricTile label="Rating" value={null} sampleSize={null} className="col-span-2 sm:col-span-1" />
+            <MetricTile label="Rating" value="4.1" unit="/ 5" sampleSize={812} detail="Top 20% in department" thresholds={FALLBACK_THRESHOLDS} />
+            <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleUnit={GRADED} thresholds={FALLBACK_THRESHOLDS} />
+            <MetricTile label="Workload" value="High" sampleSize={1} thresholds={FALLBACK_THRESHOLDS} />
+            <MetricTile label="Avg grade" value={null} sampleSize={null} missing="hidden" thresholds={FALLBACK_THRESHOLDS} />
+            <MetricTile label="Rating" value={null} sampleSize={null} className="col-span-2 sm:col-span-1" thresholds={FALLBACK_THRESHOLDS} />
           </div>
-          <GradeDistribution grades={SAMPLE_COURSE.grades} caption="Sample data · 7-step scale" className="mt-8" />
-          <GradeDistribution passFail={{ passed: 12, failed: 3 }} caption="Sample data · pass/fail only" className="mt-8" />
-          <GradeDistribution hidden caption="Hidden (3 or fewer students)" className="mt-8" />
-          <GradeDistribution grades={null} caption="No data" className="mt-8" />
+          <GradeDistribution grades={SAMPLE_COURSE.grades} caption="Sample data · 7-step scale" className="mt-8" thresholds={FALLBACK_THRESHOLDS} />
+          <GradeDistribution passFail={{ passed: 12, failed: 3 }} caption="Sample data · pass/fail only" className="mt-8" thresholds={FALLBACK_THRESHOLDS} />
+          <GradeDistribution hidden caption="Hidden (3 or fewer students)" className="mt-8" thresholds={FALLBACK_THRESHOLDS} />
+          <GradeDistribution grades={null} caption="No data" className="mt-8" thresholds={FALLBACK_THRESHOLDS} />
         </ThemePair>
         <p className="label-mono mt-8 mb-3 text-muted-foreground">Bit grid strip · decorative, along an edge</p>
         <div className="flex flex-col gap-3">

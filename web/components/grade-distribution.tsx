@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { SampleSize } from "@/components/sample-size";
 import { EN, type I18n } from "@/lib/i18n";
+import type { Thresholds } from "@/lib/thresholds";
 import { GRADE_STEPS, type Grade, percentShares, shareLabel } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
@@ -11,15 +12,13 @@ type Group = { name: string; bars: Bar[] };
 
 const MIN_BAR = 3; // % of the plot height for any non-zero bar
 const MIN_FAIL_BAR = 9; // tall enough for the hatch to show
-/** Below this many students a share is noise, so bars are labelled with counts only. */
-export const MIN_SHARE_N = 5;
 
 /**
  * Server-rendered grade histogram (PERF-03: plain SVG, no chart library).
  *
  * The 7-step scale and pass/fail are separate groups, each with its own n and its own percentages
  * (whole numbers summing to 100). Each bar shows its share and count; failing grades are hatched and
- * a legend says so, so colour is never the only signal (UX-01). Groups below SMALL_SAMPLE are marked.
+ * a legend says so, so colour is never the only signal (UX-01). Groups below `thresholds.smallSample` are marked, and below `thresholds.minShareN` bars show counts only.
  * States: `hidden` (results withheld for 3 or fewer students, CAT-11), no data (nothing passed or all
  * zero), pass/fail only. Bar heights are relative to the most common grade in the group.
  *
@@ -34,6 +33,7 @@ export function GradeDistribution({
   caption,
   className,
   i18n = EN,
+  thresholds,
 }: {
   grades?: Partial<Record<Grade, number>> | null;
   passFail?: { passed: number; failed: number } | null;
@@ -42,6 +42,7 @@ export function GradeDistribution({
   caption?: string;
   className?: string;
   i18n?: I18n;
+  thresholds: Thresholds;
 }) {
   const hatch = useId();
   const t = i18n.t.grades;
@@ -77,7 +78,7 @@ export function GradeDistribution({
         <div key={group.name} className="mt-4 first:mt-0">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <span className="text-caption">{group.name}</span>
-            <SampleSize n={n} one={i18n.t.units.student[0]} other={i18n.t.units.student[1]} i18n={i18n} />
+            <SampleSize n={n} one={i18n.t.units.student[0]} other={i18n.t.units.student[1]} i18n={i18n} thresholds={thresholds} />
           </div>
           <div
             aria-hidden
@@ -88,7 +89,7 @@ export function GradeDistribution({
               const h = b.count === 0 ? 0 : Math.max((b.count / max) * 100, b.fail ? MIN_FAIL_BAR : MIN_BAR);
               return (
                 <div key={b.label} className="flex min-w-0 flex-col items-center">
-                  <span className="text-caption tabular-nums">{n < MIN_SHARE_N ? b.count : shareLabel(b.count, pct[i])}</span>
+                  <span className="text-caption tabular-nums">{n < thresholds.minShareN ? b.count : shareLabel(b.count, pct[i])}</span>
                   <svg viewBox="0 0 10 100" preserveAspectRatio="none" className="mt-1 h-24 w-full border-b sm:h-32 lg:h-40">
                     <rect
                       y={100 - h}
@@ -101,7 +102,7 @@ export function GradeDistribution({
                     />
                   </svg>
                   <span className="mt-1 font-mono text-label font-medium">{b.label}</span>
-                  {n >= MIN_SHARE_N && (
+                  {n >= thresholds.minShareN && (
                     <span className="text-caption font-normal text-muted-foreground tabular-nums">{b.count}</span>
                   )}
                 </div>
@@ -165,7 +166,7 @@ export function GradeDistribution({
                     <tr key={b.label}>
                       <th scope="row">{b.label}</th>
                       <td>{b.count}</td>
-                      <td>{n < MIN_SHARE_N ? t.tooFew : shareLabel(b.count, pct[i])}</td>
+                      <td>{n < thresholds.minShareN ? t.tooFew : shareLabel(b.count, pct[i])}</td>
                     </tr>
                   ))}
                 </tbody>

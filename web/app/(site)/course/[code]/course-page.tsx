@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
-import { GradeDistribution, MIN_SHARE_N } from "@/components/grade-distribution";
+import { GradeDistribution } from "@/components/grade-distribution";
 import { InfoPopover } from "@/components/info-popover";
 import { MetricTile } from "@/components/metric-tile";
 import { SafeHtml } from "@/components/safe-html";
@@ -11,15 +11,16 @@ import { SampleSize } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
 import { WeekGrid } from "@/components/week-grid";
 import { PlanIsland } from "./plan-island";
-import { api, ApiError, type Course, lookupCourse, type Recommendation, type Schemas } from "@/lib/api/client";
+import { ReportIsland } from "./report-island";
+import { api, ApiError, type Course, getThresholds, lookupCourse, type Recommendation, type Schemas } from "@/lib/api/client";
 import { ects, fixed, initials, periodLabel, slotCell, slotTimes, termLabel } from "@/lib/format";
 import { percentShares, plural, shareLabel } from "@/lib/grades";
 import { type I18n, type Locale } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { plainText } from "@/lib/plain-text";
 import { alternates, OG_IMAGE, OG_LOCALE } from "@/lib/seo";
+import type { Thresholds } from "@/lib/thresholds";
 
-const FEW_VOTES = 10; // CRS-05: warn below this many evaluation responses
 type Term = Schemas["TermHistory"];
 
 /**
@@ -94,7 +95,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
   const similarCall = similarTo(code); // never rejects; runs alongside the course lookup
   const c = await loadCourse(code, year);
   const groups = c.prerequisites ?? [];
-  const [titles, similar] = await Promise.all([
+  const [titles, similar, thresholds] = await Promise.all([
     titlesFor(
       [
         ...groups.flatMap((g) => g.any_of),
@@ -105,6 +106,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       locale,
     ),
     similarCall,
+    getThresholds(), // MIN_SHARE_N, SMALL_SAMPLE and FEW_RESPONSES, from get_dataset_info (#76)
   ]);
   const stats = c.stats;
   const history = [...(stats?.history ?? [])].reverse(); // newest first
@@ -167,7 +169,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         <h2 id="glance-h" className="sr-only">
           {c18.glance}
         </h2>
-        <AtAGlance c={c} i18n={i18n} />
+        <AtAGlance c={c} i18n={i18n} thresholds={thresholds} />
       </section>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[repeat(2,minmax(0,1fr))]">
         {/* Without a week grid the card is short: don't stretch it to the height of its neighbour. */}
@@ -201,13 +203,13 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       {/* No empty sections: the at-a-glance tiles already say what is missing, once. */}
       {history.length > 0 && (
         <Section id="grades" title={c18.grades}>
-          <Grades history={history} selected={term} base={href(`/course/${c.code}${yearPath}`)} i18n={i18n} />
+          <Grades history={history} selected={term} base={href(`/course/${c.code}${yearPath}`)} i18n={i18n} thresholds={thresholds} />
         </Section>
       )}
 
       {stats && QUESTION_KEYS.some((key) => stats.evaluations[key].average != null) && (
         <Section id="evaluations" title={c18.evaluations}>
-          <Evaluations ev={stats.evaluations} i18n={i18n} />
+          <Evaluations ev={stats.evaluations} i18n={i18n} thresholds={thresholds} />
         </Section>
       )}
 
@@ -238,7 +240,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
             <CourseRowHeader i18n={i18n} />
             <ol>
               {similar.map((s) => (
-                <CourseRow key={s.code} c={s} i18n={i18n} plainLink />
+                <CourseRow key={s.code} c={s} i18n={i18n} thresholds={thresholds} plainLink />
               ))}
             </ol>
           </div>
@@ -353,6 +355,8 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
             <span className="text-caption text-muted-foreground">{c18.srcEvalsHint(c.code)}</span>
           </li>
         </ul>
+        {/* FDB-01: loads after the page, like the plan island: the cached HTML is the same for every viewer. */}
+        <ReportIsland code={c.code} s={c18.report} />
       </Section>
     </article>
   );
@@ -395,7 +399,7 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-md border border-dashed px-4 py-6 text-caption font-normal text-muted-foreground">{children}</p>;
 }
 
-function AtAGlance({ c, i18n }: { c: Course; i18n: I18n }) {
+function AtAGlance({ c, i18n, thresholds }: { c: Course; i18n: I18n; thresholds: Thresholds }) {
   const { t, tag } = i18n;
   const c18 = t.course;
   const g = c.stats?.grade;
@@ -405,7 +409,7 @@ function AtAGlance({ c, i18n }: { c: Course; i18n: I18n }) {
   }
   const graded = { one: t.units.gradedTotal[0], other: t.units.gradedTotal[1] };
   const hidden = g?.state === "hidden";
-  const few = !hidden && g?.students != null && g.students < MIN_SHARE_N;
+  const few = !hidden && g?.students != null && g.students < thresholds.minShareN;
   const inherited = [
     ...new Set((c.stats?.history ?? []).flatMap((h) => (h.inherited_from_code && h.grade_state === "ok" ? [h.inherited_from_code] : []))),
   ];
@@ -413,7 +417,7 @@ function AtAGlance({ c, i18n }: { c: Course; i18n: I18n }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Tile id="rating" label={c18.rating} explain={c18.explainRating} i18n={i18n}>
-        <MetricTile className="h-full" label={c18.rating} value={fixed(ev?.rating.average, 1, tag)} unit="/ 5" sampleSize={ev?.rating.votes ?? null} i18n={i18n} />
+        <MetricTile className="h-full" label={c18.rating} value={fixed(ev?.rating.average, 1, tag)} unit="/ 5" sampleSize={ev?.rating.votes ?? null} i18n={i18n} thresholds={thresholds} />
       </Tile>
       <Tile id="workload" label={c18.workload} explain={c18.explainWorkload} i18n={i18n}>
         <MetricTile
@@ -422,6 +426,7 @@ function AtAGlance({ c, i18n }: { c: Course; i18n: I18n }) {
           value={fixed(ev?.workload.average, 1, tag)}
           unit="/ 5"
           sampleSize={ev?.workload.votes ?? null}
+          thresholds={thresholds}
           detail={ev?.workload.average != null ? c18.workloadWords[Math.min(4, Math.max(0, Math.round(ev.workload.average) - 1))] : undefined}
           i18n={i18n}
         />
@@ -435,6 +440,7 @@ function AtAGlance({ c, i18n }: { c: Course; i18n: I18n }) {
           missing={hidden ? "hidden" : few ? "few" : "none"}
           sampleSize={g?.students ?? null}
           sampleUnit={graded}
+          thresholds={thresholds}
           detail={asOld}
           i18n={i18n}
         />
@@ -447,6 +453,7 @@ function AtAGlance({ c, i18n }: { c: Course; i18n: I18n }) {
           missing={hidden ? "hidden" : g?.pass_fail_only ? "passfail" : few ? "few" : "none"}
           sampleSize={g?.students ?? null}
           sampleUnit={graded}
+          thresholds={thresholds}
           detail={asOld}
           i18n={i18n}
         />
@@ -595,7 +602,7 @@ function termName(h: Term, i18n: I18n) {
 }
 
 /** CRS-04: a distribution per term (picked with a plain link) plus the per-term history table. */
-function Grades({ history, selected, base, i18n }: { history: Term[]; selected?: string; base: string; i18n: I18n }) {
+function Grades({ history, selected, base, i18n, thresholds }: { history: Term[]; selected?: string; base: string; i18n: I18n; thresholds: Thresholds }) {
   const { t, tag } = i18n;
   const current = history.find((h) => h.term === selected) ?? history.find((h) => h.grade_counts) ?? history[0];
   const gc = current.grade_counts;
@@ -623,6 +630,7 @@ function Grades({ history, selected, base, i18n }: { history: Term[]; selected?:
           grades={gc}
           passFail={gc ? { passed: gc.passed, failed: gc.failed } : null}
           i18n={i18n}
+          thresholds={thresholds}
         />
         {gc && gc.absent > 0 && (
           <p className="mt-2 text-caption font-normal text-muted-foreground">
@@ -631,12 +639,12 @@ function Grades({ history, selected, base, i18n }: { history: Term[]; selected?:
         )}
       </div>
       <h3 className="mt-10 mb-3 font-medium">{t.course.allTerms}</h3>
-      <HistoryTable history={history} i18n={i18n} />
+      <HistoryTable history={history} i18n={i18n} thresholds={thresholds} />
     </>
   );
 }
 
-function HistoryTable({ history, i18n }: { history: Term[]; i18n: I18n }) {
+function HistoryTable({ history, i18n, thresholds }: { history: Term[]; i18n: I18n; thresholds: Thresholds }) {
   const { t, tag, href } = i18n;
   const th = t.course.th;
   const none = <span className="text-muted-foreground">{t.common.noData}</span>;
@@ -665,7 +673,7 @@ function HistoryTable({ history, i18n }: { history: Term[]; i18n: I18n }) {
               ) : h.grade_state === "no_data" ? (
                 none
               ) : null;
-              const few = h.students != null && h.students < MIN_SHARE_N;
+              const few = h.students != null && h.students < thresholds.minShareN;
               return (
                 <tr key={h.term} className="border-b">
                   <th scope="row" className="py-2 pr-4 font-normal">
@@ -705,7 +713,7 @@ function HistoryTable({ history, i18n }: { history: Term[]; i18n: I18n }) {
 const QUESTION_KEYS = ["learning", "motivation", "feedback", "workload"] as const;
 
 /** CRS-05: the distribution of answers per question, its average, and a warning below 10 responses. */
-function Evaluations({ ev, i18n }: { ev: Schemas["EvalInfo"]; i18n: I18n }) {
+function Evaluations({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18n; thresholds: Thresholds }) {
   const { t, tag } = i18n;
   const rows = QUESTION_KEYS.map((key) => {
     const [label, question, ends] = t.course.questions[key];
@@ -731,30 +739,30 @@ function Evaluations({ ev, i18n }: { ev: Schemas["EvalInfo"]; i18n: I18n }) {
               <p className="mt-3 text-caption font-normal text-muted-foreground">{t.common.noData}</p>
             ) : (
               <>
-                {counts && <Answers counts={counts} ends={ends} label={label} i18n={i18n} />}
+                {counts && <Answers counts={counts} ends={ends} label={label} i18n={i18n} minShareN={thresholds.minShareN} />}
                 <div className="mt-2">
-                  <SampleSize n={m.votes} small={m.votes < FEW_VOTES} i18n={i18n} one={t.units.response[0]} other={t.units.response[1]} />
-                  {m.votes < FEW_VOTES && <p className="text-caption font-normal text-muted-foreground">{t.course.fewVotes(FEW_VOTES)}</p>}
+                  <SampleSize n={m.votes} small={m.votes < thresholds.fewResponses} i18n={i18n} thresholds={thresholds} one={t.units.response[0]} other={t.units.response[1]} />
+                  {m.votes < thresholds.fewResponses && <p className="text-caption font-normal text-muted-foreground">{t.course.fewVotes(thresholds.fewResponses)}</p>}
                 </div>
               </>
             )}
           </li>
         ))}
       </ul>
-      {ev.overworked_pct != null && totalVotes >= FEW_VOTES && (
+      {ev.overworked_pct != null && totalVotes >= thresholds.fewResponses && (
         <p className="mt-6 text-caption font-normal text-muted-foreground">{t.course.overworked(fixed(ev.overworked_pct, 0, tag) ?? "")}</p>
       )}
     </>
   );
 }
 
-/** Five bars for answers 1–5, with counts (and shares from MIN_SHARE_N responses) in text. */
-function Answers({ counts, ends, label, i18n }: { counts: number[]; ends: [string, string]; label: string; i18n: I18n }) {
+/** Five bars for answers 1–5, with counts (and shares from `minShareN` responses) in text. */
+function Answers({ counts, ends, label, i18n, minShareN }: { counts: number[]; ends: [string, string]; label: string; i18n: I18n; minShareN: number }) {
   const { t, tag } = i18n;
   const n = counts.reduce((s, x) => s + x, 0);
   const max = Math.max(1, ...counts);
   const pct = percentShares(counts);
-  const shares = n >= MIN_SHARE_N;
+  const shares = n >= minShareN;
   return (
     <figure className="mt-3">
       <div aria-hidden className="grid grid-cols-5 gap-1.5">

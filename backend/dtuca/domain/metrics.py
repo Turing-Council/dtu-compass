@@ -13,7 +13,7 @@ from statistics import mean, median
 # Named once here; `formulas.py` publishes them. Used by the backend: MIN_VOTES_BEST_VALUE,
 # PASS_FAIL_ONLY_RATIO, REAL_RUN_*. Documented only: HIDDEN_MAX_STUDENTS (DTU hides the grades;
 # the pipeline reads DTU's marker, it does not count) and MIN_SHARE_N, SMALL_SAMPLE, FEW_RESPONSES
-# (display thresholds the web applies; a web test checks they match, #76 reads them from the API).
+# (display thresholds the web applies; it reads them from get_dataset_info's formulas, #76).
 
 HIDDEN_MAX_STUDENTS = 3  # DTU hides a term's grades when this many students or fewer sat the exam
 MIN_SHARE_N = 5  # web: below this many students no average, pass rate or shares are shown
