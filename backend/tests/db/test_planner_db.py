@@ -17,9 +17,11 @@ from catalogue.course_fixtures import FixedSnapshot, mcp_client
 from catalogue.factories import offering, snapshot
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from dtuca.api.app import create_app
+from dtuca.catalogue.payloads import CourseText, build_course_stats
 from dtuca.catalogue.snapshot import Snapshot, StudyLineRec
 from dtuca.db import models as m
 from dtuca.pipeline import cli
@@ -180,7 +182,7 @@ async def test_the_template_is_returned_as_stored_without_a_start_term(
 ) -> None:
     tid = add_template(factory, FIRST_YEAR)
     out = await call(snap, factory, "get_shared_plan", template_id=tid)
-    assert out["shifted_semesters"] == 0 and not out["realigned"]
+    assert out["shifted_years"] == 0 and not out["realigned"]
     assert [(i["code"], i["start_term"], i["suggested"]) for i in out["items"]] == FIRST_YEAR
     assert all(i["warnings"] == [] for i in out["items"])
     # SEC-06: text from the database is in *_untrusted fields only
@@ -196,7 +198,7 @@ async def test_a_start_whole_years_later_keeps_every_period(
     tid = add_template(factory, FIRST_YEAR)
     out = await call(snap, factory, "get_shared_plan", template_id=tid, start_term="2029-autumn")
     assert (
-        out["shifted_semesters"] == 4
+        out["shifted_years"] == 2
         and not out["realigned"]
         and out["warnings"]
         == ["Items marked suggested are electives to swap for the student's own pick."]
@@ -211,25 +213,36 @@ async def test_a_start_whole_years_later_keeps_every_period(
     assert all(i["warnings"] == [] for i in out["items"])
 
 
-async def test_the_other_semester_realigns_and_warns_on_every_misfit(
+async def test_the_other_semester_shifts_whole_years_and_warns_only_on_misfits(
     snap: Snapshot, factory: sessionmaker[Session]
 ) -> None:
     tid = add_template(
         factory,
-        [*FIRST_YEAR, ("02100", "2027-autumn", False), ("99999", "2027-autumn", False)],
+        [
+            *FIRST_YEAR,
+            ("01001", "2028-spring", False),  # an autumn course the template put in spring
+            ("02100", "2027-autumn", False),
+            ("99999", "2027-autumn", False),
+        ],
     )
     out = await call(snap, factory, "get_shared_plan", template_id=tid, start_term="2028-spring")
-    assert out["realigned"] and out["shifted_semesters"] == 1
-    got = {i["code"]: (i["start_term"], [w["code"] for w in i["warnings"]]) for i in out["items"]}
-    assert got["01001"] == ("2028-spring", ["not_offered"])  # an autumn course, now in spring
-    assert got["42620"] == ("2028-jun", ["not_offered"])  # January moves to June
-    assert got["01002"] == ("2028-autumn", ["not_offered"])  # a spring course, now in autumn
-    assert got["02110"] == ("2028-autumn", [])  # offered in both
-    assert got["02100"][1] == ["discontinued", "not_offered"]
-    assert got["99999"][1] == ["unknown_course"]
-    assert "5 of 6" in out["warnings"][0] and "Swap or move" in " ".join(out["next_steps"])
-    msg = next(w["message"] for i in out["items"] if i["code"] == "01001" for w in i["warnings"])
-    assert "2028-spring" in msg and "autumn" in msg
+    assert out["realigned"] and out["shifted_years"] == 0
+    got = [(i["code"], i["start_term"], [w["code"] for w in i["warnings"]]) for i in out["items"]]
+    assert got == [
+        ("01001", "2028-autumn", []),  # autumn stays autumn: the one after the start
+        ("42620", "2029-jan", []),
+        ("01002", "2028-spring", []),  # spring stays in the start spring
+        ("02110", "2028-spring", []),
+        ("01001", "2028-spring", ["not_offered"]),  # still wrong in the template: still flagged
+        ("02100", "2028-autumn", ["discontinued"]),
+        ("99999", "2028-autumn", ["unknown_course"]),
+    ]
+    assert "autumn and January courses moved" in out["warnings"][0]
+    assert "3 of 7" in " ".join(out["warnings"]) and "Swap or move" in " ".join(out["next_steps"])
+    spring = await call(snap, factory, "get_shared_plan", template_id=tid, start_term="2030-spring")
+    assert spring["shifted_years"] == 2 and spring["items"][0]["start_term"] == "2030-autumn"
+    back = await call(snap, factory, "get_shared_plan", template_id=tid, start_term="2027-autumn")
+    assert [i["start_term"] for i in back["items"]][:4] == [t for _, t, _ in FIRST_YEAR]
 
 
 async def test_plan_json_chains_into_validate_and_make_plan_link(
@@ -276,7 +289,7 @@ async def test_unreviewed_and_hidden_templates_are_not_served(
     snap: Snapshot, factory: sessionmaker[Session]
 ) -> None:
     draft = add_template(factory, FIRST_YEAR, reviewed=False)
-    hidden = add_template(factory, FIRST_YEAR, hidden=True)
+    hidden = add_template(factory, FIRST_YEAR, hidden=True, programme="bsc-hidden")
     for tid in (draft, hidden):
         with pytest.raises(ToolError) as e:
             await call(snap, factory, "get_shared_plan", template_id=tid)
@@ -359,6 +372,56 @@ async def test_rate_limit_is_per_ip_and_dtu_egress_is_exempt(
     assert len(rows(factory)) == 2 + 1 + 10
 
 
+def test_one_ipv6_prefix_is_one_bucket(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A /64 belongs to one subscriber: cycling through its addresses is not a way around."""
+    monkeypatch.setenv("FEEDBACK_RATE_PER_HOUR", "2")
+    feedback.reset_rate_limit()
+    assert feedback.bucket("2001:db8:1:2::1") == feedback.bucket("2001:db8:1:2:ffff::9")
+    assert feedback.bucket("2001:db8:1:3::1") != feedback.bucket("2001:db8:1:2::1")
+    assert feedback.bucket("::ffff:1.2.3.4") == feedback.bucket("1.2.3.4") == "1.2.3.4"
+    assert feedback.bucket(None) == feedback.bucket("not an ip") == "unknown"
+    hits = [feedback.retry_after(f"2001:db8:1:2::{n:x}", now=n) for n in range(1, 5)]
+    assert hits[:2] == [None, None] and all(h for h in hits[2:])
+    assert feedback.retry_after("2001:db8:1:3::1", now=5) is None  # the next /64 is separate
+    feedback.reset_rate_limit()
+
+
+def test_flooding_with_new_addresses_never_resets_anyone_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FEEDBACK_RATE_PER_HOUR", "1")
+    monkeypatch.setattr(feedback, "_MAX_TRACKED", 50)
+    feedback.reset_rate_limit()
+    assert feedback.retry_after("198.51.100.1", now=0) is None
+    assert feedback.retry_after("198.51.100.1", now=1)  # limited
+    for n in range(40):  # fewer than the cap: the limited address is still remembered
+        feedback.retry_after(f"203.0.113.{n}", now=2 + n)
+    assert feedback.retry_after("198.51.100.1", now=60)
+    for n in range(500):  # a flood far over the cap: old buckets go one by one, size is bounded
+        feedback.retry_after(f"10.{n // 250}.{n % 250}.1", now=100 + n)
+        assert len(feedback._hits) <= 50
+    assert len(feedback._hits) == 50  # evicted a bucket at a time, never cleared
+    feedback.reset_rate_limit()
+
+
+def test_bad_network_settings_stop_the_server_at_startup(
+    monkeypatch: pytest.MonkeyPatch, snap: Snapshot
+) -> None:
+    for name, value in (
+        ("TRUSTED_PROXY_CIDRS", "10.0.0.0/8, oops"),
+        ("CDN_CIDRS", "nope"),
+        ("FEEDBACK_ALLOWLIST_CIDRS", "192.0.2.0/99"),
+        ("FEEDBACK_RATE_PER_HOUR", "lots"),
+        ("FEEDBACK_RATE_PER_HOUR", "0"),
+    ):
+        monkeypatch.setenv(name, value)
+        with pytest.raises(RuntimeError, match=name), TestClient(create_app(FixedSnapshot(snap))):
+            pass
+        monkeypatch.delenv(name)
+    with TestClient(create_app(FixedSnapshot(snap))) as client:  # and a clean one starts
+        assert client.get("/healthz").status_code == 200
+
+
 def test_the_window_slides() -> None:
     feedback.reset_rate_limit()
     ip = "198.51.100.1"
@@ -385,13 +448,18 @@ async def test_discord_is_pinged_only_when_configured_and_never_blocks_the_repor
     await call(snap, factory, "report_data_issue", course_code="01001", kind="grades")
     assert sent == []
     monkeypatch.setenv("FEEDBACK_DISCORD_WEBHOOK_URL", "https://discord.test/hook/secret-token")
+    note = "@everyone [click](https://evil.test) ``` closes the block `x`"
     out = await call(
-        snap, factory, "report_data_issue", course_code="01001", kind="grades", note="@everyone hi"
+        snap, factory, "report_data_issue", course_code="01001", kind="grades", note=note
     )
     assert out["status"] == "received" and done.wait(5)
     url, body = sent[0]
     assert url.endswith("secret-token") and body["allowed_mentions"] == {"parse": []}
+    assert body["flags"] == 4  # no embeds
     assert "01001 grades" in body["content"] and out["report_id"] in body["content"]
+    _header, _, quoted = body["content"].partition("\n")
+    assert quoted.startswith("```\n") and quoted.endswith("\n```")
+    assert "```" not in quoted[4:-4]  # the note cannot close its own block
 
 
 def test_the_webhook_url_is_never_logged(
@@ -410,7 +478,7 @@ async def test_three_reports_on_one_course_and_release_make_a_triage_hint(
     snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     texts: list[str] = []
-    monkeypatch.setattr(feedback, "notify", texts.append)
+    monkeypatch.setattr(feedback, "notify", lambda text, note=None: texts.append(text))
     for _ in range(3):
         await call(snap, factory, "report_data_issue", course_code="01001", kind="prereqs")
     assert "reports on this course" not in texts[1] and "3 reports on this course" in texts[2]
@@ -471,14 +539,14 @@ def test_rest_reports_as_web_and_serves_templates(
     assert {"make_plan_link", "list_templates", "get_shared_plan", "report_data_issue"} <= names
 
 
-def test_rest_rate_limit_reads_the_cdn_header_only_from_cdn_ranges(
+def test_rest_rate_limit_reads_proxy_headers_only_from_trusted_peers(
     snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("FEEDBACK_RATE_PER_HOUR", "1")
-    monkeypatch.setenv("CDN_CIDRS", "10.0.0.0/8")
+    monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "10.0.0.0/8")
     client = TestClient(create_app(FixedSnapshot(snap), sessions=factory))
     body = {"course_code": "01001", "kind": "other"}
-    # The test client's peer is not in CDN_CIDRS, so a spoofed header changes nothing.
+    # The test client's peer is not in TRUSTED_PROXY_CIDRS, so a spoofed header changes nothing.
     assert (
         client.post(
             "/api/v1/report_data_issue", json=body, headers={"cf-connecting-ip": "1.1.1.1"}
@@ -517,8 +585,19 @@ async def test_agent_flow_over_mcp_in_four_calls(
         link = await tool(
             "make_plan_link", {"plan_json": {**plan["plan_json"], "title": "My first year"}}
         )
+        spring = await tool("get_shared_plan", {"template_id": chosen, "start_term": "2028-spring"})
+        spring_check = await tool("validate_plan", {"plan_json": spring["plan_json"]})
+        spring_link = await tool("make_plan_link", {"plan_json": spring["plan_json"]})
         report = await c.call_tool("report_data_issue", {"course_code": "01001", "kind": "other"})
-    assert calls == 4 <= 6
+    assert calls - 3 == 4 <= 6  # list -> get(start_term) -> validate -> link; then a spring start
+    assert [i["start_term"] for i in spring_check["plan"]["items"]] == [
+        "2028-autumn",
+        "2029-jan",
+        "2028-spring",
+        "2028-spring",
+    ]
+    assert spring_check["issue_counts"]["error"] == 0 and spring["warnings"]
+    assert json.loads(unpack(spring_link["url"]))["start_term"] == "2028-spring"
     assert link["url"].startswith("http://localhost:3000/plan/import#v1.")
     body = json.loads(unpack(link["url"]))
     assert body["title"] == "My first year" and len(body["items"]) == 4
@@ -557,25 +636,33 @@ def test_templates_draft_review_and_purge_commands(
             s, pipeline_store, ["2025-2026", "2026-2027"], publish_if_valid=True
         )
         assert done.published, done.report.errors
-    root = ["--raw-store", str(pipeline_store.root)]
 
-    assert cli.main([*root, "templates", "draft", "--start-year", "2027", "--dry-run"]) == 0
+    assert cli.main(["templates", "draft", "--start-year", "2027", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "Software Technology" in out and "(dry_run)" in out
     with factory() as s:
         assert s.scalar(select(func.count()).select_from(m.Plan)) == 0
 
-    assert cli.main([*root, "templates", "draft", "--start-year", "2027"]) == 0
+    assert cli.main(["templates", "draft", "--start-year", "2027"]) == 0
     plan = next(p for p in rows_of_plans(factory) if p.programme_code == PROGRAMME)
     assert not plan.reviewed and plan.template_kind == "starter" and plan.owner_id is None
     assert plan.programme_code == PROGRAMME and plan.start_term == "2027-autumn"
     assert plan.source_release_id is not None and plan.title.startswith("Software Technology (BSc)")
     with factory() as s:
+        stored = dict(
+            s.execute(
+                select(m.CourseStudyLine.code, m.CourseStudyLine.category).where(
+                    m.CourseStudyLine.academic_year == "2026-2027",
+                    m.CourseStudyLine.study_line_code == PROGRAMME,
+                )
+            ).all()
+        )
         codes = set(s.scalars(select(m.PlanItem.course_code)))
+    assert stored["MA100"] == "foundation" and stored["KU002"] == "programme"
     assert "02105" not in codes  # only the BSc categories count, an MSc one does not
     assert codes and codes <= {"MA100", "KU002"}
 
-    assert cli.main([*root, "templates", "draft", "--start-year", "2027"]) == 0  # replaced in place
+    assert cli.main(["templates", "draft", "--start-year", "2027"]) == 0  # replaced in place
     assert plan.id in [p.id for p in rows_of_plans(factory)]
     assert len([p for p in rows_of_plans(factory) if p.programme_code == PROGRAMME]) == 1
 
@@ -583,7 +670,7 @@ def test_templates_draft_review_and_purge_commands(
     assert "DRAFT" in capsys.readouterr().out
     assert cli.main(["templates", "review", "--id", str(plan.id), "--approve"]) == 0
     assert reviewed(factory, plan.id)
-    assert cli.main([*root, "templates", "draft", "--start-year", "2027"]) == 0  # never touched
+    assert cli.main(["templates", "draft", "--start-year", "2027"]) == 0  # never touched
     assert "kept_reviewed" in capsys.readouterr().out and reviewed(factory, plan.id)
     assert cli.main(["templates", "review", "--id", str(plan.id), "--unapprove"]) == 0
     assert not reviewed(factory, plan.id)
@@ -614,10 +701,32 @@ def rows_of_plans(f: sessionmaker[Session]) -> list[m.Plan]:
         return list(s.scalars(select(m.Plan)))
 
 
-def test_drafting_needs_a_published_release_and_raw_pages(
-    factory: sessionmaker[Session], tmp_path: Any, capsys: pytest.CaptureFixture[str]
+def test_drafting_needs_a_published_release_with_categories(
+    factory: sessionmaker[Session], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert (
-        cli.main(["--raw-store", str(tmp_path), "templates", "draft", "--start-year", "2027"]) == 1
-    )
+    assert cli.main(["templates", "draft", "--start-year", "2027"]) == 1
     assert "no release is published" in capsys.readouterr().out
+    with factory.begin() as s:  # a release from before the column: courses, no categories
+        s.add(m.CurrentRelease(id=1, release_id=3))
+        s.add(
+            m.Course(
+                release_id=3,
+                academic_year="2026-2027",
+                code="01001",
+                text_json=CourseText().model_dump(mode="json"),
+                stats_json=build_course_stats([]).model_dump(mode="json"),
+            )
+        )
+    assert cli.main(["templates", "draft", "--start-year", "2027"]) == 1
+    assert "no study-line categories" in capsys.readouterr().out
+
+
+def test_there_is_one_starter_template_per_programme_and_start_term(
+    factory: sessionmaker[Session],
+) -> None:
+    add_template(factory, FIRST_YEAR[:1], reviewed=False)
+    with pytest.raises(IntegrityError):
+        add_template(factory, FIRST_YEAR[:1])
+    add_template(factory, FIRST_YEAR[:1], start_term="2028-autumn")  # another term is fine
+    add_template(factory, FIRST_YEAR[:1], kind="curated")  # and another kind
+    add_template(factory, FIRST_YEAR[:1], kind="curated")  # curated ones may repeat

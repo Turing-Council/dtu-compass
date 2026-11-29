@@ -1,8 +1,7 @@
 """Admin commands next to the pipeline: ``templates draft|list|review`` and ``feedback purge``.
 
 Kept apart from ``cli.py`` (which only calls ``add_commands`` and ``run``) so the two stay easy to
-merge. Both need ``DATABASE_URL``; ``templates draft`` also reads the raw store (``--raw-store``
-before the command, as for the other commands).
+merge. Both need ``DATABASE_URL``.
 """
 
 import argparse
@@ -50,7 +49,6 @@ def run(args: Namespace) -> int:
 
 
 def _templates(args: Namespace, session: Session) -> int:
-    from dtuca.pipeline.fetch import RawStore
     from dtuca.pipeline.templates import (
         TemplateError,
         all_templates,
@@ -63,7 +61,6 @@ def _templates(args: Namespace, session: Session) -> int:
         if args.action == "draft":
             release, year, results = draft_all(
                 session,
-                RawStore(args.raw_store),
                 args.start_year,
                 programmes=args.programme,
                 dry_run=args.dry_run,

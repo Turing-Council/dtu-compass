@@ -13,10 +13,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
 import dtuca.tools  # noqa: F401  (registers the tools)
+from dtuca.api import clientip
+from dtuca.api.limits import BodyLimit
 from dtuca.api.mcp import PublicMcp, security_from_env
 from dtuca.api.rest import NO_STORE, mount_rest
 from dtuca.catalogue.snapshot import Snapshot, SnapshotHolder
 from dtuca.db.session import database_url
+from dtuca.tools import feedback
 from dtuca.tools.registry import REGISTRY, Registry, ToolError
 
 
@@ -56,6 +59,8 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        clientip.check_env()  # a bad CIDR or limit stops the server here, not every request
+        feedback.check_env()
         owned = None
         if snapshots is None and os.environ.get("DATABASE_URL"):
             owned = SnapshotHolder.from_env()
@@ -77,6 +82,7 @@ def create_app(
             engine.dispose()
 
     app = FastAPI(title="DTU Compass", lifespan=lifespan)
+    app.add_middleware(BodyLimit)
     app.state.snapshots = snapshots
     app.state.sessions = sessions
 

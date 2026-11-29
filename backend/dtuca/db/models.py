@@ -215,6 +215,7 @@ class StudyLine(Base):
 class CourseStudyLine(Base):
     __tablename__ = "course_study_line"
     __table_args__ = (
+        _check_in("category", ("foundation", "programme")),
         _course_fk(),
         ForeignKeyConstraint(
             ["release_id", "study_line_code"],
@@ -228,6 +229,10 @@ class CourseStudyLine(Base):
     academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, primary_key=True)
     study_line_code: Mapped[str] = mapped_column(Text, primary_key=True)
+    # How the course page files the course under the line: "Polytechnical foundation (BSc), X" is
+    # foundation, "Programme specific course (BSc), X" is programme; NULL for any other heading
+    # (and for releases imported from before the column existed). Feeds the starter templates.
+    category: Mapped[str | None] = mapped_column(Text)
 
 
 class CourseEmbedding(Base):
@@ -266,6 +271,14 @@ class Plan(Base):
             "programme_code",
             "start_term",
             postgresql_where=text("template_kind IS NOT NULL"),
+        ),
+        # One starter template (draft or reviewed) per programme and start term.
+        Index(
+            "uq_plan_starter",
+            "programme_code",
+            "start_term",
+            unique=True,
+            postgresql_where=text("template_kind = 'starter'"),
         ),
         UniqueConstraint("slug", name="uq_plan_slug"),
     )
@@ -325,6 +338,8 @@ class Feedback(Base):
         _check_in("status", ("new", "triaged", "resolved", "wontfix")),
         Index("ix_feedback_created_at", "created_at"),
         Index("ix_feedback_course", "course_code", "dataset_release_id"),
+        Index("ix_feedback_source", "source"),
+        Index("ix_feedback_sentry_event_id", "sentry_event_id"),
     )
 
     id: Mapped[UUID] = mapped_column(

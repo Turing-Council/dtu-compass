@@ -73,9 +73,11 @@ export interface paths {
          * get_shared_plan
          * @description Read a programme starter template and shift it to the student's start: `template_id` from
          *     list_templates, `start_term` YYYY-autumn or YYYY-spring (omit for the stored start). The plan
-         *     moves by whole semesters: a start whole years later keeps every term; a start in the other
-         *     semester (autumn instead of spring or the reverse) realigns every course and puts a warning on
-         *     each one not offered in its new term. Items marked `suggested` are electives the student is
+         *     moves by whole academic years only and every course keeps its period (an autumn course stays
+         *     in an autumn). A start whole years later moves everything alike; a spring start for an autumn
+         *     template sends autumn and January courses to the next autumn and spring and summer courses to
+         *     the start spring, so prerequisites may now come late: run validate_plan. A course still not
+         *     offered in its period gets a warning. Items marked `suggested` are electives the student is
          *     expected to swap. Returns the items with `warnings`, and `plan_json`, which you can pass
          *     unchanged as `plan_json` to validate_plan and make_plan_link (add a title first). Works
          *     without an account; shared plans by slug are not supported yet.
@@ -924,16 +926,16 @@ export interface components {
             programme_name: string | null;
             /**
              * Realigned
-             * @description True when the start is in the other semester.
+             * @description True when the start is in the other semester: autumn-semester items moved one year further than the rest (see warnings).
              */
             realigned: boolean;
             /** Release Id */
             release_id: number;
             /**
-             * Shifted Semesters
-             * @description 0 = as stored; 2 = one year later; odd = realigned.
+             * Shifted Years
+             * @description Academic years between the template's start and the requested one.
              */
-            shifted_semesters: number;
+            shifted_years: number;
             /**
              * Start Term
              * @description The requested start, or the stored one.

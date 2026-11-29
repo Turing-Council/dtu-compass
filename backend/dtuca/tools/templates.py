@@ -6,9 +6,11 @@ because a reviewed template must show up without a release switch; their course 
 ECTS, offering) comes from the snapshot. ``get_shared_plan`` takes a ``template_id`` only; shared
 plan slugs arrive with the gallery (M4).
 
-Shifting (SHR-03): the plan moves by whole semesters to the requested start. A whole number of
-years keeps every period; a start in the other semester (autumn vs spring) realigns every item and
-warns on each course that is not offered in its new term.
+Shifting (SHR-03): whole academic years only, each item keeps its own period
+(``domain.terms.realign_year``). A start in the same period moves everything by the years between
+the starts; a spring start for an autumn template sends autumn and January items to the next
+autumn, spring and summer items to the start spring. Items still not offered in their period get a
+warning; prerequisite order is left to ``validate_plan``.
 """
 
 import base64
@@ -23,7 +25,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
 from dtuca.db.models import Plan, PlanItem
-from dtuca.domain.terms import Period, parse_term, semester_index, shift_semesters
+from dtuca.domain.terms import Period, parse_term, realign_year
 from dtuca.tools.plans import PlanItemIn, PlanJsonIn
 from dtuca.tools.registry import ToolCtx, ToolError, tool
 
@@ -235,10 +237,13 @@ class GetSharedPlanOut(_Model):
     programme_name: str | None
     start_term: str | None = Field(description="The requested start, or the stored one.")
     template_start_term: str | None = Field(description="Where the template itself starts.")
-    shifted_semesters: int = Field(
-        description="0 = as stored; 2 = one year later; odd = realigned."
+    shifted_years: int = Field(
+        description="Academic years between the template's start and the requested one."
     )
-    realigned: bool = Field(description="True when the start is in the other semester.")
+    realigned: bool = Field(
+        description="True when the start is in the other semester: autumn-semester items moved one "
+        "year further than the rest (see warnings)."
+    )
     generated_from_release_id: int | None
     items: list[SharedItemOut]
     warnings: list[str] = Field(description="About the plan as a whole.")
@@ -263,9 +268,11 @@ def _not_found(template_id: str) -> ToolError:
     f"""
     Read a programme starter template and shift it to the student's start: `template_id` from
     list_templates, `start_term` YYYY-autumn or YYYY-spring (omit for the stored start). The plan
-    moves by whole semesters: a start whole years later keeps every term; a start in the other
-    semester (autumn instead of spring or the reverse) realigns every course and puts a warning on
-    each one not offered in its new term. Items marked `suggested` are electives the student is
+    moves by whole academic years only and every course keeps its period (an autumn course stays
+    in an autumn). A start whole years later moves everything alike; a spring start for an autumn
+    template sends autumn and January courses to the next autumn and spring and summer courses to
+    the start spring, so prerequisites may now come late: run validate_plan. A course still not
+    offered in its period gets a warning. Items marked `suggested` are electives the student is
     expected to swap. Returns the items with `warnings`, and `plan_json`, which you can pass
     unchanged as `plan_json` to validate_plan and make_plan_link (add a title first). Works
     without an account; shared plans by slug are not supported yet.
@@ -305,11 +312,11 @@ def get_shared_plan(ctx: ToolCtx, inp: GetSharedPlanIn) -> GetSharedPlanOut:
             "Omit start_term.",
             status=422,
         )
-    k = semester_index(wanted) - semester_index(stored) if stored and wanted else 0
+    years = wanted.academic_year_start - stored.academic_year_start if stored and wanted else 0
     items: list[SharedItemOut] = []
     for r in rows:
         term = parse_term(r.start_term)
-        moved = shift_semesters(term, k) if term else None
+        moved = realign_year(term, stored, wanted) if term and stored and wanted else term
         shown = str(moved) if moved else r.start_term
         o = snap.latest.get(r.course_code)
         warnings: list[ItemWarningOut] = []
@@ -350,10 +357,14 @@ def get_shared_plan(ctx: ToolCtx, inp: GetSharedPlanIn) -> GetSharedPlanOut:
         )
     flagged = sum(1 for i in items if i.warnings)
     notes = []
-    if k % 2:
+    realigned = bool(stored and wanted and stored.period is not wanted.period)
+    if realigned:
         notes.append(
-            f"Realigned to the other semester: {flagged} of {len(items)} items have a warning."
+            "Started in the other semester: autumn and January courses moved to the next autumn, "
+            "so check prerequisite order with validate_plan."
         )
+    if flagged:
+        notes.append(f"{flagged} of {len(items)} items are not offered in their period: swap them.")
     if any(i.suggested for i in items):
         notes.append("Items marked suggested are electives to swap for the student's own pick.")
     start = str(wanted) if wanted else plan.start_term
@@ -385,8 +396,8 @@ def get_shared_plan(ctx: ToolCtx, inp: GetSharedPlanIn) -> GetSharedPlanOut:
         programme_name=_programme_name(snap, plan.programme_code),
         start_term=start,
         template_start_term=plan.start_term,
-        shifted_semesters=k,
-        realigned=bool(k % 2),
+        shifted_years=years,
+        realigned=realigned,
         generated_from_release_id=plan.source_release_id,
         items=items,
         warnings=notes,

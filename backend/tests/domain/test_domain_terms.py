@@ -6,8 +6,8 @@ from dtuca.domain.terms import (
     academic_year_terms,
     parse_academic_year,
     parse_term,
+    realign_year,
     semester_index,
-    shift_semesters,
     span_terms,
     term_from_eval_period,
     term_from_exam_period,
@@ -130,23 +130,31 @@ def test_span_terms_main_only_steps_through_the_13_week_periods() -> None:
 
 
 @pytest.mark.parametrize(
-    ("term", "semesters", "expected"),
+    ("start", "new_start", "term", "expected"),
     [
-        ("2027-autumn", 2, "2028-autumn"),  # a whole year keeps the period
-        ("2028-jun", 4, "2030-jun"),
-        ("2028-jan", -2, "2027-jan"),
-        ("2027-autumn", 1, "2028-spring"),  # the other semester
-        ("2028-spring", 1, "2028-autumn"),
-        ("2028-jan", 1, "2028-jun"),  # January has no twin in the spring: June
-        ("2028-jul", 1, "2029-jan"),  # July and August go to January
-        ("2028-aug", -1, "2028-jan"),
-        ("2027-autumn", 0, "2027-autumn"),
+        # same period: every item moves by the years between the starts
+        ("2027-autumn", "2029-autumn", "2027-autumn", "2029-autumn"),
+        ("2027-autumn", "2029-autumn", "2028-jan", "2030-jan"),
+        ("2027-autumn", "2029-autumn", "2028-aug", "2030-aug"),
+        ("2027-autumn", "2027-autumn", "2028-spring", "2028-spring"),
+        ("2027-autumn", "2026-autumn", "2027-autumn", "2026-autumn"),  # earlier works too
+        # a spring start for an autumn template: the autumn semester has passed
+        ("2027-autumn", "2028-spring", "2027-autumn", "2028-autumn"),
+        ("2027-autumn", "2028-spring", "2028-jan", "2029-jan"),
+        ("2027-autumn", "2028-spring", "2028-spring", "2028-spring"),
+        ("2027-autumn", "2028-spring", "2028-jun", "2028-jun"),
+        ("2027-autumn", "2028-spring", "2028-autumn", "2029-autumn"),  # second year, same rule
+        ("2027-autumn", "2030-spring", "2028-spring", "2030-spring"),
+        # a spring template starting in autumn: whole years only
+        ("2028-spring", "2028-autumn", "2028-spring", "2029-spring"),
+        ("2028-spring", "2028-autumn", "2028-autumn", "2029-autumn"),
     ],
 )
-def test_shift_semesters(term: str, semesters: int, expected: str) -> None:
-    parsed = parse_term(term)
-    assert parsed is not None
-    assert str(shift_semesters(parsed, semesters)) == expected
+def test_realign_year(start: str, new_start: str, term: str, expected: str) -> None:
+    a, b, t = parse_term(start), parse_term(new_start), parse_term(term)
+    assert a is not None and b is not None and t is not None
+    moved = realign_year(t, a, b)
+    assert str(moved) == expected and moved.period is t.period  # a course keeps its period
 
 
 def test_semester_index_counts_semesters() -> None:

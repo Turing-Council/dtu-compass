@@ -8,11 +8,13 @@ Rate limit (SEC-03): campus NAT shares a few IPs, so DTU egress ranges
 ``FEEDBACK_RATE_PER_HOUR`` (default 30), counted in memory per replica.
 """
 
+import ipaddress
 import logging
 import os
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
+from collections.abc import Mapping
 from datetime import timedelta
 from typing import Literal
 
@@ -21,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from dtuca.api.clientip import in_cidrs, parse_cidrs
+from dtuca.api.clientip import ConfigError, cidrs_from_env, in_cidrs
 from dtuca.catalogue.snapshot import DataAsOf
 from dtuca.db.models import Feedback
 from dtuca.domain.codes import normalise_code
@@ -32,7 +34,8 @@ log = logging.getLogger(__name__)
 MAX_NOTE_BYTES = 4 * 1024
 RETENTION_DAYS = 90
 _WINDOW_SECONDS = 3600.0
-_MAX_TRACKED_IPS = 10_000
+SUPPRESS_EMBEDS = 4  # Discord message flag: links in the note do not unfurl
+_MAX_TRACKED = 10_000  # buckets kept; the oldest go first
 _TRIAGE_HINT_AT = 3  # reports on one (course, release) that make a triage hint (§3.2)
 
 
@@ -73,7 +76,7 @@ class ReportDataIssueOut(_Model):
 
 # --- per-IP rate limit ---------------------------------------------------------------------
 
-_hits: dict[str, deque[float]] = {}
+_hits: OrderedDict[str, deque[float]] = OrderedDict()  # least recently used first
 _lock = threading.Lock()
 
 
@@ -82,16 +85,41 @@ def reset_rate_limit() -> None:
         _hits.clear()
 
 
+def bucket(ip: str | None) -> str:
+    """The address a limit is counted for: an IPv6 /64 (one subscriber holds the whole range),
+    an IPv4 address as is, ``unknown`` when there is none."""
+    try:
+        addr = ipaddress.ip_address(ip or "")
+    except ValueError:
+        return "unknown"
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
+def check_env(env: Mapping[str, str] = os.environ) -> None:
+    """Startup check: a bad value stops the server instead of failing every call."""
+    cidrs_from_env(("FEEDBACK_ALLOWLIST_CIDRS",), env)
+    try:
+        if int(env.get("FEEDBACK_RATE_PER_HOUR", "30")) < 1:
+            raise ValueError
+    except ValueError:
+        raise ConfigError("FEEDBACK_RATE_PER_HOUR must be a whole number, 1 or more") from None
+
+
 def retry_after(ip: str | None, now: float | None = None) -> int | None:
     """Seconds until ``ip`` may report again; ``None`` when this call is allowed (and counted)."""
-    if ip and in_cidrs(ip, parse_cidrs(os.environ.get("FEEDBACK_ALLOWLIST_CIDRS", ""))):
+    if ip and in_cidrs(ip, cidrs_from_env(("FEEDBACK_ALLOWLIST_CIDRS",))):
         return None
     limit = int(os.environ.get("FEEDBACK_RATE_PER_HOUR", "30"))
     t = time.monotonic() if now is None else now
     with _lock:
-        if len(_hits) > _MAX_TRACKED_IPS:  # shortcut: cleared when full, upgrade with real traffic
-            _hits.clear()
-        window = _hits.setdefault(ip or "unknown", deque())
+        window = _hits.setdefault(bucket(ip), deque())
+        _hits.move_to_end(bucket(ip))
+        while len(_hits) > _MAX_TRACKED:  # drop the least recently used, never everything
+            _hits.popitem(last=False)
         while window and window[0] <= t - _WINDOW_SECONDS:
             window.popleft()
         if len(window) >= limit:
@@ -104,18 +132,28 @@ def retry_after(ip: str | None, now: float | None = None) -> int | None:
 
 
 def _post_webhook(url: str, text: str) -> None:
+    body = {"content": text, "allowed_mentions": {"parse": []}, "flags": SUPPRESS_EMBEDS}
     try:
-        r = httpx.post(url, json={"content": text, "allowed_mentions": {"parse": []}}, timeout=5)
+        r = httpx.post(url, json=body, timeout=5)
         if r.status_code >= 400:
             log.warning("feedback webhook answered %s", r.status_code)
     except Exception as e:  # best effort; the message of an httpx error contains the URL
         log.warning("feedback webhook failed: %s", type(e).__name__)
 
 
-def notify(text: str) -> None:
+def message(text: str, note: str | None) -> str:
+    """``text``, then the untrusted note as a code block (so no markdown, link or mention is
+    live): backticks get a zero-width space after them, so the block cannot be closed early."""
+    if not note:
+        return text[:1900]
+    quoted = note[:300].replace("`", "`\u200b")
+    return f"{text[:1500]}\n```\n{quoted}\n```"
+
+
+def notify(text: str, note: str | None = None) -> None:
     """Fire and forget: a daemon thread, so a slow Discord never delays the reporter."""
     if url := os.environ.get("FEEDBACK_DISCORD_WEBHOOK_URL"):
-        threading.Thread(target=_post_webhook, args=(url, text[:1900]), daemon=True).start()
+        threading.Thread(target=_post_webhook, args=(url, message(text, note)), daemon=True).start()
 
 
 # --- the tool ------------------------------------------------------------------------------
@@ -175,8 +213,9 @@ def report_data_issue(ctx: ToolCtx, inp: ReportDataIssueIn) -> ReportDataIssueOu
         report_id = str(row.id)
         count = _reports_for(session, code, release)
     hint = f" ({count} reports on this course in this release)" if count >= _TRIAGE_HINT_AT else ""
-    note = f": {inp.note[:300]}" if inp.note else ""
-    notify(f"Data issue {report_id}: {code} {inp.kind}, rel {release}, {ctx.source}{hint}{note}")
+    notify(
+        f"Data issue {report_id}: {code} {inp.kind}, rel {release}, {ctx.source}{hint}", inp.note
+    )
     return ReportDataIssueOut(
         report_id=report_id,
         status="received",

@@ -1,0 +1,33 @@
+# Runbook
+
+Operational notes that are not obvious from the code. Short on purpose: add a section when something has to be set up or run by hand.
+
+## API environment: client IP and feedback
+
+The api sits behind Cloudflare, a tunnel and Traefik (`02-architecture.md` §9.1). The socket peer of
+every request is therefore Traefik's address on the Docker network, not Cloudflare's.
+
+| Variable | Meaning |
+|---|---|
+| `TRUSTED_PROXY_CIDRS` | Comma-separated CIDRs of the reverse proxy directly in front of the api (Traefik's Docker network). Only from a peer inside it are `CF-Connecting-IP`, then the last `X-Forwarded-For` entry, believed; otherwise the peer is the client. **Unset, all visitors share one address**, so the per-IP feedback limit is shared by the whole site and the DTU allow-list never matches. The api logs a warning at startup when it is unset. `CDN_CIDRS` is the deprecated old name. |
+| `FEEDBACK_ALLOWLIST_CIDRS` | DTU egress ranges: never rate limited for `report_data_issue` (campus NAT shares a few addresses). |
+| `FEEDBACK_RATE_PER_HOUR` | Reports per hour for every other address (default 30). IPv6 is counted per /64. In memory, per replica. |
+| `FEEDBACK_DISCORD_WEBHOOK_URL` | Private Turing Council channel for new reports. Unset: no notification. A secret: never commit it. |
+| `SITE_URL` | Origin of the web app, used in the links `make_plan_link` returns (default `http://localhost:3000`). |
+
+A malformed CIDR list or limit stops the api at startup with a message naming the variable.
+`infra/` does not pass these to the api container yet.
+
+## Feedback retention (FDB-04)
+
+Feedback rows are deleted after 90 days or when resolved or wontfix. **Nothing schedules this yet**: run
+
+```
+just feedback-purge        # or: python -m dtuca.pipeline feedback purge [--days 90]
+```
+
+from a daily cron job or a Dokploy schedule once the stack is deployed, with `DATABASE_URL` set. Until then feedback accumulates past its retention.
+
+## Starter templates (SHR-05a)
+
+After a release is published: `python -m dtuca.pipeline templates draft --start-year YYYY`, read the report, then `templates review --id <uuid> --approve` for each plan that is fine. Nothing unreviewed is listed or served. Needs a release built after migration 0004 (the normaliser fills `course_study_line.category`).

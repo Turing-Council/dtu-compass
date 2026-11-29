@@ -7,36 +7,27 @@ unreviewed is ever listed or served: a human reads the printed report, fixes wha
 ``templates review --id <id> --approve``.
 
 The study-line *category* of a course ("Polytechnical foundation (BSc), <programme>" or "Programme
-specific course (BSc), <programme>") is dropped when the pipeline normalises a course page into
-``course_study_line``, so it is read again from the raw store pages of the release's newest year
-(``--raw-store``), with the same vocabulary the pipeline used. Re-running replaces a programme's
-unreviewed draft in place (same id) and never touches a reviewed one.
+specific course (BSc), <programme>") is stored by the normaliser in ``course_study_line.category``,
+so a draft is reproducible from the release alone. Re-running replaces a programme's unreviewed
+draft in place (same id) and never touches a reviewed one (one starter per programme and start
+term, enforced by a unique index).
 """
 
-import re
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 from uuid import UUID
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from dtuca.catalogue.snapshot import Snapshot, current_release_id, load_data
+from dtuca.db import models as m
 from dtuca.db.models import Plan, PlanItem
-from dtuca.domain.codes import normalise_code
 from dtuca.domain.plan import CourseInfo
 from dtuca.domain.starter import Candidate, Draft, draft_first_year
 from dtuca.domain.terms import Period, Term, parse_academic_year
-from dtuca.pipeline import vocabulary
-from dtuca.pipeline.fetch import RawStore
-from dtuca.pipeline.fetch.sources import classify
-from dtuca.pipeline.normalise.offering import make_vocabulary, study_line_row, vocab_key
-from dtuca.pipeline.records import CourseRecord
 from dtuca.tools.plans import course_info
 
 STARTER = "starter"
-_FOUNDATION = re.compile(r"^polytechnical foundation \(bsc\),")
-_PROGRAMME = re.compile(r"^programme[ -]specific course \(bsc\),")
 DESCRIPTION = (
     "First-year starter plan for {name} (BSc), drafted from the course catalogue. Check it against "
     "the study regulations on sdb.dtu.dk. Items marked suggested are electives to swap for your "
@@ -58,27 +49,28 @@ class DraftResult:
     candidates: int
 
 
-def categories(store: RawStore, year: str, vocab: dict[str, str]) -> dict[str, dict[str, bool]]:
-    """``{BSc programme code: {course code: is polytechnical foundation}}`` from the raw pages of
-    ``year`` (an academic year like ``2026-2027``). Other categories are not first-year material."""
+def categories(session: Session, release: int, year: str) -> dict[str, dict[str, bool]]:
+    """``{BSc programme code: {course code: is polytechnical foundation}}`` for ``year``, from
+    ``course_study_line.category``. Courses under any other heading are not first-year material."""
     out: dict[str, dict[str, bool]] = {}
-    for doc in store.iter_latest():
-        found = classify(doc.url)
-        segs = [s for s in urlsplit(doc.url).path.split("/") if s]
-        if found is None or found[0] != "info" or segs[1] != year or doc.status >= 400:
-            continue
-        record = found[1](doc.text()).record
-        if not isinstance(record, CourseRecord):
-            continue
-        code = normalise_code(segs[2]) or normalise_code(record.code)
-        for raw in record.study_lines or []:
-            key = vocab_key(raw)
-            canonical = vocab.get(key)
-            if not code or not canonical or not canonical.startswith("BSc, "):
-                continue
-            foundation = bool(_FOUNDATION.match(key))
-            if foundation or _PROGRAMME.match(key):
-                out.setdefault(study_line_row(canonical)["code"], {})[code] = foundation
+    stmt = (
+        select(
+            m.CourseStudyLine.study_line_code, m.CourseStudyLine.code, m.CourseStudyLine.category
+        )
+        .join(
+            m.StudyLine,
+            (m.StudyLine.release_id == m.CourseStudyLine.release_id)
+            & (m.StudyLine.code == m.CourseStudyLine.study_line_code),
+        )
+        .where(
+            m.CourseStudyLine.release_id == release,
+            m.CourseStudyLine.academic_year == year,
+            m.CourseStudyLine.category.is_not(None),
+            m.StudyLine.level == "BSc",
+        )
+    )
+    for programme, code, category in session.execute(stmt):
+        out.setdefault(programme, {})[code] = category == "foundation"
     return out
 
 
@@ -92,7 +84,6 @@ def _view(snap: Snapshot, codes: list[str]) -> dict[str, CourseInfo]:
 
 def draft_all(
     session: Session,
-    store: RawStore,
     start_year: int,
     *,
     programmes: list[str] | None = None,
@@ -106,10 +97,11 @@ def draft_all(
     snap = Snapshot.build(load_data(session, release))
     years = {o.academic_year for o in snap.data.offerings if parse_academic_year(o.academic_year)}
     year = max(years, key=lambda y: parse_academic_year(y) or 0)
-    by_programme = categories(store, year, make_vocabulary(vocabulary.load(session)))
+    by_programme = categories(session, release, year)
     if not by_programme:
         raise TemplateError(
-            f"the raw store has no {year} course pages with BSc study lines (--raw-store?)"
+            f"release {release} has no study-line categories for {year}: it predates them, so "
+            "run the pipeline again (or import a newer export)"
         )
     # Electives to fill a short semester: courses of other programmes that need nothing before them.
     popular = {
