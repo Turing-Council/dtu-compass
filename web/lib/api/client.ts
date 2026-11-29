@@ -47,15 +47,16 @@ export const api = {
 /**
  * One full course lookup per request, shared by the course page, its metadata and its not-found
  * page (Next renders not-found.tsx eagerly, so a separate lookup there would double the API calls).
- * Resolves to the course, or to the ApiError for 404/422 so callers can read `not_found`;
- * anything else (503, unreachable) throws, so the route answers with a 5xx.
+ * Resolves to the course, or to the ApiError for get_courses' own `course_not_found` 404 (the same test as
+ * proxy.ts, lib/course-miss.ts); anything else (503, unreachable, a routing 404, a 422) throws, so the route
+ * answers with a 5xx.
  */
 export const lookupCourse = cache(async (code: string, year: string | undefined): Promise<Course | ApiError> => {
   try {
     const res = await api.getCourses({ codes: [code], detail: "full", academic_year: year });
     return res.courses[0] ?? new ApiError(404, null);
   } catch (e) {
-    if (e instanceof ApiError && (e.status === 404 || e.status === 422)) return e;
+    if (e instanceof ApiError && e.status === 404 && e.body?.code === "course_not_found") return e;
     throw e;
   }
 });

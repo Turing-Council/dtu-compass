@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { count, dictionaries, localePath, makeI18n, splitLocale } from "../lib/i18n.ts";
+import { METHODOLOGY } from "../lib/methodology.ts";
 
 test("English URLs are unprefixed, Danish ones carry /da", () => {
   assert.equal(localePath("en", "/course/02105"), "/course/02105");
@@ -44,4 +45,18 @@ test("counts use the locale's number format and plural", () => {
   assert.equal(count(1712, ["response", "responses"]), "1,712 responses");
   assert.equal(count(1712, ["besvarelse", "besvarelser"], "da"), "1.712 besvarelser");
   assert.equal(makeI18n("da").href("/faq"), "/da/faq");
+});
+
+test("the methodology text has the same sections and list items in both languages", () => {
+  const outline = (sections) => sections.map((s) => [s.id, s.paras.length, s.list?.length ?? 0]);
+  assert.deepEqual(outline(METHODOLOGY.da), outline(METHODOLOGY.en));
+});
+
+test("API values get UI labels in Danish and fall back to the raw value", () => {
+  const da = makeI18n("da");
+  assert.equal(da.label("Danish"), "Dansk");
+  assert.equal(da.label("English"), "Engelsk");
+  assert.equal(da.label("BSc"), "Bachelor");
+  assert.equal(da.label("Some new value"), "Some new value");
+  assert.equal(makeI18n("en").label("pass/fail"), "Pass/fail");
 });

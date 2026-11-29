@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { type CourseMiss, readCourseMiss } from "@/lib/course-miss";
 import { splitLocale } from "@/lib/i18n";
 
 /** Routes the CDN caches (02-architecture §4.6): a nonce there would be shared by every viewer. */
@@ -29,24 +30,24 @@ function contentSecurityPolicy(nonce: string | null): string {
   ].join("; ");
 }
 
-type Miss = { suggestions?: { code: string; title_en?: string | null; title_da?: string | null }[]; available_years?: string[] };
-
 /**
- * Does the course (or that year of it) exist? `null` = yes, or we can't tell (API down: the page itself then
- * answers 5xx, never a false 404); otherwise what the API says about the miss, for the not-found page.
+ * Does the course (or that year of it) exist? `null` = yes, or we can't tell: the API is down or answered with
+ * anything but its own "course_not_found" (see readCourseMiss), so the page itself answers 5xx and the CDN
+ * never caches a false 404. Otherwise what the API says about the miss, for the not-found page.
  * A cheap `detail=summary` call, made only on a CDN miss. Malformed codes and years are a miss without a call.
  */
-async function courseMiss(code: string, year: string | undefined): Promise<Miss | null> {
+async function courseMiss(code: string, year: string | undefined): Promise<CourseMiss | null> {
   if (!/^[A-Z0-9]{1,10}$/.test(code) || (year !== undefined && !YEAR.test(year))) return {};
   const query = new URLSearchParams({ codes: code, detail: "summary" });
   if (year) query.set("academic_year", year);
   try {
     const res = await fetch(`${API_URL}/api/v1/get_courses?${query}`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
     if (res.ok) return null;
-    if (res.status !== 404 && res.status !== 422) return null;
-    const miss = ((await res.json()) as { not_found?: Miss[] }).not_found?.[0];
-    return { suggestions: miss?.suggestions?.slice(0, 5), available_years: miss?.available_years?.slice(0, 12) };
-  } catch {
+    const miss = readCourseMiss(res.status, await res.json().catch(() => null));
+    if (!miss) console.error(`proxy: get_courses for ${code} answered ${res.status}, not course_not_found: passing the request through`);
+    return miss;
+  } catch (e) {
+    console.error("proxy: get_courses failed, passing the request through:", e instanceof Error ? e.message : e);
     return null;
   }
 }

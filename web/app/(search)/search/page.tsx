@@ -40,7 +40,7 @@ const search = (state: SearchState, limit = PAGE_SIZE) => api.searchCourses(toQu
  */
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const i18n = await getI18n();
-  const { t, tag, href } = i18n;
+  const { t, tag, href, label } = i18n;
   const s18 = t.searchPage;
   const state = readState(await searchParams);
   // 503 / unreachable throws: the route's error boundary answers with a 5xx the CDN won't cache.
@@ -111,8 +111,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             <span aria-hidden className="text-muted-foreground">+</span>
           </summary>
           <div id="filters">
-            <Facet title={s18.level} field="level" values={info.levels} state={state} counts={counts} />
-            <Facet title={s18.language} field="lang" values={info.languages} state={state} counts={counts} />
+            <Facet title={s18.level} field="level" values={info.levels} state={state} counts={counts} label={label} />
+            <Facet title={s18.language} field="lang" values={info.languages} state={state} counts={counts} label={label} />
             <Facet title={s18.period} field="period" values={info.periods} state={state} counts={counts} label={(p) => periodLabel(p, t.periods)} />
             <fieldset className="border-t py-4">
               <legend className="label-mono float-left mb-3 w-full text-muted-foreground">{s18.ects}</legend>
@@ -133,9 +133,9 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             />
             <details className="border-t py-4" open={["exam", "scale", "slot", "xday", "campus"].some((k) => state[k])}>
               <summary className="flex min-h-11 cursor-pointer items-center font-medium">{s18.more}</summary>
-              <Facet title={s18.exam} field="exam" values={info.exam_forms} state={state} counts={counts} />
-              <Facet title={s18.scale} field="scale" values={info.grading_scales} state={state} counts={counts} />
-              <Facet title={s18.campus} field="campus" values={info.campuses} state={state} counts={counts} />
+              <Facet title={s18.exam} field="exam" values={info.exam_forms} state={state} counts={counts} label={label} />
+              <Facet title={s18.scale} field="scale" values={info.grading_scales} state={state} counts={counts} label={label} />
+              <Facet title={s18.campus} field="campus" values={info.campuses} state={state} counts={counts} label={label} />
               <Facet title={s18.slot} field="slot" values={info.slots} state={state} counts={counts} columns />
               <Facet
                 title={s18.notOn}
@@ -239,7 +239,7 @@ async function confirmTeacher(state: SearchState, items: CourseHit[]): Promise<s
   }
 }
 
-function chipLabel(key: string, value: string, info: DatasetInfo, tname: string | null, { t }: I18n): string {
+function chipLabel(key: string, value: string, info: DatasetInfo, tname: string | null, { t, label }: I18n): string {
   const s = t.searchPage;
   if (key === "ects_min") return s.ectsGte(value);
   if (key === "ects_max") return s.ectsLte(value);
@@ -256,7 +256,7 @@ function chipLabel(key: string, value: string, info: DatasetInfo, tname: string 
     xslot: s.chipXslot,
     campus: s.chipCampus,
   };
-  return key in FILTERS && names[key] ? `${names[key]}: ${value}` : value;
+  return key in FILTERS && names[key] ? `${names[key]}: ${label(value)}` : value;
 }
 
 /** SRCH-05: a way out of zero results. Each suggestion drops one filter and says how many courses that gives. */

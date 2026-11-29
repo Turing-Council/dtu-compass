@@ -47,9 +47,9 @@ async function titlesFor(codes: string[], locale: Locale): Promise<Map<string, s
 }
 
 export async function courseMetadata(code: string, year?: string): Promise<Metadata> {
-  const { t, locale, tag } = await getI18n();
+  const { t, locale, tag, label } = await getI18n();
   const c = await loadCourse(code, year);
-  const facts = t.course.metaFacts(ects(c.ects, tag), c.levels.join("/"), c.languages.join(", "));
+  const facts = t.course.metaFacts(ects(c.ects, tag), c.levels.map(label).join("/"), c.languages.map(label).join(", "));
   const description = plainText(t.course.metaDescription(c.code, title(c, locale), facts, plainText(c.text?.description_untrusted)), 160);
   const latest = !year || year === c.available_years?.[0];
   const path = latest ? `/course/${c.code}` : `/course/${c.code}/${year}`;
@@ -72,7 +72,7 @@ export async function courseMetadata(code: string, year?: string): Promise<Metad
  */
 export async function CoursePage({ code, year, term }: { code: string; year?: string; term?: string }) {
   const i18n = await getI18n();
-  const { t, locale, tag, href } = i18n;
+  const { t, locale, tag, href, label } = i18n;
   const c = await loadCourse(code, year);
   const groups = c.prerequisites ?? [];
   const titles = await titlesFor(
@@ -87,7 +87,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
   const stats = c.stats;
   const history = [...(stats?.history ?? [])].reverse(); // newest first
   const text = c.text;
-  const facts = [c.levels.join(", "), c.languages.join(", "), c.campus].filter(Boolean);
+  const facts = [c.levels.map(label).join(", "), c.languages.map(label).join(", "), c.campus && label(c.campus)].filter(Boolean);
   const yearPath = year && year !== c.available_years?.[0] ? `/${year}` : "";
   // DTU repeats the Danish title as the English one when there is none: hyphenate it as Danish.
   const enIsDa = !c.title_en || c.title_en === c.title_da;
@@ -238,18 +238,18 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       <Section id="details" title={c18.details}>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-3">
           <Fact label={c18.exam}>
-            {c.exam_forms.length ? c.exam_forms.join(", ") : null}
+            {c.exam_forms.length ? c.exam_forms.map(label).join(", ") : null}
             {c.exam_slot && (
               <span className="block text-caption text-muted-foreground">
                 {c18.examSlot} {c.exam_slot}
               </span>
             )}
           </Fact>
-          <Fact label={c18.aids}>{c.aids}</Fact>
-          <Fact label={c18.grading}>{c.grading_scale}</Fact>
+          <Fact label={c18.aids}>{c.aids && label(c.aids)}</Fact>
+          <Fact label={c18.grading}>{c.grading_scale && label(c.grading_scale)}</Fact>
           <Fact label={c18.duration}>{c.duration_weeks ? plural(c.duration_weeks, t.units.week[0], t.units.week[1], tag) : null}</Fact>
           <Fact label={c18.department}>{c.department_name ?? c.department_code}</Fact>
-          <Fact label={c18.campus}>{c.campus}</Fact>
+          <Fact label={c18.campus}>{c.campus && label(c.campus)}</Fact>
         </dl>
       </Section>
 
@@ -435,7 +435,7 @@ function Week({ c, i18n }: { c: Course; i18n: I18n }) {
       <WeekGrid slots={c.slots} i18n={i18n} />
       {c.exam_forms.length > 0 && (
         <p className="text-caption text-muted-foreground">
-          {t.course.exam1}: {c.exam_forms.join(", ")}
+          {t.course.exam1}: {c.exam_forms.map(i18n.label).join(", ")}
           {c.exam_slot && ` · ${t.course.examSlotLower} ${c.exam_slot}`}
         </p>
       )}

@@ -2,6 +2,7 @@
 // Run: `node e2e/mock-api.ts [port]` (Node strips the types). Implements just enough of
 // search_courses / get_courses / get_dataset_info / GET /v1/tools for the smoke test and screenshots.
 // `MOCK_UNAVAILABLE=1` answers every tool call with 503, like an API that is still loading its catalogue.
+// `MOCK_GENERIC_404=1` answers every API call with a routing 404 (`{"code":"not_found"}`), like a misconfigured API_URL.
 // `GET /__calls` returns every API request seen so far (and clears the log), for tests that count calls.
 import { createServer } from "node:http";
 import type { components } from "../lib/api/schema";
@@ -130,6 +131,15 @@ createServer((req, res) => {
     res.end(JSON.stringify(body));
   };
   if (url.pathname === "/v1/tools") return send(200, TOOLS);
+  if (process.env.MOCK_GENERIC_404 && url.pathname.startsWith("/api/")) {
+    // A wrong API_URL prefix or an API version mismatch: a routing 404, not "course_not_found". Codes starting
+    // with TEXT get a plain-text 404 (not JSON) instead.
+    if (url.searchParams.get("codes")?.startsWith("TEXT")) {
+      res.writeHead(404, { "content-type": "text/plain" });
+      return res.end("Not Found");
+    }
+    return send(404, { code: "not_found", message: "Not Found", fix: "See /openapi.json." });
+  }
   if (process.env.MOCK_UNAVAILABLE && url.pathname.startsWith("/api/")) {
     return send(503, { code: "catalogue_loading", message: "The catalogue is loading.", fix: "Retry in a few seconds." });
   }

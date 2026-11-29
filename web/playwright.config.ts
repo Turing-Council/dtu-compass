@@ -1,9 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
 // Smoke test of the built app (`pnpm build` first) against e2e/mock-api.ts: no backend needed.
-// It runs the standalone server.js that ships in the Docker image, twice: once against a healthy
-// mock API, once against one that answers 503 (catalogue loading).
-export const PORTS = { api: 8100, web: 3200, downApi: 8101, downWeb: 3201 };
+// It runs the standalone server.js that ships in the Docker image three times: against a healthy mock API,
+// against one that answers 503 (catalogue loading) and against one that answers a routing 404 (wrong API_URL).
+export const PORTS = { api: 8100, web: 3200, downApi: 8101, downWeb: 3201, strayApi: 8102, strayWeb: 3202 };
 
 const standalone = (port: number, api: number) => ({
   command: "node .next/standalone/server.js", // static/ and public/ are copied in by `just test-web-e2e`
@@ -20,7 +20,9 @@ export default defineConfig({
   webServer: [
     { command: `node e2e/mock-api.ts ${PORTS.api}`, port: PORTS.api, reuseExistingServer: !process.env.CI },
     { command: `node e2e/mock-api.ts ${PORTS.downApi}`, port: PORTS.downApi, env: { MOCK_UNAVAILABLE: "1" }, reuseExistingServer: !process.env.CI },
+    { command: `node e2e/mock-api.ts ${PORTS.strayApi}`, port: PORTS.strayApi, env: { MOCK_GENERIC_404: "1" }, reuseExistingServer: !process.env.CI },
     standalone(PORTS.web, PORTS.api),
     standalone(PORTS.downWeb, PORTS.downApi),
+    standalone(PORTS.strayWeb, PORTS.strayApi),
   ],
 });

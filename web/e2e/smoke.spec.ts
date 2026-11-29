@@ -3,6 +3,7 @@ import { PORTS } from "../playwright.config";
 
 const API = `http://localhost:${PORTS.api}`;
 const DOWN = `http://localhost:${PORTS.downWeb}`;
+const STRAY = `http://localhost:${PORTS.strayWeb}`;
 
 test("search, then open a course page", async ({ page }) => {
   await page.goto("/");
@@ -262,6 +263,18 @@ test("API unavailable: a 5xx the CDN won't cache, never 200 or 404", async ({ re
   await expect(page.getByRole("heading", { name: "The course catalogue is not available right now" })).toBeVisible();
 });
 
+// A routing 404 (wrong API_URL, API version mismatch) is a fault, not a missing course: never a 404 a CDN would cache.
+test("an API that answers a generic 404 gives a 5xx, never a course 404", async ({ request }) => {
+  for (const path of ["/course/00105", "/course/00199", "/course/00105/2024-2025", "/course/TEXT1", "/da/course/00105"]) {
+    const res = await request.get(`${STRAY}${path}`);
+    expect(res.status(), path).toBeGreaterThanOrEqual(500);
+    expect(res.headers()["cache-control"], path).toContain("no-store");
+    expect(await res.text(), path).not.toContain("No course");
+  }
+  // Malformed codes and years don't need the API to be a 404.
+  expect((await request.get(`${STRAY}/course/00105/not-a-year`)).status()).toBe(404);
+});
+
 for (const width of [320, 375]) {
   test(`no horizontal scroll at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -310,6 +323,8 @@ test.describe("language", () => {
     await expect(page.getByText("812 besvarelser").first()).toBeVisible();
     // Danish number format and periods.
     await expect(page.getByText("7,5 ECTS")).toBeVisible();
+    await expect(page.getByText("Dansk, Engelsk", { exact: true })).toBeVisible(); // language and level labels are translated
+    await expect(page.getByText("Bachelor", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Efterår 2025$|^Forår 2026$/ }).first()).toBeVisible();
     // Links stay in Danish.
     await expect(page.getByRole("link", { name: "Om", exact: true })).toHaveAttribute("href", "/da/about");
@@ -459,5 +474,13 @@ test.describe("info pages and SEO files", () => {
     expect(xml).toContain('hreflang="da" href="http://localhost:3200/da/course/00105"');
     expect(xml).toContain("<loc>http://localhost:3200/methodology</loc>");
     expect(xml).not.toContain("/course/00100"); // discontinued courses are left out
+  });
+
+  test("the sitemap's course list is cached in the process, so a crawler hit doesn't fan out to the API", async ({ request }) => {
+    await request.get("/sitemap.xml"); // builds (or reuses) the list
+    await request.get(`${API}/__calls`); // clear the log
+    expect((await request.get("/sitemap.xml")).status()).toBe(200);
+    const calls: string[] = await (await request.get(`${API}/__calls`)).json();
+    expect(calls.filter((c) => c.startsWith("/api/v1/search_courses?") && c.includes("sort=code"))).toHaveLength(0);
   });
 });
