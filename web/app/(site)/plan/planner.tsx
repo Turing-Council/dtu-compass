@@ -202,7 +202,7 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     return (
       <>
         {notes}
-        <Start s={s} locale={locale} tn={tn} full={store.plans.length >= MAX_PLANS} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
+        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={store.plans.length >= MAX_PLANS} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
       </>
     );
   }
@@ -419,9 +419,8 @@ function Toolbar({
 }
 
 /** First visit and "New plan": from a programme template, blank, or an import (ACC-01: always a new plan). */
-function Start({ s, locale, tn, full, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; full: boolean; onCreate: (p: Plan, label: string) => boolean; onCancel?: () => void }) {
+function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; onCreate: (p: Plan, label: string) => boolean; onCancel?: () => void }) {
   const options = useMemo(() => starts(new Date()), []);
-  const prefix = locale === "da" ? "/da" : "";
   const [list, setList] = useState<Template[] | "failed" | null>(null);
   const [tpl, setTpl] = useState("");
   const [tplStart, setTplStart] = useState(options.find((t) => t.endsWith("autumn")) ?? options[0]);
@@ -491,7 +490,8 @@ function Start({ s, locale, tn, full, onCreate, onCancel }: { s: S; locale: "en"
 
   const card = "flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-5 text-card-foreground";
   const picked = list && list !== "failed" ? list.find((x) => x.id === tpl) : undefined;
-  const noTemplates = Array.isArray(list) && list.length === 0;
+  // The card appears only when there is something to show (templates, or the paused message): never while loading, so the empty case (production until a human approves one) does not move.
+  const showCard = list === "failed" || (Array.isArray(list) && list.length > 0);
   return (
     <section aria-labelledby="start-h" className="mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -508,14 +508,13 @@ function Start({ s, locale, tn, full, onCreate, onCancel }: { s: S; locale: "en"
         )}
       </div>
       {full && note(s.full)}
-      {/* No approved templates (the API answered with an empty list): leave the card out and lead with blank and import. */}
-      <div className={`mt-6 grid gap-4 ${noTemplates ? "md:grid-cols-2" : "md:grid-cols-3"}`}>
-        {!noTemplates && (
+      <div className={`mt-6 grid gap-4 ${showCard ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+        {showCard && (
           <div className={card}>
             <h3 className="font-semibold">{s.fromTemplate}</h3>
             <p className="text-caption font-normal text-muted-foreground">{s.fromTemplateHint}</p>
-            {list === null || list === "failed" ? (
-              <p className="text-caption font-normal">{list === null ? s.loading : s.paused}</p>
+            {list === "failed" || !list ? (
+              <p className="text-caption font-normal">{s.paused}</p>
             ) : (
               <>
                 <label className="flex flex-col gap-1">

@@ -208,6 +208,8 @@ def set_reviewed(
     start_year: int | None = None,
 ) -> Plan:
     """Approve or withdraw a template, by id or by programme code and start year (autumn)."""
+    if template_id is not None and (programme or start_year):
+        raise TemplateError("give --id or --programme with --start-year, not both")
     if template_id is not None:
         plan = session.get(Plan, template_id)
         what = f"id {template_id}"

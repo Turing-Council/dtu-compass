@@ -3,6 +3,7 @@
 // whether an alt text means anything, reading order): e2e/a11y-keyboard.spec.ts covers what it can't.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { PORTS } from "../playwright.config";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 // `A11Y_ALL=1 pnpm exec playwright test e2e/a11y.spec.ts` also fails on moderate and minor findings (the audit's view).
@@ -43,6 +44,14 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await p.goto("/plan");
       await expect(p.getByRole("heading", { name: "Start a plan" })).toBeVisible();
+    },
+  },
+  {
+    name: "plan, no templates",
+    run: async (p) => {
+      await p.goto(`http://localhost:${PORTS.noTemplatesWeb}/plan`);
+      await expect(p.getByRole("heading", { name: "Start blank" })).toBeVisible();
+      await p.waitForTimeout(500); // the (empty) template list has answered
     },
   },
   { name: "plan, template with clashes", run: templatePlan },

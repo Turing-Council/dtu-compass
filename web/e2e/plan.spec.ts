@@ -186,9 +186,28 @@ test.describe("planner", () => {
     await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled(); // view changes aren't plan versions
   });
 
-  test("no approved templates: the template card is left out, blank and import lead", async ({ page }) => {
+  test("no approved templates: the template card is left out, blank and import lead, and nothing moves while the list loads", async ({ page }) => {
+    let answered!: () => void;
+    const listed = new Promise<void>((resolve) => (answered = resolve));
+    await page.route(
+      (u) => u.pathname === "/plan",
+      async (route) => {
+        if (route.request().method() !== "POST") return route.continue(); // the page itself; the POST is the list_templates server action
+        await new Promise((r) => setTimeout(r, 1500));
+        await route.continue();
+        answered();
+      },
+    );
     await page.goto(`http://localhost:${PORTS.noTemplatesWeb}/plan`);
     await expect(page.getByRole("heading", { name: "Start a plan" })).toBeVisible();
+    const blank = page.getByRole("heading", { name: "Start blank" });
+    await expect(blank).toBeVisible();
+    await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0); // not even while loading
+    const before = await blank.boundingBox();
+    await listed;
+    await page.waitForTimeout(500); // the answer is rendered
+    await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0);
+    expect(await blank.boundingBox()).toEqual(before); // the empty case never moves
     await expect(page.getByRole("button", { name: "Start blank" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Import" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0);
@@ -269,5 +288,6 @@ test.describe("planner", () => {
     await page.goto("/da/plan");
     await expect(page.getByRole("heading", { level: 1, name: "Studieplanlægger" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Start en plan" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Planlæg med din AI-assistent" })).toHaveAttribute("href", "/da/connect");
   });
 });
