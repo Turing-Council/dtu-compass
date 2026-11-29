@@ -67,7 +67,42 @@ If you skip this, Dokploy creates the network with a random subnet. Traefik's ad
 outside `TRUSTED_PROXY_CIDRS` and the api ignores `CF-Connecting-IP`. That fails closed: nobody can
 spoof an address, but all visitors share one per-IP limit. If either `10.213.x` range clashes with
 an existing network on the node, choose other ranges and set `EDGE_SUBNET` and `INTERNAL_SUBNET`
-to match.
+to match. The api also logs this once, as a WARNING naming the peer: "a request with
+CF-Connecting-IP came from …, outside TRUSTED_PROXY_CIDRS". Check `compose-readLogs` after the first
+proxied request.
+
+### Verify network isolation
+
+Run this in the Dokploy server terminal after every first deploy, and after any change to
+networking. Dokploy runs `docker compose -p <appName>`, so the private network is called
+`<appName>_internal` and the containers are called `<appName>-compass-*-1`.
+
+```
+docker network inspect <appName> -f '{{(index .IPAM.Config 0).Subnet}}'        # must be 10.213.0.0/24
+docker network inspect <appName> -f '{{range .Containers}}{{.Name}} {{end}}'   # only dokploy-traefik and <appName>-compass-*
+docker network inspect <appName>_internal -f '{{(index .IPAM.Config 0).Subnet}}'  # must be 10.213.1.0/24
+docker network inspect <appName>_internal -f '{{range .Containers}}{{.Name}} {{end}}'  # only <appName>-compass-*
+docker network inspect dokploy-network -f '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep compass  # must print nothing
+```
+
+**If `<appName>` came up without the pinned subnet:**
+1. Stop the stack: `compose-stop {composeId}`. Wait until every `<appName>-compass-*` container
+   has stopped.
+2. Disconnect Traefik and remove the network:
+   ```
+   docker network disconnect <appName> dokploy-traefik
+   docker network rm <appName>
+   ```
+3. Recreate the network with the pin:
+   ```
+   docker network create --attachable --subnet 10.213.0.0/24 <appName>
+   ```
+4. Redeploy with `compose-deploy {composeId}`. Dokploy reuses the network and reconnects Traefik.
+5. Run the checks above again.
+
+Volumes, including the database, are not touched by any of this. If `<appName>_internal` has the
+wrong subnet, the same steps apply: compose recreates it from the pinned `ipam` config on the next
+deploy once it has been removed.
 
 ## Environment variables
 
@@ -148,6 +183,7 @@ the field names against `/swagger`.
    - `compass-migrate` must exit 0.
    - `compass-api` stays *unhealthy* (`/readyz` answers 503), so Traefik doesn't route to it until
      the first release is published. This is expected.
+   - Run "Verify network isolation" (above). Don't go on until it passes.
 8. **First release.** This is a polite fetch of the current year from DTU plus the cached v1
    history, so it takes a while. Run it in `compass-pipeline`, either through a schedule's "Run
    now" or from the container terminal:
@@ -224,6 +260,9 @@ Also set up:
 - An off-host uptime check on `/readyz` and `/mcp/public` (§10).
 
 ## Verify
+
+1. Run "Verify network isolation" (above).
+2. Run the smoke test:
 
 ```
 just smoke https://compass.turingcouncil.com

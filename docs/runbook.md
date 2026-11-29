@@ -9,7 +9,7 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 
 | Variable | Meaning |
 |---|---|
-| `TRUSTED_PROXY_CIDRS` | Comma-separated CIDRs of the reverse proxy directly in front of the api (Traefik's Docker network). Only from a peer inside it are `CF-Connecting-IP`, then the last `X-Forwarded-For` entry, believed; otherwise the peer is the client. **Unset, all visitors share one address**, so the per-IP feedback limit is shared by the whole site and the DTU allow-list never matches. The api logs a warning at startup when it is unset. `CDN_CIDRS` is the deprecated old name. |
+| `TRUSTED_PROXY_CIDRS` | Comma-separated CIDRs of the reverse proxy directly in front of the api (Traefik's Docker network). Only from a peer inside it are `CF-Connecting-IP`, then the last `X-Forwarded-For` entry, believed; otherwise the peer is the client. **Unset, all visitors share one address**, so the per-IP feedback limit is shared by the whole site and the DTU allow-list never matches. The api logs a warning at startup when it is unset, and once (naming the peer) when a request with `CF-Connecting-IP` arrives from outside it. `CDN_CIDRS` is the deprecated old name. |
 | `FEEDBACK_ALLOWLIST_CIDRS` | DTU egress ranges: never rate limited for `report_data_issue` (campus NAT shares a few addresses). |
 | `FEEDBACK_RATE_PER_HOUR` | Reports per hour for every other address (default 30). IPv6 is counted per /64. In memory, per replica. |
 | `FEEDBACK_DISCORD_WEBHOOK_URL` | Private Turing Council channel for new reports. Unset: no notification. A secret: never commit it. |
