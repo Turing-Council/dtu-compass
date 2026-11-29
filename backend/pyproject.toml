@@ -52,6 +52,10 @@ strict = true
 files = ["dtuca", "tests"]
 plugins = ["pydantic.mypy"]
 
+[[tool.mypy.overrides]]
+module = "msgpack"
+ignore_missing_imports = true  # no stubs shipped
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
