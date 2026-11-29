@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <title>
+    DTU Kursusbasen - Archive
+</title>
+    <link href="/bundles_css_general?v=mCt0xLH6ZVm097AMT4IZXI_8YhGCBjBIv-CzzPZWduw1" rel="stylesheet"/>
+
+    <script src="/bundles_js_general?v=m944kgjFG7-r2HFwxi7Q_xDuvGXt8MWkcxYxVH_TSmE1"></script>
+
+    
+
+
+    <script>
+        $(function () {
+            $("[data-open-dialog]").on('click touchstart', function () {
+                var me = $(this);
+                var bs = $("#" + me.data("open-dialog"));
+                bs.modal({ show: true, backdrop: true });
+            });
+        });
+
+        function getCookie(cname) {
+            var name = cname + "=";
+            var decodedCookie = decodeURIComponent(document.cookie);
+            var ca = decodedCookie.split(';');
+            for (var i = 0; i < ca.length; i++) {
+                var c = ca[i];
+                while (c.charAt(0) == ' ') {
+                    c = c.substring(1);
+                }
+                if (c.indexOf(name) == 0) {
+                    return c.substring(name.length, c.length);
+                }
+            }
+            return "";
+        }
+
+        function setCookieExHours(cname, cvalue, exhours) {
+            var d = new Date();
+            d.setTime(d.getTime() + (exhours * 60 * 60 * 1000));
+            var expires = "expires=" + d.toUTCString();
+            document.cookie = cname + "=" + cvalue + ";" + expires + ";path=/";
+        }
+
+        function setCookie(c_name, value, exdays) {
+            var exdate = new Date();
+            exdate.setDate(exdate.getDate() + exdays);
+            var c_value = escape(value) + ((exdays == null) ? "" : "; expires=" + exdate.toUTCString());
+            document.cookie = c_name + "=" + c_value + ";path=/;";
+        }
+
+        function setLanguage(language) {
+            setCookie('{DTUCoursesPublicLanguage}', language, 3650);
+            $.ajax("/unsetLanguage", {
+                method:"POST"
+            }).done(function () { location.reload(); })
+        }
+
+        function alertBox(message) {
+            alert(message);
+        }
+    </script>
+
+    
+    <link rel="shortcut icon" href="/Content/Images/favicon.ico" />
+
+</head>
+<body>
+    <div class="dturedbackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="pull-right">
+                        <span><a href="javascript:setLanguage('da-DK')">Dansk</a></span>
+                        <span class="seperator">|</span>
+                            <span><a href="/login/login">Login</a></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="dtugreybackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                        <a href="/search">
+                            <img class="pull-left logo-img" style="padding:10px 0" src="/Content/Images/dtulogo_colour.png" />
+                        </a>
+                        <span class="mofoclass pull-right" style="position:absolute; bottom:1px; right: 13px;">
+                            <ul class="nav nav-tabs hidden-print">
+                                <li role="presentation" ><a href="/search">Course search</a></li>
+                                <li role="presentation"><a href="/course/gotoStudyplanner">Study Planner</a></li>
+                            </ul>
+                        </span>
+                        <div class="clearfix"></div>
+                   </div>
+            </div>
+        </div>
+    </div>
+    <div class="container body-content">
+        
+
+<h2>DTU Kursusbasen - Archive</h2>
+
+    <table class="table">
+        <tr>
+            <th>Course code</th>
+            <th>Course title</th>
+        </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU002">KU002</a></td>
+                <td><a href="/course/2026-2027/KU002">Human Biology</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU003">KU003</a></td>
+                <td><a href="/course/2026-2027/KU003">Human Diseases for Non-Clinicians</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU004">KU004</a></td>
+                <td><a href="/course/2026-2027/KU004">Clinical methods in diagnosis and treatment</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU005">KU005</a></td>
+                <td><a href="/course/2026-2027/KU005">Modelling of physiological systems</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU006">KU006</a></td>
+                <td><a href="/course/2026-2027/KU006">Introduction to clinical practise in Hospitals</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU010">KU010</a></td>
+                <td><a href="/course/2026-2027/KU010">Biomechanics of the Locomotor System</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU011">KU011</a></td>
+                <td><a href="/course/2026-2027/KU011">Cell and Tissue Biology</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU013">KU013</a></td>
+                <td><a href="/course/2026-2027/KU013">Medical Science and Technology Studies</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU101">KU101</a></td>
+                <td><a href="/course/2026-2027/KU101">Pathophysiology</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU103">KU103</a></td>
+                <td><a href="/course/2026-2027/KU103">Biomechanics and Neural Control of Human Movement</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU105">KU105</a></td>
+                <td><a href="/course/2026-2027/KU105">Advanced Computational Physiology</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU180">KU180</a></td>
+                <td><a href="/course/2026-2027/KU180">Medical Use of Ionizing Radiation</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU181">KU181</a></td>
+                <td><a href="/course/2026-2027/KU181">Radioactive Isotopes and Ionizing Radiation</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU304">KU304</a></td>
+                <td><a href="/course/2026-2027/KU304">Philosophy of Food Science</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/KU307">KU307</a></td>
+                <td><a href="/course/2026-2027/KU307">Food Chemistry</a></td>
+            </tr>
+    </table>
+
+    </div>
+</body>
+</html>

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <title>
+    01005  (2026/2027)
+</title>
+    <link href="/bundles_css_general?v=mCt0xLH6ZVm097AMT4IZXI_8YhGCBjBIv-CzzPZWduw1" rel="stylesheet"/>
+
+    <script src="/bundles_js_general?v=m944kgjFG7-r2HFwxi7Q_xDuvGXt8MWkcxYxVH_TSmE1"></script>
+
+    
+
+
+    <script>
+        $(function () {
+            $("[data-open-dialog]").on('click touchstart', function () {
+                var me = $(this);
+                var bs = $("#" + me.data("open-dialog"));
+                bs.modal({ show: true, backdrop: true });
+            });
+        });
+
+        function getCookie(cname) {
+            var name = cname + "=";
+            var decodedCookie = decodeURIComponent(document.cookie);
+            var ca = decodedCookie.split(';');
+            for (var i = 0; i < ca.length; i++) {
+                var c = ca[i];
+                while (c.charAt(0) == ' ') {
+                    c = c.substring(1);
+                }
+                if (c.indexOf(name) == 0) {
+                    return c.substring(name.length, c.length);
+                }
+            }
+            return "";
+        }
+
+        function setCookieExHours(cname, cvalue, exhours) {
+            var d = new Date();
+            d.setTime(d.getTime() + (exhours * 60 * 60 * 1000));
+            var expires = "expires=" + d.toUTCString();
+            document.cookie = cname + "=" + cvalue + ";" + expires + ";path=/";
+        }
+
+        function setCookie(c_name, value, exdays) {
+            var exdate = new Date();
+            exdate.setDate(exdate.getDate() + exdays);
+            var c_value = escape(value) + ((exdays == null) ? "" : "; expires=" + exdate.toUTCString());
+            document.cookie = c_name + "=" + c_value + ";path=/;";
+        }
+
+        function setLanguage(language) {
+            setCookie('{DTUCoursesPublicLanguage}', language, 3650);
+            $.ajax("/unsetLanguage", {
+                method:"POST"
+            }).done(function () { location.reload(); })
+        }
+
+        function alertBox(message) {
+            alert(message);
+        }
+    </script>
+
+    
+    <style>
+        #pagecontents > div:nth-child(2):not(:last-child) {
+            font-weight: bold;
+            color: #b20000;
+        }
+    </style>
+    <style>
+        .information > table > tbody > tr > td {
+            padding-top: 12px;
+            vertical-align: top;
+        }
+
+            .information > table > tbody > tr > td:first-child {
+                width: 30%;
+            }
+
+        .bar {
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+
+            .bar:first-child {
+                margin-top: 0px;
+            }
+
+        .box {
+            padding-bottom: 10px;
+        }
+
+        .popover {
+            font-size: 0.9em;
+        }
+
+            .popover .popover-title {
+                font-size: 1em;
+            }
+
+            .popover input {
+                width: 100%;
+            }
+
+        .CourseLink {
+            display: inline-block;
+        }
+    </style>
+    <script>
+        var holdings = [
+        ];
+
+        var lines = [
+'Basic Natural Science Courses, Data Science and Management','Basic Natural Science Courses, Human Life Science Engineering','Basic Natural Science Courses, Electrical Engineering','Basic Natural Science Courses, Architectural Engineering','Basic Natural Science Courses, Physics and Nanotechnology','Basic Natural Science Courses, Mechanical Engineering','Basic Natural Science Courses, Earth and Space Physics and Engineering','Basic Natural Science Courses, Mathematics and Technology','Basic Natural Science Courses, Biotechnology','Basic Natural Science Courses, Design of Sustainable Energy Systems','Basic Natural Science Courses, Cybertechnology','Basic Natural Science Courses, Artificiel Intelligence and Data','Basic Natural Science Courses, Software Technology'        ];
+                    var collectedTooltips = {};
+                    function getCourseTitle() {
+                        var courseCode =  $(this).text();
+                        var url = '/course/getTitle/[COURSECODE]'.replace("[COURSECODE]", courseCode);
+                        if (!collectedTooltips.hasOwnProperty(courseCode)) {
+                            collectedTooltips[courseCode] = courseCode;
+                $.ajax(url, {
+                                async: false,
+                    success: function (data) {
+                                    if (data.title != null) {
+                                        collectedTooltips[courseCode] = data.title;
+                                    }
+                                }
+                            });
+                        }
+                        return collectedTooltips[courseCode];
+                    }
+        $(document).on('click', function (e) {
+            $('[data-toggle="popover"],[data-original-title]').each(function () {
+                            //the 'is' for buttons that trigger popups
+                            //the 'has' for icons within a button that triggers a popup
+                            if (!$(this).is(e.target) && $(this).has(e.target).length === 0 && $('.popover').has(e.target).length === 0) {
+                                (($(this).popover('hide').data('bs.popover') || {}).inState || {}).click = false  // fix for BS 3.3.6
+                }
+
+                        });
+                    });
+        $(function () {
+            $(".permalink").popover({
+                            placement: "left",
+                title: "Permalinks",
+                content: function(){
+                                return $("#permalinkBox").html();
+                            },
+                trigger: "click",
+                html:true
+            });
+                        if (lines.length != 0) {
+                            var groups = [];
+                            for (var i = 0 ; i < lines.length; i++) {
+                                var line = lines[i];
+                                if (line == "") {
+                                    continue;
+                                }
+                                var found = false;
+                                var key = line.split(",")[0];
+                                var me = { id: key, values: [line] };
+
+                            for (var j = 0; j < groups.length; j++) {
+                                if (groups[j].id == me.id) {
+                                    groups[j].values.push(me.values[0]); found = true;
+                                }
+                            }
+                            if (!found) {
+                                groups.push(me);
+                            }
+                        }
+
+                        var str = "";
+                $(groups).each(function () {
+                            if (this.values.length > 3) {
+                                str += "<span class='expander' style='color:#b20000;cursor:pointer'>" + this.id + ", see more<br/></span>";
+                        $(this.values).each(
+                            function () {
+                                    str += "<span style='display:none'>" + this + "<br/></span>";
+                                });
+                            } else {
+                        $(this.values).each(
+                            function () {
+                                    str += "<span>" + this + "<br/></span>";
+                                });
+                            }
+                        });
+                $("#studiebox").html(str);
+                $(".expander").click(function () {
+                            var node = $(this).nextUntil(".expander").show();
+                    $(this).hide()
+                });
+                    }
+
+                    if (holdings.length != 0) {
+                        var str = "<td>Course holdings</td><td>";
+                        for (var i = 0; i < holdings.length; i++) {
+                            str += "<div>" + holdings[i][0] + (holdings[i][1]!=null? "<br/>" + holdings[i][1]:"") + "</div>";
+                        }
+
+                        str += "</td>";
+                $("#courseHoldingsBox").html(str);
+                    }
+
+            $(".CourseLink").tooltip({
+                        title:getCourseTitle,
+                trigger:"hover focus"
+            });
+            $(document).on("click", ".inBasket", function () {
+                        var e = $(this);
+                        var courseCode = e.data("coursecode");
+                        if (e.data("musttake") === "True") {
+                            alertBox("Can't delete courses that MUST be taken from the basket.");
+                            return
+                        }
+                $.ajax("/deleteCourseFromBasket",{
+                            method: "POST",
+                    data: {
+                                courseCode : courseCode
+                    },
+                    success: function (data) {
+                                switch (parseInt(data)) {
+                                    case 0:
+                                        e.attr("src", "/Content/Images/basket_empty.png");
+                                        e.toggleClass("addToBasket");
+                                        e.toggleClass("inBasket");
+                                        break;
+                                    case 1:
+                                        alertBox("Can't delete courses that MUST be taken from the basket.");
+                                        break;
+                                    case 2:
+                                        e.attr("src", "/Content/Images/basket_empty.png");
+                                        e.toggleClass("addToBasket");
+                                        e.toggleClass("inBasket");
+                                        alertBox("Can't delete courses that are not in the basket.");
+                                        break;
+                                }
+                            },
+                    error: function (jqXHR, textStatus, errorThrown) {
+                                alertBox("Failed to delete the course from the basket.");
+                            }
+                        });
+                    });
+
+            $(document).on("click", ".addToBasket", function () {
+                        var e = $(this);
+                        var courseCode = e.data("coursecode");
+                $.ajax(
+                    "/addToBasket",
+                    {
+                            data:{
+                                courseCode: courseCode
+                            },
+                        method:"POST",
+                        success: function (data) {
+                                switch (parseInt(data)) {
+                                    case 0:
+                                        e.attr("src", "/Content/Images/basket_filled.png");
+                                        e.toggleClass("addToBasket");
+                                        e.toggleClass("inBasket");
+                                        break;
+                                    case 1:
+                                        alertBox("Can't add this course to the plan cause it is already in it.");
+                                        break;
+                                }
+                            }
+                        }
+                );
+                    })
+        })
+    </script>
+
+    <link rel="shortcut icon" href="/Content/Images/favicon.ico" />
+
+</head>
+<body>
+    <div class="dturedbackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="pull-right">
+                        <span><a href="javascript:setLanguage('da-DK')">Dansk</a></span>
+                        <span class="seperator">|</span>
+                            <span><a href="/login/login">Login</a></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="dtugreybackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                        <a href="/search">
+                            <img class="pull-left logo-img" style="padding:10px 0" src="/Content/Images/dtulogo_colour.png" />
+                        </a>
+                        <span class="mofoclass pull-right" style="position:absolute; bottom:1px; right: 13px;">
+                            <ul class="nav nav-tabs hidden-print">
+                                <li role="presentation" class="active"><a href="/search">Course search</a></li>
+                                <li role="presentation"><a href="/course/gotoStudyplanner">Study Planner</a></li>
+                            </ul>
+                        </span>
+                        <div class="clearfix"></div>
+                   </div>
+            </div>
+        </div>
+    </div>
+    <div class="container body-content">
+        
+<ul class="nav nav-tabs hidden-print">
+    <li role="presentation" class="active"><a href="#">01005</a></li>
+        <li role="presentation"><a href="/course/01005/info">Information</a></li>
+</ul>
+<div class="row  hidden-print">
+    <div class="col-xs-12">
+        
+        <span class="glyphicon glyphicon-print pull-right clickable" onclick="window.print()" style="padding-left:3px;font-size:16px"></span>
+        <span class="glyphicon glyphicon-link pull-right permalink clickable" style="padding-left:3px;font-size:16px"></span>
+    </div>
+</div>
+
+<div style="display:none" id="permalinkBox">
+    <div>Copy links for linking to this course description</div>
+    <div><b>Current version:</b><input type="text" value="https://kurser.dtu.dk/course/2026-2027/01005" /></div>
+    <div><b>Newest version:</b><input type="text" value="https://kurser.dtu.dk/course/01005" /></div>
+    <div><em>Current version</em> will always link to this exact version of the course.</div>
+    <div><em>Newest version</em> will link to the newest version of the course.</div>
+</div>
+
+
+
+
+
+    </div>
+</body>
+</html>

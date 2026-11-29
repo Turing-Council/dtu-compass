@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <title>
+    02002 Computer Programming (Polytechnical Foundation) (2026/2027)
+</title>
+    <link href="/bundles_css_general?v=mCt0xLH6ZVm097AMT4IZXI_8YhGCBjBIv-CzzPZWduw1" rel="stylesheet"/>
+
+    <script src="/bundles_js_general?v=m944kgjFG7-r2HFwxi7Q_xDuvGXt8MWkcxYxVH_TSmE1"></script>
+
+    
+
+
+    <script>
+        $(function () {
+            $("[data-open-dialog]").on('click touchstart', function () {
+                var me = $(this);
+                var bs = $("#" + me.data("open-dialog"));
+                bs.modal({ show: true, backdrop: true });
+            });
+        });
+
+        function getCookie(cname) {
+            var name = cname + "=";
+            var decodedCookie = decodeURIComponent(document.cookie);
+            var ca = decodedCookie.split(';');
+            for (var i = 0; i < ca.length; i++) {
+                var c = ca[i];
+                while (c.charAt(0) == ' ') {
+                    c = c.substring(1);
+                }
+                if (c.indexOf(name) == 0) {
+                    return c.substring(name.length, c.length);
+                }
+            }
+            return "";
+        }
+
+        function setCookieExHours(cname, cvalue, exhours) {
+            var d = new Date();
+            d.setTime(d.getTime() + (exhours * 60 * 60 * 1000));
+            var expires = "expires=" + d.toUTCString();
+            document.cookie = cname + "=" + cvalue + ";" + expires + ";path=/";
+        }
+
+        function setCookie(c_name, value, exdays) {
+            var exdate = new Date();
+            exdate.setDate(exdate.getDate() + exdays);
+            var c_value = escape(value) + ((exdays == null) ? "" : "; expires=" + exdate.toUTCString());
+            document.cookie = c_name + "=" + c_value + ";path=/;";
+        }
+
+        function setLanguage(language) {
+            setCookie('{DTUCoursesPublicLanguage}', language, 3650);
+            $.ajax("/unsetLanguage", {
+                method:"POST"
+            }).done(function () { location.reload(); })
+        }
+
+        function alertBox(message) {
+            alert(message);
+        }
+    </script>
+
+    
+    <style>
+        #pagecontents > div:nth-child(2):not(:last-child) {
+            font-weight: bold;
+            color: #b20000;
+        }
+    </style>
+    <style>
+        .information > table > tbody > tr > td {
+            padding-top: 12px;
+            vertical-align: top;
+        }
+
+            .information > table > tbody > tr > td:first-child {
+                width: 30%;
+            }
+
+        .bar {
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+
+            .bar:first-child {
+                margin-top: 0px;
+            }
+
+        .box {
+            padding-bottom: 10px;
+        }
+
+        .popover {
+            font-size: 0.9em;
+        }
+
+            .popover .popover-title {
+                font-size: 1em;
+            }
+
+            .popover input {
+                width: 100%;
+            }
+
+        .CourseLink {
+            display: inline-block;
+        }
+    </style>
+    <script>
+        var holdings = [
+        ];
+
+        var lines = [
+'Polytechnical foundation (BSc), Applied Mathematics','Projects and General Subjects, BSc in Architectural Engineering','Basic Natural Science Courses, Design of Sustainable Energy Systems','Polytechnical foundation (BSc), Architectural Engineering','Projects and General Subjects, Data Science and Management','Basic Natural Science Courses, Life Science and Technology','Polytechnical foundation (BSc), Biotechnology','Polytechnical foundation (BSc), Human Life Science Engineering','Projects and General Subjects, Earth and Space Physics and Engineering','Polytechnical foundation (BSc), Sustainable Energy Design','Polytechnical foundation (BSc), Civil Engineering','Elective course (B Eng), Arctic Civil Engineering','Projects and General Subjects, Biotechnology','Polytechnical foundation (BSc), Data Science and Management','Polytechnical foundation (BSc), Cybertechnology','Polytechnical foundation (BSc), Biomedical Engineering','Polytechnical foundation (BSc), Mechanical Engineering','Projects and General Subjects, Environmental Engineering','Projects and General Subjects, Mechanical Engineering','Polytechnical foundation (BSc), General Engineering - taught in Danish','Elective course (B Eng), Mobility, Transport and Logistics','Projects and General Subjects, Electrical Engineering','Elective course (B Eng), Chemical and Bio Engineering','Polytechnical foundation (BSc), Electrical Engineering','Projects and General Subjects, Chemistry and Technology','Elective course (B Eng), Chemical Engineering and International Business','Polytechnical foundation (BSc), Design and Innovation','Polytechnical foundation (BSc), Earth and Space Physics and Engineering','Projects and General Subjects, Physics and Nanotechnology','Polytechnical foundation (BSc), Engineering Physics','Polytechnical foundation (BSc), Life Science Engineering','Polytechnical foundation (BSc), Environmental Engineering','Polytechnical foundation (BSc), Chemistry and Technology','Polytechnical foundation (BSc), Artificial Intelligence and Data','Projects and General Subjects, Life Science and Technology','Projects and General Subjects , Artificiel Intelligence and Data','Elective course (B Eng), Food Safety and Quality','Elective course (B Eng), Architectural Engineering'        ];
+                    var collectedTooltips = {};
+                    function getCourseTitle() {
+                        var courseCode =  $(this).text();
+                        var url = '/course/getTitle/[COURSECODE]'.replace("[COURSECODE]", courseCode);
+                        if (!collectedTooltips.hasOwnProperty(courseCode)) {
+                            collectedTooltips[courseCode] = courseCode;
+                $.ajax(url, {
+                                async: false,
+                    success: function (data) {
+                                    if (data.title != null) {
+                                        collectedTooltips[courseCode] = data.title;
+                                    }
+                                }
+                            });
+                        }
+                        return collectedTooltips[courseCode];
+                    }
+        $(document).on('click', function (e) {
+            $('[data-toggle="popover"],[data-original-title]').each(function () {
+                            //the 'is' for buttons that trigger popups
+                            //the 'has' for icons within a button that triggers a popup
+                            if (!$(this).is(e.target) && $(this).has(e.target).length === 0 && $('.popover').has(e.target).length === 0) {
+                                (($(this).popover('hide').data('bs.popover') || {}).inState || {}).click = false  // fix for BS 3.3.6
+                }
+
+                        });
+                    });
+        $(function () {
+            $(".permalink").popover({
+                            placement: "left",
+                title: "Permalinks",
+                content: function(){
+                                return $("#permalinkBox").html();
+                            },
+                trigger: "click",
+                html:true
+            });
+                        if (lines.length != 0) {
+                            var groups = [];
+                            for (var i = 0 ; i < lines.length; i++) {
+                                var line = lines[i];
+                                if (line == "") {
+                                    continue;
+                                }
+                                var found = false;
+                                var key = line.split(",")[0];
+                                var me = { id: key, values: [line] };
+
+                            for (var j = 0; j < groups.length; j++) {
+                                if (groups[j].id == me.id) {
+                                    groups[j].values.push(me.values[0]); found = true;
+                                }
+                            }
+                            if (!found) {
+                                groups.push(me);
+                            }
+                        }
+
+                        var str = "";
+                $(groups).each(function () {
+                            if (this.values.length > 3) {
+                                str += "<span class='expander' style='color:#b20000;cursor:pointer'>" + this.id + ", see more<br/></span>";
+                        $(this.values).each(
+                            function () {
+                                    str += "<span style='display:none'>" + this + "<br/></span>";
+                                });
+                            } else {
+                        $(this.values).each(
+                            function () {
+                                    str += "<span>" + this + "<br/></span>";
+                                });
+                            }
+                        });
+                $("#studiebox").html(str);
+                $(".expander").click(function () {
+                            var node = $(this).nextUntil(".expander").show();
+                    $(this).hide()
+                });
+                    }
+
+                    if (holdings.length != 0) {
+                        var str = "<td>Course holdings</td><td>";
+                        for (var i = 0; i < holdings.length; i++) {
+                            str += "<div>" + holdings[i][0] + (holdings[i][1]!=null? "<br/>" + holdings[i][1]:"") + "</div>";
+                        }
+
+                        str += "</td>";
+                $("#courseHoldingsBox").html(str);
+                    }
+
+            $(".CourseLink").tooltip({
+                        title:getCourseTitle,
+                trigger:"hover focus"
+            });
+            $(document).on("click", ".inBasket", function () {
+                        var e = $(this);
+                        var courseCode = e.data("coursecode");
+                        if (e.data("musttake") === "True") {
+                            alertBox("Can't delete courses that MUST be taken from the basket.");
+                            return
+                        }
+                $.ajax("/deleteCourseFromBasket",{
+                            method: "POST",
+                    data: {
+                                courseCode : courseCode
+                    },
+                    success: function (data) {
+                                switch (parseInt(data)) {
+                                    case 0:
+                                        e.attr("src", "/Content/Images/basket_empty.png");
+                                        e.toggleClass("addToBasket");
+                                        e.toggleClass("inBasket");
+                                        break;
+                                    case 1:
+                                        alertBox("Can't delete courses that MUST be taken from the basket.");
+                                        break;
+                                    case 2:
+                                        e.attr("src", "/Content/Images/basket_empty.png");
+                                        e.toggleClass("addToBasket");
+                                        e.toggleClass("inBasket");
+                                        alertBox("Can't delete courses that are not in the basket.");
+                                        break;
+                                }
+                            },
+                    error: function (jqXHR, textStatus, errorThrown) {
+                                alertBox("Failed to delete the course from the basket.");
+                            }
+                        });
+                    });
+
+            $(document).on("click", ".addToBasket", function () {
+                        var e = $(this);
+                        var courseCode = e.data("coursecode");
+                $.ajax(
+                    "/addToBasket",
+                    {
+                            data:{
+                                courseCode: courseCode
+                            },
+                        method:"POST",
+                        success: function (data) {
+                                switch (parseInt(data)) {
+                                    case 0:
+                                        e.attr("src", "/Content/Images/basket_filled.png");
+                                        e.toggleClass("addToBasket");
+                                        e.toggleClass("inBasket");
+                                        break;
+                                    case 1:
+                                        alertBox("Can't add this course to the plan cause it is already in it.");
+                                        break;
+                                }
+                            }
+                        }
+                );
+                    })
+        })
+    </script>
+
+    <link rel="shortcut icon" href="/Content/Images/favicon.ico" />
+
+</head>
+<body>
+    <div class="dturedbackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="pull-right">
+                        <span><a href="javascript:setLanguage('da-DK')">Dansk</a></span>
+                        <span class="seperator">|</span>
+                            <span><a href="/login/login">Login</a></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="dtugreybackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                        <a href="/search">
+                            <img class="pull-left logo-img" style="padding:10px 0" src="/Content/Images/dtulogo_colour.png" />
+                        </a>
+                        <span class="mofoclass pull-right" style="position:absolute; bottom:1px; right: 13px;">
+                            <ul class="nav nav-tabs hidden-print">
+                                <li role="presentation" class="active"><a href="/search">Course search</a></li>
+                                <li role="presentation"><a href="/course/gotoStudyplanner">Study Planner</a></li>
+                            </ul>
+                        </span>
+                        <div class="clearfix"></div>
+                   </div>
+            </div>
+        </div>
+    </div>
+    <div class="container body-content">
+        
+<ul class="nav nav-tabs hidden-print">
+    <li role="presentation" class="active"><a href="#">02002</a></li>
+        <li role="presentation"><a href="/course/02002/info">Information</a></li>
+</ul>
+<div class="row  hidden-print">
+    <div class="col-xs-12">
+        
+        <span class="glyphicon glyphicon-print pull-right clickable" onclick="window.print()" style="padding-left:3px;font-size:16px"></span>
+        <span class="glyphicon glyphicon-link pull-right permalink clickable" style="padding-left:3px;font-size:16px"></span>
+    </div>
+</div>
+<div id="pagecontents" name="pagecontents"><div class="row"><div class="col-xs-8"><h2 style="font-family:verdana; font-size:18px; margin-bottom: 10px;">
+02002 Computer Programming (Polytechnical Foundation)</h2></div><div class="col-xs-4"><h2 style="font-family:verdana; font-size:18px; margin-bottom: 10px;text-align:right">
+2026/2027</h2></div></div><div class="row"><div class="col-md-6 col-sm-12 col-xs-12"><div class="box information"><div class="bar">Course information</div><table><tbody><tr><td><label>Danish title</label></td><td>Programmering (Polyteknisk grundlag)</td></tr><tr><td><label>Language of instruction</label></td><td>Danish</td></tr><tr><td><label>Point( ECTS )</label></td><td>5</td></tr><tr><td><label>Course type</label></td><td><div>BSc</div><div id="studiebox" /></td></tr></tbody></table><table><tbody><tr><td><label><a href="http://kurser.dtu.dk/schedule/02002/2026-2027" target="_blank">Schedule</a></label></td><td>Autumn E1B (Thurs 13-17)
+<br /></td></tr><tr><td><label>Location</label></td><td>Campus Lyngby</td></tr><tr><td><label>Scope and form</label></td><td>Weekly preparatory homework; in-class activities including
+quizzes, short lectures, demos, and exercises</td></tr><tr><td><label>Duration of Course</label></td><td>13 weeks</td></tr><tr><td><label><a href="https://student.dtu.dk/en/eksamen/exam-dates" target="_blank">Date of examination</a></label></td><td>Special day: Click "Date of examination" to the left
+and find 02002 in DTU's examination timetable.</td></tr><tr><td><label>Type of assessment</label></td><td>Written examination
+<br />
+ Written exam with the possibility of obtaining extra points during
+the semester.</td></tr><tr><td><label>Exam duration</label></td><td>Written exam: 4 hours</td></tr><tr><td><label><a href="https://student.dtu.dk/studieregler/eksamen/brug-af-hjaelpemidler-ved-skriftlig-eksamen" target="_blank">Aid</a></label></td><td>All Aid - no access to the internet</td></tr><tr><td><label>Evaluation</label></td><td>7 step scale , internal examiner</td></tr><tr><td><label>Not applicable together with</label></td><td><a href="http://kurser.dtu.dk/course/02100" class="CourseLink">02100</a>/<a href="http://kurser.dtu.dk/course/02003" class="CourseLink">02003</a></td></tr><tr><td><label><a href="https://student.dtu.dk/studieregler/undervisning/faglige-forudsaetninger-for-deltagelse-i-kurser#Anbefalede" target="_blank">Academic prerequisites</a></label></td><td>The students are expected to follow this course alongside Math
+1a or already have prerequisites equivalent to Math
+1a</td></tr></tbody></table><table><tbody><tr><td><label>Responsible</label></td><td><a class="menulink" href="http://www.dtu.dk/Service/Telefonbog.aspx?id=34118&amp;type=person&amp;lg=showcommon">
+Vedrana Andersen Dahl</a> , Lyngby Campus, Building 324 ,
+<a href="mailto:vand@dtu.dk">vand@dtu.dk</a><br /></td></tr><tr><td><label>Course co-responsible</label></td><td><a class="menulink" href="http://www.dtu.dk/Service/Telefonbog.aspx?id=70571&amp;type=person&amp;lg=showcommon">
+Morten Rieger Hannemose</a> , Lyngby Campus, Building 324 ,
+<a href="mailto:mohan@dtu.dk">mohan@dtu.dk</a><br /><a class="menulink" href="http://www.dtu.dk/Service/Telefonbog.aspx?id=27111&amp;type=person&amp;lg=showcommon">
+Jakob Sauer Jørgensen</a> , Lyngby Campus, Building 324 ,
+<a href="mailto:jakj@dtu.dk">jakj@dtu.dk</a><br /></td></tr><tr><td><label>Department</label></td><td title="01 Department of Applied Mathematics and Computer Science(100%)">
+01 Department of Applied Mathematics and Computer Science</td></tr><tr><td><label>Home page</label></td><td><a class="menulink" href="https://programmering.compute.dtu.dk/">https://programmering.compute.dtu.dk/</a></td></tr><tr><td><label>Registration Sign up</label></td><td><div>At the Studyplanner</div><br />
+ Please send questions about the course to
+<a href="mailto:programmering@compute.dtu.dk">programmering@compute.dtu.dk</a></td></tr></tbody></table></div></div><div class="col-md-6 col-sm-12 col-xs-12"><div class="box"><div class="bar">General course objectives</div>
+The main objective is to provide students with the foundation for
+computational thinking that is needed in later courses and when
+working as an engineer. Computer programming is the key competence
+needed for problem solving and engineering in the digital world. In
+this course, students are taught the principles of computer
+programming and trained in solving problems through computer
+programming. 
+<div class="bar">Learning objectives</div>
+A student who has met the objectives of the course will be able to:
+
+<ul><li>solve computational problems using computer programs</li><li>write correct and well-functioning code</li><li>analyze a computer program in order to understand how it would
+be executed by a computer</li><li>write computer programs using basic types, assignments,
+expressions, flow control, and functions/function calls</li><li>write computer programs which read input from a file</li><li>write computer programs which employ structured types such as
+tuples, list, dictionaries, and nested types</li><li>use simple classes</li><li>make use of modules (or packages) in computer programs</li><li>test functions for correctness</li></ul><div class="bar">Content</div>
+This course is an introduction to computer programming, and the
+programming language employed is Python. The basic programming
+concepts are taught: data types, statements, flow control, and
+object-oriented programming. The students are learn practical
+programming through exercises, which are based on problems from
+engineering disciplines. Students are also introduced to how to use
+packages in Python. 
+<div class="bar">Last updated</div>
+04. maj, 2026</div></div></div></div>
+<div style="display:none" id="permalinkBox">
+    <div>Copy links for linking to this course description</div>
+    <div><b>Current version:</b><input type="text" value="https://kurser.dtu.dk/course/2026-2027/02002" /></div>
+    <div><b>Newest version:</b><input type="text" value="https://kurser.dtu.dk/course/02002" /></div>
+    <div><em>Current version</em> will always link to this exact version of the course.</div>
+    <div><em>Newest version</em> will link to the newest version of the course.</div>
+</div>
+
+
+
+
+
+    </div>
+</body>
+</html>

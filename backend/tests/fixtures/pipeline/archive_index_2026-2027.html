@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <title>
+    DTU Kursusbasen - Archive
+</title>
+    <link href="/bundles_css_general?v=mCt0xLH6ZVm097AMT4IZXI_8YhGCBjBIv-CzzPZWduw1" rel="stylesheet"/>
+
+    <script src="/bundles_js_general?v=m944kgjFG7-r2HFwxi7Q_xDuvGXt8MWkcxYxVH_TSmE1"></script>
+
+    
+
+
+    <script>
+        $(function () {
+            $("[data-open-dialog]").on('click touchstart', function () {
+                var me = $(this);
+                var bs = $("#" + me.data("open-dialog"));
+                bs.modal({ show: true, backdrop: true });
+            });
+        });
+
+        function getCookie(cname) {
+            var name = cname + "=";
+            var decodedCookie = decodeURIComponent(document.cookie);
+            var ca = decodedCookie.split(';');
+            for (var i = 0; i < ca.length; i++) {
+                var c = ca[i];
+                while (c.charAt(0) == ' ') {
+                    c = c.substring(1);
+                }
+                if (c.indexOf(name) == 0) {
+                    return c.substring(name.length, c.length);
+                }
+            }
+            return "";
+        }
+
+        function setCookieExHours(cname, cvalue, exhours) {
+            var d = new Date();
+            d.setTime(d.getTime() + (exhours * 60 * 60 * 1000));
+            var expires = "expires=" + d.toUTCString();
+            document.cookie = cname + "=" + cvalue + ";" + expires + ";path=/";
+        }
+
+        function setCookie(c_name, value, exdays) {
+            var exdate = new Date();
+            exdate.setDate(exdate.getDate() + exdays);
+            var c_value = escape(value) + ((exdays == null) ? "" : "; expires=" + exdate.toUTCString());
+            document.cookie = c_name + "=" + c_value + ";path=/;";
+        }
+
+        function setLanguage(language) {
+            setCookie('{DTUCoursesPublicLanguage}', language, 3650);
+            $.ajax("/unsetLanguage", {
+                method:"POST"
+            }).done(function () { location.reload(); })
+        }
+
+        function alertBox(message) {
+            alert(message);
+        }
+    </script>
+
+    
+    <link rel="shortcut icon" href="/Content/Images/favicon.ico" />
+
+</head>
+<body>
+    <div class="dturedbackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="pull-right">
+                        <span><a href="javascript:setLanguage('da-DK')">Dansk</a></span>
+                        <span class="seperator">|</span>
+                            <span><a href="/login/login">Login</a></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="dtugreybackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                        <a href="/search">
+                            <img class="pull-left logo-img" style="padding:10px 0" src="/Content/Images/dtulogo_colour.png" />
+                        </a>
+                        <span class="mofoclass pull-right" style="position:absolute; bottom:1px; right: 13px;">
+                            <ul class="nav nav-tabs hidden-print">
+                                <li role="presentation" ><a href="/search">Course search</a></li>
+                                <li role="presentation"><a href="/course/gotoStudyplanner">Study Planner</a></li>
+                            </ul>
+                        </span>
+                        <div class="clearfix"></div>
+                   </div>
+            </div>
+        </div>
+    </div>
+    <div class="container body-content">
+        
+
+<h2>DTU Kursusbasen - Archive</h2>
+
+<div class="row">
+    <div class="col-md-4">
+        <form class="form-horizontal" method="post" action="/archive/2026-2027/search">
+            <div class="input-group">
+                <span class="input-group-addon">
+                    Search keyword
+                </span>
+                <input type="text" value="" name="searchWords" class="form-control" />
+                <span class="input-group-addon clickable" onclick="$('form').submit()">
+                    Search
+                </span>
+            </div>
+        </form>
+    </div>
+</div>
+<br/>
+<strong>Courses sorted by department</strong>
+<ul style="border-top:1px solid #ddd">
+        <li><a href="/archive/2026-2027/department/1">01 Department of Applied Mathematics and Computer Science</a></li>
+        <li><a href="/archive/2026-2027/department/10">10 Department of Physics</a></li>
+        <li><a href="/archive/2026-2027/department/12">12 Department of Environmental and Resource Engineering</a></li>
+        <li><a href="/archive/2026-2027/department/13">13 Department of Transport</a></li>
+        <li><a href="/archive/2026-2027/department/22">22 Department of Health Technology</a></li>
+        <li><a href="/archive/2026-2027/department/23">23 National Food Institute</a></li>
+        <li><a href="/archive/2026-2027/department/24">24 National Veterinary Institute</a></li>
+        <li><a href="/archive/2026-2027/department/25">25 National Institute of Aquatic Resources</a></li>
+        <li><a href="/archive/2026-2027/department/26">26 Department of Chemistry</a></li>
+        <li><a href="/archive/2026-2027/department/27">27 Department of Biotechnology and Biomedicine</a></li>
+        <li><a href="/archive/2026-2027/department/28">28 Department of Chemical Engineering</a></li>
+        <li><a href="/archive/2026-2027/department/29">29 DTU Biosustain</a></li>
+        <li><a href="/archive/2026-2027/department/30">30 National Space Institute</a></li>
+        <li><a href="/archive/2026-2027/department/33">33 Department of Micro and Nanotechnology</a></li>
+        <li><a href="/archive/2026-2027/department/34">34 Department of Electrical and Photonics Engineering </a></li>
+        <li><a href="/archive/2026-2027/department/36">36 DTU Bioinformatics</a></li>
+        <li><a href="/archive/2026-2027/department/38">38 DTU Entrepreneurship</a></li>
+        <li><a href="/archive/2026-2027/department/41">41 Department of Civil and Mechanical Engineering</a></li>
+        <li><a href="/archive/2026-2027/department/42">42 Department of Technology, Management and Economics </a></li>
+        <li><a href="/archive/2026-2027/department/46">46 Department of Wind and Energy Systems</a></li>
+        <li><a href="/archive/2026-2027/department/47">47 Department of Energy Conversion and Storage</a></li>
+        <li><a href="/archive/2026-2027/department/59">56 DTU Nanolab</a></li>
+        <li><a href="/archive/2026-2027/department/IHK">62 Department of Engineering Technology and Didactics</a></li>
+        <li><a href="/archive/2026-2027/department/83">88 Other courses</a></li>
+</ul>
+
+
+<strong>Courses sorted by title</strong>
+<table class="table">
+    <tr>
+        <td><a href="/archive/2026-2027/letter/A">A</a></td>
+        <td><a href="/archive/2026-2027/letter/B">B</a></td>
+        <td><a href="/archive/2026-2027/letter/C">C</a></td>
+        <td><a href="/archive/2026-2027/letter/D">D</a></td>
+        <td><a href="/archive/2026-2027/letter/E">E</a></td>
+        <td><a href="/archive/2026-2027/letter/F">F</a></td>
+        <td><a href="/archive/2026-2027/letter/G">G</a></td>
+        <td><a href="/archive/2026-2027/letter/H">H</a></td>
+        <td><a href="/archive/2026-2027/letter/I">I</a></td>
+        <td><a href="/archive/2026-2027/letter/J">J</a></td>
+        <td><a href="/archive/2026-2027/letter/K">K</a></td>
+        <td><a href="/archive/2026-2027/letter/L">L</a></td>
+        <td><a href="/archive/2026-2027/letter/M">M</a></td>
+        <td><a href="/archive/2026-2027/letter/N">N</a></td>
+        <td><a href="/archive/2026-2027/letter/O">O</a></td>
+        <td><a href="/archive/2026-2027/letter/P">P</a></td>
+        <td><a href="/archive/2026-2027/letter/Q">Q</a></td>
+        <td><a href="/archive/2026-2027/letter/R">R</a></td>
+        <td><a href="/archive/2026-2027/letter/S">S</a></td>
+        <td><a href="/archive/2026-2027/letter/T">T</a></td>
+        <td><a href="/archive/2026-2027/letter/U">U</a></td>
+        <td><a href="/archive/2026-2027/letter/X">X</a></td>
+        <td><a href="/archive/2026-2027/letter/%C3%86">Æ</a></td>
+        <td><a href="/archive/2026-2027/letter/%C3%98">Ø</a></td>
+        <td><a href="/archive/2026-2027/letter/%C3%85">Å</a></td>
+    </tr>
+</table>
+<strong>Courses sorted by coursecode</strong>
+<table class="table">
+    <tr>
+            <td><a href="/archive/2026-2027/coursecode/01">01</a></td>
+            <td><a href="/archive/2026-2027/coursecode/02">02</a></td>
+            <td><a href="/archive/2026-2027/coursecode/10">10</a></td>
+            <td><a href="/archive/2026-2027/coursecode/12">12</a></td>
+            <td><a href="/archive/2026-2027/coursecode/22">22</a></td>
+            <td><a href="/archive/2026-2027/coursecode/23">23</a></td>
+            <td><a href="/archive/2026-2027/coursecode/25">25</a></td>
+            <td><a href="/archive/2026-2027/coursecode/26">26</a></td>
+            <td><a href="/archive/2026-2027/coursecode/27">27</a></td>
+            <td><a href="/archive/2026-2027/coursecode/28">28</a></td>
+            <td><a href="/archive/2026-2027/coursecode/29">29</a></td>
+            <td><a href="/archive/2026-2027/coursecode/30">30</a></td>
+            <td><a href="/archive/2026-2027/coursecode/34">34</a></td>
+            <td><a href="/archive/2026-2027/coursecode/38">38</a></td>
+            <td><a href="/archive/2026-2027/coursecode/41">41</a></td>
+            <td><a href="/archive/2026-2027/coursecode/42">42</a></td>
+            <td><a href="/archive/2026-2027/coursecode/46">46</a></td>
+            <td><a href="/archive/2026-2027/coursecode/47">47</a></td>
+            <td><a href="/archive/2026-2027/coursecode/56">56</a></td>
+            <td><a href="/archive/2026-2027/coursecode/62">62</a></td>
+            <td><a href="/archive/2026-2027/coursecode/63">63</a></td>
+            <td><a href="/archive/2026-2027/coursecode/88">88</a></td>
+            <td><a href="/archive/2026-2027/coursecode/KU">KU</a></td>
+            <td><a href="/archive/2026-2027/coursecode/LY">LY</a></td>
+            <td><a href="/archive/2026-2027/coursecode/MA">MA</a></td>
+    </tr>
+</table>
+
+
+    </div>
+</body>
+</html>
