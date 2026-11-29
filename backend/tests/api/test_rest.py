@@ -1,5 +1,7 @@
 """Generated REST routes, /v1/tools and the OpenAPI document (AGT-05, §5 #16)."""
 
+import re
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -10,6 +12,7 @@ from pydantic import BaseModel
 from dtuca.api.app import create_app
 from dtuca.api.rest import flatten, nest
 from dtuca.catalogue.search import CourseFilter
+from dtuca.catalogue.snapshot import Snapshot
 from dtuca.tools import registry as reg
 from dtuca.tools.courses import SearchCoursesIn
 from dtuca.tools.registry import ToolCtx
@@ -54,13 +57,55 @@ def test_get_dataset_info(client: TestClient) -> None:
 def test_get_is_cacheable_with_release_etag(client: TestClient) -> None:
     r = client.get("/api/v1/get_dataset_info")
     assert r.headers["cache-control"] == CACHE
-    assert r.headers["etag"] == 'W/"7"'
+    etag = r.headers["etag"]
+    assert re.fullmatch(r'W/"7-[0-9a-f]{16}"', etag)  # release id + hash
     assert r.headers["cache-tag"] == "release"
-    again = client.get("/api/v1/get_dataset_info", headers={"If-None-Match": 'W/"7"'})
+    again = client.get("/api/v1/get_dataset_info", headers={"If-None-Match": etag})
     assert again.status_code == 304 and again.content == b""
-    assert again.headers["etag"] == 'W/"7"'
-    other = client.get("/api/v1/get_dataset_info", headers={"If-None-Match": 'W/"6"'})
+    assert again.headers["etag"] == etag
+    other = client.get("/api/v1/get_dataset_info", headers={"If-None-Match": 'W/"6-abc"'})
     assert other.status_code == 200
+
+
+def test_etag_depends_on_the_query_not_on_parameter_order(client: TestClient) -> None:
+    a = client.get("/api/v1/get_courses?codes=01001&codes=02105&detail=stats")
+    b = client.get("/api/v1/get_courses?detail=stats&codes=01001&codes=02105")
+    c = client.get("/api/v1/get_courses?codes=01001&detail=stats")
+    assert a.headers["etag"] == b.headers["etag"] != c.headers["etag"]
+
+
+def test_etag_changes_with_the_release(course_snapshot: Snapshot) -> None:
+    def etag(release_id: int) -> str:
+        snap = replace(course_snapshot, release_id=release_id)
+        return (
+            TestClient(create_app(FixedSnapshot(snap)))
+            .get("/api/v1/get_dataset_info")
+            .headers["etag"]
+        )
+
+    assert etag(7) != etag(8)
+
+
+def test_not_modified_does_not_run_the_tool(source: FixedSnapshot) -> None:
+    r = reg.Registry()
+    calls: list[int] = []
+
+    @r.tool("counted", "Counts calls.")
+    def counted(ctx: ToolCtx, inp: Echo) -> Echo:
+        calls.append(1)
+        return inp
+
+    c = TestClient(create_app(source, r))
+    etag = c.get("/api/v1/counted?text=a").headers["etag"]
+    assert c.get("/api/v1/counted?text=a", headers={"If-None-Match": etag}).status_code == 304
+    assert len(calls) == 1
+
+
+def test_weekday_aliases_work_on_get_like_on_post_and_mcp(client: TestClient) -> None:
+    for day in ("Tuesday", "tue", "Tues"):
+        r = client.get("/api/v1/search_courses", params={"exclude_days": day})
+        assert r.status_code == 200, day
+    assert client.get("/api/v1/search_courses?exclude_days=funday").status_code == 422
 
 
 def test_unknown_course_is_404_json_with_suggestions(client: TestClient) -> None:

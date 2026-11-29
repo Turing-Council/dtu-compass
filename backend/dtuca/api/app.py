@@ -6,11 +6,12 @@ from typing import Protocol
 from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
 import dtuca.tools  # noqa: F401  (registers the tools)
-from dtuca.api.mcp import PublicMcp
+from dtuca.api.mcp import PublicMcp, security_from_env
 from dtuca.api.rest import NO_STORE, mount_rest
 from dtuca.catalogue.snapshot import Snapshot, SnapshotHolder
 from dtuca.tools.registry import REGISTRY, Registry, ToolError
@@ -22,16 +23,29 @@ class SnapshotSource(Protocol):
     snapshot: Snapshot | None
 
 
-def _error(status_code: int, code: str, message: str, fix: str) -> JSONResponse:
+def _error(
+    status_code: int, code: str, message: str, fix: str, headers: dict[str, str] | None = None
+) -> JSONResponse:
     return JSONResponse(
-        {"code": code, "message": message, "fix": fix}, status_code=status_code, headers=NO_STORE
+        {"code": code, "message": message, "fix": fix},
+        status_code=status_code,
+        headers={**NO_STORE, **(headers or {})},
     )
 
 
-def create_app(snapshots: SnapshotSource | None = None, registry: Registry = REGISTRY) -> FastAPI:
+def create_app(
+    snapshots: SnapshotSource | None = None,
+    registry: Registry = REGISTRY,
+    mcp_security: TransportSecuritySettings | None = None,
+) -> FastAPI:
     """``snapshots``: where the catalogue comes from; default is a ``SnapshotHolder`` on
-    ``DATABASE_URL`` (none without it: the tools answer 503 and ``/readyz`` says not ready)."""
-    mcp = PublicMcp(registry, lambda: s.snapshot if (s := app.state.snapshots) else None)
+    ``DATABASE_URL`` (none without it: the tools answer 503 and ``/readyz`` says not ready).
+    ``mcp_security``: default from ``MCP_ALLOWED_HOSTS`` / ``MCP_ALLOWED_ORIGINS``."""
+    mcp = PublicMcp(
+        registry,
+        lambda: s.snapshot if (s := app.state.snapshots) else None,
+        mcp_security or security_from_env(),
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -73,6 +87,7 @@ def create_app(snapshots: SnapshotSource | None = None, registry: Registry = REG
             "not_found" if e.status_code == 404 else "http_error",
             str(e.detail),
             "See /openapi.json for the endpoints, or GET /v1/tools for the tool list.",
+            dict(e.headers or {}),
         )
 
     @app.get("/healthz")
@@ -93,7 +108,8 @@ def create_app(snapshots: SnapshotSource | None = None, registry: Registry = REG
         }
 
     mount_rest(app, registry)
-    app.router.routes.append(Route("/mcp/public", mcp.asgi))  # every method; the SDK sorts them
+    # POST only: stateless JSON mode never streams, so GET gets 405 instead of an open SSE stream.
+    app.router.routes.append(Route("/mcp/public", mcp.asgi, methods=["POST"]))
     return app
 
 

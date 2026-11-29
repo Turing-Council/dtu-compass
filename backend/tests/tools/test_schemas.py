@@ -1,5 +1,6 @@
 """Schema rules of 02-architecture §5 / AGT-09: flat inputs that pass OpenAI strict mode."""
 
+import json
 from typing import Any
 
 import pytest
@@ -54,7 +55,8 @@ def test_inputs_are_flat(d: reg.ToolDef) -> None:
 def test_inputs_pass_openai_strict_mode(d: reg.ToolDef) -> None:
     schema = d.strict_input_schema()
     assert schema["type"] == "object"  # strict mode: the root is an object, never anyOf
-    for _, node in [*walk(schema, schema), *((0, x) for x in schema.get("$defs", {}).values())]:
+    assert "$ref" not in json.dumps(schema) and "$defs" not in schema, "refs are inlined"
+    for _, node in walk(schema, schema):
         assert set(node) <= _STRICT_KEYWORDS, set(node) - _STRICT_KEYWORDS
         if node.get("type") == "object":
             assert node["additionalProperties"] is False

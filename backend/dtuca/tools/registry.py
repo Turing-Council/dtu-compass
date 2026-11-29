@@ -10,10 +10,11 @@ left out of the JSON instead.
 
 Rate limits (SEC-03, §7) are not enforced yet; ``cost`` is the weight a limiter will use:
 ``search_courses`` 1, ``get_courses`` 1 per 10 codes (summary) or per code (full), so the static
-weight below is the minimum. Any call carrying ``codes[]`` or a plan is uncached and counted.
+weight is the minimum. SEC-03's "a call with ``codes[]`` is never treated as a cached read" is
+about that cost accounting, which is not implemented yet. It does not change the §5 REST rule:
+``GET /api/v1/get_courses`` stays CDN-cacheable like every course-only read.
 """
 
-import copy
 import inspect
 import typing
 from collections.abc import Callable
@@ -209,28 +210,27 @@ _STRICT_DROP = {"default", "title", "minLength", "maxLength", "examples"}
 
 def strictify(schema: dict[str, Any]) -> dict[str, Any]:
     """OpenAI strict-mode variant: every property required (optional ones are nullable
-    already), ``additionalProperties: false`` on every object, unsupported keywords dropped."""
-    out = copy.deepcopy(schema)
+    already), ``additionalProperties: false`` on every object, unsupported keywords dropped,
+    and every ``$ref`` inlined (strict mode refuses a ``$ref`` that has sibling keywords)."""
+    defs = schema.get("$defs", {})
 
-    def node(n: dict[str, Any]) -> None:
+    def node(n: dict[str, Any]) -> dict[str, Any]:
+        n = dict(n)
+        if ref := n.pop("$ref", None):
+            n = {**node(defs[ref.rsplit("/", 1)[1]]), **n}  # siblings (description) win
         for k in _STRICT_DROP:
             n.pop(k, None)
         if "properties" in n or n.get("type") == "object":
-            props: dict[str, dict[str, Any]] = n.setdefault("properties", {})
-            n["additionalProperties"] = False
-            n["required"] = list(props)
-            for p in props.values():
-                node(p)
+            props = {k: node(v) for k, v in n.get("properties", {}).items()}
+            n |= {"properties": props, "additionalProperties": False, "required": list(props)}
         if isinstance(n.get("items"), dict):
-            node(n["items"])
+            n["items"] = node(n["items"])
         for key in ("anyOf", "allOf"):
-            for sub in n.get(key, []):
-                node(sub)
+            if key in n:
+                n[key] = [node(sub) for sub in n[key]]
+        return n
 
-    node(out)
-    for d in out.get("$defs", {}).values():
-        node(d)
-    return out
+    return node({k: v for k, v in schema.items() if k != "$defs"})
 
 
 def openai_tools(registry: Registry = REGISTRY) -> list[dict[str, Any]]:

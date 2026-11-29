@@ -1,15 +1,19 @@
 """``/mcp/public`` driven by the SDK's own client over HTTP, against the ASGI app (AGT-01)."""
 
 import json
+from importlib.metadata import version
 
 import httpx2
 import pytest
 from catalogue.course_fixtures import FixedSnapshot, mcp_client
+from fastapi import FastAPI
+from mcp.shared.exceptions import MCPError
 
 from dtuca.api.app import create_app
+from dtuca.api.mcp import security_from_env
 from dtuca.tools import registry as reg
 
-URL = "http://test/mcp/public"
+URL = "http://localhost/mcp/public"
 
 
 async def test_initialize_and_list_tools(source: FixedSnapshot) -> None:
@@ -49,7 +53,6 @@ async def test_call_get_courses_and_dataset_info(source: FixedSnapshot) -> None:
         ("get_courses", {"codes": ["01003"]}, "course_not_found"),
         ("get_courses", {"codes": []}, "invalid_input"),
         ("search_courses", {"limit": 500}, "invalid_input"),
-        ("nope", {}, "unknown_tool"),
     ],
 )
 async def test_tool_errors_are_is_error_results_with_a_fix(
@@ -77,8 +80,9 @@ async def test_user_tools_are_not_listed_or_callable() -> None:
 
     async with mcp_client(FixedSnapshot(None), r) as c:
         assert (await c.list_tools()).tools == []
-        res = await c.call_tool("private", {"code": "a", "message": "b", "fix": "c"})
-    assert res.is_error and json.loads(res.content[0].text)["code"] == "unknown_tool"  # type: ignore[union-attr]
+        with pytest.raises(MCPError) as e:
+            await c.call_tool("private", {"code": "a", "message": "b", "fix": "c"})
+    assert e.value.code == -32602
 
 
 async def test_endpoint_is_stateless(source: FixedSnapshot) -> None:
@@ -99,3 +103,68 @@ async def test_endpoint_is_stateless(source: FixedSnapshot) -> None:
     assert r.status_code == 200
     assert "mcp-session-id" not in r.headers
     assert r.json()["result"]["structuredContent"]["release_id"] == 7
+
+
+async def test_unknown_tool_is_a_jsonrpc_invalid_params_error(source: FixedSnapshot) -> None:
+    async with mcp_client(source) as c:
+        with pytest.raises(MCPError) as e:
+            await c.call_tool("nope", {})
+    assert e.value.code == -32602 and "search_courses" in e.value.message
+
+
+async def test_server_info_carries_the_package_version(source: FixedSnapshot) -> None:
+    async with mcp_client(source) as c:
+        assert c.server_info and c.server_info.version == version("dtuca")
+
+
+# --- transport: GET, DNS rebinding -------------------------------------------------------------
+
+_LIST = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+_HEADERS = {"accept": "application/json, text/event-stream"}
+
+
+async def _post(
+    app: FastAPI, headers: dict[str, str], base: str = "http://localhost"
+) -> httpx2.Response:
+    async with app.router.lifespan_context(app):
+        transport = httpx2.ASGITransport(app=app)
+        async with httpx2.AsyncClient(transport=transport) as http:
+            return await http.post(
+                f"{base}/mcp/public", headers={**_HEADERS, **headers}, json=_LIST
+            )
+
+
+async def test_get_is_405_not_an_open_stream(source: FixedSnapshot) -> None:
+    app = create_app(source)
+    async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app)) as http:
+        r = await http.get(URL, headers={"accept": "text/event-stream"})
+    assert r.status_code == 405 and r.headers["allow"] == "POST"
+    assert r.json()["code"] == "http_error"
+
+
+async def test_foreign_origin_is_403(source: FixedSnapshot) -> None:
+    r = await _post(create_app(source), {"origin": "https://evil.example"})
+    assert r.status_code == 403
+
+
+async def test_foreign_host_is_421(source: FixedSnapshot) -> None:
+    r = await _post(create_app(source), {}, base="http://evil.example")
+    assert r.status_code == 421
+
+
+@pytest.mark.parametrize("origin", [None, "http://localhost:3000", "http://127.0.0.1:8080"])
+async def test_no_origin_and_local_origins_work(source: FixedSnapshot, origin: str | None) -> None:
+    r = await _post(create_app(source), {"origin": origin} if origin else {})
+    assert r.status_code == 200 and r.json()["result"]["tools"]
+
+
+@pytest.mark.parametrize(
+    ("origin", "status"), [("https://compass.example", 200), ("https://evil.example", 403)]
+)
+async def test_configured_host_and_origin_are_allowed(
+    source: FixedSnapshot, origin: str, status: int
+) -> None:
+    env = {"MCP_ALLOWED_HOSTS": "compass.example", "MCP_ALLOWED_ORIGINS": "https://compass.example"}
+    app = create_app(source, mcp_security=security_from_env(env))
+    r = await _post(app, {"origin": origin}, base="https://compass.example")
+    assert r.status_code == status

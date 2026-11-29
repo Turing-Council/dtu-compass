@@ -2,7 +2,9 @@
 
 Output fields name their unit (``ects``, ``pass_pct``, ``avg_grade`` on the Danish 7-step scale,
 ``rating`` 1..5, ``workload`` 1..5 where 5 is much more time than expected, ``votes``). Scraped DTU
-free text is only ever returned in ``*_untrusted`` fields (SEC-06).
+free text (descriptions, objectives, content, remarks, exam text, prerequisite hints) is only ever
+returned in ``*_untrusted`` fields (SEC-06). Titles, names and facet values such as ``aids`` and
+``examiner`` are short identity strings and are not marked.
 """
 
 from collections import defaultdict

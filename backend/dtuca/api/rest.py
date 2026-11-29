@@ -6,7 +6,9 @@ level. They are CDN-cacheable (§4.6). Everything else is ``POST /api/v1/{name}`
 model as JSON body. ``GET /v1/tools`` lists the same tools as OpenAI function definitions.
 """
 
+import hashlib
 import inspect
+from importlib.metadata import version
 from typing import Annotated, Any
 
 from fastapi import Body, FastAPI, Query, Request, Response
@@ -84,15 +86,20 @@ def _signature(**params: Any) -> inspect.Signature:
 def _get_route(defn: ToolDef) -> Any:
     flat, groups = flatten(defn.input_model)
 
+    # A response changes with the release or with the tool's published shape; the path and
+    # query are in the tag too so it stays correct where a tag is shared across URLs.
+    shape = f"{version('dtuca')}|{defn.input_schema()}|{defn.output_schema()}|{defn.description}"
+
     async def endpoint(request: Request, params: BaseModel) -> Response:
         ctx = _context(request)
-        inp = validate_input(defn, nest(params.model_dump(exclude_unset=True), groups))
-        out = await invoke(defn, ctx, inp)
-        etag = f'W/"{ctx.snapshot.release_id}"'  # the data only changes with a release
+        query = sorted(request.query_params.multi_items())
+        digest = hashlib.blake2s(f"{shape}|{request.url.path}|{query}".encode(), digest_size=8)
+        etag = f'W/"{ctx.snapshot.release_id}-{digest.hexdigest()}"'
         headers = {"Cache-Control": CACHE_CONTROL, "ETag": etag, "Cache-Tag": "release"}
         if _etag_matches(request.headers.get("if-none-match"), etag):
-            return Response(status_code=304, headers=headers)
-        return JSONResponse(out, headers=headers)
+            return Response(status_code=304, headers=headers)  # the handler is not run
+        inp = validate_input(defn, nest(params.model_dump(exclude_unset=True), groups))
+        return JSONResponse(await invoke(defn, ctx, inp), headers=headers)
 
     endpoint.__signature__ = _signature(  # type: ignore[attr-defined]
         request=Request, params=Annotated[flat, Query()]

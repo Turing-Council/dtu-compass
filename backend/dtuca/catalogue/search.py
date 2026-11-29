@@ -23,9 +23,9 @@ import hashlib
 import json
 from bisect import bisect_left
 from collections.abc import Iterable
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 from rapidfuzz import fuzz, process
 from rapidfuzz.utils import default_process
 
@@ -72,6 +72,18 @@ _DAY_ALIASES = {
 }
 
 
+def _day_alias(v: object) -> object:
+    """Accept "Tuesday" / "Tues" / "tue"; anything that is not a weekday stays and fails."""
+    if not isinstance(v, str):
+        return v
+    v = v.strip().lower()
+    return _DAY_ALIASES.get(v, v)
+
+
+# On the type, not on the model, so the flattened GET query model carries it too.
+DayName = Annotated[Weekday, BeforeValidator(_day_alias)]
+
+
 class InvalidCursorError(ValueError):
     """The cursor is not one this service produced."""
 
@@ -104,7 +116,7 @@ class CourseFilter(BaseModel):
         max_length=40,
         description="Drop every course with any of these slots (avoid clashes).",
     )
-    exclude_days: list[Weekday] = Field(
+    exclude_days: list[DayName] = Field(
         default_factory=list,
         max_length=7,
         description="Drop every course with a slot on any of these weekdays.",
@@ -176,17 +188,6 @@ class CourseFilter(BaseModel):
     @classmethod
     def _upper(cls, v: list[str]) -> list[str]:
         return [x.strip().upper() for x in v]
-
-    @field_validator("exclude_days", mode="before")
-    @classmethod
-    def _day_names(cls, v: object) -> object:
-        """Accept "Tuesday" / "Tues" / "tue"; anything that is not a weekday stays and fails."""
-        if not isinstance(v, list):
-            return v
-        return [
-            _DAY_ALIASES.get(x.strip().lower(), x.strip().lower()) if isinstance(x, str) else x
-            for x in v
-        ]
 
 
 class SearchRequest(BaseModel):

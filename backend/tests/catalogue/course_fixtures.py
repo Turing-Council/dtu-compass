@@ -127,6 +127,8 @@ async def mcp_client(source: FixedSnapshot, registry: Registry = REGISTRY) -> As
         transport = httpx2.ASGITransport(app=app)
         async with (
             httpx2.AsyncClient(transport=transport) as http,
-            Client(streamable_http_client("http://test/mcp/public", http_client=http)) as client,
+            Client(
+                streamable_http_client("http://localhost/mcp/public", http_client=http)
+            ) as client,
         ):
             yield client

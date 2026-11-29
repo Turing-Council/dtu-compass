@@ -8,13 +8,17 @@ OAuth is a later milestone.
 """
 
 import json
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Mapping
+from importlib.metadata import version
 from typing import Any
 
 import mcp_types as t
 from mcp.server.context import ServerRequestContext
 from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPASGIApp, StreamableHTTPSessionManager
+from mcp.server.transport_security import TransportSecuritySettings
+from mcp.shared.exceptions import MCPError
 
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.tools.registry import (
@@ -38,6 +42,28 @@ INSTRUCTIONS = (
 )
 
 
+_LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]")
+
+
+def security_from_env(env: Mapping[str, str] = os.environ) -> TransportSecuritySettings:
+    """DNS-rebinding protection (MCP transport spec). Requests without an Origin header
+    (non-browser clients) pass; a browser's Origin must be listed. Set ``MCP_ALLOWED_HOSTS``
+    (the public hostname, e.g. ``compass.example``) and ``MCP_ALLOWED_ORIGINS``
+    (``https://compass.example``) in deployment, comma-separated; ``:*`` matches any port.
+    Defaults cover localhost, 127.0.0.1 and ::1 on any port."""
+
+    def listed(name: str) -> list[str]:
+        return [v.strip() for v in env.get(name, "").split(",") if v.strip()]
+
+    hosts = [*_LOCAL_HOSTS, *(f"{h}:*" for h in _LOCAL_HOSTS), *listed("MCP_ALLOWED_HOSTS")]
+    origins = [
+        *(f"http://{h}" for h in _LOCAL_HOSTS),
+        *(f"http://{h}:*" for h in _LOCAL_HOSTS),
+        *listed("MCP_ALLOWED_ORIGINS"),
+    ]
+    return TransportSecuritySettings(allowed_hosts=hosts, allowed_origins=origins)
+
+
 def _tool(d: ToolDef) -> t.Tool:
     return t.Tool(
         name=d.name,
@@ -55,7 +81,12 @@ def _error(e: ToolError) -> t.CallToolResult:
 class PublicMcp:
     """The ASGI app to mount and the session manager whose ``run()`` the app lifespan enters."""
 
-    def __init__(self, registry: Registry, get_snapshot: Callable[[], Snapshot | None]) -> None:
+    def __init__(
+        self,
+        registry: Registry,
+        get_snapshot: Callable[[], Snapshot | None],
+        security: TransportSecuritySettings,
+    ) -> None:
         tools = {d.name: d for d in registry.public()}
 
         async def list_tools(
@@ -67,12 +98,9 @@ class PublicMcp:
             ctx: ServerRequestContext[Any], params: t.CallToolRequestParams
         ) -> t.CallToolResult:
             try:
-                if (d := tools.get(params.name)) is None:
-                    raise ToolError(
-                        "unknown_tool",
-                        f"No tool named {params.name!r}.",
-                        f"Use one of: {', '.join(tools)}.",
-                        status=404,
+                if (d := tools.get(params.name)) is None:  # a protocol error, not a tool result
+                    raise MCPError(
+                        t.INVALID_PARAMS, f"No tool named {params.name!r}. Use: {', '.join(tools)}."
                     )
                 snap = require_snapshot(get_snapshot())
                 inp = validate_input(d, params.arguments or {})
@@ -84,6 +112,7 @@ class PublicMcp:
 
         server = Server(
             "dtu-compass",
+            version=version("dtuca"),
             instructions=INSTRUCTIONS,
             on_list_tools=list_tools,
             on_call_tool=call_tool,
@@ -92,6 +121,7 @@ class PublicMcp:
             app=server,
             stateless=True,
             json_response=True,
+            security_settings=security,
             max_request_body_size=MAX_BODY_BYTES,
         )
         self.asgi = StreamableHTTPASGIApp(self.manager)
