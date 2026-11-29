@@ -4,7 +4,7 @@ Prepared for the maintainer. Nothing here is approved: approval is a human decis
 
 ## What was run
 
-A throwaway Postgres 16 and the real catalogue: the raw store with the 2026-2027 DTU pages plus the cached v1 history, `run --sources v1,info,grades,evals --years 2020-2021..2026-2027 --no-fetch --publish`, then `python -m dtuca.pipeline templates draft --start-year 2027`. The release has no embeddings (no model on the machine); templates do not use them. Result: 20 programmes drafted, 19 balanced (Biomedical Engineering has 25 ECTS in semester 1). Catalogue year used: 2026-2027.
+A throwaway Postgres 16 and the real catalogue: the raw store with the 2026-2027 DTU pages plus the cached v1 history, `run --sources v1,info,grades,evals --years 2020-2021..2026-2027 --no-fetch --publish`, then `python -m dtuca.pipeline templates draft --start-year 2027`. The release has no embeddings (no model on the machine); templates do not use them. Result: 20 programmes drafted, all 20 balanced. Catalogue year used: 2026-2027. The sheets were regenerated after #97 (alternative schedule slots, migration 0006) landed: the first version was drafted with every listed slot of a course treated as occupied (19 of 20 balanced). The template ids did not change.
 
 ## How the programmes were chosen
 
@@ -25,8 +25,8 @@ General Engineering, Human Life Science Engineering and Data Science and Managem
 
 | Programme | Template id | ECTS (sem 1 / sem 2) | Preparer's read | Sheet |
 |---|---|---|---|---|
-| General Engineering | `253a0303-78e2-5759-81d0-e22922090f8c` | 30 / 30 | Not ready. | [general-engineering.md](general-engineering.md) |
-| Human Life Science Engineering | `65ba8076-ca91-507e-9f7a-4651cfd0b7d3` | 30 / 30 | Needs changes. | [human-life-science-engineering.md](human-life-science-engineering.md) |
+| General Engineering | `253a0303-78e2-5759-81d0-e22922090f8c` | 30 / 30 | Usable with a look. | [general-engineering.md](general-engineering.md) |
+| Human Life Science Engineering | `65ba8076-ca91-507e-9f7a-4651cfd0b7d3` | 30 / 30 | Usable with a look. | [human-life-science-engineering.md](human-life-science-engineering.md) |
 | Data Science and Management | `5479d072-d427-5b39-afc6-a8cbe3dea53b` | 30 / 30 | Needs changes. | [data-science-and-management.md](data-science-and-management.md) |
 | Software Technology | `131105e8-c964-5db5-82d1-d2e46e7bcb2a` | 30 / 30 | Not ready. | [software-technology.md](software-technology.md) |
 
@@ -34,11 +34,13 @@ General Engineering, Human Life Science Engineering and Data Science and Managem
 
 Every sheet lists the proposed courses per semester with ECTS, which are `suggested` (electives the student is expected to swap), the courses that were left out and why, and the checker's warnings. The suspected gaps are the preparer's reading of the catalogue data, not of the study regulations (CAT-16 is not built): check them against the regulations on sdb.dtu.dk before approving.
 
-One cause explains most gaps, so know it before you read them: Mathematics 1a and 1b list six slots each, and the plan checker counts every listed slot as occupied, so almost every other course in the same semester is rejected as a schedule clash. Only courses that happen to avoid those slots get placed, and the rest of the semester is filled with whatever fits, marked `suggested`. If those slot lists include alternative exercise sessions, the clashes are false and the generator should be changed (for example to compare lecture slots only) before more templates are approved.
+Before and after #97 (four programmes). Before, Mathematics 1a/1b counted six slots each as occupied, so almost every other course was rejected as a clash: General Engineering 10 courses placed (5 programme-specific, 57 left out), Human Life Science Engineering 10 (4 programme + 2 suggested, 29 left out), Data Science and Management 10 (4 programme, 19 left out), Software Technology 9 (0 programme-specific, 3 suggested, 17 left out). After: Physics, Chemistry, Statistics and Bioengineering now fit, but the draft places every foundation course first (55 of 60 ECTS) and the 32.5 ECTS cap then keeps out most programme-specific courses: General Engineering 9 placed (1 programme-specific, 58 left out), Human Life Science Engineering 9 (1 programme-specific, 29 left out), Data Science and Management 9 (1 programme-specific, 20 left out), Software Technology 8 (0 programme-specific, 1 suggested, 16 left out).
+
+So the remaining gap is no longer false clashes but the generator's rule that every course under the 'Polytechnical foundation' heading is mandatory. If that heading is a menu, the drafts over-fill with foundation and should pick a subset before more templates are approved. There is no command to edit a draft, only to approve or withdraw it.
 
 ## Approve commands
 
-Template ids are deterministic (`uuid5` of programme code and start term), so these ids are the ones a fresh production database gets from `templates draft`. Run the commands in production, in the Dokploy `compass-pipeline` container, after the first release is published. If a draft already exists there from before ids were deterministic, use the `--programme` form: it finds the draft by programme and start year.
+Template ids are deterministic (`uuid5` of programme code and start term), so these ids are the ones a fresh production database gets from `templates draft`. Run the commands in production, in the Dokploy `compass-pipeline` container, and only after production has published a release (it needs one) and `python -m dtuca.pipeline templates draft --start-year 2027` has been run there; until then no template row exists to approve. If a draft already exists there from before ids were deterministic, use the `--programme` form: it finds the draft by programme and start year.
 
 ```sh
 # 1. in the compass-pipeline container, once the first release is live:
