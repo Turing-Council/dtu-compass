@@ -162,6 +162,10 @@ class ToolDef:
     output_model: type[BaseModel]
     handler: Handler
     cost_of: Callable[[Any], int] | None = None  # input -> weight, when it depends on the call
+    # Fields a query string cannot carry (a plan, §5): a GET tool lists them, and REST then adds a
+    # POST on the same path (`operation_id` `<name>_post`) that takes the whole input. MCP and
+    # /v1/tools publish the whole input as one tool.
+    post_fields: tuple[str, ...] = ()
 
     def cost_for(self, inp: BaseModel) -> int:
         """The rate-limit weight of this call (SEC-03): ``cost``, or what ``cost_of`` says."""
@@ -192,6 +196,7 @@ class Registry:
         cost_of: Callable[[Any], int] | None = None,
         http: Literal["GET", "POST"] = "GET",
         scopes: tuple[str, ...] = (),
+        post_fields: tuple[str, ...] = (),
     ) -> Callable[[Handler], Handler]:
         def register(fn: Handler) -> Handler:
             if name in self.tools:
@@ -213,6 +218,7 @@ class Registry:
                 output_model=out,
                 handler=fn,
                 cost_of=cost_of,
+                post_fields=post_fields,
             )
             return fn
 

@@ -39,9 +39,11 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_valida
 from rapidfuzz import fuzz, process
 from rapidfuzz.utils import default_process
 
+from dtuca.catalogue.fit import PlanFit
 from dtuca.catalogue.snapshot import FACETS, Row, Snapshot
 from dtuca.domain.metrics import GradeState, SummaryStats, summarise
 from dtuca.domain.slots import Weekday
+from dtuca.domain.terms import parse_term
 
 MAX_LIMIT = 50
 FUZZY_CUTOFF = 60.0
@@ -202,11 +204,33 @@ class CourseFilter(BaseModel):
     include_discontinued: bool = Field(
         default=False, description="Also return courses that are no longer offered."
     )
+    fits_terms: list[str] = Field(
+        default_factory=list,
+        max_length=12,
+        description="Terms like 2027-autumn, 2028-jan, 2028-spring. Needs a plan (plan_json, "
+        "plan_link or plan_id): keeps courses that could start in any of them, offered then with "
+        "no schedule clash with the plan's courses. Courses already in the plan fit no term. "
+        "Each result lists which of these terms it fits.",
+    )
+    prereqs_met: bool = Field(
+        default=False,
+        description="Needs a plan: keep courses whose mandatory prerequisites the plan covers "
+        "(passed, or planned before the term; with fits_terms, per term). Without fits_terms: "
+        "any course of the plan counts.",
+    )
 
     @field_validator("slots", "exclude_slots", "within_codes")
     @classmethod
     def _upper(cls, v: list[str]) -> list[str]:
         return [x.strip().upper() for x in v]
+
+    @field_validator("fits_terms")
+    @classmethod
+    def _terms(cls, v: list[str]) -> list[str]:
+        terms = [parse_term(x) for x in v]
+        if None in terms:
+            raise ValueError("fits_terms are like 2027-autumn, 2028-jan, 2028-spring")
+        return [str(t) for t in terms]
 
 
 class SearchRequest(BaseModel):
@@ -253,6 +277,11 @@ class CourseHit(BaseModel):
     votes: int | None
     students_per_term: int | None
     best_value: float | None
+    fits_terms: list[str] | None = Field(
+        default=None,
+        description="The terms of filter.fits_terms this course fits (a plan is needed); null "
+        "when the filter did not ask.",
+    )
 
 
 class SearchPage(BaseModel):
@@ -265,7 +294,7 @@ class SearchPage(BaseModel):
     semantic: bool = False  # the embedding stage ran and contributed to the ranking
 
 
-def hit(snap: Snapshot, code: str) -> CourseHit:
+def hit(snap: Snapshot, code: str, fit: PlanFit | None = None) -> CourseHit:
     o, r = snap.latest[code], snap.rows[code]
     return CourseHit(
         code=code,
@@ -294,6 +323,7 @@ def hit(snap: Snapshot, code: str) -> CourseHit:
         votes=r.votes,
         students_per_term=r.students_per_term,
         best_value=r.best_value,
+        fits_terms=fit.fits(code) if fit else None,
     )
 
 
@@ -388,8 +418,13 @@ def _in_ranges(r: Row, f: CourseFilter) -> bool:
     )
 
 
-def _filter(snap: Snapshot, f: CourseFilter) -> tuple[frozenset[str], dict[str, frozenset[str]]]:
-    """Returns (codes passing every constraint but the facet fields, the facet constraints)."""
+def _filter(
+    snap: Snapshot, f: CourseFilter, fit: PlanFit | None = None
+) -> tuple[frozenset[str], dict[str, frozenset[str]]]:
+    """Returns (codes passing every constraint but the facet fields, the facet constraints).
+    ``fit`` is the plan behind ``fits_terms`` / ``prereqs_met``, which need one."""
+    if (f.fits_terms or f.prereqs_met) and fit is None:
+        raise ValueError("fits_terms and prereqs_met need a plan")
     base = snap.all_codes if f.include_discontinued else snap.current
     if f.within_codes:
         base = base.intersection(f.within_codes)
@@ -400,6 +435,8 @@ def _filter(snap: Snapshot, f: CourseFilter) -> tuple[frozenset[str], dict[str, 
     if f.exclude_days:
         base = base - _union(snap.days.get(d, frozenset()) for d in f.exclude_days)
     base = frozenset(c for c in base if _in_ranges(snap.rows[c], f))
+    if fit:
+        base = frozenset(c for c in base if fit.accepts(c))
     facet_sets = {
         name: _union(snap.facets[name].get(str(v), frozenset()) for v in values)
         for name in FACETS
@@ -408,9 +445,9 @@ def _filter(snap: Snapshot, f: CourseFilter) -> tuple[frozenset[str], dict[str, 
     return base, facet_sets
 
 
-def matching(snap: Snapshot, f: CourseFilter) -> frozenset[str]:
+def matching(snap: Snapshot, f: CourseFilter, fit: PlanFit | None = None) -> frozenset[str]:
     """Codes passing the whole filter (shared with ``recommend``: REC-03)."""
-    base, facet_sets = _filter(snap, f)
+    base, facet_sets = _filter(snap, f, fit)
     return base.intersection(*facet_sets.values())
 
 
@@ -458,8 +495,9 @@ def _order(
     return present + missing
 
 
-def _fingerprint(req: SearchRequest) -> str:
+def _fingerprint(req: SearchRequest, fit: PlanFit | None) -> str:
     raw = req.model_dump_json(exclude={"cursor", "limit", "facets", "summary"})
+    raw += fit.key if fit else ""
     return hashlib.blake2s(raw.encode(), digest_size=6).hexdigest()
 
 
@@ -482,12 +520,17 @@ def decode_offset(cursor: str, release_id: int, fingerprint: str) -> int:
 
 
 def search(
-    snap: Snapshot, req: SearchRequest, embed: QueryEmbed | None = None, min_cosine: float = 0.0
+    snap: Snapshot,
+    req: SearchRequest,
+    embed: QueryEmbed | None = None,
+    min_cosine: float = 0.0,
+    fit: PlanFit | None = None,
 ) -> SearchPage:
-    """``embed`` is None when no model is loaded for this release: the semantic stage is skipped."""
+    """``embed`` is None when no model is loaded for this release: the semantic stage is skipped.
+    ``fit`` is the plan for ``filter.fits_terms`` / ``prereqs_met`` (a ValueError without it)."""
     f = req.filter
     text = _text_scores(snap, req.q) if req.q and req.q.strip() else None
-    base, facet_sets = _filter(snap, f)
+    base, facet_sets = _filter(snap, f, fit)
     semantic = False
     if embed and snap.embeddings and req.q and _wants_semantic(req, text):
         passing = base.intersection(*facet_sets.values())
@@ -502,13 +545,13 @@ def search(
     desc = req.order == "desc" or (req.order is None and req.sort in _DEFAULT_DESC)
     ordered = _order(snap, matched, req.sort, desc, text, req.seed)
 
-    fp = _fingerprint(req)
+    fp = _fingerprint(req, fit)
     start = decode_offset(req.cursor, snap.release_id, fp) if req.cursor else 0
     end = start + req.limit
     return SearchPage(
         release_id=snap.release_id,
         total=len(ordered),
-        items=[hit(snap, c) for c in ordered[start:end]],
+        items=[hit(snap, c, fit) for c in ordered[start:end]],
         next_cursor=encode_cursor(snap.release_id, fp, end) if end < len(ordered) else None,
         facets=_facet_counts(snap, f, base, facet_sets) if req.facets else None,
         summary=(

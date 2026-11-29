@@ -20,6 +20,9 @@ Rules the checks share:
   the semester around them: autumn + jan, spring + jun + jul + aug. Only semesters with at least
   one planned or enrolled item are checked, and failed items never count.
 - ``fix_ops`` are ``edit_plan`` ops (add, remove, update). Apply all of one issue's ops together.
+- ``PlanIndex`` answers the same questions for a course that is not in the plan yet: does it fit a
+  term (SRCH-04) and are its mandatory prerequisites met (PLAN-07)? It reuses the helpers above, so
+  it agrees with ``validate`` on what clashes.
 """
 
 from collections import defaultdict
@@ -79,6 +82,7 @@ class CourseInfo:
     ects: float | None = None
     offered_periods: tuple[Period, ...] = ()  # empty = unknown
     duration_weeks: int | None = None
+    span_periods: int = 1  # periods of the same kind it runs for (ADR-003)
     slots: tuple[str, ...] = ()  # `E1A`; empty = schedule unknown
     exam_slot: str | None = None
     point_locks: tuple[str, ...] = ()
@@ -106,7 +110,15 @@ class Issue:
     message: str
     fix_ops: tuple[FixOp, ...] = ()
     related_item_ids: tuple[str, ...] = ()
-    term: str | None = None  # ects_off_target: the semester's first term
+    # Structured facts, so a client can word the issue in any language (`message` is English).
+    codes: tuple[str, ...] = ()  # courses involved: item_id's first, then related_item_ids'
+    term: str | None = None  # not_offered, clashes: the term; ects_off_target: semester's first
+    missing_any_of: tuple[str, ...] = ()  # *_prereq_missing: the OR-group, any one would do
+    slot: str | None = None  # schedule_clash: the shared weekly slot (E2A), null in 3-week periods
+    exam_slot: str | None = None  # exam_clash: the shared exam slot (F2B)
+    offered_periods: tuple[str, ...] = ()  # not_offered: where the course does run
+    ects: float | None = None  # ects_off_target: ECTS planned in the semester
+    target: float | None = None  # ects_off_target: the plan's target
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,21 +174,31 @@ def _blocks(info: CourseInfo, term: Term) -> frozenset[str]:
     return frozenset(c[1:] for c in [c for c in codes if c[0] == letter] or codes)
 
 
-def _schedule_clash(a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo) -> str | None:
+def _schedule_clash(
+    a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo
+) -> tuple[Term, str | None] | None:
+    """The first shared term and the shared slot (`E2A`; None in a 3-week period), if any."""
     for term in sorted(set(_terms(a, ia)) & set(_terms(b, ib))):
         if term.period not in _MAIN:
-            return f"both run in the 3-week period {term}"
+            return term, None
         if common := _blocks(ia, term) & _blocks(ib, term):
-            block = min(common)
-            t = SLOT_TIMES[f"{'E' if term.period is Period.AUTUMN else 'F'}{block}"]
-            return f"both use slot {block} ({t.day.value.capitalize()} {t.start}-{t.end}) in {term}"
+            return term, f"{'E' if term.period is Period.AUTUMN else 'F'}{min(common)}"
     return None
 
 
-def _exam_clash(a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo) -> str | None:
+def _clash_text(term: Term, slot: str | None) -> str:
+    if slot is None:
+        return f"both run in the 3-week period {term}"
+    t = SLOT_TIMES[slot]
+    return f"both use slot {slot[1:]} ({t.day.value.capitalize()} {t.start}-{t.end}) in {term}"
+
+
+def _exam_clash(
+    a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo
+) -> tuple[Term, str] | None:
     same = ia.exam_slot and ib.exam_slot and ia.exam_slot.upper() == ib.exam_slot.upper()
-    if same and _end(a, ia) == _end(b, ib):
-        return f"both have their exam in slot {ia.exam_slot} in {_end(a, ia)}"
+    if ia.exam_slot and same and _end(a, ia) == _end(b, ib):
+        return _end(a, ia), ia.exam_slot
     return None
 
 
@@ -221,14 +243,17 @@ def _semester(term: Term) -> tuple[int, bool]:
 # --- checks --------------------------------------------------------------------------------
 
 
+def before(p: PlanItem, view: CatalogueView, start: Term) -> bool:
+    """Satisfies a prerequisite of a course starting at ``start``: passed, or over by then."""
+    return p.status is Status.PASSED or _end(p, view[p.code]) < start
+
+
 def _prereq_issue(
     x: PlanItem, group: PrereqGroup, active: list[PlanItem], view: CatalogueView, floor: Term
 ) -> Issue | None:
     codes = [c for c in group.codes if c != x.code]
     mine = [p for p in active if p.code in codes]
-    if not codes or any(
-        p.status is Status.PASSED or _end(p, view[p.code]) < x.start_term for p in mine
-    ):
+    if not codes or any(before(p, view, x.start_term) for p in mine):
         return None
     mandatory = group.kind is PrereqKind.MANDATORY
     fix: tuple[FixOp, ...] = ()
@@ -256,6 +281,8 @@ def _prereq_issue(
         "Plan it earlier or mark it passed.",
         fix,
         tuple(p.item_id for p in mine),
+        codes=(x.code, *(p.code for p in mine)),
+        missing_any_of=tuple(codes),
     )
 
 
@@ -274,26 +301,35 @@ def _pair_issues(
                 f"{a.code} and {b.code} are not applicable together: credit counts for one.",
                 () if drop.status is Status.PASSED else (FixOp("remove", item_id=drop.item_id),),
                 (keep.item_id,),
+                codes=(drop.code, keep.code),
             )
         )
     if a.status is Status.PASSED and b.status is Status.PASSED:
         return found  # history compared on today's schedule: nothing the student can fix
-    for kind, reason in (
-        ("schedule_clash", _schedule_clash(a, ia, b, ib)),
-        ("exam_clash", _exam_clash(a, ia, b, ib)),
-    ):
-        if reason:
-            mover, other = (a, b) if b.status is Status.PASSED else (b, a)
-            found.append(
-                Issue(
-                    kind,
-                    Severity.ERROR,
-                    mover.item_id,
-                    f"{a.code} and {b.code}: {reason}.",
-                    _move(mover, view, [i for i in active if i is not mover]),
-                    (other.item_id,),
-                )
+    mover, other = (a, b) if b.status is Status.PASSED else (b, a)
+
+    def clash(kind: str, reason: str, term: Term, **facts: str | None) -> Issue:
+        return Issue(
+            kind,
+            Severity.ERROR,
+            mover.item_id,
+            f"{a.code} and {b.code}: {reason}.",
+            _move(mover, view, [i for i in active if i is not mover]),
+            (other.item_id,),
+            codes=(mover.code, other.code),
+            term=str(term),
+            **facts,  # type: ignore[arg-type]
+        )
+
+    if schedule := _schedule_clash(a, ia, b, ib):
+        found.append(clash("schedule_clash", _clash_text(*schedule), schedule[0], slot=schedule[1]))
+    if exam := _exam_clash(a, ia, b, ib):
+        term, slot = exam
+        found.append(
+            clash(
+                "exam_clash", f"both have their exam in slot {slot} in {term}", term, exam_slot=slot
             )
+        )
     return found
 
 
@@ -312,6 +348,9 @@ def _item_issues(
                 x.item_id,
                 f"{x.code} is not offered in {x.start_term} (offered: {periods}).",
                 _move(x, view, rest) or _move(x, view, rest, avoid_clashes=False),
+                codes=(x.code,),
+                term=str(x.start_term),
+                offered_periods=tuple(p.value for p in info.offered_periods),
             )
         )
     if x.start_term.period in _MAIN and not _blocks(info, x.start_term):
@@ -322,6 +361,7 @@ def _item_issues(
                 x.item_id,
                 f"{x.code} has no known weekly schedule in {x.start_term}; "
                 "clashes cannot be checked.",
+                codes=(x.code,),
             )
         )
     if info.ects is None:
@@ -331,6 +371,7 @@ def _item_issues(
                 Severity.INFO,
                 x.item_id,
                 f"{x.code} has no ECTS value; it counts as 0.",
+                codes=(x.code,),
             )
         )
     return found
@@ -363,6 +404,8 @@ def _target_issues(
                     f"{' + '.join(map(str, terms))}: {got:g} ECTS planned, target {target:g} "
                     f"({abs(got - target):g} {'over' if got > target else 'under'}).",
                     term=str(terms[0]),
+                    ects=round(got, 2),
+                    target=target,
                 )
             )
     by_term = tuple(
@@ -382,6 +425,7 @@ def validate(
             i.item_id,
             f"{i.code} is not in the catalogue, so it cannot be checked.",
             (FixOp("remove", item_id=i.item_id),),
+            codes=(i.code,),
         )
         for i in plan.items
         if i.code not in view
@@ -402,6 +446,7 @@ def validate(
                 f"{code} is in the plan more than once.",
                 (FixOp("remove", item_id=extra.item_id),),
                 (same[0].item_id,),
+                codes=(code,),
             )
             for extra in same[1:]
         ]
@@ -435,3 +480,52 @@ def validate(
     start = {i.item_id: i.start_term.ordinal for i in plan.items}
     issues.sort(key=lambda s: (start.get(s.item_id or "", 10**9), s.code))
     return PlanReport(tuple(issues), by_term, tuple(by_group), truncated)
+
+
+# --- fit: could a course be added? (SRCH-04, PLAN-07) -----------------------------------------
+
+
+class PlanIndex:
+    """The plan's occupied weekly blocks, 3-week periods and exam slots, built once per request so
+    a catalogue-wide filter is a few set lookups per course. Items whose course is not in the view
+    and failed items are left out, as in ``validate``."""
+
+    def __init__(self, plan: Plan, view: CatalogueView) -> None:
+        self._view = view
+        self._active = [i for i in plan.items if i.code in view and i.status is not Status.FAILED]
+        self._blocks: dict[Term, set[str]] = defaultdict(set)
+        self._short: set[Term] = set()
+        self._exams: dict[Term, set[str]] = defaultdict(set)
+        for i in self._active:
+            info = view[i.code]
+            terms = _terms(i, info)
+            for t in terms:
+                if t.period in _MAIN:
+                    self._blocks[t] |= _blocks(info, t)
+                else:
+                    self._short.add(t)
+            if info.exam_slot:
+                self._exams[terms[-1]].add(info.exam_slot.upper())
+
+    def fits(self, info: CourseInfo, start: Term, *, exam: bool = False) -> bool:
+        """The course could start in ``start``: it is not in the plan, runs then, and shares no
+        weekly block (nor a 3-week period, nor with ``exam`` an exam slot) with the plan's items
+        in the terms it would occupy."""
+        if any(i.code == info.code for i in self._active) or not _can_run(info, start):
+            return False
+        terms = _terms(PlanItem("", info.code, start, info.span_periods), info)
+        for t in terms:
+            if t in self._short or (t.period in _MAIN and _blocks(info, t) & self._blocks[t]):
+                return False
+        return not (exam and info.exam_slot and info.exam_slot.upper() in self._exams[terms[-1]])
+
+    def prereqs_met(self, info: CourseInfo, start: Term | None = None) -> bool:
+        """Every mandatory OR-group has a passed course, or one over before ``start``. Without
+        ``start``: any course of the plan will do (the course goes after the whole plan)."""
+        for g in info.prereqs:
+            codes = {c for c in g.codes if c != info.code}
+            if g.kind is PrereqKind.MANDATORY and codes:
+                mine = [p for p in self._active if p.code in codes]
+                if not any(start is None or before(p, self._view, start) for p in mine):
+                    return False
+        return True

@@ -49,9 +49,16 @@ def test_openai_tools_list_has_it_with_a_strict_schema(client: TestClient) -> No
     fn = tools["recommend_courses"]
     params = fn["parameters"]
     assert set(params["required"]) == set(params["properties"])
-    assert {"basket_codes", "interests_text", "filter", "cursor", "limit"} == set(
-        params["properties"]
-    )
+    assert {
+        "basket_codes",
+        "interests_text",
+        "filter",
+        "cursor",
+        "limit",
+        "plan_json",
+        "plan_link",
+        "plan_id",
+    } == set(params["properties"])
     assert (
         "search_courses" in tools and "mode" in tools["search_courses"]["parameters"]["properties"]
     )

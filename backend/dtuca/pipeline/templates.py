@@ -19,13 +19,13 @@ from uuid import UUID
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from dtuca.catalogue.fit import course_info
 from dtuca.catalogue.snapshot import Snapshot, current_release_id, load_data
 from dtuca.db import models as m
 from dtuca.db.models import Plan, PlanItem
 from dtuca.domain.plan import CourseInfo
 from dtuca.domain.starter import Candidate, Draft, draft_first_year
 from dtuca.domain.terms import Period, Term, parse_academic_year
-from dtuca.tools.plans import course_info
 
 STARTER = "starter"
 DESCRIPTION = (

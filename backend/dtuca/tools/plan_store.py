@@ -22,10 +22,10 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from dtuca.db import models as m
-from dtuca.domain.plan import PlanItem, Status
+from dtuca.domain.plan import Plan, PlanItem, Status
 from dtuca.domain.planedit import Doc, Meta
 from dtuca.domain.terms import parse_term
-from dtuca.tools.plans import site_url
+from dtuca.tools.plans import PlanSource, decode_plan_link, normalise_plan, site_url
 from dtuca.tools.registry import ToolCtx, ToolError
 
 MAX_PLANS = 20  # per user (PLAN-09, SEC-03)
@@ -54,6 +54,25 @@ def load_owned(session: Session, ctx: ToolCtx, plan_id: str, *, lock: bool = Fal
     if plan is None:
         raise not_found(plan_id)
     return plan
+
+
+def resolve_plan(ctx: ToolCtx, src: PlanSource) -> Plan | None:
+    """The plan a public tool was given (``plan_json``, ``plan_link``, or the owner's ``plan_id``
+    on /mcp); None when it was given none."""
+    if src.plan_id is not None:
+        if ctx.user_id is None or "plans:read" not in ctx.scopes:
+            raise ToolError(
+                "auth_required",
+                "plan_id needs a signed-in caller with plans:read.",
+                "Call /mcp with a personal access token that has plans:read, or send plan_json "
+                "or plan_link instead.",
+                status=401,
+            )
+        with ctx.db() as s:
+            doc = read_doc(s, load_owned(s, ctx, src.plan_id))
+        return Plan(doc.items, float(doc.meta.ects_target))
+    raw = src.plan_json or (decode_plan_link(src.plan_link) if src.plan_link else None)
+    return normalise_plan(ctx.snapshot, raw) if raw else None
 
 
 def meta_of(plan: m.Plan) -> Meta:

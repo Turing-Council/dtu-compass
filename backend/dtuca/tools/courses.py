@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from rapidfuzz import fuzz, process
 
 from dtuca.catalogue.embeddings import QUERY_TOKENS_SEARCH, embedder_for, spec_for
+from dtuca.catalogue.fit import PlanFit
 from dtuca.catalogue.payloads import TermEvalCounts
 from dtuca.catalogue.search import (
     MAX_LIMIT,
@@ -31,6 +32,8 @@ from dtuca.catalogue.snapshot import DataAsOf, Offering, Snapshot, TermView
 from dtuca.domain.codes import normalise_code
 from dtuca.domain.metrics import GradeState, SummaryStats
 from dtuca.domain.terms import parse_term
+from dtuca.tools.plan_store import resolve_plan
+from dtuca.tools.plans import PlanSource
 from dtuca.tools.registry import NotFound, Suggestion, ToolCtx, ToolError, section, tool
 
 MAX_CODES = 100
@@ -50,7 +53,7 @@ class _Model(BaseModel):
 # --- search_courses ------------------------------------------------------------------------
 
 
-class SearchCoursesIn(_Model):
+class SearchCoursesIn(PlanSource):
     query: str | None = Field(
         default=None,
         max_length=200,
@@ -70,7 +73,8 @@ class SearchCoursesIn(_Model):
     )
     filter: CourseFilter = Field(
         default_factory=CourseFilter,
-        description="Facets, ranges and exclusions; unset or empty means no restriction.",
+        description="Facets, ranges and exclusions; unset or empty means no restriction. "
+        "`fits_terms` and `prereqs_met` also need a plan (plan_json, plan_link or plan_id).",
     )
     sort: SortKey = Field(
         default="relevance",
@@ -134,10 +138,31 @@ def _query_embed(snap: Snapshot) -> tuple[QueryEmbed | None, float]:
 
 
 def _search_cost(inp: SearchCoursesIn) -> int:
-    """SEC-03: 3 (as recommend_courses) when the call may embed the query, else 1. An upper bound
-    from the input: ``submit`` only embeds when no title matches, which is known later."""
+    """SEC-03: 3 (as recommend_courses) when the call may embed the query, else 1; plus 1 when it
+    checks every course against a plan (``fits_terms`` / ``prereqs_met``). An upper bound from the
+    input: ``submit`` only embeds when no title matches, which is known later."""
     words = len((inp.query or "").split())
-    return 3 if inp.mode == "semantic" or (inp.mode == "submit" and words >= 3) else 1
+    embeds = inp.mode == "semantic" or (inp.mode == "submit" and words >= 3)
+    return (3 if embeds else 1) + (1 if inp.filter.fits_terms or inp.filter.prereqs_met else 0)
+
+
+def plan_fit(ctx: ToolCtx, inp: PlanSource, f: CourseFilter) -> PlanFit | None:
+    """The plan behind ``fits_terms`` / ``prereqs_met``: a 422 when they are set without one.
+    A plan without them changes nothing and is not read."""
+    if not (f.fits_terms or f.prereqs_met):
+        return None
+    plan = resolve_plan(ctx, inp)
+    if plan is None:
+        raise ToolError(
+            "plan_required",
+            "filter.fits_terms and filter.prereqs_met compare courses with a plan; none was given.",
+            "Add plan_json or plan_link (over REST that is POST, not GET), or plan_id on /mcp "
+            "with a personal access token.",
+            status=422,
+        )
+    return PlanFit(
+        ctx.snapshot, plan, [t for t in map(parse_term, f.fits_terms) if t], f.prereqs_met
+    )
 
 
 @tool(
@@ -155,6 +180,11 @@ def _search_cost(inp: SearchCoursesIn) -> int:
     Typical sequence: get_dataset_info (valid values for filter fields such as study_lines and
     departments) -> search_courses -> get_courses(codes, detail="stats" or "full") for the
     shortlist.
+    `filter.fits_terms` (terms like 2027-autumn) with a plan (`plan_json`, `plan_link`, or on /mcp
+    your own `plan_id`) keeps courses you could add in any of those terms: offered then, no
+    schedule clash with the plan's courses, not already in the plan; each item's `fits_terms` says
+    which. `filter.prereqs_met` keeps courses whose mandatory prerequisites the plan satisfies
+    (per term with `fits_terms`). Plans are never sent in a URL: with a plan, use POST.
     Pass `include=["facet_counts"]` to see which filter values are still available, and
     `filter.within_codes` to rank or filter a list of codes you already have.
     `sort="random"` with an integer `seed` gives a uniform random order that is the same for that
@@ -163,6 +193,7 @@ def _search_cost(inp: SearchCoursesIn) -> int:
     """,
     cost=1,
     cost_of=_search_cost,
+    post_fields=("plan_json", "plan_link", "plan_id"),
 )
 def search_courses(ctx: ToolCtx, inp: SearchCoursesIn) -> SearchCoursesOut:
     req = SearchRequest(
@@ -178,8 +209,9 @@ def search_courses(ctx: ToolCtx, inp: SearchCoursesIn) -> SearchCoursesOut:
         summary="summary_stats" in inp.include,
     )
     embed, min_cosine = _query_embed(ctx.snapshot)
+    fit = plan_fit(ctx, inp, inp.filter)
     try:
-        page = run_search(ctx.snapshot, req, embed, min_cosine)
+        page = run_search(ctx.snapshot, req, embed, min_cosine, fit)
     except InvalidCursorError as e:
         raise ToolError(
             "invalid_cursor",

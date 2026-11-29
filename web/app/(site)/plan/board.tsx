@@ -5,7 +5,7 @@ import { HALVES, slotCell, slotTimes } from "@/lib/format";
 import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades, timeline } from "@/lib/plan";
 import { type CourseInfo, type Failed, fillTerm, findCourses, type Issue } from "./actions";
 import type { Check } from "./planner";
-import { BTN, ectsText, fill, HATCH, type Info, itemShares, itemTerms, type S, SELECT } from "./shared";
+import { BTN, ectsText, fill, HATCH, type Info, issueText, itemShares, itemTerms, type S, SELECT } from "./shared";
 
 type Edit = (fn: (p: Plan) => Plan, label: string) => void;
 /** Where keyboard focus goes after the next render: a moved card, or the term a card was removed from. */
@@ -106,7 +106,7 @@ export function Board({
           </button>
         </div>
       </div>
-      <Checks ctx={ctx} check={check} semesterEcts={semesterEcts} />
+      <Checks ctx={ctx} check={check} />
     </div>
   );
 }
@@ -159,9 +159,7 @@ function Semester({ ctx, group, sum, addInfo }: { ctx: Ctx; group: string[]; sum
     if (kind !== "fill") return;
     if (!plan.items.length) return setSuggest(s.fillNeedCourses);
     setSuggest(s.checking);
-    const here = plan.items.filter((i) => itemTerms(i, ctx.info).includes(term));
-    const busy = here.flatMap((i) => ctx.info[i.code]?.slots ?? []);
-    const res = await fillTerm(stripGrades(plan), term, busy).catch((): Failed => ({ error: "unavailable" }));
+    const res = await fillTerm(stripGrades(plan), term).catch((): Failed => ({ error: "unavailable" }));
     if ("error" in res) return setSuggest(res.error === "limited" ? s.limited : s.paused);
     // Don't suggest a course that takes the semester more than 5 ECTS over the target (PLAN-05's own margin).
     const fits = res.filter((c) => c.ects == null || sum + c.ects <= plan.ects_target + 5);
@@ -652,7 +650,7 @@ function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
  * PLAN-05: the issues grouped by term with counts (a long group starts folded), in plain language. Each names its
  * course with a link to the card and offers "Apply fix" (the issue's fix_ops, one undo step), only on fresh results.
  */
-function Checks({ ctx, check, semesterEcts }: { ctx: Ctx; check: Check; semesterEcts: (term: string) => number }) {
+function Checks({ ctx, check }: { ctx: Ctx; check: Check }) {
   const { s, plan, info, tn, edit, say, locale } = ctx;
   const code = (id: string | null) => plan.items.find((i) => i.item_id === id)?.code ?? "";
   const issues = (check.result?.issues ?? []).filter((i) => i.severity !== "info" || i.item_id);
@@ -667,15 +665,6 @@ function Checks({ ctx, check, semesterEcts }: { ctx: Ctx; check: Check; semester
   const status = check.state === "paused" ? s.paused : check.state === "offline" ? s.offline : check.state === "limited" ? s.limited : check.state === "busy" && !check.result ? s.checking : null;
   const problems = issues.filter((i) => i.severity !== "info").length;
 
-  function text(i: Issue): string {
-    return fill(s[`i_${i.code}`] ?? s.i_other, {
-      code: code(i.item_id),
-      other: i.related.map(code).filter(Boolean).join(", "),
-      term: i.term ? tn(i.term) : "",
-      n: i.term ? ectsText(semesterEcts(i.term), locale) : "",
-      target: plan.ects_target,
-    });
-  }
   function fixLabel(ops: FixOp[]): string {
     return ops
       .map((o) =>
@@ -717,14 +706,9 @@ function Checks({ ctx, check, semesterEcts }: { ctx: Ctx; check: Check; semester
                   <Marker severity={i.severity} />
                   <span className="min-w-0">
                     <span className="font-semibold">{s[i.severity]}: </span>
-                    <span className="font-normal [overflow-wrap:anywhere]">{text(i)}</span>
+                    <span className="font-normal [overflow-wrap:anywhere]">{issueText(s, locale, tn, i)}</span>
                   </span>
                 </p>
-                {/prereq|point_lock/.test(i.code) && i.message && (
-                  <p lang="en" className="mt-1 pl-4 text-caption font-normal text-muted-foreground [overflow-wrap:anywhere]">
-                    {i.message}
-                  </p>
-                )}
                 <div className="mt-2 flex flex-wrap gap-2 pl-4">
                   {i.item_id && code(i.item_id) && (
                     <button type="button" className="inline-flex min-h-9 items-center text-caption text-link underline" onClick={() => focusItem(i.item_id!)}>
