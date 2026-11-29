@@ -6,10 +6,20 @@ const DENY = ["forwarded", "-ip", "remote-", "via", "-user"]; // client addresse
 // Plan links (#v1.…, the whole plan), share slugs (/s/…) and webhook paths; the same pattern as the api.
 const SECRET = /((?:#|%23)v1\.)[\w-]+|(\/s\/)(?!\[)[^/?#"\s]+|(\/api\/webhooks\/)[^?#"\s]+/g;
 
-/** Redacts secrets in every string of an event or span, in place, and returns the same object. */
-export function scrub<T>(value: T): T {
-  if (typeof value === "string") return value.replace(SECRET, (_, a, b, c) => `${a ?? b ?? c}[redacted]`) as T;
-  if (value && typeof value === "object") for (const k in value) value[k] = scrub(value[k]);
+// Query values (names stay) can hold free text, e.g. the search box: in any URL inside a string, and in a bare query
+// string under these keys. Matches the api (backend/dtuca/api/observability.py).
+const QUERY = /([?&][^=&?#"\s]+=)[^&#"\s]*/g;
+const BARE_QUERY = /(^|&)([^=&?#"\s]+=)[^&#"\s]*/g;
+const QUERY_KEYS = new Set(["query_string", "url.query", "http.query"]);
+
+/** Redacts secrets and query values in every string of an event or span, in place, and returns the same object. */
+export function scrub<T>(value: T, key?: string): T {
+  if (typeof value === "string") {
+    const s = value.replace(SECRET, (_, a, b, c) => `${a ?? b ?? c}[redacted]`).replace(QUERY, "$1[Filtered]");
+    return (key && QUERY_KEYS.has(key) ? s.replace(BARE_QUERY, "$1$2[Filtered]") : s) as T;
+  }
+  // `{ value }` inside a query key (span attributes) is still that key.
+  if (value && typeof value === "object") for (const k in value) value[k] = scrub(value[k], k === "value" ? key : k);
   return value;
 }
 
@@ -19,12 +29,14 @@ export const PRIVACY = {
     cookies: false,
     httpBodies: [],
     httpHeaders: { request: { deny: DENY }, response: { deny: DENY } },
-    urlQueryParams: { deny: DENY },
+    urlQueryParams: false,
     stackFrameVariables: false,
     databaseQueryData: false,
+    genAI: { inputs: false, outputs: false },
+    mcp: { inputs: false, outputs: false },
   },
-  beforeSend: scrub,
-  beforeSendSpan: scrub,
+  beforeSend: (event) => scrub(event),
+  beforeSendSpan: (span) => scrub(span),
 } satisfies BrowserOptions & NodeOptions;
 
 /** SENTRY_TRACES_SAMPLE_RATE as a number in [0, 1]; anything else is the default 0.01. */
