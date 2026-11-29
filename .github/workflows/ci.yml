@@ -71,3 +71,11 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker compose -f infra/docker-compose.yml config -q
       - run: docker compose -f infra/docker-compose.yml build
+      - name: Validate the production compose (infra/dokploy)
+        run: docker compose -f infra/dokploy/docker-compose.yml config -q
+        env: # dummy values: the file refuses to render without its required secrets
+          POSTGRES_PASSWORD: ci-only
+          INTERNAL_API_SECRET: ci-only-0000000000000000000000000000
+          PUBLIC_API_URL: https://compass.example
+          IMAGE_TAG: ci
+          EDGE_NETWORK: ci

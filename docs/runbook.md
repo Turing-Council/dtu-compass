@@ -9,29 +9,30 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 
 | Variable | Meaning |
 |---|---|
-| `TRUSTED_PROXY_CIDRS` | Comma-separated CIDRs of the reverse proxy directly in front of the api (Traefik's Docker network). Only from a peer inside it are `CF-Connecting-IP`, then the last `X-Forwarded-For` entry, believed; otherwise the peer is the client. **Unset, all visitors share one address**, so the per-IP feedback limit is shared by the whole site and the DTU allow-list never matches. The api logs a warning at startup when it is unset. `CDN_CIDRS` is the deprecated old name. |
+| `TRUSTED_PROXY_CIDRS` | Comma-separated CIDRs of the reverse proxy directly in front of the api (Traefik's Docker network). Only from a peer inside it are `CF-Connecting-IP`, then the last `X-Forwarded-For` entry, believed; otherwise the peer is the client. **Unset, all visitors share one address**, so the per-IP feedback limit is shared by the whole site and the DTU allow-list never matches. The api logs a warning at startup when it is unset, and once (naming the peer) when a request with `CF-Connecting-IP` arrives from outside it. `CDN_CIDRS` is the deprecated old name. |
 | `FEEDBACK_ALLOWLIST_CIDRS` | DTU egress ranges: never rate limited for `report_data_issue` (campus NAT shares a few addresses). |
 | `FEEDBACK_RATE_PER_HOUR` | Reports per hour for every other address (default 30). IPv6 is counted per /64. In memory, per replica. |
 | `FEEDBACK_DISCORD_WEBHOOK_URL` | Private Turing Council channel for new reports. Unset: no notification. A secret: never commit it. |
 | `SITE_URL` | Origin of the web app, used in the links `make_plan_link` returns and in the `approve_url` of owner-approval requests (default `http://localhost:3000`). |
 | `PUBLIC_API_URL` | Origin the api is reached at by MCP clients (e.g. `https://compass.example`), used in the `WWW-Authenticate` challenge and the `/.well-known/oauth-protected-resource` document of `/mcp`. **Required unless `APP_ENV` is unset or `development`**: the api refuses to start without it. Never taken from the Host header or `SITE_URL`. Unset in development it advertises `http://localhost:8000`. |
-| `APP_ENV` | `development` (default) or anything else (`production`, `staging`): outside development `PUBLIC_API_URL` is mandatory. Deployments must set it; `infra/` does not pass it yet. |
+| `APP_ENV` | `development` (default) or anything else (`production`, `staging`): outside development `PUBLIC_API_URL` is mandatory. Production sets `production` (`infra/dokploy/docker-compose.yml`). |
 | `INTERNAL_API_SECRET` | Shared secret, **same value on the api and the web**. The web server adds `X-Client-IP` (the visitor's address) and `X-Internal-Auth` (this secret) to its server-side API calls (SSR, server functions); the api believes `X-Client-IP` only when `X-Internal-Auth` matches (constant-time compare). Without it on the api, both headers are ignored; without it on the web, nothing is sent. Never logged. Generate with `openssl rand -hex 32`. The web proxy strips both headers from browser requests. |
 | `INTERNAL_PEER_CIDRS` | Optional: when set, a forwarded `X-Client-IP` is also required to come from a peer inside these CIDRs (the web's Docker network). The api refuses to start if `INTERNAL_API_SECRET` is shorter than 32 characters, and logs once at startup whether forwarding is on. `API_URL` on the web must be the internal URL so the secret never crosses Cloudflare. Rotation and threat model: ADR-006. |
 | `TRUSTED_CLIENT_IP_HEADER` (web) | `cf-connecting-ip` in production: how the web learns the visitor's address (safe because the origin is reachable through the Cloudflare Tunnel only). `TRUSTED_PROXY=1` trusts the last `X-Forwarded-For` entry instead. With neither, the web has no client key and forwards nothing. |
 
 A malformed CIDR list or limit stops the api at startup with a message naming the variable.
-`infra/` does not pass these to the api container yet.
+Production passes them in `infra/dokploy/docker-compose.yml`; the full list and the deployment
+steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
 
 ## Feedback retention (FDB-04)
 
-Feedback rows are deleted after 90 days or when resolved or wontfix. **Nothing schedules this yet**: run
+Feedback rows are deleted after 90 days or when resolved or wontfix. In production a daily Dokploy schedule runs it (`infra/dokploy/README.md`); by hand:
 
 ```
 just feedback-purge        # or: python -m dtuca.pipeline feedback purge [--days 90]
 ```
 
-from a daily cron job or a Dokploy schedule once the stack is deployed, with `DATABASE_URL` set. Until then feedback accumulates past its retention.
+with `DATABASE_URL` set (in production: in the `compass-pipeline` container).
 
 ## Starter templates (SHR-05a)
 

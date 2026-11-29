@@ -106,11 +106,6 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     od.add_argument("--release", default="current", help="'current' (default) or a release id")
     od.add_argument("--out", type=Path, required=True, help="output directory")
-    od.add_argument(
-        "--for-publish",
-        action="store_true",
-        help="refuse a release with v1-derived rows unless OPENDATA_PUBLISH_V1=true (issue #58)",
-    )
     pa = sub.add_parser(
         "parity", help="compare our metrics for 50 courses with v1's table (DQ-02), write a report"
     )
@@ -336,7 +331,7 @@ def _opendata(args: argparse.Namespace) -> int:
     from dtuca.catalogue.snapshot import load_data
     from dtuca.db import models as m
     from dtuca.db.session import make_engine
-    from dtuca.pipeline.opendata import PublishBlocked, check_publishable, write_opendata
+    from dtuca.pipeline.opendata import write_opendata
     from dtuca.pipeline.publish import current_release_id
 
     if args.release != "current" and not args.release.isdecimal():
@@ -350,14 +345,7 @@ def _opendata(args: argparse.Namespace) -> int:
             if rid is None or release is None:
                 print("no such release (nothing published?); pass --release ID")
                 return 1
-            if args.for_publish:
-                check_publishable(release.sources_json)
-            written = write_opendata(
-                load_data(session, rid), release.sources_json, args.out, cleared=args.for_publish
-            )
-    except PublishBlocked as e:
-        print(e)
-        return 1
+            written = write_opendata(load_data(session, rid), release.sources_json, args.out)
     finally:
         engine.dispose()
     print(f"open dataset of release {rid} in {args.out}")

@@ -102,6 +102,23 @@ def _valid(text: str) -> str | None:
         return None
 
 
+_warned_untrusted_proxy = False
+
+
+def _warn_untrusted_proxy(peer: str) -> None:
+    """Once per process: a request carrying CF-Connecting-IP came from a peer outside
+    ``TRUSTED_PROXY_CIDRS``. Usually the proxy's network isn't the configured subnet (e.g. the
+    Dokploy edge network was created without its pinned subnet), so every visitor shares one IP."""
+    global _warned_untrusted_proxy
+    if not _warned_untrusted_proxy:
+        _warned_untrusted_proxy = True
+        log.warning(
+            "a request with CF-Connecting-IP came from %s, outside TRUSTED_PROXY_CIDRS: the header "
+            "is ignored. If that peer is the reverse proxy, fix its network or the setting.",
+            peer,
+        )
+
+
 def client_ip(request: Any, env: Mapping[str, str] = os.environ) -> str | None:
     peer: str | None = request.client.host if request.client else None
     headers = request.headers
@@ -114,7 +131,10 @@ def client_ip(request: Any, env: Mapping[str, str] = os.environ) -> str | None:
         if not peers or (peer and in_cidrs(peer, peers)):
             if ip := _valid(headers.get(CLIENT_IP_HEADER, "")):
                 return ip
-    if not peer or not in_cidrs(peer, cidrs_from_env(PROXY_VARS, env)):
+    proxies = cidrs_from_env(PROXY_VARS, env)
+    if not peer or not in_cidrs(peer, proxies):
+        if proxies and peer and headers.get(CDN_HEADER):
+            _warn_untrusted_proxy(peer)
         return peer
     forwarded = headers.get(FORWARDED_HEADER, "").rpartition(",")[2]
     return _valid(headers.get(CDN_HEADER, "")) or _valid(forwarded) or peer

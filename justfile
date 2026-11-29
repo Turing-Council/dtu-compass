@@ -40,12 +40,12 @@ seed-full years="2020-2021..2026-2027":
     uv run --locked python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years "{{years}}"
     uv run --locked python -m dtuca.pipeline export --release latest --out ../infra/seed/local/full-release.jsonl.gz
 
-# Export the public CC BY 4.0 dataset of a release (default: live) and attach it to a GitHub release `data-<id>-<date>` (CAT-14). Needs $DATABASE_URL and `gh`. A release with v1-derived rows needs OPENDATA_PUBLISH_V1=true (#58).
+# Export the public CC BY 4.0 dataset of a release (default: live) and attach it to a GitHub release `data-<id>-<date>` (CAT-14). Needs $DATABASE_URL and `gh`.
 opendata-release release="current":
     #!/usr/bin/env bash
     set -euo pipefail
     out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
-    (cd backend && uv run --locked python -m dtuca.pipeline opendata --release "{{release}}" --out "$out" --for-publish)
+    (cd backend && uv run --locked python -m dtuca.pipeline opendata --release "{{release}}" --out "$out")
     id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$out/datapackage.json")"
     tag="data-${id}-$(date -u +%F)"
     gh release create "$tag" "$out"/courses.csv "$out"/courses_all_years.jsonl.gz "$out"/datapackage.json "$out"/README.md \
@@ -110,6 +110,10 @@ check-openapi:
 # Generate the typed web client (TypeScript types for openapi-fetch) from web/openapi.json.
 gen-client:
     cd web && pnpm exec openapi-typescript openapi.json -o lib/api/schema.d.ts
+
+# Post-deploy smoke test against a deployment, e.g. `just smoke https://compass.turingcouncil.com` (infra/dokploy/README.md).
+smoke base_url:
+    scripts/smoke.sh "{{base_url}}"
 
 # Smoke test of the standalone server (as shipped) against a mock API serving fixtures (needs `just build-web` first).
 test-web-e2e:
