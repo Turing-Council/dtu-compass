@@ -1,0 +1,147 @@
+"""REST and OpenAI entry points generated from the tool registry (AGT-05, §5).
+
+Read tools that take only course parameters become ``GET /api/v1/{name}``: query parameters,
+arrays as repeated parameters, the fields of a nested model (``filter``) flattened to the top
+level. They are CDN-cacheable (§4.6). Everything else is ``POST /api/v1/{name}`` with the input
+model as JSON body. ``GET /v1/tools`` lists the same tools as OpenAI function definitions.
+"""
+
+import inspect
+from typing import Annotated, Any
+
+from fastapi import Body, FastAPI, Query, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, create_model
+
+from dtuca.tools.registry import (
+    REGISTRY,
+    CallerKind,
+    ErrorBody,
+    Registry,
+    ToolCtx,
+    ToolDef,
+    invoke,
+    openai_tools,
+    require_snapshot,
+    validate_input,
+)
+
+CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=86400"
+NO_STORE = {"Cache-Control": "no-store"}
+
+
+def flatten(model: type[BaseModel]) -> tuple[type[BaseModel], dict[str, list[str]]]:
+    """Query-parameter model of ``model``: fields of nested models are inlined.
+
+    Returns it with ``{nested field name: [inlined field names]}`` so ``nest`` can undo it.
+    """
+    fields: dict[str, Any] = {}
+    groups: dict[str, list[str]] = {}
+    for name, f in model.model_fields.items():
+        inner = f.annotation
+        if isinstance(inner, type) and issubclass(inner, BaseModel):
+            groups[name] = list(inner.model_fields)
+            for sub, sf in inner.model_fields.items():
+                if sub in fields or sub in model.model_fields:
+                    raise ValueError(f"{model.__name__}: {sub!r} exists at two levels")
+                fields[sub] = (sf.annotation, sf)
+        else:
+            fields[name] = (f.annotation, f)
+    flat = create_model(f"{model.__name__}Query", __config__=ConfigDict(extra="forbid"), **fields)
+    return flat, groups
+
+
+def nest(flat: dict[str, Any], groups: dict[str, list[str]]) -> dict[str, Any]:
+    out = {k: v for k, v in flat.items() if not any(k in g for g in groups.values())}
+    for name, members in groups.items():
+        if given := {k: flat[k] for k in members if k in flat}:
+            out[name] = given
+    return out
+
+
+def _etag_matches(header: str | None, etag: str) -> bool:
+    if not header:
+        return False
+    wanted = etag.removeprefix("W/")
+    return any(t.strip().removeprefix("W/") in ("*", wanted) for t in header.split(","))
+
+
+def _context(request: Request) -> ToolCtx:
+    holder = request.app.state.snapshots
+    snap = require_snapshot(holder.snapshot if holder else None)
+    return ToolCtx(CallerKind.ANONYMOUS, frozenset(), snap)
+
+
+def _signature(**params: Any) -> inspect.Signature:
+    return inspect.Signature(
+        [
+            inspect.Parameter(n, inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=a)
+            for n, a in params.items()
+        ]
+    )
+
+
+def _get_route(defn: ToolDef) -> Any:
+    flat, groups = flatten(defn.input_model)
+
+    async def endpoint(request: Request, params: BaseModel) -> Response:
+        ctx = _context(request)
+        inp = validate_input(defn, nest(params.model_dump(exclude_unset=True), groups))
+        out = await invoke(defn, ctx, inp)
+        etag = f'W/"{ctx.snapshot.release_id}"'  # the data only changes with a release
+        headers = {"Cache-Control": CACHE_CONTROL, "ETag": etag, "Cache-Tag": "release"}
+        if _etag_matches(request.headers.get("if-none-match"), etag):
+            return Response(status_code=304, headers=headers)
+        return JSONResponse(out, headers=headers)
+
+    endpoint.__signature__ = _signature(  # type: ignore[attr-defined]
+        request=Request, params=Annotated[flat, Query()]
+    )
+    return endpoint
+
+
+def _post_route(defn: ToolDef) -> Any:
+    async def endpoint(request: Request, body: BaseModel) -> Response:
+        return JSONResponse(await invoke(defn, _context(request), body), headers=NO_STORE)
+
+    endpoint.__signature__ = _signature(  # type: ignore[attr-defined]
+        request=Request, body=Annotated[defn.input_model, Body()]
+    )
+    return endpoint
+
+
+def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
+    errors: dict[int | str, dict[str, Any]] = {
+        s: {"model": ErrorBody, "description": d}
+        for s, d in {
+            404: "Not found",
+            422: "Invalid input",
+            503: "Catalogue not loaded yet",
+        }.items()
+    }
+    for defn in registry.tools.values():
+        extra: dict[int | str, dict[str, Any]] = (
+            {401: {"model": ErrorBody, "description": "Sign-in required"}}
+            if defn.auth == "user"
+            else {}
+        )
+        app.add_api_route(
+            f"/api/v1/{defn.name}",
+            _get_route(defn) if defn.http == "GET" else _post_route(defn),
+            methods=[defn.http],
+            operation_id=defn.name,
+            summary=defn.name,
+            description=defn.description,
+            tags=["tools"],
+            response_model=None,
+            responses={
+                200: {"model": defn.output_model, "description": "Tool output"},
+                **errors,
+                **extra,
+            },
+        )
+
+    @app.get("/v1/tools", include_in_schema=False)
+    async def list_tools(response: Response) -> list[dict[str, Any]]:
+        response.headers["X-Calls-To"] = "/api/v1/{name}"  # a bare list stays a drop-in `tools=`
+        return openai_tools(registry)

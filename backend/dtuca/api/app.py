@@ -1,41 +1,100 @@
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Protocol
 
 from fastapi import FastAPI, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Route
 
-from dtuca.catalogue.snapshot import SnapshotHolder
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    holder = SnapshotHolder.from_env() if os.environ.get("DATABASE_URL") else None
-    app.state.snapshots = holder
-    if holder:
-        await holder.start()  # loads in the background; /readyz is 503 until it has
-    yield
-    if holder:
-        await holder.stop()
+import dtuca.tools  # noqa: F401  (registers the tools)
+from dtuca.api.mcp import PublicMcp
+from dtuca.api.rest import NO_STORE, mount_rest
+from dtuca.catalogue.snapshot import Snapshot, SnapshotHolder
+from dtuca.tools.registry import REGISTRY, Registry, ToolError
 
 
-app = FastAPI(title="DTU Compass", lifespan=lifespan)
-app.state.snapshots = None
+class SnapshotSource(Protocol):
+    """Anything with the current snapshot: ``SnapshotHolder``, or a fixed one in tests."""
+
+    snapshot: Snapshot | None
 
 
-@app.get("/healthz")
-async def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+def _error(status_code: int, code: str, message: str, fix: str) -> JSONResponse:
+    return JSONResponse(
+        {"code": code, "message": message, "fix": fix}, status_code=status_code, headers=NO_STORE
+    )
 
 
-@app.get("/readyz")
-async def readyz(request: Request, response: Response) -> dict[str, object]:
-    holder: SnapshotHolder | None = request.app.state.snapshots
-    snap = holder.snapshot if holder else None
-    if snap is None:
-        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"ready": False, "release_id": None}
-    return {
-        "ready": True,
-        "release_id": snap.release_id,
-        "data_as_of": snap.data_as_of.model_dump(mode="json"),
-    }
+def create_app(snapshots: SnapshotSource | None = None, registry: Registry = REGISTRY) -> FastAPI:
+    """``snapshots``: where the catalogue comes from; default is a ``SnapshotHolder`` on
+    ``DATABASE_URL`` (none without it: the tools answer 503 and ``/readyz`` says not ready)."""
+    mcp = PublicMcp(registry, lambda: s.snapshot if (s := app.state.snapshots) else None)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        owned = None
+        if snapshots is None and os.environ.get("DATABASE_URL"):
+            owned = SnapshotHolder.from_env()
+        app.state.snapshots = snapshots if owned is None else owned
+        if owned:
+            await owned.start()  # loads in the background; /readyz is 503 until it has
+        # The mounted MCP app has no lifespan of its own; its session manager runs here.
+        async with mcp.manager.run():
+            yield
+        if owned:
+            await owned.stop()
+
+    app = FastAPI(title="DTU Compass", lifespan=lifespan)
+    app.state.snapshots = snapshots
+
+    @app.exception_handler(ToolError)
+    async def tool_error(request: Request, e: ToolError) -> JSONResponse:
+        return JSONResponse(e.body(), status_code=e.status, headers=NO_STORE)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, e: RequestValidationError) -> JSONResponse:
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in e.errors()
+        )
+        return _error(
+            422,
+            "invalid_input",
+            problems,
+            "Correct the named fields and call again; GET /v1/tools lists every tool's schema.",
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, e: StarletteHTTPException) -> JSONResponse:
+        return _error(
+            e.status_code,
+            "not_found" if e.status_code == 404 else "http_error",
+            str(e.detail),
+            "See /openapi.json for the endpoints, or GET /v1/tools for the tool list.",
+        )
+
+    @app.get("/healthz")
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/readyz")
+    async def readyz(request: Request, response: Response) -> dict[str, object]:
+        holder: SnapshotSource | None = request.app.state.snapshots
+        snap = holder.snapshot if holder else None
+        if snap is None:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            return {"ready": False, "release_id": None}
+        return {
+            "ready": True,
+            "release_id": snap.release_id,
+            "data_as_of": snap.data_as_of.model_dump(mode="json"),
+        }
+
+    mount_rest(app, registry)
+    app.router.routes.append(Route("/mcp/public", mcp.asgi))  # every method; the SDK sorts them
+    return app
+
+
+app = create_app()

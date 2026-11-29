@@ -1,0 +1,249 @@
+"""The tool registry: every capability is defined once here (AGT-05, 02-architecture §5).
+
+REST (``dtuca.api.rest``), MCP (``dtuca.api.mcp``) and ``GET /v1/tools`` are generated from
+``REGISTRY``; there are no per-tool routes anywhere else.
+
+A tool is a handler ``(ctx: ToolCtx, inp: InModel) -> OutModel``. The two models are read from the
+handler's annotations and their JSON Schemas are what every entry point publishes. Missing values
+are ``null`` (CAT-11); a section the caller did not ask for is declared with ``section()`` and is
+left out of the JSON instead.
+
+Rate limits (SEC-03, §7) are not enforced yet; ``cost`` is the weight a limiter will use:
+``search_courses`` 1, ``get_courses`` 1 per 10 codes (summary) or per code (full), so the static
+weight below is the minimum. Any call carrying ``codes[]`` or a plan is uncached and counted.
+"""
+
+import copy
+import inspect
+import typing
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Any, Literal
+
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field, ValidationError
+
+from dtuca.catalogue.snapshot import DataAsOf, Snapshot
+
+
+class CallerKind(StrEnum):
+    ANONYMOUS = "anonymous"
+    WEB_SESSION = "web_session"
+    PERSONAL_TOKEN = "personal_token"  # noqa: S105
+    MCP_OAUTH = "mcp_oauth"
+    ASSISTANT = "assistant"
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCtx:
+    """What a handler may know about the call. A database session joins it with the user tools."""
+
+    caller: CallerKind
+    scopes: frozenset[str]
+    snapshot: Snapshot
+
+    @property
+    def data_as_of(self) -> DataAsOf:
+        return self.snapshot.data_as_of
+
+
+class ToolError(Exception):
+    """An anticipated failure. Becomes ``{code, message, fix}`` (+ ``extra``) with ``status``."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        fix: str,
+        status: int = 400,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code, self.message, self.fix, self.status = code, message, fix, status
+        self.extra = extra or {}
+
+    def body(self) -> dict[str, Any]:
+        return {"code": self.code, "message": self.message, "fix": self.fix, **self.extra}
+
+
+def require_snapshot(snapshot: Snapshot | None) -> Snapshot:
+    if snapshot is None:
+        raise ToolError(
+            "not_ready",
+            "The catalogue is still loading.",
+            "Retry in a few seconds.",
+            status=503,
+        )
+    return snapshot
+
+
+def section(description: str | None = None) -> Any:
+    """Field of an optional part of an output: ``None`` leaves it out of the JSON."""
+    return Field(default=None, exclude_if=lambda v: v is None, description=description)
+
+
+class ErrorBody(BaseModel):
+    """Error JSON of every entry point (AGT-09)."""
+
+    code: str
+    message: str
+    fix: str
+
+
+class Annotations(typing.TypedDict, total=False):
+    readOnlyHint: bool
+    destructiveHint: bool
+    idempotentHint: bool
+    openWorldHint: bool
+
+
+Handler = Callable[[ToolCtx, Any], BaseModel]
+
+
+@dataclass(frozen=True, slots=True)
+class ToolDef:
+    name: str
+    description: str
+    auth: Literal["public", "user"]
+    annotations: Annotations
+    cost: int
+    http: Literal["GET", "POST"]
+    input_model: type[BaseModel]
+    output_model: type[BaseModel]
+    handler: Handler
+
+    def input_schema(self) -> dict[str, Any]:
+        return self.input_model.model_json_schema()
+
+    def output_schema(self) -> dict[str, Any]:
+        return self.output_model.model_json_schema(mode="serialization")
+
+    def strict_input_schema(self) -> dict[str, Any]:
+        return strictify(self.input_schema())
+
+
+@dataclass(slots=True)
+class Registry:
+    tools: dict[str, ToolDef] = field(default_factory=dict)
+
+    def tool(
+        self,
+        name: str,
+        description: str,
+        *,
+        auth: Literal["public", "user"] = "public",
+        annotations: Annotations | None = None,
+        cost: int = 1,
+        http: Literal["GET", "POST"] = "GET",
+    ) -> Callable[[Handler], Handler]:
+        def register(fn: Handler) -> Handler:
+            if name in self.tools:
+                raise ValueError(f"tool {name!r} is registered twice")
+            hints = typing.get_type_hints(fn)
+            params = [p for p in inspect.signature(fn).parameters if p != "ctx"]
+            inp, out = hints[params[0]], hints["return"]
+            if not (issubclass(inp, BaseModel) and issubclass(out, BaseModel)):
+                raise TypeError(f"{name}: handler needs Pydantic input and output models")
+            self.tools[name] = ToolDef(
+                name=name,
+                description=inspect.cleandoc(description),
+                auth=auth,
+                annotations=annotations or {"readOnlyHint": True, "openWorldHint": False},
+                cost=cost,
+                http=http,
+                input_model=inp,
+                output_model=out,
+                handler=fn,
+            )
+            return fn
+
+        return register
+
+    def public(self) -> list[ToolDef]:
+        return [t for t in self.tools.values() if t.auth == "public"]
+
+
+REGISTRY = Registry()
+tool = REGISTRY.tool
+
+
+async def invoke(defn: ToolDef, ctx: ToolCtx, inp: BaseModel) -> dict[str, Any]:
+    """Run a handler on an already validated input; returns the JSON-ready output."""
+    if defn.auth == "user" and ctx.caller is CallerKind.ANONYMOUS:
+        raise ToolError(
+            "auth_required",
+            f"{defn.name} needs a signed-in user.",
+            "Sign in, or use a tool marked public.",
+            status=401,
+        )
+    out = await run_in_threadpool(defn.handler, ctx, inp)
+    return out.model_dump(mode="json")
+
+
+def validate_input(defn: ToolDef, raw: dict[str, Any]) -> BaseModel:
+    """Validate raw arguments (MCP, tests); a failure is a 422 ``ToolError``."""
+    try:
+        return defn.input_model.model_validate(raw)
+    except ValidationError as e:
+        raise validation_error(e) from e
+
+
+def validation_error(e: ValidationError) -> ToolError:
+    problems = "; ".join(
+        f"{'.'.join(str(p) for p in err['loc']) or 'input'}: {err['msg']}" for err in e.errors()
+    )
+    return ToolError(
+        "invalid_input",
+        problems,
+        "Correct the named fields and call again; GET /v1/tools lists every tool's schema.",
+        status=422,
+    )
+
+
+# --- schemas -------------------------------------------------------------------------------
+
+# Keywords OpenAI strict mode rejects or ignores; the rest of the schema is kept as is.
+_STRICT_DROP = {"default", "title", "minLength", "maxLength", "examples"}
+
+
+def strictify(schema: dict[str, Any]) -> dict[str, Any]:
+    """OpenAI strict-mode variant: every property required (optional ones are nullable
+    already), ``additionalProperties: false`` on every object, unsupported keywords dropped."""
+    out = copy.deepcopy(schema)
+
+    def node(n: dict[str, Any]) -> None:
+        for k in _STRICT_DROP:
+            n.pop(k, None)
+        if "properties" in n or n.get("type") == "object":
+            props: dict[str, dict[str, Any]] = n.setdefault("properties", {})
+            n["additionalProperties"] = False
+            n["required"] = list(props)
+            for p in props.values():
+                node(p)
+        if isinstance(n.get("items"), dict):
+            node(n["items"])
+        for key in ("anyOf", "allOf"):
+            for sub in n.get(key, []):
+                node(sub)
+
+    node(out)
+    for d in out.get("$defs", {}).values():
+        node(d)
+    return out
+
+
+def openai_tools(registry: Registry = REGISTRY) -> list[dict[str, Any]]:
+    """``GET /v1/tools``: OpenAI function-calling definitions. Calls go to ``/api/v1/{name}``."""
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t.name,
+                "description": t.description,
+                "parameters": t.strict_input_schema(),
+                "strict": True,
+            },
+        }
+        for t in registry.tools.values()
+    ]
