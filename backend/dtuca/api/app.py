@@ -14,7 +14,7 @@ from starlette.routing import Route
 
 import dtuca.tools  # noqa: F401  (registers the tools)
 from dtuca import auth
-from dtuca.api import clientip
+from dtuca.api import clientip, observability
 from dtuca.api.limits import BodyLimit
 from dtuca.api.mcp import McpEndpoint, security_from_env
 from dtuca.api.rest import NO_STORE, mount_rest
@@ -154,4 +154,5 @@ def create_app(
     return app
 
 
+observability.init()  # before create_app(): the FastAPI integration must exist first
 app = create_app()

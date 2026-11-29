@@ -1,0 +1,71 @@
+"""Sentry errors and tracing (OPS-03), off without ``SENTRY_DSN``. PRIV-02, FDB-04, ADR-009.
+
+Call ``init()`` before ``create_app()`` so the FastAPI integration sees the app being built."""
+
+import logging
+import os
+import re
+from collections.abc import Mapping
+from typing import Any
+
+import sentry_sdk
+
+from dtuca.api.clientip import ConfigError
+
+log = logging.getLogger(__name__)
+
+# Terms matched against header and query-parameter names (the SDK's own denylist covers secrets).
+_IP = ["forwarded", "-ip", "remote-", "via", "-user"]
+# Plan links, share slugs and webhook tokens: secrets inside URLs and messages (FDB-04).
+_SECRETS = re.compile(r"((?:#|%23)v1\.)[\w-]+|(/s/)(?!\[)[^/?#\"\s]+|(/api/webhooks/)[^?#\"\s]+")
+
+
+def scrub(value: Any) -> Any:
+    """Redact every string in an event or span."""
+    if isinstance(value, str):
+        return _SECRETS.sub(lambda m: next(g for g in m.groups() if g) + "[redacted]", value)
+    if isinstance(value, dict):
+        return {k: scrub(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [scrub(v) for v in value]
+    return value
+
+
+def options(env: Mapping[str, str] = os.environ) -> dict[str, Any] | None:
+    """``sentry_sdk.init`` arguments, or None without a DSN (Sentry stays off)."""
+    dsn = env.get("SENTRY_DSN", "").strip()
+    if not dsn:
+        return None
+    raw = env.get("SENTRY_TRACES_SAMPLE_RATE", "").strip() or "0.01"
+    try:
+        rate = float(raw)
+    except ValueError:
+        rate = -1.0
+    if not 0 <= rate <= 1:
+        raise ConfigError("SENTRY_TRACES_SAMPLE_RATE must be a number from 0 to 1")
+    return dict(
+        dsn=dsn,
+        environment=env.get("SENTRY_ENVIRONMENT") or None,
+        release=env.get("SENTRY_RELEASE") or None,
+        traces_sample_rate=rate,
+        ignore_spans=[re.compile(r".*/(?:healthz|readyz)$")],  # end-anchored: a plain string fails
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "http_headers": {"request": {"mode": "denylist", "terms": _IP}},
+            "url_query_params": {"mode": "denylist", "terms": _IP},
+            "mcp": {"inputs": False, "outputs": False},
+            "gen_ai": {"inputs": False, "outputs": False},
+            "stack_frame_variables": False,
+        },
+        before_send=lambda e, h: scrub(e),
+        before_send_span=lambda s, h: scrub(s),
+    )
+
+
+def init() -> None:
+    if (opts := options()) is None:
+        return
+    sentry_sdk.init(**opts)
+    log.info("Sentry on (environment %s)", opts["environment"] or "production")
