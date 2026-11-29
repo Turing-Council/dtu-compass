@@ -37,8 +37,19 @@ services:
 
   # One-shot: import a release and publish it. Idempotent (the same file is never imported twice)
   # and --if-empty, so restarting the stack never replaces data you seeded with `just seed FILE`.
+  # The demo seed is baked into this service's image (no bind mount); SEED_FILE can point at a
+  # file you mount yourself (`just seed FILE` does that).
   seed:
     <<: *api
+    image: dtu-compass-seed
+    build:
+      context: ../backend
+      additional_contexts:
+        api: service:api
+        seed: ./seed
+      dockerfile_inline: |
+        FROM api
+        COPY --from=seed demo-release.jsonl.gz /seed/demo-release.jsonl.gz
     command:
       - python
       - -m
@@ -48,8 +59,6 @@ services:
       - ${SEED_FILE:-/seed/demo-release.jsonl.gz}
       - --publish
       - --if-empty
-    volumes:
-      - ./seed:/seed:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
