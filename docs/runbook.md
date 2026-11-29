@@ -87,11 +87,23 @@ live 2026-2027 pages on top of a v1-only release: no offering lost, no duplicate
 
 The `run` line is always the same: it reads everything in the store, whatever the last `fetch`
 touched. `fetch` skips pages fetched less than `--max-age` ago (default `7d`); `--max-age 0s`
-fetches everything again. A failed or interrupted `fetch` can simply be started again: pages already stored are skipped.
+fetches everything again. A weekly cron fetches each page at about the same time of day, so with
+the default roughly half the pages are a little under 7 days old and are skipped: give a weekly
+fetch `--max-age 6d`. A failed or interrupted `fetch` can simply be started again: pages already
+stored are skipped.
 
-When a new academic year opens, add it to both `--years` (for `run` as the end of the range) once
-its course pages are in the store. Keep the old year in `fetch --years` until its summer grades
-are in: grades are fetched for the exam periods of the years you name.
+**Rollover to the next academic year.** The years in the Dokploy schedules and in the commands
+above are written out, so they must be edited by hand at rollover, in this order:
+
+1. When DTU publishes next year's course pages (around spring), add the new year to `fetch --years`
+   (`--years 2026-2027,2027-2028`). A year that is not named is never fetched, so this has to come
+   first.
+2. Once the new year's pages are in the store, extend the end of `run --years` to it
+   (`2020-2021..2027-2028`). Before that, keep `run` as it was: a year without pages gives no
+   `discontinued` flags (a warning in the report).
+3. When the old year's summer grades are in (`Summer-YYYY`, fetched for the year you name), drop the
+   old year from `fetch --years`. Its pages stay in the store and in every later release, because
+   the `run` range keeps it.
 
 ### Run it detached
 
@@ -103,7 +115,7 @@ C=$(docker ps -q --filter name=compass-pipeline)
 docker exec -d "$C" sh -c '{ date; python -u -m dtuca.pipeline fetch --sources info,grades,evals --years 2026-2027 \
   && python -u -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; \
   echo "exit $?"; date; } > /data/raw-store/refresh-$(date +%F).log 2>&1'
-docker exec "$C" sh -c 'tail -f /data/raw-store/refresh-*.log'
+docker exec "$C" sh -c 'tail -f "$(ls -t /data/raw-store/refresh-*.log | head -1)"'
 ```
 
 The log ends with `exit 0` and "release N is now live". Exit 1 means validation failed and the
@@ -116,8 +128,13 @@ Service `compass-pipeline`, shell `sh`, Europe/Copenhagen (see `infra/dokploy/RE
 
 | Name | Cron | Command |
 |---|---|---|
-| catalogue-info | `0 4 * * 1` (monthly outside registration: `0 4 1 * *`) | `{ python -m dtuca.pipeline fetch --sources info --years 2026-2027 && python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; } > /data/raw-store/refresh-info.log 2>&1` |
-| catalogue-results | `0 4 1 * *` | the same with `--sources grades,evals` in `fetch` and `refresh-results.log` |
+| catalogue-info | `0 4 * * 1` (outside registration, instead of weekly: `0 4 15 * *`) | `{ python -m dtuca.pipeline fetch --sources info --years 2026-2027 --max-age 6d && python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; } > /data/raw-store/refresh-info.log 2>&1` |
+| catalogue-results | `0 14 1 * *` | the same with `--sources grades,evals` (default `--max-age`) in `fetch` and `refresh-results.log` |
+
+Keep the schedules apart. Only `run` takes the run lock; `fetch` does not, so two overlapping jobs
+both fetch (twice the requests to DTU) and the second `run` exits 3 without publishing. That is why
+the monthly job is at 14:00 on the 1st, ten hours after the weekly one, and the monthly
+replacement for the weekly job is on the 15th. If a run takes longer than the gap, move one of them.
 
 Do not schedule evaluations weekly: with the default `--max-age` every evaluation page of every
 current course would be fetched again each week.
