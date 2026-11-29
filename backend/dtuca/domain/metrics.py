@@ -186,14 +186,33 @@ def term_activity(per_term: Sequence[GradeCounts | None]) -> TermActivity:
     real run. In v1 a course with a high not-passed share (above ~62%) cleared no
     threshold and showed 0 students and 0 terms although it had run.
     """
-    stats = [(c.total, grade_stats(c).pass_pct or 0.0) for c in per_term if c and c.total > 0]
-    if not stats:
-        return TermActivity(None, 0)
-    avg_students = mean(total for total, _ in stats)
-    avg_not_passed = mean(1 - pass_pct / 100 for _, pass_pct in stats)
-    threshold = avg_students * (0.05 + avg_not_passed) * 1.5
-    real = [total for total, _ in stats if total > threshold] or [max(t for t, _ in stats)]
-    return TermActivity(round(mean(real)), len(real))
+    flags = _real_runs(per_term)
+    real = [c.total for c, f in zip(per_term, flags, strict=True) if c and f]
+    return TermActivity(round(mean(real)), len(real)) if real else TermActivity(None, 0)
+
+
+def reexam_only(per_term: Sequence[GradeCounts | None]) -> list[bool]:
+    """Per term: True when it has students but is not a real run (a re-exam-only term, CRS-04).
+
+    Same heuristic as `term_activity`; hidden/no-data terms are False (unknown, not re-exam).
+    """
+    return [f is False for f in _real_runs(per_term)]
+
+
+def _real_runs(per_term: Sequence[GradeCounts | None]) -> list[bool | None]:
+    """Per term: None without students, else whether it is a real run (see `term_activity`)."""
+    stats = [
+        (c.total, grade_stats(c).pass_pct or 0.0) if c and c.total > 0 else None for c in per_term
+    ]
+    present = [s for s in stats if s]
+    if not present:
+        return [None] * len(stats)
+    threshold = mean(t for t, _ in present) * (0.05 + mean(1 - p / 100 for _, p in present)) * 1.5
+    flags: list[bool | None] = [None if s is None else s[0] > threshold for s in stats]
+    if not any(flags):  # the largest term always counts as a real run
+        totals = [s[0] if s else -1 for s in stats]
+        flags[totals.index(max(totals))] = True
+    return flags
 
 
 # --- evaluations ------------------------------------------------------------------------------

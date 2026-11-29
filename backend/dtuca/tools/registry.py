@@ -84,12 +84,29 @@ def section(description: str | None = None) -> Any:
     return Field(default=None, exclude_if=lambda v: v is None, description=description)
 
 
+class Suggestion(BaseModel):
+    code: str
+    title_en: str | None
+
+
+class NotFound(BaseModel):
+    code: str
+    reason: Literal["unknown_code", "not_offered_in_year"]
+    suggestions: list[Suggestion] = Field(description="Similar codes that exist.")
+    available_years: list[str] = Field(
+        description="Years the code was offered (not_offered_in_year)."
+    )
+
+
 class ErrorBody(BaseModel):
     """Error JSON of every entry point (AGT-09)."""
 
     code: str
     message: str
     fix: str
+    not_found: list[NotFound] | None = section(
+        "get_courses 404 course_not_found: the codes that were unknown."
+    )
 
 
 class Annotations(typing.TypedDict, total=False):
@@ -234,7 +251,10 @@ def strictify(schema: dict[str, Any]) -> dict[str, Any]:
 
 
 def openai_tools(registry: Registry = REGISTRY) -> list[dict[str, Any]]:
-    """``GET /v1/tools``: OpenAI function-calling definitions. Calls go to ``/api/v1/{name}``."""
+    """``GET /v1/tools``: OpenAI definitions of the public tools (as on ``/mcp/public``).
+
+    Calls go to ``/api/v1/{name}``.
+    """
     return [
         {
             "type": "function",
@@ -245,5 +265,5 @@ def openai_tools(registry: Registry = REGISTRY) -> list[dict[str, Any]]:
                 "strict": True,
             },
         }
-        for t in registry.tools.values()
+        for t in registry.public()
     ]

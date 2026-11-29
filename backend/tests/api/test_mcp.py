@@ -71,6 +71,15 @@ async def test_not_ready_is_an_error_result() -> None:
     assert r.is_error and json.loads(r.content[0].text)["code"] == "not_ready"  # type: ignore[union-attr]
 
 
+async def test_new_fields_and_random_seed_over_mcp(source: FixedSnapshot) -> None:
+    async with mcp_client(source) as c:
+        g = await c.call_tool("get_courses", {"codes": ["01001"], "detail": "stats"})
+        s = await c.call_tool("search_courses", {"sort": "random", "seed": 3})
+    h = g.structured_content["courses"][0]["stats"]["history"][-1]
+    assert h["grade_counts"]["12"] == 5 and h["answer_counts"]["learning"] is None
+    assert s.structured_content["total"] > 1
+
+
 async def test_user_tools_are_not_listed_or_callable() -> None:
     r = reg.Registry()
 

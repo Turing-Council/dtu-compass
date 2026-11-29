@@ -11,6 +11,7 @@ from dtuca.domain.metrics import (
     grade_stats,
     normalise_grade_label,
     overworked_pct,
+    reexam_only,
     sum_eval_counts,
     sum_grade_counts,
     summarise,
@@ -243,3 +244,13 @@ def test_term_activity_largest_term_always_counts() -> None:
     assert term_activity([GradeCounts(g00=10)]) == TermActivity(10, 1)
     assert term_activity([GradeCounts(g7=30, g00=70)]) == TermActivity(100, 1)
     assert term_activity([GradeCounts(g7=35, absent=65)]) == TermActivity(100, 1)
+
+
+def test_reexam_only_marks_small_terms_and_matches_term_activity() -> None:
+    main = GradeCounts(g12=40, g7=100, g4=60, g02=40, g00=10, absent=20)
+    reexam = GradeCounts(g7=5, g00=5)
+    per_term = [main, reexam, None, GradeCounts(), main]
+    assert reexam_only(per_term) == [False, True, False, False, False]
+    assert per_term.count(None) + sum(reexam_only(per_term)) == 2  # no overlap with real runs
+    assert reexam_only([]) == [] and reexam_only([None]) == [False]
+    assert reexam_only([reexam]) == [False]  # the only term with students is a real run

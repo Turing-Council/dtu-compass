@@ -16,7 +16,8 @@ def test_same_tools_in_rest_and_openai_list(source: FixedSnapshot) -> None:
         for p in client.get("/openapi.json").json()["paths"]
         if p.startswith("/api/v1/")
     }
-    assert openai == rest == set(reg.REGISTRY.tools)  # nothing hand-written, nothing missing
+    assert rest == set(reg.REGISTRY.tools)  # nothing hand-written, nothing missing
+    assert openai == {d.name for d in reg.REGISTRY.public()}
 
 
 async def test_mcp_lists_exactly_the_public_tools(source: FixedSnapshot) -> None:
@@ -24,6 +25,12 @@ async def test_mcp_lists_exactly_the_public_tools(source: FixedSnapshot) -> None
         listed = {t.name for t in (await c.list_tools()).tools}
     assert listed == {d.name for d in reg.REGISTRY.tools.values() if d.auth == "public"}
     assert {"search_courses", "get_courses", "get_dataset_info"} <= listed
+
+
+async def test_v1_tools_lists_exactly_what_mcp_public_lists(source: FixedSnapshot) -> None:
+    openai = {t["function"]["name"] for t in TestClient(create_app(source)).get("/v1/tools").json()}
+    async with mcp_client(source) as c:
+        assert openai == {t.name for t in (await c.list_tools()).tools}
 
 
 def test_every_entry_point_is_generated_for_a_tool_added_later(source: FixedSnapshot) -> None:
