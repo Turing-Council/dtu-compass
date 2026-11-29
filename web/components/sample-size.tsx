@@ -15,7 +15,8 @@ export function SmallSampleMarker() {
 }
 
 /**
- * The one style for sample sizes: "n = 294 graded" in mono, plus the small-sample marker below
+ * The one style for sample sizes, always with its unit ("294 students", "1,712 graded in total",
+ * "18 responses"; never a bare "n ="), in mono caps, plus the small-sample marker below
  * SMALL_SAMPLE (override with `small`). `one`/`other` are the singular and plural unit words.
  */
 export function SampleSize({
@@ -33,7 +34,7 @@ export function SampleSize({
 }) {
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-3 gap-y-1", className)}>
-      <span className="font-mono text-label text-muted-foreground tabular-nums">n = {plural(n, one, other)}</span>
+      <span className="label-mono text-muted-foreground tabular-nums">{plural(n, one, other)}</span>
       {(small ?? n < SMALL_SAMPLE) && <SmallSampleMarker />}
     </span>
   );

@@ -10,6 +10,8 @@ type Group = { name: string; bars: Bar[] };
 
 const MIN_BAR = 3; // % of the plot height for any non-zero bar
 const MIN_FAIL_BAR = 9; // tall enough for the hatch to show
+/** Below this many students a share is noise, so bars are labelled with counts only. */
+export const MIN_SHARE_N = 5;
 
 /**
  * Server-rendered grade histogram (PERF-03: plain SVG, no chart library).
@@ -81,7 +83,7 @@ export function GradeDistribution({
               const h = b.count === 0 ? 0 : Math.max((b.count / max) * 100, b.fail ? MIN_FAIL_BAR : MIN_BAR);
               return (
                 <div key={b.label} className="flex min-w-0 flex-col items-center">
-                  <span className="text-caption tabular-nums">{shareLabel(b.count, pct[i])}</span>
+                  <span className="text-caption tabular-nums">{n < MIN_SHARE_N ? b.count : shareLabel(b.count, pct[i])}</span>
                   <svg viewBox="0 0 10 100" preserveAspectRatio="none" className="mt-1 h-24 w-full border-b sm:h-32">
                     <rect
                       y={100 - h}
@@ -94,7 +96,9 @@ export function GradeDistribution({
                     />
                   </svg>
                   <span className="mt-1 font-mono text-label font-medium">{b.label}</span>
-                  <span className="text-caption font-normal text-muted-foreground tabular-nums">{b.count}</span>
+                  {n >= MIN_SHARE_N && (
+                    <span className="text-caption font-normal text-muted-foreground tabular-nums">{b.count}</span>
+                  )}
                 </div>
               );
             })}
@@ -109,11 +113,14 @@ export function GradeDistribution({
       <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="font-medium">{caption}</span>
         {groups.length > 0 && !hidden && (
-          <span className="inline-flex items-center gap-1.5 text-caption font-normal text-muted-foreground">
-            <svg aria-hidden viewBox="0 0 12 12" className="size-3 border border-chart-fail">
-              <rect width="12" height="12" fill={`url(#${hatch})`} />
-            </svg>
-            Hatched: not passed
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption font-normal text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <svg aria-hidden viewBox="0 0 12 12" className="size-3 border border-chart-fail">
+                <rect width="12" height="12" fill={`url(#${hatch})`} />
+              </svg>
+              Hatched: not passed
+            </span>
+            <span>Bars scaled to the most common grade</span>
           </span>
         )}
       </figcaption>
@@ -127,37 +134,40 @@ export function GradeDistribution({
         </defs>
       </svg>
       {body}
+      {/* sr-only on a wrapper: tables ignore width, so an sr-only table can widen the page. */}
       {groups.length > 0 && !hidden && (
-        <table className="sr-only">
-          <caption>{caption}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Grade</th>
-              <th scope="col">Students</th>
-              <th scope="col">Share of group</th>
-            </tr>
-          </thead>
-          {groups.map((group) => {
-            const pct = percentShares(group.bars.map((b) => b.count));
-            const n = group.bars.reduce((s, b) => s + b.count, 0);
-            return (
-              <tbody key={group.name}>
-                <tr>
-                  <th scope="rowgroup" colSpan={3}>
-                    {group.name}, {n} students
-                  </th>
-                </tr>
-                {group.bars.map((b, i) => (
-                  <tr key={b.label}>
-                    <th scope="row">{b.label}</th>
-                    <td>{b.count}</td>
-                    <td>{shareLabel(b.count, pct[i])}</td>
+        <div className="sr-only">
+          <table>
+            <caption>{caption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Grade</th>
+                <th scope="col">Students</th>
+                <th scope="col">Share of group</th>
+              </tr>
+            </thead>
+            {groups.map((group) => {
+              const pct = percentShares(group.bars.map((b) => b.count));
+              const n = group.bars.reduce((s, b) => s + b.count, 0);
+              return (
+                <tbody key={group.name}>
+                  <tr>
+                    <th scope="rowgroup" colSpan={3}>
+                      {group.name}, {n} students
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            );
-          })}
-        </table>
+                  {group.bars.map((b, i) => (
+                    <tr key={b.label}>
+                      <th scope="row">{b.label}</th>
+                      <td>{b.count}</td>
+                      <td>{n < MIN_SHARE_N ? "too few to show" : shareLabel(b.count, pct[i])}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              );
+            })}
+          </table>
+        </div>
       )}
     </figure>
   );

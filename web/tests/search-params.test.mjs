@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { activeFilters, readState, searchHref, toQuery, without } from "../lib/search-params.ts";
+import { examPeriod, initials, slotCell, slotTime, slotTimes, termLabel } from "../lib/format.ts";
+
+test("readState keeps known keys, drops blanks, invalid numbers, sorts and weekdays", () => {
+  const s = readState({
+    q: " algorithms ",
+    level: ["BSc", "BSc", "MSc", ""],
+    ects_min: "abc",
+    ects_max: "10",
+    sort: "nope",
+    xday: ["fri", "funday"],
+    junk: "x",
+  });
+  assert.deepEqual(s, { q: ["algorithms"], level: ["BSc", "MSc"], ects_max: ["10"], xday: ["fri"] });
+});
+
+test("toQuery maps URL keys to search_courses parameters", () => {
+  const q = toQuery(readState({ q: "ml", lang: "English", ects_min: "5", sort: "rating", cursor: "abc", tname: "Ann" }));
+  assert.deepEqual(q, {
+    limit: 25,
+    include: ["facet_counts"],
+    query: "ml",
+    sort: "rating",
+    cursor: "abc",
+    languages: ["English"],
+    ects_min: 5,
+  });
+});
+
+test("searchHref keeps the other filters and drops the cursor", () => {
+  const s = readState({ q: "ml", level: ["BSc", "MSc"], cursor: "abc" });
+  assert.equal(searchHref(s), "/search?q=ml&level=BSc&level=MSc");
+  assert.equal(searchHref(without(s, "level", "BSc")), "/search?q=ml&level=MSc");
+  assert.equal(searchHref(s, { cursor: ["next"] }), "/search?q=ml&cursor=next&level=BSc&level=MSc");
+  assert.equal(searchHref({}), "/search");
+});
+
+test("activeFilters lists filters but not query, sort or cursor", () => {
+  const s = readState({ q: "ml", sort: "rating", level: "BSc", ects_min: "5", teacher: "p1" });
+  assert.deepEqual(activeFilters(s), [
+    ["teacher", "p1"],
+    ["level", "BSc"],
+    ["ects_min", "5"],
+  ]);
+});
+
+test("slots map onto DTU's week grid", () => {
+  assert.deepEqual(slotCell("E1A"), { season: "E", day: 0, half: 0, block: "1A" });
+  assert.equal(slotTime("F2B"), "Thu 8–12");
+  assert.equal(slotTime("E7"), "Tue 18–22");
+  assert.equal(slotCell("June"), null);
+  assert.deepEqual(slotTimes(["F2B", "F2A", "E2A", "June"]), ["Mon 13–17", "Thu 8–12"]);
+});
+
+test("terms, exam periods and initials", () => {
+  assert.equal(termLabel("2025-autumn"), "Autumn 2025");
+  assert.equal(termLabel("weird"), "weird");
+  assert.equal(examPeriod("2025-autumn"), "Winter-2025");
+  assert.equal(examPeriod("2026-jan"), "Winter-2025");
+  assert.equal(examPeriod("2026-jun"), "Summer-2026");
+  assert.equal(initials("Anne Marie Jensen"), "AJ");
+  assert.equal(initials("Ann"), "A");
+});

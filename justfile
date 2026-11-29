@@ -54,6 +54,11 @@ gen-openapi:
 check-openapi:
     cd backend && uv run --locked python -m dtuca.api.openapi --check
 
-# Placeholder until the typed web client is generated from the OpenAPI schema.
+# Generate the typed web client (TypeScript types for openapi-fetch) from web/openapi.json.
 gen-client:
-    @echo "gen-client: not implemented yet"
+    cd web && pnpm exec openapi-typescript openapi.json -o lib/api/schema.d.ts
+
+# Smoke test of the standalone server (as shipped) against a mock API serving fixtures (needs `just build-web` first).
+test-web-e2e:
+    cd web && cp -R .next/static .next/standalone/.next/ && cp -R public .next/standalone/
+    cd web && pnpm exec playwright install ${CI:+--with-deps} chromium && pnpm exec playwright test

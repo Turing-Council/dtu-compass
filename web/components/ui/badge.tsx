@@ -12,9 +12,9 @@ const badgeVariants = cva(
         secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-accent",
         outline: "border-border text-foreground [a]:hover:bg-accent",
         // Status: foreground text with a coloured dot, never coloured text (brand contrast rule).
-        success: "border-border text-foreground before:size-2 before:rounded-full before:bg-success",
-        warning: "border-border text-foreground before:size-2 before:rounded-full before:bg-warning",
-        destructive: "border-border text-foreground before:size-2 before:rounded-full before:bg-destructive",
+        success: "gap-1.5 border-border text-foreground before:size-2 before:rounded-full before:bg-success",
+        warning: "gap-1.5 border-border text-foreground before:size-2 before:rounded-full before:bg-warning",
+        destructive: "gap-1.5 border-border text-foreground before:size-2 before:rounded-full before:bg-destructive",
       },
     },
     defaultVariants: {

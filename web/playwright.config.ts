@@ -1,0 +1,26 @@
+import { defineConfig } from "@playwright/test";
+
+// Smoke test of the built app (`pnpm build` first) against e2e/mock-api.ts: no backend needed.
+// It runs the standalone server.js that ships in the Docker image, twice: once against a healthy
+// mock API, once against one that answers 503 (catalogue loading).
+export const PORTS = { api: 8100, web: 3200, downApi: 8101, downWeb: 3201 };
+
+const standalone = (port: number, api: number) => ({
+  command: "node .next/standalone/server.js", // static/ and public/ are copied in by `just test-web-e2e`
+  port,
+  env: { PORT: String(port), HOSTNAME: "127.0.0.1", API_URL: `http://localhost:${api}`, SITE_URL: `http://localhost:${port}` },
+  reuseExistingServer: !process.env.CI,
+});
+
+export default defineConfig({
+  testDir: "e2e",
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? "github" : "list",
+  use: { baseURL: `http://localhost:${PORTS.web}`, browserName: "chromium" },
+  webServer: [
+    { command: `node e2e/mock-api.ts ${PORTS.api}`, port: PORTS.api, reuseExistingServer: !process.env.CI },
+    { command: `node e2e/mock-api.ts ${PORTS.downApi}`, port: PORTS.downApi, env: { MOCK_UNAVAILABLE: "1" }, reuseExistingServer: !process.env.CI },
+    standalone(PORTS.web, PORTS.api),
+    standalone(PORTS.downWeb, PORTS.downApi),
+  ],
+});
