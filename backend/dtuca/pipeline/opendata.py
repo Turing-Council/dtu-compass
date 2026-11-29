@@ -13,8 +13,7 @@ Four deterministic files (same release, same bytes; no clock reads):
 Missing is ``null`` in JSON and an empty cell in CSV (CAT-11). Scraped HTML is flattened to
 plain text (SEC-06): the open data carries no markup. Units are in the column names.
 
-Publishing is gated: a release built with the v1 dataset (GPL-3.0 repo, reuse pending its
-author's OK, issue #58) is only published with ``OPENDATA_PUBLISH_V1=true``.
+Releases with v1-derived rows are published under CC BY 4.0 too (the v1 author's OK, issue #58).
 """
 
 import csv
@@ -22,7 +21,6 @@ import gzip
 import hashlib
 import io
 import json
-import os
 import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping
@@ -45,19 +43,11 @@ CSV_NAME = "courses.csv"
 JSONL_NAME = "courses_all_years.jsonl.gz"
 DATAPACKAGE_NAME = "datapackage.json"
 README_NAME = "README.md"
-V1_ENV = "OPENDATA_PUBLISH_V1"
 LIST_SEP = "; "
 ATTRIBUTION = (
     "Course information: DTU (Technical University of Denmark), https://kurser.dtu.dk, "
     "collected and processed by DTU Compass (Turing Council)."
 )
-
-
-PENDING = "Local export, licence pending (issue #58): not cleared for redistribution"
-
-
-class PublishBlocked(RuntimeError):
-    pass
 
 
 _BLOCKS = "p, li, div, ul, ol, tr, table, blockquote, pre, h1, h2, h3, h4, h5, h6"
@@ -267,28 +257,12 @@ def courses_jsonl_gz(data: SnapshotData) -> bytes:
     return raw.getvalue()
 
 
-def uses_v1(sources: Mapping[str, Any]) -> bool:
-    return bool(sources.get("v1"))
-
-
-def check_publishable(sources: Mapping[str, Any], env: Mapping[str, str] | None = None) -> None:
-    """Raise ``PublishBlocked`` for a release with v1-derived rows unless ``OPENDATA_PUBLISH_V1``
-    is ``true`` (the v1 author's OK for reuse is open, issue #58)."""
-    env = os.environ if env is None else env
-    if uses_v1(sources) and env.get(V1_ENV, "").lower() != "true":
-        raise PublishBlocked(
-            "this release contains rows derived from the v1 dataset (JonatanRasmussen/"
-            "dtu-course-browser, GPL-3.0). Its reuse under CC BY 4.0 is pending the original "
-            f"author's OK (issue #58). Set {V1_ENV}=true once that is settled."
-        )
-
-
 def _iso(d: date | None) -> str | None:
     return None if d is None else d.isoformat()
 
 
 def _datapackage(
-    data: SnapshotData, sources: Mapping[str, Any], files: dict[str, bytes], licensed: bool
+    data: SnapshotData, sources: Mapping[str, Any], files: dict[str, bytes]
 ) -> dict[str, Any]:
     asof = data.data_as_of
     srcs: list[dict[str, Any]] = [
@@ -323,8 +297,6 @@ def _datapackage(
         + ATTRIBUTION,
         "licenses": [
             {"name": LICENCE, "path": LICENCE_URL, "title": "Creative Commons Attribution 4.0"}
-            if licensed
-            else {"name": "licence-pending", "title": PENDING},
         ],
         "sources": srcs,
         "homepage": REPO_URL,
@@ -358,13 +330,12 @@ def _datapackage(
     }
 
 
-def _readme(data: SnapshotData, sources: Mapping[str, Any], licensed: bool) -> str:
+def _readme(data: SnapshotData, sources: Mapping[str, Any]) -> str:
     a = data.data_as_of
     lines = [
         "# DTU courses open dataset",
         "",
-        f"Release {data.release_id}. "
-        + (f"Licence: [{LICENCE}]({LICENCE_URL})." if licensed else f"**{PENDING}**"),
+        f"Release {data.release_id}. Licence: [{LICENCE}]({LICENCE_URL}).",
         "",
         f"**Attribution:** {ATTRIBUTION}",
         "",
@@ -394,24 +365,18 @@ def _readme(data: SnapshotData, sources: Mapping[str, Any], licensed: bool) -> s
     return "\n".join(lines) + "\n"
 
 
-def build_files(
-    data: SnapshotData, sources: Mapping[str, Any], *, cleared: bool = False
-) -> dict[str, bytes]:
-    """The four files, name -> bytes. Pure and deterministic. A release with v1-derived rows
-    claims CC BY 4.0 only when ``cleared`` (the publish gate passed); else it says licence pending."""
-    licensed = cleared or not uses_v1(sources)
+def build_files(data: SnapshotData, sources: Mapping[str, Any]) -> dict[str, bytes]:
+    """The four files, name -> bytes. Pure and deterministic."""
     files = {CSV_NAME: courses_csv(data), JSONL_NAME: courses_jsonl_gz(data)}
-    files[README_NAME] = _readme(data, sources, licensed).encode()
-    package = _datapackage(data, sources, files, licensed)
+    files[README_NAME] = _readme(data, sources).encode()
+    package = _datapackage(data, sources, files)
     files[DATAPACKAGE_NAME] = (json.dumps(package, indent=2, ensure_ascii=False) + "\n").encode()
     return files
 
 
-def write_opendata(
-    data: SnapshotData, sources: Mapping[str, Any], out: Path, *, cleared: bool = False
-) -> dict[str, int]:
+def write_opendata(data: SnapshotData, sources: Mapping[str, Any], out: Path) -> dict[str, int]:
     out.mkdir(parents=True, exist_ok=True)
-    files = build_files(data, sources, cleared=cleared)
+    files = build_files(data, sources)
     for name, b in files.items():
         (out / name).write_bytes(b)
     return {n: len(b) for n, b in files.items()}

@@ -1,4 +1,4 @@
-"""Open-data export (CAT-14, #50): determinism, CSV schema, datapackage, publish gate."""
+"""Open-data export (CAT-14, #50): determinism, CSV schema, datapackage, licence."""
 
 import csv
 import gzip
@@ -7,7 +7,6 @@ import json
 from datetime import date
 from pathlib import Path
 
-import pytest
 from catalogue.factories import offering, stats
 
 from dtuca.catalogue.payloads import CourseText
@@ -83,7 +82,7 @@ def test_jsonl_has_every_offering_with_term_history() -> None:
 
 
 def test_datapackage_structure() -> None:
-    files = opendata.build_files(_data(), V1, cleared=True)
+    files = opendata.build_files(_data(), V1)
     pkg = json.loads(files[opendata.DATAPACKAGE_NAME])
     assert pkg["licenses"][0]["name"] == "CC-BY-4.0"
     assert pkg["version"] == "7" and pkg["dataAsOf"]["info"] == "2026-01-05"
@@ -111,27 +110,16 @@ def test_schema_doc_lists_every_column() -> None:
     assert [c.name for c in opendata.COLUMNS if f"`{c.name}`" not in doc] == []
 
 
-def test_publish_gate() -> None:
-    with pytest.raises(opendata.PublishBlocked, match="#58"):
-        opendata.check_publishable(V1, {})
-    with pytest.raises(opendata.PublishBlocked):
-        opendata.check_publishable(V1, {"OPENDATA_PUBLISH_V1": "false"})
-    opendata.check_publishable(V1, {"OPENDATA_PUBLISH_V1": "true"})
-    opendata.check_publishable({}, {})  # no v1 rows: nothing to gate
-
-
 def test_cli_registers_opendata() -> None:
-    args = cli._build_parser().parse_args(["opendata", "--out", "x", "--for-publish"])
-    assert args.command == "opendata" and args.for_publish and args.release == "current"
+    args = cli._build_parser().parse_args(["opendata", "--out", "x"])
+    assert args.command == "opendata" and args.release == "current"
 
 
-def test_ungated_v1_export_does_not_claim_the_licence() -> None:
+def test_v1_release_is_cc_by() -> None:
+    """#58 is settled: a release with v1-derived rows is published under CC BY 4.0 too."""
     files = opendata.build_files(_data(), V1)
-    pkg = json.loads(files[opendata.DATAPACKAGE_NAME])
-    assert pkg["licenses"][0]["name"] == "licence-pending"
-    assert b"#58" in files[opendata.README_NAME] and b"CC-BY-4.0" not in files[opendata.README_NAME]
-    plain = json.loads(opendata.build_files(_data(), {})[opendata.DATAPACKAGE_NAME])
-    assert plain["licenses"][0]["name"] == "CC-BY-4.0"
+    assert json.loads(files[opendata.DATAPACKAGE_NAME])["licenses"][0]["name"] == "CC-BY-4.0"
+    assert b"licence pending" not in files[opendata.README_NAME]
 
 
 def test_text_of_joins_inline_and_breaks_blocks() -> None:

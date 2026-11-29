@@ -11,7 +11,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-editable --reinstall-package dtuca
 
 FROM python:3.14-slim-trixie
-RUN useradd --system --uid 10001 --no-create-home app
+# Owned by app so named volumes mounted there (snapshot cache, pipeline raw store) are writable.
+RUN useradd --system --uid 10001 --no-create-home app \
+    && mkdir -p /var/cache/dtuca /data/raw-store && chown app /var/cache/dtuca /data/raw-store
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 EMBEDDING_MODEL_DIR=/opt/dtuca-models
 # The ONNX embedding model (semantic search, recommend_courses, ~120 MB): pinned revision and

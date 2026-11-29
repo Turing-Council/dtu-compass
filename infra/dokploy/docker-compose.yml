@@ -1,0 +1,153 @@
+# Production stack for a Dokploy "Docker Compose" app (02-architecture §9.1, OPS-04/OPS-05).
+# Images come from GHCR (.github/workflows/images.yml); nothing is built on the node.
+# Every variable is set in the Dokploy app's Environment tab; see infra/dokploy/README.md.
+#
+# Routing: one public host (PUBLIC_HOST, default compass.turingcouncil.com). Cloudflare Tunnel ->
+# Dokploy's Traefik (entrypoint `web`, plain HTTP; Cloudflare terminates TLS) -> the labels below:
+# the api's paths go to `api`, everything else to `web`. Do NOT also add domains in Dokploy's
+# Domains tab: they would create a second, conflicting set of routers.
+#
+# Service names on dokploy-network are shared with every other app on the node, so internal
+# calls use aliases on the private `internal` network (compass-db, compass-api), never `db`/`api`.
+name: dtu-compass
+
+x-api-env: &api-env
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-dtuca}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@compass-db:5432/${POSTGRES_DB:-dtuca}
+  SITE_URL: https://${PUBLIC_HOST:-compass.turingcouncil.com}
+  APP_ENV: production
+  # Origin MCP clients reach the api at (the same host: /mcp, /.well-known/... route to the api).
+  PUBLIC_API_URL: ${PUBLIC_API_URL:?set PUBLIC_API_URL (https://compass.turingcouncil.com)}
+
+x-api: &api
+  image: ghcr.io/turing-council/dtu-compass-api:${IMAGE_TAG:-main}
+  restart: unless-stopped
+  networks: [internal]
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dtuca}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-dtuca}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - db-backups:/backups # nightly pg_dump, 30-day retention (Dokploy schedule, README.md)
+    networks:
+      internal:
+        aliases: [compass-db]
+    # No ports: Postgres is reachable from this stack's private network only.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot on every deploy: apply the schema (expand/contract, OPS-05), then exit.
+  migrate:
+    <<: *api
+    restart: "no"
+    command: ["python", "-m", "dtuca.db.migrate"]
+    environment: *api-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    command: ["uvicorn", "dtuca.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "${API_WORKERS:-2}"]
+    environment:
+      <<: *api-env
+      # On a volume so a restart while Postgres is down still serves the last snapshot (SCAL-03).
+      SNAPSHOT_CACHE_PATH: /var/cache/dtuca/snapshot.msgpack
+      MCP_ALLOWED_HOSTS: ${PUBLIC_HOST:-compass.turingcouncil.com}
+      MCP_ALLOWED_ORIGINS: https://${PUBLIC_HOST:-compass.turingcouncil.com}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?set INTERNAL_API_SECRET (openssl rand -hex 32)}
+      # Traefik's network; only a peer inside it may set CF-Connecting-IP (runbook.md).
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      FEEDBACK_ALLOWLIST_CIDRS: ${FEEDBACK_ALLOWLIST_CIDRS:-}
+      FEEDBACK_RATE_PER_HOUR: ${FEEDBACK_RATE_PER_HOUR:-30}
+      FEEDBACK_DISCORD_WEBHOOK_URL: ${FEEDBACK_DISCORD_WEBHOOK_URL:-}
+      OPENDATA_BASE_URL: ${OPENDATA_BASE_URL:-}
+    volumes:
+      - snapshot-cache:/var/cache/dtuca
+    networks:
+      internal:
+        aliases: [compass-api]
+      dokploy-network: {}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # 503 until a release is loaded; Traefik routes only to healthy containers.
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/readyz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.compass-api.entrypoints=web
+      - traefik.http.routers.compass-api.rule=Host(`${PUBLIC_HOST:-compass.turingcouncil.com}`) && (PathPrefix(`/api/`) || PathPrefix(`/v1/`) || Path(`/mcp`) || Path(`/mcp/public`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/readyz`) || Path(`/healthz`) || Path(`/openapi.json`))
+      - traefik.http.routers.compass-api.priority=100
+      - traefik.http.services.compass-api.loadbalancer.server.port=8000
+
+  web:
+    image: ghcr.io/turing-council/dtu-compass-web:${IMAGE_TAG:-main}
+    restart: unless-stopped
+    environment:
+      # Internal URL: X-Internal-Auth never crosses Cloudflare (ADR-006).
+      API_URL: http://compass-api:8000
+      SITE_URL: https://${PUBLIC_HOST:-compass.turingcouncil.com}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?set INTERNAL_API_SECRET (openssl rand -hex 32)}
+      TRUSTED_CLIENT_IP_HEADER: cf-connecting-ip # the origin is reachable through the tunnel only
+      DISCOVER_RATE_PER_MINUTE: ${DISCOVER_RATE_PER_MINUTE:-}
+      DISCOVER_ALLOWLIST_CIDRS: ${DISCOVER_ALLOWLIST_CIDRS:-}
+    networks: [internal, dokploy-network]
+    depends_on:
+      # Not service_healthy: on the first deploy there is no release yet, and pages answer 5xx
+      # until the pipeline has published one.
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/about').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.compass-web.entrypoints=web
+      - traefik.http.routers.compass-web.rule=Host(`${PUBLIC_HOST:-compass.turingcouncil.com}`)
+      - traefik.http.routers.compass-web.priority=1
+      - traefik.http.services.compass-web.loadbalancer.server.port=3000
+
+  # Idle container that Dokploy schedules exec into: the pipeline (first release, PIPE-08 refresh)
+  # and feedback purge (FDB-04). Long-lived instead of a one-shot/profile service because
+  # Dokploy's compose schedules run `docker exec` in a running service container. Its raw store
+  # persists on a volume, so a refresh only refetches pages older than --max-age (7 days).
+  pipeline:
+    <<: *api
+    command: ["sleep", "infinity"]
+    environment:
+      <<: *api-env
+      RAW_STORE_DIR: /data/raw-store
+    volumes:
+      - raw-store:/data/raw-store
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+networks:
+  internal: {}
+  dokploy-network:
+    external: true
+
+volumes:
+  db-data:
+  db-backups:
+  snapshot-cache:
+  raw-store:
