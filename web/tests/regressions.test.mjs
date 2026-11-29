@@ -25,7 +25,9 @@ test("bug18: failing grades differ from passing ones, and the percentage labels 
   const [, failLight, failDark] = token("chart-fail");
   assert.notEqual(barLight, failLight);
   assert.notEqual(barDark, failDark);
-  assert.match(chart, /b\.fail \? "stroke-chart-fail" : "fill-chart-bar"/); // fail bars: own colour...
-  assert.match(chart, /fill=\{b\.fail \? `url\(#\$\{hatch\}\)`/); // ...and hatched: colour is not the only signal
+  const [, passLight, passDark] = token("chart-pass"); // Pass of a pass/fail group: its own tone too (§5 #18)
+  assert.ok(new Set([barLight, passLight, failLight]).size === 3 && new Set([barDark, passDark, failDark]).size === 3);
+  assert.match(chart, /b\.fail \? "stroke-chart-fail" : b\.pass \? "stroke-chart-pass" : "fill-chart-bar"/); // fail and pass bars: own colour...
+  assert.match(chart, /fill=\{b\.fail \? `url\(#\$\{hatch\}\)` : b\.pass \? `url\(#\$\{dots\}\)`/); // ...and a pattern: colour is not the only signal
   assert.ok(!/transparent|opacity-0|invisible/.test(chart), "labels must not be transparent");
 });

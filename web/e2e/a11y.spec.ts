@@ -1,0 +1,85 @@
+// WCAG 2.2 AA scan of every journey-J1 page in light and dark (UX-01, issue #67). Serious and critical axe
+// violations fail CI; lower impacts are listed in docs/a11y/j1-audit.md. Axe can't judge everything (focus order,
+// whether an alt text means anything, reading order): e2e/a11y-keyboard.spec.ts covers what it can't.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+// `A11Y_ALL=1 pnpm exec playwright test e2e/a11y.spec.ts` also fails on moderate and minor findings (the audit's view).
+const BLOCKING = new Set(process.env.A11Y_ALL ? ["minor", "moderate", "serious", "critical"] : ["serious", "critical"]);
+
+async function scan(page: Page, label: string) {
+  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const blocking = violations.filter((v) => BLOCKING.has(v.impact ?? ""));
+  const detail = blocking.map(
+    (v) =>
+      `${v.id} (${v.impact}): ${v.help}\n${v.nodes
+        .slice(0, 4)
+        .map((n) => `    ${n.target.join(" ")}\n      ${n.failureSummary?.replace(/\s+/g, " ")}`)
+        .join("\n")}`,
+  );
+  expect(detail.join("\n"), label).toBe(""); // a string, so a failure lists rules and nodes, not axe's whole result
+}
+
+async function templatePlan(page: Page) {
+  await page.goto("/plan");
+  await expect(page.getByRole("combobox", { name: "Programme" })).toHaveValue("bsc-example-2026");
+  await page.getByRole("button", { name: "Preview" }).first().click();
+  await page.getByRole("button", { name: "Add as new plan" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
+  await expect(page.getByRole("complementary", { name: "Checks" }).getByText(/clashes with/)).toBeVisible();
+}
+
+const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
+  { name: "home", run: (p) => p.goto("/") },
+  { name: "search", run: (p) => p.goto("/search?q=algorithms") },
+  { name: "search, no results", run: (p) => p.goto("/search?q=nothing-matches") },
+  { name: "course", run: (p) => p.goto("/course/00105") },
+  { name: "course (da)", run: (p) => p.goto("/da/course/00105") },
+  { name: "course, pass/fail", run: (p) => p.goto("/course/00700") },
+  { name: "discover", run: (p) => p.goto("/discover") },
+  {
+    name: "plan, empty",
+    run: async (p) => {
+      await p.goto("/plan");
+      await expect(p.getByRole("heading", { name: "Start a plan" })).toBeVisible();
+    },
+  },
+  { name: "plan, template with clashes", run: templatePlan },
+  {
+    name: "plan, week view",
+    run: async (p) => {
+      await templatePlan(p);
+      await p.getByRole("button", { name: /^Week/ }).first().click();
+    },
+  },
+  { name: "connect", run: (p) => p.goto("/connect") },
+  { name: "not found", run: (p) => p.goto("/no-such-page") },
+];
+
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`axe, ${scheme}`, () => {
+    test.use({ colorScheme: scheme });
+    for (const { name, run } of PAGES) {
+      test(name, async ({ page }) => {
+        await run(page);
+        await scan(page, `${name} (${scheme})`);
+      });
+    }
+
+    test("plan on a phone", async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await templatePlan(page);
+      await scan(page, `plan, 375 px (${scheme})`);
+    });
+
+    test("plan import preview", async ({ page }) => {
+      await templatePlan(page);
+      await page.getByRole("button", { name: "Copy link" }).click();
+      const link = await page.getByRole("textbox", { name: "Plan link" }).inputValue();
+      await page.goto(`/plan/import${new URL(link).hash}`);
+      await expect(page.getByText("This plan came from a link or file.")).toBeVisible();
+      await scan(page, `plan import (${scheme})`);
+    });
+  });
+}

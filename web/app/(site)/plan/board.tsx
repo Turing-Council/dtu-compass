@@ -301,7 +301,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   }
 
   return (
-    <li className={`relative rounded-md border py-2 pr-2.5 ${clash ? "pl-5" : "pl-2.5"} ${item.suggested ? "border-dashed border-foreground/50" : ""} ${item.status === "failed" ? "opacity-70" : ""}`}>
+    <li className={`relative rounded-md border py-2 pr-2.5 ${clash ? "pl-5" : "pl-2.5"} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}>
       {/* A clash: a hatched edge plus the word "Clash" below, never colour alone (UX-01). */}
       {clash && <span aria-hidden className="absolute inset-y-0 left-0 w-2.5 rounded-l-md border-r border-destructive" style={HATCH} />}
       <button
@@ -315,10 +315,11 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
           setOpen(!open);
         }}
         className="flex w-full min-w-0 items-start gap-2 rounded-sm text-left"
-        aria-label={`${fill(s.edit, { code: item.code })}${c?.title ? `, ${c.title}` : ""}`}
       >
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
+            {/* The name is the visible text, led by the verb (WCAG 2.5.3: a voice user says what they see). */}
+            <span className="sr-only">{s.edit} </span>
             <span className="label-mono">{item.code}</span>
             {share != null && (
               <span className="label-mono tabular-nums text-muted-foreground">
