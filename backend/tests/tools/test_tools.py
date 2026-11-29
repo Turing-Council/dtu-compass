@@ -237,6 +237,8 @@ async def test_dataset_info(course_snapshot: Snapshot) -> None:
     ]
     assert out["languages"] == ["Danish", "English"]
     assert out["periods"] == ["autumn", "spring"]
+    assert out["formulas"] == []  # opt-in: they cost ~2k tokens
+    out = await call(course_snapshot, "get_dataset_info", include=["formulas"])
     hidden = next(f for f in out["formulas"] if f["id"] == "hidden.hidden")
     assert hidden["thresholds"] == [{"name": "HIDDEN_MAX_STUDENTS", "value": 3}]
     assert "3 students or fewer" in hidden["formula_en"] and "3 studerende" in hidden["formula_da"]

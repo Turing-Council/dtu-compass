@@ -18,10 +18,11 @@ the fuzzy one. An exact course-code hit skips the stage. Without vectors or an e
 stays fuzzy (``SearchPage.semantic`` is False).
 
 ``best_value`` (SRCH-06 preset) = z(rating) - z(workload). The z-scores use the population mean
-and standard deviation over every course in the snapshot that has at least 10 evaluation votes
-and both a rating and a workload average; courses outside that pool have no ``best_value`` and
-sort last. Workload runs 1 (much less time than expected) to 5 (much more), so a high rating
-and a light workload score high.
+and standard deviation over every course in the snapshot that has at least
+`MIN_VOTES_BEST_VALUE` evaluation votes and both a rating and a workload average; courses
+outside that pool have no ``best_value`` and sort last.
+Workload runs 1 (much less time than expected) to 5 (much more), so a high
+rating and a light workload score high.
 """
 
 import base64

@@ -2,7 +2,7 @@
 
 import os
 from dataclasses import asdict
-from typing import get_args
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,7 +20,11 @@ class _Model(BaseModel):
 
 
 class GetDatasetInfoIn(_Model):
-    pass
+    include: list[Literal["formulas"]] = Field(
+        default_factory=list,
+        max_length=1,
+        description="formulas: add how each metric is computed (en and da) with its thresholds.",
+    )
 
 
 class DatasetCounts(_Model):
@@ -92,7 +96,9 @@ class GetDatasetInfoOut(_Model):
     weekdays: list[str] = Field(description="Values for filter.exclude_days.")
     sort_keys: list[str] = Field(description="Values for search_courses.sort.")
     formulas: list[FormulaOut] = Field(
-        description="How each metric is computed, en and da; the same text as /methodology."
+        default_factory=list,
+        description="Only with include=['formulas']: how each metric is computed, en and da; "
+        "the same text as /methodology.",
     )
     next_steps: list[str]
 
@@ -115,10 +121,10 @@ def _downloads() -> DatasetDownloads | None:
     Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,
     evaluations), counts, and every valid value for search_courses filter fields: study lines
     (code, name, level), departments, languages, levels, periods, schedule slots, exam forms,
-    grading scales, campuses, aids, examiners, durations, weekdays and sort keys, plus `formulas`:
-    how every metric is computed (en and da) with its thresholds; use that wording to explain
-    numbers. Call it once at the start of a session instead of guessing values; filters match
-    these strings exactly.
+    grading scales, campuses, aids, examiners, durations, weekdays and sort keys. Pass
+    include=["formulas"] to also get `formulas`: how every metric is computed (en and da) with
+    its thresholds; use that wording to explain numbers. Call it once at the start of a session
+    instead of guessing values; filters match these strings exactly.
     Typical sequence: get_dataset_info -> search_courses -> get_courses.
     """,
     cost=1,
@@ -174,6 +180,8 @@ def get_dataset_info(ctx: ToolCtx, inp: GetDatasetInfoIn) -> GetDatasetInfoOut:
                 },
             )
             for f in FORMULAS
-        ],
+        ]
+        if "formulas" in inp.include
+        else [],
         next_steps=["search_courses(filter={...}) with these values to find courses."],
     )

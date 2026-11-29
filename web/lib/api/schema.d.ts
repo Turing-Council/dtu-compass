@@ -47,10 +47,10 @@ export interface paths {
          * @description Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,
          *     evaluations), counts, and every valid value for search_courses filter fields: study lines
          *     (code, name, level), departments, languages, levels, periods, schedule slots, exam forms,
-         *     grading scales, campuses, aids, examiners, durations, weekdays and sort keys, plus `formulas`:
-         *     how every metric is computed (en and da) with its thresholds; use that wording to explain
-         *     numbers. Call it once at the start of a session instead of guessing values; filters match
-         *     these strings exactly.
+         *     grading scales, campuses, aids, examiners, durations, weekdays and sort keys. Pass
+         *     include=["formulas"] to also get `formulas`: how every metric is computed (en and da) with
+         *     its thresholds; use that wording to explain numbers. Call it once at the start of a session
+         *     instead of guessing values; filters match these strings exactly.
          *     Typical sequence: get_dataset_info -> search_courses -> get_courses.
          */
         get: operations["get_dataset_info"];
@@ -885,9 +885,9 @@ export interface components {
             examiners: string[];
             /**
              * Formulas
-             * @description How each metric is computed, en and da; the same text as /methodology.
+             * @description Only with include=['formulas']: how each metric is computed, en and da; the same text as /methodology.
              */
-            formulas: components["schemas"]["FormulaOut"][];
+            formulas?: components["schemas"]["FormulaOut"][];
             /** Grading Scales */
             grading_scales: string[];
             /** Languages */
@@ -1910,7 +1910,10 @@ export interface operations {
     };
     get_dataset_info: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description formulas: add how each metric is computed (en and da) with its thresholds. */
+                include?: "formulas"[];
+            };
             header?: never;
             path?: never;
             cookie?: never;

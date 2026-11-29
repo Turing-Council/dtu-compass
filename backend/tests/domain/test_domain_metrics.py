@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from dtuca.domain.metrics import (
@@ -273,6 +275,12 @@ def test_formulas_publish_every_threshold_constant_with_its_value() -> None:
     for f in FORMULAS:
         assert f.formula_en and f.formula_da and f.name_en and f.name_da
         for t in f.thresholds:
-            assert f"{constants[t]}".replace(".", ",") in f.formula_da, (f.id, t)
-            assert f"{constants[t]}" in f.formula_en, (f.id, t)
+            for text, v in (
+                (f.formula_en, f"{constants[t]}"),
+                (f.formula_da, f"{constants[t]}".replace(".", ",")),
+            ):
+                assert re.search(rf"(?<![\d,.]){re.escape(v)}(?![\d])", text), (f.id, t)
     assert len({f.id for f in FORMULAS}) == len(FORMULAS)
+    # every id prefix is a /methodology section (web/lib/methodology.ts, `-` written as `_`)
+    prefixes = {"grades", "hidden", "evaluations", "students", "best_value"}
+    assert {f.id.split(".")[0] for f in FORMULAS} <= prefixes

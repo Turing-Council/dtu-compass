@@ -18,7 +18,7 @@ export default async function MethodologyPage() {
   const i18n = await getI18n();
   const m = i18n.t.info.methodology;
   const formulas = await api
-    .datasetInfo()
+    .datasetFormulas()
     .then((d) => d.formulas)
     .catch((e: unknown) => {
       if (e instanceof ApiError) return null; // prose and a calm note below, not an error page
@@ -45,7 +45,7 @@ export default async function MethodologyPage() {
         </ul>
       </nav>
       <Sections sections={sections} />
-      {!formulas && <p className="mt-8 text-muted-foreground">{m.formulasDown}</p>}
+      {!formulas?.length && <p className="mt-8 text-muted-foreground">{m.formulasDown}</p>}
       <p className="mt-8 text-caption font-normal text-muted-foreground">
         {m.source}{" "}
         <a href="https://github.com/Turing-Council/dtu-compass/blob/main/backend/dtuca/domain/formulas.py" className="font-mono text-link underline">

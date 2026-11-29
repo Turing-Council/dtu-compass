@@ -25,12 +25,16 @@ export const METHODOLOGY_PROSE: Record<Locale, Section[]> = {
     {
       id: "students",
       title: "Students per term",
-      paras: ["A course can have a big exam in the main term and a small re-exam later. These are the rules that keep them apart."],
+      paras: [
+        "A course can have a big exam in the main term and a small re-exam later. A term counts as a real run when it has clearly more students than the average term, and the largest term always counts. Students per term is the average over the real runs.",
+      ],
     },
     {
       id: "best-value",
       title: "Best value",
-      paras: ["“Best value” is a way to sort search results. These are the rules behind it."],
+      paras: [
+        "“Best value” is a way to sort search results: a high rating and a light workload come first. Courses with too few evaluation responses have no score and come last.",
+      ],
     },
     {
       id: "limits",
@@ -61,12 +65,16 @@ export const METHODOLOGY_PROSE: Record<Locale, Section[]> = {
     {
       id: "students",
       title: "Studerende pr. termin",
-      paras: ["Et kursus kan have en stor eksamen i hovedterminen og en lille reeksamen senere. Det er reglerne, der holder dem adskilt."],
+      paras: [
+        "Et kursus kan have en stor eksamen i hovedterminen og en lille reeksamen senere. En termin regnes som et rigtigt forløb, når den har tydeligt flere studerende end en gennemsnitlig termin, og den største termin tæller altid. Studerende pr. termin er gennemsnittet af de rigtige forløb.",
+      ],
     },
     {
       id: "best-value",
       title: "Bedste værdi",
-      paras: ["“Bedste værdi” er en måde at sortere søgeresultater på. Det er reglerne bag."],
+      paras: [
+        "“Bedste værdi” er en måde at sortere søgeresultater på: høj vurdering og lav arbejdsbyrde kommer først. Kurser med for få evalueringsbesvarelser har ingen score og kommer til sidst.",
+      ],
     },
     {
       id: "limits",

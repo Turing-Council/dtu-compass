@@ -57,10 +57,9 @@ FORMULAS: tuple[Formula, ...] = (
         "Bestået/ikke bestået-kursus",
         f"A course counts as pass/fail when students with a 7-step grade are at most one in "
         f"{m.PASS_FAIL_ONLY_RATIO} of those graded pass or fail. It then has no average.",
-        f"Et kursus regnes som bestået/ikke bestået, når studerende med en 7-trinskarakter "
-        f"højst udgør én ud af {m.PASS_FAIL_ONLY_RATIO} af dem, der er bedømt bestået eller ikke "
-        f"bestået. "
-        f"Så har det intet gennemsnit.",
+        f"Et kursus regnes som bestået/ikke bestået, når antallet af studerende med en "
+        f"7-trinskarakter højst er 1/{m.PASS_FAIL_ONLY_RATIO} af antallet, der er bedømt bestået "
+        f"eller ikke bestået. Så har det intet gennemsnit.",
         ("PASS_FAIL_ONLY_RATIO",),
     ),
     Formula(

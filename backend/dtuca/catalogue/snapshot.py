@@ -275,8 +275,8 @@ def _row(o: Offering) -> Row:
 
 def _best_values(rows: Iterable[Row]) -> dict[str, float]:
     """``best_value`` = z(rating) - z(workload), z-scores over every course in the snapshot
-    with >= 10 votes and both averages (population mean and standard deviation, so the score
-    does not move with the active filter); a zero spread gives z = 0."""
+    with >= `MIN_VOTES_BEST_VALUE` votes and both averages (population mean and standard
+    deviation, so the score does not move with the active filter); a zero spread gives z = 0."""
     pool = [
         r
         for r in rows
