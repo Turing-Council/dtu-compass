@@ -32,7 +32,6 @@ test.describe("keyboard", () => {
   for (const url of J1) {
     test(`every Tab stop shows a focus ring, nothing traps, focus stays on screen: ${url}`, async ({ page }) => {
       await page.goto(url);
-      const seen = new Set<Element | string>();
       const problems: string[] = [];
       for (let i = 0; i < 120; i++) {
         await page.keyboard.press("Tab");
@@ -46,8 +45,6 @@ test.describe("keyboard", () => {
           return { name, ring, onscreen: b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight, label: !!(el.getAttribute("aria-label") || el.textContent?.trim() || (el as HTMLInputElement).labels?.length || el.getAttribute("aria-labelledby")) };
         });
         if (!r) return expect(problems).toEqual([]); // reached the end of the page
-        const key = `${i}:${r.name}`;
-        seen.add(key);
         if (!r.ring) problems.push(`no focus ring: ${r.name}`);
         if (!r.onscreen) problems.push(`focus off screen: ${r.name}`);
         if (!r.label) problems.push(`no name: ${r.name}`);

@@ -544,6 +544,7 @@ function AddCourse({ s, label, onPick, onClose }: { s: S; label: string; onPick:
  */
 function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
   const { s, plan, info, tn, locale } = ctx;
+  const weekId = useId();
   const main = group.find(isMain)!;
   const inMain = plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(main));
   const cells = new Map<string, string[]>();
@@ -599,12 +600,12 @@ function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
   );
   return (
     <div className="mt-3 rounded-lg border p-3">
-      <p className="label-mono text-muted-foreground">{fill(s.weekH, { term: tn(main) })}</p>
+      <p id={weekId} className="label-mono text-muted-foreground">{fill(s.weekH, { term: tn(main) })}</p>
       {cells.size === 0 ? (
         <p className="mt-2 text-caption font-normal">{s.weekNone}</p>
       ) : (
         <>
-          <table aria-label={fill(s.weekH, { term: tn(main) })} className="mt-2 hidden w-full table-fixed border-separate border-spacing-1 text-center sm:table">
+          <table aria-labelledby={weekId} className="mt-2 hidden w-full table-fixed border-separate border-spacing-1 text-center sm:table">
             <thead>
               <tr>
                 <td className="w-16" />
