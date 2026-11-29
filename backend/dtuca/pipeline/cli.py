@@ -73,6 +73,18 @@ def _build_parser() -> argparse.ArgumentParser:
     pub.add_argument("release_id", type=int)
     pub.add_argument("--force", action="store_true", help="publish although validation failed")
     sub.add_parser("rollback", help="point back at the previous published release")
+    ex = sub.add_parser("export", help="write one release to a gzipped JSON-lines file")
+    ex.add_argument(
+        "--release",
+        default="current",
+        help="'current' (default), 'latest' (newest, any status) or an id",
+    )
+    ex.add_argument("--out", type=Path, required=True)
+    im = sub.add_parser("import", help="load an exported release (idempotent), optionally publish")
+    im.add_argument("--in", dest="source", type=Path, required=True, help="file from `export`")
+    im.add_argument("--publish", action="store_true", help="switch the live release to it")
+    im.add_argument("--if-empty", action="store_true", help="do nothing if a release is published")
+    im.add_argument("--force", action="store_true", help="publish although validation failed")
     return p
 
 
@@ -194,6 +206,64 @@ def _switch(args: argparse.Namespace) -> int:
     return 0
 
 
+def _transfer(args: argparse.Namespace) -> int:
+    from sqlalchemy import func, select
+    from sqlalchemy.orm import Session
+
+    from dtuca.db.models import DatasetRelease
+    from dtuca.db.session import make_engine
+    from dtuca.pipeline.export import ExportError, export_release, import_release
+    from dtuca.pipeline.publish import (
+        PublishError,
+        RunInProgress,
+        current_release_id,
+        run_lock,
+    )
+
+    release = getattr(args, "release", "current")
+    if release not in ("current", "latest") and not release.isdecimal():
+        print(f"bad --release {release!r}: expected current, latest or a release id")
+        return 2
+    engine = make_engine()
+    try:
+        with run_lock(engine), Session(engine, expire_on_commit=False) as session:
+            if args.command == "export":
+                if release == "latest":  # newest of any status, e.g. the candidate a run wrote
+                    newest = session.scalar(select(func.max(DatasetRelease.id)))
+                    if newest is None:
+                        raise ExportError("the database has no releases")
+                    release = str(newest)
+                rid, counts = export_release(
+                    session, None if release == "current" else int(release), args.out
+                )
+                rows = sum(counts.values())
+                print(f"exported release {rid} to {args.out} ({args.out.stat().st_size} bytes)")
+                print(f"{rows} rows: " + ", ".join(f"{k}={v}" for k, v in counts.items()))
+            elif args.if_empty and current_release_id(session) is not None:
+                print("a release is already published: nothing imported (--if-empty)")
+            else:
+                rid, created = import_release(
+                    session, args.source, publish_it=args.publish, force=args.force
+                )
+                state = session.scalar(
+                    select(DatasetRelease.status).where(DatasetRelease.id == rid)
+                )
+                live = current_release_id(session)
+                print(
+                    f"release {rid}: {'imported' if created else 'already imported'}, "
+                    f"{state}{' (live)' if live == rid else ''}"
+                )
+    except RunInProgress as e:
+        print(f"{e}; try again when it has finished")
+        return 3
+    except (ExportError, PublishError) as e:
+        print(e)
+        return 1
+    finally:
+        engine.dispose()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     if args.command in ("fetch",):
@@ -202,4 +272,6 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(_run(args))
     if args.command in ("publish", "rollback"):
         return _switch(args)
+    if args.command in ("export", "import"):
+        return _transfer(args)
     return _parse(args)

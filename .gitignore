@@ -38,3 +38,6 @@ raw_html/
 web/coverage/
 .pnpm-store/
 .raw-store/
+
+# Local full-dataset exports (licence for redistributing DTU data is undecided, #28)
+infra/seed/local/

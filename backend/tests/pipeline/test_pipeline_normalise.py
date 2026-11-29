@@ -13,7 +13,12 @@ from dtuca.pipeline.corpus import load_corpus
 from dtuca.pipeline.fetch import RawStore
 from dtuca.pipeline.normalise import fields as f
 from dtuca.pipeline.normalise import normalise
-from dtuca.pipeline.normalise.offering import normalise_offering, person_id, study_line_row
+from dtuca.pipeline.normalise.offering import (
+    make_vocabulary,
+    normalise_offering,
+    person_id,
+    study_line_row,
+)
 from dtuca.pipeline.normalise.rows import Issue, ReleaseRows, Row
 from dtuca.pipeline.normalise.stats import (
     TermData,
@@ -292,6 +297,22 @@ def test_study_lines_go_through_the_vocabulary(rows: ReleaseRows) -> None:
     }
     assert "bsc-data-science-and-management" in mine and "bsc-software-technology" in mine
     assert not [i for i in rows.issues if i.kind == "unknown_study_line"]
+
+
+def test_technological_core_spelling_maps_like_technology_core() -> None:
+    """DTU's 2026-2027 pages also write "Technological Core Courses" (seen on 20 offerings)."""
+    vocab = study_vocabulary()
+    assert (
+        vocab["Technological Core Courses, Life Science and Technology"]
+        == vocab["Technology Core Courses, Life Science and Technology"]
+        == "BSc, Human Life Science Engineering"
+    )
+    rec = record().model_copy(
+        update={"study_lines": ["Technological Core Courses, Life Science and Technology"]}
+    )
+    issues: list[Issue] = []
+    out = normalise_offering("2026-2027", "02105", rec, make_vocabulary(vocab), issues)
+    assert not issues and out.course["code"] == "02105"
 
 
 def test_unknown_study_line_is_an_error_not_a_guess() -> None:
