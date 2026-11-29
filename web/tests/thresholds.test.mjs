@@ -1,21 +1,28 @@
-// The web keeps its own copies of three display thresholds (until #76 reads them from the API). The text on
-// /methodology comes from get_dataset_info.formulas, so a drift would state a number the UI doesn't apply.
+// The display thresholds come from get_dataset_info (#76), so the text on /methodology and the behaviour of the UI
+// change together. The UI side (change a published threshold -> the page renders differently) is e2e/thresholds.spec.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { DATASET } from "../e2e/fixtures.ts";
+import { FALLBACK_THRESHOLDS, parseThresholds } from "../lib/thresholds.ts";
 
-const fromApi = (name) => {
-  const values = new Set(DATASET.formulas.flatMap((f) => f.thresholds).filter((t) => t.name === name).map((t) => t.value));
-  assert.equal(values.size, 1, `${name} is in the fixture's formulas`);
-  return [...values][0];
-};
-const inSource = (file, name) => Number(new RegExp(`const ${name} = (\\d+)`).exec(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"))?.[1]);
+const formula = (name, value) => ({ thresholds: [{ name, value }] });
 
-test("the web's display thresholds equal the published ones", () => {
-  assert.equal(inSource("components/grade-distribution.tsx", "MIN_SHARE_N"), fromApi("MIN_SHARE_N"));
-  assert.equal(inSource("components/sample-size.tsx", "SMALL_SAMPLE"), fromApi("SMALL_SAMPLE"));
-  assert.equal(inSource("app/(site)/course/[code]/course-page.tsx", "FEW_VOTES"), fromApi("FEW_RESPONSES"));
+test("the thresholds are read from the published formulas", () => {
+  assert.deepEqual(parseThresholds(DATASET.formulas), { minShareN: 5, smallSample: 30, fewResponses: 10 });
+  assert.deepEqual(parseThresholds([formula("MIN_SHARE_N", 8), formula("SMALL_SAMPLE", 50), formula("FEW_RESPONSES", 20)]), {
+    minShareN: 8,
+    smallSample: 50,
+    fewResponses: 20,
+  });
+});
+
+test("a value the API doesn't publish (or publishes unusably) falls back, the others still apply", () => {
+  assert.deepEqual(parseThresholds(undefined), FALLBACK_THRESHOLDS);
+  assert.deepEqual(parseThresholds([]), FALLBACK_THRESHOLDS);
+  assert.deepEqual(parseThresholds([formula("SMALL_SAMPLE", 40), formula("MIN_SHARE_N", 0), formula("FEW_RESPONSES", Number.NaN)]), {
+    ...FALLBACK_THRESHOLDS,
+    smallSample: 40,
+  });
 });
 
 test("every formula id prefix is a methodology section", async () => {

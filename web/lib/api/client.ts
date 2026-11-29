@@ -4,6 +4,7 @@
 import createClient from "openapi-fetch";
 import { cache } from "react";
 import { clientIpHeaders } from "../client-ip";
+import { FALLBACK_THRESHOLDS, parseThresholds, type Thresholds } from "../thresholds";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -59,6 +60,8 @@ export const api = {
   makePlanLink: (body: Schemas["MakePlanLinkIn"]) => unwrap(client.POST("/api/v1/make_plan_link", { body })),
   listTemplates: (body: Schemas["ListTemplatesIn"]) => unwrap(client.POST("/api/v1/list_templates", { body })),
   getSharedPlan: (body: Schemas["GetSharedPlanIn"]) => unwrap(client.POST("/api/v1/get_shared_plan", { body })),
+  // FDB-01: an anonymous data-issue report (the course page's "Report a data issue"); a 429 carries `retry_after_seconds`.
+  reportDataIssue: (body: Schemas["ReportDataIssueIn"]) => unwrap(client.POST("/api/v1/report_data_issue", { body })),
   // Per-request cache: the footer and the search page both need it.
   datasetInfo: cache(() => unwrap(client.GET("/api/v1/get_dataset_info"))),
   // Opt-in (about 2k tokens): only /methodology renders them.
@@ -89,6 +92,26 @@ export async function listTools(): Promise<{ name: string; description: string }
   const tools: { function: { name: string; description: string } }[] = await res.json();
   return tools.map((t) => ({ name: t.function.name, description: t.function.description }));
 }
+
+// The display thresholds (#76) are read from get_dataset_info(include=["formulas"]) once per published release and kept
+// in this process, like the sitemap list: the release id comes from the plain get_dataset_info that the footer already
+// fetches for every page, so a steady-state request makes no extra call.
+// shortcut: per process, not shared between replicas; each fetches it once per release.
+let cachedThresholds: { release: number; value: Thresholds } | null = null;
+
+/** The thresholds for this release; the last known (or built-in) ones when the API can't be asked. Never throws. */
+export const getThresholds = cache(async (): Promise<Thresholds> => {
+  try {
+    const { release_id: release } = await api.datasetInfo();
+    if (cachedThresholds?.release !== release) {
+      const { release_id, formulas } = await api.datasetFormulas();
+      cachedThresholds = { release: release_id, value: parseThresholds(formulas) };
+    }
+    return cachedThresholds.value;
+  } catch {
+    return cachedThresholds?.value ?? FALLBACK_THRESHOLDS;
+  }
+});
 
 /** Footer freshness: the newest of the dataset's dates, or null when the API is unavailable. */
 export async function dataAsOf(): Promise<string | null> {

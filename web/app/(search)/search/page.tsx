@@ -6,7 +6,7 @@ import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { deptName, FilterFields } from "@/components/filters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api, ApiError, type CourseHit, type DatasetInfo, type SearchQuery } from "@/lib/api/client";
+import { api, ApiError, type CourseHit, type DatasetInfo, getThresholds, type SearchQuery } from "@/lib/api/client";
 import { periodLabel } from "@/lib/format";
 import { plural } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
@@ -44,8 +44,9 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const s18 = t.searchPage;
   const state = readState(await searchParams);
   // 503 / unreachable throws: the route's error boundary answers with a 5xx the CDN won't cache.
-  const [info, result] = await Promise.all([
+  const [info, thresholds, result] = await Promise.all([
     api.datasetInfo(),
+    getThresholds(),
     search(state).catch((e: unknown) => {
       if (e instanceof ApiError && e.status === 422) return e; // bad filter values or a malformed cursor
       throw e;
@@ -161,7 +162,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
                 <CourseRowHeader i18n={i18n} />
                 <ol>
                   {result.items.map((c) => (
-                    <CourseRow key={c.code} c={c} i18n={i18n} />
+                    <CourseRow key={c.code} c={c} i18n={i18n} thresholds={thresholds} />
                   ))}
                 </ol>
               </div>

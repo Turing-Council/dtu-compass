@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import { SampleSize } from "@/components/sample-size";
 import { EN, type I18n } from "@/lib/i18n";
+import { FALLBACK_THRESHOLDS, type Thresholds } from "@/lib/thresholds";
 import { cn } from "@/lib/utils";
-
-export { SMALL_SAMPLE } from "@/components/sample-size";
 
 /**
  * One headline number with its mono label and sample size (UX-05: every metric shows its n).
@@ -23,6 +22,7 @@ export function MetricTile({
   detail,
   className,
   i18n = EN,
+  thresholds = FALLBACK_THRESHOLDS,
 }: {
   label: string;
   value: ReactNode | null;
@@ -31,13 +31,14 @@ export function MetricTile({
   sampleSize: number | null;
   /** Words after n, singular and plural. */
   sampleUnit?: { one: string; other: string };
-  /** Force the small-sample marker on or off (default: n < SMALL_SAMPLE). */
+  /** Force the small-sample marker on or off (default: n < thresholds.smallSample). */
   smallSample?: boolean;
   missing?: "none" | "hidden" | "few" | "passfail";
   /** Optional one-line context under the value, e.g. "Top 20% in department". */
   detail?: ReactNode;
   className?: string;
   i18n?: I18n;
+  thresholds?: Thresholds;
 }) {
   const absent = value === null;
   const MISSING = i18n.t.sample.missing;
@@ -58,11 +59,11 @@ export function MetricTile({
       {detail && !absent && <dd className="text-caption">{detail}</dd>}
       <dd className="mt-auto pt-1 text-caption font-normal text-muted-foreground">
         {absent ? (
-          MISSING[missing][1]
+          MISSING[missing][1].replace("{n}", String(thresholds.minShareN))
         ) : sampleSize === null ? (
           i18n.t.sample.unknown
         ) : (
-          <SampleSize n={sampleSize} one={sampleUnit?.one ?? one} other={sampleUnit?.other ?? other} small={smallSample} i18n={i18n} />
+          <SampleSize n={sampleSize} one={sampleUnit?.one ?? one} other={sampleUnit?.other ?? other} small={smallSample} i18n={i18n} thresholds={thresholds} />
         )}
       </dd>
     </dl>

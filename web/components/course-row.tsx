@@ -1,10 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { MIN_SHARE_N } from "@/components/grade-distribution";
-import { SMALL_SAMPLE } from "@/components/sample-size";
 import type { CourseHit } from "@/lib/api/client";
 import { ects, fixed, periodLabel, slotTimes } from "@/lib/format";
 import { EN, type I18n } from "@/lib/i18n";
+import { FALLBACK_THRESHOLDS, type Thresholds } from "@/lib/thresholds";
 
 /** Column template shared by the header row and every result row (desktop). */
 export const ROW_GRID =
@@ -45,13 +44,14 @@ function HeaderCell({ label, unit, i18n }: { label: string; unit: Units; i18n: I
  * One search result as a dense, timetable-like row with a single link. Slots are decoded into days and
  * times. Missing numbers say "No data" (never 0), pass/fail courses say so, a course with no numbers at
  * all says it once, and every number carries its sample size (unit in the header on wide screens, in
- * the cell on small ones and for screen readers) with a text marker below SMALL_SAMPLE (UX-05).
+ * the cell on small ones and for screen readers) with a text marker below `thresholds.smallSample` (UX-05).
  */
 export function CourseRow({
   c,
   i18n = EN,
   rank,
   plainLink,
+  thresholds = FALLBACK_THRESHOLDS,
   children,
 }: {
   c: CourseHit;
@@ -59,6 +59,8 @@ export function CourseRow({
   rank?: number;
   /** A plain <a> (no prefetch): for markup a server function hands to the HTML renderer directly (/discover without JS), where Next's Link can't run, and for lists that shouldn't prefetch other course pages (similar courses). */
   plainLink?: boolean;
+  /** From get_dataset_info (lib/thresholds.ts); the built-in values when omitted. */
+  thresholds?: Thresholds;
   /** Extra lines under the title (/discover: why it was suggested). */
   children?: ReactNode;
 }) {
@@ -71,7 +73,7 @@ export function CourseRow({
   ];
   const hidden = c.grade_state === "hidden";
   const passFail = c.grading_scale?.toLowerCase().includes("pass") && c.avg_grade == null;
-  const few = c.students_per_term != null && c.students_per_term < MIN_SHARE_N;
+  const few = c.students_per_term != null && c.students_per_term < thresholds.minShareN;
   const times = slotTimes(c.slots, t.days);
   const noNumbers = !hidden && [c.rating, c.workload, c.pass_pct, c.avg_grade].every((v) => v == null);
   return (
@@ -111,13 +113,14 @@ export function CourseRow({
           </div>
         ) : (
           <>
-            <Metric label={r.rating} value={fixed(c.rating, 1, tag)} unit="/5" n={c.votes} nUnit={RESPONSES} i18n={i18n} />
-            <Metric label={r.workload} value={fixed(c.workload, 1, tag)} unit="/5" n={c.votes} nUnit={RESPONSES} i18n={i18n} />
+            <Metric label={r.rating} value={fixed(c.rating, 1, tag)} unit="/5" n={c.votes} nUnit={RESPONSES} i18n={i18n} smallBelow={thresholds.smallSample} />
+            <Metric label={r.workload} value={fixed(c.workload, 1, tag)} unit="/5" n={c.votes} nUnit={RESPONSES} i18n={i18n} smallBelow={thresholds.smallSample} />
             <Metric
               label={r.passRate}
               value={hidden || few ? null : fixed(c.pass_pct, 0, tag)}
               missing={hidden ? r.hidden : few ? r.tooFew : undefined}
               i18n={i18n}
+              smallBelow={thresholds.smallSample}
               unit="%"
               n={c.students_per_term}
               nUnit={STUDENTS}
@@ -127,6 +130,7 @@ export function CourseRow({
               value={hidden || passFail || few ? null : fixed(c.avg_grade, 1, tag)}
               missing={hidden ? r.hidden : passFail ? r.passFailShort : few ? r.tooFew : undefined}
               i18n={i18n}
+              smallBelow={thresholds.smallSample}
               n={c.students_per_term}
               nUnit={STUDENTS}
             />
@@ -154,6 +158,7 @@ function Metric({
   nUnit,
   missing,
   i18n,
+  smallBelow,
 }: {
   label: string;
   value: string | null;
@@ -162,6 +167,7 @@ function Metric({
   nUnit: Units;
   missing?: string;
   i18n: I18n;
+  smallBelow: number;
 }) {
   return (
     <div className="mt-2 inline-flex w-1/2 flex-col pr-4 align-top tabular-nums sm:w-1/4 lg:mt-0 lg:w-auto lg:items-end lg:pr-0">
@@ -181,7 +187,7 @@ function Metric({
           {n.toLocaleString(i18n.tag)}
           <span className="sr-only"> {nUnit.full}</span>
           <span aria-hidden className="lg:hidden"> {nUnit.short}</span>
-          {n < SMALL_SAMPLE && (
+          {n < smallBelow && (
             <span className="ml-1.5 inline-flex items-center gap-1">
               <span aria-hidden className="size-1.5 rounded-full bg-warning" />
               {i18n.t.sample.smallShort}
