@@ -78,6 +78,32 @@ export function alternatives(slots: string[], groups: string[][] | undefined, se
   return found.filter((g, i) => found.findIndex((h) => h.join() === g.join()) === i);
 }
 
+/**
+ * One alternative per course so that no two share a cell: the plan checker's search (fewest alternatives first), so the
+ * week never shows a clash the checks do not report. `courses[i][n]` is the cells of alternative n of course i. Returns
+ * the chosen n per course, or null when there is none (a real clash).
+ */
+export function assignAlternatives(courses: string[][][]): number[] | null {
+  const order = courses.map((_, i) => i).sort((a, b) => courses[a].length - courses[b].length || a - b);
+  const pick = courses.map(() => 0);
+  const used = new Set<string>();
+  let budget = 50_000; // as the checker: a runaway search gives up and the caller falls back
+  const place = (k: number): boolean => {
+    if (k === order.length) return true;
+    const i = order[k];
+    for (let n = 0; n < courses[i].length && budget-- > 0; n++) {
+      const cells = courses[i][n];
+      if (cells.some((c) => used.has(c))) continue;
+      cells.forEach((c) => used.add(c));
+      pick[i] = n;
+      if (place(k + 1)) return true;
+      cells.forEach((c) => used.delete(c));
+    }
+    return false;
+  };
+  return place(0) ? pick : null;
+}
+
 /** "E1A" → "Mon 8–12"; null for unknown codes. */
 export function slotTime(slot: string, days: readonly string[] = DAYS): string | null {
   const c = slotCell(slot);
