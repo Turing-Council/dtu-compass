@@ -10,7 +10,7 @@ import { SampleSize } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
 import { WeekGrid } from "@/components/week-grid";
 import { api, ApiError, type Course, lookupCourse, type Schemas } from "@/lib/api/client";
-import { ects, fixed, initials, periodLabel, slotTimes, termLabel } from "@/lib/format";
+import { ects, fixed, initials, periodLabel, slotCell, slotTimes, termLabel } from "@/lib/format";
 import { percentShares, plural, shareLabel } from "@/lib/grades";
 import { plainText } from "@/lib/plain-text";
 
@@ -122,7 +122,8 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         <AtAGlance c={c} />
       </section>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[repeat(2,minmax(0,1fr))]">
-        <Panel id="week" title="Fits your week">
+        {/* Without a week grid the card is short: don't stretch it to the height of its neighbour. */}
+        <Panel id="week" title="Fits your week" className={c.slots.some((s) => slotCell(s)) ? undefined : "md:self-start"}>
           <Week c={c} />
         </Panel>
         <Panel id="before" title="Before you start">
@@ -149,17 +150,18 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         </nav>
       )}
 
-      <Section id="grades" title="Grades">
-        {history.length === 0 ? (
-          <Empty>No exam results published yet.</Empty>
-        ) : (
+      {/* No empty sections: the at-a-glance tiles already say what is missing, once. */}
+      {history.length > 0 && (
+        <Section id="grades" title="Grades">
           <Grades history={history} selected={term} base={`/course/${c.code}${yearPath}`} />
-        )}
-      </Section>
+        </Section>
+      )}
 
-      <Section id="evaluations" title="What students said">
-        {stats ? <Evaluations ev={stats.evaluations} /> : <Empty>No evaluations yet.</Empty>}
-      </Section>
+      {stats && QUESTIONS.some(([key]) => stats.evaluations[key].average != null) && (
+        <Section id="evaluations" title="What students said">
+          <Evaluations ev={stats.evaluations} />
+        </Section>
+      )}
 
       {((c.unlocks?.length ?? 0) > 0 || c.point_lock_codes.length > 0) && (
         <Section id="leads-to" title="Leads to">
@@ -275,9 +277,9 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-function Panel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Panel({ id, title, className, children }: { id: string; title: string; className?: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={`${id}-h`} className="min-w-0 rounded-lg border bg-card p-4">
+    <section aria-labelledby={`${id}-h`} className={`min-w-0 rounded-lg border bg-card p-4 ${className ?? ""}`}>
       <h2 id={`${id}-h`} className="label-mono mb-3 text-muted-foreground">
         {title}
       </h2>
@@ -347,8 +349,8 @@ function AtAGlance({ c }: { c: Course }) {
         <MetricTile
           className="h-full"
           label="Average grade"
-          value={hidden || g?.pass_fail_only ? null : fixed(g?.avg_grade)}
-          missing={hidden ? "hidden" : g?.pass_fail_only ? "passfail" : "none"}
+          value={hidden || few || g?.pass_fail_only ? null : fixed(g?.avg_grade)}
+          missing={hidden ? "hidden" : g?.pass_fail_only ? "passfail" : few ? "few" : "none"}
           sampleSize={g?.students ?? null}
           sampleUnit={GRADED}
           detail={asOld}
@@ -371,24 +373,33 @@ function Tile({ id, label, explain, children }: { id: string; label: string; exp
   );
 }
 
+const PERIOD_ORDER = ["autumn", "jan", "spring", "jun", "jul", "aug"];
+const THREE_WEEK = ["jan", "jun", "jul", "aug"];
+
+/** One line per period, so a two-period course says which days belong to which: "Autumn: Mon 8–12, Thu 13–17". */
 function Week({ c }: { c: Course }) {
-  const times = slotTimes(c.slots);
-  const gridSeasons = new Set<string>(c.slots.map((s) => (s.startsWith("E") ? "autumn" : s.startsWith("F") ? "spring" : "")));
-  const other = c.offered_periods.filter((p) => !gridSeasons.has(p)).map(periodLabel);
+  const times: Record<string, string[]> = {
+    autumn: slotTimes(c.slots.filter((s) => s.startsWith("E"))),
+    spring: slotTimes(c.slots.filter((s) => s.startsWith("F"))),
+  };
+  const periods = [...new Set([...c.offered_periods, ...Object.keys(times).filter((p) => times[p].length)])].sort(
+    (a, b) => PERIOD_ORDER.indexOf(a) - PERIOD_ORDER.indexOf(b),
+  );
+  const detail = (p: string) =>
+    times[p] ? (times[p].length ? times[p].join(", ") : "times not published") : THREE_WEEK.includes(p) ? "3-week period, full days" : null;
   return (
     <div className="flex flex-col gap-3">
-      {times.length > 0 ? (
-        <p className="font-medium">{times.join(", ")}</p>
+      {periods.length === 0 ? (
+        <p className="text-muted-foreground">Schedule not published</p>
       ) : (
-        c.offered_periods.length === 0 && <p className="text-muted-foreground">Schedule not published</p>
-      )}
-      {other.length > 0 && (
-        <p className={times.length ? "text-caption text-muted-foreground" : "font-medium"}>
-          {other.join(", ")}
-          {other.some((p) => ["January", "June", "July", "August"].includes(p)) && (
-            <span className="font-normal text-muted-foreground"> (3-week periods, full days)</span>
-          )}
-        </p>
+        <ul className="flex flex-col gap-1">
+          {periods.map((p) => (
+            <li key={p}>
+              <span className="font-medium">{periodLabel(p)}</span>
+              {detail(p) && <span className={times[p]?.length ? "font-medium" : "text-muted-foreground"}>: {detail(p)}</span>}
+            </li>
+          ))}
+        </ul>
       )}
       <WeekGrid slots={c.slots} />
       {c.exam_forms.length > 0 && (
@@ -404,37 +415,49 @@ function Week({ c }: { c: Course }) {
 const KIND_ORDER = ["mandatory", "academic", "recommended"];
 const KINDS: Record<string, string> = { mandatory: "Required", academic: "Expected knowledge", recommended: "Recommended" };
 
-/** Prerequisite groups as sentences: "or" inside a group, "and" between groups of the same kind. */
+/**
+ * Prerequisites, one heading per kind. Course groups read as sentences ("or" inside a group, "and"
+ * between groups); DTU's free-text hints of the same kind (often one sentence split at commas) go
+ * under the same heading, as a short list when there are several.
+ */
 function BeforeYouStart({ c, titles }: { c: Course; titles: Map<string, string> }) {
   const groups = c.prerequisites ?? [];
   const hints = c.prerequisite_hints ?? [];
   if (groups.length === 0 && hints.length === 0) return <p className="text-muted-foreground">No prerequisites listed.</p>;
-  const kinds = [...new Set(groups.map((g) => g.kind))].sort((a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b));
+  const kinds = [...new Set([...groups, ...hints].map((x) => x.kind))].sort((a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b));
   return (
     <div className="flex flex-col gap-4">
-      {kinds.map((kind) => (
-        <div key={kind}>
-          <p className="font-medium">{KINDS[kind] ?? kind}</p>
-          <ul className="mt-1">
-            {groups
-              .filter((g) => g.kind === kind)
-              .map((g, i) => (
-                <li key={i} className="mt-2 first:mt-0">
-                  {i > 0 && <span className="mb-2 block text-caption text-muted-foreground">and</span>}
-                  {g.any_of.length > 1 && <span className="text-caption text-muted-foreground">One of: </span>}
-                  <Chips codes={g.any_of} titles={titles} joiner="or" />
-                </li>
-              ))}
-          </ul>
-        </div>
-      ))}
-      {hints.map((h, i) => (
-        <div key={`h${i}`}>
-          <p className="font-medium">{KINDS[h.kind] ?? h.kind}</p>
-          {/* Scraped text, shown as plain text only. */}
-          <p className="mt-1 [overflow-wrap:anywhere]">{h.text_untrusted}</p>
-        </div>
-      ))}
+      {kinds.map((kind) => {
+        const mine = groups.filter((g) => g.kind === kind);
+        // Scraped text, shown as plain text only.
+        const texts = [...new Set(hints.filter((h) => h.kind === kind).map((h) => h.text_untrusted.trim()))].filter(Boolean);
+        return (
+          <div key={kind}>
+            <p className="font-medium">{KINDS[kind] ?? kind}</p>
+            {mine.length > 0 && (
+              <ul className="mt-1">
+                {mine.map((g, i) => (
+                  <li key={i} className="mt-2 first:mt-0">
+                    {i > 0 && <span className="mb-2 block text-caption text-muted-foreground">and</span>}
+                    {g.any_of.length > 1 && <span className="text-caption text-muted-foreground">One of: </span>}
+                    <Chips codes={g.any_of} titles={titles} joiner="or" />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {texts.length === 1 && <p className={`${mine.length ? "mt-3" : "mt-1"} [overflow-wrap:anywhere]`}>{texts[0]}</p>}
+            {texts.length > 1 && (
+              <ul className={`${mine.length ? "mt-3" : "mt-1"} list-disc pl-5 marker:text-muted-foreground`}>
+                {texts.map((t) => (
+                  <li key={t} className="[overflow-wrap:anywhere]">
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -485,7 +508,7 @@ function Grades({ history, selected, base }: { history: Term[]; selected?: strin
           ))}
         </nav>
       )}
-      <div className="max-w-2xl">
+      <div>
         <GradeDistribution
           caption={`${termName(current)}${current.inherited_from_code ? `, as ${current.inherited_from_code}` : ""}`}
           hidden={current.grades_hidden}
@@ -526,7 +549,7 @@ function HistoryTable({ history }: { history: Term[] }) {
           <tbody>
             {history.map((h) => {
               const grades = h.grades_hidden ? (
-                <span className="text-muted-foreground">Hidden (3 or fewer students)</span>
+                <span className="text-muted-foreground">Hidden (≤ 3 students)</span>
               ) : h.grade_state === "no_data" ? (
                 none
               ) : null;
@@ -542,12 +565,15 @@ function HistoryTable({ history }: { history: Term[] }) {
                     )}
                   </th>
                   {grades ? (
-                    <td colSpan={3} className="py-2 pr-4 text-right text-caption font-normal">
+                    // Left-aligned so the note starts in view on phones instead of past the scroll edge.
+                    <td colSpan={3} className="py-2 pr-4 text-left text-caption font-normal whitespace-nowrap sm:text-right">
                       {grades}
                     </td>
                   ) : (
                     <>
-                      <td className="py-2 pr-4 text-right">{fixed(h.avg_grade) ?? <span className="text-muted-foreground">—</span>}</td>
+                      <td className="py-2 pr-4 text-right">
+                        {few ? <span className="text-muted-foreground">Too few</span> : (fixed(h.avg_grade) ?? <span className="text-muted-foreground">—</span>)}
+                      </td>
                       <td className="py-2 pr-4 text-right">{few ? <span className="text-muted-foreground">Too few</span> : h.fail_pct != null ? `${fixed(h.fail_pct, 0)}%` : none}</td>
                       <td className="py-2 pr-4 text-right">{h.students?.toLocaleString("en") ?? none}</td>
                     </>
@@ -574,7 +600,6 @@ const QUESTIONS: ["learning" | "motivation" | "feedback" | "workload", string, s
 /** CRS-05: the distribution of answers per question, its average, and a warning below 10 responses. */
 function Evaluations({ ev }: { ev: Schemas["EvalInfo"] }) {
   const rows = QUESTIONS.map(([key, label, question, ends]) => ({ key, label, question, ends, m: ev[key], counts: ev.answer_counts[key] }));
-  if (rows.every((r) => r.m.average == null)) return <Empty>No evaluation results published yet.</Empty>;
   const totalVotes = Math.max(...rows.map((r) => r.m.votes));
   return (
     <>

@@ -7,7 +7,7 @@ export { SMALL_SAMPLE } from "@/components/sample-size";
 const MISSING = {
   none: ["No data", "Not available for this course"],
   hidden: ["Hidden", "Not shown for 3 or fewer students"],
-  few: ["Too few", "Fewer than 5 students: no percentage"],
+  few: ["Too few", "Fewer than 5 students: not shown"],
   passfail: ["Pass/fail", "Graded pass/fail, so there is no average"],
 } as const;
 

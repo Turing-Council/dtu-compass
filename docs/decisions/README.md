@@ -6,4 +6,5 @@ Short, immutable records of significant technical choices made during DTU Compas
 |---|---|---|---|
 | [000](000-template.md) | ADR Template | Template | 2026-11-21 |
 | [001](001-usage-analytics-and-interaction-tracking.md) | Usage analytics and interaction tracking | Proposed | 2026-11-21 |
+| [002](002-content-security-policy.md) | Content Security Policy for the web app | Accepted | 2026-11-29 |
 | [003](003-multi-period-course-spans.md) | Multi-period course spans | Accepted | 2026-11-29 |

@@ -136,9 +136,9 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
                 label={(d) => DAY_NAMES[d]}
               />
             </details>
-            <p className="border-t py-4 text-caption font-normal text-muted-foreground">
-              Changes apply right away, or press Search if JavaScript is off.
-            </p>
+            <noscript>
+              <p className="border-t py-4 text-caption font-normal text-muted-foreground">Press Search to apply filter changes.</p>
+            </noscript>
           </div>
         </details>
 

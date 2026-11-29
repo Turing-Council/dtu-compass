@@ -333,6 +333,10 @@ export const COURSES: S["CourseOut"][] = [
         text_untrusted:
           "See https://kurser.dtu.dk/course/2026-2027/00999/very-long-path-without-any-spaces-at-all-to-the-recommended-prerequisites-page",
       },
+      // DTU prose split at commas: one hint per fragment, all of one kind.
+      { kind: "recommended", text_untrusted: "Python programming" },
+      { kind: "recommended", text_untrusted: "linear algebra" },
+      { kind: "recommended", text_untrusted: "basic statistics" },
     ],
     unlocks: [{ code: "00456", kind: "recommended" }],
     stats: stats({

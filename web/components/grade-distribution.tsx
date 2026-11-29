@@ -84,7 +84,7 @@ export function GradeDistribution({
               return (
                 <div key={b.label} className="flex min-w-0 flex-col items-center">
                   <span className="text-caption tabular-nums">{n < MIN_SHARE_N ? b.count : shareLabel(b.count, pct[i])}</span>
-                  <svg viewBox="0 0 10 100" preserveAspectRatio="none" className="mt-1 h-24 w-full border-b sm:h-32">
+                  <svg viewBox="0 0 10 100" preserveAspectRatio="none" className="mt-1 h-24 w-full border-b sm:h-32 lg:h-40">
                     <rect
                       y={100 - h}
                       width="10"

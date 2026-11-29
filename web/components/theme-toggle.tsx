@@ -12,7 +12,7 @@ const LABEL = { system: "System", light: "Light", dark: "Dark" };
 /**
  * Inline script for <head>: applies a saved manual theme before first paint (no flash).
  * No saved choice means "system": CSS follows prefers-color-scheme via `color-scheme: light dark`.
- * Under a strict CSP this exact string needs a 'sha256-…' source (a nonce would break page caching).
+ * CSP (ADR-002): runs under the nonce on uncached pages and under 'unsafe-inline' on CDN-cached ones.
  */
 export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${KEY}");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
