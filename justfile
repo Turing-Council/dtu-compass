@@ -13,7 +13,7 @@ down:
 
 lint: lint-backend lint-web
 typecheck: typecheck-backend typecheck-web
-test: test-backend test-domain-cov
+test: test-backend test-domain-cov test-web
 
 lint-backend:
     cd backend && uv run --locked ruff check . && uv run --locked ruff format --check .
@@ -27,13 +27,16 @@ typecheck-backend:
 typecheck-web:
     cd web && pnpm typecheck
 
-# No web tests yet.
 test-backend:
     cd backend && uv run --locked pytest --cov=dtuca --cov-report=
 
 # OPS-02: domain/ keeps >= 90% coverage (passes while it is empty). Run after test-backend.
 test-domain-cov: test-backend
     cd backend && uv run --locked coverage report --include='dtuca/domain/*' --fail-under=90
+
+# UX-01: WCAG AA contrast of every design-token pair (node:test, no dependencies).
+test-web:
+    cd web && pnpm test
 
 build-web:
     cd web && pnpm build

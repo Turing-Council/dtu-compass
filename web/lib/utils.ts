@@ -1,1 +1,10 @@
-export { cn } from "cn"
+import { createCn } from "cn/config";
+
+/**
+ * Class merging (clsx + tailwind-merge semantics). Knows the brand type scale, so `text-body`
+ * is merged as a font size and never drops a colour like `text-primary-foreground`.
+ * Import `cn` from here, not from "cn".
+ */
+export const cn = createCn({
+  extend: { classGroups: { "font-size": [{ text: ["display", "h1", "h2", "body", "caption", "label"] }] } },
+});

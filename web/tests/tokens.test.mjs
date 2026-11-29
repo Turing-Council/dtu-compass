@@ -1,0 +1,85 @@
+// WCAG 2.2 AA check of every text/background token pair in app/globals.css (UX-01),
+// plus the Turing Council brand contrast rules. Run: `pnpm test` (node:test, no dependencies).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const tokens = {};
+for (const [, name, light, dark] of css.matchAll(
+  /--([\w-]+):\s*light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)/gi,
+)) {
+  tokens[name] = { light: light.toLowerCase(), dark: dark.toLowerCase() };
+}
+
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const TEXT = 4.5; // body text, AA
+const UI = 3; // non-text: focus ring, input borders, chart marks (1.4.11)
+
+// [foreground token, background token, minimum ratio]
+const pairs = [
+  ...["background", "card", "popover", "muted", "secondary", "accent"].map((bg) => ["foreground", bg, TEXT]),
+  ...["background", "card", "popover", "muted"].map((bg) => ["muted-foreground", bg, TEXT]),
+  ["card-foreground", "card", TEXT],
+  ["popover-foreground", "popover", TEXT],
+  ["primary-foreground", "primary", TEXT],
+  ["secondary-foreground", "secondary", TEXT],
+  ["accent-foreground", "accent", TEXT],
+  ...["link", "success", "warning", "destructive"].flatMap((fg) => [
+    [fg, "background", TEXT],
+    [fg, "card", TEXT],
+  ]),
+  ["ring", "background", UI],
+  ["ring", "card", UI],
+  ["input", "background", UI],
+  ["input", "card", UI],
+  ["chart-bar", "card", UI],
+  ["chart-fail", "card", UI],
+  ["chart-bar", "background", UI],
+  ["chart-fail", "background", UI],
+];
+
+test("all tokens in the pair list are defined with light-dark()", () => {
+  for (const [fg, bg] of pairs) {
+    assert.ok(tokens[fg], `--${fg} missing`);
+    assert.ok(tokens[bg], `--${bg} missing`);
+  }
+});
+
+for (const scheme of ["light", "dark"]) {
+  for (const [fg, bg, min] of pairs) {
+    test(`${scheme}: --${fg} on --${bg} >= ${min}:1`, () => {
+      const ratio = contrast(tokens[fg][scheme], tokens[bg][scheme]);
+      assert.ok(ratio >= min, `${tokens[fg][scheme]} on ${tokens[bg][scheme]} is ${ratio.toFixed(2)}:1`);
+    });
+  }
+}
+
+// Brand book: blue and purple never as text on navy; orange, green and lilac never as text on white.
+const BLUE_PURPLE = ["#2f3eea", "#79238e"];
+const ORANGE_GREEN_LILAC = ["#fc7634", "#1fd082", "#c3c6ec"];
+const textTokens = [...new Set(pairs.filter(([, , min]) => min === TEXT).map(([fg]) => fg))];
+
+test("brand rule: no blue/purple text in dark, no orange/green/lilac text in light", () => {
+  for (const t of textTokens) {
+    assert.ok(!BLUE_PURPLE.includes(tokens[t].dark), `--${t} uses blue/purple on navy`);
+    assert.ok(!ORANGE_GREEN_LILAC.includes(tokens[t].light), `--${t} uses orange/green/lilac on white`);
+  }
+});
+
+test("contrast() matches known WCAG values", () => {
+  assert.equal(contrast("#000000", "#ffffff").toFixed(0), "21");
+  assert.equal(contrast("#ffffff", "#ffffff"), 1);
+});

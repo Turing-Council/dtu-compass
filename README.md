@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/compass.svg" alt="DTU Compass logo" width="88" height="88" />
+  <img src="assets/brand/dtu-compass-mark.svg" alt="DTU Compass logo" width="88" height="88" />
 </p>
 
 <h1 align="center">DTU Compass</h1>
