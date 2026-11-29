@@ -2,8 +2,9 @@
 
 import gzip
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -13,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from dtuca.catalogue.snapshot import SnapshotData, load_data
 from dtuca.db import models as m
-from dtuca.pipeline import cli
+from dtuca.pipeline import cli, export
 from dtuca.pipeline.export import ImportFormatError, import_release
 from dtuca.pipeline.fetch import RawStore
 from dtuca.pipeline.publish import current_release_id
@@ -153,3 +154,98 @@ def test_export_cli_reports_unpublished_database(session: Session, tmp_path: Pat
     assert cli.main(["export", "--release", "latest", "--out", str(tmp_path / "x.gz")]) == 1
     assert cli.main(["export", "--release", "abc", "--out", str(tmp_path / "x.gz")]) == 2
     assert not (tmp_path / "x.gz").exists()
+
+
+def _rewrite(src: Path, dst: Path, edit: Callable[[dict[str, Any]], dict[str, Any] | None]) -> Path:
+    """Copy an export, passing every row (not the header) through ``edit``; None drops the row.
+    The header counts follow."""
+    with gzip.open(src, "rt") as f:
+        header, *rest = (json.loads(line) for line in f)
+    kept = [row for row in map(edit, rest) if row is not None]
+    header["counts"] = {t: sum(1 for r in kept if r["t"] == t) for t in header["counts"]}
+    return _write(dst, header, *kept)
+
+
+def _newest_report(session: Session) -> dict[str, Any]:
+    stmt = select(m.DatasetRelease.validation_report_json).order_by(m.DatasetRelease.id.desc())
+    report = session.scalars(stmt).first()
+    assert report is not None
+    return dict(report)
+
+
+def test_import_revalidates_against_the_live_release(
+    session: Session, pipeline_store: RawStore, tmp_path: Path
+) -> None:
+    live = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
+    full = tmp_path / "full.jsonl.gz"
+    assert cli.main(["export", "--out", str(full)]) == 0
+
+    # A "demo" that lacks one of the live release's five offerings: over the 5 % loss gate.
+    def drop_02105(row: dict[str, Any]) -> dict[str, Any] | None:
+        r = row["r"]
+        return None if "02105" in (r.get("code"), r.get("to_code")) else row
+
+    small = _rewrite(full, tmp_path / "small.jsonl.gz", drop_02105)
+    assert cli.main(["import", "--in", str(small), "--publish"]) == 1
+    assert current_release_id(session) == live.release_id
+    newest = session.scalars(select(m.DatasetRelease).order_by(m.DatasetRelease.id.desc())).first()
+    assert newest is not None and newest.status == "candidate"
+    report = _newest_report(session)
+    assert not report["ok"] and any("missing" in e for e in report["errors"])
+    candidate = newest.id
+    session.expire_all()
+    assert cli.main(["import", "--in", str(small), "--publish", "--force"]) == 0
+    assert current_release_id(session) == candidate  # the same candidate, now forced
+
+
+def test_a_forged_ok_report_is_not_trusted(
+    session: Session, pipeline_store: RawStore, tmp_path: Path
+) -> None:
+    normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
+    full = tmp_path / "full.jsonl.gz"
+    assert cli.main(["export", "--out", str(full)]) == 0
+
+    def break_stats(row: dict[str, Any]) -> dict[str, Any] | None:
+        if row["t"] == "course":
+            row["r"]["stats_json"] = {"nonsense": True}
+        return row
+
+    forged = _rewrite(full, tmp_path / "forged.jsonl.gz", break_stats)
+    with gzip.open(forged, "rt") as f:
+        assert json.loads(f.readline())["release"]["validation_report_json"]["ok"] is True
+    before = current_release_id(session)
+    assert cli.main(["import", "--in", str(forged), "--publish"]) == 1
+    assert current_release_id(session) == before
+    report = _newest_report(session)
+    assert not report["ok"] and "stats_json invalid" in report["errors"][0]
+
+
+def test_reseeding_a_replaced_file_makes_it_live_again(
+    session: Session, pipeline_store: RawStore, tmp_path: Path
+) -> None:
+    normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
+    out = tmp_path / "a.jsonl.gz"
+    assert cli.main(["export", "--out", str(out)]) == 0
+    first, created = import_release(session, out, publish_it=True)
+    assert created and current_release_id(session) == first
+    newer = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
+    assert current_release_id(session) == newer.release_id
+    again, created = import_release(session, out, publish_it=True)
+    assert created and again not in (first, newer.release_id)
+    assert current_release_id(session) == again  # re-validated and republished, not a silent no-op
+
+
+def test_import_refuses_oversized_lines_and_files(
+    session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counts = {t.name: 0 for t in (export.PERSON, *export.TABLES)}
+    release: dict[str, Any] = {"sources_json": {}, **dict.fromkeys(export._RELEASE_COLUMNS)}
+    header = {"format": "dtuca-release", "version": 1, "release": release, "counts": counts}
+    big = _write(tmp_path / "big.gz", header, {"t": "person", "r": {"id": "x" * 5000}})
+    monkeypatch.setattr(export, "MAX_LINE_BYTES", 1000)
+    with pytest.raises(ImportFormatError, match="longer than 1000"):
+        import_release(session, big)
+    monkeypatch.setattr(export, "MAX_LINE_BYTES", 8 << 20)
+    monkeypatch.setattr(export, "MAX_TOTAL_BYTES", 1000)
+    with pytest.raises(ImportFormatError, match="more than 1000 bytes"):
+        import_release(session, big)

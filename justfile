@@ -22,7 +22,7 @@ seed file="":
     if [ -z "{{file}}" ]; then
       {{compose}} run --rm seed python -m dtuca.pipeline import --in /seed/demo-release.jsonl.gz --publish
     else
-      f="$(cd "$(dirname "{{file}}")" && pwd)/$(basename "{{file}}")"
+      cd "{{invocation_directory()}}" && f="$(cd "$(dirname "{{file}}")" && pwd)/$(basename "{{file}}")"; cd "{{justfile_directory()}}"
       {{compose}} run --rm -v "$f:/import/seed.jsonl.gz:ro" seed \
         python -m dtuca.pipeline import --in /import/seed.jsonl.gz --publish
     fi

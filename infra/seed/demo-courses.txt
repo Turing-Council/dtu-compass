@@ -1,64 +1,64 @@
 # Courses in the demo seed (infra/seed/demo-release.jsonl.gz), one code per line; `#` starts a comment.
 # Picked from a raw store to cover what the UI and API must handle: 02105 and 01005, codes with
-# letters, pass/fail grading, Danish-only courses, prerequisite chains, and courses with several terms
-# of grades and evaluations (the rest). Edit, then run `just seed-demo-build`.
+# letters, pass/fail grading, Danish-only courses, prerequisite chains, and courses with grades and
+# evaluations. Edit, then run `just seed-demo-build`.
 02105  # the usual smoke-test course
-01005  # first-semester maths
+01005  # not offered in 2026-2027: shows as discontinued, with 2020-2021 grades
+41B13  # code with letters, pass/fail, Danish
+42B77  # code with letters
 62B01  # code with letters
+62B06  # code with letters, Danish
 62B90  # code with letters
 62I01  # code with letters
+12950  # pass/fail
+22282  # pass/fail
 02369  # pass/fail
-02393  # pass/fail
 02443  # pass/fail
+12831  # Danish only
+62426  # Danish only
 01035  # Danish only
 01037  # Danish only
-01901  # Danish only
+41936  # many prerequisites
+41968  # many prerequisites
+02452  # many prerequisites
+10306  # prerequisite: 10303
+02467  # prerequisite: 02450
 01034
 01617
 01904
-01920
-02101
 02138
 02155
 02157
-02158
 02159
+02232
+02247
 02249
 02258
+02282
 02287
 02289
-02318
 02323
+02402
 02403
 02405
 02409
 02411
 02417
 02431
-02450
-02502
+02465
+02504
 02561
 02601
-02631
-02632
-02633
 02689
-02692
 02935
 02949
 10033
 10036
-10052
 10112
-10303
 10405
-10306  # prerequisite: 10303
-02467  # prerequisite: 02450
 25201
-25202  # prerequisite chain 25201 > 25202 > 25203 > 25204
+25202
 25203
 25204
-11B12  # code with letters, prerequisite chain
-11B24
-11B25
-11B27
+25350
+28932

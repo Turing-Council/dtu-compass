@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 import tempfile
+from collections.abc import Iterator
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -41,7 +42,9 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from dtuca.db import models as m
-from dtuca.pipeline.publish import PUBLISH_LOCK, current_release_id, publish
+from dtuca.pipeline.normalise.rows import ReleaseRows
+from dtuca.pipeline.publish import PUBLISH_LOCK, current_release_id, load_previous, publish
+from dtuca.pipeline.validate import validate
 
 FORMAT = "dtuca-release"
 VERSION = 1
@@ -62,13 +65,10 @@ TABLES = tuple(
         "course_embedding",
     )
 )
-_RELEASE_COLUMNS = (
-    "info_as_of",
-    "grades_as_of",
-    "evals_as_of",
-    "validation_report_json",
-    "embedding_model",
-)
+# validation_report_json is exported for reading but never imported: the importer re-validates.
+_RELEASE_COLUMNS = ("info_as_of", "grades_as_of", "evals_as_of", "embedding_model")
+MAX_LINE_BYTES = 8 << 20
+MAX_TOTAL_BYTES = 2 << 30
 
 
 class ExportError(RuntimeError):
@@ -149,6 +149,7 @@ def export_release(
         "release": {
             "sources_json": sources,
             **{c: _encode(getattr(release, c)) for c in _RELEASE_COLUMNS},
+            "validation_report_json": release.validation_report_json,
         },
         "counts": counts,
     }
@@ -174,27 +175,50 @@ def export_release(
 
 
 def _digest(path: Path) -> str:
+    """SHA-256 of the decompressed file; also proves the gzip stream is intact and within
+    ``MAX_TOTAL_BYTES`` before anything is written."""
     h = hashlib.sha256()
+    total = 0
     try:
         with gzip.open(path, "rb") as f:
             while chunk := f.read(1 << 20):
+                total += len(chunk)
+                if total > MAX_TOTAL_BYTES:
+                    raise ImportFormatError(
+                        f"{path}: more than {MAX_TOTAL_BYTES} bytes decompressed"
+                    )
                 h.update(chunk)
     except (OSError, EOFError) as e:  # BadGzipFile, truncated stream
         raise ImportFormatError(f"{path}: not a readable {FORMAT} file ({e})") from e
     return h.hexdigest()
 
 
+def _lines(f: Any) -> Iterator[bytes]:
+    """Lines of the decompressed stream, none longer than ``MAX_LINE_BYTES``."""
+    while line := f.readline(MAX_LINE_BYTES + 1):
+        if len(line) > MAX_LINE_BYTES:
+            raise ImportFormatError(f"a line is longer than {MAX_LINE_BYTES} bytes")
+        yield line
+
+
 def import_release(
     session: Session, path: Path, *, publish_it: bool = False, force: bool = False
 ) -> tuple[int, bool]:
     """Import ``path`` as a candidate release and optionally publish it (the normal publish
-    path: advisory lock, pointer switch). Returns ``(release_id, created)``; ``created`` is False
-    when the same file was imported before (nothing is duplicated and a release that is already
-    published or rolled back stays as it is)."""
-    digest = _digest(path)  # also proves the whole gzip stream is intact before anything is written
+    path: advisory lock, pointer switch). Returns ``(release_id, created)``.
+
+    The release gets a fresh validation report: the file's stored one is not trusted (a file can
+    say anything), so ``validate()`` runs on the imported rows against the live release (PIPE-06
+    gates, DQ-01) and a failing release stays a candidate unless ``force``.
+
+    The same file again creates nothing while an import of it is live or still a candidate (a
+    candidate is then published if asked). If every import of it was replaced or rolled back, it
+    is imported anew, so it goes through validation against today's live release."""
+    digest = _digest(path)
     with gzip.open(path, "rb") as f:
+        lines = _lines(f)
         try:
-            header = json.loads(f.readline())
+            header = json.loads(next(lines, b""))
         except ValueError as e:
             raise ImportFormatError(f"{path}: not a {FORMAT} file ({e})") from e
         if not isinstance(header, dict) or header.get("format") != FORMAT:
@@ -204,23 +228,36 @@ def import_release(
                 f"{path}: format version {header.get('version')!r}, this code reads {VERSION}; "
                 "re-export it with a matching version"
             )
-        existing = session.scalar(
-            select(m.DatasetRelease.id).where(
-                m.DatasetRelease.sources_json["imported"]["sha256"].astext == digest
-            )
+        earlier = session.execute(
+            select(m.DatasetRelease.id, m.DatasetRelease.status)
+            .where(m.DatasetRelease.sources_json["imported"]["sha256"].astext == digest)
+            .order_by(m.DatasetRelease.id.desc())
+        ).all()
+        live = current_release_id(session)
+        reuse = next((rid for rid, _ in earlier if rid == live), None) or next(
+            (rid for rid, status in earlier if status == "candidate"), None
         )
         try:
-            rid = existing if existing is not None else _write(session, header, f, digest)
+            rid = reuse if reuse is not None else _write(session, header, lines, digest)
         except (KeyError, TypeError, ValueError, ArithmeticError) as e:  # malformed line or value
             raise ImportFormatError(f"{path}: malformed content ({type(e).__name__}: {e})") from e
-    if publish_it:
-        release = session.get(m.DatasetRelease, rid)
-        if release is not None and release.status == "candidate":
-            publish(session, rid, force=force)
-    return rid, existing is None
+    if publish_it and rid != live:
+        publish(session, rid, force=force)
+    return rid, reuse is None
 
 
-def _write(session: Session, header: dict[str, Any], lines: Any, digest: str) -> int:
+# ReleaseRows field each table's rows go to, so the importer can run ``validate()`` on them.
+_ROW_LISTS = {
+    "course": "courses",
+    "course_term_stats": "term_stats",
+    "prereq_edge": "prereq_edges",
+    "prereq_hint": "prereq_hints",
+    "course_person": "course_persons",
+    "course_study_line": "course_study_lines",
+}
+
+
+def _write(session: Session, header: dict[str, Any], lines: Iterator[bytes], digest: str) -> int:
     meta, counts = header["release"], header["counts"]
     tables = {t.name: t for t in (PERSON, *TABLES)}
     if set(counts) != set(tables):
@@ -229,6 +266,9 @@ def _write(session: Session, header: dict[str, Any], lines: Any, digest: str) ->
     pending: list[dict[str, Any]] = []
     current = ""
     rid = 0
+    # shortcut: every row is held in memory for validate(), like a normal run holds its
+    # ReleaseRows; stream it if a release ever outgrows that.
+    rows = ReleaseRows(sources=meta["sources_json"])
 
     def flush() -> None:
         if pending and current == "person":  # global table: keep what is there
@@ -239,6 +279,7 @@ def _write(session: Session, header: dict[str, Any], lines: Any, digest: str) ->
 
     try:
         session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": PUBLISH_LOCK})
+        previous = load_previous(session)
         release = m.DatasetRelease(
             status="candidate",
             sources_json={**meta["sources_json"], "imported": {"sha256": digest}},
@@ -257,13 +298,21 @@ def _write(session: Session, header: dict[str, Any], lines: Any, digest: str) ->
                 current = name
             if unknown := set(line["r"]) - set(tables[name].c.keys()):
                 raise ImportFormatError(f"{name}: unknown columns {sorted(unknown)}")
-            pending.append({k: _decode(tables[name], k, v) for k, v in line["r"].items()})
+            row = {k: _decode(tables[name], k, v) for k, v in line["r"].items()}
+            pending.append(row)
             seen[name] += 1
+            if name == "person":
+                rows.persons[row["id"]] = row
+            elif name == "study_line":
+                rows.study_lines[row["code"]] = row
+            elif name in _ROW_LISTS:
+                getattr(rows, _ROW_LISTS[name]).append(row)
             if len(pending) >= CHUNK:
                 flush()
         flush()
         if seen != counts:
             raise ImportFormatError(f"row counts {seen} differ from the header {counts}")
+        release.validation_report_json = validate(rows, previous).model_dump(mode="json")
         session.commit()
     except BaseException:
         session.rollback()
