@@ -165,14 +165,14 @@ class PeriodSpan:
 
 
 def periods_and_span(periods: tuple[Period, ...], dur: Duration) -> PeriodSpan:
-    """``offered_periods`` (alternatives) vs ``span_periods`` (consecutive periods one run takes).
+    """``offered_periods`` (alternatives) vs ``span_periods`` (periods one run takes).
 
     A single run (13 or 3 weeks) occupies one period and several listed periods are alternatives.
     ``13 weeks + 3 weeks`` and ``16``/``26 weeks`` durations occupy ``parts`` periods starting
     in the first listed one; when the listed periods do not line up with that, the course is
-    flagged ambiguous.
-    shortcut: a ``13 + 13`` course (autumn + spring) counts as 2 periods although a calendar
-    walk autumn -> jan -> spring is 3; it is flagged, decide once real data shows how many.
+    flagged ambiguous. A 26-week course (``13 + 13``) runs autumn then spring: ``span_periods``
+    is 2 and the domain steps through the main periods only (ADR-003), so naming autumn,
+    spring or both is not ambiguous.
     """
     names = [p.value for p in periods]
     if dur.alternatives:
@@ -183,6 +183,8 @@ def periods_and_span(periods: tuple[Period, ...], dur: Duration) -> PeriodSpan:
         return PeriodSpan(names, 1, None)
     if not periods:
         return PeriodSpan([], dur.parts, None)
+    if dur.weeks == 2 * WEEKS_PER_PERIOD and set(periods) <= {Period.AUTUMN, Period.SPRING}:
+        return PeriodSpan(names[:1], dur.parts, None)  # autumn + spring (ADR-003)
     if len(periods) != dur.parts:
         reason = f"duration spans {dur.parts} periods but the schedule names {len(periods)}"
         return PeriodSpan(names, dur.parts, reason)

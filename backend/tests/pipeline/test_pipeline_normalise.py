@@ -167,8 +167,21 @@ def test_previous_codes_split_on_and_slash_comma(raw: str | None, expected: list
         ((Period.JUN,), "3 weeks", ["jun"], 1, False),
         ((Period.SPRING, Period.JUN), "13 weeks + 3 weeks", ["spring"], 2, False),  # spans both
         ((Period.AUTUMN, Period.JAN), "13 weeks + 3 weeks", ["autumn"], 2, False),
-        ((Period.AUTUMN, Period.SPRING), "13 weeks + 13 weeks", ["autumn"], 2, True),
-        ((Period.AUTUMN, Period.SPRING), "26 weeks", ["autumn"], 2, True),  # not stored as "either"
+        # ADR-003: 13 + 13 is autumn then spring, stored as one start period and span 2
+        ((Period.AUTUMN, Period.SPRING), "13 weeks + 13 weeks", ["autumn"], 2, False),
+        ((Period.AUTUMN, Period.SPRING), "26 weeks", ["autumn"], 2, False),
+        ((Period.AUTUMN,), "26 weeks", ["autumn"], 2, False),
+        ((Period.SPRING,), "26 weeks", ["spring"], 2, False),
+        # other shapes keep their flag
+        ((Period.AUTUMN, Period.JUN), "26 weeks", ["autumn"], 2, True),
+        ((Period.AUTUMN, Period.SPRING), "39 weeks", ["autumn", "spring"], 3, True),
+        (
+            (Period.AUTUMN, Period.JAN, Period.SPRING, Period.JUN),
+            "26 weeks",
+            ["autumn", "jan", "spring", "jun"],
+            2,
+            True,
+        ),
         ((Period.SPRING,), "16 weeks", ["spring"], 2, True),
         ((Period.SPRING, Period.JUN), "16 weeks", ["spring"], 2, False),
         ((Period.SPRING,), "13 weeks + 3 weeks", ["spring"], 2, True),  # names one of two
@@ -198,8 +211,14 @@ def test_offered_periods_vs_span(
     )
 
 
-def test_ambiguous_span_is_flagged_not_blocking(rows: ReleaseRows) -> None:
+def test_autumn_plus_spring_is_not_flagged(rows: ReleaseRows) -> None:
     c, *_, issues = one(record(schedule_raw="Autumn + Spring", duration_raw="13 weeks + 13 weeks"))
+    assert "ambiguous_span" not in [i.kind for i in issues]
+    assert (c["offered_periods"], c["span_periods"], c["duration_weeks"]) == (["autumn"], 2, 26)
+
+
+def test_ambiguous_span_is_flagged_not_blocking(rows: ReleaseRows) -> None:
+    c, *_, issues = one(record(schedule_raw="Autumn + June", duration_raw="26 weeks"))
     assert [i.kind for i in issues] == ["ambiguous_span"]
     assert issues[0].severity == "warning" and c["span_periods"] == 2
 
@@ -207,7 +226,7 @@ def test_ambiguous_span_is_flagged_not_blocking(rows: ReleaseRows) -> None:
 # --- prerequisites (CAT-09, §5 #14) ------------------------------------------------------------
 
 
-def test_regression_14_mandatory_prerequisites_are_kept(rows: ReleaseRows) -> None:
+def test_bug14_mandatory_prerequisites_are_kept(rows: ReleaseRows) -> None:
     """Edges: from the required course to the one that requires it; one group = OR."""
     edges = {
         (e["from_code"], e["kind"], e["group_id"])
@@ -225,7 +244,7 @@ def test_regression_14_mandatory_prerequisites_are_kept(rows: ReleaseRows) -> No
     assert recommended["01017"] == recommended["01019"] != recommended["02002"]
 
 
-def test_regression_14_no_digit_or_danish_letter_stripping() -> None:
+def test_bug14_no_digit_or_danish_letter_stripping() -> None:
     text = "02101/02102, KU181. Kendskab til matematik på 2. årgang æøå"
     _, edges, hints, _ = one(record(mandatory_prerequisites_raw=text))
     assert {(e["from_code"], e["kind"]) for e in edges} == {
@@ -261,7 +280,7 @@ def test_a_course_never_requires_itself() -> None:
 # --- teachers (CAT-07, §5 #15) -------------------------------------------------------------------
 
 
-def test_regression_15_each_year_has_its_own_teachers(rows: ReleaseRows) -> None:
+def test_bug15_each_year_has_its_own_teachers(rows: ReleaseRows) -> None:
     def teachers(year: str) -> list[tuple[str, str, int]]:
         found = [
             p for p in rows.course_persons if (p["code"], p["academic_year"]) == ("02105", year)

@@ -1,0 +1,7631 @@
+{
+ "aggregates": [
+  {
+   "courses": 43,
+   "metric": "fail_pct",
+   "ours": 6.57,
+   "reason": "bug10_zero_fail_average",
+   "status": "explained",
+   "v1_rule": 9.11,
+   "zeros": 12
+  },
+  {
+   "courses": 43,
+   "metric": "absent_pct",
+   "ours": 5.05,
+   "reason": "bug10_zero_fail_average",
+   "status": "explained",
+   "v1_rule": 6.39,
+   "zeros": 9
+  }
+ ],
+ "courses": [
+  {
+   "categories": [
+    "big_bsc"
+   ],
+   "code": "01001",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 10.0,
+     "reasons": [],
+     "reference": 10.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 6.8,
+     "reasons": [],
+     "reference": 6.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 79.4,
+     "reasons": [],
+     "reference": 79.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 13.9,
+     "reasons": [],
+     "reference": 13.9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 6.7,
+     "reasons": [],
+     "reference": 6.7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 3518,
+     "reasons": [],
+     "reference": 3518,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 1083,
+     "reasons": [],
+     "reference": 1083,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.06,
+     "reasons": [],
+     "reference": 4.06,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.42,
+     "reasons": [],
+     "reference": 4.42,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.77,
+     "reasons": [],
+     "reference": 3.77,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.97,
+     "reasons": [],
+     "reference": 3.97,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.68,
+     "reasons": [],
+     "reference": 3.68,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 6245,
+     "reasons": [],
+     "reference": 6245,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 2104,
+     "reasons": [],
+     "reference": 2104,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 2070,
+     "reasons": [],
+     "reference": 2070,
+     "status": "equal"
+    },
+    {
+     "detail": "1196 of 2070 workload votes (v1: of 2104 learning)",
+     "metric": "overworked_pct",
+     "ours": 57.8,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 56.8,
+     "status": "explained"
+    }
+   ],
+   "name": "Mathematics 1a (Polytechnical foundation)"
+  },
+  {
+   "categories": [
+    "big_bsc"
+   ],
+   "code": "01002",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 10.0,
+     "reasons": [],
+     "reference": 10.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 5.58,
+     "reasons": [],
+     "reference": 5.58,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 72.6,
+     "reasons": [],
+     "reference": 72.7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 19.6,
+     "reasons": [],
+     "reference": 19.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 7.8,
+     "reasons": [],
+     "reference": 7.7,
+     "status": "equal"
+    },
+    {
+     "detail": "F26: table 1179, ours 1183",
+     "metric": "total_students",
+     "ours": 3467,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 3463,
+     "status": "explained"
+    },
+    {
+     "detail": "F26: table 1179, ours 1183",
+     "metric": "students_per_term",
+     "ours": 1156,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 1154,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.82,
+     "reasons": [],
+     "reference": 3.82,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.18,
+     "reasons": [],
+     "reference": 4.18,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.6,
+     "reasons": [],
+     "reference": 3.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.65,
+     "reasons": [],
+     "reference": 3.65,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.47,
+     "reasons": [],
+     "reference": 3.47,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 3478,
+     "reasons": [],
+     "reference": 3478,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 1176,
+     "reasons": [],
+     "reference": 1176,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 1141,
+     "reasons": [],
+     "reference": 1141,
+     "status": "equal"
+    },
+    {
+     "detail": "549 of 1141 workload votes (v1: of 1176 learning)",
+     "metric": "overworked_pct",
+     "ours": 48.1,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 46.7,
+     "status": "explained"
+    }
+   ],
+   "name": "Mathematics 1b (Polytechnical foundation)"
+  },
+  {
+   "categories": [
+    "big_bsc"
+   ],
+   "code": "01227",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 6.1,
+     "reasons": [],
+     "reference": 6.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 72.7,
+     "reasons": [],
+     "reference": 72.7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 19.7,
+     "reasons": [],
+     "reference": 19.7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 7.6,
+     "reasons": [],
+     "reference": 7.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 132,
+     "reasons": [],
+     "reference": 132,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 62,
+     "reasons": [],
+     "reference": 62,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 2,
+     "reasons": [],
+     "reference": 2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.22,
+     "reasons": [],
+     "reference": 4.22,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.32,
+     "reasons": [],
+     "reference": 4.32,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.17,
+     "reasons": [],
+     "reference": 4.17,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.15,
+     "reasons": [],
+     "reference": 4.15,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.21,
+     "reasons": [],
+     "reference": 3.21,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 282,
+     "reasons": [],
+     "reference": 282,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 96,
+     "reasons": [],
+     "reference": 96,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 91,
+     "reasons": [],
+     "reference": 91,
+     "status": "equal"
+    },
+    {
+     "detail": "21 of 91 workload votes (v1: of 96 learning)",
+     "metric": "overworked_pct",
+     "ours": 23.1,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 21.9,
+     "status": "explained"
+    }
+   ],
+   "name": "Graph Theory"
+  },
+  {
+   "categories": [
+    "big_bsc"
+   ],
+   "code": "02002",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 5.44,
+     "reasons": [],
+     "reference": 5.44,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 73.3,
+     "reasons": [],
+     "reference": 73.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 20.0,
+     "reasons": [],
+     "reference": 20.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 6.6,
+     "reasons": [],
+     "reference": 6.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 3701,
+     "reasons": [],
+     "reference": 3701,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 1088,
+     "reasons": [],
+     "reference": 1088,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.44,
+     "reasons": [],
+     "reference": 3.44,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.7,
+     "reasons": [],
+     "reference": 3.7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.22,
+     "reasons": [],
+     "reference": 3.22,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.38,
+     "reasons": [],
+     "reference": 3.38,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.21,
+     "reasons": [],
+     "reference": 3.21,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 5702,
+     "reasons": [],
+     "reference": 5702,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 1920,
+     "reasons": [],
+     "reference": 1920,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 1878,
+     "reasons": [],
+     "reference": 1878,
+     "status": "equal"
+    },
+    {
+     "detail": "714 of 1878 workload votes (v1: of 1920 learning)",
+     "metric": "overworked_pct",
+     "ours": 38.0,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 37.2,
+     "status": "explained"
+    }
+   ],
+   "name": "Computer Programming (Polytechnical Foundation)"
+  },
+  {
+   "categories": [
+    "renamed_backfill",
+    "three_week",
+    "chain_backfill"
+   ],
+   "code": "02325",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 6.74,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 6.92,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 76.5,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 90.5,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 13.6,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 4.3,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 9.9,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 5.2,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 810,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 211,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 99,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 70,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 8,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.11,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 4.08,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.25,
+     "reasons": [],
+     "reference": 4.24,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.19,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.95,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.9,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 4.05,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.47,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.27,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 697,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 112,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 235,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 38,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 230,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 37,
+     "status": "explained"
+    },
+    {
+     "detail": "16 of 37 workload votes (v1: of 38 learning)",
+     "metric": "overworked_pct",
+     "ours": 47.4,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "bug09_overworked_denominator"
+     ],
+     "reference": 42.1,
+     "status": "explained"
+    }
+   ],
+   "name": "Programming Project"
+  },
+  {
+   "categories": [],
+   "code": "02326",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 4.87,
+     "reasons": [],
+     "reference": 4.87,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 62.0,
+     "reasons": [],
+     "reference": 62.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 24.3,
+     "reasons": [],
+     "reference": 24.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 13.6,
+     "reasons": [],
+     "reference": 13.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 1143,
+     "reasons": [],
+     "reference": 1143,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 190,
+     "reasons": [],
+     "reference": 190,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.54,
+     "reasons": [],
+     "reference": 3.54,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.9,
+     "reasons": [],
+     "reference": 3.9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.41,
+     "reasons": [],
+     "reference": 3.41,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.3,
+     "reasons": [],
+     "reference": 3.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.27,
+     "reasons": [],
+     "reference": 3.27,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 560,
+     "reasons": [],
+     "reference": 560,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 189,
+     "reasons": [],
+     "reference": 189,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 186,
+     "reasons": [],
+     "reference": 186,
+     "status": "equal"
+    },
+    {
+     "detail": "73 of 186 workload votes (v1: of 189 learning)",
+     "metric": "overworked_pct",
+     "ours": 39.2,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 38.6,
+     "status": "explained"
+    }
+   ],
+   "name": "Algorithms and Data Structures"
+  },
+  {
+   "categories": [
+    "renamed_backfill",
+    "chain_backfill"
+   ],
+   "code": "02335",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 6.68,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 6.96,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 83.1,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 84.9,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 7.7,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 5.6,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 9.2,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 9.5,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 662,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 621,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 92,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 101,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 7,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 6,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.39,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.41,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.61,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.63,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.11,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.13,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.45,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.47,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.64,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.62,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 473,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 449,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 159,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 151,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 157,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 149,
+     "status": "explained"
+    },
+    {
+     "detail": "77 of 149 workload votes (v1: of 151 learning)",
+     "metric": "overworked_pct",
+     "ours": 52.9,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "bug09_overworked_denominator"
+     ],
+     "reference": 51.0,
+     "status": "explained"
+    }
+   ],
+   "name": "Operating Systems"
+  },
+  {
+   "categories": [
+    "big_bsc"
+   ],
+   "code": "02402",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 5.49,
+     "reasons": [],
+     "reference": 5.49,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 73.7,
+     "reasons": [],
+     "reference": 73.7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 19.4,
+     "reasons": [],
+     "reference": 19.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 6.9,
+     "reasons": [],
+     "reference": 6.9,
+     "status": "equal"
+    },
+    {
+     "detail": "F25: table 649, ours 648",
+     "metric": "total_students",
+     "ours": 3366,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 3367,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 561,
+     "reasons": [],
+     "reference": 561,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.64,
+     "reasons": [],
+     "reference": 3.64,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.82,
+     "reasons": [],
+     "reference": 3.82,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.25,
+     "reasons": [],
+     "reference": 3.25,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.84,
+     "reasons": [],
+     "reference": 3.84,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.12,
+     "reasons": [],
+     "reference": 3.12,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 4103,
+     "reasons": [],
+     "reference": 4103,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 1385,
+     "reasons": [],
+     "reference": 1385,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 1351,
+     "reasons": [],
+     "reference": 1351,
+     "status": "equal"
+    },
+    {
+     "detail": "393 of 1351 workload votes (v1: of 1385 learning)",
+     "metric": "overworked_pct",
+     "ours": 29.1,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 28.4,
+     "status": "explained"
+    }
+   ],
+   "name": "Statistics (Polytechnical Foundation)"
+  },
+  {
+   "categories": [
+    "msc",
+    "three_week"
+   ],
+   "code": "02441",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 8.26,
+     "reasons": [],
+     "reference": 8.26,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 94.2,
+     "reasons": [],
+     "reference": 94.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 2.1,
+     "reasons": [],
+     "reference": 2.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 3.8,
+     "reasons": [],
+     "reference": 3.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 240,
+     "reasons": [],
+     "reference": 240,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 40,
+     "reasons": [],
+     "reference": 40,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.99,
+     "reasons": [],
+     "reference": 3.99,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.15,
+     "reasons": [],
+     "reference": 4.15,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.87,
+     "reasons": [],
+     "reference": 3.87,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.94,
+     "reasons": [],
+     "reference": 3.94,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.9,
+     "reasons": [],
+     "reference": 3.9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 192,
+     "reasons": [],
+     "reference": 192,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 66,
+     "reasons": [],
+     "reference": 66,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 63,
+     "reasons": [],
+     "reference": 63,
+     "status": "equal"
+    },
+    {
+     "detail": "42 of 63 workload votes (v1: of 66 learning)",
+     "metric": "overworked_pct",
+     "ours": 66.7,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 63.6,
+     "status": "explained"
+    }
+   ],
+   "name": "Applied Statistics and Statistical Software"
+  },
+  {
+   "categories": [
+    "big_bsc",
+    "renamed_backfill"
+   ],
+   "code": "02451",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "E25: table 70, ours none",
+     "metric": "avg_grade",
+     "ours": 5.28,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 5.25,
+     "status": "explained"
+    },
+    {
+     "detail": "E25: table 70, ours none",
+     "metric": "pass_pct",
+     "ours": 73.6,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 73.0,
+     "status": "explained"
+    },
+    {
+     "detail": "E25: table 70, ours none",
+     "metric": "fail_pct",
+     "ours": 17.0,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 17.3,
+     "status": "explained"
+    },
+    {
+     "detail": "E25: table 70, ours none",
+     "metric": "absent_pct",
+     "ours": 9.4,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 9.7,
+     "status": "explained"
+    },
+    {
+     "detail": "E25: table 70, ours none",
+     "metric": "total_students",
+     "ours": 5995,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 6065,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 545,
+     "reasons": [],
+     "reference": 545,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 11,
+     "reasons": [],
+     "reference": 11,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.77,
+     "reasons": [],
+     "reference": 3.77,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.12,
+     "reasons": [],
+     "reference": 4.12,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.48,
+     "reasons": [],
+     "reference": 3.48,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.71,
+     "reasons": [],
+     "reference": 3.71,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.83,
+     "reasons": [],
+     "reference": 3.83,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 3993,
+     "reasons": [],
+     "reference": 3993,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 1345,
+     "reasons": [],
+     "reference": 1345,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 1318,
+     "reasons": [],
+     "reference": 1318,
+     "status": "equal"
+    },
+    {
+     "detail": "827 of 1318 workload votes (v1: of 1345 learning)",
+     "metric": "overworked_pct",
+     "ours": 62.7,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 61.5,
+     "status": "explained"
+    }
+   ],
+   "name": "Introduction to Machine Learning"
+  },
+  {
+   "categories": [
+    "msc"
+   ],
+   "code": "02586",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 7.29,
+     "reasons": [],
+     "reference": 7.29,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 82.5,
+     "reasons": [],
+     "reference": 82.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 9.5,
+     "reasons": [],
+     "reference": 9.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 7.9,
+     "reasons": [],
+     "reference": 7.9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 63,
+     "reasons": [],
+     "reference": 63,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 21,
+     "reasons": [],
+     "reference": 21,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.71,
+     "reasons": [],
+     "reference": 3.71,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.85,
+     "reasons": [],
+     "reference": 3.85,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.27,
+     "reasons": [],
+     "reference": 3.27,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.0,
+     "reasons": [],
+     "reference": 4.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.5,
+     "reasons": [],
+     "reference": 3.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 78,
+     "reasons": [],
+     "reference": 78,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 26,
+     "reasons": [],
+     "reference": 26,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 26,
+     "reasons": [],
+     "reference": 26,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 46.2,
+     "reasons": [],
+     "reference": 46.2,
+     "status": "equal"
+    }
+   ],
+   "name": "Statistical Genetics"
+  },
+  {
+   "categories": [
+    "low_votes",
+    "no_grade_data"
+   ],
+   "code": "10306",
+   "grade_state": "no_data",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 1,
+     "reasons": [],
+     "reference": 1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 1,
+     "reasons": [],
+     "reference": 1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 100.0,
+     "reasons": [],
+     "reference": 100.0,
+     "status": "equal"
+    }
+   ],
+   "name": "Theory of 2D materials and Strong Light-Matter Interaction"
+  },
+  {
+   "categories": [
+    "big_bsc",
+    "three_week",
+    "zero_fail"
+   ],
+   "code": "10402",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 9.66,
+     "reasons": [],
+     "reference": 9.66,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 98.0,
+     "reasons": [],
+     "reference": 98.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 2.0,
+     "reasons": [],
+     "reference": 2.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 101,
+     "reasons": [],
+     "reference": 101,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 17,
+     "reasons": [],
+     "reference": 17,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.44,
+     "reasons": [],
+     "reference": 4.44,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.74,
+     "reasons": [],
+     "reference": 4.74,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.6,
+     "reasons": [],
+     "reference": 4.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.97,
+     "reasons": [],
+     "reference": 3.97,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 2.74,
+     "reasons": [],
+     "reference": 2.74,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 174,
+     "reasons": [],
+     "reference": 174,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 58,
+     "reasons": [],
+     "reference": 58,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 58,
+     "reasons": [],
+     "reference": 58,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 6.9,
+     "reasons": [],
+     "reference": 6.9,
+     "status": "equal"
+    }
+   ],
+   "name": "Fusion energy – engineering and physics"
+  },
+  {
+   "categories": [
+    "no_grade_data"
+   ],
+   "code": "10550",
+   "grade_state": "no_data",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 2.5,
+     "reasons": [],
+     "reference": 2.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "DigiQ PhD School on Quantum Technology"
+  },
+  {
+   "categories": [
+    "pass_fail",
+    "renamed_backfill"
+   ],
+   "code": "12950",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 2.5,
+     "reasons": [],
+     "reference": 2.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 99.3,
+     "reasons": [],
+     "reference": 99.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.6,
+     "reasons": [],
+     "reference": 0.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.1,
+     "reasons": [],
+     "reference": 0.1,
+     "status": "equal"
+    },
+    {
+     "detail": "F22: table 96, ours 75",
+     "metric": "total_students",
+     "ours": 1555,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 1576,
+     "status": "explained"
+    },
+    {
+     "detail": "F22: table 96, ours 75",
+     "metric": "students_per_term",
+     "ours": 130,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 131,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 12,
+     "reasons": [],
+     "reference": 12,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Sustainability evaluation and communication"
+  },
+  {
+   "categories": [
+    "msc",
+    "zero_fail"
+   ],
+   "code": "22117",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 10.31,
+     "reasons": [],
+     "reference": 10.31,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 96.9,
+     "reasons": [],
+     "reference": 96.9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 3.1,
+     "reasons": [],
+     "reference": 3.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 491,
+     "reasons": [],
+     "reference": 491,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 82,
+     "reasons": [],
+     "reference": 82,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.91,
+     "reasons": [],
+     "reference": 3.91,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.0,
+     "reasons": [],
+     "reference": 4.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.77,
+     "reasons": [],
+     "reference": 3.77,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.96,
+     "reasons": [],
+     "reference": 3.96,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.31,
+     "reasons": [],
+     "reference": 3.31,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 525,
+     "reasons": [],
+     "reference": 525,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 178,
+     "reasons": [],
+     "reference": 178,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 172,
+     "reasons": [],
+     "reference": 172,
+     "status": "equal"
+    },
+    {
+     "detail": "57 of 172 workload votes (v1: of 178 learning)",
+     "metric": "overworked_pct",
+     "ours": 33.1,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 32.0,
+     "status": "explained"
+    }
+   ],
+   "name": "Protein structure and computational biology"
+  },
+  {
+   "categories": [
+    "pass_fail",
+    "low_votes",
+    "zero_fail"
+   ],
+   "code": "25212",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 2.5,
+     "reasons": [],
+     "reference": 2.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 100.0,
+     "reasons": [],
+     "reference": 100.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 11,
+     "reasons": [],
+     "reference": 11,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 2,
+     "reasons": [],
+     "reference": 2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.92,
+     "reasons": [],
+     "reference": 3.92,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.0,
+     "reasons": [],
+     "reference": 4.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.88,
+     "reasons": [],
+     "reference": 3.88,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.88,
+     "reasons": [],
+     "reference": 3.88,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.12,
+     "reasons": [],
+     "reference": 3.12,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 24,
+     "reasons": [],
+     "reference": 24,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 8,
+     "reasons": [],
+     "reference": 8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 8,
+     "reasons": [],
+     "reference": 8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 25.0,
+     "reasons": [],
+     "reference": 25.0,
+     "status": "equal"
+    }
+   ],
+   "name": "Fisheries Engineer Project in Greenland I"
+  },
+  {
+   "categories": [
+    "msc",
+    "three_week"
+   ],
+   "code": "25312",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 6.73,
+     "reasons": [],
+     "reference": 6.73,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 95.3,
+     "reasons": [],
+     "reference": 95.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 2.3,
+     "reasons": [],
+     "reference": 2.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 2.3,
+     "reasons": [],
+     "reference": 2.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 43,
+     "reasons": [],
+     "reference": 43,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 7,
+     "reasons": [],
+     "reference": 7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.08,
+     "reasons": [],
+     "reference": 4.08,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.94,
+     "reasons": [],
+     "reference": 3.94,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.71,
+     "reasons": [],
+     "reference": 3.71,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.59,
+     "reasons": [],
+     "reference": 4.59,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.82,
+     "reasons": [],
+     "reference": 3.82,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 50,
+     "reasons": [],
+     "reference": 50,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 16,
+     "reasons": [],
+     "reference": 16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 17,
+     "reasons": [],
+     "reference": 17,
+     "status": "equal"
+    },
+    {
+     "detail": "12 of 17 workload votes (v1: of 16 learning)",
+     "metric": "overworked_pct",
+     "ours": 70.6,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 75.0,
+     "status": "explained"
+    }
+   ],
+   "name": "Fisheries systems – management and modelling"
+  },
+  {
+   "categories": [
+    "decimal_ects",
+    "no_grade_data"
+   ],
+   "code": "25829",
+   "grade_state": "no_data",
+   "metrics": [
+    {
+     "detail": "v1 5 = 10 x 0.5",
+     "metric": "ects",
+     "ours": 0.5,
+     "reasons": [
+      "bug11_decimal_ects"
+     ],
+     "reference": 5.0,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Journal club in aquatic animal health (4)"
+  },
+  {
+   "categories": [
+    "decimal_ects",
+    "no_grade_data"
+   ],
+   "code": "25831",
+   "grade_state": "no_data",
+   "metrics": [
+    {
+     "detail": "v1 5 = 10 x 0.5",
+     "metric": "ects",
+     "ours": 0.5,
+     "reasons": [
+      "bug11_decimal_ects"
+     ],
+     "reference": 5.0,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Journal club in aquatic animal health (5)"
+  },
+  {
+   "categories": [
+    "decimal_ects",
+    "no_grade_data"
+   ],
+   "code": "25832",
+   "grade_state": "no_data",
+   "metrics": [
+    {
+     "detail": "v1 5 = 10 x 0.5",
+     "metric": "ects",
+     "ours": 0.5,
+     "reasons": [
+      "bug11_decimal_ects"
+     ],
+     "reference": 5.0,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Journal club in aquatic animal health (6)"
+  },
+  {
+   "categories": [
+    "msc"
+   ],
+   "code": "26422",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 7.3,
+     "reasons": [],
+     "reference": 7.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 81.2,
+     "reasons": [],
+     "reference": 81.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 8.0,
+     "reasons": [],
+     "reference": 8.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 10.8,
+     "reasons": [],
+     "reference": 10.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 287,
+     "reasons": [],
+     "reference": 287,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 46,
+     "reasons": [],
+     "reference": 46,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.78,
+     "reasons": [],
+     "reference": 3.78,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.17,
+     "reasons": [],
+     "reference": 4.17,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.65,
+     "reasons": [],
+     "reference": 3.65,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.5,
+     "reasons": [],
+     "reference": 3.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.44,
+     "reasons": [],
+     "reference": 3.44,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 324,
+     "reasons": [],
+     "reference": 324,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 109,
+     "reasons": [],
+     "reference": 109,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 106,
+     "reasons": [],
+     "reference": 106,
+     "status": "equal"
+    },
+    {
+     "detail": "41 of 106 workload votes (v1: of 109 learning)",
+     "metric": "overworked_pct",
+     "ours": 38.7,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 37.6,
+     "status": "explained"
+    }
+   ],
+   "name": "Biomolecular Chemistry"
+  },
+  {
+   "categories": [
+    "big_bsc",
+    "low_votes"
+   ],
+   "code": "26820",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 5.18,
+     "reasons": [],
+     "reference": 5.18,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 62.5,
+     "reasons": [],
+     "reference": 62.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 6.2,
+     "reasons": [],
+     "reference": 6.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 31.2,
+     "reasons": [],
+     "reference": 31.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 16,
+     "reasons": [],
+     "reference": 16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 8,
+     "reasons": [],
+     "reference": 8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 2,
+     "reasons": [],
+     "reference": 2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.94,
+     "reasons": [],
+     "reference": 3.94,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.17,
+     "reasons": [],
+     "reference": 4.17,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.0,
+     "reasons": [],
+     "reference": 4.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.67,
+     "reasons": [],
+     "reference": 3.67,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.0,
+     "reasons": [],
+     "reference": 3.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 18,
+     "reasons": [],
+     "reference": 18,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 16.7,
+     "reasons": [],
+     "reference": 16.7,
+     "status": "equal"
+    }
+   ],
+   "name": "Physical Chemistry (online)"
+  },
+  {
+   "categories": [
+    "big_bsc"
+   ],
+   "code": "27020",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 6.36,
+     "reasons": [],
+     "reference": 6.36,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 91.0,
+     "reasons": [],
+     "reference": 91.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 5.5,
+     "reasons": [],
+     "reference": 5.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 3.5,
+     "reasons": [],
+     "reference": 3.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 3183,
+     "reasons": [],
+     "reference": 3183,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 316,
+     "reasons": [],
+     "reference": 316,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 10,
+     "reasons": [],
+     "reference": 10,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 2.2,
+     "reasons": [],
+     "reference": 2.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 2.41,
+     "reasons": [],
+     "reference": 2.41,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 2.04,
+     "reasons": [],
+     "reference": 2.04,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 2.15,
+     "reasons": [],
+     "reference": 2.15,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 2.8,
+     "reasons": [],
+     "reference": 2.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 4424,
+     "reasons": [],
+     "reference": 4424,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 1495,
+     "reasons": [],
+     "reference": 1495,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 1456,
+     "reasons": [],
+     "reference": 1456,
+     "status": "equal"
+    },
+    {
+     "detail": "266 of 1456 workload votes (v1: of 1495 learning)",
+     "metric": "overworked_pct",
+     "ours": 18.3,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 17.8,
+     "status": "explained"
+    }
+   ],
+   "name": "Bioengineering (Polytechnical Foundation)"
+  },
+  {
+   "categories": [
+    "msc",
+    "zero_fail"
+   ],
+   "code": "28750",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 7.5,
+     "reasons": [],
+     "reference": 7.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 9.62,
+     "reasons": [],
+     "reference": 9.62,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 100.0,
+     "reasons": [],
+     "reference": 100.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 16,
+     "reasons": [],
+     "reference": 16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 16,
+     "reasons": [],
+     "reference": 16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 1,
+     "reasons": [],
+     "reference": 1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.38,
+     "reasons": [],
+     "reference": 3.38,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.6,
+     "reasons": [],
+     "reference": 3.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.4,
+     "reasons": [],
+     "reference": 3.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.13,
+     "reasons": [],
+     "reference": 3.13,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.13,
+     "reasons": [],
+     "reference": 3.13,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 45,
+     "reasons": [],
+     "reference": 45,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 15,
+     "reasons": [],
+     "reference": 15,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 15,
+     "reasons": [],
+     "reference": 15,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 33.3,
+     "reasons": [],
+     "reference": 33.3,
+     "status": "equal"
+    }
+   ],
+   "name": "Systematic Methods for Process  Design and Analysis"
+  },
+  {
+   "categories": [
+    "msc",
+    "renamed_backfill",
+    "zero_fail"
+   ],
+   "code": "30784",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 10.29,
+     "reasons": [],
+     "reference": 10.29,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 97.4,
+     "reasons": [],
+     "reference": 97.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 2.6,
+     "reasons": [],
+     "reference": 2.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 39,
+     "reasons": [],
+     "reference": 39,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 13,
+     "reasons": [],
+     "reference": 13,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.61,
+     "reasons": [],
+     "reference": 3.61,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.0,
+     "reasons": [],
+     "reference": 4.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.81,
+     "reasons": [],
+     "reference": 3.81,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.0,
+     "reasons": [],
+     "reference": 3.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.43,
+     "reasons": [],
+     "reference": 3.43,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 64,
+     "reasons": [],
+     "reference": 64,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 22,
+     "reasons": [],
+     "reference": 22,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 21,
+     "reasons": [],
+     "reference": 21,
+     "status": "equal"
+    },
+    {
+     "detail": "9 of 21 workload votes (v1: of 22 learning)",
+     "metric": "overworked_pct",
+     "ours": 42.9,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 40.9,
+     "status": "explained"
+    }
+   ],
+   "name": "X-ray and gamma-ray detectors for space instrumentation"
+  },
+  {
+   "categories": [
+    "no_grade_data"
+   ],
+   "code": "34064",
+   "grade_state": "no_data",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Waveguide optics"
+  },
+  {
+   "categories": [
+    "msc"
+   ],
+   "code": "34366",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 9.43,
+     "reasons": [],
+     "reference": 9.43,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 96.2,
+     "reasons": [],
+     "reference": 96.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.7,
+     "reasons": [],
+     "reference": 0.7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 3.1,
+     "reasons": [],
+     "reference": 3.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 585,
+     "reasons": [],
+     "reference": 585,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 98,
+     "reasons": [],
+     "reference": 98,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.52,
+     "reasons": [],
+     "reference": 3.52,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.55,
+     "reasons": [],
+     "reference": 3.55,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.5,
+     "reasons": [],
+     "reference": 3.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.52,
+     "reasons": [],
+     "reference": 3.52,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 2.93,
+     "reasons": [],
+     "reference": 2.93,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 491,
+     "reasons": [],
+     "reference": 491,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 165,
+     "reasons": [],
+     "reference": 165,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 161,
+     "reasons": [],
+     "reference": 161,
+     "status": "equal"
+    },
+    {
+     "detail": "30 of 161 workload votes (v1: of 165 learning)",
+     "metric": "overworked_pct",
+     "ours": 18.6,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 18.2,
+     "status": "explained"
+    }
+   ],
+   "name": "Intelligent systems"
+  },
+  {
+   "categories": [
+    "msc",
+    "pass_fail"
+   ],
+   "code": "34657",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 10.0,
+     "reasons": [],
+     "reference": 10.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 97.4,
+     "reasons": [],
+     "reference": 97.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 2.6,
+     "reasons": [],
+     "reference": 2.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 39,
+     "reasons": [],
+     "reference": 39,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 13,
+     "reasons": [],
+     "reference": 13,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.14,
+     "reasons": [],
+     "reference": 4.14,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.16,
+     "reasons": [],
+     "reference": 4.16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.16,
+     "reasons": [],
+     "reference": 4.16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.11,
+     "reasons": [],
+     "reference": 4.11,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.37,
+     "reasons": [],
+     "reference": 3.37,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 56,
+     "reasons": [],
+     "reference": 56,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 19,
+     "reasons": [],
+     "reference": 19,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 19,
+     "reasons": [],
+     "reference": 19,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 36.8,
+     "reasons": [],
+     "reference": 36.8,
+     "status": "equal"
+    }
+   ],
+   "name": "System level integrated circuit design"
+  },
+  {
+   "categories": [
+    "pass_fail",
+    "renamed_backfill",
+    "low_votes"
+   ],
+   "code": "34791",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 72.2,
+     "reasons": [],
+     "reference": 72.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 14.8,
+     "reasons": [],
+     "reference": 14.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 13.0,
+     "reasons": [],
+     "reference": 13.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 54,
+     "reasons": [],
+     "reference": 54,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 9,
+     "reasons": [],
+     "reference": 9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.78,
+     "reasons": [],
+     "reference": 4.78,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.89,
+     "reasons": [],
+     "reference": 4.89,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.67,
+     "reasons": [],
+     "reference": 4.67,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.78,
+     "reasons": [],
+     "reference": 4.78,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 4.22,
+     "reasons": [],
+     "reference": 4.22,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 27,
+     "reasons": [],
+     "reference": 27,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 9,
+     "reasons": [],
+     "reference": 9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 9,
+     "reasons": [],
+     "reference": 9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 66.7,
+     "reasons": [],
+     "reference": 66.7,
+     "status": "equal"
+    }
+   ],
+   "name": "PhD Course - Topics in advanced control"
+  },
+  {
+   "categories": [
+    "msc",
+    "renamed_backfill"
+   ],
+   "code": "38108",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 9.36,
+     "reasons": [],
+     "reference": 9.36,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 98.8,
+     "reasons": [],
+     "reference": 98.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.1,
+     "reasons": [],
+     "reference": 0.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 1.2,
+     "reasons": [],
+     "reference": 1.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 1634,
+     "reasons": [],
+     "reference": 1634,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 272,
+     "reasons": [],
+     "reference": 272,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.46,
+     "reasons": [],
+     "reference": 3.46,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.33,
+     "reasons": [],
+     "reference": 3.33,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.3,
+     "reasons": [],
+     "reference": 3.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.76,
+     "reasons": [],
+     "reference": 3.76,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 2.87,
+     "reasons": [],
+     "reference": 2.87,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 1844,
+     "reasons": [],
+     "reference": 1844,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 625,
+     "reasons": [],
+     "reference": 625,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 607,
+     "reasons": [],
+     "reference": 607,
+     "status": "equal"
+    },
+    {
+     "detail": "119 of 607 workload votes (v1: of 625 learning)",
+     "metric": "overworked_pct",
+     "ours": 19.6,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 19.0,
+     "status": "explained"
+    }
+   ],
+   "name": "Technology and Innovation Management"
+  },
+  {
+   "categories": [
+    "msc",
+    "pass_fail",
+    "three_week",
+    "zero_fail"
+   ],
+   "code": "41113",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 99.1,
+     "reasons": [],
+     "reference": 99.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.9,
+     "reasons": [],
+     "reference": 0.9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 113,
+     "reasons": [],
+     "reference": 113,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 19,
+     "reasons": [],
+     "reference": 19,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.64,
+     "reasons": [],
+     "reference": 4.64,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.73,
+     "reasons": [],
+     "reference": 4.73,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.73,
+     "reasons": [],
+     "reference": 4.73,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.47,
+     "reasons": [],
+     "reference": 4.47,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.53,
+     "reasons": [],
+     "reference": 3.53,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 45,
+     "reasons": [],
+     "reference": 45,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 15,
+     "reasons": [],
+     "reference": 15,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 15,
+     "reasons": [],
+     "reference": 15,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 40.0,
+     "reasons": [],
+     "reference": 40.0,
+     "status": "equal"
+    }
+   ],
+   "name": "Computer modelling for marine and coastal engineering"
+  },
+  {
+   "categories": [
+    "msc"
+   ],
+   "code": "41420",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 10.0,
+     "reasons": [],
+     "reference": 10.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 8.01,
+     "reasons": [],
+     "reference": 8.01,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 97.1,
+     "reasons": [],
+     "reference": 97.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.6,
+     "reasons": [],
+     "reference": 0.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 2.3,
+     "reasons": [],
+     "reference": 2.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 174,
+     "reasons": [],
+     "reference": 174,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 29,
+     "reasons": [],
+     "reference": 29,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.15,
+     "reasons": [],
+     "reference": 4.15,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.4,
+     "reasons": [],
+     "reference": 4.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.91,
+     "reasons": [],
+     "reference": 3.91,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.14,
+     "reasons": [],
+     "reference": 4.14,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.78,
+     "reasons": [],
+     "reference": 3.78,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 259,
+     "reasons": [],
+     "reference": 259,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 87,
+     "reasons": [],
+     "reference": 87,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 87,
+     "reasons": [],
+     "reference": 87,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 63.2,
+     "reasons": [],
+     "reference": 63.2,
+     "status": "equal"
+    }
+   ],
+   "name": "Refrigeration and Heat Pump Technology"
+  },
+  {
+   "categories": [
+    "low_votes"
+   ],
+   "code": "41864",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 5.31,
+     "reasons": [],
+     "reference": 5.31,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 84.6,
+     "reasons": [],
+     "reference": 84.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 15.4,
+     "reasons": [],
+     "reference": 15.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 13,
+     "reasons": [],
+     "reference": 13,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 2,
+     "reasons": [],
+     "reference": 2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.19,
+     "reasons": [],
+     "reference": 4.19,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.14,
+     "reasons": [],
+     "reference": 4.14,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.86,
+     "reasons": [],
+     "reference": 3.86,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.57,
+     "reasons": [],
+     "reference": 4.57,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.43,
+     "reasons": [],
+     "reference": 3.43,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 21,
+     "reasons": [],
+     "reference": 21,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 7,
+     "reasons": [],
+     "reference": 7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 7,
+     "reasons": [],
+     "reference": 7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 42.9,
+     "reasons": [],
+     "reference": 42.9,
+     "status": "equal"
+    }
+   ],
+   "name": "Process technology"
+  },
+  {
+   "categories": [
+    "msc",
+    "renamed_backfill",
+    "chain_backfill"
+   ],
+   "code": "41972",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "F21: table 19, ours none",
+     "metric": "avg_grade",
+     "ours": 7.83,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 7.95,
+     "status": "explained"
+    },
+    {
+     "detail": "F21: table 19, ours none",
+     "metric": "pass_pct",
+     "ours": 89.0,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 91.2,
+     "status": "explained"
+    },
+    {
+     "detail": "F21: table 19, ours none",
+     "metric": "fail_pct",
+     "ours": 4.2,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 4.5,
+     "status": "explained"
+    },
+    {
+     "detail": "F21: table 19, ours none",
+     "metric": "absent_pct",
+     "ours": 6.8,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 4.3,
+     "status": "explained"
+    },
+    {
+     "detail": "F21: table 19, ours none",
+     "metric": "total_students",
+     "ours": 501,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 352,
+     "status": "explained"
+    },
+    {
+     "detail": "F21: table 19, ours none",
+     "metric": "students_per_term",
+     "ours": 84,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 59,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "F22: table 14, ours none",
+     "metric": "rating",
+     "ours": 3.1,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 3.21,
+     "status": "explained"
+    },
+    {
+     "detail": "F22: table 14, ours none",
+     "metric": "learning",
+     "ours": 3.69,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 3.79,
+     "status": "explained"
+    },
+    {
+     "detail": "F22: table 14, ours none",
+     "metric": "motivation",
+     "ours": 3.32,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 3.43,
+     "status": "explained"
+    },
+    {
+     "detail": "F22: table 14, ours none",
+     "metric": "feedback",
+     "ours": 2.28,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 2.38,
+     "status": "explained"
+    },
+    {
+     "detail": "F22: table 14, ours none",
+     "metric": "workload",
+     "ours": 3.43,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 3.49,
+     "status": "explained"
+    },
+    {
+     "detail": "F22: table 14, ours none",
+     "metric": "rating_votes",
+     "ours": 386,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 350,
+     "status": "explained"
+    },
+    {
+     "detail": "F22: table 14, ours none",
+     "metric": "learning_votes",
+     "ours": 131,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 119,
+     "status": "explained"
+    },
+    {
+     "detail": "F22: table 14, ours none",
+     "metric": "workload_votes",
+     "ours": 128,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 114,
+     "status": "explained"
+    },
+    {
+     "detail": "F22: table 14, ours none",
+     "metric": "overworked_pct",
+     "ours": 38.3,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 42.0,
+     "status": "explained"
+    }
+   ],
+   "name": "Plated Steel Structures"
+  },
+  {
+   "categories": [
+    "msc",
+    "letter_code",
+    "low_votes",
+    "zero_fail"
+   ],
+   "code": "41B2C",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 9.95,
+     "reasons": [],
+     "reference": 9.95,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 100.0,
+     "reasons": [],
+     "reference": 100.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 39,
+     "reasons": [],
+     "reference": 39,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 13,
+     "reasons": [],
+     "reference": 13,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.42,
+     "reasons": [],
+     "reference": 4.42,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.43,
+     "reasons": [],
+     "reference": 4.43,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.83,
+     "reasons": [],
+     "reference": 4.83,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.0,
+     "reasons": [],
+     "reference": 4.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.8,
+     "reasons": [],
+     "reference": 3.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 19,
+     "reasons": [],
+     "reference": 19,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 7,
+     "reasons": [],
+     "reference": 7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 5,
+     "reasons": [],
+     "reference": 5,
+     "status": "equal"
+    },
+    {
+     "detail": "3 of 5 workload votes (v1: of 7 learning)",
+     "metric": "overworked_pct",
+     "ours": 60.0,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 42.9,
+     "status": "explained"
+    }
+   ],
+   "name": "Life cycle assessments and life cycle costing"
+  },
+  {
+   "categories": [
+    "msc",
+    "pass_fail",
+    "letter_code",
+    "zero_fail"
+   ],
+   "code": "42B88",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 1.0,
+     "reasons": [],
+     "reference": 1.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 100.0,
+     "reasons": [],
+     "reference": 100.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "F21: table 20, ours none",
+     "metric": "total_students",
+     "ours": 28,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 48,
+     "status": "explained"
+    },
+    {
+     "detail": "F21: table 20, ours none",
+     "metric": "students_per_term",
+     "ours": 14,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 16,
+     "status": "explained"
+    },
+    {
+     "detail": "F21: table 20, ours none",
+     "metric": "terms_run",
+     "ours": 2,
+     "reasons": [
+      "v1_table_vs_scraped_input"
+     ],
+     "reference": 3,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Startup Boards"
+  },
+  {
+   "categories": [
+    "msc"
+   ],
+   "code": "46300",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 10.0,
+     "reasons": [],
+     "reference": 10.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 8.31,
+     "reasons": [],
+     "reference": 8.31,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 90.4,
+     "reasons": [],
+     "reference": 90.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 7.2,
+     "reasons": [],
+     "reference": 7.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 2.4,
+     "reasons": [],
+     "reference": 2.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 670,
+     "reasons": [],
+     "reference": 670,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 111,
+     "reasons": [],
+     "reference": 111,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.16,
+     "reasons": [],
+     "reference": 4.16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.33,
+     "reasons": [],
+     "reference": 4.33,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.06,
+     "reasons": [],
+     "reference": 4.06,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.1,
+     "reasons": [],
+     "reference": 4.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.5,
+     "reasons": [],
+     "reference": 3.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 1115,
+     "reasons": [],
+     "reference": 1115,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 372,
+     "reasons": [],
+     "reference": 372,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 373,
+     "reasons": [],
+     "reference": 373,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 46.1,
+     "reasons": [],
+     "reference": 46.2,
+     "status": "equal"
+    }
+   ],
+   "name": "Wind Turbine Technology and Aerodynamics"
+  },
+  {
+   "categories": [
+    "msc",
+    "renamed_backfill"
+   ],
+   "code": "46715",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 9.34,
+     "reasons": [],
+     "reference": 9.34,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 92.3,
+     "reasons": [],
+     "reference": 92.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 3.0,
+     "reasons": [],
+     "reference": 3.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 4.7,
+     "reasons": [],
+     "reference": 4.7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 169,
+     "reasons": [],
+     "reference": 169,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 28,
+     "reasons": [],
+     "reference": 28,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.32,
+     "reasons": [],
+     "reference": 4.32,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.55,
+     "reasons": [],
+     "reference": 4.55,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 4.35,
+     "reasons": [],
+     "reference": 4.35,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.05,
+     "reasons": [],
+     "reference": 4.05,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.54,
+     "reasons": [],
+     "reference": 3.54,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 250,
+     "reasons": [],
+     "reference": 250,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 84,
+     "reasons": [],
+     "reference": 84,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 83,
+     "reasons": [],
+     "reference": 83,
+     "status": "equal"
+    },
+    {
+     "detail": "34 of 83 workload votes (v1: of 84 learning)",
+     "metric": "overworked_pct",
+     "ours": 41.0,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 40.5,
+     "status": "explained"
+    }
+   ],
+   "name": "Transients in power systems"
+  },
+  {
+   "categories": [
+    "msc",
+    "zero_fail"
+   ],
+   "code": "46770",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 9.17,
+     "reasons": [],
+     "reference": 9.17,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 99.2,
+     "reasons": [],
+     "reference": 99.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.8,
+     "reasons": [],
+     "reference": 0.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 239,
+     "reasons": [],
+     "reference": 239,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 120,
+     "reasons": [],
+     "reference": 120,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 2,
+     "reasons": [],
+     "reference": 2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.91,
+     "reasons": [],
+     "reference": 3.91,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.06,
+     "reasons": [],
+     "reference": 4.06,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.82,
+     "reasons": [],
+     "reference": 3.82,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.85,
+     "reasons": [],
+     "reference": 3.85,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.6,
+     "reasons": [],
+     "reference": 3.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 246,
+     "reasons": [],
+     "reference": 246,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 82,
+     "reasons": [],
+     "reference": 82,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 81,
+     "reasons": [],
+     "reference": 81,
+     "status": "equal"
+    },
+    {
+     "detail": "39 of 81 workload votes (v1: of 82 learning)",
+     "metric": "overworked_pct",
+     "ours": 48.1,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 47.6,
+     "status": "explained"
+    }
+   ],
+   "name": "Integrated energy grids"
+  },
+  {
+   "categories": [
+    "pass_fail",
+    "zero_fail"
+   ],
+   "code": "47519",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 90.0,
+     "reasons": [],
+     "reference": 90.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 10.0,
+     "reasons": [],
+     "reference": 10.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 70,
+     "reasons": [],
+     "reference": 70,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 18,
+     "reasons": [],
+     "reference": 18,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 4,
+     "reasons": [],
+     "reference": 4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.83,
+     "reasons": [],
+     "reference": 3.83,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.88,
+     "reasons": [],
+     "reference": 3.88,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.88,
+     "reasons": [],
+     "reference": 3.88,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.75,
+     "reasons": [],
+     "reference": 3.75,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.44,
+     "reasons": [],
+     "reference": 3.44,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 48,
+     "reasons": [],
+     "reference": 48,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 16,
+     "reasons": [],
+     "reference": 16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 16,
+     "reasons": [],
+     "reference": 16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 43.8,
+     "reasons": [],
+     "reference": 43.8,
+     "status": "equal"
+    }
+   ],
+   "name": "PhD course in sustainable electrofuels and -chemicals"
+  },
+  {
+   "categories": [
+    "pass_fail",
+    "zero_fail"
+   ],
+   "code": "62200",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 2.5,
+     "reasons": [],
+     "reference": 2.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 90.8,
+     "reasons": [],
+     "reference": 90.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 9.2,
+     "reasons": [],
+     "reference": 9.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 65,
+     "reasons": [],
+     "reference": 65,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 32,
+     "reasons": [],
+     "reference": 32,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 2,
+     "reasons": [],
+     "reference": 2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.57,
+     "reasons": [],
+     "reference": 3.57,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.53,
+     "reasons": [],
+     "reference": 3.53,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.82,
+     "reasons": [],
+     "reference": 3.82,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.36,
+     "reasons": [],
+     "reference": 3.36,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 2.79,
+     "reasons": [],
+     "reference": 2.79,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 101,
+     "reasons": [],
+     "reference": 101,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 34,
+     "reasons": [],
+     "reference": 34,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 33,
+     "reasons": [],
+     "reference": 33,
+     "status": "equal"
+    },
+    {
+     "detail": "7 of 33 workload votes (v1: of 34 learning)",
+     "metric": "overworked_pct",
+     "ours": 21.2,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 20.6,
+     "status": "explained"
+    }
+   ],
+   "name": "The Business Potential of Generative Artificial Intelligence (GAI)"
+  },
+  {
+   "categories": [
+    "renamed_backfill"
+   ],
+   "code": "62287",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 6.27,
+     "reasons": [],
+     "reference": 6.27,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 84.4,
+     "reasons": [],
+     "reference": 84.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 9.6,
+     "reasons": [],
+     "reference": 9.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 5.9,
+     "reasons": [],
+     "reference": 5.9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 135,
+     "reasons": [],
+     "reference": 135,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 22,
+     "reasons": [],
+     "reference": 22,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 2.91,
+     "reasons": [],
+     "reference": 2.91,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 2.87,
+     "reasons": [],
+     "reference": 2.87,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 2.84,
+     "reasons": [],
+     "reference": 2.84,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 3.03,
+     "reasons": [],
+     "reference": 3.03,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.24,
+     "reasons": [],
+     "reference": 3.24,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 112,
+     "reasons": [],
+     "reference": 112,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 38,
+     "reasons": [],
+     "reference": 38,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 37,
+     "reasons": [],
+     "reference": 37,
+     "status": "equal"
+    },
+    {
+     "detail": "11 of 37 workload votes (v1: of 38 learning)",
+     "metric": "overworked_pct",
+     "ours": 29.7,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 28.9,
+     "status": "explained"
+    }
+   ],
+   "name": "Building Renewal - structures"
+  },
+  {
+   "categories": [
+    "pass_fail"
+   ],
+   "code": "62331",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 95.6,
+     "reasons": [],
+     "reference": 95.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 3.2,
+     "reasons": [],
+     "reference": 3.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 1.3,
+     "reasons": [],
+     "reference": 1.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 472,
+     "reasons": [],
+     "reference": 472,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 157,
+     "reasons": [],
+     "reference": 157,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 3.31,
+     "reasons": [],
+     "reference": 3.31,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.71,
+     "reasons": [],
+     "reference": 3.71,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.3,
+     "reasons": [],
+     "reference": 3.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 2.93,
+     "reasons": [],
+     "reference": 2.93,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.34,
+     "reasons": [],
+     "reference": 3.34,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 788,
+     "reasons": [],
+     "reference": 788,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 265,
+     "reasons": [],
+     "reference": 265,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 262,
+     "reasons": [],
+     "reference": 262,
+     "status": "equal"
+    },
+    {
+     "detail": "94 of 262 workload votes (v1: of 265 learning)",
+     "metric": "overworked_pct",
+     "ours": 35.9,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 35.5,
+     "status": "explained"
+    }
+   ],
+   "name": "Basic Statics"
+  },
+  {
+   "categories": [
+    "renamed_backfill"
+   ],
+   "code": "62602",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 5.07,
+     "reasons": [],
+     "reference": 5.07,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 67.5,
+     "reasons": [],
+     "reference": 67.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 24.4,
+     "reasons": [],
+     "reference": 24.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 8.1,
+     "reasons": [],
+     "reference": 8.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 160,
+     "reasons": [],
+     "reference": 160,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 24,
+     "reasons": [],
+     "reference": 24,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 2.56,
+     "reasons": [],
+     "reference": 2.56,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 3.03,
+     "reasons": [],
+     "reference": 3.03,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 2.63,
+     "reasons": [],
+     "reference": 2.63,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 2.01,
+     "reasons": [],
+     "reference": 2.01,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.21,
+     "reasons": [],
+     "reference": 3.21,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 219,
+     "reasons": [],
+     "reference": 219,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 73,
+     "reasons": [],
+     "reference": 73,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 73,
+     "reasons": [],
+     "reference": 73,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 32.9,
+     "reasons": [],
+     "reference": 32.9,
+     "status": "equal"
+    }
+   ],
+   "name": "Mechanics and Thermodynamics for Electrical Engineers"
+  },
+  {
+   "categories": [
+    "letter_code",
+    "zero_fail"
+   ],
+   "code": "62B90",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 15.0,
+     "reasons": [],
+     "reference": 15.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 10.33,
+     "reasons": [],
+     "reference": 10.33,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 100.0,
+     "reasons": [],
+     "reference": 100.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 36,
+     "reasons": [],
+     "reference": 36,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 5,
+     "reasons": [],
+     "reference": 5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 7,
+     "reasons": [],
+     "reference": 7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Final Thesis - EBA"
+  },
+  {
+   "categories": [
+    "no_grade_data"
+   ],
+   "code": "62I21",
+   "grade_state": "no_data",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Leadership in AI and Digital Transformation"
+  },
+  {
+   "categories": [
+    "letter_code"
+   ],
+   "code": "62K03",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 10.0,
+     "reasons": [],
+     "reference": 10.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 9.48,
+     "reasons": [],
+     "reference": 9.48,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 98.9,
+     "reasons": [],
+     "reference": 98.9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 1.1,
+     "reasons": [],
+     "reference": 1.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 87,
+     "reasons": [],
+     "reference": 87,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 17,
+     "reasons": [],
+     "reference": 17,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 5,
+     "reasons": [],
+     "reference": 5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Organisation, development and co-creation"
+  },
+  {
+   "categories": [
+    "big_bsc",
+    "renamed_backfill",
+    "three_week"
+   ],
+   "code": "63852",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": 8.87,
+     "reasons": [],
+     "reference": 8.87,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 97.0,
+     "reasons": [],
+     "reference": 97.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 0.5,
+     "reasons": [],
+     "reference": 0.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 2.5,
+     "reasons": [],
+     "reference": 2.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 3844,
+     "reasons": [],
+     "reference": 3844,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 349,
+     "reasons": [],
+     "reference": 349,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 11,
+     "reasons": [],
+     "reference": 11,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 4.1,
+     "reasons": [],
+     "reference": 4.1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 4.07,
+     "reasons": [],
+     "reference": 4.07,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 3.9,
+     "reasons": [],
+     "reference": 3.9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 4.34,
+     "reasons": [],
+     "reference": 4.34,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 3.38,
+     "reasons": [],
+     "reference": 3.38,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 2936,
+     "reasons": [],
+     "reference": 2936,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 987,
+     "reasons": [],
+     "reference": 987,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 973,
+     "reasons": [],
+     "reference": 973,
+     "status": "equal"
+    },
+    {
+     "detail": "397 of 973 workload votes (v1: of 987 learning)",
+     "metric": "overworked_pct",
+     "ours": 40.8,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 40.2,
+     "status": "explained"
+    }
+   ],
+   "name": "Project Management"
+  },
+  {
+   "categories": [
+    "msc",
+    "pass_fail",
+    "letter_code",
+    "low_votes"
+   ],
+   "code": "KU181",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "metric": "ects",
+     "ours": 7.5,
+     "reasons": [],
+     "reference": 7.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "pass_pct",
+     "ours": 94.5,
+     "reasons": [],
+     "reference": 94.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "fail_pct",
+     "ours": 5.5,
+     "reasons": [],
+     "reference": 5.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "total_students",
+     "ours": 55,
+     "reasons": [],
+     "reference": 55,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "students_per_term",
+     "ours": 9,
+     "reasons": [],
+     "reference": 9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "motivation",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "feedback",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "rating_votes",
+     "ours": 3,
+     "reasons": [],
+     "reference": 3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "learning_votes",
+     "ours": 1,
+     "reasons": [],
+     "reference": 1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "workload_votes",
+     "ours": 1,
+     "reasons": [],
+     "reference": 1,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "metric": "overworked_pct",
+     "ours": 100.0,
+     "reasons": [],
+     "reference": 100.0,
+     "status": "equal"
+    }
+   ],
+   "name": "Radioactive Isotopes and Ionizing Radiation"
+  }
+ ],
+ "reasons": {
+  "bug09_overworked_denominator": {
+   "spec": "requirements §5 #9, CAT-06",
+   "title": "overworked % divides by workload votes; v1 divided by learning votes"
+  },
+  "bug10_zero_fail_average": {
+   "spec": "requirements §5 #10",
+   "title": "average stats include courses with 0%; v1 skipped every falsy value"
+  },
+  "bug11_decimal_ects": {
+   "spec": "requirements §5 #11",
+   "title": "ECTS with a decimal comma (1,5; 0,5) is read as 1.5; v1 read 15 (its /10 repair only covers values above 21)"
+  },
+  "bug13_absent_undercount": {
+   "spec": "requirements §5 #13, CAT-04",
+   "title": "'Ikke godkendt' counts as absent; v1's ABSENT leaves it out"
+  },
+  "bug19_hidden_not_no_data": {
+   "spec": "requirements §5 #19, CAT-11",
+   "title": "grades hidden for <= 3 students are 'hidden' (no number), not a pooled 0% fail"
+  },
+  "cat04_absent_only_not_pass_fail": {
+   "spec": "CAT-04",
+   "title": "a course with only absent students has no grade data; v1 called it 'Pass/Fail'"
+  },
+  "cat05_largest_term_runs": {
+   "spec": "CAT-05",
+   "title": "the largest term always counts as a run; v1 showed 0 students and 0 terms when every term was under its re-exam threshold"
+  },
+  "cat17_predecessor_chain": {
+   "spec": "CAT-17",
+   "title": "back-fill follows a predecessor's own predecessors; v1 took only the courses listed in the course's Previous Course field"
+  },
+  "merge_our_pages_win": {
+   "spec": "issue #46",
+   "title": "a term of a page we fetched replaces v1's data for it (merge rule, issue #46); the table has v1's"
+  },
+  "v1_table_vs_scraped_input": {
+   "spec": "pinned v1 commit",
+   "title": "v1's table and v1's own scraped file (the input we parse) disagree for a term: v1 built the table from other data than it saved; not ours to reproduce"
+  }
+ },
+ "reference": {
+  "commit": "8e71e43c768b61b4347f734dd4d1a636081a3b8e",
+  "file": "website/static/csv_files/course_df.csv",
+  "pinned": true,
+  "sha256": "72e07b9f79ad29fccd53f826f532d52c9c2a89dbe4b2a060be38c23cf8f53447"
+ },
+ "reference_codes_missing_in_release": 2,
+ "release": {
+  "description": "built from v1's scraped files only (commit `8e71e43c768b61b4347f734dd4d1a636081a3b8e`)",
+  "v1_input": true
+ },
+ "summary": {
+  "courses": 50,
+  "equal": 766,
+  "explained": 84,
+  "metrics": 850,
+  "unexplained": 0
+ },
+ "tolerances": {
+  "absent_pct": 0.1,
+  "avg_grade": 0.01,
+  "ects": 0.0,
+  "fail_pct": 0.1,
+  "feedback": 0.01,
+  "learning": 0.01,
+  "learning_votes": 0.0,
+  "motivation": 0.01,
+  "overworked_pct": 0.1,
+  "pass_pct": 0.1,
+  "rating": 0.01,
+  "rating_votes": 0.0,
+  "students_per_term": 0.0,
+  "terms_run": 0.0,
+  "total_students": 0.0,
+  "workload": 0.01,
+  "workload_votes": 0.0
+ }
+}
