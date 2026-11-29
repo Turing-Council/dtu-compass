@@ -6,6 +6,8 @@ from dtuca.domain.terms import (
     academic_year_terms,
     parse_academic_year,
     parse_term,
+    semester_index,
+    shift_semesters,
     span_terms,
     term_from_eval_period,
     term_from_exam_period,
@@ -125,3 +127,29 @@ def test_span_terms_main_only_steps_through_the_13_week_periods() -> None:
     jan = Term(2028, Period.JAN)
     assert span_terms(jan, 2, main_only=True) == [jan, Term(2028, Period.SPRING)]
     assert span_terms(autumn, 0, main_only=True) == []
+
+
+@pytest.mark.parametrize(
+    ("term", "semesters", "expected"),
+    [
+        ("2027-autumn", 2, "2028-autumn"),  # a whole year keeps the period
+        ("2028-jun", 4, "2030-jun"),
+        ("2028-jan", -2, "2027-jan"),
+        ("2027-autumn", 1, "2028-spring"),  # the other semester
+        ("2028-spring", 1, "2028-autumn"),
+        ("2028-jan", 1, "2028-jun"),  # January has no twin in the spring: June
+        ("2028-jul", 1, "2029-jan"),  # July and August go to January
+        ("2028-aug", -1, "2028-jan"),
+        ("2027-autumn", 0, "2027-autumn"),
+    ],
+)
+def test_shift_semesters(term: str, semesters: int, expected: str) -> None:
+    parsed = parse_term(term)
+    assert parsed is not None
+    assert str(shift_semesters(parsed, semesters)) == expected
+
+
+def test_semester_index_counts_semesters() -> None:
+    a, b = parse_term("2027-autumn"), parse_term("2028-spring")
+    assert a is not None and b is not None
+    assert semester_index(b) - semester_index(a) == 1

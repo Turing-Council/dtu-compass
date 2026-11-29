@@ -15,6 +15,7 @@ from fastapi import Body, FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, create_model
 
+from dtuca.api.clientip import client_ip
 from dtuca.tools.registry import (
     REGISTRY,
     CallerKind,
@@ -71,7 +72,14 @@ def _etag_matches(header: str | None, etag: str) -> bool:
 def _context(request: Request) -> ToolCtx:
     holder = request.app.state.snapshots
     snap = require_snapshot(holder.snapshot if holder else None)
-    return ToolCtx(CallerKind.ANONYMOUS, frozenset(), snap)
+    return ToolCtx(
+        CallerKind.ANONYMOUS,
+        frozenset(),
+        snap,
+        sessions=request.app.state.sessions,
+        client_ip=client_ip(request),
+        source="web",
+    )
 
 
 def _signature(**params: Any) -> inspect.Signature:

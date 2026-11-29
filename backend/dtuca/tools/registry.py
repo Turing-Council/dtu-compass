@@ -26,6 +26,7 @@ from typing import Any, Literal
 
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy.orm import Session
 
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
 
@@ -40,11 +41,29 @@ class CallerKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class ToolCtx:
-    """What a handler may know about the call. A database session joins it with the user tools."""
+    """What a handler may know about the call.
+
+    Catalogue reads use ``snapshot`` only. ``sessions`` is for the tools that keep their own data
+    (templates, feedback): open one per call with ``with ctx.db() as s`` (a 503 ``ToolError`` when
+    the app runs without a database).
+    """
 
     caller: CallerKind
     scopes: frozenset[str]
     snapshot: Snapshot
+    sessions: Callable[[], Session] | None = None
+    client_ip: str | None = None  # SEC-03: CDN header, only from CDN ranges; else the peer
+    source: Literal["web", "mcp"] = "mcp"  # which entry point (feedback.source)
+
+    def db(self) -> Session:
+        if self.sessions is None:
+            raise ToolError(
+                "db_unavailable",
+                "This tool needs the database, which this server is not connected to.",
+                "Retry later; read-only catalogue tools still work.",
+                status=503,
+            )
+        return self.sessions()
 
     @property
     def data_as_of(self) -> DataAsOf:

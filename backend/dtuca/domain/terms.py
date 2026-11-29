@@ -171,3 +171,23 @@ def span_terms(start: Term, span_periods: int, *, main_only: bool = False) -> li
     for _ in range(count - 1):
         terms.append(terms[-1] + (2 if terms[-1].period is Period.AUTUMN else 4))
     return terms[:count]
+
+
+_E_PERIODS = (Period.AUTUMN, Period.JAN)  # the autumn semester
+_F_PERIODS = (Period.SPRING, Period.JUN, Period.JUL, Period.AUG)  # the spring semester
+
+
+def semester_index(term: Term) -> int:
+    """Semesters on one timeline: autumn + January, then spring + June to August."""
+    return term.academic_year_start * 2 + (term.period in _F_PERIODS)
+
+
+def shift_semesters(term: Term, semesters: int) -> Term:
+    """Move `term` by whole semesters (SHR-03). Two semesters (a whole year) keep the period; an
+    odd shift keeps the position inside the semester, clamped to what the other one has:
+    January becomes June, and June, July and August become January."""
+    start, in_f = divmod(semester_index(term) + semesters, 2)
+    pos = (_F_PERIODS if term.period in _F_PERIODS else _E_PERIODS).index(term.period)
+    periods = _F_PERIODS if in_f else _E_PERIODS
+    period = periods[min(pos, len(periods) - 1)]
+    return Term(start if period is Period.AUTUMN else start + 1, period)
