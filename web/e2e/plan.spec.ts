@@ -187,13 +187,15 @@ test.describe("planner", () => {
   });
 
   test("no approved templates: the template card is left out, blank and import lead, and nothing moves while the list loads", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
     let answered!: () => void;
     const listed = new Promise<void>((resolve) => (answered = resolve));
     await page.route(
       (u) => u.pathname === "/plan",
       async (route) => {
         if (route.request().method() !== "POST") return route.continue(); // the page itself; the POST is the list_templates server action
-        await new Promise((r) => setTimeout(r, 1500));
+        await held; // the list stays loading until the test has looked
         await route.continue();
         answered();
       },
@@ -202,8 +204,9 @@ test.describe("planner", () => {
     await expect(page.getByRole("heading", { name: "Start a plan" })).toBeVisible();
     const blank = page.getByRole("heading", { name: "Start blank" });
     await expect(blank).toBeVisible();
-    await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0); // not even while loading
+    expect(await page.getByRole("heading", { name: "From my programme" }).count()).toBe(0); // one look, no retry: not while the list is still loading
     const before = await blank.boundingBox();
+    release();
     await listed;
     await page.waitForTimeout(500); // the answer is rendered
     await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0);
