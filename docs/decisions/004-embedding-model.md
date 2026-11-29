@@ -1,6 +1,6 @@
 # ADR-004: Embedding model for semantic search and recommendations
 
-- **Status:** Proposed. The maintainer confirms the memory trade-off below (about 650 MB per worker against the 300-400 MB planned in `02-architecture.md` §9) before merge; until then the implementation defaults to e5 and MiniLM stays available.
+- **Status:** Accepted (maintainer, 2026-11-29). multilingual-e5-small is the model, including the memory trade-off below (about 650 MB per worker against the 300-400 MB planned in `02-architecture.md` §9); MiniLM stays available as a fallback.
 - **Date:** 2026-11-29
 - **Related Issue / Requirement:** `#47`, `SRCH-01`, `REC-01`, `REC-02`, `PIPE-09`, `COST-03`
 

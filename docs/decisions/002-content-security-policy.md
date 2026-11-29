@@ -1,6 +1,6 @@
 # ADR-002: Content Security Policy for the web app
 
-- **Status:** Proposed — maintainer to confirm. The maintainer's decision on #44 was conditional ("hash-based CSP if it doesn't add too much complexity"); the implementer judged that the condition fails and took the issue's fallback, option 2.
+- **Status:** Accepted (maintainer, 2026-11-29, #44). Content from the DTU website isn't treated as malicious, so the policy as described here plus sanitisation is enough; no further CSP work is planned.
 - **Date:** 2026-11-29
 - **Related Issue / Requirement:** `#44`, `SEC-01`, `SEC-07`, `PERF-01`, `PERF-03`, 02-architecture §4.6
 
