@@ -1,0 +1,237 @@
+"""Catalogue tables (docs/rebuild/02-architecture.md §3.1). Written only by the pipeline.
+
+Current-release switch (PIPE-07): a single-row pointer table, ``current_release``
+(``id`` is pinned to 1 by a CHECK, ``release_id`` is a FK to ``dataset_release``).
+Publish and rollback are the same statement, ``UPDATE current_release SET release_id = :id``,
+run in one transaction together with the ``dataset_release.status`` bookkeeping. Readers poll
+``SELECT release_id FROM current_release`` (§4.2). Chosen over a partial unique index on
+``status = 'published'`` because that needs two UPDATEs (demote old, promote new) ordered
+correctly to avoid a transient unique violation, and a rollback has to re-promote an older row;
+the pointer is one row write and ``status`` stays a label.
+
+Publish protocol: publish and rollback start with ``SELECT release_id FROM current_release FOR
+UPDATE`` (or an advisory lock) so two racing calls serialise, then ``INSERT INTO current_release
+(id, release_id) VALUES (1, :id) ON CONFLICT (id) DO UPDATE SET release_id = EXCLUDED.release_id,
+switched_at = now()`` (the table starts empty, so the first publish inserts), and fix up
+``status`` in the same transaction. The loader trusts only ``current_release`` (and treats "no row"
+as "nothing published"); ``status`` is display-only and not constrained to match the pointer.
+
+Missing values are NULL, never sentinel strings (CAT-11). User/plan tables (§3.2) live elsewhere.
+"""
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    LargeBinary,
+    Numeric,
+    SmallInteger,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+TextArray = ARRAY(Text)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _check_in(col: str, values: tuple[str, ...]) -> CheckConstraint:
+    listed = ", ".join(f"'{v}'" for v in values)
+    return CheckConstraint(f"{col} IN ({listed})", name=f"ck_{col}")
+
+
+def _release_fk() -> Mapped[int]:
+    return mapped_column(ForeignKey("dataset_release.id", ondelete="CASCADE"), primary_key=True)
+
+
+def _course_fk() -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["release_id", "academic_year", "code"],
+        ["course.release_id", "course.academic_year", "course.code"],
+        ondelete="CASCADE",
+    )
+
+
+class DatasetRelease(Base):
+    __tablename__ = "dataset_release"
+    __table_args__ = (_check_in("status", ("candidate", "published", "rolled_back")),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    status: Mapped[str] = mapped_column(Text, server_default="candidate")
+    sources_json: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    info_as_of: Mapped[date | None] = mapped_column(Date)
+    grades_as_of: Mapped[date | None] = mapped_column(Date)
+    evals_as_of: Mapped[date | None] = mapped_column(Date)
+    validation_report_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    embedding_model: Mapped[str | None] = mapped_column(Text)
+
+
+class CurrentRelease(Base):
+    """Single-row pointer to the published release; see the module docstring."""
+
+    __tablename__ = "current_release"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_current_release_single_row"),)
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    release_id: Mapped[int] = mapped_column(ForeignKey("dataset_release.id"))
+    switched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Course(Base):
+    __tablename__ = "course"
+
+    release_id: Mapped[int] = _release_fk()
+    academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    title_en: Mapped[str | None] = mapped_column(Text)
+    title_da: Mapped[str | None] = mapped_column(Text)
+    level: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
+    ects: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    language: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
+    campus: Mapped[str | None] = mapped_column(Text)
+    department_code: Mapped[str | None] = mapped_column(Text)
+    department_name: Mapped[str | None] = mapped_column(Text)
+    offered_periods: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
+    span_periods: Mapped[int | None] = mapped_column(SmallInteger)
+    duration_weeks: Mapped[int | None] = mapped_column(SmallInteger)
+    slots: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
+    exam_form: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
+    aids: Mapped[str | None] = mapped_column(Text)
+    examiner: Mapped[str | None] = mapped_column(Text)
+    grading_scale: Mapped[str | None] = mapped_column(Text)
+    exam_slot: Mapped[str | None] = mapped_column(Text)
+    exam_date_text: Mapped[str | None] = mapped_column(Text)
+    point_lock_codes: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
+    previous_codes: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
+    discontinued: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Sanitised HTML per section: description, objectives, content, remarks, ...
+    text_json: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    # {grade: {...}, eval: {...}, students_per_term, terms_run}
+    stats_json: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+
+
+class CourseTermStats(Base):
+    __tablename__ = "course_term_stats"
+    __table_args__ = (
+        CheckConstraint(
+            "grade_counts IS NULL OR cardinality(grade_counts) = 10", name="ck_grade_counts_len"
+        ),
+    )
+
+    release_id: Mapped[int] = _release_fk()
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    term: Mapped[str] = mapped_column(Text, primary_key=True)
+    grade_counts: Mapped[list[int] | None] = mapped_column(
+        ARRAY(Integer)
+    )  # int[10]; NULL = no data
+    grades_hidden: Mapped[bool] = mapped_column(Boolean, server_default="false")  # <= 3 students
+    eval_counts: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    inherited_from_code: Mapped[str | None] = mapped_column(Text)
+
+
+class PrereqEdge(Base):
+    __tablename__ = "prereq_edge"
+    __table_args__ = (_check_in("kind", ("mandatory", "recommended", "legacy")),)
+
+    release_id: Mapped[int] = _release_fk()
+    academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
+    from_code: Mapped[str] = mapped_column(Text, primary_key=True)
+    to_code: Mapped[str] = mapped_column(Text, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    group_id: Mapped[int] = mapped_column(SmallInteger, primary_key=True)  # same group = OR
+
+
+class PrereqHint(Base):
+    __tablename__ = "prereq_hint"
+    __table_args__ = (_course_fk(),)
+
+    release_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    text: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
+class Person(Base):
+    __tablename__ = "person"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    profile_url: Mapped[str | None] = mapped_column(Text)
+    photo_key: Mapped[str | None] = mapped_column(Text)
+
+
+class CoursePerson(Base):
+    __tablename__ = "course_person"
+    __table_args__ = (_check_in("role", ("main", "co")), _course_fk())
+
+    release_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    person_id: Mapped[str] = mapped_column(ForeignKey("person.id"), primary_key=True)
+    role: Mapped[str] = mapped_column(Text, primary_key=True)
+    position: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+
+
+class StudyLine(Base):
+    __tablename__ = "study_line"
+
+    release_id: Mapped[int] = _release_fk()
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    level: Mapped[str | None] = mapped_column(Text)
+
+
+class CourseStudyLine(Base):
+    __tablename__ = "course_study_line"
+    __table_args__ = (
+        _course_fk(),
+        ForeignKeyConstraint(
+            ["release_id", "study_line_code"],
+            ["study_line.release_id", "study_line.code"],
+            ondelete="CASCADE",
+        ),
+        Index("ix_course_study_line_line", "release_id", "study_line_code"),
+    )
+
+    release_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    study_line_code: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
+class CourseEmbedding(Base):
+    __tablename__ = "course_embedding"
+
+    release_id: Mapped[int] = _release_fk()
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    model: Mapped[str] = mapped_column(Text)
+    vector: Mapped[bytes] = mapped_column(LargeBinary)  # 384 x float32 (latest offering's text)
+
+
+class VocabularyMap(Base):
+    """Data, not code (CAT-08): kind is study_line, person_slug, ..."""
+
+    __tablename__ = "vocabulary_map"
+
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    raw_value: Mapped[str] = mapped_column(Text, primary_key=True)
+    canonical_value: Mapped[str] = mapped_column(Text)

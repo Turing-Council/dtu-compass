@@ -38,9 +38,9 @@ test-domain-cov: test-backend
 build-web:
     cd web && pnpm build
 
-# Placeholder until the Alembic setup lands (db/).
+# Apply catalogue migrations to $DATABASE_URL.
 migrate:
-    @echo "migrate: not implemented yet (needs Alembic in backend/dtuca/db)"
+    cd backend && uv run --locked alembic upgrade head
 
 # Placeholder until the REST layer is generated from the tool registry (AGT-05).
 gen-openapi:
