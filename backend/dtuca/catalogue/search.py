@@ -5,6 +5,9 @@ assistant. Filtering is set algebra (OR within a facet, AND across facets), rang
 values, free text is a case-insensitive code prefix, else rapidfuzz on the en + da titles. User
 input is never compiled into a regular expression (SEC-02, §5 #5).
 
+``schedule`` orders by the earliest slot in the week (Monday 8-12 first, Tuesday evening after
+Tuesday afternoon, ...); a course without a known slot has no schedule and sorts last.
+
 Sorting puts courses with no data last in either direction (§5 #19) and breaks ties by code.
 
 ``best_value`` (SRCH-06 preset) = z(rating) - z(workload). The z-scores use the population mean
@@ -28,6 +31,7 @@ from rapidfuzz.utils import default_process
 
 from dtuca.catalogue.snapshot import FACETS, Row, Snapshot
 from dtuca.domain.metrics import GradeState, SummaryStats, summarise
+from dtuca.domain.slots import Weekday
 
 MAX_LIMIT = 50
 FUZZY_CUTOFF = 60.0
@@ -42,6 +46,7 @@ SortKey = Literal[
     "avg_grade",
     "ects",
     "students_per_term",
+    "schedule",
     "fail_pct",
     "votes",
     "learning",
@@ -51,6 +56,20 @@ SortKey = Literal[
 ]
 # Sorts whose natural direction is "best first"; everything else defaults to ascending.
 _DEFAULT_DESC = frozenset({"relevance", "best_value"})
+
+
+_DAY_ALIASES = {
+    "monday": "mon",
+    "tuesday": "tue",
+    "tues": "tue",
+    "wednesday": "wed",
+    "thursday": "thu",
+    "thur": "thu",
+    "thurs": "thu",
+    "friday": "fri",
+    "saturday": "sat",
+    "sunday": "sun",
+}
 
 
 class InvalidCursorError(ValueError):
@@ -71,12 +90,15 @@ class CourseFilter(BaseModel):
     periods: list[str] = Field(default_factory=list, max_length=10)
     slots: list[str] = Field(default_factory=list, max_length=40)
     exclude_slots: list[str] = Field(default_factory=list, max_length=40)
-    exclude_days: list[str] = Field(default_factory=list, max_length=7)  # mon..sun or longer
+    exclude_days: list[Weekday] = Field(default_factory=list, max_length=7)
     exam_forms: list[str] = Field(default_factory=list, max_length=20)
     grading_scales: list[str] = Field(default_factory=list, max_length=10)
     campuses: list[str] = Field(default_factory=list, max_length=10)
     departments: list[str] = Field(default_factory=list, max_length=60)
     study_lines: list[str] = Field(default_factory=list, max_length=60)
+    aids: list[str] = Field(default_factory=list, max_length=20)
+    examiners: list[str] = Field(default_factory=list, max_length=20)
+    durations: list[int] = Field(default_factory=list, max_length=20)  # weeks
     ects_min: float | None = Field(default=None, ge=0)
     ects_max: float | None = Field(default=None, ge=0)
     avg_grade_min: float | None = Field(default=None, ge=-3, le=12)
@@ -94,10 +116,16 @@ class CourseFilter(BaseModel):
     def _upper(cls, v: list[str]) -> list[str]:
         return [x.strip().upper() for x in v]
 
-    @field_validator("exclude_days")
+    @field_validator("exclude_days", mode="before")
     @classmethod
-    def _day_prefix(cls, v: list[str]) -> list[str]:
-        return [x.strip().lower()[:3] for x in v]  # "Tuesday", "Tues", "tue" -> "tue"
+    def _day_names(cls, v: object) -> object:
+        """Accept "Tuesday" / "Tues" / "tue"; anything that is not a weekday stays and fails."""
+        if not isinstance(v, list):
+            return v
+        return [
+            _DAY_ALIASES.get(x.strip().lower(), x.strip().lower()) if isinstance(x, str) else x
+            for x in v
+        ]
 
 
 class SearchRequest(BaseModel):
@@ -257,7 +285,7 @@ def _filter(
         base = base - _union(snap.days.get(d, frozenset()) for d in f.exclude_days)
     base = frozenset(c for c in base if _in_ranges(snap.rows[c], f))
     facet_sets = {
-        name: _union(snap.facets[name].get(v, frozenset()) for v in values)
+        name: _union(snap.facets[name].get(str(v), frozenset()) for v in values)
         for name in FACETS
         if (values := getattr(f, name))
     }
@@ -271,7 +299,7 @@ def _facet_counts(
     out: dict[str, dict[str, int]] = {}
     for name in FACETS:
         others = base.intersection(*(s for n, s in facet_sets.items() if n != name))
-        selected = set(getattr(f, name))
+        selected = {str(v) for v in getattr(f, name)}
         counts = {v: len(others & cs) for v, cs in snap.facets[name].items()}
         out[name] = {v: n for v, n in sorted(counts.items()) if n or v in selected}
     return out

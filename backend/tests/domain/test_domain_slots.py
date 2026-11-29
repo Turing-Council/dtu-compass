@@ -1,6 +1,6 @@
 import pytest
 
-from dtuca.domain.slots import parse_schedule
+from dtuca.domain.slots import SLOT_TIMES, WEEK, Weekday, parse_schedule, slot_time
 from dtuca.domain.terms import Period
 
 
@@ -108,3 +108,46 @@ def test_special_and_unknown() -> None:
     assert unknown.is_unknown
     assert parse_schedule(None) is None
     assert parse_schedule("  ") is None
+
+
+_DAY = {"mon": "mon", "tues": "tue", "wed": "wed", "thurs": "thu", "fri": "fri"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Spring F1 (Mon 8-12, Thurs 13-17)",
+        "Autumn E2A (Mon 13-17) and E2B (Thurs 8-12)",
+        "E3 (Tues 8-12, Fri 13-17)",  # from tests/fixtures/pipeline course pages
+        "F2B (Thurs 8-12)",
+        "E5A (Wed 8-12)",
+        "E1B (Thurs 13-17)",
+        "Spring F4A (Tues 13-17)  Autumn E4A (Tues 13-17)",
+        "E7 (Tues 18-22)",
+    ],
+)
+def test_slot_table_agrees_with_dtu_schedule_texts(text: str) -> None:
+    schedule = parse_schedule(text)
+    assert schedule is not None and schedule.slots
+    for slot in schedule.slots:
+        assert slot.time_text is not None
+        day, hours = slot.time_text.lower().split()
+        expected = slot_time(slot.code)
+        assert expected is not None
+        assert (expected.day, f"{expected.start}-{expected.end}") == (Weekday(_DAY[day]), hours)
+
+
+def test_slot_table_is_complete_and_season_independent() -> None:
+    letters = ("1A", "1B", "2A", "2B", "3A", "3B", "4A", "4B", "5A", "5B", "7")
+    assert set(SLOT_TIMES) == {f"{s}{b}" for s in "EF" for b in letters}
+    assert all(SLOT_TIMES[f"E{b}"] == SLOT_TIMES[f"F{b}"] for b in letters)
+    # eleven distinct blocks: no two slots share a weekday and time
+    assert len({(t.day, t.start) for t in SLOT_TIMES.values()}) == 11
+    assert slot_time(" f2b ") == SLOT_TIMES["F2B"]
+    assert slot_time("E6") is None and slot_time("June") is None
+
+
+def test_slot_order_follows_the_week() -> None:
+    assert WEEK[0] is Weekday.MON
+    blocks = sorted({c[1:] for c in SLOT_TIMES}, key=lambda b: SLOT_TIMES[f"E{b}"].order)
+    assert blocks == ["1A", "2A", "3A", "4A", "7", "5A", "5B", "2B", "1B", "4B", "3B"]

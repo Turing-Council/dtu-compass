@@ -20,6 +20,7 @@ SORT_KEYS = [
     "avg_grade",
     "ects",
     "students_per_term",
+    "schedule",
     "fail_pct",
     "votes",
     "learning",
@@ -55,6 +56,9 @@ def snap() -> Snapshot:
             grading_scale="7-step",
             campus="Lyngby",
             department_code="01",
+            aids="Written aids",
+            examiner="Internal",
+            duration_weeks=13,
             study_lines=("MATH",),
             teachers=(Teacher(person_id="p1", name="Ann", role="main"),),
             stats=stats(
@@ -67,7 +71,6 @@ def snap() -> Snapshot:
                 feedback=4.0,
                 votes=50,
                 students=300,
-                slot_times={"E1A": "Mon 8-12", "E1B": "Thurs 13-17"},
             ),
         ),
         offering("01001", "2024-2025", title_en="Old title", ects=10.0),
@@ -96,7 +99,6 @@ def snap() -> Snapshot:
                 feedback=3.0,
                 votes=20,
                 students=100,
-                slot_times={"F4B": "Fri 8-12"},
             ),
         ),
         offering(
@@ -181,10 +183,23 @@ def test_unknown_facet_value_matches_nothing(snap: Snapshot) -> None:
 
 def test_exclude_slots_and_days(snap: Snapshot) -> None:
     assert "01001" not in codes(run(snap, f={"exclude_slots": ["E1B"]}))
-    assert "01002" not in codes(run(snap, f={"exclude_days": ["Friday"]}))
-    # any matching slot excludes the course: 01001 has Mon + Thu
+    assert "01002" not in codes(run(snap, f={"exclude_days": ["Friday"]}))  # F4B = Fri 8-12
+    # any matching slot excludes the course: 01001 has E1A (Mon) and E1B (Thu)
     assert "01001" not in codes(run(snap, f={"exclude_days": ["thu"]}))
+    assert "01001" not in codes(run(snap, f={"exclude_days": ["Tues", "Monday"]}))
     assert "01001" in codes(run(snap, f={"exclude_days": ["fri"]}))
+    assert "KU181" not in codes(run(snap, f={"exclude_days": ["mon"]}))  # E2A = Mon 13-17
+
+
+def test_exclude_days_only_needs_slot_codes_and_rejects_unknown_days() -> None:
+    # Days come from the slot code, not scraped time text: no time, Danish text etc. cannot escape.
+    s = snapshot(
+        offering("A0001", slots=("E1A",)), offering("B0001", slots=("F1",)), offering("C0001")
+    )
+    assert codes(run(s, f={"exclude_days": ["monday"]})) == ["B0001", "C0001"]  # F1 is not a code
+    for bad in ["xyz", "monkey", "", "weekend"]:
+        with pytest.raises(ValidationError):
+            CourseFilter.model_validate({"exclude_days": [bad]})
 
 
 def test_ranges_and_no_data_fails_a_range(snap: Snapshot) -> None:
@@ -250,6 +265,34 @@ def test_sort_by_code_and_ties(snap: Snapshot) -> None:
 def test_relevance_defaults_and_falls_back_to_code(snap: Snapshot) -> None:
     assert codes(run(snap)) == sorted(codes(run(snap)))
     assert codes(run(snap, q="01001"))[0] == "01001"
+
+
+def test_schedule_sort_uses_the_earliest_slot_and_puts_unknown_last() -> None:
+    s = snapshot(
+        offering("A0001", slots=("E5B", "E3B")),  # Wed 13-17, Fri 13-17 -> Wed 13
+        offering("B0001", slots=("F1B", "F2A")),  # Thu 13-17, Mon 13-17 -> Mon 13
+        offering("C0001", slots=("E7",)),  # Tue 18-22
+        offering("D0001", slots=("E1A",)),  # Mon 8-12
+        offering("E0001"),  # no slot
+        offering("F0001", slots=("Z9",)),  # unknown slot
+    )
+    assert codes(run(s, sort="schedule")) == ["D0001", "B0001", "C0001", "A0001", "E0001", "F0001"]
+    assert codes(run(s, sort="schedule", order="desc")) == [
+        "A0001",
+        "C0001",
+        "B0001",
+        "D0001",
+        "E0001",
+        "F0001",
+    ]
+
+
+def test_aids_examiner_and_duration_facets(snap: Snapshot) -> None:
+    assert codes(run(snap, f={"aids": ["Written aids"]})) == ["01001"]
+    assert codes(run(snap, f={"examiners": ["Internal"]})) == ["01001"]
+    assert codes(run(snap, f={"durations": [13]})) == ["01001"]
+    page = run(snap, facets=True)
+    assert page.facets is not None and page.facets["durations"] == {"13": 1}
 
 
 def test_best_value_formula() -> None:

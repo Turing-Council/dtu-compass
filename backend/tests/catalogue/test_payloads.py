@@ -63,14 +63,12 @@ def test_build_course_stats_pools_terms() -> None:
                 evals=TermEvalCounts.from_domain(learning=EvalCounts(0, 0, 0, 0, 4)),
             ),
             TermInput(grades_hidden=True),
-        ],
-        {"F2A": "Tues 13-17"},
+        ]
     )
     assert stats.grade.state is GradeState.OK
     assert stats.grade.fail_pct == 25.0  # 10 of 40: the hidden term adds nothing
     assert stats.eval.workload.average == 4.5 and stats.eval.overworked_pct == 100.0
     assert stats.eval.learning.average == 5.0 and stats.votes == 10
-    assert stats.slot_times == {"F2A": "Tues 13-17"}
     assert CourseStats.model_validate(stats.model_dump(mode="json")) == stats
 
 

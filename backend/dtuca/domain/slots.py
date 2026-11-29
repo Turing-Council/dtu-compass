@@ -7,6 +7,7 @@ January, June, July and August. Input looks like `Autumn E2A (Mon 13-17)`, `F2A 
 
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 
 from dtuca.domain.terms import Period
 
@@ -83,3 +84,58 @@ def parse_schedule(text: str | None) -> Schedule | None:
         periods=tuple(sorted(periods, key=list(Period).index)),
         special=bool(_SPECIAL.search(text)),
     )
+
+
+class Weekday(StrEnum):
+    """Weekdays in week order (`WEEK`)."""
+
+    MON = "mon"
+    TUE = "tue"
+    WED = "wed"
+    THU = "thu"
+    FRI = "fri"
+    SAT = "sat"
+    SUN = "sun"
+
+
+WEEK = tuple(Weekday)
+
+
+@dataclass(frozen=True, slots=True)
+class SlotTime:
+    day: Weekday
+    start: int  # hour: 8, 13 or 18
+    end: int
+
+    @property
+    def order(self) -> int:
+        """Position in the week: later days and later starts sort higher."""
+        return WEEK.index(self.day) * 100 + self.start
+
+
+# DTU's weekly timetable blocks; the season letter (E autumn, F spring) does not change the day
+# or time. Verified against the course pages in tests/fixtures/pipeline (E1B Thurs 13-17, F2B
+# Thurs 8-12, E3 = Tues 8-12 + Fri 13-17, E5A Wed 8-12) and v1's timetable list. 2A, 4A, 4B and
+# 5B are not in a fixture: they follow from the 11 blocks DTU lists (2A Mon 13-17 is also the
+# example in test_domain_slots; F2A "Tues 13-17" there is a made-up sample).
+_BLOCKS: dict[str, SlotTime] = {
+    "1A": SlotTime(Weekday.MON, 8, 12),
+    "1B": SlotTime(Weekday.THU, 13, 17),
+    "2A": SlotTime(Weekday.MON, 13, 17),
+    "2B": SlotTime(Weekday.THU, 8, 12),
+    "3A": SlotTime(Weekday.TUE, 8, 12),
+    "3B": SlotTime(Weekday.FRI, 13, 17),
+    "4A": SlotTime(Weekday.TUE, 13, 17),
+    "4B": SlotTime(Weekday.FRI, 8, 12),
+    "5A": SlotTime(Weekday.WED, 8, 12),
+    "5B": SlotTime(Weekday.WED, 13, 17),
+    "7": SlotTime(Weekday.TUE, 18, 22),
+}
+SLOT_TIMES: dict[str, SlotTime] = {
+    f"{season}{block}": t for block, t in _BLOCKS.items() for season in "EF"
+}
+
+
+def slot_time(code: str) -> SlotTime | None:
+    """Weekday and hours of a slot code such as `F2B`; `None` for an unknown code."""
+    return SLOT_TIMES.get(code.strip().upper())

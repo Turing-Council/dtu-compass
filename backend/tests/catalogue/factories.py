@@ -28,7 +28,6 @@ def stats(
     feedback: float | None = None,
     votes: int = 0,
     students: int | None = None,
-    slot_times: dict[str, str | None] | None = None,
 ) -> CourseStats:
     if hidden:
         grade = GradeStats(GradeState.HIDDEN, None, None, False, None, None, None)
@@ -50,7 +49,6 @@ def stats(
         ),
         students_per_term=students,
         terms_run=1 if students else 0,
-        slot_times=slot_times or {},
     )
 
 

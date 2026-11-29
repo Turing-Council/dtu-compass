@@ -1,9 +1,11 @@
 from pathlib import Path
 
+import msgpack
 import pytest
 from fastapi.testclient import TestClient
 
 from dtuca.api.app import app
+from dtuca.catalogue import snapshot as snapshot_mod
 from dtuca.catalogue.payloads import TermEvalCounts
 from dtuca.catalogue.snapshot import (
     PrereqRef,
@@ -64,6 +66,15 @@ def test_indexes(snap: Snapshot) -> None:
     assert snap.study_lines["MATH"].name == "Mathematics"
 
 
+def test_replaced_by_reverses_previous_codes() -> None:
+    s = snapshot(
+        offering("05001", previous_codes=("01001", "01002")),
+        offering("05002", previous_codes=("01001",)),
+        offering("01001"),
+    )
+    assert s.replaced_by == {"01001": ("05001", "05002"), "01002": ("05001",)}
+
+
 def test_term_stats_are_ordered_and_derived(snap: Snapshot) -> None:
     views = snap.term_stats["01001"]
     assert [v.term for v in views] == ["2023-autumn", "2024-autumn", "2025-spring"]
@@ -107,3 +118,83 @@ def test_readyz_follows_the_holder(snap: Snapshot) -> None:
         }
     finally:
         app.state.snapshots = None
+
+
+def test_cache_with_another_format_version_is_ignored(snap: Snapshot, tmp_path: Path) -> None:
+    path = tmp_path / "snapshot.msgpack"
+    write_cache(snap.data, path)
+    raw = msgpack.unpackb(path.read_bytes(), raw=False)
+    raw["format_version"] = 99
+    path.write_bytes(msgpack.packb(raw, use_bin_type=True))
+    assert read_cache(path) is None
+
+
+# --- holder: failures other than "database down" ----------------------------------------------
+
+
+class _Session:
+    """Stands in for a Session: only the two calls refresh() makes go through the patches."""
+
+    def __enter__(self) -> _Session:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+def _holder(path: Path, monkeypatch: pytest.MonkeyPatch, release: list[int]) -> SnapshotHolder:
+    monkeypatch.setattr(snapshot_mod, "current_release_id", lambda _s: release[0])
+    return SnapshotHolder(lambda: _Session(), path)  # type: ignore[arg-type]
+
+
+def test_bad_release_falls_back_to_file_and_is_not_retried(
+    snap: Snapshot,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    path = tmp_path / "snapshot.msgpack"
+    write_cache(snap.data, path)
+    release = [8]
+    calls: list[int] = []
+
+    def boom(_session: object, rid: int) -> None:
+        calls.append(rid)
+        raise ValueError("payload schema_version 2 != supported 1")
+
+    monkeypatch.setattr(snapshot_mod, "load_data", boom)
+    holder = _holder(path, monkeypatch, release)
+
+    assert holder.refresh() is True  # DB is up, release 8 is broken: serve the file
+    assert holder.snapshot is not None and holder.snapshot.release_id == 7
+    for _ in range(3):  # later polls skip the failed release
+        assert holder.refresh() is False
+    assert calls == [8]
+    assert caplog.text.count("cannot be loaded") == 1
+
+    release[0] = 9  # a new release id is tried again
+    holder.refresh()
+    assert calls == [8, 9]
+
+
+def test_bad_release_without_a_file_stays_unready_but_keeps_polling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(_session: object, rid: int) -> None:
+        raise LookupError("no such release")
+
+    monkeypatch.setattr(snapshot_mod, "load_data", boom)
+    holder = _holder(tmp_path / "missing", monkeypatch, [3])
+    assert holder.refresh() is False and holder.snapshot is None
+
+
+def test_bad_release_keeps_the_held_snapshot(
+    snap: Snapshot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(_session: object, rid: int) -> None:
+        raise ValueError("bad")
+
+    monkeypatch.setattr(snapshot_mod, "load_data", boom)
+    holder = _holder(tmp_path / "x", monkeypatch, [8])
+    holder.snapshot = snap
+    assert holder.refresh() is False and holder.snapshot is snap

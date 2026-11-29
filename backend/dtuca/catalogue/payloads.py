@@ -22,7 +22,7 @@ Related column contracts the normaliser must follow, documented here because the
   it is.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated, Self
 
@@ -144,9 +144,6 @@ class CourseStats(_Payload):
     eval: CourseEvalSummary  # learning/motivation/feedback/workload/rating + overworked_pct
     students_per_term: int | None = None
     terms_run: int = Field(default=0, ge=0)
-    # Slot code -> the weekday/time text DTU gives, e.g. {"F2A": "Tues 13-17"}; drives the
-    # `exclude_days` filter. `None` when the schedule text names the slot without a time.
-    slot_times: dict[str, str | None] = Field(default_factory=dict)
 
     @property
     def votes(self) -> int | None:
@@ -165,9 +162,7 @@ class TermInput:
     evals: TermEvalCounts | None = None
 
 
-def build_course_stats(
-    terms: Sequence[TermInput], slot_times: Mapping[str, str | None] | None = None
-) -> CourseStats:
+def build_course_stats(terms: Sequence[TermInput]) -> CourseStats:
     """Pool the terms into ``CourseStats``.
 
     Hidden terms (<= 3 students) contribute no counts; a course whose only data is hidden is
@@ -192,7 +187,6 @@ def build_course_stats(
         eval=summarise_evals(**per_question),
         students_per_term=activity.students_per_term,
         terms_run=activity.terms_run,
-        slot_times=dict(slot_times or {}),
     )
 
 

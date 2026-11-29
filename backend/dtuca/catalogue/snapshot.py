@@ -9,6 +9,11 @@ every index from it, so loading from the database and from the fallback file sha
 - ``SnapshotHolder``: background task that polls ``current_release`` every 30 s and swaps the
   reference (requests in flight finish on the snapshot they started with).
 
+Environment: ``SNAPSHOT_CACHE_PATH`` is the fallback file (default
+``<tmpdir>/dtuca/snapshot.msgpack``). Point it at a node-local volume in production: in a
+container the default is the writable layer, so a recreate during a database outage starts
+with no file.
+
 Shortcut: all academic years' text stays in memory (a few tens of MB); if that stops being true,
 keep text only for the latest offering and read history from Postgres.
 """
@@ -25,7 +30,7 @@ from datetime import date
 from pathlib import Path
 from statistics import fmean, pstdev
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Literal
 
 import msgpack
 from pydantic import BaseModel, ConfigDict
@@ -43,11 +48,11 @@ from dtuca.catalogue.payloads import (
 from dtuca.db import models as m
 from dtuca.db.session import database_url
 from dtuca.domain.metrics import CourseEvalSummary, GradeCounts, GradeStats, grade_stats
+from dtuca.domain.slots import slot_time
 from dtuca.domain.terms import parse_academic_year, parse_term
 
 log = logging.getLogger(__name__)
 
-FORMAT_VERSION = 1
 POLL_SECONDS = 30.0
 MIN_VOTES_BEST_VALUE = 10
 FACETS = (
@@ -60,8 +65,10 @@ FACETS = (
     "campuses",
     "departments",
     "study_lines",
+    "aids",
+    "examiners",
+    "durations",  # weeks, as strings
 )
-_DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 # --- persisted records ---------------------------------------------------------------------
@@ -151,7 +158,7 @@ class TermStatRec(_Record):
 
 
 class SnapshotData(_Record):
-    format_version: int = FORMAT_VERSION
+    format_version: Literal[1] = 1
     release_id: int
     data_as_of: DataAsOf
     offerings: tuple[Offering, ...]
@@ -194,6 +201,7 @@ class Row:
     feedback: float | None
     votes: int | None
     students_per_term: int | None
+    schedule: int | None  # week position of the earliest slot (SlotTime.order); None = unknown
     best_value: float | None
 
 
@@ -217,6 +225,7 @@ def _row(o: Offering) -> Row:
         feedback=s.eval.feedback.average,
         votes=s.votes,
         students_per_term=s.students_per_term,
+        schedule=min((t.order for c in o.slots if (t := slot_time(c))), default=None),
         best_value=None,
     )
 
@@ -244,11 +253,6 @@ def _best_values(rows: Iterable[Row]) -> dict[str, float]:
     return {r.code: a - b for r, a, b in zip(pool, zr, zw, strict=True)}
 
 
-def _day(time_text: str | None) -> str | None:
-    word = (time_text or "").strip().lower()[:3]
-    return word if word in _DAYS else None
-
-
 _FACET_VALUES: dict[str, Callable[[Offering], Iterable[str | None]]] = {
     "languages": lambda o: o.language,
     "levels": lambda o: o.level,
@@ -259,6 +263,9 @@ _FACET_VALUES: dict[str, Callable[[Offering], Iterable[str | None]]] = {
     "campuses": lambda o: (o.campus,),
     "departments": lambda o: (o.department_code,),
     "study_lines": lambda o: o.study_lines,
+    "aids": lambda o: (o.aids,),
+    "examiners": lambda o: (o.examiner,),
+    "durations": lambda o: (None if o.duration_weeks is None else str(o.duration_weeks),),
 }
 
 
@@ -274,6 +281,7 @@ class Snapshot:
     term_stats: Mapping[str, tuple[TermView, ...]]
     study_lines: Mapping[str, StudyLineRec]
     unlocks: Mapping[str, tuple[tuple[str, str], ...]]  # code -> ((course, kind), ...)
+    replaced_by: Mapping[str, tuple[str, ...]]  # old code -> codes listing it in previous_codes
     rows: Mapping[str, Row]
     codes: tuple[str, ...]  # sorted
     all_codes: frozenset[str]
@@ -308,15 +316,18 @@ class Snapshot:
         days: dict[str, set[str]] = defaultdict(set)
         teachers: dict[str, set[str]] = defaultdict(set)
         unlocks: dict[str, set[tuple[str, str]]] = defaultdict(set)
+        successors: dict[str, set[str]] = defaultdict(set)
         choices: list[tuple[str, str]] = []
         for c, o in latest.items():
             for f, values in _FACET_VALUES.items():
                 for v in values(o):
                     if v is not None:
                         facets[f][v].add(c)
-            for time_text in o.stats.slot_times.values():
-                if (d := _day(time_text)) is not None:
-                    days[d].add(c)
+            for slot in o.slots:
+                if (st := slot_time(slot)) is not None:
+                    days[st.day].add(c)
+            for old in o.previous_codes:
+                successors[old].add(c)
             for teacher in o.teachers:
                 teachers[teacher.person_id].add(c)
             for p in o.prereqs:
@@ -352,6 +363,7 @@ class Snapshot:
             ),
             study_lines=MappingProxyType({s.code: s for s in data.study_lines}),
             unlocks=MappingProxyType({c: tuple(sorted(u)) for c, u in unlocks.items()}),
+            replaced_by=MappingProxyType({c: tuple(sorted(r)) for c, r in successors.items()}),
             rows=MappingProxyType(rows),
             codes=tuple(sorted(latest)),
             all_codes=frozenset(latest),
@@ -485,7 +497,10 @@ def write_cache(data: SnapshotData, path: Path) -> None:
     """Atomic: a worker reading while another writes sees the old or the new file, never half."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_bytes(msgpack.packb(data.model_dump(mode="json"), use_bin_type=True))
+    with tmp.open("wb") as f:
+        f.write(msgpack.packb(data.model_dump(mode="json"), use_bin_type=True))
+        f.flush()
+        os.fsync(f.fileno())  # a power cut must not leave an empty file behind the rename
     tmp.replace(path)
 
 
@@ -515,6 +530,7 @@ class SnapshotHolder:
         self._sessions = session_factory
         self._path = path or cache_path()
         self._poll = poll_seconds
+        self._failed: int | None = None  # release id that raised while loading
         self.snapshot: Snapshot | None = None
         self._task: asyncio.Task[None] | None = None
 
@@ -529,20 +545,29 @@ class SnapshotHolder:
     def refresh(self) -> bool:
         """Blocking: load the published release if it differs from the held one.
 
-        Returns True when the snapshot changed. Database unreachable: keep what is held, or
-        load the fallback file when nothing is held yet. Other errors (e.g. a payload that
-        fails validation) propagate, leaving the held snapshot in place.
+        Returns True when the snapshot changed. When nothing is held yet, ANY load failure falls
+        back to the cache file. A release that fails to load (not a database error) is
+        remembered and skipped, logged once, until ``current_release`` points elsewhere.
         """
+        rid: int | None = None
         try:
             with self._sessions() as session:
                 rid = current_release_id(session)
-                if rid is None or (self.snapshot and self.snapshot.release_id == rid):
+                if rid is None or rid == self._failed:
+                    return False
+                if self.snapshot and self.snapshot.release_id == rid:
                     return False
                 data = load_data(session, rid)
+            snapshot = Snapshot.build(data)
         except SQLAlchemyError:
             log.warning("database unreachable", exc_info=self.snapshot is None)
             return self._load_file() if self.snapshot is None else False
-        self.snapshot = Snapshot.build(data)
+        except Exception:
+            self._failed = rid
+            log.exception("release %s cannot be loaded; not retrying it", rid)
+            return self._load_file() if self.snapshot is None else False
+        self._failed = None
+        self.snapshot = snapshot
         try:
             write_cache(data, self._path)
         except OSError:
@@ -552,7 +577,11 @@ class SnapshotHolder:
     def _load_file(self) -> bool:
         if (data := read_cache(self._path)) is None:
             return False
-        self.snapshot = Snapshot.build(data)
+        try:
+            self.snapshot = Snapshot.build(data)
+        except Exception:
+            log.exception("snapshot cache %s is unusable", self._path)
+            return False
         log.warning("serving release %s from %s", data.release_id, self._path)
         return True
 

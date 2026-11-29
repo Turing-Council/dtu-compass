@@ -36,8 +36,7 @@ def _stats() -> dict[str, object]:
                     learning=EvalCounts(0, 0, 0, 5, 5), workload=EvalCounts(0, 0, 5, 5, 0)
                 ),
             )
-        ],
-        {"E1A": "Mon 8-12"},
+        ]
     ).model_dump(mode="json")
 
 
