@@ -37,12 +37,15 @@ const pairs = [
   ["primary-foreground", "primary", TEXT],
   ["secondary-foreground", "secondary", TEXT],
   ["accent-foreground", "accent", TEXT],
-  ...["link", "success", "warning", "destructive"].flatMap((fg) => [
-    [fg, "background", TEXT],
-    [fg, "card", TEXT],
+  ["link", "background", TEXT],
+  ["link", "card", TEXT],
+  // Status colours are markers (dots, borders), not text.
+  ...["success", "warning", "destructive"].flatMap((fg) => [
+    [fg, "background", UI],
+    [fg, "card", UI],
   ]),
-  ["ring", "background", UI],
-  ["ring", "card", UI],
+  // Focus ring on every surface a focusable element can sit on.
+  ...["background", "card", "popover", "muted", "secondary"].map((bg) => ["ring", bg, UI]),
   ["input", "background", UI],
   ["input", "card", UI],
   ["chart-bar", "card", UI],
@@ -77,6 +80,21 @@ test("brand rule: no blue/purple text in dark, no orange/green/lilac text in lig
     assert.ok(!BLUE_PURPLE.includes(tokens[t].dark), `--${t} uses blue/purple on navy`);
     assert.ok(!ORANGE_GREEN_LILAC.includes(tokens[t].light), `--${t} uses orange/green/lilac on white`);
   }
+});
+
+// Header, footer and hero are navy in both themes (scheme-dark): their focus ring is the dark value.
+test("focus ring on navy regions (scheme-dark) >= 3:1 on navy and navy 700", () => {
+  for (const navy of ["#030f4f", "#17225d"]) {
+    const ratio = contrast(tokens.ring.dark, navy);
+    assert.ok(ratio >= UI, `ring ${tokens.ring.dark} on ${navy} is ${ratio.toFixed(2)}:1`);
+  }
+});
+
+test("cn (lib/utils.ts) knows every type-scale size defined in globals.css", () => {
+  const utils = readFileSync(new URL("../lib/utils.ts", import.meta.url), "utf8");
+  const sizes = [...css.matchAll(/--text-([a-z0-9]+):/g)].map((m) => m[1]);
+  assert.ok(sizes.length >= 6);
+  for (const size of new Set(sizes)) assert.match(utils, new RegExp(`"${size}"`), `add "${size}" to cn in lib/utils.ts`);
 });
 
 test("contrast() matches known WCAG values", () => {

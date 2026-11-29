@@ -24,7 +24,10 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
 }
 
-/** Short hint, inverted colours (navy on paper, white on navy). Scales in from its trigger. */
+/**
+ * Short redundant hint only, e.g. naming an icon button that already has an aria-label.
+ * Not announced to screen readers and not shown on touch: use Popover for explanations.
+ */
 function TooltipContent({
   className,
   side = "top",

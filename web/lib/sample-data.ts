@@ -1,11 +1,10 @@
-// Illustrative sample data for the landing page and /styleguide. Not real DTU statistics:
-// always label it as sample data where it is shown.
+// Fictional sample data for the landing page and /styleguide. The course code and title are made up
+// on purpose so invented numbers are never attached to a real DTU course.
 export const SAMPLE_COURSE = {
-  code: "02105",
-  title: "Algorithms and Data Structures 1",
+  code: "00000",
+  title: "Example course",
   ects: 7.5,
   level: "Bachelor",
-  term: "Autumn",
   grades: { "12": 38, "10": 61, "7": 84, "4": 52, "02": 29, "00": 21, "-3": 9 },
-  examTerm: "Winter exam 2025",
+  caption: "Sample data · fictional exam term",
 } as const;

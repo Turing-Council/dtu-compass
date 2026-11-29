@@ -34,12 +34,13 @@ test-backend:
 test-domain-cov: test-backend
     cd backend && uv run --locked coverage report --include='dtuca/domain/*' --fail-under=90
 
-# UX-01: WCAG AA contrast of every design-token pair (node:test, no dependencies).
+# Token contrast (UX-01), grade maths, bit-grid files (node:test, no dependencies).
 test-web:
     cd web && pnpm test
 
+# Builds, then fails if any route's first-load JS exceeds the budget (PERF-03, web/scripts/check-bundle.mjs).
 build-web:
-    cd web && pnpm build
+    cd web && pnpm build && node scripts/check-bundle.mjs
 
 # Apply catalogue migrations to $DATABASE_URL.
 migrate:

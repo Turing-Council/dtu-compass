@@ -64,12 +64,14 @@
   --input: light-dark(#8187a7, #8187a7);
   --ring: light-dark(#2f3eea, #c3c6ec);
 
-  /* Links and status. Brand contrast rules: blue/purple never as text on navy,
-     orange/green/lilac never as text on white, so light uses darker steps of the same ramps. */
+  /* Links. Brand contrast rules: blue/purple never as text on navy, orange/green/lilac never as
+     text on white. */
   --link: light-dark(#2f3eea, #c3c6ec);
+  /* Status colours are MARKERS only (dots, borders, rules: 3:1), never text. Status text is
+     foreground, so no green/orange text ever lands on white. */
   --success: light-dark(#12796b, #1fd082);
   --warning: light-dark(#8c4840, #fc7634);
-  /* No red in the palette; a dedicated error colour needs brand approval. Pair with text or an icon. */
+  /* No red in the palette; a dedicated error colour needs brand approval. */
   --destructive: light-dark(#8c4840, #fc7634);
 
   /* Data: grade bars (pass), failing grades (also hatched), bar track */

@@ -11,9 +11,10 @@ const badgeVariants = cva(
         default: "bg-primary text-primary-foreground [a]:hover:bg-primary/90",
         secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-accent",
         outline: "border-border text-foreground [a]:hover:bg-accent",
-        success: "border-current text-success",
-        warning: "border-current text-warning",
-        destructive: "border-current text-destructive",
+        // Status: foreground text with a coloured dot, never coloured text (brand contrast rule).
+        success: "border-border text-foreground before:size-2 before:rounded-full before:bg-success",
+        warning: "border-border text-foreground before:size-2 before:rounded-full before:bg-warning",
+        destructive: "border-border text-foreground before:size-2 before:rounded-full before:bg-destructive",
       },
     },
     defaultVariants: {
@@ -22,7 +23,7 @@ const badgeVariants = cva(
   }
 )
 
-/** Small label in JetBrains Mono caps: course codes, ECTS, terms, status. Status variants are outlined text, never colour alone. */
+/** Small label in JetBrains Mono caps: course codes, ECTS, terms, status. Status variants are text with a coloured dot. */
 function Badge({
   className,
   variant = "default",

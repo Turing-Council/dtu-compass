@@ -1,11 +1,13 @@
 import * as React from "react"
-import { Input as InputPrimitive } from "@base-ui/react/input"
 import { cn } from "@/lib/utils"
 
-/** Text input. 16 px text so iOS doesn't zoom; border meets 3:1 against the page (UX-01). */
+/**
+ * Text input. 16 px text so iOS doesn't zoom; border meets 3:1 against the page (UX-01).
+ * A native <input> (no Base UI Field wiring needed yet), so it adds no client JS.
+ */
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
-    <InputPrimitive
+    <input
       type={type}
       data-slot="input"
       className={cn(

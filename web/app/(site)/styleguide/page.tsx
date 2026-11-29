@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { ArrowRightIcon, InfoIcon, PlusIcon } from "lucide-react";
+import { ArrowRightIcon, InfoIcon, LinkIcon, PlusIcon } from "lucide-react";
 import { BitGridStrip } from "@/components/bit-grid-strip";
 import { CompassMark } from "@/components/compass-mark";
 import { GradeDistribution } from "@/components/grade-distribution";
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,8 @@ export const metadata: Metadata = {
   title: "Styleguide",
   robots: { index: false, follow: false },
 };
+
+const GRADED = { one: "graded", other: "graded" };
 
 const PALETTE = [
   ["Navy", "#030F4F"],
@@ -52,10 +55,10 @@ const SEMANTIC = [
 
 const TYPE = [
   ["Display", "text-display", "Poppins Bold 64/64 −3%", "Know the course"],
-  ["H1", "text-h1", "Poppins Bold 40/44 −2%", "Algorithms and Data Structures 1"],
+  ["H1", "text-h1", "Poppins Bold 40/44 −2%", "Example course"],
   ["H2", "text-h2", "Poppins SemiBold 28/34 −1%", "Grade distribution"],
   ["Body", "text-body", "Poppins Regular 16/26", "Every number shows how many students it is based on."],
-  ["Caption", "text-caption", "Poppins Medium 13/18", "Winter exam 2025 · 294 graded"],
+  ["Caption", "text-caption", "Poppins Medium 13/18", "Exam term · 294 students"],
   ["Label", "label-mono", "JetBrains Mono Medium 12/16 caps +10%", "12 Nov · 18:00 · Building 324"],
 ];
 
@@ -124,7 +127,7 @@ function Components() {
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Badge>02105</Badge>
+        <Badge>{SAMPLE_COURSE.code}</Badge>
         <Badge variant="secondary">7.5 ECTS</Badge>
         <Badge variant="outline">Autumn</Badge>
         <Badge variant="success">Prerequisites met</Badge>
@@ -140,8 +143,8 @@ function Components() {
           <CardDescription>Autumn · Mon 8–12 · written exam, 4 hours, all aids.</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-2">
-          <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleLabel="graded" />
-          <MetricTile label="Avg grade" value="6.9" sampleSize={294} sampleLabel="graded" />
+          <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleUnit={GRADED} />
+          <MetricTile label="Avg grade" value="6.9" sampleSize={294} sampleUnit={GRADED} />
         </CardContent>
         <CardFooter className="justify-between gap-2">
           <span className="text-caption text-muted-foreground">Sample data</span>
@@ -150,15 +153,24 @@ function Components() {
           </Button>
         </CardFooter>
       </Card>
-      <div className="flex items-center gap-2 text-caption">
+      <div className="flex flex-wrap items-center gap-2 text-caption">
         Rating 4.1 / 5
-        <Tooltip>
-          <TooltipTrigger
-            render={<Button variant="ghost" size="icon-sm" aria-label="How the rating is calculated" />}
-          >
+        {/* Explanations use a Popover (tap, keyboard and screen reader friendly). */}
+        <Popover>
+          <PopoverTrigger render={<Button variant="ghost" size="icon-sm" aria-label="How the rating is calculated" />}>
             <InfoIcon aria-hidden />
+          </PopoverTrigger>
+          <PopoverContent align="start">
+            <PopoverTitle className="font-medium">How the rating is calculated</PopoverTitle>
+            <PopoverDescription>Mean of the &ldquo;overall&rdquo; question across 812 responses (sample data).</PopoverDescription>
+          </PopoverContent>
+        </Popover>
+        {/* Tooltips only repeat an accessible name. */}
+        <Tooltip>
+          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Copy link" />}>
+            <LinkIcon aria-hidden />
           </TooltipTrigger>
-          <TooltipContent>Mean of the &ldquo;overall&rdquo; question across 812 responses.</TooltipContent>
+          <TooltipContent>Copy link</TooltipContent>
         </Tooltip>
       </div>
       <Tabs defaultValue="grades">
@@ -171,7 +183,7 @@ function Components() {
           Design and analysis of algorithms and data structures.
         </TabsContent>
         <TabsContent value="grades">
-          <GradeDistribution counts={SAMPLE_COURSE.grades} caption={SAMPLE_COURSE.examTerm} />
+          <GradeDistribution grades={SAMPLE_COURSE.grades} caption={SAMPLE_COURSE.caption} />
         </TabsContent>
         <TabsContent value="reviews" className="text-muted-foreground">
           Evaluation distributions go here.
@@ -195,12 +207,17 @@ export default function StyleguidePage() {
         <div className="flex flex-wrap items-center gap-6">
           <CompassMark className="size-24" title="DTU Compass" />
           <CompassMark className="size-12" />
-          <CompassMark className="size-8" />
+          <CompassMark small className="size-8" />
+          <CompassMark small className="size-4" />
           <div className="scheme-dark flex items-center gap-3 rounded-lg bg-background px-5 py-4 text-foreground">
-            <CompassMark tile={false} className="size-8" />
-            <span className="text-lg font-semibold tracking-[-0.01em]">DTU Compass</span>
+            <CompassMark tile={false} small className="size-7" />
+            <span className="font-semibold tracking-[-0.01em]">DTU Compass</span>
           </div>
         </div>
+        <p className="mt-4 max-w-2xl text-caption font-normal text-muted-foreground">
+          Draft pending brand approval (#26). At 32 px and below the simplified drawing is used (
+          <code className="font-mono">small</code>).
+        </p>
       </Section>
 
       <Section id="colour" title="Colour">
@@ -221,11 +238,11 @@ export default function StyleguidePage() {
         </div>
         <p className="label-mono mt-8 mb-3 text-muted-foreground">Semantic tokens</p>
         <ThemePair>
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {SEMANTIC.map(([n, cls]) => (
               <div key={n} className="min-w-0">
                 <div className={cn("h-10 rounded-md border", cls)} />
-                <p className="mt-1.5 truncate font-mono text-[0.6875rem]">{n}</p>
+                <p className="mt-1.5 font-mono text-label break-all">{n}</p>
               </div>
             ))}
           </div>
@@ -233,8 +250,12 @@ export default function StyleguidePage() {
             <span>Foreground</span>
             <span className="text-muted-foreground">Muted</span>
             <span className="text-link underline">Link</span>
-            <span className="text-success">Success</span>
-            <span className="text-warning">Warning</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="size-2 rounded-full bg-success" /> Success
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="size-2 rounded-full bg-warning" /> Warning
+            </span>
           </p>
         </ThemePair>
       </Section>
@@ -263,24 +284,22 @@ export default function StyleguidePage() {
         <ThemePair>
           <div className="grid grid-cols-2 gap-2">
             <MetricTile label="Rating" value="4.1" unit="/ 5" sampleSize={812} detail="Top 20% in department" />
-            <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleLabel="graded" />
-            <MetricTile label="Workload" value="High" sampleSize={18} />
-            <MetricTile label="Avg grade" value={null} sampleSize={null} />
+            <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleUnit={GRADED} />
+            <MetricTile label="Workload" value="High" sampleSize={1} />
+            <MetricTile label="Avg grade" value={null} sampleSize={null} missing="hidden" />
+            <MetricTile label="Rating" value={null} sampleSize={null} className="col-span-2 sm:col-span-1" />
           </div>
-          <GradeDistribution
-            counts={SAMPLE_COURSE.grades}
-            passFail={{ passed: 12, failed: 3 }}
-            caption="7-step and pass/fail"
-            className="mt-6"
-          />
-          <GradeDistribution counts={null} caption="Empty state" className="mt-6" />
+          <GradeDistribution grades={SAMPLE_COURSE.grades} caption="Sample data · 7-step scale" className="mt-8" />
+          <GradeDistribution passFail={{ passed: 12, failed: 3 }} caption="Sample data · pass/fail only" className="mt-8" />
+          <GradeDistribution hidden caption="Hidden (3 or fewer students)" className="mt-8" />
+          <GradeDistribution grades={null} caption="No data" className="mt-8" />
         </ThemePair>
         <p className="label-mono mt-8 mb-3 text-muted-foreground">Bit grid strip · decorative, along an edge</p>
         <div className="flex flex-col gap-3">
           <BitGridStrip rows={4} className="rounded-md" />
           <div className="grid gap-3 sm:grid-cols-4">
             {(["hcai", "mmc", "as", "cse"] as const).map((l) => (
-              <BitGridStrip key={l} line={l} rows={3} seed={7} className="rounded-md" />
+              <BitGridStrip key={l} line={l} className="rounded-md" />
             ))}
           </div>
         </div>

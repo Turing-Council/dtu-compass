@@ -1,11 +1,10 @@
-import Form from "next/form";
 import { SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 /**
- * Course search box. Submits a GET to `/search?q=…` (client-side navigation via next/form).
+ * Course search box. A plain GET form to `/search?q=…` (no client JS, no prefetch).
  * `size="lg"` is the home-page hero version with a visible "Search" button.
  */
 export function SearchForm({
@@ -19,7 +18,7 @@ export function SearchForm({
 }) {
   const lg = size === "lg";
   return (
-    <Form action="/search" role="search" className={cn("flex w-full gap-2", className)}>
+    <form action="/search" method="get" role="search" className={cn("flex w-full gap-2", className)}>
       <label className="relative min-w-0 flex-1">
         <span className="sr-only">Search courses</span>
         <SearchIcon
@@ -44,6 +43,6 @@ export function SearchForm({
           Search
         </Button>
       )}
-    </Form>
+    </form>
   );
 }

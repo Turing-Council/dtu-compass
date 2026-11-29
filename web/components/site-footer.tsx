@@ -1,5 +1,3 @@
-import Image from "next/image";
-import Link from "next/link";
 import { BitGridStrip } from "@/components/bit-grid-strip";
 
 const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -11,23 +9,19 @@ const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", y
 export function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
   return (
     <footer className="scheme-dark mt-auto bg-background text-foreground">
-      <BitGridStrip rows={3} />
+      <BitGridStrip />
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-4">
           <p className="label-mono text-muted-foreground">DTU Compass is made by</p>
           {/* Turing Council lockup from the brand kit (02-lockup), never redrawn. Min width 120 px. */}
-          <Image src="/brand/tc-lockup-horizontal-dark.svg" alt="Turing Council" width={140} height={60} unoptimized />
+          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, next/image would add client JS */}
+          <img src="/brand/tc-lockup-horizontal-dark.svg" alt="Turing Council" width={140} height={60} />
           <p className="max-w-md text-caption font-normal text-muted-foreground">
             Course information comes from kurser.dtu.dk. Grades and evaluations show their sample size and date.
           </p>
         </div>
         <nav aria-label="Footer">
           <ul className="flex flex-col gap-2 text-caption">
-            <li>
-              <Link href="/connect" className="underline-offset-4 hover:underline">
-                Connect your AI
-              </Link>
-            </li>
             <li>
               <a href="https://github.com/Turing-Council/dtu-compass" className="underline-offset-4 hover:underline">
                 Source on GitHub
