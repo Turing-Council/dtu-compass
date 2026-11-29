@@ -1,5 +1,6 @@
 """Dataset tools: ``get_dataset_info`` (AGT-02): release, freshness and the valid filter values."""
 
+import os
 from typing import get_args
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,8 +38,20 @@ class DepartmentOut(_Model):
     name: str | None
 
 
+class DatasetDownloads(_Model):
+    csv: str = Field(description="courses.csv: one row per current course.")
+    json_gz: str = Field(description="courses_all_years.jsonl.gz: every offering with history.")
+    datapackage: str = Field(description="datapackage.json: schema, licence and sources.")
+    readme: str
+
+
 class GetDatasetInfoOut(_Model):
     release_id: int
+    licence: str = Field(description="Licence of the open dataset; credit DTU as the source.")
+    downloads: DatasetDownloads | None = Field(
+        description="URLs of the latest published open-data files (CAT-14); null when none is "
+        "published."
+    )
     data_as_of: DataAsOf
     embedding_model: str | None = Field(
         description="Model that made the course vectors (semantic search, recommend_courses); "
@@ -61,6 +74,18 @@ class GetDatasetInfoOut(_Model):
     weekdays: list[str] = Field(description="Values for filter.exclude_days.")
     sort_keys: list[str] = Field(description="Values for search_courses.sort.")
     next_steps: list[str]
+
+
+def _downloads() -> DatasetDownloads | None:
+    base = os.environ.get("OPENDATA_BASE_URL", "").strip().rstrip("/")
+    if not base:
+        return None
+    return DatasetDownloads(
+        csv=f"{base}/courses.csv",
+        json_gz=f"{base}/courses_all_years.jsonl.gz",
+        datapackage=f"{base}/datapackage.json",
+        readme=f"{base}/README.md",
+    )
 
 
 @tool(
@@ -87,6 +112,8 @@ def get_dataset_info(ctx: ToolCtx, inp: GetDatasetInfoIn) -> GetDatasetInfoOut:
     }
     return GetDatasetInfoOut(
         release_id=snap.release_id,
+        licence="CC-BY-4.0",
+        downloads=_downloads(),
         data_as_of=ctx.data_as_of,
         embedding_model=snap.embeddings.model if snap.embeddings else None,
         counts=DatasetCounts(

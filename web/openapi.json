@@ -1150,6 +1150,38 @@
         "title": "DatasetCounts",
         "type": "object"
       },
+      "DatasetDownloads": {
+        "additionalProperties": false,
+        "properties": {
+          "csv": {
+            "description": "courses.csv: one row per current course.",
+            "title": "Csv",
+            "type": "string"
+          },
+          "datapackage": {
+            "description": "datapackage.json: schema, licence and sources.",
+            "title": "Datapackage",
+            "type": "string"
+          },
+          "json_gz": {
+            "description": "courses_all_years.jsonl.gz: every offering with history.",
+            "title": "Json Gz",
+            "type": "string"
+          },
+          "readme": {
+            "title": "Readme",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv",
+          "json_gz",
+          "datapackage",
+          "readme"
+        ],
+        "title": "DatasetDownloads",
+        "type": "object"
+      },
       "DepartmentOut": {
         "additionalProperties": false,
         "properties": {
@@ -1513,6 +1545,17 @@
             "title": "Departments",
             "type": "array"
           },
+          "downloads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetDownloads"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URLs of the latest published open-data files (CAT-14); null when none is published."
+          },
           "durations_weeks": {
             "items": {
               "type": "integer"
@@ -1567,6 +1610,11 @@
             "title": "Levels",
             "type": "array"
           },
+          "licence": {
+            "description": "Licence of the open dataset; credit DTU as the source.",
+            "title": "Licence",
+            "type": "string"
+          },
           "next_steps": {
             "items": {
               "type": "string"
@@ -1618,6 +1666,8 @@
         },
         "required": [
           "release_id",
+          "licence",
+          "downloads",
           "data_as_of",
           "embedding_model",
           "counts",

@@ -357,3 +357,14 @@ async def test_search_random_is_seeded_and_cursor_stable(course_snapshot: Snapsh
     p1 = await order(seed=1, limit=3)
     p2 = await order(seed=1, limit=3, cursor=p1["next_cursor"])
     assert codes(p1, "items") + codes(p2, "items") == codes(a, "items")[:5]
+
+
+async def test_dataset_info_licence_and_downloads(
+    course_snapshot: Snapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENDATA_BASE_URL", raising=False)
+    out = await call(course_snapshot, "get_dataset_info")
+    assert out["licence"] == "CC-BY-4.0" and out["downloads"] is None
+    monkeypatch.setenv("OPENDATA_BASE_URL", "https://example.test/data/")
+    out = await call(course_snapshot, "get_dataset_info")
+    assert out["downloads"]["csv"] == "https://example.test/data/courses.csv"
