@@ -132,21 +132,25 @@ def exam_slot(date_raw: str | None) -> str | None:
 @dataclass(frozen=True, slots=True)
 class Duration:
     weeks: int | None  # total; None when unknown or alternatives
-    parts: int | None  # consecutive runs ("13 weeks + 3 weeks" -> 2); None when unknown
+    parts: int | None  # periods one run takes ("13 weeks + 3 weeks", "26 weeks" -> 2); None unknown
     alternatives: bool  # "13 weeks or 3 weeks"
 
 
+WEEKS_PER_PERIOD = 13
 _WEEKS = re.compile(r"(\d+)\s*weeks?", re.I)
 
 
 def duration(raw: str | None) -> Duration:
-    """``13 weeks`` -> 13/1, ``13 weeks + 3 weeks`` -> 16/2, ``13 weeks or 3 weeks`` -> alt."""
+    """``13 weeks`` -> 13/1, ``13 weeks + 3 weeks`` -> 16/2, ``26 weeks`` -> 26/2,
+    ``13 weeks or 3 weeks`` -> alternatives."""
     text = first_line(raw) or ""
     found = [int(n) for n in _WEEKS.findall(text)]
     if not found:
         return Duration(None, None, False)
     if len(found) > 1 and re.search(r"\bor\b|\beller\b", text, re.I):
         return Duration(None, None, True)
+    if len(found) == 1:  # one number above 13 weeks (16, 26, ...): 13 weeks per period
+        return Duration(found[0], max(1, -(-found[0] // WEEKS_PER_PERIOD)), False)
     return Duration(sum(found), len(found), False)
 
 
@@ -164,8 +168,9 @@ def periods_and_span(periods: tuple[Period, ...], dur: Duration) -> PeriodSpan:
     """``offered_periods`` (alternatives) vs ``span_periods`` (consecutive periods one run takes).
 
     A single run (13 or 3 weeks) occupies one period and several listed periods are alternatives.
-    ``13 weeks + 3 weeks``-style durations occupy ``parts`` periods starting in the first listed
-    one; when the listed periods do not line up with that, the course is flagged ambiguous.
+    ``13 weeks + 3 weeks`` and ``16``/``26 weeks`` durations occupy ``parts`` periods starting
+    in the first listed one; when the listed periods do not line up with that, the course is
+    flagged ambiguous.
     shortcut: a ``13 + 13`` course (autumn + spring) counts as 2 periods although a calendar
     walk autumn -> jan -> spring is 3; it is flagged, decide once real data shows how many.
     """

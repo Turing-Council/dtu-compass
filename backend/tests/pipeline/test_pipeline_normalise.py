@@ -163,6 +163,9 @@ def test_previous_codes_split_on_and_slash_comma(raw: str | None, expected: list
         ((Period.SPRING, Period.JUN), "13 weeks + 3 weeks", ["spring"], 2, False),  # spans both
         ((Period.AUTUMN, Period.JAN), "13 weeks + 3 weeks", ["autumn"], 2, False),
         ((Period.AUTUMN, Period.SPRING), "13 weeks + 13 weeks", ["autumn"], 2, True),
+        ((Period.AUTUMN, Period.SPRING), "26 weeks", ["autumn"], 2, True),  # not stored as "either"
+        ((Period.SPRING,), "16 weeks", ["spring"], 2, True),
+        ((Period.SPRING, Period.JUN), "16 weeks", ["spring"], 2, False),
         ((Period.SPRING,), "13 weeks + 3 weeks", ["spring"], 2, True),  # names one of two
         ((Period.AUTUMN, Period.SPRING), "13 weeks or 3 weeks", ["autumn", "spring"], None, True),
         ((), "13 weeks + 3 weeks", [], 2, False),  # unknown schedule never blocks
@@ -206,12 +209,15 @@ def test_regression_14_mandatory_prerequisites_are_kept(rows: ReleaseRows) -> No
         for e in rows.prereq_edges
         if e["to_code"] == "02105" and e["academic_year"] == "2026-2027"
     }
-    mandatory = {(code, gid) for code, kind, gid in edges if kind == "mandatory"}
-    gid = {code: g for code, g in mandatory}
-    assert set(gid) == {"02002", "02003", "01017"}
-    assert gid["02002"] == gid["02003"] != gid["01017"]  # 02002/02003 are alternatives
-    assert all(k in ("mandatory", "recommended") for _, k, _ in edges)
-    assert any(k == "recommended" for _, k, _ in edges)  # "Academic prerequisites" still parsed
+    mandatory = {code: gid for code, kind, gid in edges if kind == "mandatory"}
+    assert set(mandatory) == {"01904", "02326", "02312", "02324"}
+    assert len(set(mandatory.values())) == 4  # dots are AND: four requirements
+    # the page's real "Academic prerequisites": (02002/…/02102).(01017/01019) = two OR-groups
+    recommended = {code: gid for code, kind, gid in edges if kind == "recommended"}
+    first = {"02002", "02003", "02100", "02101", "02102"}
+    assert set(recommended) == first | {"01017", "01019"}
+    assert len({recommended[c] for c in first}) == 1
+    assert recommended["01017"] == recommended["01019"] != recommended["02002"]
 
 
 def test_regression_14_no_digit_or_danish_letter_stripping() -> None:
@@ -401,7 +407,10 @@ def test_backfill_fills_grades_and_evaluations_independently() -> None:
     own = {"N0001": {"2024-autumn": _g(1)}, "O0001": {"2024-autumn": TermData(evals=evals)}}
     out = with_predecessors(["N0001"], own, {"N0001": ["O0001"]})["N0001"]["2024-autumn"]
     assert out.grades == GradeCounts(g12=1) and out.evals == evals
-    assert out.inherited_from == "O0001"
+    assert out.inherited_from is None  # own grades: the term is not labelled "as O0001"
+    only_evals = {"N0001": {}, "O0001": {"2024-autumn": TermData(_g(4).grades, evals=evals)}}
+    both = with_predecessors(["N0001"], only_evals, {"N0001": ["O0001"]})["N0001"]["2024-autumn"]
+    assert both.inherited_from == "O0001"
     # a hidden term of its own (<= 3 students) counts as data and is not replaced
     hidden = {"N0001": {"2024-autumn": TermData(hidden=True)}, "O0001": {"2024-autumn": _g(9)}}
     kept = with_predecessors(["N0001"], hidden, {"N0001": ["O0001"]})["N0001"]["2024-autumn"]

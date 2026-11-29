@@ -81,6 +81,32 @@ def test_mixed_and_or_precedence_is_a_hint() -> None:
     ]
 
 
+def test_dot_between_codes_or_groups_is_and() -> None:
+    """DTU's `.` glued between codes or `)`/`(` means AND, like the word does."""
+    assert _groups(parse_prereqs("01904.02326.02312.02324")) == [
+        (("01904",), M),
+        (("02326",), M),
+        (("02312",), M),
+        (("02324",), M),
+    ]
+    assert _groups(parse_prereqs("02312.(02311/02324).02326")) == [
+        (("02312",), M),
+        (("02311", "02324"), M),
+        (("02326",), M),
+    ]
+    text = "(02002/02003/02100/02101/02102).(01017/01019)"
+    assert _groups(parse_prereqs(text, R)) == [
+        (("02002", "02003", "02100", "02101", "02102"), R),
+        (("01017", "01019"), R),
+    ]
+    assert _groups(parse_prereqs("01001/01003")) == [(("01001", "01003"), M)]  # still one OR-group
+    assert _groups(parse_prereqs("41012 /42012.41010 /42010")) == [
+        (("41012", "42012"), M),
+        (("41010", "42010"), M),
+    ]
+    assert _groups(parse_prereqs("KU181.02101")) == [(("KU181",), M), (("02101",), M)]
+
+
 def test_hints_carry_codes_but_never_edges() -> None:
     parse = parse_prereqs("Knowledge of statistics like 02323 or equivalent")
     assert parse.groups == ()

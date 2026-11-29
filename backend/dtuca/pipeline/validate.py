@@ -154,6 +154,13 @@ def validate(rows: ReleaseRows, previous: PreviousRelease | None = None) -> Vali
         f"{len(v)} x {kind}" for kind, v in sorted(samples.items(), key=lambda kv: -len(kv[1]))
     ]
 
+    by_name = sum(1 for pid in rows.persons if pid.startswith("name-"))
+    if by_name:
+        warnings.append(
+            f"{by_name} persons identified by name only (no phone-book link): "
+            "two people may be merged, or one split"
+        )
+
     lost = 0
     if previous is not None:
         now = {(c["academic_year"], c["code"]) for c in rows.courses}

@@ -23,6 +23,9 @@ _ITEM_SEPARATOR = re.compile(r"[,&+]")
 _WORD_AND = re.compile(r"(?<!\S)(?:and|og)(?!\S)", re.IGNORECASE)
 _WORD_OR = re.compile(r"(?<!\S)(?:or|eller)(?!\S)", re.IGNORECASE)
 _OR = re.compile(r"(?<!\S)(?:or|eller)(?!\S)|/", re.IGNORECASE)
+# DTU writes AND as a dot glued between codes or groups: `01904.02326`, `(a/b).(c/d)`. Only used
+# on items that are already known to be nothing but codes and connectors.
+_DOT_AND = re.compile(r"(?<=[0-9A-Za-z)])\s*\.\s*(?=[0-9A-Za-z(])")
 _FILLER = re.compile(r"\b(?:courses?|kurser?|the)\b|[()]", re.IGNORECASE)
 _BULLET = re.compile(r"^\s*[-*•]\s*")
 _NOTHING = frozenset({"none", "no", "ingen", "n/a", "na", "-", "\u2013", ""})
@@ -87,7 +90,8 @@ def _item_groups(item: str) -> list[tuple[str, ...]] | None:
     rest = _OR.sub(" ", _WORD_AND.sub(" ", _FILLER.sub(" ", rest)))
     if rest.strip(" \t.:-\u2013"):
         return None
-    return [tuple(extract_codes(p)) for p in _WORD_AND.split(item) if extract_codes(p)]
+    parts = [q for p in _WORD_AND.split(item) for q in _DOT_AND.split(p)]
+    return [tuple(extract_codes(p)) for p in parts if extract_codes(p)]
 
 
 def _parse_sentence(sentence: str) -> tuple[list[tuple[str, ...]], list[str]]:

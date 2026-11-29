@@ -34,7 +34,7 @@ class TermData:
     grades: GradeCounts | None = None
     hidden: bool = False  # DTU shows no distribution for <= 3 students (CAT-11)
     evals: TermEvalCounts | None = None
-    inherited_from: str | None = None  # predecessor code that supplied (part of) this term
+    inherited_from: str | None = None  # predecessor whose grades this term shows
 
     @property
     def has_grades(self) -> bool:
@@ -123,7 +123,8 @@ def with_predecessors(
 ) -> dict[str, dict[str, TermData]]:
     """Back-fill (CAT-17): where a code has no data of its own for a term, take it from its
     predecessors; the first-listed predecessor with data wins. Grades and evaluations are filled
-    independently, ``inherited_from`` names the first predecessor that supplied anything."""
+    independently; ``inherited_from`` names the predecessor that supplied the grades, so the
+    course page only labels a term "as 0xxxx" when its grades are not the course's own."""
     out: dict[str, dict[str, TermData]] = {}
     for code in codes:
         terms = dict(own.get(code, {}))
@@ -137,7 +138,7 @@ def with_predecessors(
                         grades=theirs.grades if take_grades else mine.grades,
                         hidden=theirs.hidden if take_grades else mine.hidden,
                         evals=theirs.evals if take_evals else mine.evals,
-                        inherited_from=mine.inherited_from or pred,
+                        inherited_from=mine.inherited_from or (pred if take_grades else None),
                     )
         out[code] = terms
     return out

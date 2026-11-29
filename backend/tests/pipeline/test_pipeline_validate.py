@@ -108,6 +108,14 @@ def test_ambiguous_spans_are_listed_but_do_not_block(rows: ReleaseRows) -> None:
     assert [i.code for i in report.warning_samples["unknown_aid"]] == ["02002"]
 
 
+def test_persons_without_a_profile_link_are_counted(rows: ReleaseRows) -> None:
+    rows.persons["name-ole-gammel"] = {"id": "name-ole-gammel", "name": "Ole Gammel"}
+    report = validate(rows, None)
+    assert report.ok and any(
+        w.startswith("1 persons identified by name only") for w in report.warnings
+    )
+
+
 def test_payload_and_placeholder_checks(rows: ReleaseRows) -> None:
     bad = deepcopy(rows)
     bad.courses[0]["title_en"] = "No data"  # CAT-11

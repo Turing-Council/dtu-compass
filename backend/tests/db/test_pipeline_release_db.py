@@ -77,12 +77,17 @@ def test_published_release_loads_through_the_snapshot(
     assert names("2026-2027") == ["Philip Bille", "Inge Li Gørtz"]
     assert names("2025-2026") == ["Ole Gammel", "Eva Gammel"]
     assert snap.teachers["dtu-53341"] == {"02105"}
-    # prerequisites: 02002/02003 are one OR group (mandatory), 01017 another; unlocks reverse them
-    mandatory = [p for p in snap.latest["02105"].prereqs if p.kind == "mandatory"]
-    group = {p.from_code: p.group_id for p in mandatory}
-    assert set(group) == {"02002", "02003", "01017"}
-    assert group["02002"] == group["02003"] != group["01017"]
-    assert ("02105", "mandatory") in snap.unlocks["02002"]
+    # prerequisites, from the page's real text `(02002/…/02102).(01017/01019)`: two OR-groups
+    recommended = [p for p in snap.latest["02105"].prereqs if p.kind == "recommended"]
+    group = {p.from_code: p.group_id for p in recommended}
+    assert set(group) == {"02002", "02003", "02100", "02101", "02102", "01017", "01019"}
+    assert group["02002"] == group["02102"] != group["01017"] == group["01019"]
+    assert ("02105", "recommended") in snap.unlocks["01017"]
+    mandatory = {
+        p.from_code: p.group_id for p in snap.latest["02105"].prereqs if p.kind == "mandatory"
+    }
+    assert len(set(mandatory.values())) == 4  # `01904.02326.02312.02324`: dots are AND
+    assert ("02105", "mandatory") in snap.unlocks["02312"]
     # inherited terms (CAT-17) and discontinued (CAT-13)
     inherited = {v.term: v.inherited_from_code for v in snap.term_stats["02105"]}
     assert inherited["2025-autumn"] == "KU002" and inherited["2025-spring"] is None
@@ -95,20 +100,33 @@ def test_published_release_loads_through_the_snapshot(
 def test_second_publish_and_rollback(session: Session, pipeline_store: RawStore) -> None:
     first = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
     second = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
-    assert second.release_id > first.release_id and second.published
+    third = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
+    assert first.release_id < second.release_id < third.release_id and third.published
     assert second.vocabulary_added == 0  # seeding is idempotent
+    assert current_release_id(session) == third.release_id
+    assert third.report.previous == {"release_id": second.release_id, "offerings": 5}
+    replaced = dict(
+        session.execute(select(m.DatasetRelease.id, m.DatasetRelease.replaced_release_id)).all()
+    )
+    assert replaced == {
+        first.release_id: None,
+        second.release_id: first.release_id,
+        third.release_id: second.release_id,
+    }
+
+    # rollback goes to the release that was live before, and can be repeated
+    assert rollback(session) == (third.release_id, second.release_id)
     assert current_release_id(session) == second.release_id
-    assert second.report.previous == {"release_id": first.release_id, "offerings": 5}
-
+    assert Snapshot.build(load_data(session, second.release_id)).release_id == second.release_id
+    assert count(session, m.Course, third.release_id) == 5  # kept for inspection
     assert rollback(session) == (second.release_id, first.release_id)
-    assert current_release_id(session) == first.release_id
     statuses = dict(session.execute(select(m.DatasetRelease.id, m.DatasetRelease.status)).all())
-    assert statuses == {first.release_id: "published", second.release_id: "rolled_back"}
-    # the live release still loads; the rolled-back one is kept for inspection
-    assert Snapshot.build(load_data(session, first.release_id)).release_id == first.release_id
-    assert count(session, m.Course, second.release_id) == 5
-
-    with pytest.raises(PublishError, match="no published release older"):
+    assert statuses == {
+        first.release_id: "published",
+        second.release_id: "rolled_back",
+        third.release_id: "rolled_back",
+    }
+    with pytest.raises(PublishError, match="replaced no release"):
         rollback(session)
     with pytest.raises(PublishError, match="not a candidate"):
         publish(session, second.release_id)
@@ -122,7 +140,9 @@ def test_failed_validation_leaves_a_candidate_and_nothing_published(
     doc = pipeline_store.latest(key.key)
     assert doc is not None
     changed = doc.text().replace("Cybertechnology", "Underwater Basket Weaving")
+    changed = changed.replace("Philip Bille", "Philip Renamed")
     pipeline_store.save(key.key, key.url, changed.encode(), 200)
+    assert session.get(m.Person, "dtu-53341").name == "Philip Bille"  # type: ignore[union-attr]
 
     bad = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
     assert not bad.report.ok and not bad.published
@@ -138,10 +158,16 @@ def test_failed_validation_leaves_a_candidate_and_nothing_published(
     assert current_release_id(session) == live.release_id  # nothing was switched
     assert count(session, m.Course, bad.release_id) == 5  # rows are there to review
 
+    # a candidate that is never published leaves the live release's persons alone
+    session.expire_all()
+    assert session.get(m.Person, "dtu-53341").name == "Philip Bille"  # type: ignore[union-attr]
+
     with pytest.raises(PublishError, match="failed validation"):
         publish(session, bad.release_id)
     assert current_release_id(session) == live.release_id
     publish(session, bad.release_id, force=True)  # an admin reviewed it (DQ-01)
+    session.expire_all()
+    assert session.get(m.Person, "dtu-53341").name == "Philip Renamed"  # type: ignore[union-attr]
     assert current_release_id(session) == bad.release_id
     session.refresh(release)
     assert release.status == "published"
@@ -200,7 +226,13 @@ def test_cli_run_publish_and_rollback(
     assert "is now live" in capsys.readouterr().out
     assert current_release_id(session) == 2
 
-    assert cli.main(["publish", "1"]) == 0  # an earlier candidate can be published by id
+    # an older candidate was validated against another live release: refused without --force
+    assert cli.main(["publish", "1"]) == 1
+    assert "older than the live release 2" in capsys.readouterr().out
+    assert current_release_id(session) == 2
+    assert cli.main(["publish", "1", "--force"]) == 0
     assert current_release_id(session) == 1
-    assert cli.main(["rollback"]) == 1  # nothing older than release 1
-    assert "no published release older" in capsys.readouterr().out
+    assert cli.main(["rollback"]) == 0  # back to the release that was live before: 2
+    assert current_release_id(session) == 2
+    assert cli.main(["rollback"]) == 1  # release 2 replaced nothing
+    assert "replaced no release" in capsys.readouterr().out

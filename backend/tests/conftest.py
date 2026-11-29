@@ -56,7 +56,12 @@ def pipeline_store(tmp_path: Path, fx: Callable[[str], str]) -> RawStore:
         course_page("2026-2027", "02105"),
         html=inject_rows(
             base,
-            {"Mandatory Prerequisites": "02002/02003 and 01017", "Previous course": "62024, KU002"},
+            # the page's own "Academic prerequisites" row is real; these two are added, with the
+            # DTU spelling of 02343's mandatory row (dots = AND)
+            {
+                "Mandatory Prerequisites": "01904.02326.02312.02324",
+                "Previous course": "62024, KU002",
+            },
         ),
     )
     older = (

@@ -7,6 +7,16 @@ calls serialise even while ``current_release`` is still empty), then upsert the 
 row and fix the ``status`` labels. A whole pipeline run holds ``RUN_LOCK`` on top, so only one
 run goes at a time. Readers trust only ``current_release``.
 
+``person`` is global, not per release, so a candidate that is never published must not change
+it: ``write_candidate`` only inserts persons that do not exist yet (nothing live references
+them) and records the name/profile changes of existing ones in ``sources_json["person_updates"]``;
+``publish`` applies them. A rollback does not revert them (names are not release data).
+
+Each release remembers the one it replaced (``replaced_release_id``, set by ``publish``);
+``rollback`` goes back to exactly that release and, because the chain is kept, can be repeated.
+``publish`` refuses a candidate older than the live release unless forced: its validation was
+measured against another live release.
+
 Not done here: waiting for api replicas to report the new release id and purging the CDN tag
 (02-architecture §4.6); there is no api deployment to wait for yet.
 """
@@ -72,12 +82,24 @@ def _insert(session: Session, model: Any, release_id: int, rows: list[Row]) -> N
         session.execute(insert(model), batch)
 
 
+def _person_updates(session: Session, rows: ReleaseRows) -> dict[str, Row]:
+    """Existing persons whose name or profile link differs from this release's pages."""
+    stmt = select(m.Person.id, m.Person.name, m.Person.profile_url).where(
+        m.Person.id.in_(list(rows.persons))
+    )
+    return {
+        pid: {"name": new["name"], "profile_url": new["profile_url"]}
+        for pid, name, url in session.execute(stmt)
+        if (new := rows.persons[pid]) and (new["name"], new["profile_url"]) != (name, url)
+    }
+
+
 def write_candidate(session: Session, rows: ReleaseRows, report: ValidationReport) -> int:
     """Insert one release as ``candidate`` in a single transaction; returns its id."""
     try:
         release = m.DatasetRelease(
             status="candidate",
-            sources_json=rows.sources,
+            sources_json={**rows.sources, "person_updates": _person_updates(session, rows)},
             info_as_of=rows.info_as_of,
             grades_as_of=rows.grades_as_of,
             evals_as_of=rows.evals_as_of,
@@ -86,15 +108,12 @@ def write_candidate(session: Session, rows: ReleaseRows, report: ValidationRepor
         session.add(release)
         session.flush()
         rid = release.id
-        # Persons are not release-scoped: refresh name and profile, keep any photo_key.
         persons = list(rows.persons.values())
         for start in range(0, len(persons), CHUNK):
-            stmt = pg_insert(m.Person).values(persons[start : start + CHUNK])
             session.execute(
-                stmt.on_conflict_do_update(
-                    index_elements=[m.Person.id],
-                    set_={"name": stmt.excluded.name, "profile_url": stmt.excluded.profile_url},
-                )
+                pg_insert(m.Person)
+                .values(persons[start : start + CHUNK])
+                .on_conflict_do_nothing(index_elements=[m.Person.id])
             )
         # Parents before children (composite foreign keys).
         _insert(session, m.StudyLine, rid, list(rows.study_lines.values()))
@@ -130,6 +149,12 @@ def publish(session: Session, release_id: int, *, force: bool = False) -> None:
             raise PublishError(f"release {release_id} does not exist")
         if release.status != "candidate":
             raise PublishError(f"release {release_id} is {release.status}, not a candidate")
+        live = current_release_id(session)
+        if live is not None and release_id < live and not force:
+            raise PublishError(
+                f"release {release_id} is older than the live release {live}; "
+                "re-run the pipeline, or --force"
+            )
         report = release.validation_report_json or {}
         if not report.get("ok"):
             if not force:
@@ -137,6 +162,9 @@ def publish(session: Session, release_id: int, *, force: bool = False) -> None:
                     f"release {release_id} failed validation; review its report, then --force"
                 )
             release.validation_report_json = {**report, "published_despite_errors": True}
+        for pid, values in release.sources_json.get("person_updates", {}).items():
+            session.execute(update(m.Person).where(m.Person.id == pid).values(**values))
+        release.replaced_release_id = live
         _point_at(session, release_id)
         release.status = "published"
         session.commit()
@@ -146,20 +174,18 @@ def publish(session: Session, release_id: int, *, force: bool = False) -> None:
 
 
 def rollback(session: Session) -> tuple[int, int]:
-    """Point back at the newest older published release; returns ``(from_id, to_id)``."""
+    """Point back at the release that was live before the current one (``replaced_release_id``);
+    returns ``(from_id, to_id)``. Repeatable: the target's own predecessor is next."""
     try:
         session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": PUBLISH_LOCK})
         current = current_release_id(session)
         if current is None:
             raise PublishError("nothing is published, nothing to roll back")
         previous = session.scalar(
-            select(m.DatasetRelease.id)
-            .where(m.DatasetRelease.status == "published", m.DatasetRelease.id < current)
-            .order_by(m.DatasetRelease.id.desc())
-            .limit(1)
+            select(m.DatasetRelease.replaced_release_id).where(m.DatasetRelease.id == current)
         )
         if previous is None:
-            raise PublishError(f"no published release older than {current} to roll back to")
+            raise PublishError(f"release {current} replaced no release: nothing to roll back to")
         _point_at(session, previous)
         session.execute(
             update(m.DatasetRelease)
