@@ -21,6 +21,9 @@ export async function SiteHeader({ search = true }: { search?: boolean }) {
         </Link>
         {search && <SearchForm i18n={i18n} className="order-last basis-full md:order-none md:max-w-sm md:flex-1 md:basis-auto" />}
         <div className="ml-auto flex items-center gap-4">
+          <a href={href("/discover")} className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline">
+            {t.header.discover}
+          </a>
           <a href={href("/connect")} className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline">
             {t.header.connect}
           </a>

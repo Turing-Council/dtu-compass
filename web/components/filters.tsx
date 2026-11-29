@@ -1,0 +1,123 @@
+import { Input } from "@/components/ui/input";
+import type { DatasetInfo } from "@/lib/api/client";
+import { periodLabel } from "@/lib/format";
+import type { I18n } from "@/lib/i18n";
+import { FILTERS, type FilterKey, type SearchState } from "@/lib/search-params";
+
+export function deptName(info: DatasetInfo, code: string) {
+  const name = info.departments.find((d) => d.code === code)?.name;
+  return name ? `${code} ${name}` : code;
+}
+
+/**
+ * The shared course filters (SRCH-02/03, REC-03) as plain form fields named like the /search URL keys
+ * (lib/search-params.ts): level, language, period, ECTS and department, the rest under "More filters".
+ * Used by /search and /discover, so both pages filter the same way. `counts` (facet counts) is optional.
+ */
+export function FilterFields({
+  info,
+  state,
+  counts,
+  i18n,
+}: {
+  info: DatasetInfo;
+  state: SearchState;
+  counts?: Record<string, Record<string, number>>;
+  i18n: I18n;
+}) {
+  const { t, label } = i18n;
+  const s18 = t.searchPage;
+  return (
+    <>
+      <Facet title={s18.level} field="level" values={info.levels} state={state} counts={counts} label={label} />
+      <Facet title={s18.language} field="lang" values={info.languages} state={state} counts={counts} label={label} />
+      <Facet title={s18.period} field="period" values={info.periods} state={state} counts={counts} label={(p) => periodLabel(p, t.periods)} />
+      <fieldset className="border-t py-4">
+        <legend className="label-mono float-left mb-3 w-full text-muted-foreground">{s18.ects}</legend>
+        <div className="clear-left flex items-center gap-2">
+          <NumberInput name="ects_min" label={s18.minEcts} value={state.ects_min?.[0]} placeholder={s18.min} />
+          <span aria-hidden className="text-muted-foreground">–</span>
+          <NumberInput name="ects_max" label={s18.maxEcts} value={state.ects_max?.[0]} placeholder={s18.max} />
+        </div>
+      </fieldset>
+      <Facet
+        title={s18.department}
+        field="dept"
+        values={info.departments.map((d) => d.code)}
+        state={state}
+        counts={counts}
+        label={(code) => deptName(info, code)}
+        scroll
+      />
+      <details className="border-t py-4" open={["exam", "scale", "slot", "xday", "campus"].some((k) => state[k])}>
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium">{s18.more}</summary>
+        <Facet title={s18.exam} field="exam" values={info.exam_forms} state={state} counts={counts} label={label} />
+        <Facet title={s18.scale} field="scale" values={info.grading_scales} state={state} counts={counts} label={label} />
+        <Facet title={s18.campus} field="campus" values={info.campuses} state={state} counts={counts} label={label} />
+        <Facet title={s18.slot} field="slot" values={info.slots} state={state} counts={counts} columns />
+        <Facet
+          title={s18.notOn}
+          field="xday"
+          values={info.weekdays.filter((d) => d in t.weekdays)}
+          state={state}
+          label={(d) => t.weekdays[d]}
+        />
+      </details>
+    </>
+  );
+}
+
+function Facet({
+  title,
+  field,
+  values,
+  state,
+  counts,
+  label = (v) => v,
+  scroll,
+  columns,
+}: {
+  title: string;
+  field: FilterKey;
+  values: string[];
+  state: SearchState;
+  counts?: Record<string, Record<string, number>>;
+  label?: (v: string) => string;
+  scroll?: boolean;
+  columns?: boolean;
+}) {
+  if (values.length === 0) return null;
+  const chosen = state[field] ?? [];
+  const known = counts?.[FILTERS[field].api];
+  return (
+    <fieldset className="border-t py-4">
+      <legend className="label-mono float-left mb-3 w-full text-muted-foreground">{title}</legend>
+      <ul
+        className={`clear-left flex flex-col gap-1 ${scroll ? "max-h-64 overflow-y-auto pr-1" : ""} ${columns ? "grid grid-cols-4" : ""}`}
+      >
+        {values.map((v) => {
+          const n = known ? (known[v] ?? 0) : null;
+          const on = chosen.includes(v);
+          return (
+            <li key={v}>
+              <label className={`flex min-h-9 items-center gap-2 text-caption ${n === 0 && !on ? "text-muted-foreground opacity-60" : "cursor-pointer"}`}>
+                <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className="size-4 accent-primary" />
+                <span className={`min-w-0 flex-1 ${columns ? "font-mono" : ""}`}>{label(v)}</span>
+                {n !== null && !columns && <span className="font-mono text-label text-muted-foreground tabular-nums">{n}</span>}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
+function NumberInput({ name, label, value, placeholder }: { name: string; label: string; value?: string; placeholder: string }) {
+  return (
+    <label className="min-w-0 flex-1">
+      <span className="sr-only">{label}</span>
+      <Input type="number" name={name} min={0} step={0.5} inputMode="decimal" defaultValue={value} placeholder={placeholder} className="h-9" />
+    </label>
+  );
+}

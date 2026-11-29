@@ -1,6 +1,7 @@
 // Tiny stand-in for the FastAPI service, serving e2e/fixtures.ts (no backend, no dependencies).
 // Run: `node e2e/mock-api.ts [port]` (Node strips the types). Implements just enough of
-// search_courses / get_courses / get_dataset_info / GET /v1/tools for the smoke test and screenshots.
+// search_courses / get_courses / get_dataset_info / recommend_courses / parse_study_planner_text / GET /v1/tools
+// for the smoke test and screenshots.
 // `MOCK_UNAVAILABLE=1` answers every tool call with 503, like an API that is still loading its catalogue.
 // `MOCK_GENERIC_404=1` answers every API call with a routing 404 (`{"code":"not_found"}`), like a misconfigured API_URL.
 // `GET /__calls` returns every API request seen so far (and clears the log), for tests that count calls.
@@ -118,15 +119,78 @@ function getCourses(p: URLSearchParams): [number, unknown] {
   return [200, { release_id: 1, data_as_of: DATA_AS_OF, courses, not_found, next_steps: [] } satisfies S["GetCoursesOut"]];
 }
 
+/**
+ * recommend_courses with made-up but deterministic scores: a course is closer to a basket course the nearer its
+ * code, and the interests text scores by title length. A basket with 00701 answers 503 `embeddings_unavailable`,
+ * like a release without embeddings.
+ */
+function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
+  const basket = (b.basket_codes ?? []).map((c) => c.toUpperCase());
+  if (basket.includes("00701")) {
+    return [503, { code: "embeddings_unavailable", message: "This release has no embeddings.", fix: "Use search_courses." }];
+  }
+  const text = b.interests_text?.trim();
+  if (!basket.length && !text) return [422, { code: "invalid_input", message: "Give basket_codes or interests_text.", fix: "Add one." }];
+  const known = basket.filter((code) => COURSES.some((c) => c.code === code && !c.discontinued));
+  const f: Partial<S["CourseFilter"]> = b.filter ?? {};
+  const pool = COURSES.filter((c) => !c.discontinued && !known.includes(c.code))
+    .filter((c) => !f.levels?.length || c.levels.some((l) => f.levels!.includes(l)))
+    .filter((c) => !f.languages?.length || c.languages.some((l) => f.languages!.includes(l)));
+  const inputs = [...known.map((code) => ({ source: "course" as const, code })), ...(text ? [{ source: "text" as const, code: null }] : [])];
+  const weight = (i: (typeof inputs)[number]) => (i.code === null ? 0.5 : (text ? 0.5 : 1) / Math.max(known.length, 1));
+  const items = pool
+    .map((c) => {
+      const breakdown = inputs
+        .map((i) => {
+          const similarity = i.code === null ? 0.8 + ((c.title_en ?? "").length % 10) / 100 : 0.8 + 0.15 / (1 + Math.abs(Number(i.code) - Number(c.code)) / 50);
+          return { ...i, similarity, contribution: similarity * weight(i) };
+        })
+        .sort((x, y) => y.contribution - x.contribution);
+      return { ...hit(c), score: breakdown.reduce((s, x) => s + x.contribution, 0), breakdown };
+    })
+    .sort((x, y) => y.score - x.score || x.code.localeCompare(y.code));
+  const limit = Math.min(50, b.limit ?? 20);
+  const start = Number(b.cursor ?? 0);
+  const unlocked = COURSES.filter((c) => c.prerequisites?.some((g) => g.any_of.some((code) => known.includes(code)))).map((c) => ({
+    code: c.code,
+    title_en: c.title_en,
+    via: c.prerequisites!.flatMap((g) => g.any_of).filter((code) => known.includes(code)),
+    mandatory_met: c.prerequisites!.filter((g) => g.kind === "mandatory").every((g) => g.any_of.some((code) => known.includes(code))),
+  }));
+  return [
+    200,
+    {
+      release_id: 1,
+      data_as_of: DATA_AS_OF,
+      total: items.length,
+      items: items.slice(start, start + limit),
+      next_cursor: start + limit < items.length ? String(start + limit) : null,
+      basket_used: known,
+      basket_ignored: basket.filter((c) => !known.includes(c)).map((code) => ({ code, reason: "unknown_code" as const })),
+      text_weight: text ? (known.length ? 0.5 : 1) : 0,
+      prereqs_unlocked: { count: unlocked.length, courses: unlocked.sort((x, y) => Number(y.mandatory_met) - Number(x.mandatory_met)) },
+      next_steps: [],
+    } satisfies S["RecommendCoursesOut"],
+  ];
+}
+
+/** parse_study_planner_text: every 5-character course code (digits, or letters and digits) in the text. */
+function parse(text: string): S["ParseStudyPlannerTextOut"] {
+  const codes = [...new Set(text.toUpperCase().match(/\b(?:\d{5}|[A-Z]{2}\d{3})\b/g) ?? [])];
+  return { items: codes.map((code) => ({ code, term: null, status: "passed", grade: null })), unrecognised_lines_untrusted: [], next_steps: [] };
+}
+
 const calls: string[] = [];
 
-createServer((req, res) => {
+createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname === "/__calls") {
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify(calls.splice(0)));
   }
-  calls.push(url.pathname + url.search);
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  calls.push(url.pathname + url.search + (body ? ` ${body}` : ""));
   const send = (status: number, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
@@ -150,5 +214,7 @@ createServer((req, res) => {
   }
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));
+  if (url.pathname === "/api/v1/recommend_courses") return send(...recommend(JSON.parse(body || "{}")));
+  if (url.pathname === "/api/v1/parse_study_planner_text") return send(200, parse(JSON.parse(body || "{}").text ?? ""));
   send(404, { code: "not_found", message: "Not Found", fix: "See /openapi.json." });
 }).listen(port, () => console.log(`mock api on http://localhost:${port}`));

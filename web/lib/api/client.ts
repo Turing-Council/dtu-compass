@@ -11,6 +11,8 @@ export type CourseHit = Schemas["CourseHit"];
 export type DatasetInfo = Schemas["GetDatasetInfoOut"];
 export type SearchQuery = NonNullable<paths["/api/v1/search_courses"]["get"]["parameters"]["query"]>;
 export type CoursesQuery = paths["/api/v1/get_courses"]["get"]["parameters"]["query"];
+export type RecommendIn = Schemas["RecommendCoursesIn"];
+export type Recommendation = Schemas["Recommendation"];
 
 export const API_URL = process.env.API_URL || "http://localhost:8000";
 
@@ -40,6 +42,8 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 export const api = {
   searchCourses: (query: SearchQuery) => unwrap(client.GET("/api/v1/search_courses", { params: { query } })),
   getCourses: (query: CoursesQuery) => unwrap(client.GET("/api/v1/get_courses", { params: { query } })),
+  recommendCourses: (body: RecommendIn) => unwrap(client.POST("/api/v1/recommend_courses", { body })),
+  parseStudyPlannerText: (text: string) => unwrap(client.POST("/api/v1/parse_study_planner_text", { body: { text } })),
   // Per-request cache: the footer and the search page both need it.
   datasetInfo: cache(() => unwrap(client.GET("/api/v1/get_dataset_info"))),
   // Opt-in (about 2k tokens): only /methodology renders them.

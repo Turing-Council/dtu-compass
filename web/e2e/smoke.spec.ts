@@ -180,8 +180,9 @@ test("v1 redirects: /course/xxxxx and /random go to a random course, /browse map
   expect(browse.headers().location).toMatch(/\/search\?lang=Danish&lang=English&level=BSc&slot=E1A&slot=F1A&sort=rating&order=desc$/);
   expect((await request.get("/browse", { maxRedirects: 0 })).headers().location).toMatch(/\/search$/);
   const recommender = await request.get("/recommender", { maxRedirects: 0 });
-  expect(recommender.status()).toBe(302); // temporary until /discover exists
-  expect(recommender.headers().location).toMatch(/\/search$/);
+  expect(recommender.status()).toBe(301);
+  expect(recommender.headers().location).toMatch(/\/discover$/);
+  expect((await request.get("/da/recommender", { maxRedirects: 0 })).headers().location).toMatch(/\/da\/discover$/);
   expect((await request.get("/faq")).status()).toBe(200);
   // The Danish prefix survives every redirect.
   expect((await request.get("/da/browse?eng=language", { maxRedirects: 0 })).headers().location).toMatch(/\/da\/search\?lang=English$/);
@@ -208,6 +209,8 @@ const CSP_ROUTES = [
   "/search?q=algorithms",
   "/search?q=nothing-matches",
   "/connect",
+  "/discover",
+  "/da/discover?interests=ml",
   "/course/00105",
   "/course/00700/2025-2026",
   "/course/00199",
@@ -299,7 +302,7 @@ test("an API that answers a generic 404 gives a 5xx, never a course 404", async 
 for (const width of [320, 375]) {
   test(`no horizontal scroll at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    for (const path of ["/", "/search?q=algorithms", "/course/00105", "/course/00701", "/course/00999", "/connect", "/da/course/00105", "/da/search?q=algorithms", "/about", "/faq", "/methodology", "/da/methodology", "/data", "/privacy", "/course/00199"]) {
+    for (const path of ["/", "/search?q=algorithms", "/discover", "/discover?interests=signals", "/course/00105", "/course/00701", "/course/00999", "/connect", "/da/course/00105", "/da/search?q=algorithms", "/about", "/faq", "/methodology", "/da/methodology", "/data", "/privacy", "/course/00199"]) {
       await page.goto(path);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, path).toBeLessThanOrEqual(0);

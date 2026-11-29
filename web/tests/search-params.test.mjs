@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeFilters, readState, searchHref, toQuery, without } from "../lib/search-params.ts";
+import { activeFilters, readState, searchHref, toFilter, toQuery, without } from "../lib/search-params.ts";
 import { examPeriod, initials, slotCell, slotTime, slotTimes, termLabel } from "../lib/format.ts";
 
 test("readState keeps known keys, drops blanks, invalid numbers, sorts and weekdays", () => {
@@ -22,11 +22,18 @@ test("toQuery maps URL keys to search_courses parameters", () => {
     limit: 25,
     include: ["facet_counts"],
     query: "ml",
+    mode: "submit", // SRCH-01: a submitted search may rank by meaning
     sort: "rating",
     cursor: "abc",
     languages: ["English"],
     ects_min: 5,
   });
+  assert.equal(toQuery(readState({ lang: "English" })).mode, undefined);
+});
+
+test("toFilter keeps only the filters (recommend_courses' CourseFilter)", () => {
+  const f = toFilter(readState({ q: "ml", lang: "English", ects_min: "5", sort: "rating", cursor: "abc", teacher: "p1", xday: "fri" }));
+  assert.deepEqual(f, { languages: ["English"], ects_min: 5, teacher_id: "p1", exclude_days: ["fri"] });
 });
 
 test("searchHref keeps the other filters and drops the cursor", () => {
