@@ -80,6 +80,10 @@ class DatasetRelease(Base):
     evals_as_of: Mapped[date | None] = mapped_column(Date)
     validation_report_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     embedding_model: Mapped[str | None] = mapped_column(Text)
+    # Set when this release goes live: the release it replaced. Rollback returns to it.
+    replaced_release_id: Mapped[int | None] = mapped_column(
+        ForeignKey("dataset_release.id", ondelete="SET NULL")
+    )
 
 
 class CurrentRelease(Base):

@@ -1,4 +1,4 @@
-"""``python -m dtuca.pipeline fetch|parse``."""
+"""``python -m dtuca.pipeline fetch|parse|run|publish|rollback``."""
 
 import argparse
 import asyncio
@@ -10,6 +10,7 @@ from pathlib import Path
 from dtuca.pipeline.fetch import Fetcher, RawStore, run_fetch
 from dtuca.pipeline.fetch.run import ALL_SOURCES
 from dtuca.pipeline.fetch.sources import classify
+from dtuca.pipeline.validate import ValidationReport
 
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
@@ -25,6 +26,21 @@ def _csv(text: str) -> list[str]:
     return [t.strip() for t in text.split(",") if t.strip()]
 
 
+def _years(text: str) -> list[str]:
+    """``2025-2026,2026-2027`` and ranges ``2020-2021..2026-2027`` (any mix)."""
+    out: list[str] = []
+    for token in _csv(text):
+        first, sep, last = token.partition("..")
+        try:
+            lo, hi = int(first[:4]), int((last if sep else first)[:4])
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"bad year {token!r}, expected 2026-2027") from None
+        if hi < lo or not all(len(y) == 9 and y[4] == "-" for y in (first, last or first)):
+            raise argparse.ArgumentTypeError(f"bad year range {token!r}")
+        out += [f"{y}-{y + 1}" for y in range(lo, hi + 1)]
+    return list(dict.fromkeys(out))
+
+
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m dtuca.pipeline")
     p.add_argument(
@@ -35,13 +51,28 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     sub = p.add_subparsers(dest="command", required=True)
     f = sub.add_parser("fetch", help="fetch pages into the raw store")
-    f.add_argument("--years", type=_csv, required=True, help="e.g. 2026-2027[,2025-2026]")
+    f.add_argument(
+        "--years", type=_years, required=True, help="e.g. 2026-2027 or 2020-2021..2026-2027"
+    )
     f.add_argument("--sources", type=_csv, default=list(ALL_SOURCES), help="info,grades,evals")
     f.add_argument("--limit", type=int, help="number of courses per year (spread over the list)")
     f.add_argument("--codes", type=_csv, help="explicit course codes instead of the archive list")
     f.add_argument("--max-age", type=_age, default=timedelta(days=7), help="skip fresher copies")
     f.add_argument("--concurrency", type=int, default=4, help="requests in flight per host")
     sub.add_parser("parse", help="parse the raw store, print ok/failed per source")
+    r = sub.add_parser("run", help="fetch, parse, normalise, validate, optionally publish")
+    r.add_argument("--years", type=_years, required=True, help="e.g. 2020-2021..2026-2027")
+    r.add_argument("--sources", type=_csv, default=list(ALL_SOURCES), help="info,grades,evals")
+    r.add_argument("--limit", type=int, help="number of courses per year (spread over the list)")
+    r.add_argument("--codes", type=_csv, help="explicit course codes instead of the archive list")
+    r.add_argument("--max-age", type=_age, default=timedelta(days=7), help="skip fresher copies")
+    r.add_argument("--concurrency", type=int, default=4, help="requests in flight per host")
+    r.add_argument("--no-fetch", action="store_true", help="normalise what the raw store has")
+    r.add_argument("--publish", action="store_true", help="switch the live release if valid")
+    pub = sub.add_parser("publish", help="publish a candidate release")
+    pub.add_argument("release_id", type=int)
+    pub.add_argument("--force", action="store_true", help="publish although validation failed")
+    sub.add_parser("rollback", help="point back at the previous published release")
     return p
 
 
@@ -92,8 +123,83 @@ def _parse(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_report(report: ValidationReport) -> None:
+    c = report.counts
+    print("counts: " + ", ".join(f"{k}={v}" for k, v in c.items()))
+    if report.previous:
+        print(f"previous release {report.previous['release_id']}: lost {report.lost_offerings}")
+    for source, counts in sorted(report.parse.items()):
+        print(f"parse {source}: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+    print(f"validation: {'OK' if report.ok else 'FAILED'}")
+    for line in report.errors[:20]:
+        print(f"  error: {line}")
+    for line in report.warnings[:20]:
+        print(f"  warning: {line}")
+
+
+async def _run(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from dtuca.db.session import make_engine
+    from dtuca.pipeline.publish import RunInProgress, run_lock
+    from dtuca.pipeline.run import normalise_and_store
+
+    engine = make_engine()
+    try:
+        with run_lock(engine):
+            if not args.no_fetch:
+                code = await _fetch(args)
+                if code:
+                    return code
+            with Session(engine, expire_on_commit=False) as session:
+                result = normalise_and_store(
+                    session, RawStore(args.raw_store), args.years, publish_if_valid=args.publish
+                )
+    except RunInProgress as e:
+        print(f"{e}; try again when it has finished")
+        return 3
+    finally:
+        engine.dispose()
+    print(f"release {result.release_id}: vocabulary rows added {result.vocabulary_added}")
+    _print_report(result.report)
+    if result.published:
+        print(f"release {result.release_id} is now live")
+    elif result.report.ok:
+        print(f"release {result.release_id} is a candidate (not published: pass --publish)")
+    else:
+        print(f"release {result.release_id} stays a candidate; fix the errors or publish --force")
+    return 0 if result.report.ok else 1
+
+
+def _switch(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from dtuca.db.session import make_engine
+    from dtuca.pipeline.publish import PublishError, publish, rollback
+
+    engine = make_engine()
+    try:
+        with Session(engine, expire_on_commit=False) as session:
+            if args.command == "publish":
+                publish(session, args.release_id, force=args.force)
+                print(f"release {args.release_id} is now live")
+            else:
+                old, new = rollback(session)
+                print(f"rolled back: release {new} is live again, {old} is marked rolled_back")
+    except PublishError as e:
+        print(e)
+        return 1
+    finally:
+        engine.dispose()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    if args.command == "fetch":
+    if args.command in ("fetch",):
         return asyncio.run(_fetch(args))
+    if args.command == "run":
+        return asyncio.run(_run(args))
+    if args.command in ("publish", "rollback"):
+        return _switch(args)
     return _parse(args)
