@@ -11,7 +11,8 @@ for the web, an email alert on new or regressed issues.
 bodies, user info, client IPs, stack-frame variables.
 
 SDK majors collect everything by default, so the privacy config is mandatory: Python `sentry-sdk>=3.0.1`,
-JS `@sentry/nextjs` pinned `11.20.0`. Replace `dtu-compass` and `my-app` below with your project.
+JS `@sentry/nextjs` pinned `11.20.0`. Replace `dtu-compass` and `my-app` below with your project. Another stack: pick its
+Sentry SDK and apply the same privacy checklist (section 6) and verification (section 7).
 
 ## 1. Sentry setup (once per project)
 
@@ -20,7 +21,7 @@ Org `turing-development-hub` (EU, `https://de.sentry.io`). Never commit DSNs or 
 ```sh
 ORG=turing-development-hub; PROJECT=my-app-api   # repeat per service; platform python-fastapi or javascript-nextjs
 sentry project create $ORG/$PROJECT:python-fastapi --team $ORG --dry-run   # then without --dry-run
-sentry api --method PUT /projects/$ORG/$PROJECT/ --data '{"dataScrubber":true,"dataScrubberDefaults":true,"scrubIPAddresses":true,"sensitiveFields":["x-internal-auth","x-client-ip","cf-connecting-ip"]}'
+sentry api --method PUT /projects/$ORG/$PROJECT/ --data '{"dataScrubber":true,"dataScrubberDefaults":true,"scrubIPAddresses":true,"sensitiveFields":["x-internal-auth","x-client-ip","cf-connecting-ip"]}'   # sensitiveFields: Compass examples, list your own
 sentry api /projects/$ORG/$PROJECT/ | jq '{dataScrubber,dataScrubberDefaults,scrubIPAddresses,sensitiveFields}'   # read back
 sentry dsn list $ORG/$PROJECT --json --fields name,dsn,isActive   # one active DSN; keep it out of logs and issues
 # web project only: drop crawler and extension noise
@@ -54,15 +55,15 @@ If the CLI cannot attach a monitor to the alert, open the alert in the UI, add i
 
 | Variable | Meaning |
 | --- | --- |
-| `SENTRY_DSN` | One per service (own DSN per project). Unset or blank means Sentry is off. Read at runtime. |
+| `SENTRY_DSN` | One per service (own DSN per project). Unset means off; the api also trims whitespace-only values, the web does not. Read at runtime. |
 | `SENTRY_ENVIRONMENT` | Tag, default `production`. |
-| `SENTRY_TRACES_SAMPLE_RATE` | 0 to 1, default `0.01`. Empty string means unset; the api refuses to start on an invalid value. |
+| `SENTRY_TRACES_SAMPLE_RATE` | 0 to 1, default `0.01`. Api: empty means unset, an invalid value stops startup (`ConfigError`). Web: an invalid value silently becomes 0.01. Validate env in your own code. |
 | `SENTRY_RELEASE` | Git SHA, baked into the image by a build arg. Not set at runtime. |
 | `SENTRY_AUTH_TOKEN` | Web build only: BuildKit secret from a GitHub repo secret. Never in a layer or a runtime env. |
 
 Compose passes them through with empty defaults, one DSN variable per service
-(`SENTRY_DSN: ${SENTRY_DSN_API:-}`, `${SENTRY_DSN_WEB:-}`), so empty means off
-([PR #121](https://github.com/Turing-Council/dtu-compass/pull/121)).
+(`SENTRY_DSN: ${SENTRY_DSN_API:-}`, `${SENTRY_DSN_WEB:-}`), so empty means off.
+This passthrough is still pending in draft [PR #121](https://github.com/Turing-Council/dtu-compass/pull/121).
 
 ## 3. Python / FastAPI
 
@@ -88,7 +89,7 @@ Compose passes them through with empty defaults, one DSN variable per service
 | File | Does |
 | --- | --- |
 | [`instrumentation.ts`](../../../web/instrumentation.ts) | Loads the server config only when `SENTRY_DSN` is set; exports `onRequestError`. |
-| [`sentry.server.config.ts`](../../../web/sentry.server.config.ts) | `Sentry.init` with `serveTunnelIntegration()` and the health-check span ignore (attribute form: on 11.20.0 only that drops the span). |
+| [`sentry.server.config.ts`](../../../web/sentry.server.config.ts) | `Sentry.init` with `serveTunnelIntegration()` and the health-check span ignore (attribute form: on 11.20.0 only that drops the span; `/about` is Compass's health path, use yours). |
 | [`instrumentation-client.ts`](../../../web/instrumentation-client.ts) | Reads the meta tag; if present, lazy `import()`s the SDK. |
 | [`lib/sentry.ts`](../../../web/lib/sentry.ts) | `PRIVACY` options, `scrub`, `tracesSampleRate`, `browserConfig`, `clientOptions` (`tunnel: true`). No runtime `@sentry` import, it is loaded eagerly. |
 | [`next.config.ts`](../../../web/next.config.ts) | `withSentryConfig` wrapper (`org`, `project`, `authToken`, `release`, `telemetry: false`). |
@@ -97,7 +98,8 @@ Compose passes them through with empty defaults, one DSN variable per service
 - **`experimental.clientTraceMetadata = []`** after the wrapper. Otherwise `sentry-trace` and `baggage` meta tags go
   into every SSR page, and on CDN-cached pages one trace is shared by all visitors.
 - **Meta tag:** [`app/layout.tsx`](../../../web/app/layout.tsx) renders `<meta name="sentry" content={browserConfig()}>` only when set.
-  The DSN is read at runtime, so one image runs everywhere; no `NEXT_PUBLIC_` variable.
+  The DSN is read at runtime, so one image runs everywhere; no `NEXT_PUBLIC_` variable. The root layout must be dynamic
+  (compass: `export const dynamic = "force-dynamic"`), or the tag is frozen at build time.
 - **Same-origin tunnel:** `tunnel: true` in the browser, `serveTunnelIntegration()` on the server. The browser only talks to
   its own origin, so the CSP keeps `connect-src 'self'`. It is not an open relay: the server side forwards only to
   your configured DSN, never to a URL the sender picks. If a proxy or middleware gates requests, let the tunnel route through.
@@ -132,7 +134,7 @@ Compass also prints a `::notice::` when the secret is empty. Release = git SHA =
 1. **SDK baseline.** User info, cookies, request and response bodies, stack-frame variables, MCP and gen-AI inputs and
    outputs off; header denylist terms `forwarded`, `-ip`, `remote-`, `via`, `-user`. The shapes differ: Python
    `data_collection={...}` (`{"mode": "off"}`, `{"mode": "denylist", "terms": [...]}`) and JS `dataCollection: {...}`
-   (booleans, `{ deny: [...] }`). Query values are dropped too and names stay (`_QUERY` in the api, `QUERY` in the web).
+   (booleans, `{ deny: [...] }`). Api: query values are redacted, names stay (`_QUERY`). Web: the SDK drops the whole query (`urlQueryParams: false`) and `scrub` also filters values in URLs inside other strings (`QUERY`).
 2. **`scrub` in `before_send`, `before_send_span`, `beforeSend`, `beforeSendSpan`.** Redacts app-specific URL secrets
    (share links, webhook tokens, magic links: add yours) and query values in events and spans.
 3. **Project settings** from section 1: `scrubIPAddresses`, `sensitiveFields`, default scrubbers.
