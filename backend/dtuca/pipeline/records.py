@@ -21,6 +21,8 @@ class ParseResult[T]:
 
     record: T | None = None
     error: str | None = None
+    # True when a v1 data rule (PIPE-05a) rejected a page that parsed fine; not a parser bug.
+    dropped: bool = False
 
     @property
     def ok(self) -> bool:
@@ -143,7 +145,9 @@ class EvalResultRecord(Record):
     """``/kursus/{code}/{id}``. Only returned when the PIPE-05(a) checks pass."""
 
     title_raw: str  # "02105 Algoritmer og datastrukturer 1 F26"
-    term_raw: str | None  # last token of the title, "F26"
+    # evaluering.dtu.dk period code from the selected <option>: "F-26-13", "E-24-03" (Jan of
+    # the next year), "F-26-03JUN". See dtuca.domain.terms.term_from_eval_period.
+    term_raw: str | None
     questions: list[EvalQuestion]
 
 

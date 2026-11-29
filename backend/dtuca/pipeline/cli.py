@@ -65,6 +65,7 @@ async def _fetch(args: argparse.Namespace) -> int:
 def _parse(args: argparse.Namespace) -> int:
     ok: Counter[str] = Counter()
     failed: Counter[str] = Counter()
+    dropped: Counter[str] = Counter()  # PIPE-05(a) rejections, not parser failures
     skipped: Counter[str] = Counter()  # stored HTTP errors (e.g. 404), nothing to parse
     reasons: Counter[tuple[str, str]] = Counter()
     for doc in RawStore(args.raw_store).iter_latest():
@@ -79,11 +80,13 @@ def _parse(args: argparse.Namespace) -> int:
         if result.ok:
             ok[source] += 1
         else:
-            failed[source] += 1
+            (dropped if result.dropped else failed)[source] += 1
             reasons[(source, result.error or "?")] += 1
-    print(f"{'source':<10}{'ok':>7}{'failed':>8}{'http>=400':>11}")
-    for source in sorted(ok.keys() | failed.keys() | skipped.keys()):
-        print(f"{source:<10}{ok[source]:>7}{failed[source]:>8}{skipped[source]:>11}")
+    print(f"{'source':<10}{'ok':>7}{'failed':>8}{'dropped':>9}{'http>=400':>11}")
+    for source in sorted(ok.keys() | failed.keys() | dropped.keys() | skipped.keys()):
+        print(
+            f"{source:<10}{ok[source]:>7}{failed[source]:>8}{dropped[source]:>9}{skipped[source]:>11}"
+        )
     for (source, reason), n in reasons.most_common(10):
         print(f"  {n:>4} x {source}: {reason}")
     return 0

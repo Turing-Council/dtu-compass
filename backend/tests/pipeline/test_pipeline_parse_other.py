@@ -86,14 +86,14 @@ def test_eval_search_for_a_course_with_a_single_evaluation_returns_the_result_in
     r = parse.parse_eval_search(fx("evals_search_27030_single_result.html")).record
     assert r is not None and not r.no_results and r.entries == []
     assert r.course_code == "27030"
-    assert r.inline_result is not None and r.inline_result.term_raw == "F26"
+    assert r.inline_result is not None and r.inline_result.term_raw == "F-26-13"
     assert len(r.inline_result.questions) >= 5
 
 
 def test_eval_result_questions(fx: Fx) -> None:
     r = parse.parse_eval_result(fx("evals_02105_361181_F26.html")).record
     assert r is not None
-    assert (r.title_raw, r.term_raw) == ("02105 Algoritmer og datastrukturer 1 F26", "F26")
+    assert (r.title_raw, r.term_raw) == ("02105 Algoritmer og datastrukturer 1 F26", "F-26-13")
     assert [q.position for q in r.questions] == ["1.1", "1.2", "1.3", "1.4", "1.5", "2.1"]
     q = r.questions[0]
     assert q.text == "jeg har lært meget i dette kursus."
@@ -144,3 +144,65 @@ def test_parsers_return_failure_values_on_junk(
 ) -> None:
     result = parser(junk)
     assert not result.ok and result.error
+
+
+def test_eval_result_term_keeps_the_full_period_code_and_falls_back_to_the_title(fx: Fx) -> None:
+    r22 = parse.parse_eval_result(fx("evals_02105_256615_F22.html")).record
+    assert r22 is not None and r22.term_raw == "F-22-13"
+    html = fx("evals_02105_361181_F26.html").replace(" selected>", ">")
+    fallback = parse.parse_eval_result(html).record
+    assert fallback is not None and fallback.term_raw == "F26"
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "@evil.example/kursus/1/2",
+        "@../kursus/1/2",
+        "https://evaluering.dtu.dk/kursus/02105/1",
+        "//evil.example/kursus/02105/1",
+        "/kursus/02105/1/../../x",
+        "/kursus/02105/12abc",
+        "/other/02105/1",
+    ],
+)
+def test_eval_search_ignores_result_links_that_are_not_plain_kursus_paths(href: str) -> None:
+    html = (
+        '<div class="ResultsPublicRow"><a href="/kursus/02105/256615">'
+        '<div class="Term">F-22-13</div>'
+        '<div class="CourseNumber">02105</div></a></div>'
+        f'<div class="ResultsPublicRow"><a href="{href}"><div class="Term">F-23-13</div></a></div>'
+    )
+    r = parse.parse_eval_search(html).record
+    assert r is not None
+    assert [e.path for e in r.entries] == ["/kursus/02105/256615"]
+
+
+def test_eval_search_with_only_bad_links_is_a_failure_value() -> None:
+    html = (
+        '<div class="ResultsPublicRow"><a href="@evil.example/kursus/1/2">'
+        '<div class="Term">F</div></a></div>'
+    )
+    assert not parse.parse_eval_search(html).ok
+
+
+def test_rule_drops_are_marked_separately_from_parser_failures(fx: Fx) -> None:
+    mismatch = fx("evals_02105_361181_F26.html").replace("Hverken eller", "Maaske", 1)
+    assert parse.parse_eval_result(mismatch).dropped
+    assert not parse.parse_eval_result("<html></html>").dropped
+    assert not parse.parse_grades_page("").dropped
+
+
+def test_archive_ignores_codes_and_prefixes_that_could_alter_a_url() -> None:
+    page = (
+        '<table class="table"><tr><td>../x</td><td>bad</td></tr>'
+        "<tr><td>01001</td><td>ok</td></tr><tr><td>a/b</td><td>bad</td></tr></table>"
+    )
+    r = parse.parse_archive_code_page(page).record
+    assert r is not None and [c.code for c in r.courses] == ["01001"]
+    index = (
+        '<a href="/archive/2026-2027/coursecode/01">1</a>'
+        '<a href="/archive/2026-2027/coursecode/..%2Fx">x</a>'
+    )
+    idx = parse.parse_archive_index(index).record
+    assert idx is not None and idx.prefixes == ["01"]

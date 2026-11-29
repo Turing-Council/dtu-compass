@@ -125,13 +125,25 @@ def test_parse_command_counts_ok_and_failed_per_source(
         ("https://evaluering.dtu.dk/unrelated", "evals_search_02105.html", 200),
     ]:
         store.save(url, url, fx(name).encode(), status)
+    dropped = fx("evals_02105_256615_F22.html").replace("Hverken eller", "Maaske", 1)
+    store.save(
+        "https://evaluering.dtu.dk/kursus/02105/1",
+        "https://evaluering.dtu.dk/kursus/02105/1",
+        dropped.encode(),
+        200,
+    )
     assert cli.main(["--raw-store", str(tmp_path), "parse"]) == 0
     rows = {
         line.split()[0]: line.split()[1:]
         for line in capsys.readouterr().out.splitlines()
         if line.split() and line.split()[0] in {"info", "grades", "evals"}
     }
-    assert rows == {"info": ["1", "1", "0"], "grades": ["1", "0", "1"], "evals": ["1", "0", "0"]}
+    # columns: ok, failed, dropped (PIPE-05a), http>=400
+    assert rows == {
+        "info": ["1", "1", "0", "0"],
+        "grades": ["1", "0", "0", "1"],
+        "evals": ["1", "0", "1", "0"],
+    }
 
 
 def test_fetch_command_rejects_unknown_source(
@@ -148,3 +160,19 @@ def test_age_argument() -> None:
     assert cli._age("90m") == timedelta(minutes=90)
     with pytest.raises(Exception, match="bad age"):
         cli._age("soon")
+
+
+def test_eval_result_url_is_built_from_a_constant_base() -> None:
+    from dtuca.pipeline.fetch.sources import eval_result
+
+    assert (
+        eval_result("/kursus/02105/361181").url == "https://evaluering.dtu.dk/kursus/02105/361181"
+    )
+    for bad in (
+        "@evil.example/kursus/1/2",
+        "@../kursus/1/2",
+        "https://evaluering.dtu.dk/kursus/1/2",
+        "//evil.example/kursus/1/2",
+    ):
+        with pytest.raises(ValueError, match="not an evaluation result path"):
+            eval_result(bad)

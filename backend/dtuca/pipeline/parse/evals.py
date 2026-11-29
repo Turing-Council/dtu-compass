@@ -1,5 +1,7 @@
 """evaluering.dtu.dk search and result pages."""
 
+import re
+
 from dtuca.pipeline.parse.common import collapse, node_text, parse_html
 from dtuca.pipeline.records import (
     EvalAnswer,
@@ -16,6 +18,9 @@ _SCALES = (
     ("helt uenig", "uenig", "hverken eller", "enig", "helt enig"),
     ("meget mindre", "noget mindre", "det samme", "noget mere", "meget mere"),
 )
+# Scraped hrefs never choose host or path: only this exact shape is accepted and the URL is
+# built from a constant base (fetch/sources.py).
+EVAL_RESULT_PATH = re.compile(r"/kursus/[A-Za-z0-9]+/[0-9]+")
 COUNT_TOLERANCE = 2  # PIPE-05(a): sums may differ from the stated responses by up to 2
 
 
@@ -29,6 +34,8 @@ def parse_eval_search(html: str) -> ParseResult[EvalSearchRecord]:
         if a is None or term is None:
             continue
         path = a.attributes.get("href") or ""
+        if not EVAL_RESULT_PATH.fullmatch(path):
+            continue
         evaluation_id = path.rstrip("/").rsplit("/", 1)[-1]
         number = row.css_first("div.CourseNumber")
         code = code or (node_text(number) if number else None)
@@ -46,7 +53,9 @@ def parse_eval_search(html: str) -> ParseResult[EvalSearchRecord]:
     if tree.css_first("#Results") is not None:  # single evaluation: the result page itself
         inline = parse_eval_result(html)
         if inline.record is None:
-            return ParseResult(error=f"single-result search page: {inline.error}")
+            return ParseResult(
+                error=f"single-result search page: {inline.error}", dropped=inline.dropped
+            )
         return ParseResult(
             EvalSearchRecord(
                 course_code=inline.record.title_raw.partition(" ")[0] or None,
@@ -61,7 +70,8 @@ def parse_eval_search(html: str) -> ParseResult[EvalSearchRecord]:
 
 
 def parse_eval_result(html: str) -> ParseResult[EvalResultRecord]:
-    results = parse_html(html).css_first("#Results")
+    tree = parse_html(html)
+    results = tree.css_first("#Results")
     if results is None:
         return ParseResult(error="no #Results block")
     heading = results.css_first("h2")
@@ -93,16 +103,22 @@ def parse_eval_result(html: str) -> ParseResult[EvalResultRecord]:
         return ParseResult(error="no questions")
     for q in questions:  # PIPE-05(a): drop the whole term on a mismatch
         if tuple(a.label.lower() for a in q.answers) not in _SCALES:
-            return ParseResult(error=f"question {q.position}: answer labels do not match")
+            return ParseResult(
+                error=f"question {q.position}: answer labels do not match", dropped=True
+            )
         total = sum(a.count for a in q.answers)
         if abs(total - q.responses) > COUNT_TOLERANCE:
             return ParseResult(
-                error=f"question {q.position}: counts sum to {total}, page says {q.responses}"
+                error=f"question {q.position}: counts sum to {total}, page says {q.responses}",
+                dropped=True,
             )
+    selected = tree.css_first("option[selected]")
+    period = collapse(selected.attributes.get("value") or "") if selected else ""
     return ParseResult(
         EvalResultRecord(
             title_raw=title,
-            term_raw=title.rsplit(" ", 1)[-1] if " " in title else None,
+            # the exact period code ("F-26-13"); the title word ("F26") loses the 13/3-week split
+            term_raw=period or (title.rsplit(" ", 1)[-1] if " " in title else None),
             questions=questions,
         )
     )

@@ -148,3 +148,18 @@ def test_course_not_offered_page_is_a_failure_value(fx: Fx) -> None:
 
 def test_course_cookie_priming_page_is_a_failure_value(fx: Fx) -> None:
     assert not parse_course_page(fx("course_cookie_priming_page.html")).ok
+
+
+def test_teacher_profile_url_is_only_kept_for_http_and_https() -> None:
+    def page(href: str) -> str:
+        return (
+            '<div id="pagecontents"><div class="row"><h2>X1 T</h2></div><div class="row">'
+            '<div class="box information"><table><tr><td><label>Responsible</label></td><td>'
+            f'<a class="menulink" href="{href}">Ann</a></td></tr></table></div></div></div>'
+        )
+
+    for bad in ("javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,x", "/relative"):
+        r = parse_course_page(page(bad)).record
+        assert r is not None and r.teachers[0].name == "Ann" and r.teachers[0].profile_url is None
+    r = parse_course_page(page("https://www.dtu.dk/p?id=1&amp;x=2")).record
+    assert r is not None and r.teachers[0].profile_url == "https://www.dtu.dk/p?id=1&x=2"

@@ -29,6 +29,7 @@ _PERIODS = tuple(Period)
 _TERM = re.compile(r"^(\d{4})-(autumn|jan|spring|jun|jul|aug)$")
 _SEMESTER = re.compile(r"^([EF])[\s-]?(\d{2})$", re.IGNORECASE)
 _EXAM_PERIOD = re.compile(r"^(winter|summer)-(\d{4})$", re.IGNORECASE)
+_EVAL_PERIOD = re.compile(r"^([EF])-(\d{2})-(13|03)(JUN|JUL|AUG)?$", re.IGNORECASE)
 _ACADEMIC_YEAR = re.compile(r"^(\d{4})\s*[-/]\s*(\d{4}|\d{2})$")
 
 
@@ -113,6 +114,30 @@ def term_from_exam_period(raw: str) -> Term | None:
         return None
     winter = match.group(1).lower() == "winter"
     return Term(int(match.group(2)), Period.AUTUMN if winter else Period.SPRING)
+
+
+def term_from_eval_period(raw: str) -> Term | None:
+    """evaluering.dtu.dk period code to a term (the 13-week/3-week split is kept).
+
+    `E-24-13` -> 2024-autumn, `E-24-03` -> 2025-jan (the 3-week January period belongs to the
+    `E` semester but falls in the next calendar year), `F-25-13` -> 2025-spring,
+    `F-25-03JUN|JUL|AUG` -> 2025-jun|jul|aug. `None` for anything else.
+    """
+    match = _EVAL_PERIOD.match(raw.strip())
+    if not match:
+        return None
+    semester, yy, weeks, month = (g.upper() if g else "" for g in match.groups())
+    year = 2000 + int(yy)
+    match (semester, weeks, month):
+        case ("E", "13", ""):
+            return Term(year, Period.AUTUMN)
+        case ("E", "03", ""):
+            return Term(year + 1, Period.JAN)
+        case ("F", "13", ""):
+            return Term(year, Period.SPRING)
+        case ("F", "03", "JUN" | "JUL" | "AUG"):
+            return Term(year, Period(month.lower()))
+    return None
 
 
 def parse_academic_year(raw: str) -> int | None:

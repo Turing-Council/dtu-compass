@@ -15,15 +15,17 @@ EVALUERING = "https://evaluering.dtu.dk"
 
 
 def archive_index(year: str) -> FetchRequest:
-    return FetchRequest(f"{KURSER}/archive/{quote(year)}")
+    return FetchRequest(f"{KURSER}/archive/{quote(year, safe='')}")
 
 
 def archive_code_page(year: str, prefix: str) -> FetchRequest:
-    return FetchRequest(f"{KURSER}/archive/{quote(year)}/coursecode/{quote(prefix)}")
+    return FetchRequest(
+        f"{KURSER}/archive/{quote(year, safe='')}/coursecode/{quote(prefix, safe='')}"
+    )
 
 
 def course_page(year: str, code: str) -> FetchRequest:
-    return FetchRequest(f"{KURSER}/course/{quote(year)}/{quote(code)}")
+    return FetchRequest(f"{KURSER}/course/{quote(year, safe='')}/{quote(code, safe='')}")
 
 
 def grades_periods(year: str) -> list[str]:
@@ -33,7 +35,7 @@ def grades_periods(year: str) -> list[str]:
 
 
 def grades_page(code: str, period: str) -> FetchRequest:
-    return FetchRequest(f"{KARAKTERER}/Histogram/1/{quote(code)}/{quote(period)}")
+    return FetchRequest(f"{KARAKTERER}/Histogram/1/{quote(code, safe='')}/{quote(period, safe='')}")
 
 
 def eval_search(code: str) -> FetchRequest:
@@ -42,7 +44,10 @@ def eval_search(code: str) -> FetchRequest:
 
 
 def eval_result(path: str) -> FetchRequest:
-    """``path`` is the ``/kursus/{code}/{id}`` link from a search page."""
+    """``path`` is the ``/kursus/{code}/{id}`` link from a search page. Anything else is
+    refused: the host is a constant and scraped text only fills the path."""
+    if not parse.EVAL_RESULT_PATH.fullmatch(path):
+        raise ValueError(f"not an evaluation result path: {path!r}")
     return FetchRequest(f"{EVALUERING}{path}")
 
 

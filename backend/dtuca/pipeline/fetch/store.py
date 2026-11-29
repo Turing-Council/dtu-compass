@@ -7,11 +7,15 @@ Same key and same day overwrites; older days are kept so history can be diffed.
 
 import hashlib
 import json
+import os
+import tempfile
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
+
+ALLOWED_HOSTS = frozenset({"kurser.dtu.dk", "karakterer.dtu.dk", "evaluering.dtu.dk"})
 
 
 def request_key(url: str, form: dict[str, str] | None = None) -> str:
@@ -38,8 +42,16 @@ class RawStore:
         self.root = root
 
     def _dir(self, key: str) -> Path:
-        host = urlsplit(key).hostname or "unknown"
-        return self.root / host / hashlib.sha256(key.encode()).hexdigest()[:16]
+        """Directory of a key. Scraped text must not pick where we read or write: only https
+        URLs on the DTU hosts are accepted, and the result must stay inside the store root."""
+        parts = urlsplit(key)
+        host = parts.hostname
+        if parts.scheme != "https" or host not in ALLOWED_HOSTS:
+            raise ValueError(f"refusing key outside the DTU hosts: {key!r}")
+        d = self.root / host / hashlib.sha256(key.encode()).hexdigest()[:16]
+        if not d.resolve().is_relative_to(self.root.resolve()):
+            raise ValueError(f"refusing key that resolves outside the raw store: {key!r}")
+        return d
 
     def save(
         self,
@@ -55,11 +67,11 @@ class RawStore:
         d.mkdir(parents=True, exist_ok=True)
         body_path = d / f"{at:%Y-%m-%d}.html"
         doc = StoredDoc(key, url, at, status, etag, hashlib.sha256(body).hexdigest(), body_path)
-        # Write the body first: a sidecar always points at a complete body.
-        body_path.write_bytes(body)
+        # Body first, so a sidecar always points at a complete body; each write is atomic.
+        _write_atomic(body_path, body)
         meta = {**asdict(doc), "fetched_at": at.isoformat()}
         del meta["body_path"]
-        body_path.with_suffix(".json").write_text(json.dumps(meta, indent=2))
+        _write_atomic(body_path.with_suffix(".json"), json.dumps(meta, indent=2).encode())
         return doc
 
     def latest(self, key: str) -> StoredDoc | None:
@@ -72,6 +84,18 @@ class RawStore:
             sidecars = sorted(d.glob("*.json"))
             if sidecars:
                 yield _load(sidecars[-1])
+
+
+def _write_atomic(path: Path, data: bytes) -> None:
+    """Temp file in the same directory, then ``os.replace``: readers never see a partial file."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def _load(sidecar: Path) -> StoredDoc:

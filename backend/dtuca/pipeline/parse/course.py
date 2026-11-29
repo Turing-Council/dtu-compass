@@ -152,7 +152,9 @@ def _teachers(cell: LexborNode, role: Literal["main", "co"]) -> list[Teacher]:
         if _has_class(a, "menulink"):
             name = collapse(a.text())
             if name:
-                out.append(Teacher(name=name, role=role, profile_url=unescape(href) or None))
+                url = unescape(href).strip()
+                safe = url if url.lower().startswith(("http://", "https://")) else None
+                out.append(Teacher(name=name, role=role, profile_url=safe))
         elif href.lower().startswith("mailto:") and out and out[-1].email is None:
             out[-1] = out[-1].model_copy(update={"email": unescape(href[7:]).strip() or None})
     return out
