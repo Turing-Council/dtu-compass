@@ -24,7 +24,11 @@ def add_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     d.add_argument("--dry-run", action="store_true", help="print the report, store nothing")
     tsub.add_parser("list", help="every template with its id and review state")
     r = tsub.add_parser("review", help="approve (serve) or withdraw a template")
-    r.add_argument("--id", type=UUID, required=True, dest="template_id")
+    r.add_argument(
+        "--id", type=UUID, dest="template_id", help="the template id (from draft or list)"
+    )
+    r.add_argument("--programme", help="or: the study line code, with --start-year")
+    r.add_argument("--start-year", type=int, help="or: the autumn start year, with --programme")
     g = r.add_mutually_exclusive_group(required=True)
     g.add_argument("--approve", action="store_true", help="mark reviewed: listed and served")
     g.add_argument("--unapprove", action="store_true", help="withdraw it again")
@@ -123,7 +127,13 @@ def _templates(args: Namespace, session: Session) -> int:
                 state = "reviewed" if p.reviewed else "DRAFT"
                 print(f"{p.id}  {state:<8}  {p.programme_code}  {p.start_term}  {p.title}")
         else:
-            plan = set_reviewed(session, args.template_id, args.approve)
+            plan = set_reviewed(
+                session,
+                args.template_id,
+                args.approve,
+                programme=args.programme,
+                start_year=args.start_year,
+            )
             print(f"{plan.id} is now {'reviewed (served)' if plan.reviewed else 'a draft'}")
     except TemplateError as e:
         print(e)

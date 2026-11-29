@@ -36,7 +36,7 @@ with `DATABASE_URL` set (in production: in the `compass-pipeline` container).
 
 ## Starter templates (SHR-05a)
 
-After a release is published: `python -m dtuca.pipeline templates draft --start-year YYYY`, read the report, then `templates review --id <uuid> --approve` for each plan that is fine. Nothing unreviewed is listed or served. Needs a release built after migration 0004 (the normaliser fills `course_study_line.category`).
+After a release is published: `python -m dtuca.pipeline templates draft --start-year YYYY`, read the report, then `templates review --id <uuid> --approve` (or `--programme <study line code> --start-year YYYY` in place of `--id`) for each plan that is fine. A new draft's id is deterministic (uuid5 of programme and start term). Review sheets for the first drafts: `docs/review/starter-templates/`. Nothing unreviewed is listed or served. Needs a release built after migration 0004 (the normaliser fills `course_study_line.category`).
 
 ## Personal access tokens and the authenticated `/mcp` (AGT-07, ACC-05)
 

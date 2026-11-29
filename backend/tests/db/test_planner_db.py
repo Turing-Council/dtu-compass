@@ -8,6 +8,7 @@ import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 import httpx
 import pytest
@@ -647,6 +648,8 @@ def test_templates_draft_review_and_purge_commands(
     plan = next(p for p in rows_of_plans(factory) if p.programme_code == PROGRAMME)
     assert not plan.reviewed and plan.template_kind == "starter" and plan.owner_id is None
     assert plan.programme_code == PROGRAMME and plan.start_term == "2027-autumn"
+    # The same id on every database: docs/review/starter-templates/ hard-codes it.
+    assert plan.id == UUID("131105e8-c964-5db5-82d1-d2e46e7bcb2a")
     assert plan.source_release_id is not None and plan.title.startswith("Software Technology (BSc)")
     with factory() as s:
         stored = dict(
@@ -674,6 +677,16 @@ def test_templates_draft_review_and_purge_commands(
     assert "kept_reviewed" in capsys.readouterr().out and reviewed(factory, plan.id)
     assert cli.main(["templates", "review", "--id", str(plan.id), "--unapprove"]) == 0
     assert not reviewed(factory, plan.id)
+    by_programme = ["templates", "review", "--programme", PROGRAMME, "--start-year", "2027"]
+    assert cli.main([*by_programme, "--approve"]) == 0 and reviewed(factory, plan.id)
+    assert cli.main([*by_programme, "--unapprove"]) == 0 and not reviewed(factory, plan.id)
+    assert cli.main(["templates", "review", "--programme", PROGRAMME, "--approve"]) == 1  # no year
+    both = ["templates", "review", "--id", str(plan.id), *by_programme[2:]]
+    assert cli.main([*both, "--approve"]) == 1 and not reviewed(factory, plan.id)  # both selectors
+    assert (
+        cli.main(["templates", "review", "--programme", "X", "--start-year", "2027", "--approve"])
+        == 1
+    )
     assert (
         cli.main(
             ["templates", "review", "--id", "00000000-0000-0000-0000-000000000000", "--approve"]
