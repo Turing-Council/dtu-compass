@@ -194,6 +194,8 @@ the field names against `/swagger`.
    - If it exits 1, read the report. Don't use `--force` without the maintainer.
    - Then run `python -m dtuca.pipeline templates draft --start-year 2026`, review the drafts and
      approve them (runbook).
+   - Later refreshes of the current year: see "Refreshing the catalogue" in the
+     [runbook](../../docs/runbook.md).
 9. **Smoke test.** Run `just smoke https://compass.turingcouncil.com`. Add `EXPECT_RELEASE=<id>`
    to also check the release id.
 10. **Schedules, backups, Cloudflare.** See the sections below.
@@ -211,14 +213,19 @@ the field names against `/swagger`.
 | Name | Service | Cron | Command |
 |---|---|---|---|
 | feedback-purge (FDB-04) | `compass-pipeline` | `30 3 * * *` | `python -m dtuca.pipeline feedback purge` |
-| pipeline-refresh (PIPE-08) | `compass-pipeline` | `0 4 * * 1` | `python -m dtuca.pipeline run --sources v1,info,grades,evals --years 2025-2026..2026-2027 --publish` |
+| catalogue-info (PIPE-08) | `compass-pipeline` | `0 4 * * 1` | `{ python -m dtuca.pipeline fetch --sources info --years 2026-2027 && python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; } > /data/raw-store/refresh-info.log 2>&1` |
 | pg-dump (SCAL-04) | `compass-db` | `0 2 * * *` | `pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > /backups/dtuca-$(date +%F).dump && find /backups -name '*.dump' -mtime +30 -delete` |
 
-- **pipeline-refresh.** Weekly during registration periods; outside them, change the cron to
+- **catalogue-info.** Weekly during registration periods; outside them, change the cron to
   monthly (`0 4 1 * *`, PIPE-08).
+  - It fetches the current year only and builds the full release (v1 history plus live pages) from
+    the raw store. The year range of `run` must stay complete: a shorter one loses offerings and
+    validation blocks the release.
   - Raw pages younger than 7 days aren't refetched.
   - The run lock stops two runs from overlapping.
-  - The live release pins v1, so the refresh keeps using it.
+  - Add a second schedule for grades and evaluations (monthly, or by hand after an exam period or
+    an evaluation release), and see "Refreshing the catalogue" in the
+    [runbook](../../docs/runbook.md) for the commands, when to run them and how to run them detached.
 - **Backups are incomplete: #92 tracks the gap (P0:launch).** The dump lands on the `db-backups`
   volume on the same node, so losing the node loses both the database and its dumps. #92 covers
   the R2 (EU) off-node copy, WAL archiving for the 15-minute RPO, and the restore drill.

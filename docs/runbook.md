@@ -34,6 +34,93 @@ just feedback-purge        # or: python -m dtuca.pipeline feedback purge [--days
 
 with `DATABASE_URL` set (in production: in the `compass-pipeline` container).
 
+## Refreshing the catalogue (PIPE-08)
+
+The first release is built from v1 only (`infra/dokploy/README.md`, "First release"). Later
+refreshes fetch the live DTU pages of the **current year only** into the raw store, then build a
+**full** release from the store (v1 history plus the live pages), so no older year drops out:
+
+```
+python -m dtuca.pipeline fetch --sources info,grades,evals --years 2026-2027
+python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish
+```
+
+`run` needs `DATABASE_URL`, both read `RAW_STORE_DIR`; the `compass-pipeline` container sets them
+(`/data/raw-store`). Keep to this shape:
+
+- **`run` always gets `--no-fetch` and the full year range.** Without `--no-fetch` it would fetch
+  every year in `--years` live from DTU. With a shorter range the release lacks the older years,
+  validation stops it (more than 5 % of the live release's offerings lost) and nothing is published.
+- **`--sources v1` stays in the list.** The v1 files are in the raw-store volume from the first
+  release and are checked against the manifest again on every run.
+
+What the refresh release changes compared to the v1-only one (checked on a real raw store with
+live 2026-2027 pages on top of a v1-only release: no offering lost, no duplicate key, validation OK):
+
+- **Years that have v1 data only** keep the same offerings, text, grades and evaluation counts.
+  Three things improve, all by design (`sources/v1/load.py`): ECTS 15 becomes 1,5 where a live page
+  of the same code says so; a code that the live current-year list shows is no longer flagged
+  `discontinued` in older years; teacher names that v1 ran together are split and linked to
+  phone-book ids more often.
+- **The current year**: a live page replaces v1's whole row per (year, code), v1 only fills codes
+  we did not fetch. The live text uses another markup than v1's (`\n` and `<ul>` instead of `<br>`
+  and `- `).
+- **Grades** are merged per (code, exam term), live wins. `fetch --years 2026-2027` covers the
+  exam periods of that year only (`Winter-2026`, `Summer-2027`); older terms stay as v1 has them,
+  or come from live pages if their period is in the store. Where both exist, live differs from v1
+  only in the "absent" column (v1 leaves out "Ikke godkendt") and in terms of at most three
+  students, which v1 cannot tell from "no exam" and live marks hidden.
+- **Evaluations** are searched per course, and a search returns every term of that course, so
+  older terms of the current year's courses come from live pages too. A semester's v1 evaluation
+  is dropped when we have any live evaluation of that code in it: v1 folded the 3-week periods
+  into autumn and spring, live shows them as their own terms (`jan`, `jun`, `jul`, `aug`). Same
+  counts, new term label. Courses that are not in the current year keep v1's labels.
+
+### When to run it
+
+| Run | When | What to fetch |
+|---|---|---|
+| New course pages | Weekly while next year's courses are being published and registration is open, monthly otherwise | `--sources info` |
+| Grades | After each exam period's results are out (`Winter-YYYY`, `Summer-YYYY`) | `--sources grades` |
+| Evaluations | After each term's evaluation results are out | `--sources evals` |
+
+The `run` line is always the same: it reads everything in the store, whatever the last `fetch`
+touched. `fetch` skips pages fetched less than `--max-age` ago (default `7d`); `--max-age 0s`
+fetches everything again. A failed or interrupted `fetch` can simply be started again: pages already stored are skipped.
+
+When a new academic year opens, add it to both `--years` (for `run` as the end of the range) once
+its course pages are in the store. Keep the old year in `fetch --years` until its summer grades
+are in: grades are fetched for the exam periods of the years you name.
+
+### Run it detached
+
+From the Dokploy server terminal, so closing the terminal does not stop it. The log goes to the
+raw-store volume (a file next to the page folders does no harm):
+
+```
+C=$(docker ps -q --filter name=compass-pipeline)
+docker exec -d "$C" sh -c '{ date; python -u -m dtuca.pipeline fetch --sources info,grades,evals --years 2026-2027 \
+  && python -u -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; \
+  echo "exit $?"; date; } > /data/raw-store/refresh-$(date +%F).log 2>&1'
+docker exec "$C" sh -c 'tail -f /data/raw-store/refresh-*.log'
+```
+
+The log ends with `exit 0` and "release N is now live". Exit 1 means validation failed and the
+release stays a candidate (read the report; no `--force` without the maintainer), 3 means another
+run holds the lock. Do not redeploy or restart `compass-pipeline` while it runs.
+
+### Suggested Dokploy schedules
+
+Service `compass-pipeline`, shell `sh`, Europe/Copenhagen (see `infra/dokploy/README.md`):
+
+| Name | Cron | Command |
+|---|---|---|
+| catalogue-info | `0 4 * * 1` (monthly outside registration: `0 4 1 * *`) | `{ python -m dtuca.pipeline fetch --sources info --years 2026-2027 && python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; } > /data/raw-store/refresh-info.log 2>&1` |
+| catalogue-results | `0 4 1 * *` | the same with `--sources grades,evals` in `fetch` and `refresh-results.log` |
+
+Do not schedule evaluations weekly: with the default `--max-age` every evaluation page of every
+current course would be fetched again each week.
+
 ## Starter templates (SHR-05a)
 
 After a release is published: `python -m dtuca.pipeline templates draft --start-year YYYY`, read the report, then `templates review --id <uuid> --approve` (or `--programme <study line code> --start-year YYYY` in place of `--id`) for each plan that is fine. A new draft's id is deterministic (uuid5 of programme and start term). Review sheets for the first drafts: `docs/review/starter-templates/`. Nothing unreviewed is listed or served. Needs a release built after migration 0004 (the normaliser fills `course_study_line.category`).
