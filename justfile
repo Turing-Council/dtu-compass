@@ -40,6 +40,18 @@ seed-full years="2020-2021..2026-2027":
     uv run --locked python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years "{{years}}"
     uv run --locked python -m dtuca.pipeline export --release latest --out ../infra/seed/local/full-release.jsonl.gz
 
+# Export the public CC BY 4.0 dataset of a release (default: live) and attach it to a GitHub release `data-<id>-<date>` (CAT-14). Needs $DATABASE_URL and `gh`. A release with v1-derived rows needs OPENDATA_PUBLISH_V1=true (#58).
+opendata-release release="current":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
+    (cd backend && uv run --locked python -m dtuca.pipeline opendata --release "{{release}}" --out "$out" --for-publish)
+    id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$out/datapackage.json")"
+    tag="data-${id}-$(date -u +%F)"
+    gh release create "$tag" "$out"/courses.csv "$out"/courses_all_years.jsonl.gz "$out"/datapackage.json "$out"/README.md \
+      --title "Open dataset, release ${id}" \
+      --notes-file "$out/README.md"
+
 # Rebuild the committed demo seed from a raw store ($RAW_STORE_DIR, default ./.raw-store). Needs docker.
 seed-demo-build:
     infra/seed/build-demo.sh

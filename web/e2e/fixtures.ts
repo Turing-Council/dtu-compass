@@ -432,6 +432,8 @@ for (let i = 0; i < 40; i++) {
 
 export const DATASET: S["GetDatasetInfoOut"] = {
   release_id: 1,
+  licence: "CC-BY-4.0",
+  downloads: null,
   data_as_of: DATA_AS_OF,
   embedding_model: null,
   counts: { courses: COURSES.length, current_courses: COURSES.length - 1, offerings: COURSES.length, study_lines: 0, teachers: 2 },

@@ -584,6 +584,26 @@ export interface components {
             /** Teachers */
             teachers: number;
         };
+        /** DatasetDownloads */
+        DatasetDownloads: {
+            /**
+             * Csv
+             * @description courses.csv: one row per current course.
+             */
+            csv: string;
+            /**
+             * Datapackage
+             * @description datapackage.json: schema, licence and sources.
+             */
+            datapackage: string;
+            /**
+             * Json Gz
+             * @description courses_all_years.jsonl.gz: every offering with history.
+             */
+            json_gz: string;
+            /** Readme */
+            readme: string;
+        };
         /** DepartmentOut */
         DepartmentOut: {
             /**
@@ -707,6 +727,8 @@ export interface components {
             data_as_of: components["schemas"]["DataAsOf"];
             /** Departments */
             departments: components["schemas"]["DepartmentOut"][];
+            /** @description URLs of the latest published open-data files (CAT-14); null when none is published. */
+            downloads: components["schemas"]["DatasetDownloads"] | null;
             /** Durations Weeks */
             durations_weeks: number[];
             /**
@@ -724,6 +746,11 @@ export interface components {
             languages: string[];
             /** Levels */
             levels: string[];
+            /**
+             * Licence
+             * @description Licence of the open dataset; credit DTU as the source.
+             */
+            licence: string;
             /** Next Steps */
             next_steps: string[];
             /** Periods */

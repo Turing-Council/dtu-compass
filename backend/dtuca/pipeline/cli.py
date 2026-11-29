@@ -98,6 +98,16 @@ def _build_parser() -> argparse.ArgumentParser:
     im.add_argument("--publish", action="store_true", help="switch the live release to it")
     im.add_argument("--if-empty", action="store_true", help="do nothing if a release is published")
     im.add_argument("--force", action="store_true", help="publish although validation failed")
+    od = sub.add_parser(
+        "opendata", help="write the public CC BY 4.0 dataset (CSV, JSONL, datapackage)"
+    )
+    od.add_argument("--release", default="current", help="'current' (default) or a release id")
+    od.add_argument("--out", type=Path, required=True, help="output directory")
+    od.add_argument(
+        "--for-publish",
+        action="store_true",
+        help="refuse a release with v1-derived rows unless OPENDATA_PUBLISH_V1=true (issue #58)",
+    )
     pa = sub.add_parser(
         "parity", help="compare our metrics for 50 courses with v1's table (DQ-02), write a report"
     )
@@ -316,6 +326,42 @@ def _transfer(args: argparse.Namespace) -> int:
     return 0
 
 
+def _opendata(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from dtuca.catalogue.snapshot import load_data
+    from dtuca.db import models as m
+    from dtuca.db.session import make_engine
+    from dtuca.pipeline.opendata import PublishBlocked, check_publishable, write_opendata
+    from dtuca.pipeline.publish import current_release_id
+
+    if args.release != "current" and not args.release.isdecimal():
+        print(f"bad --release {args.release!r}: expected current or a release id")
+        return 2
+    engine = make_engine()
+    try:
+        with Session(engine) as session:
+            rid = current_release_id(session) if args.release == "current" else int(args.release)
+            release = None if rid is None else session.get(m.DatasetRelease, rid)
+            if rid is None or release is None:
+                print("no such release (nothing published?); pass --release ID")
+                return 1
+            if args.for_publish:
+                check_publishable(release.sources_json)
+            written = write_opendata(
+                load_data(session, rid), release.sources_json, args.out, cleared=args.for_publish
+            )
+    except PublishBlocked as e:
+        print(e)
+        return 1
+    finally:
+        engine.dispose()
+    print(f"open dataset of release {rid} in {args.out}")
+    for name, size in written.items():
+        print(f"  {name:<28}{size:>10} bytes")
+    return 0
+
+
 def _parity(args: argparse.Namespace) -> int:
     from sqlalchemy.orm import Session
 
@@ -363,6 +409,8 @@ def main(argv: list[str] | None = None) -> int:
         return _switch(args)
     if args.command in ("export", "import"):
         return _transfer(args)
+    if args.command == "opendata":
+        return _opendata(args)
     if args.command == "parity":
         return _parity(args)
     return _parse(args)
