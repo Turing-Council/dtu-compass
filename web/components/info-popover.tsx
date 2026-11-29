@@ -14,7 +14,7 @@ export function InfoPopover({ id, label, children }: { id: string; label: string
         type="button"
         popoverTarget={id}
         aria-label={`What "${label}" means`}
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+        className="-m-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
       >
         <InfoIcon aria-hidden className="size-3.5" />
       </button>

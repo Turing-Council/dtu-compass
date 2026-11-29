@@ -8,10 +8,37 @@ type S = components["schemas"];
 
 export const DATA_AS_OF: S["DataAsOf"] = { info: "2026-11-20", grades: "2026-09-01", evals: "2026-07-15" };
 
+/** Integer split of `n` by `weights` (largest remainder), so fixture counts always add up. */
+function split(n: number, weights: number[]): number[] {
+  const total = weights.reduce((a, b) => a + b, 0);
+  const raw = weights.map((w) => (n * w) / total);
+  const out = raw.map(Math.floor);
+  let left = n - out.reduce((a, b) => a + b, 0);
+  for (const i of raw.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0]).map(([, i]) => i)) {
+    if (left-- <= 0) break;
+    out[i] += 1;
+  }
+  return out;
+}
+
+/** Answers 1..5 centred on `avg`. */
+const answers = (votes: number, avg: number | null) =>
+  avg === null || votes === 0 ? null : split(votes, [1, 2, 3, 4, 5].map((a) => Math.exp(-((a - avg) ** 2))));
+
+function gradeCounts(students: number, fail: number, passFail = false): S["GradeCountsOut"] {
+  const failed = Math.round((students * fail) / 100);
+  const passed = students - failed;
+  const zero = { "12": 0, "10": 0, "7": 0, "4": 0, "02": 0, "00": 0, "-3": 0 };
+  if (passFail) return { ...zero, passed, failed, absent: Math.round(students * 0.05) };
+  const [g12, g10, g7, g4, g02] = split(passed, [13, 22, 32, 20, 13]);
+  const [g00, gm3] = split(failed, [7, 3]);
+  return { "12": g12, "10": g10, "7": g7, "4": g4, "02": g02, "00": g00, "-3": gm3, passed: 0, failed: 0, absent: Math.round(students * 0.05) };
+}
+
 const metric = (average: number | null, votes: number, share: number | null = null): S["EvalMetric"] => ({
   average,
   votes: average === null ? 0 : votes,
-  share_4_5_pct: share,
+  share_4_5_pct: average === null ? null : share,
 });
 
 function stats(o: {
@@ -23,25 +50,35 @@ function stats(o: {
   votes: number;
   history: S["TermHistory"][];
   hidden?: boolean;
+  passFail?: boolean;
 }): S["CourseStatsOut"] {
   const state: S["GradeState"] = o.hidden ? "hidden" : o.avg === null && o.pass === null ? "no_data" : "ok";
+  const learning = o.rating === null ? null : Math.min(5, o.rating + 0.2);
+  const motivation = o.rating === null ? null : o.rating - 0.1;
+  const feedback = o.rating === null ? null : o.rating - 0.6;
   return {
     grade: {
       state,
       students: o.students,
-      avg_grade: o.avg,
-      pass_fail_only: false,
+      avg_grade: o.passFail ? null : o.avg,
+      pass_fail_only: !!o.passFail,
       pass_pct: o.pass,
       fail_pct: o.pass === null ? null : 100 - o.pass,
       absent_pct: o.pass === null ? null : 6,
     },
     evaluations: {
-      learning: metric(o.rating === null ? null : Math.min(5, o.rating + 0.2), o.votes, 78),
-      motivation: metric(o.rating === null ? null : o.rating - 0.1, o.votes, 64),
-      feedback: metric(o.rating === null ? null : o.rating - 0.6, o.votes, 41),
+      learning: metric(learning, o.votes, 78),
+      motivation: metric(motivation, o.votes, 64),
+      feedback: metric(feedback, o.votes, 41),
       workload: metric(o.workload, o.votes),
       rating: metric(o.rating, o.votes, 71),
       overworked_pct: o.workload === null ? null : Math.max(0, Math.round((o.workload - 2.5) * 20)),
+      answer_counts: {
+        learning: answers(o.votes, learning),
+        motivation: answers(o.votes, motivation),
+        feedback: answers(o.votes, feedback),
+        workload: answers(o.votes, o.workload),
+      },
     },
     votes: o.votes || null,
     students_per_term: o.students === null ? null : Math.round(o.students / Math.max(1, o.history.length)),
@@ -57,20 +94,33 @@ const term = (
   fail: number | null,
   rating: number | null = null,
   votes: number | null = null,
-  extra: Partial<S["TermHistory"]> = {},
-): S["TermHistory"] => ({
-  term: t,
-  grade_state: students === null ? "no_data" : "ok",
-  students,
-  avg_grade: avg,
-  pass_pct: fail === null ? null : 100 - fail,
-  fail_pct: fail,
-  rating,
-  workload: rating === null ? null : 3.4,
-  votes,
-  inherited_from_code: null,
-  ...extra,
-});
+  extra: Partial<S["TermHistory"]> & { passFail?: boolean } = {},
+): S["TermHistory"] => {
+  const { passFail, ...rest } = extra;
+  const hidden = students !== null && students <= 3;
+  return {
+    term: t,
+    grade_state: students === null ? "no_data" : hidden ? "hidden" : "ok",
+    students: hidden ? null : students,
+    avg_grade: hidden || passFail ? null : avg,
+    pass_pct: hidden || fail === null ? null : 100 - fail,
+    fail_pct: hidden ? null : fail,
+    rating,
+    workload: rating === null ? null : 3.4,
+    votes,
+    inherited_from_code: null,
+    reexam_only: false,
+    grades_hidden: hidden,
+    grade_counts: students === null || hidden || fail === null ? null : gradeCounts(students, fail, passFail),
+    answer_counts: {
+      learning: answers(votes ?? 0, rating === null ? null : Math.min(5, rating + 0.2)),
+      motivation: answers(votes ?? 0, rating),
+      feedback: answers(votes ?? 0, rating === null ? null : rating - 0.6),
+      workload: answers(votes ?? 0, rating === null ? null : 3.4),
+    },
+    ...rest,
+  };
+};
 
 function course(c: Partial<S["CourseOut"]> & { code: string; title_en: string }): S["CourseOut"] {
   return {
@@ -101,6 +151,7 @@ function course(c: Partial<S["CourseOut"]> & { code: string; title_en: string })
     unlocks: [],
     replaced_by: [],
     available_years: ["2026-2027"],
+    links: { kurser_url: `https://kurser.dtu.dk/course/2026-2027/${c.code}`, grades_url: null },
     text: {
       description_untrusted: null,
       objectives_untrusted: null,
@@ -129,6 +180,7 @@ export const COURSES: S["CourseOut"][] = [
     exam_slot: "F2",
     aids: "Written works of reference are permitted",
     available_years: ["2026-2027", "2025-2026", "2024-2025"],
+    links: { kurser_url: "https://kurser.dtu.dk/course/2026-2027/00105", grades_url: "https://karakterer.dtu.dk/Histogram/1/00105/Summer-2026" },
     teachers: [
       { person_id: "t-ab", name: "Astrid Bjerregaard", role: "main", profile_url: null },
       { person_id: "t-mn", name: "Mads Nørgaard Holm", role: "co", profile_url: null },
@@ -151,8 +203,9 @@ export const COURSES: S["CourseOut"][] = [
       votes: 812,
       history: [
         term("2023-spring", 402, 6.4, 18, 3.9, 190),
-        term("2023-aug", 41, 3.1, 39, null, null),
+        term("2023-aug", 41, 3.1, 39, null, null, { reexam_only: true }),
         term("2024-spring", 431, 6.9, 15, 4.0, 205),
+        term("2024-aug", 3, null, null),
         term("2025-spring", 447, 7.0, 14, 4.2, 214),
         term("2026-spring", 391, 6.9, 16, 4.3, 203),
       ],
@@ -311,6 +364,68 @@ export const COURSES: S["CourseOut"][] = [
   }),
 ];
 
+// Review extras (design review of #40): a pass/fail course, a long Danish compound title with 12
+// teachers and 9 prerequisite groups, a brand-new course with no data, and 40 filler courses.
+const NAMES = ["Astrid Bjerregaard", "Mads Nørgaard Holm", "Søren Kierkegaard-Østergaard", "Jo", "Aleksandra Wiśniewska-Kowalczyk", "Bo Li", "Ingeborg Æbelø", "Thomas Heine Nielsen", "Kirsten Lund", "Peter Sestoft", "Hanne Riis Nielson", "Flemming Nielson"];
+COURSES.push(
+  course({
+    code: "00700",
+    title_en: "Introduction to Seminar Writing",
+    ects: 2.5,
+    exam_forms: ["Assignments"],
+    grading_scale: "Pass/Fail",
+    offered_periods: ["autumn", "spring"],
+    slots: ["E1A", "E1B"],
+    stats: stats({
+      avg: null,
+      pass: 97,
+      students: 220,
+      rating: 3.2,
+      workload: 2.4,
+      votes: 60,
+      passFail: true,
+      history: [term("2025-autumn", 110, null, 3, 3.1, 30, { passFail: true }), term("2026-spring", 110, null, 3, 3.3, 30, { passFail: true })],
+    }),
+  }),
+  course({
+    code: "00701",
+    title_en: "Kandidatprojekt i bæredygtig energiplanlægning og samfundsøkonomisk vurdering af vedvarende energisystemer",
+    title_da: "Kandidatprojekt i bæredygtig energiplanlægning og samfundsøkonomisk vurdering af vedvarende energisystemer",
+    ects: 30,
+    levels: ["MSc"],
+    languages: ["Danish"],
+    offered_periods: ["autumn", "spring"],
+    slots: [],
+    exam_forms: ["Oral exam"],
+    teachers: NAMES.map((name, i) => ({ person_id: `t${i}`, name, role: i < 2 ? "main" : "co", profile_url: null })),
+    prerequisites: Array.from({ length: 9 }, (_, i) => ({
+      kind: i % 3 === 0 ? "mandatory" : "recommended",
+      any_of: i % 2 ? ["00101", "00102", "00103"] : ["00105"],
+    })),
+  }),
+);
+const FILLER = ["Probability Theory", "Signal Processing", "Operating Systems", "Computer Graphics", "Software Architecture"];
+for (let i = 0; i < 40; i++) {
+  COURSES.push(
+    course({
+      code: `009${String(10 + i).padStart(2, "0")}`,
+      title_en: `${FILLER[i % 5]} ${1 + Math.floor(i / 5)}`,
+      ects: [5, 7.5, 10][i % 3],
+      offered_periods: [["autumn"], ["spring"], ["autumn", "spring"]][i % 3],
+      slots: [["E1A"], ["F2B"], ["E3A", "E3B"]][i % 3],
+      stats: stats({
+        avg: 6 + (i % 5) * 0.5,
+        pass: 80 + (i % 15),
+        students: 100 + i * 7,
+        rating: 3 + (i % 10) / 5,
+        workload: 2.5 + (i % 8) / 5,
+        votes: i % 7 === 0 ? 3 : 40 + i,
+        history: [term("2025-autumn", 100 + i, 6.5, 10, 3.5, 30)],
+      }),
+    }),
+  );
+}
+
 export const DATASET: S["GetDatasetInfoOut"] = {
   release_id: 1,
   data_as_of: DATA_AS_OF,
@@ -324,7 +439,7 @@ export const DATASET: S["GetDatasetInfoOut"] = {
   languages: ["Danish", "English"],
   levels: ["BSc", "MSc"],
   periods: ["autumn", "jan", "spring"],
-  slots: ["E1A", "E2B", "E3A", "E5A", "E7", "F2A", "F2B", "F4B", "F5A"],
+  slots: ["E1A", "E1B", "E2B", "E3A", "E3B", "E5A", "E7", "F2A", "F2B", "F4B", "F5A"],
   exam_forms: ["Assignments", "Project report", "Written exam"],
   grading_scales: ["7-step scale"],
   campuses: ["Lyngby"],

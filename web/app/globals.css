@@ -239,6 +239,20 @@
   }
 }
 
+/* Search filters: a closed disclosure on phones; on wide screens an always-open rail without its
+   summary, where ::details-content is supported (elsewhere the summary stays, so nothing is hidden). */
+@media (min-width: 64rem) {
+  @supports selector(::details-content) {
+    .filters-disclosure > summary {
+      display: none;
+    }
+    .filters-disclosure::details-content {
+      content-visibility: visible;
+      display: block;
+    }
+  }
+}
+
 /* InfoPopover: a native [popover] (no client JS). Centred in the viewport by default; where CSS
    anchor positioning exists it opens under its trigger (the implicit anchor) and flips to fit. */
 @layer components {

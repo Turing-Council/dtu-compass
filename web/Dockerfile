@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-# Canonical origin for og:image and other absolute URLs; pages are prerendered, so it is baked in here.
+# Canonical origin for og:image, canonical links and the MCP URL on /connect.
 ARG SITE_URL=http://localhost:3000
 ENV SITE_URL=$SITE_URL
 RUN pnpm build

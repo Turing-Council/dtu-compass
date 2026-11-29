@@ -5,6 +5,7 @@ export async function generateMetadata({ params }: PageProps<"/course/[code]">) 
   return courseMetadata((await params).code);
 }
 
-export default async function Page({ params }: PageProps<"/course/[code]">) {
-  return <CoursePage code={(await params).code} />;
+export default async function Page({ params, searchParams }: PageProps<"/course/[code]">) {
+  const term = (await searchParams).term;
+  return <CoursePage code={(await params).code} term={typeof term === "string" ? term : undefined} />;
 }

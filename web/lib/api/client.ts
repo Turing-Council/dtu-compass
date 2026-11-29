@@ -1,6 +1,8 @@
 // Server-side API client. Types come from lib/api/schema.d.ts (`just gen-client`, never hand-edited).
 // Pages render per request with Next's fetch cache off (02-architecture §4.6): the CDN is the only cache.
+// Every path called here is either in openapi.json or on the allow-list in tests/api-paths.test.mjs (AGT-13).
 import createClient from "openapi-fetch";
+import { cache } from "react";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -18,15 +20,11 @@ const client = createClient<paths>({ baseUrl: API_URL, cache: "no-store" });
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    // The 404 body of get_courses also carries `not_found` (not yet in the OpenAPI ErrorBody schema).
-    readonly body: (Schemas["ErrorBody"] & { not_found?: Schemas["NotFound"][] }) | null,
+    readonly body: Schemas["ErrorBody"] | null,
   ) {
     super(body?.message ?? `API ${status}`);
   }
 }
-
-/** The API is loading a new catalogue (503) or can't be reached: pages show <Unavailable />. */
-export const isUnavailable = (e: unknown) => e instanceof ApiError && (e.status === 503 || e.status === 0);
 
 async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
   let res;
@@ -36,16 +34,33 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
     throw new ApiError(0, null);
   }
   if (res.data !== undefined) return res.data;
-  throw new ApiError(res.response.status, (res.error as ApiError["body"]) ?? null);
+  throw new ApiError(res.response.status, (res.error as Schemas["ErrorBody"]) ?? null);
 }
 
 export const api = {
   searchCourses: (query: SearchQuery) => unwrap(client.GET("/api/v1/search_courses", { params: { query } })),
   getCourses: (query: CoursesQuery) => unwrap(client.GET("/api/v1/get_courses", { params: { query } })),
-  datasetInfo: () => unwrap(client.GET("/api/v1/get_dataset_info")),
+  // Per-request cache: the footer and the search page both need it.
+  datasetInfo: cache(() => unwrap(client.GET("/api/v1/get_dataset_info"))),
 };
 
-/** `GET /v1/tools`: the registry's tool list as OpenAI function definitions (not part of the OpenAPI schema). */
+/**
+ * One full course lookup per request, shared by the course page, its metadata and its not-found
+ * page (Next renders not-found.tsx eagerly, so a separate lookup there would double the API calls).
+ * Resolves to the course, or to the ApiError for 404/422 so callers can read `not_found`;
+ * anything else (503, unreachable) throws, so the route answers with a 5xx.
+ */
+export const lookupCourse = cache(async (code: string, year: string | undefined): Promise<Course | ApiError> => {
+  try {
+    const res = await api.getCourses({ codes: [code], detail: "full", academic_year: year });
+    return res.courses[0] ?? new ApiError(404, null);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 422)) return e;
+    throw e;
+  }
+});
+
+/** `GET /v1/tools`: the public tools as OpenAI function definitions (allow-listed: not in openapi.json). */
 export async function listTools(): Promise<{ name: string; description: string }[]> {
   const res = await fetch(`${API_URL}/v1/tools`, { cache: "no-store" });
   if (!res.ok) throw new ApiError(res.status, null);

@@ -1,7 +1,6 @@
 /**
- * Calm state when the catalogue isn't available. Rendered by pages on the server (so it works
- * without JS) and by the route error boundaries for anything unexpected. No hooks or imports, so the
- * client boundary stays tiny.
+ * Calm state when the catalogue isn't available, rendered by the route error boundaries (error.tsx).
+ * No hooks or imports, so the client boundary stays tiny.
  */
 export function Unavailable() {
   return (

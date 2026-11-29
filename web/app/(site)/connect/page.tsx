@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { listTools } from "@/lib/api/client";
 
 export const metadata: Metadata = {
@@ -19,18 +20,23 @@ export default async function ConnectPage() {
   const tools = await listTools().catch(() => null);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 md:py-14">
+    // Same outer grid as every other page; the reading column stays narrow inside it.
+    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 md:py-14">
+      <div className="max-w-3xl">
       <p className="label-mono text-muted-foreground">MCP · read-only · no account</p>
-      <h1 className="mt-3 text-h1 text-balance">Use DTU Compass from your AI assistant</h1>
+      <h1 className="mt-3 text-h1 text-balance">Connect your AI</h1>
       <p className="mt-4 text-muted-foreground">
-        Add DTU Compass to Claude, ChatGPT, Cursor or VS Code and ask about DTU courses in your own words. Your assistant
+        Use DTU Compass from your AI assistant: add it to Claude, ChatGPT, Cursor or VS Code and ask about DTU courses in your own words. Your assistant
         gets the same data as this site: grades, evaluations, schedules and prerequisites. It can only read course data;
         it needs no account and can&rsquo;t see or change anything of yours.
       </p>
 
-      <div className="mt-8 rounded-lg border bg-card p-4">
-        <p className="label-mono text-muted-foreground">Server URL</p>
-        <code className="mt-2 block font-mono text-body break-all select-all">{url}</code>
+      <div className="mt-8 flex items-center gap-3 rounded-lg border bg-card p-4">
+        <div className="min-w-0 flex-1">
+          <p className="label-mono text-muted-foreground">Server URL</p>
+          <code className="mt-2 block font-mono text-body break-all select-all">{url}</code>
+        </div>
+        <CopyButton text={url} label="Copy URL" />
       </div>
 
       <Client name="Claude Code">
@@ -92,6 +98,7 @@ export default async function ConnectPage() {
           ))}
         </ul>
       </section>
+      </div>
     </div>
   );
 }
@@ -107,8 +114,11 @@ function Client({ name, children }: { name: string; children: ReactNode }) {
 
 function Code({ children }: { children: string }) {
   return (
-    <pre className="rounded-md border bg-card p-3 font-mono text-caption whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
-      <code className="select-all">{children}</code>
-    </pre>
+    <div className="flex items-start gap-2 rounded-md border bg-card p-3">
+      <pre className="min-w-0 flex-1 font-mono text-caption whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+        <code className="select-all">{children}</code>
+      </pre>
+      <CopyButton text={children} />
+    </div>
   );
 }

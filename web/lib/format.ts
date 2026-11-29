@@ -72,6 +72,16 @@ export function slotTime(slot: string): string | null {
   return `${["Mon", "Tue", "Wed", "Thu", "Fri"][c.day]} ${c.half === 2 ? "18–22" : HALVES[c.half]}`;
 }
 
+/** Weekly times of a set of slot codes, in week order and without repeats: ["Mon 8–12", "Thu 13–17"]. */
+export function slotTimes(slots: string[]): string[] {
+  const cells = slots.flatMap((s) => {
+    const c = slotCell(s);
+    return c ? [{ c, s }] : [];
+  });
+  cells.sort((a, b) => a.c.day - b.c.day || a.c.half - b.c.half);
+  return [...new Set(cells.map(({ s }) => slotTime(s)!))];
+}
+
 /** Initials for an avatar: "Anne Marie Jensen" → "AJ". */
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

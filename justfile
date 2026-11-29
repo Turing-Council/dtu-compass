@@ -58,6 +58,7 @@ check-openapi:
 gen-client:
     cd web && pnpm exec openapi-typescript openapi.json -o lib/api/schema.d.ts
 
-# Smoke test of the web pages against a mock API serving fixtures (needs `just build-web` first).
+# Smoke test of the standalone server (as shipped) against a mock API serving fixtures (needs `just build-web` first).
 test-web-e2e:
+    cd web && cp -R .next/static .next/standalone/.next/ && cp -R public .next/standalone/
     cd web && pnpm exec playwright install ${CI:+--with-deps} chromium && pnpm exec playwright test

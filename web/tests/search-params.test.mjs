@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { activeFilters, readState, searchHref, toQuery, without } from "../lib/search-params.ts";
-import { examPeriod, initials, slotCell, slotTime, termLabel } from "../lib/format.ts";
+import { examPeriod, initials, slotCell, slotTime, slotTimes, termLabel } from "../lib/format.ts";
 
 test("readState keeps known keys, drops blanks, invalid numbers, sorts and weekdays", () => {
   const s = readState({
@@ -51,6 +51,7 @@ test("slots map onto DTU's week grid", () => {
   assert.equal(slotTime("F2B"), "Thu 8–12");
   assert.equal(slotTime("E7"), "Tue 18–22");
   assert.equal(slotCell("June"), null);
+  assert.deepEqual(slotTimes(["F2B", "F2A", "E2A", "June"]), ["Mon 13–17", "Thu 8–12"]);
 });
 
 test("terms, exam periods and initials", () => {

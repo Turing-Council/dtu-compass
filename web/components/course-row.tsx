@@ -1,19 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MIN_SHARE_N } from "@/components/grade-distribution";
 import { SMALL_SAMPLE } from "@/components/sample-size";
 import type { CourseHit } from "@/lib/api/client";
-import { ects, fixed, periodLabel } from "@/lib/format";
+import { ects, fixed, periodLabel, slotTimes } from "@/lib/format";
 
 /** Column template shared by the header row and every result row (desktop). */
 export const ROW_GRID =
-  "lg:grid lg:grid-cols-[4rem_minmax(0,1fr)_2.5rem_6.5rem_repeat(4,4.75rem)] lg:items-baseline lg:gap-x-4";
+  "lg:grid lg:grid-cols-[minmax(0,1fr)_2.5rem_9.5rem_repeat(4,5.25rem)] lg:items-baseline lg:gap-x-4";
 
 /** Header for the result list on wide screens; each row also labels its own cells for small screens and screen readers. */
 export function CourseRowHeader() {
   return (
     <div aria-hidden className={`label-mono hidden border-b pb-2 text-muted-foreground ${ROW_GRID}`}>
-      <span>Code</span>
-      <span>Title</span>
+      <span>Course</span>
       <span className="text-right">ECTS</span>
       <span>When</span>
       <span className="text-right">Rating</span>
@@ -25,34 +25,53 @@ export function CourseRowHeader() {
 }
 
 /**
- * One search result as a dense, timetable-like row. Missing numbers say "No data" (never 0) and every
- * number carries its sample size, with a text marker below SMALL_SAMPLE (UX-05).
+ * One search result as a dense, timetable-like row with a single link. Slots are decoded into days and
+ * times. Missing numbers say "No data" (never 0), pass/fail courses say so, and every number carries
+ * its sample size with its unit and a text marker below SMALL_SAMPLE (UX-05).
  */
 export function CourseRow({ c }: { c: CourseHit }) {
   const hidden = c.grade_state === "hidden";
-  const when = [c.offered_periods.map(periodLabel).join(", "), c.slots.join(" ")].filter(Boolean).join(" · ");
+  const passFail = c.grading_scale?.toLowerCase().includes("pass") && c.avg_grade == null;
+  const few = c.students_per_term != null && c.students_per_term < MIN_SHARE_N;
+  const times = slotTimes(c.slots);
   return (
     <li className={`border-b py-3 ${ROW_GRID}`}>
-      <Link href={`/course/${c.code}`} className="label-mono rounded-sm text-link underline-offset-4 hover:underline">
-        {c.code}
-      </Link>
-      <div className="min-w-0">
-        <Link href={`/course/${c.code}`} className="font-medium hover:underline">
-          {c.title_en ?? c.title_da ?? c.code}
-        </Link>
+      <Link href={`/course/${c.code}`} className="group block min-w-0 rounded-sm">
+        <span className="label-mono mr-2 text-muted-foreground">{c.code}</span>
+        <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">{c.title_en ?? c.title_da ?? c.code}</span>
         {c.discontinued && <span className="ml-2 label-mono text-muted-foreground">Discontinued</span>}
-      </div>
+      </Link>
       <dl className="contents">
         <Cell label="ECTS" className="lg:text-right">
           {ects(c.ects) ?? <Missing />}
         </Cell>
-        <Cell label="When" className="text-caption font-normal text-muted-foreground lg:font-mono lg:text-label">
-          {when || <Missing text="Not published" />}
+        <Cell label="When" className="text-caption">
+          {c.offered_periods.length || times.length ? (
+            <>
+              <span className="text-muted-foreground lg:block">{c.offered_periods.map(periodLabel).join(", ")}</span>
+              {times.length > 0 && <span className="ml-1.5 lg:ml-0 lg:block lg:whitespace-nowrap">{times.join(" · ")}</span>}
+            </>
+          ) : (
+            <Missing text="Not published" />
+          )}
         </Cell>
-        <Metric label="Rating" value={fixed(c.rating)} unit="/5" n={c.votes} />
-        <Metric label="Workload" value={fixed(c.workload)} unit="/5" n={c.votes} />
-        <Metric label="Pass rate" value={hidden ? null : fixed(c.pass_pct, 0)} unit="%" n={c.students_per_term} hidden={hidden} per="per term" />
-        <Metric label="Avg grade" value={hidden ? null : fixed(c.avg_grade)} n={c.students_per_term} hidden={hidden} per="per term" />
+        <Metric label="Rating" value={fixed(c.rating)} unit="/5" n={c.votes} unitWord="responses" />
+        <Metric label="Workload" value={fixed(c.workload)} unit="/5" n={c.votes} unitWord="responses" />
+        <Metric
+          label="Pass rate"
+          value={hidden || few ? null : fixed(c.pass_pct, 0)}
+          missing={hidden ? "Hidden" : few ? "Too few" : undefined}
+          unit="%"
+          n={c.students_per_term}
+          unitWord="students per term"
+        />
+        <Metric
+          label="Avg grade"
+          value={hidden || passFail ? null : fixed(c.avg_grade)}
+          missing={hidden ? "Hidden" : passFail ? "Pass/fail" : undefined}
+          n={c.students_per_term}
+          unitWord="students per term"
+        />
       </dl>
     </li>
   );
@@ -72,22 +91,22 @@ function Metric({
   value,
   unit,
   n,
-  hidden,
-  per,
+  unitWord,
+  missing,
 }: {
   label: string;
   value: string | null;
   unit?: string;
   n: number | null;
-  hidden?: boolean;
-  per?: string;
+  unitWord: string;
+  missing?: string;
 }) {
   return (
     <div className="mt-2 inline-flex w-1/2 flex-col pr-4 align-top tabular-nums sm:w-1/4 lg:mt-0 lg:w-auto lg:items-end lg:pr-0">
       <dt className="label-mono text-muted-foreground lg:sr-only">{label}</dt>
       <dd className="lg:text-right">
         {value === null ? (
-          <Missing text={hidden ? "Hidden" : "No data"} />
+          <Missing text={missing ?? "No data"} />
         ) : (
           <>
             {value}
@@ -96,11 +115,10 @@ function Metric({
         )}
       </dd>
       {value !== null && n !== null && (
-        <dd className="font-mono text-label text-muted-foreground lg:text-right">
-          n = {n.toLocaleString("en")}
-          {per && <span className="sr-only"> {per}</span>}
+        <dd className="label-mono text-muted-foreground lg:text-right">
+          {n.toLocaleString("en")} {unitWord}
           {n < SMALL_SAMPLE && (
-            <span className="ml-1.5 inline-flex items-center gap-1 uppercase">
+            <span className="ml-1.5 inline-flex items-center gap-1">
               <span aria-hidden className="size-1.5 rounded-full bg-warning" />
               small
             </span>

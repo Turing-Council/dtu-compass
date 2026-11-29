@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AutoSubmit } from "@/components/auto-submit";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Unavailable } from "@/components/unavailable";
-import { api, ApiError, type DatasetInfo, isUnavailable, type SearchQuery } from "@/lib/api/client";
+import { api, ApiError, type CourseHit, type DatasetInfo, type SearchQuery } from "@/lib/api/client";
 import { periodLabel } from "@/lib/format";
 import {
   activeFilters,
@@ -31,28 +31,26 @@ const search = (state: SearchState, limit = PAGE_SIZE) => api.searchCourses(toQu
 
 /**
  * Course search (SRCH-01/05/07/08). A plain GET form: every filter, the sort and the page cursor live in
- * the URL, and it works without client JS. Filters apply when the form is submitted.
+ * the URL, and it works without client JS (one Search button submits everything); with JS, AutoSubmit
+ * applies filter and sort changes immediately.
  */
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const state = readState(await searchParams);
-  let info: DatasetInfo, result: Awaited<ReturnType<typeof search>> | ApiError;
-  try {
-    [info, result] = await Promise.all([
-      api.datasetInfo(),
-      search(state).catch((e: unknown) => {
-        if (e instanceof ApiError && e.status === 422) return e; // bad filter values or a malformed cursor
-        throw e;
-      }),
-    ]);
-  } catch (e) {
-    if (isUnavailable(e)) return <Unavailable />;
-    throw e;
-  }
+  // 503 / unreachable throws: the route's error boundary answers with a 5xx the CDN won't cache.
+  const [info, result] = await Promise.all([
+    api.datasetInfo(),
+    search(state).catch((e: unknown) => {
+      if (e instanceof ApiError && e.status === 422) return e; // bad filter values or a malformed cursor
+      throw e;
+    }),
+  ]);
+  // Show the teacher's name from the URL only when the API confirms it (no spoofed "Taught by ...").
+  const tname = await confirmTeacher(state, result instanceof ApiError ? [] : result.items);
   const active = activeFilters(state);
   const counts = result instanceof ApiError ? undefined : (result.facet_counts ?? undefined);
 
   return (
-    <form action="/search" method="get" role="search" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-10">
+    <form id="search-form" action="/search" method="get" role="search" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-10">
       <h1 className="text-h2">Search courses</h1>
       <div className="mt-4 flex max-w-2xl gap-2">
         <label className="min-w-0 flex-1">
@@ -72,7 +70,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         </Button>
       </div>
       {state.teacher && <input type="hidden" name="teacher" value={state.teacher[0]} />}
-      {state.tname && <input type="hidden" name="tname" value={state.tname[0]} />}
+      {tname && <input type="hidden" name="tname" value={tname} />}
 
       {active.length > 0 && (
         <ul aria-label="Active filters" className="mt-4 flex flex-wrap items-center gap-2">
@@ -82,7 +80,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
                 href={searchHref(key === "teacher" ? { ...without(state, key), tname: [] } : without(state, key, value))}
                 className="inline-flex h-8 items-center gap-1.5 rounded-sm border px-2.5 text-caption hover:bg-accent"
               >
-                {chipLabel(key, value, info, state)}
+                {chipLabel(key, value, info, tname)}
                 <span aria-hidden className="text-muted-foreground">×</span>
                 <span className="sr-only">(remove)</span>
               </Link>
@@ -96,17 +94,59 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         </ul>
       )}
 
-      <div className="mt-8 flex flex-col gap-10 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
-        <section aria-labelledby="results-heading" className="min-w-0 lg:col-start-2 lg:row-start-1">
+      <div className="mt-6 flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+        {/* Filters come first in the DOM and tab order. Phones get a disclosure at the top; wide screens
+            show it open as a rail (globals.css, .filters-disclosure). */}
+        <details className="filters-disclosure min-w-0 rounded-lg border px-4 lg:rounded-none lg:border-0 lg:px-0">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between font-medium">
+            Filters{active.length ? ` (${active.length} active)` : ""}
+            <span aria-hidden className="text-muted-foreground">+</span>
+          </summary>
+          <div id="filters">
+            <Facet title="Level" field="level" values={info.levels} state={state} counts={counts} />
+            <Facet title="Language" field="lang" values={info.languages} state={state} counts={counts} />
+            <Facet title="Period" field="period" values={info.periods} state={state} counts={counts} label={periodLabel} />
+            <fieldset className="border-t py-4">
+              <legend className="label-mono float-left mb-3 w-full text-muted-foreground">ECTS</legend>
+              <div className="clear-left flex items-center gap-2">
+                <NumberInput name="ects_min" label="Minimum ECTS" value={state.ects_min?.[0]} placeholder="Min" />
+                <span aria-hidden className="text-muted-foreground">–</span>
+                <NumberInput name="ects_max" label="Maximum ECTS" value={state.ects_max?.[0]} placeholder="Max" />
+              </div>
+            </fieldset>
+            <Facet
+              title="Department"
+              field="dept"
+              values={info.departments.map((d) => d.code)}
+              state={state}
+              counts={counts}
+              label={(code) => deptName(info, code)}
+              scroll
+            />
+            <details className="border-t py-4" open={["exam", "scale", "slot", "xday"].some((k) => state[k])}>
+              <summary className="flex min-h-11 cursor-pointer items-center font-medium">More filters</summary>
+              <Facet title="Exam form" field="exam" values={info.exam_forms} state={state} counts={counts} />
+              <Facet title="Grading scale" field="scale" values={info.grading_scales} state={state} counts={counts} />
+              <Facet title="Has slot" field="slot" values={info.slots} state={state} counts={counts} columns />
+              <Facet
+                title="Not on these days"
+                field="xday"
+                values={info.weekdays.filter((d) => d in DAY_NAMES)}
+                state={state}
+                label={(d) => DAY_NAMES[d]}
+              />
+            </details>
+            <p className="border-t py-4 text-caption font-normal text-muted-foreground">
+              Changes apply right away, or press Search if JavaScript is off.
+            </p>
+          </div>
+        </details>
+
+        <section aria-labelledby="results-heading" className="min-w-0">
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b pb-3">
-            <div className="flex w-full items-baseline justify-between gap-4 sm:w-auto">
-              <h2 id="results-heading" className="font-medium" aria-live="polite">
-                {result instanceof ApiError ? "No results" : `${result.total.toLocaleString("en")} ${result.total === 1 ? "course" : "courses"}`}
-              </h2>
-              <a href="#filters" className="text-caption text-link underline lg:hidden">
-                Filters{active.length ? ` (${active.length})` : ""}
-              </a>
-            </div>
+            <h2 id="results-heading" className="font-medium" aria-live="polite">
+              {result instanceof ApiError ? "No results" : `${result.total.toLocaleString("en")} ${result.total === 1 ? "course" : "courses"}`}
+            </h2>
             <div className="flex flex-wrap items-end gap-2">
               <Select name="sort" label="Sort by" value={state.sort?.[0] ?? "relevance"} options={Object.entries(SORTS)} />
               <Select
@@ -119,9 +159,6 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
                   ["desc", "Descending"],
                 ]}
               />
-              <Button type="submit" variant="outline">
-                Apply
-              </Button>
             </div>
           </div>
 
@@ -145,14 +182,17 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
                   ))}
                 </ol>
               </div>
-              <nav aria-label="Pages" className="mt-6 flex flex-wrap gap-6 text-caption">
+              <nav aria-label="Pages" className="mt-6 flex flex-wrap items-center gap-6 text-caption">
+                <span className="text-muted-foreground">
+                  Showing {result.items.length} of {result.total.toLocaleString("en")}
+                </span>
                 {state.cursor && (
-                  <Link href={searchHref(state)} className="text-link underline">
+                  <Link href={searchHref(state)} className="inline-flex min-h-11 items-center text-link underline">
                     First page
                   </Link>
                 )}
                 {result.next_cursor && (
-                  <Link href={searchHref(state, { cursor: [result.next_cursor] })} className="text-link underline" rel="next">
+                  <Link href={searchHref(state, { cursor: [result.next_cursor] })} className="inline-flex min-h-11 items-center text-link underline" rel="next">
                     Next {PAGE_SIZE} courses
                   </Link>
                 )}
@@ -160,53 +200,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             </>
           )}
         </section>
-
-        <aside id="filters" aria-label="Filters" className="scroll-mt-4 lg:col-start-1 lg:row-start-1">
-          <Facet title="Level" field="level" values={info.levels} state={state} counts={counts} />
-          <Facet title="Language" field="lang" values={info.languages} state={state} counts={counts} />
-          <Facet title="Period" field="period" values={info.periods} state={state} counts={counts} label={periodLabel} />
-          <fieldset className="border-t py-4">
-            <legend className="label-mono float-left mb-3 w-full text-muted-foreground">ECTS</legend>
-            <div className="clear-left flex items-center gap-2">
-              <NumberInput name="ects_min" label="Minimum ECTS" value={state.ects_min?.[0]} placeholder="Min" />
-              <span aria-hidden className="text-muted-foreground">–</span>
-              <NumberInput name="ects_max" label="Maximum ECTS" value={state.ects_max?.[0]} placeholder="Max" />
-            </div>
-          </fieldset>
-          <Facet
-            title="Department"
-            field="dept"
-            values={info.departments.map((d) => d.code)}
-            state={state}
-            counts={counts}
-            label={(code) => deptName(info, code)}
-            scroll
-          />
-          <details
-            className="border-t py-4"
-            open={["exam", "scale", "slot", "xday"].some((k) => state[k])}
-          >
-            <summary className="cursor-pointer list-none font-medium">
-              More filters
-            </summary>
-            <Facet title="Exam form" field="exam" values={info.exam_forms} state={state} counts={counts} />
-            <Facet title="Grading scale" field="scale" values={info.grading_scales} state={state} counts={counts} />
-            <Facet title="Has slot" field="slot" values={info.slots} state={state} counts={counts} columns />
-            <Facet
-              title="Not on these days"
-              field="xday"
-              values={info.weekdays.filter((d) => d in DAY_NAMES)}
-              state={state}
-              label={(d) => DAY_NAMES[d]}
-            />
-          </details>
-          <div className="border-t py-4">
-            <Button type="submit" className="w-full">
-              Show results
-            </Button>
-          </div>
-        </aside>
       </div>
+      <AutoSubmit formId="search-form" />
     </form>
   );
 }
@@ -216,10 +211,22 @@ function deptName(info: DatasetInfo, code: string) {
   return name ? `${code} ${name}` : code;
 }
 
-function chipLabel(key: string, value: string, info: DatasetInfo, state: SearchState): string {
+/** The `tname` from the URL if one of the results is taught by that person under that name, else null. */
+async function confirmTeacher(state: SearchState, items: CourseHit[]): Promise<string | null> {
+  const [id, name] = [state.teacher?.[0], state.tname?.[0]];
+  if (!id || !name || items.length === 0) return null;
+  try {
+    const { courses } = await api.getCourses({ codes: [items[0].code], detail: "full" });
+    return courses[0]?.teachers?.some((t) => t.person_id === id && t.name === name) ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+function chipLabel(key: string, value: string, info: DatasetInfo, tname: string | null): string {
   if (key === "ects_min") return `ECTS ≥ ${value}`;
   if (key === "ects_max") return `ECTS ≤ ${value}`;
-  if (key === "teacher") return state.tname ? `Taught by ${state.tname[0]}` : "Teacher";
+  if (key === "teacher") return tname ? `Taught by ${tname}` : "One teacher's courses";
   if (key === "dept") return deptName(info, value);
   if (key === "period") return periodLabel(value);
   if (key === "xday") return `Not on ${DAY_NAMES[value] ?? value}`;
@@ -232,7 +239,7 @@ async function ZeroResults({ state, info }: { state: SearchState; info: DatasetI
   const options: [string, SearchState][] = activeFilters(state)
     .slice(0, 8)
     .map(([key, value]) => [
-      chipLabel(key, value, info, state),
+      chipLabel(key, value, info, null),
       key === "teacher" ? { ...without(state, key), tname: [] } : without(state, key, value),
     ]);
   if (state.q && options.length) options.push([`the search words “${state.q[0]}”`, without(state, "q")]);
@@ -302,8 +309,8 @@ function Facet({
           const on = chosen.includes(v);
           return (
             <li key={v}>
-              <label className={`flex min-h-8 cursor-pointer items-center gap-2 text-caption ${n === 0 && !on ? "text-muted-foreground" : ""}`}>
-                <input type="checkbox" name={field} value={v} defaultChecked={on} className="size-4 accent-primary" />
+              <label className={`flex min-h-9 items-center gap-2 text-caption ${n === 0 && !on ? "text-muted-foreground opacity-60" : "cursor-pointer"}`}>
+                <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className="size-4 accent-primary" />
                 <span className={`min-w-0 flex-1 ${columns ? "font-mono" : ""}`}>{label(v)}</span>
                 {n !== null && !columns && <span className="font-mono text-label text-muted-foreground tabular-nums">{n}</span>}
               </label>

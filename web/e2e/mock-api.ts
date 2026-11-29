@@ -2,6 +2,7 @@
 // Run: `node e2e/mock-api.ts [port]` (Node strips the types). Implements just enough of
 // search_courses / get_courses / get_dataset_info / GET /v1/tools for the smoke test and screenshots.
 // `MOCK_UNAVAILABLE=1` answers every tool call with 503, like an API that is still loading its catalogue.
+// `GET /__calls` returns every API request seen so far (and clears the log), for tests that count calls.
 import { createServer } from "node:http";
 import type { components } from "../lib/api/schema";
 import { COURSES, DATA_AS_OF, DATASET, TOOLS } from "./fixtures.ts";
@@ -73,7 +74,11 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
   );
   items = facetFilter(items);
   const sort = p.get("sort") ?? "relevance";
-  if (sort !== "relevance") {
+  if (sort === "random") {
+    let seed = Number(p.get("seed") ?? 0) || 1;
+    const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    items = items.map((h) => [rand(), h] as const).sort((a, b) => a[0] - b[0]).map(([, h]) => h);
+  } else if (sort !== "relevance") {
     const key = sort as keyof S["CourseHit"];
     items.sort((a, b) => (a[key] == null ? 1 : b[key] == null ? -1 : String(a[key]).localeCompare(String(b[key]), "en", { numeric: true })));
     if (p.get("order") === "desc") items.reverse();
@@ -111,8 +116,15 @@ function getCourses(p: URLSearchParams): [number, unknown] {
   return [200, { release_id: 1, data_as_of: DATA_AS_OF, courses, not_found, next_steps: [] } satisfies S["GetCoursesOut"]];
 }
 
+const calls: string[] = [];
+
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
+  if (url.pathname === "/__calls") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(calls.splice(0)));
+  }
+  calls.push(url.pathname + url.search);
   const send = (status: number, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));

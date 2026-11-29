@@ -30,7 +30,7 @@ export function SiteFooter({ dataAsOf, strip = true }: { dataAsOf: string | null
             </li>
             <li>
               <a href="/connect" className="underline-offset-4 hover:underline">
-                Use it from your AI assistant
+                Connect your AI
               </a>
             </li>
             <li>

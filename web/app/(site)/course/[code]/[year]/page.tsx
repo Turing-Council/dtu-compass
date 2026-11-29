@@ -10,8 +10,9 @@ export async function generateMetadata({ params }: PageProps<"/course/[code]/[ye
   return courseMetadata(code, year);
 }
 
-export default async function Page({ params }: PageProps<"/course/[code]/[year]">) {
+export default async function Page({ params, searchParams }: PageProps<"/course/[code]/[year]">) {
   const { code, year } = await params;
   if (!YEAR.test(year)) notFound();
-  return <CoursePage code={code} year={year} />;
+  const term = (await searchParams).term;
+  return <CoursePage code={code} year={year} term={typeof term === "string" ? term : undefined} />;
 }
