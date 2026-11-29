@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { InfoPage, SeeAlso, Sections } from "@/components/info-page";
 import { getI18n } from "@/lib/i18n-server";
-import { METHODOLOGY } from "@/lib/methodology";
+import { api, ApiError } from "@/lib/api/client";
+import { METHODOLOGY_PROSE } from "@/lib/methodology";
 import { alternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,13 +11,26 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * ADM-01: how every metric is computed. The formulas are in lib/methodology.ts, each tied to the backend
- * function it describes (backend/dtuca/domain/metrics.py, catalogue/search.py).
+ * ADM-01: how every metric is computed. The prose is in lib/methodology.ts; the formulas come from
+ * get_dataset_info (backend/dtuca/domain/formulas.py), under the section named by their id prefix.
  */
 export default async function MethodologyPage() {
   const i18n = await getI18n();
   const m = i18n.t.info.methodology;
-  const sections = METHODOLOGY[i18n.locale];
+  const formulas = await api
+    .datasetInfo()
+    .then((d) => d.formulas)
+    .catch((e: unknown) => {
+      if (e instanceof ApiError) return null; // prose and a calm note below, not an error page
+      throw e;
+    });
+  const da = i18n.locale === "da";
+  const sections = METHODOLOGY_PROSE[i18n.locale].map((s) => ({
+    ...s,
+    list: formulas
+      ?.filter((f) => f.id.split(".")[0] === s.id.replace("-", "_"))
+      .map((f) => `${da ? f.name_da : f.name_en}: ${da ? f.formula_da : f.formula_en}`),
+  }));
   return (
     <InfoPage eyebrow={m.eyebrow} title={m.h1} lead={m.lead}>
       <nav aria-label={m.toc} className="mt-8">
@@ -31,10 +45,11 @@ export default async function MethodologyPage() {
         </ul>
       </nav>
       <Sections sections={sections} />
+      {!formulas && <p className="mt-8 text-muted-foreground">{m.formulasDown}</p>}
       <p className="mt-8 text-caption font-normal text-muted-foreground">
         {m.source}{" "}
-        <a href="https://github.com/Turing-Council/dtu-compass/blob/main/backend/dtuca/domain/metrics.py" className="font-mono text-link underline">
-          backend/dtuca/domain/metrics.py
+        <a href="https://github.com/Turing-Council/dtu-compass/blob/main/backend/dtuca/domain/formulas.py" className="font-mono text-link underline">
+          backend/dtuca/domain/formulas.py
         </a>
         .
       </p>

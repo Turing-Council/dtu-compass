@@ -455,6 +455,13 @@ export const DATASET: S["GetDatasetInfoOut"] = {
   durations_weeks: [13],
   weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
   sort_keys: ["relevance", "code", "title", "rating", "workload", "avg_grade", "ects", "fail_pct", "best_value"],
+  formulas: [
+    { id: "grades.average", name_en: "Average grade", name_da: "Karaktergennemsnit", formula_en: "Σ(grade × students) ÷ students with a 7-step grade.", formula_da: "Σ(karakter × studerende) ÷ studerende med en 7-trinskarakter.", thresholds: [] },
+    { id: "hidden.hidden", name_en: "Hidden", name_da: "Skjult", formula_en: "DTU withholds a term's grades when 3 students or fewer sat the exam.", formula_da: "DTU tilbageholder karaktererne for en termin, når 3 studerende eller færre gik til eksamen.", thresholds: [{ name: "HIDDEN_MAX_STUDENTS", value: 3 }] },
+    { id: "evaluations.overworked", name_en: "Overworked", name_da: "Overbelastet", formula_en: "Students who answered 4 or 5 on workload ÷ students who answered the workload question.", formula_da: "Studerende, der svarede 4 eller 5 på arbejdsbyrde ÷ studerende, der svarede på spørgsmålet om arbejdsbyrde.", thresholds: [{ name: "FEW_RESPONSES", value: 10 }] },
+    { id: "students.real_run", name_en: "A real run of the course", name_da: "Et rigtigt forløb", formula_en: "A term counts as a real run when its students are more than the mean.", formula_da: "En termin regnes som et rigtigt forløb, når dens studerende er flere end gennemsnittet.", thresholds: [] },
+    { id: "best_value.score", name_en: "Best value", name_da: "Bedste værdi", formula_en: "z-score of the rating minus z-score of the workload.", formula_da: "Vurderingens z-værdi minus arbejdsbyrdens z-værdi.", thresholds: [{ name: "MIN_VOTES_BEST_VALUE", value: 10 }] },
+  ],
   next_steps: [],
 };
 

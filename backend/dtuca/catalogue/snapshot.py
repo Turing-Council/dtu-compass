@@ -51,6 +51,7 @@ from dtuca.catalogue.payloads import (
 from dtuca.db import models as m
 from dtuca.db.session import database_url
 from dtuca.domain.metrics import (
+    MIN_VOTES_BEST_VALUE,
     CourseEvalSummary,
     GradeCounts,
     GradeStats,
@@ -63,7 +64,6 @@ from dtuca.domain.terms import parse_academic_year, parse_term
 log = logging.getLogger(__name__)
 
 POLL_SECONDS = 30.0
-MIN_VOTES_BEST_VALUE = 10
 FACETS = (
     "languages",
     "levels",

@@ -441,6 +441,7 @@ const en = {
       eyebrow: "Methodology",
       toc: "On this page",
       source: "The formulas live in the open-source code, in",
+      formulasDown: "The formulas can't be loaded right now. Try again in a moment.",
     },
     data: {
       title: "Data and freshness",
@@ -940,6 +941,7 @@ const da: Dict = {
       eyebrow: "Metode",
       toc: "På denne side",
       source: "Formlerne ligger i den åbne kildekode, i",
+      formulasDown: "Formlerne kan ikke hentes lige nu. Prøv igen om lidt.",
     },
     data: {
       title: "Data og aktualitet",
