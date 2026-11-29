@@ -7,7 +7,9 @@ failed/ikke bestået, planned/planlagt) and a Danish 7-step-scale grade next to 
 after `grade`/`karakter`. A heading line without codes sets the term and status for the lines
 after it; a line with codes may carry its own. A status alone on a line right after a row with
 none (text copied from the PDF export wraps long titles) belongs to that row. A status word on a
-line with no code but with ECTS (`120 ECTS planned`) counts credits and is ignored.
+line with no code but with ECTS (`120 ECTS planned`) counts credits and is ignored. The PDF
+export's fixed layout lines (header with the student's name, column headers, ECTS totals, bare
+numbers, legend) are skipped silently, so the name is never echoed back.
 Everything else is returned as unrecognised. No pattern is built from the input.
 """
 
@@ -55,6 +57,21 @@ _SEMESTER_HEADING = re.compile(r"^semester\s+\d+\b", re.IGNORECASE)
 _SPLIT_SIGNED_UP = re.compile(r"\bsigned[ \t]*\n\s*up\b", re.IGNORECASE)  # PDF line breaks
 _ECTS = re.compile(r"\bects\b", re.IGNORECASE)
 _TRIM = " \t,;:()[]|"
+# Fixed layout lines of the studieplan PDF export (EN, and DA as we expect it), compared casefolded.
+_LAYOUT_LINES = frozenset(
+    {
+        "placeme", "nt", "placeri", "ng", "up", "status ects",
+        "foundation)", "grundlag)",  # "(Polytechnical Foundation)" wrapped onto its own line
+        "the polytechnic foundation", "programme specific courses", "master's thesis",
+        "elective courses",
+        "polyteknisk grundlag", "retningsspecifikke kurser", "speciale", "valgfrie kurser",
+    }
+)  # fmt: skip
+_LAYOUT_PREFIXES = (
+    "studyplan for ", "studieplan for ", "on the study ", "på studiet ",
+    "year of study ", "studieår ", "ects in this year of study", "ects i dette studieår",
+)  # fmt: skip
+_SEMESTER_NUMBER = re.compile(r"^\d+\.\s*semester$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +114,16 @@ def _grade_in(line: str) -> int | None:
     return None
 
 
+def _is_layout(line: str) -> bool:
+    text = line.casefold()
+    return (
+        text.isdigit()
+        or text in _LAYOUT_LINES
+        or text.startswith(_LAYOUT_PREFIXES)
+        or bool(_SEMESTER_NUMBER.match(text))
+    )
+
+
 def parse_study_planner_text(text: str) -> ParseResult:
     """Items in order of appearance (same code, term, status and grade once), and leftover lines."""
     rows: list[ParsedItem] = []
@@ -109,6 +136,8 @@ def parse_study_planner_text(text: str) -> ParseResult:
         if not line:
             continue
         codes = extract_codes(line)
+        if not codes and _is_layout(line):
+            continue
         line_term, line_status = _term_in(line), _status_in(line)
         if not codes and _ECTS.search(line):
             line_status = None  # "120 ECTS planned" counts credits; it is not a status

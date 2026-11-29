@@ -79,10 +79,11 @@ def test_real_pdf_export_text_en() -> None:
         ("34374", "2028-spring", None, None),
         ("22058", "2028-spring", None, None),
     ]
-    assert "Thesis 30" in result.unrecognised
-    assert "Elective courses" in result.unrecognised
-    # "120 ECTS planned" describes the plan's credits, not a status for every course
-    assert any("120 ECTS planned" in line for line in result.unrecognised)
+    # Layout lines (headers, bare ECTS, totals, legend) are skipped silently; only the thesis row,
+    # which has no course code, is genuinely unknown.
+    assert result.unrecognised == ("Thesis 30",)
+    # the header with the student's name is never echoed back
+    assert not any("Student Name" in line or "s000000" in line for line in result.unrecognised)
 
 
 def test_pdf_export_text_da_synthetic() -> None:
@@ -96,7 +97,7 @@ def test_pdf_export_text_da_synthetic() -> None:
         ("34752", "2027-aug", None, None),
         ("22058", "2028-spring", None, None),
     ]
-    assert "Speciale 30" in result.unrecognised
+    assert result.unrecognised == ("Speciale 30",)
 
 
 def test_a_status_on_its_own_line_belongs_to_the_row_above() -> None:
