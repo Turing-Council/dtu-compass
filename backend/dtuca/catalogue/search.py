@@ -23,9 +23,9 @@ import hashlib
 import json
 from bisect import bisect_left
 from collections.abc import Iterable
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 from rapidfuzz import fuzz, process
 from rapidfuzz.utils import default_process
 
@@ -72,6 +72,18 @@ _DAY_ALIASES = {
 }
 
 
+def _day_alias(v: object) -> object:
+    """Accept "Tuesday" / "Tues" / "tue"; anything that is not a weekday stays and fails."""
+    if not isinstance(v, str):
+        return v
+    v = v.strip().lower()
+    return _DAY_ALIASES.get(v, v)
+
+
+# On the type, not on the model, so the flattened GET query model carries it too.
+DayName = Annotated[Weekday, BeforeValidator(_day_alias)]
+
+
 class InvalidCursorError(ValueError):
     """The cursor is not one this service produced."""
 
@@ -85,47 +97,97 @@ class CourseFilter(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    languages: list[str] = Field(default_factory=list, max_length=10)
-    levels: list[str] = Field(default_factory=list, max_length=10)
-    periods: list[str] = Field(default_factory=list, max_length=10)
-    slots: list[str] = Field(default_factory=list, max_length=40)
-    exclude_slots: list[str] = Field(default_factory=list, max_length=40)
-    exclude_days: list[Weekday] = Field(default_factory=list, max_length=7)
-    exam_forms: list[str] = Field(default_factory=list, max_length=20)
-    grading_scales: list[str] = Field(default_factory=list, max_length=10)
-    campuses: list[str] = Field(default_factory=list, max_length=10)
-    departments: list[str] = Field(default_factory=list, max_length=60)
-    study_lines: list[str] = Field(default_factory=list, max_length=60)
-    aids: list[str] = Field(default_factory=list, max_length=20)
-    examiners: list[str] = Field(default_factory=list, max_length=20)
-    durations: list[int] = Field(default_factory=list, max_length=20)  # weeks
-    ects_min: float | None = Field(default=None, ge=0)
-    ects_max: float | None = Field(default=None, ge=0)
-    avg_grade_min: float | None = Field(default=None, ge=-3, le=12)
-    avg_grade_max: float | None = Field(default=None, ge=-3, le=12)
-    pass_pct_min: float | None = Field(default=None, ge=0, le=100)
-    rating_min: float | None = Field(default=None, ge=1, le=5)
-    workload_max: float | None = Field(default=None, ge=1, le=5)
-    min_votes: int | None = Field(default=None, ge=0)
-    within_codes: list[str] = Field(default_factory=list, max_length=100)
-    teacher_id: str | None = Field(default=None, max_length=200)
-    include_discontinued: bool = False
+    languages: list[str] = Field(
+        default_factory=list, max_length=10, description="Teaching languages, e.g. English."
+    )
+    levels: list[str] = Field(
+        default_factory=list, max_length=10, description="Course levels, e.g. BSc, MSc."
+    )
+    periods: list[str] = Field(
+        default_factory=list, max_length=10, description="Offered periods, e.g. autumn, spring."
+    )
+    slots: list[str] = Field(
+        default_factory=list,
+        max_length=40,
+        description="Schedule slots, e.g. E1A, F3B. Course has any of them.",
+    )
+    exclude_slots: list[str] = Field(
+        default_factory=list,
+        max_length=40,
+        description="Drop every course with any of these slots (avoid clashes).",
+    )
+    exclude_days: list[DayName] = Field(
+        default_factory=list,
+        max_length=7,
+        description="Drop every course with a slot on any of these weekdays.",
+    )
+    exam_forms: list[str] = Field(
+        default_factory=list, max_length=20, description="Exam forms, from get_dataset_info."
+    )
+    grading_scales: list[str] = Field(
+        default_factory=list, max_length=10, description="Grading scales, from get_dataset_info."
+    )
+    campuses: list[str] = Field(
+        default_factory=list, max_length=10, description="Campuses, from get_dataset_info."
+    )
+    departments: list[str] = Field(
+        default_factory=list,
+        max_length=60,
+        description="Department codes, from get_dataset_info.",
+    )
+    study_lines: list[str] = Field(
+        default_factory=list,
+        max_length=60,
+        description="Study line codes, from get_dataset_info.",
+    )
+    aids: list[str] = Field(
+        default_factory=list, max_length=20, description="Exam aids, from get_dataset_info."
+    )
+    examiners: list[str] = Field(
+        default_factory=list, max_length=20, description="Examiners, from get_dataset_info."
+    )
+    durations: list[int] = Field(
+        default_factory=list, max_length=20, description="Course length in weeks, e.g. 3, 13."
+    )  # weeks
+    ects_min: float | None = Field(default=None, ge=0, description="Minimum ECTS points.")
+    ects_max: float | None = Field(default=None, ge=0, description="Maximum ECTS points.")
+    avg_grade_min: float | None = Field(
+        default=None, ge=-3, le=12, description="Minimum average grade (7-step scale, -3..12)."
+    )
+    avg_grade_max: float | None = Field(
+        default=None, ge=-3, le=12, description="Maximum average grade (7-step scale, -3..12)."
+    )
+    pass_pct_min: float | None = Field(
+        default=None, ge=0, le=100, description="Minimum pass rate in percent."
+    )
+    rating_min: float | None = Field(
+        default=None, ge=1, le=5, description="Minimum student rating, 1..5."
+    )
+    workload_max: float | None = Field(
+        default=None,
+        ge=1,
+        le=5,
+        description="Maximum workload, 1 (much less than expected) .. 5 (much more).",
+    )
+    min_votes: int | None = Field(
+        default=None, ge=0, description="Minimum number of evaluation responses."
+    )
+    within_codes: list[str] = Field(
+        default_factory=list,
+        max_length=100,
+        description="Restrict to these course codes, e.g. a list read from the study regulations.",
+    )
+    teacher_id: str | None = Field(
+        default=None, max_length=200, description="person_id from get_courses(detail=full)."
+    )
+    include_discontinued: bool = Field(
+        default=False, description="Also return courses that are no longer offered."
+    )
 
     @field_validator("slots", "exclude_slots", "within_codes")
     @classmethod
     def _upper(cls, v: list[str]) -> list[str]:
         return [x.strip().upper() for x in v]
-
-    @field_validator("exclude_days", mode="before")
-    @classmethod
-    def _day_names(cls, v: object) -> object:
-        """Accept "Tuesday" / "Tues" / "tue"; anything that is not a weekday stays and fails."""
-        if not isinstance(v, list):
-            return v
-        return [
-            _DAY_ALIASES.get(x.strip().lower(), x.strip().lower()) if isinstance(x, str) else x
-            for x in v
-        ]
 
 
 class SearchRequest(BaseModel):

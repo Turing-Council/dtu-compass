@@ -1,0 +1,113 @@
+"""Dataset tools: ``get_dataset_info`` (AGT-02): release, freshness and the valid filter values."""
+
+from typing import get_args
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from dtuca.catalogue.search import SortKey
+from dtuca.catalogue.snapshot import DataAsOf
+from dtuca.domain.slots import Weekday
+from dtuca.tools.registry import ToolCtx, tool
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class GetDatasetInfoIn(_Model):
+    pass
+
+
+class DatasetCounts(_Model):
+    courses: int = Field(description="Distinct course codes, discontinued included.")
+    current_courses: int = Field(description="Courses whose latest offering is not discontinued.")
+    offerings: int = Field(description="Course-years.")
+    study_lines: int
+    teachers: int
+
+
+class StudyLineOut(_Model):
+    code: str = Field(description="Use in filter.study_lines.")
+    name: str
+    level: str | None
+
+
+class DepartmentOut(_Model):
+    code: str = Field(description="Use in filter.departments.")
+    name: str | None
+
+
+class GetDatasetInfoOut(_Model):
+    release_id: int
+    data_as_of: DataAsOf
+    counts: DatasetCounts
+    academic_years: list[str] = Field(description="Newest first.")
+    study_lines: list[StudyLineOut]
+    departments: list[DepartmentOut]
+    languages: list[str]
+    levels: list[str]
+    periods: list[str]
+    slots: list[str]
+    exam_forms: list[str]
+    grading_scales: list[str]
+    campuses: list[str]
+    aids: list[str]
+    examiners: list[str]
+    durations_weeks: list[int]
+    weekdays: list[str] = Field(description="Values for filter.exclude_days.")
+    sort_keys: list[str] = Field(description="Values for search_courses.sort.")
+    next_steps: list[str]
+
+
+@tool(
+    "get_dataset_info",
+    """
+    Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,
+    evaluations), counts, and every valid value for search_courses filter fields: study lines
+    (code, name, level), departments, languages, levels, periods, schedule slots, exam forms,
+    grading scales, campuses, aids, examiners, durations, weekdays and sort keys. Call it once at
+    the start of a session instead of guessing values; filters match these strings exactly.
+    Typical sequence: get_dataset_info -> search_courses -> get_courses.
+    """,
+    cost=1,
+)
+def get_dataset_info(ctx: ToolCtx, inp: GetDatasetInfoIn) -> GetDatasetInfoOut:
+    snap = ctx.snapshot
+    facet = snap.facets
+
+    def values(name: str) -> list[str]:
+        return sorted(facet[name])
+
+    names = {
+        o.department_code: o.department_name for o in snap.latest.values() if o.department_code
+    }
+    return GetDatasetInfoOut(
+        release_id=snap.release_id,
+        data_as_of=ctx.data_as_of,
+        counts=DatasetCounts(
+            courses=len(snap.all_codes),
+            current_courses=len(snap.current),
+            offerings=len(snap.offerings),
+            study_lines=len(snap.study_lines),
+            teachers=len(snap.teachers),
+        ),
+        academic_years=sorted({y for ys in snap.years.values() for y in ys}, reverse=True),
+        study_lines=[
+            StudyLineOut(code=s.code, name=s.name, level=s.level)
+            for s in sorted(snap.study_lines.values(), key=lambda s: s.code)
+        ],
+        departments=[DepartmentOut(code=c, name=names.get(c)) for c in values("departments")],
+        languages=values("languages"),
+        levels=values("levels"),
+        periods=values("periods"),
+        slots=values("slots"),
+        exam_forms=values("exam_forms"),
+        grading_scales=values("grading_scales"),
+        campuses=values("campuses"),
+        aids=values("aids"),
+        examiners=values("examiners"),
+        durations_weeks=sorted(int(d) for d in facet["durations"]),
+        weekdays=[d.value for d in Weekday],
+        sort_keys=list(get_args(SortKey)),
+        next_steps=["search_courses(filter={...}) with these values to find courses."],
+    )

@@ -211,7 +211,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 
 **Entry points generated from the registry:**
 1. **MCP.**
-   - `api/mcp.py` registers tools with the SDK's `FastMCP`, served statelessly (no session affinity, works across replicas).
+   - `api/mcp.py` registers the tools on the SDK's low-level `Server` and serves them with `StreamableHTTPSessionManager(stateless=True, json_response=True)` (no session affinity, works across replicas). It does not use `MCPServer` (formerly `FastMCP`) because that derives schemas from function signatures and would nest the registry's flat inputs one level down.
    - `/mcp/public`: public tools only, no auth.
    - `/mcp`: OAuth required, all tools.
    - Resources `course://{code}`, `plan://{id}` (owner only) and `dataset://current` are registered by auth. Workflow guidance lives in tool descriptions; MCP prompts are optional extras (P1).

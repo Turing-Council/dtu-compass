@@ -13,7 +13,7 @@ down:
 
 lint: lint-backend lint-web
 typecheck: typecheck-backend typecheck-web
-test: test-backend test-domain-cov test-web
+test: test-backend test-domain-cov test-web check-openapi
 
 lint-backend:
     cd backend && uv run --locked ruff check . && uv run --locked ruff format --check .
@@ -46,9 +46,13 @@ build-web:
 migrate:
     cd backend && uv run --locked alembic upgrade head
 
-# Placeholder until the REST layer is generated from the tool registry (AGT-05).
+# Write web/openapi.json from the registry-generated REST layer (AGT-05). Needs no server.
 gen-openapi:
-    @echo "gen-openapi: not implemented yet"
+    cd backend && uv run --locked python -m dtuca.api.openapi
+
+# Fail when web/openapi.json is stale (also asserted by a backend test, so CI catches it).
+check-openapi:
+    cd backend && uv run --locked python -m dtuca.api.openapi --check
 
 # Placeholder until the typed web client is generated from the OpenAPI schema.
 gen-client:
