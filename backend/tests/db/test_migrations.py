@@ -1,10 +1,12 @@
+import re
+
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, Engine, inspect, text
+from sqlalchemy import CheckConstraint, Connection, Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from dtuca.db.models import Base
@@ -40,11 +42,31 @@ def test_upgrade_downgrade_roundtrip(alembic_cfg: Config, engine: Engine) -> Non
     assert CATALOGUE_TABLES <= set(inspect(engine).get_table_names())
 
 
+def _norm_check(sqltext: str) -> list[str]:
+    # Postgres rewrites `x IN (...)` to `x = ANY (ARRAY[...::text])`; compare tokens, not text.
+    noise = {"any", "array", "in", "text"}
+    toks = re.findall(r"'[^']*'|\w+", sqltext.lower())
+    return sorted(t for t in toks if t not in noise)
+
+
 def test_models_match_migration(alembic_cfg: Config, engine: Engine) -> None:
     command.upgrade(alembic_cfg, "head")
     with engine.connect() as conn:
-        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
-    assert diff == []
+        ctx = MigrationContext.configure(conn, opts={"compare_server_default": True})
+        assert compare_metadata(ctx, Base.metadata) == []
+
+    # Alembic never compares CHECK constraints, so do it by hand.
+    insp = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        want = {
+            c.name: _norm_check(str(c.sqltext))
+            for c in table.constraints
+            if isinstance(c, CheckConstraint)
+        }
+        have = {
+            c["name"]: _norm_check(c["sqltext"]) for c in insp.get_check_constraints(table.name)
+        }
+        assert have == want, table.name
 
 
 def _current(conn: Connection) -> int:
@@ -72,6 +94,20 @@ def test_publish_and_rollback_are_one_switch(alembic_cfg: Config, engine: Engine
     ):
         with pytest.raises(IntegrityError), engine.begin() as conn:
             conn.execute(text(bad))
+
+
+def test_grade_counts_length_enforced(alembic_cfg: Config, engine: Engine) -> None:
+    command.upgrade(alembic_cfg, "head")
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO dataset_release (id) VALUES (1)"))
+        ins = (
+            "INSERT INTO course_term_stats (release_id, code, term, grade_counts)"
+            " VALUES (1, :c, 't', :g)"
+        )
+        conn.execute(text(ins), {"c": "a", "g": None})
+        conn.execute(text(ins), {"c": "b", "g": [0] * 10})
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(text(ins), {"c": "c", "g": [1, 2]})
 
 
 def test_missing_values_are_null(alembic_cfg: Config, engine: Engine) -> None:

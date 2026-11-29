@@ -9,6 +9,13 @@ run in one transaction together with the ``dataset_release.status`` bookkeeping.
 correctly to avoid a transient unique violation, and a rollback has to re-promote an older row;
 the pointer is one row write and ``status`` stays a label.
 
+Publish protocol: publish and rollback start with ``SELECT release_id FROM current_release FOR
+UPDATE`` (or an advisory lock) so two racing calls serialise, then ``INSERT INTO current_release
+(id, release_id) VALUES (1, :id) ON CONFLICT (id) DO UPDATE SET release_id = EXCLUDED.release_id,
+switched_at = now()`` (the table starts empty, so the first publish inserts), and fix up
+``status`` in the same transaction. The loader trusts only ``current_release`` (and treats "no row"
+as "nothing published"); ``status`` is display-only and not constrained to match the pointer.
+
 Missing values are NULL, never sentinel strings (CAT-11). User/plan tables (§3.2) live elsewhere.
 """
 
@@ -25,6 +32,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     LargeBinary,
     Numeric,
@@ -80,7 +88,7 @@ class CurrentRelease(Base):
     __tablename__ = "current_release"
     __table_args__ = (CheckConstraint("id = 1", name="ck_current_release_single_row"),)
 
-    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
     release_id: Mapped[int] = mapped_column(ForeignKey("dataset_release.id"))
     switched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -122,6 +130,11 @@ class Course(Base):
 
 class CourseTermStats(Base):
     __tablename__ = "course_term_stats"
+    __table_args__ = (
+        CheckConstraint(
+            "grade_counts IS NULL OR cardinality(grade_counts) = 10", name="ck_grade_counts_len"
+        ),
+    )
 
     release_id: Mapped[int] = _release_fk()
     code: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -150,7 +163,7 @@ class PrereqHint(Base):
     __tablename__ = "prereq_hint"
     __table_args__ = (_course_fk(),)
 
-    release_id: Mapped[int] = mapped_column(primary_key=True)
+    release_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, primary_key=True)
     kind: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -170,7 +183,7 @@ class CoursePerson(Base):
     __tablename__ = "course_person"
     __table_args__ = (_check_in("role", ("main", "co")), _course_fk())
 
-    release_id: Mapped[int] = mapped_column(primary_key=True)
+    release_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, primary_key=True)
     person_id: Mapped[str] = mapped_column(ForeignKey("person.id"), primary_key=True)
@@ -196,9 +209,10 @@ class CourseStudyLine(Base):
             ["study_line.release_id", "study_line.code"],
             ondelete="CASCADE",
         ),
+        Index("ix_course_study_line_line", "release_id", "study_line_code"),
     )
 
-    release_id: Mapped[int] = mapped_column(primary_key=True)
+    release_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, primary_key=True)
     study_line_code: Mapped[str] = mapped_column(Text, primary_key=True)

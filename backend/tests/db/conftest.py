@@ -13,14 +13,21 @@ ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     # Local runs without Postgres skip; CI must never silently skip these.
-    if os.environ.get("DATABASE_URL"):
+    if os.environ.get("TEST_DATABASE_URL"):
         return
     if os.environ.get("CI") == "true":
-        raise pytest.UsageError("DATABASE_URL must be set in CI: DB tests may not be skipped")
-    skip = pytest.mark.skip(reason="DATABASE_URL not set")
+        raise pytest.UsageError("TEST_DATABASE_URL must be set in CI: DB tests may not be skipped")
+    skip = pytest.mark.skip(reason="TEST_DATABASE_URL not set")
     for item in items:
-        if "db" in item.keywords:
+        if item.get_closest_marker("db"):
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def _point_app_at_test_db(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The app/alembic read DATABASE_URL; DB tests wipe the schema, so they only ever use TEST_."""
+    if url := os.environ.get("TEST_DATABASE_URL"):
+        monkeypatch.setenv("DATABASE_URL", url)
 
 
 @pytest.fixture

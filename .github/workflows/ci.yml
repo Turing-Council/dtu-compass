@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UV_LOCKED: "1" # fail if uv.lock is stale
-      DATABASE_URL: postgresql+psycopg://postgres:ci-only@localhost:5432/postgres # throwaway CI service
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:ci-only@localhost:5432/postgres # throwaway CI service
     services:
       postgres:
         image: postgres:18
