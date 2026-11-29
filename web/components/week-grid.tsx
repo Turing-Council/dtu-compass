@@ -24,7 +24,7 @@ export function WeekGrid({
   const seasons = (["E", "F"] as const)
     .filter((s) => slots.some((c) => slotCell(c)?.season === s))
     .flatMap((season) => {
-      const alts = alternatives(slots, groups, season);
+      const alts = alternatives(slots, groups, season, false);
       return alts.map((alt, n) => ({ season, alt, caption: alts.length > 1 ? `${SEASONS[season]} · ${i18n.t.course.option(n + 1, alts.length)}` : SEASONS[season] }));
     });
   if (seasons.length === 0) return null;

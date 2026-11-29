@@ -150,6 +150,15 @@ def test_unknown_season_falls_back_to_every_block() -> None:
     assert not fits(spring_only, simple("X", "E1A"))
 
 
+def test_unknown_season_keeps_the_alternatives() -> None:
+    spring = Term(2028, Period.SPRING)
+    autumn_math = info("01001", MATH_1A)  # autumn slots only, planned in a spring term
+    plan = Plan((PlanItem("a", "01001", spring), PlanItem("b", "X", spring)))
+    other = CourseInfo("X", 5.0, (Period.SPRING,), slots=("F1A",))
+    report = validate(plan, {"01001": autumn_math, "X": other})
+    assert not [i for i in report.issues if i.code == "schedule_clash"]
+
+
 @pytest.mark.parametrize("text", [MATH_1A, WED_OR_FRI, SCHEMES_4])
 def test_validate_and_fits_agree(text: str) -> None:
     course = info("Z", text)

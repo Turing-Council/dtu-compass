@@ -175,7 +175,7 @@ def _can_run(info: CourseInfo, term: Term) -> bool:
 
 def _alternatives(info: CourseInfo, term: Term) -> list[frozenset[str]]:
     """The alternative sets of weekly blocks (`2A`) the course may use in an autumn or spring term;
-    empty = unknown. A schedule with no slot of the term's season counts every block it names."""
+    empty = unknown. A schedule with no slot of the term's season keeps its alternatives."""
     letter = "E" if term.period is Period.AUTUMN else "F"
     groups = [
         [c for s in g if (c := s.upper()) in SLOT_TIMES]
@@ -183,8 +183,7 @@ def _alternatives(info: CourseInfo, term: Term) -> list[frozenset[str]]:
     ]
     mine = [frozenset(c[1:] for c in g if c[0] == letter) for g in groups]
     found = [g for g in dict.fromkeys(mine) if g]
-    anything = frozenset(c[1:] for g in groups for c in g)
-    return found or ([anything] if anything else [])
+    return found or [g for g in dict.fromkeys(frozenset(c[1:] for c in g) for g in groups) if g]
 
 
 def _overlap(a: list[frozenset[str]], b: list[frozenset[str]]) -> frozenset[str]:

@@ -480,7 +480,7 @@ const THREE_WEEK = ["jan", "jun", "jul", "aug"];
 
 /** The times of each alternative schedule of a season, joined with "or": "Mon 8–12, Thu 13–17 or Tue 8–12". */
 function alternativeTimes(c: Course, season: "E" | "F", t: I18n["t"]): string[] {
-  const times = alternatives(c.slots, c.schedule_groups, season).map((g) => slotTimes(g, t.days).join(", "));
+  const times = alternatives(c.slots, c.schedule_groups, season, false).map((g) => slotTimes(g, t.days).join(", "));
   return times.length > 1 ? [times.join(` ${t.course.orWord} `)] : times;
 }
 

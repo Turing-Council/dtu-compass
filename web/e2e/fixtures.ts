@@ -263,7 +263,7 @@ export const COURSES: S["CourseOut"][] = [
   }),
   course({
     // DTU lists two schedules by programme (Scheme A / Scheme B): attend one of them (#96).
-    code: "00110",
+    code: "00115",
     title_en: "Mathematics 1 (two schedules)",
     ects: 10,
     offered_periods: ["autumn"],

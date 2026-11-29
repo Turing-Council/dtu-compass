@@ -81,7 +81,7 @@ test("fits your week names the period of each set of days", async ({ page }) => 
 });
 
 test("alternative schedules are listed with 'or' and drawn as one grid each (#96)", async ({ page }) => {
-  await page.goto("/course/00110");
+  await page.goto("/course/00115");
   const week = page.getByRole("region", { name: "Fits your week" });
   await expect(week.getByText("Autumn: Mon 8–12, Mon 13–17 or Tue 8–12, Tue 13–17")).toBeVisible();
   await expect(week.getByText("Autumn · Option 1 of 2")).toBeVisible();
