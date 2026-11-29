@@ -9,8 +9,9 @@ run goes at a time. Readers trust only ``current_release``.
 
 ``person`` is global, not per release, so a candidate that is never published must not change
 it: ``write_candidate`` only inserts persons that do not exist yet (nothing live references
-them) and records the name/profile changes of existing ones in ``sources_json["person_updates"]``;
-``publish`` applies them. A rollback does not revert them (names are not release data).
+them) and records the name/profile/portrait changes of existing ones in
+``sources_json["person_updates"]``; ``publish`` applies them. A rollback does not revert them
+(names are not release data).
 
 Each release remembers the one it replaced (``replaced_release_id``, set by ``publish``);
 ``rollback`` goes back to exactly that release and, because the chain is kept, can be repeated.
@@ -83,15 +84,22 @@ def _insert(session: Session, model: Any, release_id: int, rows: list[Row]) -> N
 
 
 def _person_updates(session: Session, rows: ReleaseRows) -> dict[str, Row]:
-    """Existing persons whose name or profile link differs from this release's pages."""
-    stmt = select(m.Person.id, m.Person.name, m.Person.profile_url).where(
+    """Existing persons whose name, profile link or portrait URL differs from this release's
+    pages. A release without a portrait URL keeps the one a person already has."""
+    stmt = select(m.Person.id, m.Person.name, m.Person.profile_url, m.Person.photo_url).where(
         m.Person.id.in_(list(rows.persons))
     )
-    return {
-        pid: {"name": new["name"], "profile_url": new["profile_url"]}
-        for pid, name, url in session.execute(stmt)
-        if (new := rows.persons[pid]) and (new["name"], new["profile_url"]) != (name, url)
-    }
+    updates: dict[str, Row] = {}
+    for pid, name, url, photo in session.execute(stmt):
+        new = rows.persons[pid]
+        values = {
+            "name": new["name"],
+            "profile_url": new["profile_url"],
+            "photo_url": new.get("photo_url") or photo,
+        }
+        if values != {"name": name, "profile_url": url, "photo_url": photo}:
+            updates[pid] = values
+    return updates
 
 
 def write_candidate(session: Session, rows: ReleaseRows, report: ValidationReport) -> int:

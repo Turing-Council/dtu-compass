@@ -15,7 +15,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-ALLOWED_HOSTS = frozenset({"kurser.dtu.dk", "karakterer.dtu.dk", "evaluering.dtu.dk"})
+# raw.githubusercontent.com: the pinned v1 dataset (dtuca.pipeline.sources.v1).
+ALLOWED_HOSTS = frozenset(
+    {"kurser.dtu.dk", "karakterer.dtu.dk", "evaluering.dtu.dk", "raw.githubusercontent.com"}
+)
 
 
 def request_key(url: str, form: dict[str, str] | None = None) -> str:

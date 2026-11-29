@@ -13,8 +13,10 @@ from dtuca.pipeline.fetch.sources import (
     eval_search,
     grades_page,
 )
+from dtuca.pipeline.sources.v1 import files as v1_files
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pipeline"
+V1_FIXTURES = Path(__file__).parent / "fixtures" / "v1"
 _DEPARTMENT_ROW = "<tr><td><label>Department</label>"
 
 
@@ -88,3 +90,23 @@ def pipeline_store(tmp_path: Path, fx: Callable[[str], str]) -> RawStore:
     put(archive_code_page("2026-2027", "01"), "archive_coursecode_01_2026-2027.html")
     put(archive_code_page("2026-2027", "KU"), "archive_coursecode_KU_2026-2027.html")
     return store
+
+
+def add_v1_fixtures(store: RawStore, commit: str = v1_files.COMMIT) -> None:
+    """Save the excerpts of the v1 files (tests/fixtures/v1/) as a fetch of ``commit`` would."""
+    for path in sorted(V1_FIXTURES.iterdir()):
+        url = v1_files.url(path.name, commit)
+        store.save(url, url, path.read_bytes(), 200)
+
+
+@pytest.fixture
+def v1_store(tmp_path: Path) -> RawStore:
+    store = RawStore(tmp_path / "v1raw")
+    add_v1_fixtures(store)
+    return store
+
+
+@pytest.fixture
+def add_v1() -> Callable[[RawStore], None]:
+    """``add_v1_fixtures`` for tests in packages that cannot import this module."""
+    return add_v1_fixtures

@@ -27,7 +27,7 @@ seed file="":
         python -m dtuca.pipeline import --in /import/seed.jsonl.gz --publish
     fi
 
-# Normalise a full raw store ($RAW_STORE_DIR, from `pipeline fetch`) and export it to infra/seed/local/; stops on a failed report (DQ-01), then `just seed <file>`.
+# Normalise a full raw store ($RAW_STORE_DIR, from `pipeline fetch`) plus the cached v1 history and export it to infra/seed/local/; stops on a failed report (DQ-01), then `just seed <file>`.
 seed-full years="2020-2021..2026-2027":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -36,7 +36,8 @@ seed-full years="2020-2021..2026-2027":
     export DATABASE_URL="postgresql+psycopg://${POSTGRES_USER:-dtuca}:${POSTGRES_PASSWORD:-dtuca-dev-only}@127.0.0.1:${DB_PORT:-5433}/${POSTGRES_DB:-dtuca}"
     export RAW_STORE_DIR="${RAW_STORE_DIR:-$PWD/.raw-store}"
     cd backend
-    uv run --locked python -m dtuca.pipeline run --no-fetch --years "{{years}}"
+    uv run --locked python -m dtuca.pipeline fetch --sources v1 --years "{{years}}"
+    uv run --locked python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years "{{years}}"
     uv run --locked python -m dtuca.pipeline export --release latest --out ../infra/seed/local/full-release.jsonl.gz
 
 # Rebuild the committed demo seed from a raw store ($RAW_STORE_DIR, default ./.raw-store). Needs docker.

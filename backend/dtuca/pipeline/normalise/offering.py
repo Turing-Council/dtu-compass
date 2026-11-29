@@ -45,6 +45,11 @@ def study_line_row(canonical: str) -> Row:
 _ASCII = str.maketrans({"æ": "ae", "ø": "oe", "å": "aa", "Æ": "ae", "Ø": "oe", "Å": "aa"})
 
 
+def name_key(name: str) -> str:
+    """How two sources' spellings of a person's name are matched: spacing and case never differ."""
+    return " ".join(name.split()).casefold()
+
+
 def person_id(teacher: Teacher) -> str:
     """Stable id: the phone-book id of the profile link, else a slug of the name."""
     if teacher.profile_url:

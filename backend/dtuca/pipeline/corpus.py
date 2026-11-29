@@ -8,6 +8,7 @@ Pages of other years (and evaluation terms outside the requested years) are igno
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 from urllib.parse import urlsplit
 
 from dtuca.domain.codes import normalise_code
@@ -38,6 +39,10 @@ class Corpus:
     parse: dict[str, Counter[str]] = field(default_factory=dict)  # source -> ok/failed/...
     parse_errors: Counter[tuple[str, str]] = field(default_factory=Counter)  # (source, message)
     fetched: dict[str, date] = field(default_factory=dict)  # source -> newest fetch date
+    # Other sources merged in (dtuca.pipeline.sources.v1): portrait URL per person name key, and
+    # what to record in ``sources_json``.
+    photos: dict[str, str] = field(default_factory=dict)
+    provenance: dict[str, Any] = field(default_factory=dict)
 
 
 def term_of_grades(period: str) -> str | None:

@@ -7,7 +7,7 @@ from collections.abc import Mapping
 
 from dtuca.domain.terms import parse_academic_year
 from dtuca.pipeline.corpus import Corpus
-from dtuca.pipeline.normalise.offering import make_vocabulary, normalise_offering
+from dtuca.pipeline.normalise.offering import make_vocabulary, name_key, normalise_offering
 from dtuca.pipeline.normalise.rows import Issue, ReleaseRows
 from dtuca.pipeline.normalise.stats import course_stats, own_terms, term_row, with_predecessors
 
@@ -25,7 +25,7 @@ def normalise(corpus: Corpus, study_lines: Mapping[str, str]) -> ReleaseRows:
         rows.prereq_hints += o.hints
         rows.course_persons += o.course_persons
         for p in o.persons:
-            rows.persons[p["id"]] = p
+            rows.persons[p["id"]] = {**p, "photo_url": corpus.photos.get(name_key(p["name"]))}
         for line in o.study_lines:
             rows.study_lines[line["code"]] = line
             rows.course_study_lines.append(
@@ -50,6 +50,8 @@ def normalise(corpus: Corpus, study_lines: Mapping[str, str]) -> ReleaseRows:
     rows.grades_as_of = corpus.fetched.get("grades")
     rows.evals_as_of = corpus.fetched.get("evals")
     rows.sources = {
+        **corpus.provenance,
+        "fetched": {s: d.isoformat() for s, d in sorted(corpus.fetched.items())},
         "years": list(corpus.years),
         "parse": {s: dict(c) for s, c in corpus.parse.items()},
         "parse_errors": [
