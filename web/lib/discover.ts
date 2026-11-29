@@ -22,23 +22,34 @@ export function cleanEntries(input: unknown): Record<string, string[]> {
 }
 
 /**
- * A relative match label (0 = very close, 1 = close, 2 = related) from the score against the best score of the
- * result list. Raw cosines aren't shown: their range depends on the embedding model (ADR-004).
+ * Labels say where a course sits in this list, never how good the match is in absolute terms: raw cosines aren't
+ * comparable across models (ADR-004). 0 = the top of the list, 1 = in the top TOP_FEW, 2 = in the first page.
  */
-export function matchBand(score: number, top: number): 0 | 1 | 2 {
-  if (!(top > 0) || !(score > 0)) return 2;
-  const r = score / top;
-  return r >= 0.97 ? 0 : r >= 0.92 ? 1 : 2;
+export const TOP_FEW = 5;
+export function rankBand(rank: number): 0 | 1 | 2 {
+  return rank <= 1 ? 0 : rank <= TOP_FEW ? 1 : 2;
 }
+
+/**
+ * Below this best score the page says that nothing is a strong match. Uncalibrated: it is the multilingual-e5-small
+ * figure from ADR-004 (the best course for every relevance query scored at least 0.86; nonsense tops out at 0.82).
+ * all-MiniLM-L6-v2 would need about 0.45. Recalibrate on the §4.3 relevance set when the model changes.
+ */
+export const WEAK_TOP_SCORE = 0.86;
+export const isWeak = (topScore: number) => topScore < WEAK_TOP_SCORE;
 
 type Contribution = { source: "course" | "text"; code: string | null; contribution: number };
 
-/** The inputs that pulled a result up, largest first, each with its whole-percent share of the score. */
-export function reasons<T extends Contribution>(breakdown: T[], score: number, max = 3): (T & { pct: number })[] {
+/**
+ * The inputs that pulled a result up, largest first, each with its whole-percent share of the positive total, at
+ * most `max` of them; `more` counts the rest, so the shown shares plus "+N more" account for the whole match.
+ */
+export function reasons<T extends Contribution>(breakdown: T[], score: number, max = 3): { top: (T & { pct: number })[]; more: number } {
   const positive = breakdown.filter((b) => b.contribution > 0);
   const total = positive.reduce((s, b) => s + b.contribution, 0) || score;
-  return positive
+  const top = positive
     .sort((a, b) => b.contribution - a.contribution)
     .slice(0, max)
     .map((b) => ({ ...b, pct: Math.round((100 * b.contribution) / total) }));
+  return { top, more: positive.length - top.length };
 }

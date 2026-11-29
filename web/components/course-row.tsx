@@ -47,7 +47,22 @@ function HeaderCell({ label, unit, i18n }: { label: string; unit: Units; i18n: I
  * all says it once, and every number carries its sample size (unit in the header on wide screens, in
  * the cell on small ones and for screen readers) with a text marker below SMALL_SAMPLE (UX-05).
  */
-export function CourseRow({ c, i18n = EN }: { c: CourseHit; i18n?: I18n }) {
+export function CourseRow({
+  c,
+  i18n = EN,
+  rank,
+  plainLink,
+  children,
+}: {
+  c: CourseHit;
+  i18n?: I18n;
+  rank?: number;
+  /** A plain <a> (no prefetch): for markup a server function hands to the HTML renderer directly (/discover without JS), where Next's Link can't run, and for lists that shouldn't prefetch other course pages (similar courses). */
+  plainLink?: boolean;
+  /** Extra lines under the title (/discover: why it was suggested). */
+  children?: ReactNode;
+}) {
+  const A = plainLink ? "a" : Link;
   const { t, tag, href } = i18n;
   const r = t.searchPage.row;
   const [RESPONSES, STUDENTS]: Units[] = [
@@ -61,14 +76,18 @@ export function CourseRow({ c, i18n = EN }: { c: CourseHit; i18n?: I18n }) {
   const noNumbers = !hidden && [c.rating, c.workload, c.pass_pct, c.avg_grade].every((v) => v == null);
   return (
     <li className={`border-b py-3 ${ROW_GRID}`}>
-      <Link href={href(`/course/${c.code}`)} className="group block min-w-0 rounded-sm text-pretty">
-        <span className="label-mono mr-2 text-muted-foreground">{c.code}</span>
-        <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">
-          {/* Keep a short last word ("1", "II") with the word before it: no orphaned digit on its own line. */}
-          {((i18n.locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code).replace(/ (\S{1,3})$/, " $1")}
-        </span>
-        {c.discontinued && <span className="ml-2 label-mono text-muted-foreground">{t.course.discontinued}</span>}
-      </Link>
+      <div className="min-w-0">
+        <A href={href(`/course/${c.code}`)} className="group block min-w-0 rounded-sm text-pretty">
+          {rank !== undefined && <span className="label-mono mr-2 tabular-nums">{rank}.</span>}
+          <span className="label-mono mr-2 text-muted-foreground">{c.code}</span>
+          <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">
+            {/* Keep a short last word ("1", "II") with the word before it: no orphaned digit on its own line. */}
+            {((i18n.locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code).replace(/ (\S{1,3})$/, " $1")}
+          </span>
+          {c.discontinued && <span className="ml-2 label-mono text-muted-foreground">{t.course.discontinued}</span>}
+        </A>
+        {children}
+      </div>
       <dl className="contents">
         <Cell label={r.ects} className="lg:text-right">
           {ects(c.ects, tag) ?? <Missing text={t.common.noData} />}

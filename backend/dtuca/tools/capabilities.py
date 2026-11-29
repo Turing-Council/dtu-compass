@@ -10,9 +10,10 @@ CAPABILITIES: dict[str, tuple[str, ...]] = {
         "search_courses",
     ),
     "Fits my plan, fill this term": ("search_courses", "recommend_courses"),
-    "Course page, history by year, compare courses, teacher's other courses": (
+    "Course page, history by year, similar courses, compare courses, teacher's other courses": (
         "get_courses",
         "search_courses",
+        "recommend_courses",
     ),
     "Valid values for every filter": ("get_dataset_info",),
     "Recommender: basket, interests, breakdown, unlocked courses": ("recommend_courses",),

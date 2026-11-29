@@ -4,7 +4,7 @@
 // for the smoke test and screenshots.
 // `MOCK_UNAVAILABLE=1` answers every tool call with 503, like an API that is still loading its catalogue.
 // `MOCK_GENERIC_404=1` answers every API call with a routing 404 (`{"code":"not_found"}`), like a misconfigured API_URL.
-// `GET /__calls` returns every API request seen so far (and clears the log), for tests that count calls.
+// `GET /__calls` returns every API request seen so far and clears the log (`?keep` leaves it), for tests that count calls.
 import { createServer } from "node:http";
 import type { components } from "../lib/api/schema";
 import { COURSES, DATA_AS_OF, DATASET, TOOLS } from "./fixtures.ts";
@@ -121,7 +121,8 @@ function getCourses(p: URLSearchParams): [number, unknown] {
 
 /**
  * recommend_courses with made-up but deterministic scores: a course is closer to a basket course the nearer its
- * code, and the interests text scores by title length. A basket with 00701 answers 503 `embeddings_unavailable`,
+ * code, and the interests text scores by title length (weakly when it contains "qwerty"). Like the real tool, basket
+ * courses are never "unlocked". A basket with 00701 answers 503 `embeddings_unavailable`,
  * like a release without embeddings.
  */
 function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
@@ -142,7 +143,7 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
     .map((c) => {
       const breakdown = inputs
         .map((i) => {
-          const similarity = i.code === null ? 0.8 + ((c.title_en ?? "").length % 10) / 100 : 0.8 + 0.15 / (1 + Math.abs(Number(i.code) - Number(c.code)) / 50);
+          const similarity = i.code === null ? (text!.includes("qwerty") ? 0.7 : 0.8) + ((c.title_en ?? "").length % 10) / 100 : 0.8 + 0.15 / (1 + Math.abs(Number(i.code) - Number(c.code)) / 50);
           return { ...i, similarity, contribution: similarity * weight(i) };
         })
         .sort((x, y) => y.contribution - x.contribution);
@@ -151,10 +152,10 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
     .sort((x, y) => y.score - x.score || x.code.localeCompare(y.code));
   const limit = Math.min(50, b.limit ?? 20);
   const start = Number(b.cursor ?? 0);
-  const unlocked = COURSES.filter((c) => c.prerequisites?.some((g) => g.any_of.some((code) => known.includes(code)))).map((c) => ({
+  const unlocked = COURSES.filter((c) => !known.includes(c.code) && c.prerequisites?.some((g) => g.any_of.some((code) => known.includes(code)))).map((c) => ({
     code: c.code,
     title_en: c.title_en,
-    via: c.prerequisites!.flatMap((g) => g.any_of).filter((code) => known.includes(code)),
+    via: [...new Set(c.prerequisites!.flatMap((g) => g.any_of).filter((code) => known.includes(code)))].sort(),
     mandatory_met: c.prerequisites!.filter((g) => g.kind === "mandatory").every((g) => g.any_of.some((code) => known.includes(code))),
   }));
   return [
@@ -186,7 +187,7 @@ createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname === "/__calls") {
     res.writeHead(200, { "content-type": "application/json" });
-    return res.end(JSON.stringify(calls.splice(0)));
+    return res.end(JSON.stringify(url.searchParams.has("keep") ? calls : calls.splice(0)));
   }
   let body = "";
   for await (const chunk of req) body += chunk;

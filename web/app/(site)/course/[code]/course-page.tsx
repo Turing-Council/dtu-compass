@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution, MIN_SHARE_N } from "@/components/grade-distribution";
 import { InfoPopover } from "@/components/info-popover";
 import { MetricTile } from "@/components/metric-tile";
@@ -49,11 +50,14 @@ async function titlesFor(codes: string[], locale: Locale): Promise<Map<string, s
 /**
  * CRS-09 "Similar courses": recommend_courses with this course as the whole basket, top 5. The same for every
  * viewer (no user state), so the page stays CDN-cacheable. Any failure, e.g. 503 `embeddings_unavailable` for a
- * release without embeddings, hides the section instead of failing the page.
+ * release without embeddings, hides the section instead of failing the page. So does a slow API: the call is
+ * cancelled after SIMILAR_MS, so it never holds up a CDN miss. Trade-off: a page rendered while it timed out stays
+ * cached without the section until the CDN entry expires.
  */
+const SIMILAR_MS = 400;
 async function similarTo(code: string): Promise<Recommendation[]> {
   try {
-    return (await api.recommendCourses({ basket_codes: [code], limit: 5 })).items;
+    return (await api.recommendCourses({ basket_codes: [code], limit: 5 }, AbortSignal.timeout(SIMILAR_MS))).items;
   } catch {
     return [];
   }
@@ -86,6 +90,7 @@ export async function courseMetadata(code: string, year?: string): Promise<Metad
 export async function CoursePage({ code, year, term }: { code: string; year?: string; term?: string }) {
   const i18n = await getI18n();
   const { t, locale, tag, href, label } = i18n;
+  const similarCall = similarTo(code); // never rejects; runs alongside the course lookup
   const c = await loadCourse(code, year);
   const groups = c.prerequisites ?? [];
   const [titles, similar] = await Promise.all([
@@ -98,7 +103,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       ],
       locale,
     ),
-    similarTo(c.code),
+    similarCall,
   ]);
   const stats = c.stats;
   const history = [...(stats?.history ?? [])].reverse(); // newest first
@@ -223,22 +228,17 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       {similar.length > 0 && (
         <Section id="similar" title={c18.similar}>
           <p className="text-caption font-normal text-muted-foreground">{c18.similarHint}</p>
-          <ol className="mt-3 grid gap-x-6 md:grid-cols-2">
-            {similar.map((s) => (
-              <li key={s.code} className="border-b py-3">
-                <Link href={href(`/course/${s.code}`)} className="group block text-pretty">
-                  <span className="label-mono mr-2 text-muted-foreground">{s.code}</span>
-                  <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">{pick(locale, s.title_en, s.title_da) ?? s.code}</span>
-                </Link>
-                <span className="mt-0.5 block text-caption font-normal text-muted-foreground">
-                  {[s.ects != null && `${ects(s.ects, tag)} ECTS`, s.offered_periods.map((p) => periodLabel(p, t.periods)).join(", ")].filter(Boolean).join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <div className="mt-4">
+            <CourseRowHeader i18n={i18n} />
+            <ol>
+              {similar.map((s) => (
+                <CourseRow key={s.code} c={s} i18n={i18n} plainLink />
+              ))}
+            </ol>
+          </div>
           <p className="mt-4">
             <Link href={`${href("/discover")}?add=${c.code}`} className="text-link underline">
-              {c18.moreLikeThis}
+              {c18.moreLikeThis(c.code)}
             </Link>
           </p>
         </Section>

@@ -16,7 +16,13 @@ export type Recommendation = Schemas["Recommendation"];
 
 export const API_URL = process.env.API_URL || "http://localhost:8000";
 
-const client = createClient<paths>({ baseUrl: API_URL, cache: "no-store" });
+// No call waits forever on a hung API: after this the call fails like an unreachable API (the route answers 5xx).
+const TIMEOUT_MS = 10_000;
+const client = createClient<paths>({
+  baseUrl: API_URL,
+  cache: "no-store",
+  fetch: (req: Request) => fetch(req, { signal: AbortSignal.any([req.signal, AbortSignal.timeout(TIMEOUT_MS)]) }),
+});
 
 /** A failed API call. `status` 0 means the API could not be reached. */
 export class ApiError extends Error {
@@ -42,7 +48,7 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 export const api = {
   searchCourses: (query: SearchQuery) => unwrap(client.GET("/api/v1/search_courses", { params: { query } })),
   getCourses: (query: CoursesQuery) => unwrap(client.GET("/api/v1/get_courses", { params: { query } })),
-  recommendCourses: (body: RecommendIn) => unwrap(client.POST("/api/v1/recommend_courses", { body })),
+  recommendCourses: (body: RecommendIn, signal?: AbortSignal) => unwrap(client.POST("/api/v1/recommend_courses", { body, signal })),
   parseStudyPlannerText: (text: string) => unwrap(client.POST("/api/v1/parse_study_planner_text", { body: { text } })),
   // Per-request cache: the footer and the search page both need it.
   datasetInfo: cache(() => unwrap(client.GET("/api/v1/get_dataset_info"))),

@@ -1,10 +1,12 @@
 "use client";
 
-import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { importPaste, type Picked, recommend, suggest } from "./actions";
+import { type FormEvent, type KeyboardEvent, type ReactElement, type ReactNode, startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
+import { type DiscoverState, importPaste, type Picked, recommend, suggest } from "./actions";
 
 const KEY = "discover"; // localStorage: { basket: Picked[], interests: string } (REC-07)
 const MAX = 20;
+const COLLAPSE_AT = 6; // longer baskets show the first few and "Show all"
+const LONG_WORDS = 180; // about where the API's 256-token cut (REC-08) starts dropping text
 const CODE = /^[A-Z0-9]{1,10}$/;
 const fill = (s: string, k: string, v: string | number) => s.replace(`{${k}}`, String(v));
 
@@ -31,69 +33,77 @@ function save(s: Saved) {
 }
 
 /**
- * The /discover form (REC-01…08). Without JS it is a plain GET form (interests and filters; the page renders the
- * results). With JS it adds the basket (autocomplete, studieplan paste, remove), keeps basket and interests in
- * localStorage, and asks the `recommend` server function for results instead of navigating; the results come
- * back as server-rendered markup. `children` is the page's own first render of the results.
+ * The /discover form (REC-01…08). Its action is the `recommend` server function through useActionState, so
+ * without JS it posts and the page comes back with results for the interests and filters (never a GET: free text
+ * stays out of URLs). With JS it adds the basket (autocomplete, studieplan paste, remove) as hidden fields, keeps
+ * basket and interests in localStorage, and re-ranks on every basket or filter change without a page load.
+ * `children` is the page's first render of the results (the intro).
  */
 export function DiscoverForm({
-  action,
   s,
-  interests,
   filtersTitle,
   filters,
   noscript,
-  hasResults,
   children,
 }: {
-  action: string;
   s: Record<string, string>;
-  interests: string;
   filtersTitle: string;
   filters: ReactNode;
   noscript: string;
-  hasResults: boolean;
-  children: ReactNode;
+  children: ReactElement;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const [state, dispatch, pending] = useActionState(recommend, { results: children, filters: null, interests: null } as DiscoverState);
   const [basket, setBasket] = useState<Picked[] | null>(null); // null until read from storage
-  const [results, setResults] = useState<ReactNode>(children);
-  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const seq = useRef(0);
-  const first = useRef(true);
+  const [ran, setRan] = useState(false);
+  const [long, setLong] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const quiet = useRef(false); // the next submit was started by the page (restore, basket or filter change)
+  const scrollAfter = useRef(false);
 
-  async function run(codes: string[], cursor?: string, quiet = false) {
-    const el = form.current;
-    if (!el) return;
-    const entries = [...new FormData(el)].filter((e): e is [string, string] => typeof e[1] === "string" && e[1].trim() !== "");
-    if (cursor) entries.push(["cursor", cursor]);
-    if (codes.length === 0 && !entries.some(([k]) => k === "interests")) {
-      if (!quiet) setNote(s.needInput);
-      return;
-    }
-    const id = ++seq.current;
-    setBusy(true);
-    setNote("");
-    try {
-      const node = await recommend(codes, entries);
-      if (id === seq.current) setResults(node);
-    } catch {
-      if (id === seq.current) setNote(s.failed);
-    } finally {
-      if (id === seq.current) setBusy(false);
-    }
+  function submit(byPage: boolean) {
+    quiet.current = byPage;
+    form.current?.requestSubmit();
   }
 
-  // Restore the basket and interests (and add `?add=CODE` from a course page's "Find more like this").
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); // React then leaves the action to us: no full-form reset after it, and we can skip empty runs
+    const el = e.currentTarget;
+    const by = (e.nativeEvent as SubmitEvent).submitter;
+    const fd = new FormData(el, by);
+    const byPage = quiet.current;
+    quiet.current = false;
+    if (!fd.getAll("basket").length && !String(fd.get("interests") ?? "").trim()) {
+      if (!byPage) setNote(s.needInput);
+      return;
+    }
+    setNote("");
+    setRan(true);
+    // The results are below the form: after an explicit search or a page change, go there.
+    scrollAfter.current = !byPage;
+    startTransition(() => dispatch(fd));
+  }
+
+  useEffect(() => {
+    if (pending || !scrollAfter.current) return;
+    scrollAfter.current = false;
+    document.getElementById("results")?.scrollIntoView({ block: "start" });
+  }, [pending]);
+
+  // Restore the basket and interests; take `?add=CODE` (a course page's "More courses like…") and drop it from the URL.
   useEffect(() => {
     const saved = load();
-    const add = new URLSearchParams(location.search).get("add")?.toUpperCase();
+    const url = new URL(location.href);
+    const add = url.searchParams.get("add")?.toUpperCase();
+    if (url.searchParams.has("add")) {
+      url.searchParams.delete("add");
+      history.replaceState(history.state, "", url);
+    }
     if (add && CODE.test(add) && saved.basket.length < MAX && !saved.basket.some((c) => c.code === add)) saved.basket.push({ code: add, title: null });
     const box = form.current?.elements.namedItem("interests");
     if (box instanceof HTMLTextAreaElement && !box.value) box.value = saved.interests;
     setBasket(saved.basket); // eslint-disable-line react-hooks/set-state-in-effect -- localStorage is only readable after hydration
-    // A code from `?add=` has no title yet: look it up (a title change doesn't re-rank, see `codes` below).
     if (add && saved.basket.some((c) => c.code === add && !c.title)) {
       void suggest(add).then((found) => {
         const hit = found.find((c) => c.code === add);
@@ -102,21 +112,14 @@ export function DiscoverForm({
     }
   }, []);
 
-  // Every basket change is saved; every change of its codes re-ranks. The first run after loading keeps the page's
-  // own results when the basket is empty (a shared ?interests= link), and stays quiet when there is nothing to rank yet.
+  // Every basket change is saved; every change of its codes re-ranks (a title filled in later doesn't).
   const codes = basket?.map((c) => c.code).join(",") ?? null;
   useEffect(() => {
     if (basket !== null) persist(basket);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [basket]);
   useEffect(() => {
-    if (codes === null) return;
-    const list = codes ? codes.split(",") : [];
-    const quiet = first.current;
-    first.current = false;
-    if (quiet && list.length === 0 && hasResults) return;
-    void run(list, undefined, quiet);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (codes !== null) submit(true);
   }, [codes]);
 
   function persist(list: Picked[] | null = basket) {
@@ -128,33 +131,26 @@ export function DiscoverForm({
     const list = basket ?? [];
     const fresh = items.filter((c) => !list.some((b) => b.code === c.code));
     const room = MAX - list.length;
-    if (fresh.length > room) setNote(s.full);
     if (fresh.length && room > 0) setBasket([...list, ...fresh.slice(0, room)]);
     return Math.min(fresh.length, room);
   }
 
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const by = (e.nativeEvent as SubmitEvent).submitter;
-    const cursor = by instanceof HTMLButtonElement && by.name === "cursor" ? by.value : undefined;
-    void run((basket ?? []).map((c) => c.code), cursor);
-    if (cursor !== undefined) document.getElementById("results")?.scrollIntoView({ block: "start" });
-  }
-
+  const shown = basket && basket.length > COLLAPSE_AT && !showAll ? basket.slice(0, COLLAPSE_AT - 1) : basket;
   return (
     <form
       ref={form}
-      action={action}
-      method="get"
+      action={dispatch}
       onSubmit={onSubmit}
       onChange={(e) => {
         const t = e.target;
-        if (t instanceof HTMLTextAreaElement) persist();
-        else if (t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type === "checkbox")) void run((basket ?? []).map((c) => c.code), undefined, true);
+        if (t instanceof HTMLTextAreaElement && t.name === "interests") {
+          persist();
+          setLong(t.value.trim().split(/\s+/).length > LONG_WORDS);
+        } else if (t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type === "checkbox")) submit(true);
       }}
-      className="mt-6 flex flex-col gap-8 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-10"
+      className="mt-6 flex flex-col gap-8"
     >
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2 lg:items-start lg:gap-x-10">
         <section aria-labelledby="basket-h">
           <h2 id="basket-h" className="label-mono text-muted-foreground">
             {s.basket}
@@ -166,14 +162,16 @@ export function DiscoverForm({
           {basket !== null && (
             <>
               <AddCourse s={s} full={basket.length >= MAX} onPick={(c) => add([c])} />
+              {basket.length >= MAX && <p className="mt-2 text-caption font-normal">{s.full}</p>}
               {basket.length === 0 ? (
                 <p className="mt-3 text-caption font-normal text-muted-foreground">{s.empty}</p>
               ) : (
                 <ul className="mt-3 flex flex-col">
-                  {basket.map((c) => (
+                  {shown!.map((c) => (
                     <li key={c.code} className="flex min-h-11 items-center gap-3 border-b last:border-b-0">
+                      <input type="hidden" name="basket" value={c.code} />
                       <span className="label-mono shrink-0">{c.code}</span>
-                      <span className="min-w-0 flex-1 truncate text-caption font-normal" title={c.title ?? undefined}>
+                      <span className="line-clamp-2 min-w-0 flex-1 text-caption font-normal" title={c.title ?? undefined}>
                         {c.title}
                       </span>
                       <button
@@ -186,59 +184,85 @@ export function DiscoverForm({
                       </button>
                     </li>
                   ))}
+                  {/* Collapsed courses still count: their codes stay in the form. */}
+                  {basket.slice(shown!.length).map((c) => (
+                    <input key={c.code} type="hidden" name="basket" value={c.code} />
+                  ))}
                 </ul>
+              )}
+              {basket.length > COLLAPSE_AT && (
+                <button type="button" onClick={() => setShowAll(!showAll)} aria-expanded={showAll} className="mt-1 inline-flex min-h-11 items-center text-caption text-link underline">
+                  {showAll ? s.showFewer : fill(s.showAll, "n", basket.length)}
+                </button>
               )}
               <Paste s={s} onImport={add} />
             </>
           )}
         </section>
 
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">{s.interests}</span>
-          <span className="text-caption font-normal text-muted-foreground">{s.interestsHint}</span>
-          <textarea
-            name="interests"
-            defaultValue={interests}
-            maxLength={2000}
-            rows={3}
-            placeholder={s.interestsPlaceholder}
-            className="mt-1 min-h-24 w-full rounded-md border border-input bg-card px-3 py-2 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring"
-          />
-        </label>
-
-        <details className="min-w-0 rounded-lg border px-4">
-          <summary className="flex min-h-11 cursor-pointer items-center justify-between font-medium">
-            {filtersTitle}
-            <span aria-hidden className="text-muted-foreground">+</span>
-          </summary>
-          <div id="filters">{filters}</div>
-        </details>
-
-        <div className="flex flex-col gap-2">
-          <button
-            type="submit"
-            className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 text-body font-medium text-primary-foreground transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97]"
-          >
-            {s.submit}
-          </button>
-          <p aria-live="polite" className="min-h-5 text-caption font-normal">
-            {busy ? s.busy : note}
-          </p>
+        <div className="flex min-w-0 flex-col gap-6">
+          <label className="flex flex-col gap-1">
+            <span className="font-medium">{s.interests}</span>
+            <span className="text-caption font-normal text-muted-foreground">{s.interestsHint}</span>
+            <textarea
+              name="interests"
+              defaultValue={state.interests ?? undefined}
+              maxLength={2000}
+              rows={3}
+              placeholder={s.interestsPlaceholder}
+              aria-describedby={long ? "interests-long" : undefined}
+              className="mt-1 min-h-24 w-full rounded-md border border-input bg-card px-3 py-2 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring"
+            />
+            {long && (
+              <span id="interests-long" className="text-caption font-normal">
+                {s.longText}
+              </span>
+            )}
+          </label>
+  
+          <details className="min-w-0 rounded-lg border px-4">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between font-medium">
+              {filtersTitle}
+              <span aria-hidden className="text-muted-foreground">+</span>
+            </summary>
+            <div id="filters">{state.filters ?? filters}</div>
+          </details>
+  
+          <div className="flex flex-col gap-2">
+            <button
+              type="submit"
+              className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 text-body font-medium text-primary-foreground transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97]"
+            >
+              {s.submit}
+            </button>
+            <p aria-live="polite" className="min-h-5 text-caption font-normal">
+              {pending ? s.busy : note}
+            </p>
+          </div>
         </div>
+        {/* The results are below the whole form, so keep a way there in view while the form is. */}
+        {ran && (
+          <a href="#results" className="sticky bottom-3 z-10 inline-flex h-11 items-center justify-center rounded-md border bg-card text-caption font-medium shadow-none lg:hidden">
+            {pending ? s.busy : s.toResults} <span aria-hidden className="ml-1.5">↓</span>
+          </a>
+        )}
       </div>
 
-      <section id="results" aria-labelledby="results-heading" aria-busy={busy} className={`min-w-0 scroll-mt-4 transition-opacity duration-150 ${busy ? "opacity-60" : ""}`}>
-        {results}
+      <section id="results" aria-labelledby="results-heading" aria-busy={pending} className={`min-w-0 scroll-mt-4 transition-opacity duration-150 ${pending ? "opacity-60" : ""}`}>
+        {state.results}
       </section>
     </form>
   );
 }
 
-/** Search-to-add: a combobox over search_courses (`auto`). Enter picks the highlighted course and never submits the form. */
+/**
+ * Search-to-add: a combobox over search_courses (`auto`). Enter picks the highlighted course of the list for the
+ * text as typed now (never a list left over from shorter text), or a full code typed out; it never submits.
+ */
 function AddCourse({ s, full, onPick }: { s: Record<string, string>; full: boolean; onPick: (c: Picked) => void }) {
   const id = useId();
   const [q, setQ] = useState("");
-  const [options, setOptions] = useState<Picked[] | null>(null); // null: nothing asked yet
+  const [options, setOptions] = useState<Picked[] | null>(null); // null: no list for the current text (yet)
   const [active, setActive] = useState(0);
   const latest = useRef("");
 
@@ -266,15 +290,18 @@ function AddCourse({ s, full, onPick }: { s: Record<string, string>; full: boole
     if (e.key === "Enter") {
       e.preventDefault();
       const code = q.trim().toUpperCase();
-      if (open && options[active]) pick(options[active]);
-      else if (CODE.test(code) && /\d/.test(code)) pick({ code, title: null });
+      const exact = options?.find((c) => c.code === code);
+      if (exact) pick(exact);
+      else if (open && options[active]) pick(options[active]);
+      else if (CODE.test(code) && /\d/.test(code) && code.length >= 5) pick({ code, title: null });
     } else if (e.key === "ArrowDown" && open) {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, options.length - 1));
     } else if (e.key === "ArrowUp" && open) {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
-    } else if (e.key === "Escape") {
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault(); // first Escape closes the list; the next one clears the field (native search input)
       setOptions(null);
     }
   }
@@ -298,11 +325,11 @@ function AddCourse({ s, full, onPick }: { s: Record<string, string>; full: boole
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
-          if (!e.target.value.trim()) setOptions(null);
+          setOptions(null); // the old list belongs to the old text
         }}
         onKeyDown={onKey}
         onBlur={() => setOptions(null)}
-        placeholder={full ? s.full : s.addPlaceholder}
+        placeholder={s.addPlaceholder}
         className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring disabled:opacity-60 [&::-webkit-search-cancel-button]:hidden"
       />
       {open && (
@@ -343,9 +370,10 @@ function Paste({ s, onImport }: { s: Record<string, string>; onImport: (items: P
   async function go() {
     setBusy(true);
     try {
-      const found = await importPaste(box.current?.value ?? "");
+      const { found, unknown, limited } = await importPaste(box.current?.value ?? "");
       const n = onImport(found);
-      setMsg(n ? fill(s.pasted, "n", n) : s.pastedNone);
+      const missing = unknown.length ? ` ${fill(s.notFound, "codes", unknown.join(", "))}` : "";
+      setMsg(limited ? s.limited : (n ? fill(s.pasted, "n", n) : s.pastedNone) + missing);
       if (n && box.current) box.current.value = "";
     } catch {
       setMsg(s.failed);
@@ -376,7 +404,7 @@ function Paste({ s, onImport }: { s: Record<string, string>; onImport: (items: P
         >
           {s.pasteButton}
         </button>
-        <span aria-live="polite" className="text-caption font-normal text-muted-foreground">
+        <span aria-live="polite" className="text-caption font-normal">
           {msg}
         </span>
       </div>

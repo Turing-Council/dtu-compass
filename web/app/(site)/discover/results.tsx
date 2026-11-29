@@ -1,52 +1,55 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { api, ApiError, type RecommendIn, type Recommendation, type Schemas } from "@/lib/api/client";
-import { matchBand, reasons } from "@/lib/discover";
-import { ects, periodLabel } from "@/lib/format";
+import { CourseRow, CourseRowHeader } from "@/components/course-row";
+import { api, ApiError, type RecommendIn, type Schemas } from "@/lib/api/client";
+import { isWeak, rankBand, reasons } from "@/lib/discover";
 import { plural } from "@/lib/grades";
 import type { I18n, Locale } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { readState, toFilter } from "@/lib/search-params";
 
 const PAGE_SIZE = 20; // REC-08: paginated, never more than 50
+const VIA_SHOWN = 3;
 
 const pick = (locale: Locale, en?: string | null, da?: string | null) => (locale === "da" ? (da ?? en) : (en ?? da)) ?? null;
 
 /**
  * Recommendations (REC-01…05, REC-08) for a basket and the /discover form's fields (`interests`, the shared
- * filters, and `cursor` / `offset` / `top` from the "next page" button). Rendered by the page for a plain GET
- * (no JS: interests only) and returned by the `recommend` server action (with the basket from localStorage).
- * The pager is a set of form fields, so it works the same in both.
+ * filters, and `cursor` / `offset` from the pager buttons). Rendered by the `recommend` server function, for a
+ * hydrated page and for a form posted without JS alike. The pager is form buttons, so it works the same in both.
  */
 export async function DiscoverResults({ basket, params }: { basket: string[]; params: Record<string, string[]> }) {
   const i18n = await getI18n();
   const d = i18n.t.discover;
   const interests = (params.interests?.[0] ?? "").trim().slice(0, 2000);
-  if (basket.length === 0 && !interests) {
-    return (
-      <Box>
-        <p className="font-medium text-foreground">{d.introTitle}</p>
-        <p className="mt-1">{d.introBody}</p>
-      </Box>
-    );
-  }
+  if (basket.length === 0 && !interests) return <Intro i18n={i18n} />;
   const cursor = params.cursor?.[0] || undefined;
   const offset = cursor ? Math.max(0, Math.floor(Number(params.offset?.[0])) || 0) : 0;
   let res: Schemas["RecommendCoursesOut"];
+  let titles: Map<string, string>;
   try {
-    res = await api.recommendCourses({
-      basket_codes: basket,
-      interests_text: interests || null,
-      filter: toFilter(readState(params)) as RecommendIn["filter"],
-      limit: PAGE_SIZE,
-      cursor,
-    });
+    [res, titles] = await Promise.all([
+      api.recommendCourses({
+        basket_codes: basket,
+        interests_text: interests || null,
+        filter: toFilter(readState(params)) as RecommendIn["filter"],
+        limit: PAGE_SIZE,
+        cursor,
+      }),
+      // The basket's titles, for "Based on 02105 Algorithms…" (the page has no other copy of them).
+      basket.length
+        ? api.getCourses({ codes: basket, detail: "summary" }).then(
+            (r) => new Map(r.courses.map((c) => [c.code, pick(i18n.locale, c.title_en, c.title_da) ?? ""])),
+            () => new Map<string, string>(),
+          )
+        : new Map<string, string>(),
+    ]);
   } catch (e) {
     return <Failure error={e} i18n={i18n} />;
   }
-  const top = (cursor && Number(params.top?.[0])) || res.items[0]?.score || 0;
-  const met = res.prereqs_unlocked.courses.filter((u) => u.mandatory_met);
   const { t, tag, href } = i18n;
+  const named = (code: string) => `${code} ${titles.get(code) ?? ""}`.trim();
+  const inputs = res.basket_used.length + (res.text_weight > 0 ? 1 : 0);
+  const met = res.prereqs_unlocked.courses.filter((u) => u.mandatory_met);
 
   return (
     <div>
@@ -55,8 +58,14 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
           {plural(res.total, t.units.course[0], t.units.course[1], tag)}
         </h2>
         <p className="mt-1 text-caption font-normal text-muted-foreground">{d.resultsHint}</p>
+        {inputs === 1 ? (
+          <p className="mt-1 text-caption font-normal">{d.allBasedOn(res.basket_used[0] ? named(res.basket_used[0]) : d.yourInterests)}</p>
+        ) : (
+          <p className="mt-1 text-caption font-normal text-muted-foreground">{d.shareLegend}</p>
+        )}
       </div>
 
+      {!cursor && res.items[0] && isWeak(res.items[0].score) && <Box>{d.weak}</Box>}
       {res.basket_ignored.length > 0 && <Box>{d.ignored(res.basket_ignored.map((b) => b.code).join(", "))}</Box>}
 
       {!cursor && res.prereqs_unlocked.count > 0 && (
@@ -64,17 +73,21 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
           <summary className="flex min-h-9 cursor-pointer items-center font-medium">{d.unlocked(met.length)}</summary>
           {met.length > 0 && (
             <ul className="mt-2 flex flex-col gap-1.5">
-              {met.map((u) => (
-                <li key={u.code} className="text-caption">
-                  <Link href={href(`/course/${u.code}`)} className="hover:underline">
-                    <span className="label-mono mr-2 text-muted-foreground">{u.code}</span>
-                    <span className="font-medium [overflow-wrap:anywhere]">{u.title_en ?? u.code}</span>
-                  </Link>{" "}
-                  <span className="font-normal text-muted-foreground">
-                    {d.via} {u.via.join(", ")}
-                  </span>
-                </li>
-              ))}
+              {met.map((u) => {
+                const via = [...new Set(u.via)];
+                return (
+                  <li key={u.code} className="text-caption">
+                    <a href={href(`/course/${u.code}`)} className="hover:underline">
+                      <span className="label-mono mr-2 text-muted-foreground">{u.code}</span>
+                      <span className="font-medium [overflow-wrap:anywhere]">{u.title_en ?? u.code}</span>
+                    </a>{" "}
+                    <span className="font-normal text-muted-foreground">
+                      {d.via} {via.slice(0, VIA_SHOWN).join(", ")}
+                      {via.length > VIA_SHOWN && ` ${d.more(via.length - VIA_SHOWN)}`}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
           {res.prereqs_unlocked.count > met.length && (
@@ -86,16 +99,36 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
       {res.items.length === 0 ? (
         <Box>{d.zero}</Box>
       ) : (
-        <ol className="mt-2">
-          {res.items.map((c, i) => (
-            <Row key={c.code} c={c} rank={offset + i + 1} top={top} i18n={i18n} />
-          ))}
-        </ol>
+        <div className="mt-4">
+          <CourseRowHeader i18n={i18n} />
+          <ol>
+            {res.items.map((c, i) => {
+              const rank = offset + i + 1;
+              const band = rankBand(rank);
+              const why = reasons(c.breakdown, c.score);
+              return (
+                <CourseRow key={c.code} c={c} rank={rank} i18n={i18n} plainLink>
+                  {band !== 2 && <span className="label-mono mt-1 block text-muted-foreground">{d.bands[band]}</span>}
+                  {inputs > 1 && (
+                    <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-caption font-normal">
+                      {why.top.map((r) => (
+                        <li key={r.code ?? "text"}>
+                          {d.basedOn(r.code ? named(r.code) : d.yourInterests)}{" "}
+                          <span className="font-mono text-label text-muted-foreground tabular-nums">{r.pct}%</span>
+                        </li>
+                      ))}
+                      {why.more > 0 && <li className="text-muted-foreground">{d.more(why.more)}</li>}
+                    </ul>
+                  )}
+                </CourseRow>
+              );
+            })}
+          </ol>
+        </div>
       )}
 
       {(res.next_cursor || cursor) && (
         <div className="mt-6 flex flex-wrap items-center gap-6 text-caption">
-          <input type="hidden" name="top" value={String(top)} />
           <input type="hidden" name="offset" value={String(offset + res.items.length)} />
           {cursor && (
             <button type="submit" name="cursor" value="" className="inline-flex min-h-11 items-center text-link underline">
@@ -113,69 +146,43 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
   );
 }
 
-function Row({ c, rank, top, i18n }: { c: Recommendation; rank: number; top: number; i18n: I18n }) {
-  const { t, tag, href, label, locale } = i18n;
-  const d = t.discover;
-  const band = matchBand(c.score, top);
-  const why = reasons(c.breakdown, c.score); // a share only when there is more than one input to share it
-  const facts = [
-    c.ects != null && `${ects(c.ects, tag)} ECTS`,
-    c.offered_periods.map((p) => periodLabel(p, t.periods)).join(", "),
-    c.level.map(label).join(", "),
-    c.language.map(label).join(", "),
-  ].filter(Boolean);
+export function Intro({ i18n }: { i18n: I18n }) {
+  const d = i18n.t.discover;
   return (
-    <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2 border-b py-4 sm:grid-cols-[2.5rem_minmax(0,1fr)_auto] sm:gap-x-4">
-      <span className="label-mono pt-0.5 text-muted-foreground tabular-nums">{rank}</span>
-      <div className="min-w-0">
-        <Link href={href(`/course/${c.code}`)} className="group block rounded-sm text-pretty">
-          <span className="label-mono mr-2 text-muted-foreground">{c.code}</span>
-          <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">{pick(locale, c.title_en, c.title_da) ?? c.code}</span>
-        </Link>
-        <p className="mt-1 text-caption font-normal text-muted-foreground">{facts.join(" · ")}</p>
-        <ul aria-label={d.shareTitle} className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption">
-          {why.map((r) => (
-            <li key={r.code ?? "text"} className="inline-flex items-baseline gap-1.5">
-              {r.code ? (
-                <Link href={href(`/course/${r.code}`)} className="hover:underline">
-                  {d.because(r.code)}
-                </Link>
-              ) : (
-                d.interestsMatch
-              )}
-              {why.length > 1 && (
-                <span className="font-mono text-label text-muted-foreground tabular-nums" title={d.shareTitle}>
-                  {r.pct}%
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p className="col-start-2 mt-2 inline-flex items-center gap-2 text-caption sm:col-start-3 sm:mt-0 sm:justify-end sm:self-start">
-        <span aria-hidden className="flex gap-0.5">
-          {[0, 1, 2].map((k) => (
-            <span key={k} className={`h-3 w-1 rounded-full ${k < 3 - band ? "bg-foreground" : "bg-border"}`} />
-          ))}
-        </span>
-        <span className="whitespace-nowrap">{d.bands[band]}</span>
-      </p>
-    </li>
+    <Box>
+      <p className="font-medium text-foreground">{d.introTitle}</p>
+      <p className="mt-1">{d.introBody}</p>
+    </Box>
   );
+}
+
+/** A friendly stop when the caller is over the /discover rate limit (lib/rate-limit.ts). */
+export function RateLimited({ i18n }: { i18n: I18n }) {
+  const d = i18n.t.discover;
+  return <Box>{d.rateLimited}</Box>;
 }
 
 function Failure({ error, i18n }: { error: unknown; i18n: I18n }) {
   const d = i18n.t.discover;
   const code = error instanceof ApiError ? error.body?.code : undefined;
-  const search = (
-    <Link href={i18n.href("/search")} className="text-link underline">
-      {d.searchInstead}
-    </Link>
-  );
-  if (code === "embeddings_unavailable") return <Box>{d.noEmbeddings} {search}.</Box>;
   if (code === "embedding_model_unavailable") return <Box>{d.noTextModel}</Box>;
   if (error instanceof ApiError && error.status === 422) return <Box>{d.invalid(error.body?.message ?? i18n.t.searchPage.invalidFallback)}</Box>;
-  return <Box>{d.unavailable} {search}.</Box>;
+  return (
+    <Box>
+      <p className="text-foreground">{code === "embeddings_unavailable" ? d.noEmbeddings : d.unavailable}</p>
+      <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="submit" className="inline-flex h-9 items-center rounded-md border border-input px-3 text-caption font-medium text-foreground hover:bg-accent">
+          {d.retry}
+        </button>
+        <span>
+          {d.orSearch}{" "}
+          <a href={i18n.href("/search")} className="text-link underline">
+            {d.searchInstead}
+          </a>
+        </span>
+      </p>
+    </Box>
+  );
 }
 
 function Box({ children }: { children: ReactNode }) {

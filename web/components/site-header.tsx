@@ -20,11 +20,12 @@ export async function SiteHeader({ search = true }: { search?: boolean }) {
           DTU Compass
         </Link>
         {search && <SearchForm i18n={i18n} className="order-last basis-full md:order-none md:max-w-sm md:flex-1 md:basis-auto" />}
-        <div className="ml-auto flex items-center gap-4">
+        {/* Phones: one row next to the mark; "Connect your AI" is also in the footer. */}
+        <div className="ml-auto flex items-center gap-3 whitespace-nowrap sm:gap-4">
           <a href={href("/discover")} className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline">
             {t.header.discover}
           </a>
-          <a href={href("/connect")} className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline">
+          <a href={href("/connect")} className="-m-1 hidden rounded-md p-1 text-caption underline-offset-4 hover:underline sm:inline">
             {t.header.connect}
           </a>
           <LocaleSwitch to={locale === "da" ? "en" : "da"} text={t.header.switchText} label={t.header.switchLabel} />
