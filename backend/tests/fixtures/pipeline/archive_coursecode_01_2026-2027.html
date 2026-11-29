@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <title>
+    DTU Kursusbasen - Archive
+</title>
+    <link href="/bundles_css_general?v=mCt0xLH6ZVm097AMT4IZXI_8YhGCBjBIv-CzzPZWduw1" rel="stylesheet"/>
+
+    <script src="/bundles_js_general?v=m944kgjFG7-r2HFwxi7Q_xDuvGXt8MWkcxYxVH_TSmE1"></script>
+
+    
+
+
+    <script>
+        $(function () {
+            $("[data-open-dialog]").on('click touchstart', function () {
+                var me = $(this);
+                var bs = $("#" + me.data("open-dialog"));
+                bs.modal({ show: true, backdrop: true });
+            });
+        });
+
+        function getCookie(cname) {
+            var name = cname + "=";
+            var decodedCookie = decodeURIComponent(document.cookie);
+            var ca = decodedCookie.split(';');
+            for (var i = 0; i < ca.length; i++) {
+                var c = ca[i];
+                while (c.charAt(0) == ' ') {
+                    c = c.substring(1);
+                }
+                if (c.indexOf(name) == 0) {
+                    return c.substring(name.length, c.length);
+                }
+            }
+            return "";
+        }
+
+        function setCookieExHours(cname, cvalue, exhours) {
+            var d = new Date();
+            d.setTime(d.getTime() + (exhours * 60 * 60 * 1000));
+            var expires = "expires=" + d.toUTCString();
+            document.cookie = cname + "=" + cvalue + ";" + expires + ";path=/";
+        }
+
+        function setCookie(c_name, value, exdays) {
+            var exdate = new Date();
+            exdate.setDate(exdate.getDate() + exdays);
+            var c_value = escape(value) + ((exdays == null) ? "" : "; expires=" + exdate.toUTCString());
+            document.cookie = c_name + "=" + c_value + ";path=/;";
+        }
+
+        function setLanguage(language) {
+            setCookie('{DTUCoursesPublicLanguage}', language, 3650);
+            $.ajax("/unsetLanguage", {
+                method:"POST"
+            }).done(function () { location.reload(); })
+        }
+
+        function alertBox(message) {
+            alert(message);
+        }
+    </script>
+
+    
+    <link rel="shortcut icon" href="/Content/Images/favicon.ico" />
+
+</head>
+<body>
+    <div class="dturedbackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="pull-right">
+                        <span><a href="javascript:setLanguage('da-DK')">Dansk</a></span>
+                        <span class="seperator">|</span>
+                            <span><a href="/login/login">Login</a></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="dtugreybackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                        <a href="/search">
+                            <img class="pull-left logo-img" style="padding:10px 0" src="/Content/Images/dtulogo_colour.png" />
+                        </a>
+                        <span class="mofoclass pull-right" style="position:absolute; bottom:1px; right: 13px;">
+                            <ul class="nav nav-tabs hidden-print">
+                                <li role="presentation" ><a href="/search">Course search</a></li>
+                                <li role="presentation"><a href="/course/gotoStudyplanner">Study Planner</a></li>
+                            </ul>
+                        </span>
+                        <div class="clearfix"></div>
+                   </div>
+            </div>
+        </div>
+    </div>
+    <div class="container body-content">
+        
+
+<h2>DTU Kursusbasen - Archive</h2>
+
+    <table class="table">
+        <tr>
+            <th>Course code</th>
+            <th>Course title</th>
+        </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01001">01001</a></td>
+                <td><a href="/course/2026-2027/01001">Mathematics 1a (Polytechnical foundation)</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01002">01002</a></td>
+                <td><a href="/course/2026-2027/01002">Mathematics 1b (Polytechnical foundation)</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01003">01003</a></td>
+                <td><a href="/course/2026-2027/01003">Mathematics 1a (Polytechnical foundation)</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01004">01004</a></td>
+                <td><a href="/course/2026-2027/01004">Mathematics 1b (Polytechnical foundation)</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01017">01017</a></td>
+                <td><a href="/course/2026-2027/01017">Discrete Mathematics</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01018">01018</a></td>
+                <td><a href="/course/2026-2027/01018">Discrete mathematics 2: algebra</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01020">01020</a></td>
+                <td><a href="/course/2026-2027/01020">Advanced Linear Algebra</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01025">01025</a></td>
+                <td><a href="/course/2026-2027/01025">Differential Equations and Infinite Series</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01034">01034</a></td>
+                <td><a href="/course/2026-2027/01034">Advanced Engineering Mathematics 2</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01035">01035</a></td>
+                <td><a href="/course/2026-2027/01035">Advanced Engineering Mathematics 2</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01037">01037</a></td>
+                <td><a href="/course/2026-2027/01037">Advanced Engineering Mathematics 2 (Summer University)</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01125">01125</a></td>
+                <td><a href="/course/2026-2027/01125">Fundamental topological concepts and metric spaces</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01227">01227</a></td>
+                <td><a href="/course/2026-2027/01227">Graph Theory</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01237">01237</a></td>
+                <td><a href="/course/2026-2027/01237">Differential geometry and parametric design</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01238">01238</a></td>
+                <td><a href="/course/2026-2027/01238">Differential Geometry</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01257">01257</a></td>
+                <td><a href="/course/2026-2027/01257">Advanced Modelling - Applied Mathematics</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01325">01325</a></td>
+                <td><a href="/course/2026-2027/01325">Mathematics 4: Analysis - a Toolbox in Physics and Engineering</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01405">01405</a></td>
+                <td><a href="/course/2026-2027/01405">Algebraic Error-Correcting Codes</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01415">01415</a></td>
+                <td><a href="/course/2026-2027/01415">Computational Discrete Mathematics</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01418">01418</a></td>
+                <td><a href="/course/2026-2027/01418">Introduction to Partial Differential Equations</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01425">01425</a></td>
+                <td><a href="/course/2026-2027/01425">Advanced Cryptography</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01426">01426</a></td>
+                <td><a href="/course/2026-2027/01426">Research Topics in Cryptography</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01527">01527</a></td>
+                <td><a href="/course/2026-2027/01527">Graph Theory II</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01617">01617</a></td>
+                <td><a href="/course/2026-2027/01617">Introduction to Dynamical Systems</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01621">01621</a></td>
+                <td><a href="/course/2026-2027/01621">Perturbation theory for differential equations</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01622">01622</a></td>
+                <td><a href="/course/2026-2027/01622">Advanced Dynamical Systems: Applications in Science and Engineering</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01666">01666</a></td>
+                <td><a href="/course/2026-2027/01666">Project work - Bachelor of Applied Mathematics</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01715">01715</a></td>
+                <td><a href="/course/2026-2027/01715">Functional Analysis</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01716">01716</a></td>
+                <td><a href="/course/2026-2027/01716">Advanced Partial Differential Equations: Theory and Applications</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01811">01811</a></td>
+                <td><a href="/course/2026-2027/01811">Mathematical Analysis and Modelling - Digital Twin</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01822">01822</a></td>
+                <td><a href="/course/2026-2027/01822">Linear Algebra and Modelling - Digital Twin</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01904">01904</a></td>
+                <td><a href="/course/2026-2027/01904">Discrete mathematics</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01911">01911</a></td>
+                <td><a href="/course/2026-2027/01911">Mathematical Analysis and Modelling</a></td>
+            </tr>
+            <tr>
+                <td><a href="/course/2026-2027/01922">01922</a></td>
+                <td><a href="/course/2026-2027/01922">Linear Algebra and Modelling</a></td>
+            </tr>
+    </table>
+
+    </div>
+</body>
+</html>

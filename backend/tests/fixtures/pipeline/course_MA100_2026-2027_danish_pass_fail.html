@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <title>
+    MA100 Problem-Based Project Work and Research Methods (2026/2027)
+</title>
+    <link href="/bundles_css_general?v=mCt0xLH6ZVm097AMT4IZXI_8YhGCBjBIv-CzzPZWduw1" rel="stylesheet"/>
+
+    <script src="/bundles_js_general?v=m944kgjFG7-r2HFwxi7Q_xDuvGXt8MWkcxYxVH_TSmE1"></script>
+
+    
+
+
+    <script>
+        $(function () {
+            $("[data-open-dialog]").on('click touchstart', function () {
+                var me = $(this);
+                var bs = $("#" + me.data("open-dialog"));
+                bs.modal({ show: true, backdrop: true });
+            });
+        });
+
+        function getCookie(cname) {
+            var name = cname + "=";
+            var decodedCookie = decodeURIComponent(document.cookie);
+            var ca = decodedCookie.split(';');
+            for (var i = 0; i < ca.length; i++) {
+                var c = ca[i];
+                while (c.charAt(0) == ' ') {
+                    c = c.substring(1);
+                }
+                if (c.indexOf(name) == 0) {
+                    return c.substring(name.length, c.length);
+                }
+            }
+            return "";
+        }
+
+        function setCookieExHours(cname, cvalue, exhours) {
+            var d = new Date();
+            d.setTime(d.getTime() + (exhours * 60 * 60 * 1000));
+            var expires = "expires=" + d.toUTCString();
+            document.cookie = cname + "=" + cvalue + ";" + expires + ";path=/";
+        }
+
+        function setCookie(c_name, value, exdays) {
+            var exdate = new Date();
+            exdate.setDate(exdate.getDate() + exdays);
+            var c_value = escape(value) + ((exdays == null) ? "" : "; expires=" + exdate.toUTCString());
+            document.cookie = c_name + "=" + c_value + ";path=/;";
+        }
+
+        function setLanguage(language) {
+            setCookie('{DTUCoursesPublicLanguage}', language, 3650);
+            $.ajax("/unsetLanguage", {
+                method:"POST"
+            }).done(function () { location.reload(); })
+        }
+
+        function alertBox(message) {
+            alert(message);
+        }
+    </script>
+
+    
+    <style>
+        #pagecontents > div:nth-child(2):not(:last-child) {
+            font-weight: bold;
+            color: #b20000;
+        }
+    </style>
+    <style>
+        .information > table > tbody > tr > td {
+            padding-top: 12px;
+            vertical-align: top;
+        }
+
+            .information > table > tbody > tr > td:first-child {
+                width: 30%;
+            }
+
+        .bar {
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+
+            .bar:first-child {
+                margin-top: 0px;
+            }
+
+        .box {
+            padding-bottom: 10px;
+        }
+
+        .popover {
+            font-size: 0.9em;
+        }
+
+            .popover .popover-title {
+                font-size: 1em;
+            }
+
+            .popover input {
+                width: 100%;
+            }
+
+        .CourseLink {
+            display: inline-block;
+        }
+    </style>
+    <script>
+        var holdings = [
+        ];
+
+        var lines = [
+'Mandatory course (B Eng), Naval Architecture and Maritime Engineering'        ];
+                    var collectedTooltips = {};
+                    function getCourseTitle() {
+                        var courseCode =  $(this).text();
+                        var url = '/course/getTitle/[COURSECODE]'.replace("[COURSECODE]", courseCode);
+                        if (!collectedTooltips.hasOwnProperty(courseCode)) {
+                            collectedTooltips[courseCode] = courseCode;
+                $.ajax(url, {
+                                async: false,
+                    success: function (data) {
+                                    if (data.title != null) {
+                                        collectedTooltips[courseCode] = data.title;
+                                    }
+                                }
+                            });
+                        }
+                        return collectedTooltips[courseCode];
+                    }
+        $(document).on('click', function (e) {
+            $('[data-toggle="popover"],[data-original-title]').each(function () {
+                            //the 'is' for buttons that trigger popups
+                            //the 'has' for icons within a button that triggers a popup
+                            if (!$(this).is(e.target) && $(this).has(e.target).length === 0 && $('.popover').has(e.target).length === 0) {
+                                (($(this).popover('hide').data('bs.popover') || {}).inState || {}).click = false  // fix for BS 3.3.6
+                }
+
+                        });
+                    });
+        $(function () {
+            $(".permalink").popover({
+                            placement: "left",
+                title: "Permalinks",
+                content: function(){
+                                return $("#permalinkBox").html();
+                            },
+                trigger: "click",
+                html:true
+            });
+                        if (lines.length != 0) {
+                            var groups = [];
+                            for (var i = 0 ; i < lines.length; i++) {
+                                var line = lines[i];
+                                if (line == "") {
+                                    continue;
+                                }
+                                var found = false;
+                                var key = line.split(",")[0];
+                                var me = { id: key, values: [line] };
+
+                            for (var j = 0; j < groups.length; j++) {
+                                if (groups[j].id == me.id) {
+                                    groups[j].values.push(me.values[0]); found = true;
+                                }
+                            }
+                            if (!found) {
+                                groups.push(me);
+                            }
+                        }
+
+                        var str = "";
+                $(groups).each(function () {
+                            if (this.values.length > 3) {
+                                str += "<span class='expander' style='color:#b20000;cursor:pointer'>" + this.id + ", see more<br/></span>";
+                        $(this.values).each(
+                            function () {
+                                    str += "<span style='display:none'>" + this + "<br/></span>";
+                                });
+                            } else {
+                        $(this.values).each(
+                            function () {
+                                    str += "<span>" + this + "<br/></span>";
+                                });
+                            }
+                        });
+                $("#studiebox").html(str);
+                $(".expander").click(function () {
+                            var node = $(this).nextUntil(".expander").show();
+                    $(this).hide()
+                });
+                    }
+
+                    if (holdings.length != 0) {
+                        var str = "<td>Course holdings</td><td>";
+                        for (var i = 0; i < holdings.length; i++) {
+                            str += "<div>" + holdings[i][0] + (holdings[i][1]!=null? "<br/>" + holdings[i][1]:"") + "</div>";
+                        }
+
+                        str += "</td>";
+                $("#courseHoldingsBox").html(str);
+                    }
+
+            $(".CourseLink").tooltip({
+                        title:getCourseTitle,
+                trigger:"hover focus"
+            });
+            $(document).on("click", ".inBasket", function () {
+                        var e = $(this);
+                        var courseCode = e.data("coursecode");
+                        if (e.data("musttake") === "True") {
+                            alertBox("Can't delete courses that MUST be taken from the basket.");
+                            return
+                        }
+                $.ajax("/deleteCourseFromBasket",{
+                            method: "POST",
+                    data: {
+                                courseCode : courseCode
+                    },
+                    success: function (data) {
+                                switch (parseInt(data)) {
+                                    case 0:
+                                        e.attr("src", "/Content/Images/basket_empty.png");
+                                        e.toggleClass("addToBasket");
+                                        e.toggleClass("inBasket");
+                                        break;
+                                    case 1:
+                                        alertBox("Can't delete courses that MUST be taken from the basket.");
+                                        break;
+                                    case 2:
+                                        e.attr("src", "/Content/Images/basket_empty.png");
+                                        e.toggleClass("addToBasket");
+                                        e.toggleClass("inBasket");
+                                        alertBox("Can't delete courses that are not in the basket.");
+                                        break;
+                                }
+                            },
+                    error: function (jqXHR, textStatus, errorThrown) {
+                                alertBox("Failed to delete the course from the basket.");
+                            }
+                        });
+                    });
+
+            $(document).on("click", ".addToBasket", function () {
+                        var e = $(this);
+                        var courseCode = e.data("coursecode");
+                $.ajax(
+                    "/addToBasket",
+                    {
+                            data:{
+                                courseCode: courseCode
+                            },
+                        method:"POST",
+                        success: function (data) {
+                                switch (parseInt(data)) {
+                                    case 0:
+                                        e.attr("src", "/Content/Images/basket_filled.png");
+                                        e.toggleClass("addToBasket");
+                                        e.toggleClass("inBasket");
+                                        break;
+                                    case 1:
+                                        alertBox("Can't add this course to the plan cause it is already in it.");
+                                        break;
+                                }
+                            }
+                        }
+                );
+                    })
+        })
+    </script>
+
+    <link rel="shortcut icon" href="/Content/Images/favicon.ico" />
+
+</head>
+<body>
+    <div class="dturedbackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="pull-right">
+                        <span><a href="javascript:setLanguage('da-DK')">Dansk</a></span>
+                        <span class="seperator">|</span>
+                            <span><a href="/login/login">Login</a></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="dtugreybackground">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                        <a href="/search">
+                            <img class="pull-left logo-img" style="padding:10px 0" src="/Content/Images/dtulogo_colour.png" />
+                        </a>
+                        <span class="mofoclass pull-right" style="position:absolute; bottom:1px; right: 13px;">
+                            <ul class="nav nav-tabs hidden-print">
+                                <li role="presentation" class="active"><a href="/search">Course search</a></li>
+                                <li role="presentation"><a href="/course/gotoStudyplanner">Study Planner</a></li>
+                            </ul>
+                        </span>
+                        <div class="clearfix"></div>
+                   </div>
+            </div>
+        </div>
+    </div>
+    <div class="container body-content">
+        
+<ul class="nav nav-tabs hidden-print">
+    <li role="presentation" class="active"><a href="#">MA100</a></li>
+        <li role="presentation"><a href="/course/MA100/info">Information</a></li>
+</ul>
+<div class="row  hidden-print">
+    <div class="col-xs-12">
+        
+        <span class="glyphicon glyphicon-print pull-right clickable" onclick="window.print()" style="padding-left:3px;font-size:16px"></span>
+        <span class="glyphicon glyphicon-link pull-right permalink clickable" style="padding-left:3px;font-size:16px"></span>
+    </div>
+</div>
+<div id="pagecontents" name="pagecontents"><div class="row"><div class="col-xs-8"><h2 style="font-family:verdana; font-size:18px; margin-bottom: 10px;">
+MA100 Problem-Based Project Work and Research Methods</h2></div><div class="col-xs-4"><h2 style="font-family:verdana; font-size:18px; margin-bottom: 10px;text-align:right">
+2026/2027</h2></div></div><div class="row"><div class="col-md-6 col-sm-12 col-xs-12"><div class="box information"><div class="bar">Course information</div><table><tbody><tr><td><label>Danish title</label></td><td>Metodelære og rapportskrivning</td></tr><tr><td><label>Language of instruction</label></td><td>Danish</td></tr><tr><td><label>Point( ECTS )</label></td><td>2,5</td></tr><tr><td><label>Course type</label></td><td><div>BEng</div><div id="studiebox" /></td></tr></tbody></table><table><tbody><tr><td><label><a href="http://kurser.dtu.dk/schedule/MA100/2026-2027" target="_blank">Schedule</a></label></td><td>Autumn E5A (Wed 8-12)
+<br />
+ Lectures are Wednesdays from 10.00-12.00</td></tr><tr><td><label>Location</label></td><td><div>The course i taught at MARTEC, Frederikshavn, and stremed to
+he students in Lyngby/Ballerup</div></td></tr><tr><td><label>Scope and form</label></td><td>Lectures, group work, and cases</td></tr><tr><td><label>Duration of Course</label></td><td>13 weeks</td></tr><tr><td><label><a href="https://student.dtu.dk/en/eksamen/exam-dates" target="_blank">Date of examination</a></label></td><td>Ongoing evaluation</td></tr><tr><td><label>Type of assessment</label></td><td>Evaluation of experiments and reports</td></tr><tr><td><label><a href="https://student.dtu.dk/studieregler/eksamen/brug-af-hjaelpemidler-ved-skriftlig-eksamen" target="_blank">Aid</a></label></td><td>All Aids - with access to the internet</td></tr><tr><td><label>Evaluation</label></td><td>pass / not pass , internal examiner</td></tr></tbody></table><table><tbody><tr><td><label>Responsible</label></td><td><a class="menulink" href="http://www.dtu.dk/Service/Telefonbog.aspx?id=227614&amp;type=person&amp;lg=showcommon">
+Lise Henningsen-Lange</a> ,
+<a href="mailto:LHE@martec.dk">LHE@martec.dk</a><br /></td></tr><tr><td><label>Department</label></td><td title="88 Other courses(50%)">88 Other courses</td></tr><tr><td><label>Department involved</label></td><td><div title="41 Department of Civil and Mechanical Engineering(50%)">
+41 Department of Civil and Mechanical Engineering</div></td></tr><tr><td><label>Registration Sign up</label></td><td><div>At the
+Studyplanner</div></td></tr></tbody></table></div></div><div class="col-md-6 col-sm-12 col-xs-12"><div class="box"><div class="bar">General course objectives</div>
+The course introduces students to working with problem-based
+project work (PBL) as an academic and learning method. The goal is
+for students to gain a fundamental understanding of the entire
+project process: from idea and problem formulation to method
+selection, data collection, and academic analysis. The focus is on
+developing practical skills in project writing, collaboration, and
+methodological awareness, which can be applied throughout the
+program and in practice. 
+<div class="bar">Learning objectives</div>
+A student who has met the objectives of the course will be able to:
+
+<ul><li>Explain the principles of problem-based learning (PBL) and
+describe how it is applied in maritime contexts.</li><li>Identify and formulate a practice-oriented problem and delimit
+it in terms of time, place, and relevance.</li><li>Analyze and explain a problem from relevant academic
+perspectives – including assessing causes and consequences.</li><li>Select and use relevant academic literature and explain how it
+contributes to understanding the project's problem.</li><li>Explain and apply relevant theories and concepts in the
+analysis of a specific problem.</li><li>Compare and choose between qualitative, quantitative, and mixed
+methods in relation to the project's purpose and
+questions.</li><li>Use and combine different types of empirical data
+(measurements, observations, interviews, questionnaires) in working
+with practice-oriented data.</li><li>Plan and structure a small-scale project, including linking
+goals, methods, and empirical data into a coherent work
+process.</li><li>Actively participate in academic feedback and reflect on
+others' and one's own project components in peer-review
+situations.</li><li>Critically reflect on one's own methodological choices and
+work process and assess how these choices affect the project's
+quality and applicability.</li></ul><div class="bar">Content</div>
+Problem-based project work (PBL), idea development, problem
+background, problem analysis, problem formulation and delimitation,
+literature search, theory selection and use of academic concepts,
+understanding of methods (qualitative, quantitative, and mixed
+methods), scientific empirical data (measurements, log data,
+observations), humanistic empirical data (interviews,
+questionnaires), project planning and operationalization, academic
+analysis, discussion, conclusion, perspective, as well as
+presentation techniques and peer feedback.
+<br /><br />
+The above topics are addressed based on maritime issues. The
+working method is self-study, supported by ongoing guidance and
+peer-to-peer feedback. Students work with self-chosen or assigned
+problems and gradually develop their methodological awareness and
+project competencies. 
+<div class="bar">Course literature</div>
+Den gode opgave, Håndbog i opgave-, projekt- og specialeskrivning
+<br />
+Lotte Rienecker, Peter Stray Jørgensen, 6.udgave 2022 
+<div class="bar">Remarks</div>
+The course requires that the student actively works to develop
+their understanding and application of methods and project
+structure throughout the entire course. It is recommended that
+students use the course to build solid foundational skills in
+problem formulation, method selection, data collection, and project
+planning, as these competencies are central to all project work in
+the program – and especially in connection with the bachelor’s
+project. The course can be used as a methodological foundation
+across topics and semesters, thereby forming an important part of
+the student’s professional development. 
+<div class="bar">Last updated</div>
+02. november, 2026</div></div></div></div>
+<div style="display:none" id="permalinkBox">
+    <div>Copy links for linking to this course description</div>
+    <div><b>Current version:</b><input type="text" value="https://kurser.dtu.dk/course/2026-2027/MA100" /></div>
+    <div><b>Newest version:</b><input type="text" value="https://kurser.dtu.dk/course/MA100" /></div>
+    <div><em>Current version</em> will always link to this exact version of the course.</div>
+    <div><em>Newest version</em> will link to the newest version of the course.</div>
+</div>
+
+
+
+
+
+    </div>
+</body>
+</html>

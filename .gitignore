@@ -37,3 +37,4 @@ raw_html/
 *.sqlite3
 web/coverage/
 .pnpm-store/
+.raw-store/

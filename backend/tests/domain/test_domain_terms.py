@@ -7,6 +7,7 @@ from dtuca.domain.terms import (
     parse_academic_year,
     parse_term,
     span_terms,
+    term_from_eval_period,
     term_from_exam_period,
     term_from_semester_code,
 )
@@ -90,3 +91,27 @@ def test_semester_codes_to_terms() -> None:
 def test_span_terms() -> None:
     assert [str(t) for t in span_terms(Term(2028, Period.SPRING), 2)] == ["2028-spring", "2028-jun"]
     assert span_terms(Term(2028, Period.SPRING), 0) == []
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        ("E-24-13", "2024-autumn"),
+        ("E-24-03", "2025-jan"),
+        ("F-25-13", "2025-spring"),
+        ("F-25-03JUN", "2025-jun"),
+        ("f-25-03jul", "2025-jul"),
+        ("F-25-03AUG", "2025-aug"),
+        (" E-19-13 ", "2019-autumn"),
+    ],
+)
+def test_term_from_eval_period(code: str, expected: str) -> None:
+    term = term_from_eval_period(code)
+    assert term is not None and str(term) == expected
+
+
+@pytest.mark.parametrize(
+    "code", ["", "F26", "E-24", "E-24-03JUN", "F-25-13JUN", "F-25-03", "X-25-13", "E-24-23"]
+)
+def test_term_from_eval_period_rejects_unknown(code: str) -> None:
+    assert term_from_eval_period(code) is None
