@@ -1,7 +1,7 @@
 # Production images (02-architecture §9.1: built in CI, never on the nodes). Pushes
-# ghcr.io/turing-council/dtu-compass-{api,web}:<sha>; infra/dokploy/docker-compose.yml deploys
-# that immutable SHA (IMAGE_TAG). `:main` is a convenience pointer, moved only on main and only
-# after both images of the same commit are pushed, so it never names a mismatched pair.
+# ghcr.io/turing-council/dtu-compass-{api,web}:<sha>. `:main` moves only on main and only after
+# both images of the same commit are pushed, so it never names a mismatched pair. On a push to
+# main the deploy job then asks Dokploy to redeploy production, which pulls `:main` (ADR-008).
 name: Images
 
 on:
@@ -56,3 +56,48 @@ jobs:
           for image in api web; do
             docker buildx imagetools create -t "$REPO-$image:main" "$REPO-$image:${{ github.sha }}"
           done
+
+  # ADR-008: deploy every merge to main, after both images and the :main move succeeded. Without
+  # the secrets (forks, before setup) it skips with a notice. Setup: infra/dokploy/README.md.
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy production (Dokploy compose.deploy)
+        env:
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$DOKPLOY_API_KEY" ] || [ -z "$DOKPLOY_COMPOSE_ID" ]; then
+            echo "::notice::DOKPLOY_API_KEY or DOKPLOY_COMPOSE_ID is not set; skipping the production deploy."
+            exit 0
+          fi
+          # Headers go through a file (printf is a builtin), so no secret appears in a process's argv.
+          umask 077
+          headers="$RUNNER_TEMP/dokploy-headers"
+          {
+            printf 'x-api-key: %s\n' "$DOKPLOY_API_KEY"
+            if [ -n "$CF_ACCESS_CLIENT_ID" ]; then
+              printf 'CF-Access-Client-Id: %s\n' "$CF_ACCESS_CLIENT_ID"
+              printf 'CF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_SECRET"
+            fi
+          } > "$headers"
+          body=$(jq -nc --arg id "$DOKPLOY_COMPOSE_ID" '{composeId: $id}')
+          # No -L: a Cloudflare Access login redirect (302) must fail the job, not pass as success.
+          status=$(curl -sS -o "$RUNNER_TEMP/dokploy-response" -w '%{http_code}' --max-time 60 \
+            -X POST https://dokploy.turingcouncil.com/api/compose.deploy \
+            -H @"$headers" -H 'Content-Type: application/json' --data "$body") || status=000
+          rm -f "$headers"
+          if [ "${status:0:1}" != 2 ]; then
+            echo "::error::compose.deploy answered HTTP $status (302/403 from Cloudflare Access: check CF_ACCESS_CLIENT_*; 401: DOKPLOY_API_KEY)."
+            head -c 500 "$RUNNER_TEMP/dokploy-response" 2>/dev/null; echo
+            exit 1
+          fi
+          echo "Deploy of $GITHUB_SHA queued in Dokploy (HTTP $status); follow it in the compose app's Deployments tab."

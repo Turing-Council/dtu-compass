@@ -25,8 +25,9 @@ x-api-env: &api-env
   PUBLIC_API_URL: ${PUBLIC_API_URL:?set PUBLIC_API_URL (https://compass.turingcouncil.com)}
 
 x-api: &api
-  # An immutable commit SHA, never `main`: what runs is exactly what CI built for that commit.
-  image: ghcr.io/turing-council/dtu-compass-api:${IMAGE_TAG:?set IMAGE_TAG to the commit SHA to deploy}
+  # `main` by default: every merge deploys the newest pair (ADR-008). Set IMAGE_TAG=<sha> to pin
+  # one commit (rollback), unset it to follow main again.
+  image: ghcr.io/turing-council/dtu-compass-api:${IMAGE_TAG:-main}
   pull_policy: always
   restart: unless-stopped
   networks: [internal]
@@ -104,7 +105,7 @@ services:
       - traefik.http.services.compass-api.loadbalancer.server.port=8000
 
   compass-web:
-    image: ghcr.io/turing-council/dtu-compass-web:${IMAGE_TAG:?set IMAGE_TAG to the commit SHA to deploy}
+    image: ghcr.io/turing-council/dtu-compass-web:${IMAGE_TAG:-main}
     pull_policy: always
     restart: unless-stopped
     mem_limit: 512m

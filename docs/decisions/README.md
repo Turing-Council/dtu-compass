@@ -11,3 +11,4 @@ Short, immutable records of significant technical choices made during DTU Compas
 | [004](004-embedding-model.md) | Embedding model for semantic search and recommendations | Accepted | 2026-11-29 |
 | [005](005-starter-template-storage.md) | Starter templates are `plan` rows | Proposed | 2026-11-29 |
 | [006](006-internal-client-ip-forwarding.md) | Web forwards the client IP to the API with a shared secret | Accepted | 2026-11-29 |
+| [008](008-deploy-on-merge.md) | Deploy to production on every merge to `main` | Accepted | 2026-11-29 |
