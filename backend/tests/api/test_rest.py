@@ -49,6 +49,17 @@ def test_get_courses_with_repeated_codes(client: TestClient) -> None:
     assert "stats" in r.json()["courses"][0]
 
 
+def test_new_course_fields_and_random_seed_over_rest(client: TestClient) -> None:
+    c = client.get("/api/v1/get_courses", params={"codes": "01001", "detail": "stats"}).json()
+    course = c["courses"][0]
+    h = course["stats"]["history"][-1]
+    assert h["grade_counts"]["12"] == 5 and "answer_counts" in h and h["reexam_only"] is False
+    assert course["links"]["kurser_url"].endswith("/01001")
+    q: dict[str, Any] = {"sort": "random", "seed": 3}
+    a, b = (client.get("/api/v1/search_courses", params=q).json() for _ in range(2))
+    assert a == b and a["total"] > 1
+
+
 def test_get_dataset_info(client: TestClient) -> None:
     r = client.get("/api/v1/get_dataset_info")
     assert r.status_code == 200 and r.json()["release_id"] == 7
@@ -214,6 +225,11 @@ def test_post_validation_is_422_json(post_client: TestClient) -> None:
     assert r.status_code == 422 and r.json()["code"] == "invalid_input"
 
 
+def test_v1_tools_leaves_out_user_tools_but_rest_serves_them(post_client: TestClient) -> None:
+    names = {t["function"]["name"] for t in post_client.get("/v1/tools").json()}
+    assert names == {"echo"}  # `mine` needs sign-in: not on the public surface
+
+
 def test_user_tool_without_sign_in_is_401(post_client: TestClient) -> None:
     r = post_client.post("/api/v1/mine", json={"text": "a"})
     assert r.status_code == 401 and r.json()["code"] == "auth_required"
@@ -241,7 +257,7 @@ def test_v1_tools_is_an_openai_tool_list(client: TestClient) -> None:
     r = client.get("/v1/tools")
     assert r.headers["x-calls-to"] == "/api/v1/{name}"
     tools = r.json()
-    assert [t["function"]["name"] for t in tools] == list(reg.REGISTRY.tools)
+    assert [t["function"]["name"] for t in tools] == [d.name for d in reg.REGISTRY.public()]
     for t in tools:
         f = t["function"]
         assert t["type"] == "function" and f["strict"] is True
@@ -256,6 +272,8 @@ def test_openapi_has_one_operation_per_tool(client: TestClient) -> None:
         ok = op["responses"]["200"]["content"]["application/json"]["schema"]
         assert ok["$ref"].endswith(f"/{d.output_model.__name__}")
         assert op["responses"]["404"] and op["responses"]["422"]["content"]
+    err = spec["components"]["schemas"]["ErrorBody"]["properties"]
+    assert "not_found" in err and "NotFound" in spec["components"]["schemas"]
     params = {p["name"]: p for p in spec["paths"]["/api/v1/search_courses"]["get"]["parameters"]}
     assert {"query", "languages", "ects_min", "sort", "limit"} <= params.keys()
     assert params["languages"]["schema"]["type"] == "array"

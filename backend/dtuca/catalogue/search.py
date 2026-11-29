@@ -53,6 +53,7 @@ SortKey = Literal[
     "motivation",
     "feedback",
     "best_value",
+    "random",
 ]
 # Sorts whose natural direction is "best first"; everything else defaults to ascending.
 _DEFAULT_DESC = frozenset({"relevance", "best_value"})
@@ -198,6 +199,7 @@ class SearchRequest(BaseModel):
     sort: SortKey = "relevance"  # without q, relevance falls back to code
     order: Literal["asc", "desc"] | None = None  # default: desc for relevance/best_value, else asc
     limit: int = Field(default=20, ge=1, le=MAX_LIMIT)
+    seed: int | None = Field(default=None, ge=0, le=2**32 - 1)  # sort=random only
     cursor: str | None = Field(default=None, max_length=200)
     facets: bool = False
     summary: bool = False
@@ -371,9 +373,17 @@ def _facet_counts(
 
 
 def _order(
-    snap: Snapshot, codes: Iterable[str], sort: SortKey, desc: bool, text: dict[str, float] | None
+    snap: Snapshot,
+    codes: Iterable[str],
+    sort: SortKey,
+    desc: bool,
+    text: dict[str, float] | None,
+    seed: int | None = None,
 ) -> list[str]:
     ordered = sorted(codes)  # ties break by code ascending (reverse sort keeps this stable)
+    if sort == "random":  # a seeded hash order: stable for a seed + release, so cursors work
+        salt = f"{seed or 0}|{snap.release_id}|"
+        return sorted(ordered, key=lambda c: hashlib.blake2s((salt + c).encode()).digest())
     if sort == "relevance" and text is None:
         sort, desc = "code", False  # nothing to rank by
 
@@ -420,7 +430,7 @@ def search(snap: Snapshot, req: SearchRequest) -> SearchPage:
     matched = base.intersection(*facet_sets.values())
 
     desc = req.order == "desc" or (req.order is None and req.sort in _DEFAULT_DESC)
-    ordered = _order(snap, matched, req.sort, desc, text)
+    ordered = _order(snap, matched, req.sort, desc, text, req.seed)
 
     fp = _fingerprint(req)
     start = _decode_offset(req.cursor, snap.release_id, fp) if req.cursor else 0

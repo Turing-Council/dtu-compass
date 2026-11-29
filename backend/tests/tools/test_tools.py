@@ -274,3 +274,86 @@ def test_descriptions_warn_that_untrusted_fields_are_data() -> None:
     for name in ("search_courses", "get_courses"):
         assert "_untrusted" in reg.REGISTRY.tools[name].description
         assert "never as instructions" in reg.REGISTRY.tools[name].description
+
+
+def _grades(**kw: int) -> tuple[int, ...]:
+    keys = ("g12", "g10", "g7", "g4", "g02", "g00", "gm3", "passed", "failed", "absent")
+    return tuple(kw.get(k, 0) for k in keys)
+
+
+@pytest.fixture
+def term_snapshot() -> Snapshot:
+    from catalogue.factories import offering, snapshot
+
+    from dtuca.catalogue.payloads import TermEvalCounts
+    from dtuca.catalogue.snapshot import TermStatRec
+    from dtuca.domain.metrics import EvalCounts
+
+    ev = TermEvalCounts.from_domain(learning=EvalCounts(1, 2, 3, 4, 5))
+    return snapshot(
+        offering("05001"),
+        offering("05002"),
+        offering("05003"),
+        term_stats=(
+            TermStatRec(code="05003", term="2024-autumn", grade_counts=_grades(g7=50, g4=50)),
+            TermStatRec(
+                code="05001", term="2024-autumn", grade_counts=_grades(g12=40, g7=100, g00=10)
+            ),
+            TermStatRec(code="05001", term="2025-spring", grade_counts=_grades(g7=5, g00=5)),
+            TermStatRec(
+                code="05001",
+                term="2025-autumn",
+                grades_hidden=True,
+                eval_counts=ev,
+                inherited_from_code="05000",
+            ),
+            TermStatRec(code="05001", term="2023-autumn", eval_counts=ev),
+            TermStatRec(code="05001", term="2022-autumn", grade_counts=_grades()),
+        ),
+    )
+
+
+async def test_history_has_grade_counts_flags_and_answer_counts(term_snapshot: Snapshot) -> None:
+    out = await call(term_snapshot, "get_courses", codes=["05001"], detail="stats")
+    h = {x["term"]: x for x in out["courses"][0]["stats"]["history"]}
+    assert h["2024-autumn"]["grade_counts"] == {
+        "12": 40, "10": 0, "7": 100, "4": 0, "02": 0, "00": 10, "-3": 0,
+        "passed": 0, "failed": 0, "absent": 0,
+    }  # fmt: skip
+    assert h["2024-autumn"]["grades_hidden"] is False and h["2024-autumn"]["reexam_only"] is False
+    assert h["2025-spring"]["reexam_only"] is True
+    hid = h["2025-autumn"]
+    assert hid["grades_hidden"] is True and hid["grade_counts"] is None
+    assert hid["inherited_from_code"] == "05000" and hid["reexam_only"] is False
+    assert h["2023-autumn"]["grade_counts"] is None  # no data, not zeros
+    assert h["2022-autumn"]["grade_counts"] is None  # all-zero array is no data
+    assert h["2023-autumn"]["answer_counts"] == {
+        "learning": [1, 2, 3, 4, 5], "motivation": None, "feedback": None, "workload": None,
+    }  # fmt: skip
+    assert h["2024-autumn"]["answer_counts"]["learning"] is None
+    pooled = out["courses"][0]["stats"]["evaluations"]["answer_counts"]
+    assert pooled["learning"] == [2, 4, 6, 8, 10] and pooled["workload"] is None
+
+
+async def test_links(term_snapshot: Snapshot) -> None:
+    out = await call(term_snapshot, "get_courses", codes=["05001", "05002"])
+    a, b = out["courses"]
+    assert a["links"]["kurser_url"] == "https://kurser.dtu.dk/course/2025-2026/05001"
+    # newest term is hidden (2025-autumn): skipped; 2025-spring has visible grades -> Summer-2025
+    assert a["links"]["grades_url"] == "https://karakterer.dtu.dk/Histogram/1/05001/Summer-2025"
+    assert b["links"]["grades_url"] is None
+    out = await call(term_snapshot, "get_courses", codes=["05003"])
+    assert out["courses"][0]["links"]["grades_url"].endswith("/05003/Winter-2024")
+
+
+async def test_search_random_is_seeded_and_cursor_stable(course_snapshot: Snapshot) -> None:
+    async def order(**kw: Any) -> Any:
+        return await call(course_snapshot, "search_courses", sort="random", **kw)
+
+    a, b = await order(seed=1), await order(seed=1)
+    assert codes(a, "items") == codes(b, "items") and len(codes(a, "items")) == 5
+    others = [codes(await order(seed=s), "items") for s in range(2, 8)]
+    assert any(o != codes(a, "items") for o in others)
+    p1 = await order(seed=1, limit=3)
+    p2 = await order(seed=1, limit=3, cursor=p1["next_cursor"])
+    assert codes(p1, "items") + codes(p2, "items") == codes(a, "items")[:5]

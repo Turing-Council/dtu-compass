@@ -47,7 +47,13 @@ from dtuca.catalogue.payloads import (
 )
 from dtuca.db import models as m
 from dtuca.db.session import database_url
-from dtuca.domain.metrics import CourseEvalSummary, GradeCounts, GradeStats, grade_stats
+from dtuca.domain.metrics import (
+    CourseEvalSummary,
+    GradeCounts,
+    GradeStats,
+    grade_stats,
+    reexam_only,
+)
 from dtuca.domain.slots import slot_time
 from dtuca.domain.terms import parse_academic_year, parse_term
 
@@ -179,6 +185,8 @@ class TermView:
     grade: GradeStats
     evals: CourseEvalSummary | None
     inherited_from_code: str | None
+    eval_counts: TermEvalCounts | None  # the record's object, not a copy
+    reexam_only: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -334,19 +342,28 @@ class Snapshot:
                 unlocks[p.from_code].add((c, p.kind))
             choices += [(c, default_process(title)) for title in (o.title_en, o.title_da) if title]
 
-        views: dict[str, list[TermView]] = defaultdict(list)
+        recs: dict[str, list[TermStatRec]] = defaultdict(list)
         for rec in data.term_stats:
-            counts = grade_counts_from_array(rec.grade_counts)
-            views[rec.code].append(
-                TermView(
-                    rec.code,
-                    rec.term,
-                    counts,
-                    grade_stats(counts, hidden=rec.grades_hidden),
-                    rec.eval_counts.summary() if rec.eval_counts else None,
-                    rec.inherited_from_code,
-                )
+            recs[rec.code].append(rec)
+        views: dict[str, list[TermView]] = {}
+        for code, rs in recs.items():
+            counts = [grade_counts_from_array(r.grade_counts) for r in rs]
+            reexam = reexam_only(
+                [None if r.grades_hidden else c for r, c in zip(rs, counts, strict=True)]
             )
+            views[code] = [
+                TermView(
+                    r.code,
+                    r.term,
+                    c,
+                    grade_stats(c, hidden=r.grades_hidden),
+                    r.eval_counts.summary() if r.eval_counts else None,
+                    r.inherited_from_code,
+                    r.eval_counts,
+                    re,
+                )
+                for r, c, re in zip(rs, counts, reexam, strict=True)
+            ]
 
         def term_order(v: TermView) -> tuple[int, str]:
             parsed = parse_term(v.term)
