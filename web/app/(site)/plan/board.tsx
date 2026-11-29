@@ -604,7 +604,7 @@ function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
         <p className="mt-2 text-caption font-normal">{s.weekNone}</p>
       ) : (
         <>
-          <table className="mt-2 hidden w-full table-fixed border-separate border-spacing-1 text-center sm:table">
+          <table aria-label={fill(s.weekH, { term: tn(main) })} className="mt-2 hidden w-full table-fixed border-separate border-spacing-1 text-center sm:table">
             <thead>
               <tr>
                 <td className="w-16" />
@@ -733,7 +733,7 @@ function Checks({ ctx, check }: { ctx: Ctx; check: Check }) {
       {stale && <p className="mt-2 text-caption font-normal">{s.stale}</p>}
       {check.result && problems === 0 && !stale && <p className="mt-3 text-caption font-normal">{s.allClear}</p>}
       {check.result?.truncated && <p className="mt-3 text-caption font-normal">{s.truncated}</p>}
-      <div className={`mt-3 flex flex-col gap-3 transition-opacity duration-150 ${fresh ? "" : "opacity-60"}`}>
+      <div className={`mt-3 flex flex-col gap-3 transition-opacity duration-150 ${fresh ? "" : "opacity-80"}`}>
         {order.map((term) => (
           <Group key={term || "plan"} title={term ? tn(term) : s.wholePlan} count={groups.get(term)!.length}>
             {groups.get(term)!.map((i, n) => (

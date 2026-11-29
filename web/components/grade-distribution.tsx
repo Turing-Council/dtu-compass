@@ -91,15 +91,15 @@ export function GradeDistribution({
               return (
                 <div key={b.label} className="flex min-w-0 flex-col items-center">
                   <span className="text-caption tabular-nums">{n < thresholds.minShareN ? b.count : shareLabel(b.count, pct[i])}</span>
-                  <svg viewBox="0 0 10 100" preserveAspectRatio="none" className="mt-1 h-24 w-full border-b sm:h-32 lg:h-40">
+                  <svg className="mt-1 h-24 w-full border-b sm:h-32 lg:h-40">
+                    {/* Percent units, no viewBox: the patterns below stay in screen pixels (dots round, stripes even). */}
                     <rect
-                      y={100 - h}
-                      width="10"
-                      height={h}
+                      y={`${100 - h}%`}
+                      width="100%"
+                      height={`${h}%`}
                       className={b.fail ? "stroke-chart-fail" : b.pass ? "stroke-chart-pass" : "fill-chart-bar"}
                       fill={b.fail ? `url(#${hatch})` : b.pass ? `url(#${dots})` : undefined}
-                      strokeWidth={b.fail || b.pass ? 0.6 : undefined}
-                      vectorEffect="non-scaling-stroke"
+                      strokeWidth={b.fail || b.pass ? 1.5 : undefined}
                     />
                   </svg>
                   <span className="mt-1 font-mono text-label font-medium">{b.label}</span>
@@ -139,7 +139,7 @@ export function GradeDistribution({
           </span>
         )}
       </figcaption>
-      {/* One hatch and one dot definition per chart (userSpaceOnUse keeps the stripes even on stretched bars) */}
+      {/* One hatch and one dot definition per chart (userSpaceOnUse: pixel-sized, whatever the bar) */}
       <svg width="0" height="0" className="absolute" aria-hidden>
         <defs>
           <pattern id={hatch} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

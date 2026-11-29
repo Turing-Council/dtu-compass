@@ -9,7 +9,7 @@ import { getI18n } from "@/lib/i18n-server";
 export async function SiteFooter({ dataAsOf, strip = true }: { dataAsOf: string | null; strip?: boolean }) {
   const { t, locale, href } = await getI18n();
   const date = new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  const link = "underline-offset-4 hover:underline";
+  const link = "inline-flex min-h-6 items-center justify-self-start underline-offset-4 hover:underline"; // 24 px high: WCAG 2.5.8
   return (
     <footer className={`scheme-dark mt-auto bg-background text-foreground ${strip ? "" : "border-t"}`}>
       {strip && <BitGridStrip />}

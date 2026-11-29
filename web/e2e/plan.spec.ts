@@ -61,8 +61,8 @@ test.describe("planner", () => {
     await page.getByRole("textbox", { name: "Plan name" }).fill("Undo test");
     await page.getByRole("button", { name: "Start blank" }).click();
     const firstTerm = page.locator("[data-term]").first();
-    await firstTerm.getByRole("button", { name: /^Add a course to/ }).click();
-    await page.getByRole("combobox", { name: /^Add a course to/ }).fill("algo");
+    await firstTerm.getByRole("button", { name: /^Add course to/ }).click();
+    await page.getByRole("combobox", { name: /^Add course to/ }).fill("algo");
     await page.getByRole("option", { name: /00105/ }).click();
     await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible();
 

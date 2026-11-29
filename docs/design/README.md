@@ -49,7 +49,7 @@ Defined once in `web/app/globals.css` as `light-dark(<light>, <dark>)` and expos
 | `ring` | CSE blue `#2F3EEA` | Lilac | Focus outline |
 | `link` | CSE blue | Lilac | Links |
 | `success` / `warning` / `destructive` | AS 2 `#12796B` / HCAI 2 `#8C4840` | AS green / HCAI orange | Status **markers** only (dots, borders), never text |
-| `chart-bar` / `chart-fail` | Navy / HCAI 2 | Lilac / HCAI orange | Grade bars |
+| `chart-bar` / `chart-pass` / `chart-fail` | Navy / AS 2 / HCAI 2 | Lilac / AS green / HCAI orange | Grade bars: 7-step solid, Pass of a pass/fail group dotted, failing grades hatched (never the same tone, §5 #18) |
 
 Brand rules the tokens obey: blue and purple are never text on navy; orange, green and lilac are never text on white. Status text is always `foreground`, and the colour goes on a marker next to it. The palette has no red; `destructive` uses the HCAI ramp until a dedicated error colour is approved. Study-line colours are accents only, and one line's content uses only that line's colour.
 
@@ -80,6 +80,7 @@ shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input`
   - The 7-step scale and pass/fail are separate groups, each with its own n.
   - Percentages use largest-remainder rounding so each group sums to 100, plus a count under each bar.
   - Failing grades are hatched, with a minimum height so the hatch shows and a legend saying what it means.
+  - Pass in a pass/fail group is green and dotted, so it never reads as a 7-step bar (§5 #18); both patterns are in the legend. Audit: `docs/a11y/j1-audit.md`.
   - States: hidden, no data, pass/fail only.
 - `BitGridStrip`: decorative bit grid along an edge, drawn from static SVG files in `web/public/brand/` (`node scripts/bitgrid.mjs`; a test keeps them current). `aria-hidden`, always navy, under a third of the layout, never text on it.
 - `SiteHeader`, `SiteFooter`, `SearchForm`, `ThemeToggle`, `CompassMark`.

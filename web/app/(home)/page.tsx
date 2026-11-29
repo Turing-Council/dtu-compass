@@ -39,7 +39,7 @@ export default async function Home() {
                   {code}
                 </Badge>
               ))}
-              <a href={href("/random")} className="ml-2 text-caption underline underline-offset-4">
+              <a href={href("/random")} className="ml-2 inline-flex min-h-6 items-center text-caption underline underline-offset-4">
                 {t.home.surprise}
               </a>
             </div>

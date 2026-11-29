@@ -264,7 +264,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
             ))}
           </ol>
           <p className="mt-4">
-            <Link href={`${href("/discover")}?add=${c.code}`} className="text-link underline">
+            <Link href={`${href("/discover")}?add=${c.code}`} className="inline-flex min-h-6 items-center text-link underline">
               {c18.moreLikeThis(c.code)}
             </Link>
           </p>
@@ -291,7 +291,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
                   </p>
                   <p className="text-caption font-normal text-muted-foreground">
                     {tc.role === "main" ? c18.responsible : c18.coResponsible} ·{" "}
-                    <Link href={href(`/search?${new URLSearchParams({ teacher: tc.person_id, tname: tc.name })}`)} className="text-link underline">
+                    <Link href={href(`/search?${new URLSearchParams({ teacher: tc.person_id, tname: tc.name })}`)} className="inline-flex min-h-6 items-center text-link underline">
                       {c18.theirCourses}
                     </Link>
                   </p>
@@ -337,19 +337,19 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       <Section id="sources" title={c18.sources}>
         <ul className="flex flex-col gap-2">
           <li>
-            <a href={c.links.kurser_url} className="text-link underline">
+            <a href={c.links.kurser_url} className="inline-flex min-h-6 items-center text-link underline">
               {c18.srcKurser}
             </a>
           </li>
           {c.links.grades_url && (
             <li>
-              <a href={c.links.grades_url} className="text-link underline">
+              <a href={c.links.grades_url} className="inline-flex min-h-6 items-center text-link underline">
                 {c18.srcGrades}
               </a>
             </li>
           )}
           <li>
-            <a href="https://evaluering.dtu.dk/CourseSearch" className="text-link underline">
+            <a href="https://evaluering.dtu.dk/CourseSearch" className="inline-flex min-h-6 items-center text-link underline">
               {c18.srcEvals}
             </a>{" "}
             <span className="text-caption text-muted-foreground">{c18.srcEvalsHint(c.code)}</span>
