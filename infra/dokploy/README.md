@@ -242,7 +242,8 @@ MCP has no backup tools.
    - Service name: `compass-db`; database type: **PostgreSQL**
    - Database name `dtuca`, database user `dtuca` (or the values of `POSTGRES_DB` /
      `POSTGRES_USER`). No password: the dump connects over localhost, which the image trusts.
-   - Schedule `0 3 * * *` (Europe/Copenhagen); prefix empty; keep latest **30**; enabled.
+   - Schedule `0 3 * * *` (03:00 UTC: backups run on the server clock, there is no timezone
+     field); prefix empty; keep latest **30**; enabled.
 3. Press **Run manually** and check that the run says "Backup done" and a file appears in R2 under
    `dtu-compass-qawrwu_compass-db/`. Files are `.sql.gz`, but the content is a gzipped `pg_dump -Fc`
    archive, not SQL.
@@ -257,7 +258,12 @@ alone: compose recreates only containers whose own definition changed. What does
   existing database.
 - **Advanced → "deploy with fresh volumes"** runs `docker compose down --volumes`: it **deletes the
   database**. Never use it on this app.
-- **Deleting the compose app with "delete volumes"** deletes the database too.
+- **Deleting the compose app with "delete volumes"** deletes the database too. Deleting it
+  without "delete volumes" still removes the container and leaves the `db-data` volume orphaned.
+- **Renaming the project, environment or compose app** changes Dokploy's labels, so the next deploy
+  recreates the container (data kept).
+- **The nightly Docker cleanup** removes the container of a stopped stack (the volume survives;
+  the next deploy recreates the container).
 
 ### Restore
 
@@ -268,13 +274,18 @@ prod needs the maintainer's OK and a Change Log row.
 - **From the UI.** The compose app → Backups → Restore. Pick the destination and the file, service
   `compass-db`, type PostgreSQL, database `dtuca`, user `dtuca`. Dokploy streams the file into
   `pg_restore -U dtuca -d dtuca -O --clean --if-exists`.
-- **By hand** (a file you downloaded from R2, or one in `/backups`), from the server terminal:
+- **By hand** (a file you downloaded from R2, or one in `/backups`), from the server terminal.
+  Stop the database's clients first, and restore in one transaction so a failure leaves the old
+  data in place:
   ```
-  CID=$(docker ps -q -f label=com.docker.compose.project=dtu-compass-qawrwu -f label=com.docker.compose.service=compass-db)
-  gunzip -c <file>.sql.gz | docker exec -i "$CID" pg_restore -U dtuca -d dtuca -O --clean --if-exists
-  # a plain .dump from /backups: docker exec "$CID" pg_restore -U dtuca -d dtuca -O --clean --if-exists /backups/<file>.dump
+  P=dtu-compass-qawrwu
+  docker stop $P-compass-api-1 $P-compass-pipeline-1
+  CID=$(docker ps -q -f label=com.docker.compose.project=$P -f label=com.docker.compose.service=compass-db)
+  gunzip -c <file>.sql.gz | docker exec -i "$CID" pg_restore -U dtuca -d dtuca -O --clean --if-exists --single-transaction
+  # a plain .dump from /backups: docker exec "$CID" pg_restore -U dtuca -d dtuca -O --clean --if-exists --single-transaction /backups/<file>.dump
+  docker start $P-compass-pipeline-1 $P-compass-api-1
   ```
-- Then restart `compass-api` so it reloads the release, and check `/readyz`. `--clean` drops and
+- Then check `/readyz` (after a UI restore, restart `compass-api` first). `--clean` drops and
   recreates only the objects in the dump; tables that exist only in the target stay.
 
 ### Restore drill (until #92 automates it)

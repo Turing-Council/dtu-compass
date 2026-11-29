@@ -19,19 +19,19 @@ the app won't affect it". This ADR tests that claim against what Dokploy actuall
 
 Dokploy on the council VM is **v0.31.4** (Notion "Dokploy — platform, accounts & agent access",
 28/11/2026; the compose app already exposes the v0.30+ `serviceNetworks` field). Source references
-are to `Dokploy/dokploy` at `956776e` (26/11/2026, v0.31.4).
+are to `Dokploy/dokploy` at the v0.31.4 tag, commit `37b3476` (17/11/2026).
 
 | # | Fact | Source |
 |---|---|---|
 | F1 | A Dokploy Postgres is a **Swarm service** (`docker.createService`), not a compose container. | `packages/server/src/utils/databases/postgres.ts` (`buildPostgres`) |
 | F2 | Its networks default to **`dokploy-network`**, which every council app joins, so any app on the node can reach it; only the password protects it. Since v0.30 this is configurable in the UI: "detach dokploy-network" plus attach networks created in Docker → Networks, but only **overlay** networks are accepted for these services. | `packages/server/src/services/network.ts` (`resolveServiceNetworks`: `detachDokployNetwork ? [] : ["dokploy-network"]`, `eq(network.driver, "overlay")`); v0.30.0 release notes "Network Management" |
-| F3 | So an isolated Dokploy Postgres needs a hand-made **attachable overlay** network (pinned subnet), the db detached from `dokploy-network`, and our api, migrate and pipeline joined to that overlay as an external network (compose containers can join an attachable overlay). It works in v0.31 without raw Swarm JSON, but it is three manual settings whose default, if any is lost, is "reachable from every app". | F2; `applyServiceNetworks` in `packages/server/src/utils/docker/domain.ts` |
+| F3 | So an isolated Dokploy Postgres needs a hand-made **attachable overlay** network (it can be created in Dokploy's UI, Docker → Networks), the db detached from `dokploy-network`, and our api, migrate and pipeline joined to that overlay as an external network (compose containers can join an attachable overlay). It works in v0.31 without raw Swarm JSON, but it is three manual settings whose default, if any is lost, is "reachable from every app". | F2; `applyServiceNetworks` in `packages/server/src/utils/docker/domain.ts` |
 | F4 | Dokploy has native **compose backups**: Backups tab of the compose app, pick the service and database type, an S3 destination (R2 works: rclone S3), a cron schedule and "keep latest N". It finds the running container by the labels `com.docker.compose.project=<appName>` and `com.docker.compose.service=<service>`, then runs `pg_dump -Fc --no-acl --no-owner -h localhost -U <user> <db> \| gzip \| rclone rcat`. It is the same command it uses for its own Postgres services. | `packages/server/src/utils/backups/compose.ts`, `backups/utils.ts` (`getComposeContainerCommand`, `getPostgresBackupCommand`, `keepLatestNBackups`) |
 | F5 | Dokploy's **restore** for compose backups streams the file from S3 into `pg_restore -U <user> -d <db> -O --clean --if-exists` in the same container. | `packages/server/src/utils/restore/compose.ts`, `restore/utils.ts` |
 | F6 | F4 and F5 work against `postgres:18` as we run it: the official image trusts `127.0.0.1` and the local socket, so `--no-password` needs no secret. Replayed both exact commands locally (postgres:18, 1,000 rows): source and restored checksums match. | local test, 29/11/2026 |
 | F7 | **Volume backups** tar a live volume (or stop the container first). For Postgres that is either an inconsistent copy or downtime, so they are not the right tool here. | `packages/server/src/utils/volume-backups/backup.ts` |
 | F8 | A compose deploy is `docker compose -p <appName> up -d --build --remove-orphans` (`--pull always` only if "pull images" is on; it is off). Compose recreates a container only when its own config changed. Changing `IMAGE_TAG` or another service's env leaves `compass-db` running (same container id and start time; reproduced locally). The named volume is never removed by `up`. | `packages/server/src/utils/builders/compose.ts`; local test, 29/11/2026 |
-| F9 | What **does** touch `compass-db`: Stop/Start of the compose app (whole stack), a change to `compass-db`'s own definition or to a variable it uses (`POSTGRES_*`), Advanced → "deploy with fresh volumes" (`docker compose down --volumes`: **wipes the data**), and deleting the compose app with "delete volumes" ticked. | `packages/server/src/services/compose.ts` (`freshVolumes`, `removeCompose`) |
+| F9 | What **does** touch `compass-db`: Stop/Start of the compose app (whole stack), a change to `compass-db`'s own definition or to a variable it uses (`POSTGRES_*`), Advanced → "deploy with fresh volumes" (`docker compose down --volumes`: **wipes the data**), and deleting the compose app with "delete volumes" ticked. Also: renaming the project, environment or compose app recreates the container on the next deploy (the Dokploy labels change; data kept); deleting the app without "delete volumes" still removes the container and orphans the volume; the nightly Docker cleanup removes the container of a stopped stack (the volume survives). | `packages/server/src/services/compose.ts` (`freshVolumes`, `removeCompose`); `utils/docker/domain.ts` (`applyDokployLabelsToCompose`) |
 | F10 | With Isolated Deployment, Dokploy adds **every** service, `compass-db` included, to the edge network `<appName>`, which `dokploy-traefik` also joins. So today Traefik could reach port 5432 (password still needed); no other app can. A per-service opt-out needs v0.30 per-service networks with Isolated Deployment off. | `packages/server/src/utils/docker/collision/root-network.ts` (`addAppNameToServiceNetworks`) |
 | F11 | Neither placement gives point-in-time recovery: both backup paths are nightly `pg_dump`. SCAL-04's 15-minute RPO still needs WAL archiving (WAL-G or pgBackRest) to R2, which is the same work in both placements (#92, 02-architecture §9.1). | F4; 02-architecture §9.1 "Backups" |
 | F12 | The `dokploy-tc` MCP has no database or backup tools, and Member keys may not create services or databases. A Dokploy database can only be created and changed by an admin in the UI; the same is true of compose backups. | MCP tool list; Notion Dokploy page, "What agents may and may not do" |
@@ -56,7 +56,7 @@ are to `Dokploy/dokploy` at `956776e` (26/11/2026, v0.31.4).
 **Keep `compass-db` in the compose app.** Meet #92's off-node requirement with **Dokploy's native
 compose backup** (F4): service `compass-db`, type Postgres, database `dtuca`, user `dtuca`, to the
 council R2 destination (planned bucket `turing-backups-prod`; Dokploy writes under
-`dtu-compass-qawrwu_compass-db/`), daily at 03:00 Europe/Copenhagen, keep the latest 30. Restore uses Dokploy's Restore button (F5), or the documented
+`dtu-compass-qawrwu_compass-db/`), daily at 03:00 UTC (Dokploy backups run on the server clock and have no timezone field), keep the latest 30. Restore uses Dokploy's Restore button (F5), or the documented
 manual command. The README and runbook have the steps and a restore drill.
 
 The local `pg-dump` schedule is dropped: the R2 copy replaces it. The `db-backups` volume stays as
@@ -84,7 +84,7 @@ Why this option:
 - **Dokploy-managed Postgres service in the same project.** Pros: its own lifecycle, so a stack
   Stop, "fresh volumes" or deleting the compose app can't touch it, and other admins see it as "the
   database". Cons: it joins `dokploy-network` by default (F2). Isolating it takes an attachable
-  overlay with a pinned subnet, detaching the db, and joining three compose services to that
+  overlay (created in Dokploy's UI), detaching the db, and joining three compose services to that
   overlay (F3). Moving the data means stopping the pipeline and changing `DATABASE_URL` to the
   service's generated `appName`. Backups and PITR are no better (F4, F11). Only an admin can create
   or change it (F12).

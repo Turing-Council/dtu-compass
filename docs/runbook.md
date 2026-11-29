@@ -43,8 +43,9 @@ In short:
 
 - **Restore:** take a pre-restore dump to `/backups` first. Then use the compose app → Backups →
   Restore (service `compass-db`, PostgreSQL, db and user `dtuca`), or
-  `gunzip -c <file>.sql.gz | docker exec -i <compass-db container> pg_restore -U dtuca -d dtuca -O --clean --if-exists`.
-  Restart `compass-api` afterwards. Restoring over prod needs the maintainer's OK and an Infra
+  stop `compass-api` and `compass-pipeline`, run
+  `gunzip -c <file>.sql.gz | docker exec -i <compass-db container> pg_restore -U dtuca -d dtuca -O --clean --if-exists --single-transaction`,
+  then start them again. Restoring over prod needs the maintainer's OK and an Infra
   Change Log row.
 - **Never** use "deploy with fresh volumes" or "delete volumes" on the compose app: both delete the
   database. Stop/Start of the app stops the database too. A normal deploy does not touch it.
