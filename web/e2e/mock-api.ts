@@ -144,7 +144,10 @@ createServer((req, res) => {
   if (process.env.MOCK_UNAVAILABLE && url.pathname.startsWith("/api/")) {
     return send(503, { code: "catalogue_loading", message: "The catalogue is loading.", fix: "Retry in a few seconds." });
   }
-  if (url.pathname === "/api/v1/get_dataset_info") return send(200, DATASET);
+  if (url.pathname === "/api/v1/get_dataset_info") {
+    // Formulas are opt-in (include=formulas), like the real tool.
+    return send(200, url.searchParams.getAll("include").includes("formulas") ? DATASET : { ...DATASET, formulas: [] });
+  }
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));
   send(404, { code: "not_found", message: "Not Found", fix: "See /openapi.json." });

@@ -455,9 +455,11 @@ test.describe("info pages and SEO files", () => {
   test("Methodology states each metric's formula", async ({ page }) => {
     await page.goto("/methodology");
     for (const id of ["grades", "hidden", "evaluations", "students", "best-value"]) await expect(page.locator(`#${id}`)).toBeVisible();
-    await expect(page.getByText(/Average grade = Σ\(grade × students\)/)).toBeVisible();
-    await expect(page.getByText(/Overworked = /)).toBeVisible();
+    await expect(page.getByText(/Σ\(grade × students\)/)).toBeVisible();
+    await expect(page.getByText(/3 students or fewer/)).toBeVisible();
     await expect(page.getByText(/z-score/)).toBeVisible();
+    await page.goto("/da/methodology"); // the same formulas from the API, in Danish
+    await expect(page.getByText(/Σ\(karakter × studerende\)/)).toBeVisible();
   });
 
   test("Data shows freshness from get_dataset_info, the licence and DTU as source", async ({ page }) => {

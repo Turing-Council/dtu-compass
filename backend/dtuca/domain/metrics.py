@@ -1,13 +1,28 @@
 """Catalogue metrics (CAT-03..06, CAT-11); formulas from extraction/extract_pipeline.md §3.
 
-Missing is always `None` (CAT-11). "Grades hidden (<= 3 students)" and "no data" are separate
-`GradeState`s. Rounding follows v1: averages 2 dp, percentages and ratios 1 dp.
+Missing is always `None` (CAT-11). "Grades hidden" (`HIDDEN_MAX_STUDENTS`) and "no data" are
+separate `GradeState`s. Rounding follows v1: averages 2 dp, percentages and ratios 1 dp.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from statistics import mean, median
+
+# --- thresholds ---------------------------------------------------------------------------------
+# Named once here; `formulas.py` publishes them. Used by the backend: MIN_VOTES_BEST_VALUE,
+# PASS_FAIL_ONLY_RATIO, REAL_RUN_*. Documented only: HIDDEN_MAX_STUDENTS (DTU hides the grades;
+# the pipeline reads DTU's marker, it does not count) and MIN_SHARE_N, SMALL_SAMPLE, FEW_RESPONSES
+# (display thresholds the web applies; a web test checks they match, #76 reads them from the API).
+
+HIDDEN_MAX_STUDENTS = 3  # DTU hides a term's grades when this many students or fewer sat the exam
+MIN_SHARE_N = 5  # web: below this many students no average, pass rate or shares are shown
+SMALL_SAMPLE = 30  # web: below this many students or responses a number is marked "small sample"
+FEW_RESPONSES = 10  # web: below this many evaluation responses a warning shows and overworked hides
+MIN_VOTES_BEST_VALUE = 10  # evaluation votes a course needs to be in the best-value pool
+PASS_FAIL_ONLY_RATIO = 10  # pass/fail-only when numeric grades * this <= passed + failed
+REAL_RUN_BASE = 0.05  # real-term threshold: mean(students) * (this + mean(share not passed)) * ...
+REAL_RUN_FACTOR = 1.5  # ... * this
 
 # --- grades -----------------------------------------------------------------------------------
 
@@ -135,7 +150,8 @@ def grade_stats(counts: GradeCounts | None, *, hidden: bool = False) -> GradeSta
     """Derived grade values.
 
     - average = Σ(weight·count) / numeric count, weights 12,10,7,4,2,0,-3
-    - pass/fail only when numeric count * 10 <= passed + failed (and there are passed/failed)
+    - pass/fail only when numeric count * `PASS_FAIL_ONLY_RATIO` <= passed + failed (and there
+      are passed/failed)
     - passed = 12+10+7+4+02+Bestået; failed = 00 + -3 + Ikke bestået; absent = absent
     - percentages are of every category (including absent)
 
@@ -150,7 +166,7 @@ def grade_stats(counts: GradeCounts | None, *, hidden: bool = False) -> GradeSta
     numeric = sum(counts.numeric)
     pass_fail = counts.passed + counts.failed
     # v1 also called an absent-only course "Pass/Fail"; it has no average either way.
-    pass_fail_only = pass_fail > 0 and numeric * 10 <= pass_fail
+    pass_fail_only = pass_fail > 0 and numeric * PASS_FAIL_ONLY_RATIO <= pass_fail
     average = None
     if numeric and not pass_fail_only:
         average = round(
@@ -179,7 +195,7 @@ def term_activity(per_term: Sequence[GradeCounts | None]) -> TermActivity:
     """Students per (graded) term and number of terms run (CAT-05).
 
     Over terms with students: a term is a real run, not a re-exam-only term, if
-    `students > mean(students) · (0.05 + mean(share not passed)) · 1.5`.
+    `students > mean(students) · (REAL_RUN_BASE + mean(share not passed)) · REAL_RUN_FACTOR`.
     `students_per_term` is the rounded mean over real terms. Hidden/no-data terms are skipped.
 
     Documented replacement for one v1 quirk (CAT-05): the largest term always counts as a
@@ -207,7 +223,8 @@ def _real_runs(per_term: Sequence[GradeCounts | None]) -> list[bool | None]:
     present = [s for s in stats if s]
     if not present:
         return [None] * len(stats)
-    threshold = mean(t for t, _ in present) * (0.05 + mean(1 - p / 100 for _, p in present)) * 1.5
+    share_not_passed = mean(1 - p / 100 for _, p in present)
+    threshold = mean(t for t, _ in present) * (REAL_RUN_BASE + share_not_passed) * REAL_RUN_FACTOR
     flags: list[bool | None] = [None if s is None else s[0] > threshold for s in stats]
     if not any(flags):  # the largest term always counts as a real run
         totals = [s[0] if s else -1 for s in stats]

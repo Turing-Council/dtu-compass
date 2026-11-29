@@ -1464,6 +1464,51 @@
         "title": "FixOpOut",
         "type": "object"
       },
+      "FormulaOut": {
+        "additionalProperties": false,
+        "properties": {
+          "formula_da": {
+            "title": "Formula Da",
+            "type": "string"
+          },
+          "formula_en": {
+            "description": "How the number is computed; quote it when explaining.",
+            "title": "Formula En",
+            "type": "string"
+          },
+          "id": {
+            "description": "Section.metric, e.g. grades.average, hidden.few, best_value.pool.",
+            "title": "Id",
+            "type": "string"
+          },
+          "name_da": {
+            "title": "Name Da",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "thresholds": {
+            "description": "Cut-offs the formula depends on.",
+            "items": {
+              "$ref": "#/components/schemas/ThresholdOut"
+            },
+            "title": "Thresholds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name_en",
+          "name_da",
+          "formula_en",
+          "formula_da",
+          "thresholds"
+        ],
+        "title": "FormulaOut",
+        "type": "object"
+      },
       "GetCoursesOut": {
         "additionalProperties": false,
         "properties": {
@@ -1587,6 +1632,14 @@
               "type": "string"
             },
             "title": "Examiners",
+            "type": "array"
+          },
+          "formulas": {
+            "description": "Only with include=['formulas']: how each metric is computed, en and da; the same text as /methodology.",
+            "items": {
+              "$ref": "#/components/schemas/FormulaOut"
+            },
+            "title": "Formulas",
             "type": "array"
           },
           "grading_scales": {
@@ -3990,6 +4043,33 @@
         "title": "TermHistory",
         "type": "object"
       },
+      "ThresholdOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Constant in dtuca/domain/metrics.py.",
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "ThresholdOut",
+        "type": "object"
+      },
       "Unlock": {
         "additionalProperties": false,
         "properties": {
@@ -4288,8 +4368,26 @@
     },
     "/api/v1/get_dataset_info": {
       "get": {
-        "description": "Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,\nevaluations), counts, and every valid value for search_courses filter fields: study lines\n(code, name, level), departments, languages, levels, periods, schedule slots, exam forms,\ngrading scales, campuses, aids, examiners, durations, weekdays and sort keys. Call it once at\nthe start of a session instead of guessing values; filters match these strings exactly.\nTypical sequence: get_dataset_info -> search_courses -> get_courses.",
+        "description": "Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,\nevaluations), counts, and every valid value for search_courses filter fields: study lines\n(code, name, level), departments, languages, levels, periods, schedule slots, exam forms,\ngrading scales, campuses, aids, examiners, durations, weekdays and sort keys. Pass\ninclude=[\"formulas\"] to also get `formulas`: how every metric is computed (en and da) with\nits thresholds; use that wording to explain numbers. Call it once at the start of a session\ninstead of guessing values; filters match these strings exactly.\nTypical sequence: get_dataset_info -> search_courses -> get_courses.",
         "operationId": "get_dataset_info",
+        "parameters": [
+          {
+            "description": "formulas: add how each metric is computed (en and da) with its thresholds.",
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "description": "formulas: add how each metric is computed (en and da) with its thresholds.",
+              "items": {
+                "const": "formulas",
+                "type": "string"
+              },
+              "maxItems": 1,
+              "title": "Include",
+              "type": "array"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

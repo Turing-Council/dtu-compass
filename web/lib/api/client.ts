@@ -42,6 +42,8 @@ export const api = {
   getCourses: (query: CoursesQuery) => unwrap(client.GET("/api/v1/get_courses", { params: { query } })),
   // Per-request cache: the footer and the search page both need it.
   datasetInfo: cache(() => unwrap(client.GET("/api/v1/get_dataset_info"))),
+  // Opt-in (about 2k tokens): only /methodology renders them.
+  datasetFormulas: cache(() => unwrap(client.GET("/api/v1/get_dataset_info", { params: { query: { include: ["formulas"] } } }))),
 };
 
 /**

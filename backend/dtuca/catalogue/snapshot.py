@@ -51,6 +51,7 @@ from dtuca.catalogue.payloads import (
 from dtuca.db import models as m
 from dtuca.db.session import database_url
 from dtuca.domain.metrics import (
+    MIN_VOTES_BEST_VALUE,
     CourseEvalSummary,
     GradeCounts,
     GradeStats,
@@ -63,7 +64,6 @@ from dtuca.domain.terms import parse_academic_year, parse_term
 log = logging.getLogger(__name__)
 
 POLL_SECONDS = 30.0
-MIN_VOTES_BEST_VALUE = 10
 FACETS = (
     "languages",
     "levels",
@@ -275,8 +275,8 @@ def _row(o: Offering) -> Row:
 
 def _best_values(rows: Iterable[Row]) -> dict[str, float]:
     """``best_value`` = z(rating) - z(workload), z-scores over every course in the snapshot
-    with >= 10 votes and both averages (population mean and standard deviation, so the score
-    does not move with the active filter); a zero spread gives z = 0."""
+    with >= `MIN_VOTES_BEST_VALUE` votes and both averages (population mean and standard
+    deviation, so the score does not move with the active filter); a zero spread gives z = 0."""
     pool = [
         r
         for r in rows

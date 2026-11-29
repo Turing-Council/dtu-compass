@@ -455,6 +455,18 @@ export const DATASET: S["GetDatasetInfoOut"] = {
   durations_weeks: [13],
   weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
   sort_keys: ["relevance", "code", "title", "rating", "workload", "avg_grade", "ects", "fail_pct", "best_value"],
+  // Thresholds mirror backend/dtuca/domain/metrics.py (tests/thresholds.test.mjs checks the web's own copies).
+  formulas: [
+    { id: "grades.average", name_en: "Average grade", name_da: "Karaktergennemsnit", formula_en: "Σ(grade × students) ÷ students with a 7-step grade.", formula_da: "Σ(karakter × studerende) ÷ studerende med en 7-trinskarakter.", thresholds: [] },
+    { id: "grades.pass_fail_only", name_en: "Pass/fail course", name_da: "Bestået/ikke bestået-kursus", formula_en: "At most one in 10 of those graded pass or fail has a 7-step grade.", formula_da: "Højst 1/10 af dem, der er bedømt bestået eller ikke bestået, har en 7-trinskarakter.", thresholds: [{ name: "PASS_FAIL_ONLY_RATIO", value: 10 }] },
+    { id: "hidden.hidden", name_en: "Hidden", name_da: "Skjult", formula_en: "DTU withholds a term's grades when 3 students or fewer sat the exam.", formula_da: "DTU tilbageholder karaktererne for en termin, når 3 studerende eller færre gik til eksamen.", thresholds: [{ name: "HIDDEN_MAX_STUDENTS", value: 3 }] },
+    { id: "hidden.few", name_en: "Too few", name_da: "For få", formula_en: "Under 5 students we show the count only.", formula_da: "Under 5 studerende viser vi kun antal.", thresholds: [{ name: "MIN_SHARE_N", value: 5 }] },
+    { id: "hidden.small_sample", name_en: "Small sample", name_da: "Lille stikprøve", formula_en: "Under 30 students or responses a number is marked.", formula_da: "Under 30 studerende eller besvarelser er et tal markeret.", thresholds: [{ name: "SMALL_SAMPLE", value: 30 }] },
+    { id: "hidden.few_responses", name_en: "Few evaluation responses", name_da: "Få evalueringsbesvarelser", formula_en: "Under 10 evaluation responses a warning appears.", formula_da: "Under 10 evalueringsbesvarelser vises en advarsel.", thresholds: [{ name: "FEW_RESPONSES", value: 10 }] },
+    { id: "evaluations.overworked", name_en: "Overworked", name_da: "Overbelastet", formula_en: "Students who answered 4 or 5 on workload ÷ students who answered the workload question.", formula_da: "Studerende, der svarede 4 eller 5 på arbejdsbyrde ÷ studerende, der svarede på spørgsmålet om arbejdsbyrde.", thresholds: [{ name: "FEW_RESPONSES", value: 10 }] },
+    { id: "students.real_run", name_en: "A real run of the course", name_da: "Et rigtigt forløb", formula_en: "A term counts as a real run when its students are more than the mean.", formula_da: "En termin regnes som et rigtigt forløb, når dens studerende er flere end gennemsnittet.", thresholds: [{ name: "REAL_RUN_BASE", value: 0.05 }, { name: "REAL_RUN_FACTOR", value: 1.5 }] },
+    { id: "best_value.score", name_en: "Best value", name_da: "Bedste værdi", formula_en: "z-score of the rating minus z-score of the workload.", formula_da: "Vurderingens z-værdi minus arbejdsbyrdens z-værdi.", thresholds: [{ name: "MIN_VOTES_BEST_VALUE", value: 10 }] },
+  ],
   next_steps: [],
 };
 

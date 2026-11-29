@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from dtuca.domain.metrics import (
@@ -254,3 +256,31 @@ def test_reexam_only_marks_small_terms_and_matches_term_activity() -> None:
     assert per_term.count(None) + sum(reexam_only(per_term)) == 2  # no overlap with real runs
     assert reexam_only([]) == [] and reexam_only([None]) == [False]
     assert reexam_only([reexam]) == [False]  # the only term with students is a real run
+
+
+# --- formulas (ADM-01) --------------------------------------------------------------------------
+
+
+def test_formulas_publish_every_threshold_constant_with_its_value() -> None:
+    from dtuca.domain import metrics
+    from dtuca.domain.formulas import FORMULAS
+
+    constants = {
+        n: v
+        for n, v in vars(metrics).items()
+        if n.isupper() and isinstance(v, int | float) and not isinstance(v, bool)
+    }
+    used = {t for f in FORMULAS for t in f.thresholds}
+    assert used == set(constants)  # a new threshold must be documented in a formula
+    for f in FORMULAS:
+        assert f.formula_en and f.formula_da and f.name_en and f.name_da
+        for t in f.thresholds:
+            for text, v in (
+                (f.formula_en, f"{constants[t]}"),
+                (f.formula_da, f"{constants[t]}".replace(".", ",")),
+            ):
+                assert re.search(rf"(?<![\d,.]){re.escape(v)}(?![\d])", text), (f.id, t)
+    assert len({f.id for f in FORMULAS}) == len(FORMULAS)
+    # every id prefix is a /methodology section (web/lib/methodology.ts, `-` written as `_`)
+    prefixes = {"grades", "hidden", "evaluations", "students", "best_value"}
+    assert {f.id.split(".")[0] for f in FORMULAS} <= prefixes
