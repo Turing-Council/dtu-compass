@@ -182,7 +182,8 @@ class Person(Base):
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text)
     profile_url: Mapped[str | None] = mapped_column(Text)
-    photo_key: Mapped[str | None] = mapped_column(Text)
+    photo_url: Mapped[str | None] = mapped_column(Text)  # as a source published it; not served
+    photo_key: Mapped[str | None] = mapped_column(Text)  # our cached copy (PIPE-10)
 
 
 class CoursePerson(Base):

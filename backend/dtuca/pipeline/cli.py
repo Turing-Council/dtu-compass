@@ -10,8 +10,10 @@ from pathlib import Path
 from dtuca.pipeline.fetch import Fetcher, RawStore, run_fetch
 from dtuca.pipeline.fetch.run import ALL_SOURCES
 from dtuca.pipeline.fetch.sources import classify
+from dtuca.pipeline.sources import v1
 from dtuca.pipeline.validate import ValidationReport
 
+V1_SOURCE = "v1"  # the historical dataset (dtuca.pipeline.sources.v1), next to info,grades,evals
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
 
@@ -41,6 +43,9 @@ def _years(text: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+_SOURCES_HELP = "info,grades,evals fetch from DTU; v1 adds the cached v1 dataset (fetched once)"
+
+
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m dtuca.pipeline")
     p.add_argument(
@@ -54,20 +59,27 @@ def _build_parser() -> argparse.ArgumentParser:
     f.add_argument(
         "--years", type=_years, required=True, help="e.g. 2026-2027 or 2020-2021..2026-2027"
     )
-    f.add_argument("--sources", type=_csv, default=list(ALL_SOURCES), help="info,grades,evals")
+    f.add_argument("--sources", type=_csv, default=list(ALL_SOURCES), help=_SOURCES_HELP)
     f.add_argument("--limit", type=int, help="number of courses per year (spread over the list)")
     f.add_argument("--codes", type=_csv, help="explicit course codes instead of the archive list")
     f.add_argument("--max-age", type=_age, default=timedelta(days=7), help="skip fresher copies")
     f.add_argument("--concurrency", type=int, default=4, help="requests in flight per host")
+    f.add_argument("--v1-commit", default=v1.COMMIT, help="40-hex commit of v1 (needs a manifest)")
     sub.add_parser("parse", help="parse the raw store, print ok/failed per source")
     r = sub.add_parser("run", help="fetch, parse, normalise, validate, optionally publish")
     r.add_argument("--years", type=_years, required=True, help="e.g. 2020-2021..2026-2027")
-    r.add_argument("--sources", type=_csv, default=list(ALL_SOURCES), help="info,grades,evals")
+    r.add_argument("--sources", type=_csv, default=list(ALL_SOURCES), help=_SOURCES_HELP)
     r.add_argument("--limit", type=int, help="number of courses per year (spread over the list)")
     r.add_argument("--codes", type=_csv, help="explicit course codes instead of the archive list")
     r.add_argument("--max-age", type=_age, default=timedelta(days=7), help="skip fresher copies")
     r.add_argument("--concurrency", type=int, default=4, help="requests in flight per host")
+    r.add_argument("--v1-commit", default=v1.COMMIT, help="40-hex commit of v1 (needs a manifest)")
     r.add_argument("--no-fetch", action="store_true", help="normalise what the raw store has")
+    r.add_argument(
+        "--no-v1",
+        action="store_true",
+        help="do not continue with v1 although the live release was built with it",
+    )
     r.add_argument("--publish", action="store_true", help="switch the live release if valid")
     pub = sub.add_parser("publish", help="publish a candidate release")
     pub.add_argument("release_id", type=int)
@@ -89,19 +101,34 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 async def _fetch(args: argparse.Namespace) -> int:
-    unknown = set(args.sources) - set(ALL_SOURCES)
+    known = (*ALL_SOURCES, V1_SOURCE)
+    unknown = set(args.sources) - set(known)
     if unknown:
-        print(f"unknown sources: {sorted(unknown)} (known: {', '.join(ALL_SOURCES)})")
+        print(f"unknown sources: {sorted(unknown)} (known: {', '.join(known)})")
         return 2
     store = RawStore(args.raw_store)
-    async with Fetcher(store, max_per_host=args.concurrency, max_age=args.max_age) as fetcher:
-        summary = await run_fetch(
-            fetcher, args.years, tuple(args.sources), limit=args.limit, codes=args.codes
+    by_source: dict[str, Counter[str]] = {}
+    dtu = tuple(s for s in args.sources if s != V1_SOURCE)
+    if dtu:
+        async with Fetcher(store, max_per_host=args.concurrency, max_age=args.max_age) as fetcher:
+            summary = await run_fetch(fetcher, args.years, dtu, limit=args.limit, codes=args.codes)
+        by_source = summary.by_source
+    if V1_SOURCE in args.sources:
+        try:
+            pin = v1.pin_for(args.v1_commit)
+        except ValueError as e:
+            print(e)
+            return 2
+        by_source[V1_SOURCE] = await v1.fetch_v1(
+            store, args.years, pin, concurrency=args.concurrency
         )
     print(f"raw store: {args.raw_store.resolve()}")
     print(f"{'source':<10}{'fetched':>9}{'cached':>9}{'http>=400':>11}{'failed':>8}")
-    for source, c in sorted(summary.by_source.items()):
+    for source, c in sorted(by_source.items()):
         print(f"{source:<10}{c['fetched']:>9}{c['cached']:>9}{c['http_error']:>11}{c['failed']:>8}")
+    if by_source.get(V1_SOURCE, Counter())["failed"]:
+        print("some v1 files could not be fetched or do not match the manifest")
+        return 1
     return 0
 
 
@@ -150,11 +177,14 @@ def _print_report(report: ValidationReport) -> None:
 
 
 async def _run(args: argparse.Namespace) -> int:
+    if args.no_v1 and V1_SOURCE in args.sources:
+        print("--no-v1 contradicts --sources v1")
+        return 2
     from sqlalchemy.orm import Session
 
     from dtuca.db.session import make_engine
     from dtuca.pipeline.publish import RunInProgress, run_lock
-    from dtuca.pipeline.run import normalise_and_store
+    from dtuca.pipeline.run import normalise_and_store, resolve_v1
 
     engine = make_engine()
     try:
@@ -164,12 +194,24 @@ async def _run(args: argparse.Namespace) -> int:
                 if code:
                     return code
             with Session(engine, expire_on_commit=False) as session:
+                pin, note = resolve_v1(
+                    session, V1_SOURCE in args.sources, args.v1_commit, disabled=args.no_v1
+                )
+                if note:
+                    print(note)
                 result = normalise_and_store(
-                    session, RawStore(args.raw_store), args.years, publish_if_valid=args.publish
+                    session,
+                    RawStore(args.raw_store),
+                    args.years,
+                    publish_if_valid=args.publish,
+                    v1=pin,
                 )
     except RunInProgress as e:
         print(f"{e}; try again when it has finished")
         return 3
+    except (v1.V1Missing, ValueError) as e:
+        print(e)
+        return 2
     finally:
         engine.dispose()
     print(f"release {result.release_id}: vocabulary rows added {result.vocabulary_added}")
