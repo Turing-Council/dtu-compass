@@ -28,16 +28,18 @@ export default function Home() {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span className="label-mono text-muted-foreground">Try</span>
               {EXAMPLES.map((code) => (
-                // Plain links: /search is a full page load until #24, and nothing is prefetched.
+                // Plain links: nothing is prefetched, so the home page ships no router code for them.
                 <Badge key={code} variant="outline" render={<a href={`/search?q=${code}`} />} className="h-8 px-2.5">
                   {code}
                 </Badge>
               ))}
+              <a href="/random" className="ml-2 text-caption underline underline-offset-4">
+                Surprise me
+              </a>
             </div>
           </div>
           <div className="self-start rounded-lg border bg-card p-5 lg:mt-2">
-            <p className="label-mono text-muted-foreground">Example · not a real course</p>
-            <p className="mt-2 font-semibold">
+            <p className="font-semibold">
               <span className="label-mono">{SAMPLE_COURSE.code}</span> {SAMPLE_COURSE.title}
             </p>
             <GradeDistribution grades={SAMPLE_COURSE.grades} caption={SAMPLE_COURSE.caption} className="mt-5" />

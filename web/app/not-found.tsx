@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { dataAsOf } from "@/lib/api/client";
 
-export default function NotFound() {
+export default async function NotFound() {
   return (
     <>
       <SiteHeader />
@@ -16,6 +18,7 @@ export default function NotFound() {
           .
         </p>
       </main>
+      <SiteFooter dataAsOf={await dataAsOf()} />
     </>
   );
 }

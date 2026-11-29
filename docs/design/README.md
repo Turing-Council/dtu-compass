@@ -83,6 +83,22 @@ shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input`
   - States: hidden, no data, pass/fail only.
 - `BitGridStrip`: decorative bit grid along an edge, drawn from static SVG files in `web/public/brand/` (`node scripts/bitgrid.mjs`; a test keeps them current). `aria-hidden`, always navy, under a third of the layout, never text on it.
 - `SiteHeader`, `SiteFooter`, `SearchForm`, `ThemeToggle`, `CompassMark`.
+- `InfoPopover`: metric explanations (CRS-11). A native `popover` with no client JS: Esc and tap-outside close it, and it opens under its trigger where CSS anchor positioning exists (centred otherwise).
+- `CourseRow`: one dense, timetable-like search result. Missing numbers say "No data" or "Hidden", never 0, and each number carries its n.
+- `WeekGrid`: the DTU slots (E1A…F5B, E7/F7) as a Mon–Fri × morning/afternoon grid, one per season, with the slot code written in each filled cell.
+- `SafeHtml`: scraped DTU text (`*_untrusted`), sanitised again on render with the ingest allow-list (`sanitize-html`, server-only).
+
+## Pages
+
+![Course page, light theme, 1440 px (mock API, fictional 00xxx courses)](img/course-1440-light.png)
+
+- `/search`: one GET form holds the query, facets (level, language, period, ECTS, department; exam form, grading scale, slots and days under "More filters") and sort, so every state is a URL and it works without JS. Filters apply on "Show results"/"Apply". On phones the results come first and a "Filters" link jumps to the panel. Zero results list "Remove X → N courses".
+- `/course/[code]`: header, at-a-glance tiles, grades by term, evaluations, prerequisites, teachers, official text, sources. Server-rendered with no client JS of its own.
+- `/connect`: the public MCP URL, per-client setup and the live tool list.
+
+Screenshots in `img/` come from `web/e2e/mock-api.ts` (fictional courses whose codes start with 00, so no invented number sits next to a real course). Refresh them with `node web/e2e/screenshots.mjs <base-url> <dir>`.
+
+![Search, dark theme, 375 px](img/search-375-dark.png) ![Connect your AI, dark theme, 1440 px](img/connect-1440-dark.png)
 
 ![Styleguide, dark theme](img/styleguide-1440-dark.png)
 
@@ -93,10 +109,13 @@ Restraint: buttons scale to 0.97 on press (150 ms ease-out), popovers scale in f
 ## Engineering notes
 
 - **Client JS budget (PERF-03).** `just build-web` runs `scripts/check-bundle.mjs`, which fails if a route's first-load JS (gzip) goes over the budget. Keep the shell server-rendered:
-  - the theme toggle is the only client component;
-  - the search is a plain GET form;
+  - the theme toggle and the route error boundaries are the only client components;
+  - the search is a plain GET form, and explanations are native popovers;
   - don't import `cn` or Base UI into client components unless needed, since `cn` alone is about 27 KB.
+  - The budget is 150 KB on every route. Pages render per request, so the check reads the build manifests, not HTML. It doesn't count the `nomodule` polyfill, which module-capable browsers never download.
+- **Rendering.** Every page renders per request (`dynamic = "force-dynamic"` in the root layout, `cache: "no-store"` in `lib/api/client.ts`). The CDN is the only page cache (02-architecture §4.6). `cacheComponents` is off: with it on, `force-dynamic` is a build error, and a `notFound()` inside a streamed boundary would return 200.
+- **API client.** `just gen-client` writes `web/lib/api/schema.d.ts` from `web/openapi.json` (never edit it by hand). `lib/api/client.ts` is a thin `openapi-fetch` wrapper that reads `API_URL` (default `http://localhost:8000`). If the API answers 503 or can't be reached, the page renders a calm "not available right now" state on the server, so it also works without JS. Unexpected errors hit the route error boundary, which shows the same state.
 - **CSP.** The theme script in `app/layout.tsx` is a fixed string. Under a strict CSP it needs a `'sha256-…'` source, not a nonce, because a nonce would make the cached HTML differ per request. Next's own inline scripts need the same decision (ADR before the CSP lands).
-- **`SITE_URL`.** Pages are prerendered, so absolute URLs (`og:image`) are baked in at build time. Set it as a Docker build arg (`web/Dockerfile`, default `http://localhost:3000`).
+- **`SITE_URL`.** Absolute URLs (`og:image`, canonical links, the MCP URL on `/connect`) use it. Set it as a Docker build arg (`web/Dockerfile`, default `http://localhost:3000`).
 
 ![Home, dark theme, 375 px](img/home-375-dark.png)

@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Poppins } from "next/font/google";
-import { SiteFooter } from "@/components/site-footer";
 import { THEME_SCRIPT } from "@/components/theme-toggle";
 import "./globals.css";
 
@@ -16,8 +15,11 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["500"],
 });
 
+// Every page renders per request; the CDN is the only page cache (02-architecture §4.6).
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
-  // Pages are prerendered, so SITE_URL is read at build time (web/Dockerfile build arg).
+  // SITE_URL is read at build time (web/Dockerfile build arg).
   metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
   title: { default: "DTU Compass", template: "%s · DTU Compass" },
   description: "Grades, course evaluations and prerequisites for DTU courses. By Turing Council.",
@@ -29,7 +31,7 @@ export const viewport: Viewport = {
   themeColor: "#030F4F",
 };
 
-/** Root shell: fonts, theme script, skip link and footer. The header lives in the route-group layouts. */
+/** Root shell: fonts, theme script and skip link. Header and footer live in the route-group layouts. */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${poppins.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
@@ -45,8 +47,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         {children}
-        {/* TODO(#24): pass the dataset date from get_dataset_info once the API exists. */}
-        <SiteFooter dataAsOf={null} />
       </body>
     </html>
   );

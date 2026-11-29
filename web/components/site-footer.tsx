@@ -5,11 +5,12 @@ const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", y
 /**
  * Global footer: always navy. Turing Council endorsement (the real kit lockup), data freshness, links.
  * `dataAsOf` is the dataset's ISO date (`get_dataset_info`); `null` hides the line until data exists.
+ * `strip={false}` drops the bit grid on pages that already show one (home hero), so it never repeats.
  */
-export function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
+export function SiteFooter({ dataAsOf, strip = true }: { dataAsOf: string | null; strip?: boolean }) {
   return (
-    <footer className="scheme-dark mt-auto bg-background text-foreground">
-      <BitGridStrip />
+    <footer className={`scheme-dark mt-auto bg-background text-foreground ${strip ? "" : "border-t"}`}>
+      {strip && <BitGridStrip />}
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-4">
           <p className="label-mono text-muted-foreground">DTU Compass is made by</p>
@@ -25,6 +26,11 @@ export function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
             <li>
               <a href="https://github.com/Turing-Council/dtu-compass" className="underline-offset-4 hover:underline">
                 Source on GitHub
+              </a>
+            </li>
+            <li>
+              <a href="/connect" className="underline-offset-4 hover:underline">
+                Use it from your AI assistant
               </a>
             </li>
             <li>

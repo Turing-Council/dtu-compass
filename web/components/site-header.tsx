@@ -4,7 +4,7 @@ import { SearchForm } from "@/components/search-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
- * Global header: always navy (`scheme-dark`), with the mark, course search and theme switch.
+ * Global header: always navy (`scheme-dark`), with the mark, course search, "Connect your AI" and theme switch.
  * `search={false}` hides the search box (the home page has its own); set by the route group layout.
  */
 export function SiteHeader({ search = true }: { search?: boolean }) {
@@ -18,7 +18,13 @@ export function SiteHeader({ search = true }: { search?: boolean }) {
         {search && (
           <SearchForm className="order-last basis-full md:order-none md:max-w-sm md:flex-1 md:basis-auto" />
         )}
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-4">
+          <a
+            href="/connect"
+            className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline"
+          >
+            Connect your AI
+          </a>
           <ThemeToggle />
         </div>
       </div>

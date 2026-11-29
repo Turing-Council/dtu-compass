@@ -109,11 +109,14 @@ export function GradeDistribution({
       <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="font-medium">{caption}</span>
         {groups.length > 0 && !hidden && (
-          <span className="inline-flex items-center gap-1.5 text-caption font-normal text-muted-foreground">
-            <svg aria-hidden viewBox="0 0 12 12" className="size-3 border border-chart-fail">
-              <rect width="12" height="12" fill={`url(#${hatch})`} />
-            </svg>
-            Hatched: not passed
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption font-normal text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <svg aria-hidden viewBox="0 0 12 12" className="size-3 border border-chart-fail">
+                <rect width="12" height="12" fill={`url(#${hatch})`} />
+              </svg>
+              Hatched: not passed
+            </span>
+            <span>Bars scaled to the most common grade</span>
           </span>
         )}
       </figcaption>

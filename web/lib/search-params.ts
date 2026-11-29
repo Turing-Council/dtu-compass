@@ -1,0 +1,85 @@
+// The whole /search state lives in the URL, readably (SRCH-07): ?q=algorithms&level=BSc&lang=English.
+// Pure functions (no framework imports), tested in tests/search-params.test.mjs.
+
+/** Multi-value filters: URL key → search_courses parameter. Values are the API's own strings. */
+export const FILTERS = {
+  level: { api: "levels", label: "Level" },
+  lang: { api: "languages", label: "Language" },
+  period: { api: "periods", label: "Period" },
+  dept: { api: "departments", label: "Department" },
+  exam: { api: "exam_forms", label: "Exam" },
+  scale: { api: "grading_scales", label: "Grading" },
+  slot: { api: "slots", label: "Slot" },
+  xslot: { api: "exclude_slots", label: "Not in slot" },
+  xday: { api: "exclude_days", label: "Not on" },
+} as const;
+export type FilterKey = keyof typeof FILTERS;
+
+// `tname` is display-only (the teacher's name for the filter chip); it is never sent to the API.
+const SINGLE = { q: "query", teacher: "teacher_id", tname: null, sort: "sort", order: "order", cursor: "cursor" } as const;
+const NUMBER = { ects_min: "ects_min", ects_max: "ects_max" } as const;
+
+export const SORTS = {
+  relevance: "Best match",
+  code: "Course code",
+  title: "Title",
+  rating: "Rating",
+  workload: "Workload",
+  avg_grade: "Average grade",
+  fail_pct: "Fail rate",
+  ects: "ECTS",
+  best_value: "Best value",
+} as const;
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/** Parsed URL state: every known key → its non-empty values, in URL order. */
+export type SearchState = Record<string, string[]>;
+
+export function readState(sp: Record<string, string | string[] | undefined>): SearchState {
+  const state: SearchState = {};
+  for (const key of [...Object.keys(SINGLE), ...Object.keys(FILTERS), ...Object.keys(NUMBER)]) {
+    const raw = sp[key];
+    let values = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map((v) => v.trim()).filter(Boolean);
+    if (key in SINGLE || key in NUMBER) values = values.slice(0, 1);
+    if (key in NUMBER) values = values.filter((v) => Number.isFinite(Number(v)) && Number(v) >= 0);
+    if (key === "sort") values = values.filter((v) => v in SORTS);
+    if (key === "order") values = values.filter((v) => v === "asc" || v === "desc");
+    if (key === "xday") values = values.filter((v) => WEEKDAYS.includes(v));
+    values = [...new Set(values)];
+    if (values.length) state[key] = values;
+  }
+  return state;
+}
+
+/** The search_courses query for a state. */
+export function toQuery(state: SearchState, limit = 25): Record<string, unknown> {
+  const q: Record<string, unknown> = { limit, include: ["facet_counts"] };
+  for (const [key, values] of Object.entries(state)) {
+    if (key in FILTERS) q[FILTERS[key as FilterKey].api] = values;
+    else if (key in NUMBER) q[NUMBER[key as keyof typeof NUMBER]] = Number(values[0]);
+    else if (SINGLE[key as keyof typeof SINGLE]) q[SINGLE[key as keyof typeof SINGLE]!] = values[0];
+  }
+  return q;
+}
+
+/** `/search?…` for `state` with `change` applied: a key → new values (empty removes it). Drops the cursor. */
+export function searchHref(state: SearchState, change: SearchState = {}): string {
+  const params = new URLSearchParams();
+  const next = { ...state, cursor: [], ...change };
+  for (const [key, values] of Object.entries(next)) for (const v of values) params.append(key, v);
+  const s = params.toString();
+  return s ? `/search?${s}` : "/search";
+}
+
+/** State without one value of one key, e.g. to remove a single filter chip. */
+export function without(state: SearchState, key: string, value?: string): SearchState {
+  const rest = (state[key] ?? []).filter((v) => value !== undefined && v !== value);
+  return { ...state, [key]: rest };
+}
+
+/** Active filters (not the query, sort or cursor) as [key, value] pairs, for chips and zero-result hints. */
+export function activeFilters(state: SearchState): [string, string][] {
+  return Object.entries(state).flatMap(([key, values]) =>
+    key in FILTERS || key in NUMBER || key === "teacher" ? values.map((v) => [key, v] as [string, string]) : [],
+  );
+}
