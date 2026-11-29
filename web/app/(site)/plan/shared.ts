@@ -8,6 +8,9 @@ export type Info = Record<string, CourseInfo>;
 /** Fills `{key}` placeholders in a client string. */
 export const fill = (t: string, vars: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 
+/** "1 course" / "3 courses" from the `<key>1` and `<key>N` client strings. */
+export const plural = (s: S, key: string, n: number) => fill(s[`${key}${n === 1 ? "1" : "N"}`], { n });
+
 const PERIOD_NAMES = {
   en: { autumn: "Autumn", jan: "January", spring: "Spring", jun: "June", jul: "July", aug: "August" },
   da: { autumn: "Efterår", jan: "Januar", spring: "Forår", jun: "Juni", jul: "Juli", aug: "August" },

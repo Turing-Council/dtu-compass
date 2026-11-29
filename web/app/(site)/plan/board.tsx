@@ -1,15 +1,44 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { HALVES, slotCell } from "@/lib/format";
-import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, timeline } from "@/lib/plan";
+import { HALVES, slotCell, slotTimes } from "@/lib/format";
+import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades, timeline } from "@/lib/plan";
 import { type CourseInfo, type Failed, fillTerm, findCourses, type Issue } from "./actions";
 import type { Check } from "./planner";
 import { BTN, ectsText, fill, HATCH, type Info, itemShares, itemTerms, type S, SELECT } from "./shared";
 
 type Edit = (fn: (p: Plan) => Plan, label: string) => void;
-type Ctx = { s: S; locale: "en" | "da"; plan: Plan; info: Info; tn: (t: string) => string; edit: Edit; issuesFor: (id: string) => Issue[]; terms: string[] };
+/** Where keyboard focus goes after the next render: a moved card, or the term a card was removed from. */
+type Target = { item?: string; term?: string };
+type Ctx = {
+  s: S;
+  locale: "en" | "da";
+  plan: Plan;
+  info: Info;
+  tn: (t: string) => string;
+  edit: Edit;
+  say: (msg: string) => void;
+  aim: (t: Target) => void;
+  claim: (t: Target) => boolean;
+  issuesFor: (id: string) => Issue[];
+  terms: string[];
+};
 const DOT: Record<Status, string> = { planned: "border border-foreground", enrolled: "bg-ring", passed: "bg-success", failed: "bg-destructive" };
+const DAYS = { en: ["Mon", "Tue", "Wed", "Thu", "Fri"], da: ["Man", "Tir", "Ons", "Tor", "Fre"] };
+
+/** Severity as a shape and a word, never colour alone (UX-01): a filled diamond, a triangle, a ring. */
+function Marker({ severity }: { severity: Issue["severity"] }) {
+  if (severity === "error") return <span aria-hidden className="mt-1 size-2.5 shrink-0 rotate-45 bg-destructive" />;
+  if (severity === "warning") return <span aria-hidden className="mt-0.5 size-3 shrink-0 bg-warning [clip-path:polygon(50%_0,100%_100%,0_100%)]" />;
+  return <span aria-hidden className="mt-1 size-2.5 shrink-0 rounded-full border border-foreground" />;
+}
+
+/** Moves keyboard focus to an item's card (its first part) and scrolls it into view. */
+export function focusItem(id: string) {
+  const el = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"]`);
+  el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  el?.focus({ preventScroll: true });
+}
 
 /** Timeline, week grids and the checks panel for one plan. */
 export function Board({
@@ -21,6 +50,7 @@ export function Board({
   setInfo,
   check,
   edit,
+  say,
   setView,
   tn,
 }: {
@@ -32,9 +62,19 @@ export function Board({
   setInfo: (fn: (i: Info) => Info) => void;
   check: Check;
   edit: Edit;
+  say: (msg: string) => void;
   setView: (v: Partial<LocalPlan>) => void;
   tn: (t: string) => string;
 }) {
+  const focus = useRef<Target | null>(null);
+  const aim = (t: Target) => {
+    focus.current = t;
+  };
+  const claim = (t: Target) => {
+    const hit = !!focus.current && focus.current.item === t.item && focus.current.term === t.term;
+    if (hit) focus.current = null;
+    return hit;
+  };
   const occupied = plan.items.flatMap((i) => itemTerms(i, info));
   const terms = timeline(plan, occupied, local.until, local.summer);
   const issues = check.result?.issues ?? [];
@@ -45,15 +85,17 @@ export function Board({
   else for (const i of plan.items) for (const [t, n] of itemShares(i, info)) ects.set(t, (ects.get(t) ?? 0) + n);
   const total = [...ects.values()].reduce((a, b) => a + b, 0);
   const semesters = [...new Set(terms.map(semesterOf))].map((sem) => terms.filter((t) => semesterOf(t) === sem));
-  const ctx: Ctx = { s, locale, plan, info, tn, edit, issuesFor, terms: [...terms, ...[1, 2, 3, 4, 5, 6].map((n) => addTerms(terms.at(-1)!, n)).filter((t) => !/(jul|aug)$/.test(t) || local.summer)] };
+  const later = [1, 2, 3, 4, 5, 6].map((n) => addTerms(terms.at(-1)!, n)).filter((t) => !/(jul|aug)$/.test(t) || local.summer);
+  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later] };
   const addInfo = (c: CourseInfo) => setInfo((old) => (old[c.code] ? old : { ...old, [c.code]: c }));
+  const semesterEcts = (term: string) => [...ects].filter(([t]) => semesterOf(t) === semesterOf(term)).reduce((a, [, n]) => a + n, 0);
 
   return (
     <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-6">
         <p className="label-mono text-muted-foreground">{fill(s.total, { n: ectsText(total, locale) })}</p>
         {semesters.map((group) => (
-          <Semester key={group[0]} ctx={ctx} group={group} ects={ects} addInfo={addInfo} />
+          <Semester key={group[0]} ctx={ctx} group={group} sum={semesterEcts(group[0])} addInfo={addInfo} />
         ))}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={BTN} onClick={() => setView({ until: nextSemesterEnd(terms.at(-1)!) })}>
@@ -64,7 +106,7 @@ export function Board({
           </button>
         </div>
       </div>
-      <Checks ctx={ctx} check={check} ects={ects} />
+      <Checks ctx={ctx} check={check} semesterEcts={semesterEcts} />
     </div>
   );
 }
@@ -76,26 +118,63 @@ function nextSemesterEnd(last: string): string {
   return addTerms(t, 1);
 }
 
-/** One semester: its main term and its 3-week periods side by side, with the ECTS target and the week grid. */
-function Semester({ ctx, group, ects, addInfo }: { ctx: Ctx; group: string[]; ects: Map<string, number>; addInfo: (c: CourseInfo) => void }) {
-  const { s, locale, plan, tn } = ctx;
+/** Semester ECTS against the target; past it, the bar runs on, hatched, and says by how much (PLAN-05, PLAN-06). */
+function EctsBar({ ctx, sum }: { ctx: Ctx; sum: number }) {
+  const { s, plan, locale } = ctx;
+  const target = plan.ects_target;
+  const scale = Math.max(sum, target) || 1;
+  const off = sum > 0 && Math.abs(sum - target) > 5;
+  const over = sum - target;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span aria-hidden className="relative h-2 w-28 overflow-hidden rounded-full bg-border">
+        <span className={`absolute inset-y-0 left-0 ${off && over < 0 ? "bg-warning" : "bg-success"}`} style={{ width: `${(Math.min(sum, target) / scale) * 100}%` }} />
+        {over > 0 && <span className="absolute inset-y-0 bg-warning" style={{ left: `${(target / scale) * 100}%`, width: `${(over / scale) * 100}%`, ...HATCH }} />}
+        {over > 0 && <span className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `${(target / scale) * 100}%` }} />}
+      </span>
+      <span className="label-mono tabular-nums">{fill(s.ectsOf, { n: ectsText(sum, locale), target })}</span>
+      {over > 0 && <span className="label-mono font-semibold tabular-nums">{fill(s.overBy, { n: ectsText(over, locale) })}</span>}
+    </span>
+  );
+}
+
+/** One semester: its main term and its 3-week periods side by side, then the add, fill and week panels at full width. */
+function Semester({ ctx, group, sum, addInfo }: { ctx: Ctx; group: string[]; sum: number; addInfo: (c: CourseInfo) => void }) {
+  const { s, tn, plan, edit, say, locale } = ctx;
   const [week, setWeek] = useState(false);
+  const [panel, setPanel] = useState<{ kind: "add" | "fill"; term: string } | null>(null);
+  const [suggest, setSuggest] = useState<{ list: CourseInfo[]; over: number } | string | null>(null);
   const main = group.find(isMain);
-  const sum = group.reduce((a, t) => a + (ects.get(t) ?? 0), 0);
-  const off = sum > 0 && Math.abs(sum - plan.ects_target) > 5;
   const headId = useId();
+
+  function add(c: CourseInfo, term: string) {
+    addInfo(c);
+    edit((p) => ({ ...p, items: [...p.items, { item_id: newItemId(p), code: c.code, start_term: term, status: "planned" }] }), `+ ${c.code} · ${tn(term)}`);
+    say(fill(s.added, { code: c.code, term: tn(term) }));
+  }
+
+  async function open(kind: "add" | "fill", term: string) {
+    if (panel?.kind === kind && panel.term === term) return setPanel(null);
+    setPanel({ kind, term });
+    if (kind !== "fill") return;
+    if (!plan.items.length) return setSuggest(s.fillNeedCourses);
+    setSuggest(s.checking);
+    const here = plan.items.filter((i) => itemTerms(i, ctx.info).includes(term));
+    const busy = here.flatMap((i) => ctx.info[i.code]?.slots ?? []);
+    const res = await fillTerm(stripGrades(plan), term, busy).catch((): Failed => ({ error: "unavailable" }));
+    if ("error" in res) return setSuggest(res.error === "limited" ? s.limited : s.paused);
+    // Don't suggest a course that takes the semester more than 5 ECTS over the target (PLAN-05's own margin).
+    const fits = res.filter((c) => c.ects == null || sum + c.ects <= plan.ects_target + 5);
+    setSuggest(fits.length ? { list: fits, over: res.length - fits.length } : res.length ? fill(s.fillOver, { n: res.length }) : s.fillNone);
+  }
+
   return (
     <section aria-labelledby={headId} className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-2">
         <h2 id={headId} className="font-semibold">
           {fill(s.semester, { term: tn(group[0]) })}
         </h2>
-        <span className="flex items-center gap-2">
-          <span aria-hidden className="relative h-1.5 w-24 overflow-hidden rounded-full bg-border">
-            <span className={`absolute inset-y-0 left-0 ${off ? "bg-warning" : "bg-success"}`} style={{ width: `${Math.min(100, (sum / plan.ects_target) * 100)}%` }} />
-          </span>
-          <span className="label-mono tabular-nums">{fill(s.ectsOf, { n: ectsText(sum, locale), target: plan.ects_target })}</span>
-        </span>
+        <EctsBar ctx={ctx} sum={sum} />
         {main && (
           <button type="button" className={`${BTN} ml-auto h-8`} aria-expanded={week} onClick={() => setWeek(!week)}>
             {week ? s.hideWeek : s.showWeek}
@@ -104,41 +183,71 @@ function Semester({ ctx, group, ects, addInfo }: { ctx: Ctx; group: string[]; ec
       </div>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 md:[grid-template-columns:var(--cols)]" style={{ "--cols": group.map((t) => (isMain(t) ? "minmax(0,2.4fr)" : "minmax(0,1fr)")).join(" ") } as React.CSSProperties}>
         {group.map((t) => (
-          <Term key={t} ctx={ctx} term={t} ects={ects.get(t) ?? 0} addInfo={addInfo} />
+          <Term key={t} ctx={ctx} term={t} panel={panel?.term === t ? panel.kind : null} onOpen={(kind) => open(kind, t)} />
         ))}
       </div>
+      {panel && (
+        <div className="mt-3 rounded-lg border bg-card p-3 text-card-foreground">
+          {panel.kind === "add" ? (
+            <AddCourse s={s} label={fill(s.addLabel, { term: tn(panel.term) })} onPick={(c) => add(c, panel.term)} onClose={() => setPanel(null)} />
+          ) : (
+            <div aria-live="polite">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="label-mono text-muted-foreground">{fill(s.fillH, { term: tn(panel.term) })}</p>
+                <button type="button" className={`${BTN} h-8`} onClick={() => setPanel(null)}>
+                  {s.close}
+                </button>
+              </div>
+              {typeof suggest === "string" || suggest === null ? (
+                <p className="mt-2 text-caption font-normal">{suggest}</p>
+              ) : (
+                <>
+                  <p className="mt-1 text-caption font-normal text-muted-foreground">{s.fillHint}</p>
+                  <ul className="mt-2 flex flex-col">
+                    {suggest.list.map((c) => (
+                      <li key={c.code} className="flex min-h-14 items-center gap-3 border-b py-2 last:border-b-0">
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-baseline gap-x-2">
+                            <span className="label-mono">{c.code}</span>
+                            <span className="text-caption font-medium [overflow-wrap:anywhere]">{c.title}</span>
+                          </span>
+                          <span className="mt-0.5 flex flex-wrap gap-x-3 text-caption font-normal text-muted-foreground">
+                            {c.ects != null && <span className="tabular-nums">{fill(s.ects, { n: ectsText(c.ects, locale) })}</span>}
+                            {slotTimes(c.slots, DAYS[locale]).length > 0 && <span>{slotTimes(c.slots, DAYS[locale]).join(" · ")}</span>}
+                            <span>{c.rating != null && c.votes ? fill(s.ratingOf, { r: c.rating.toFixed(1), n: c.votes }) : s.noRating}</span>
+                          </span>
+                        </span>
+                        <button type="button" className={`${BTN} h-9`} disabled={plan.items.some((x) => x.code === c.code)} onClick={() => add(c, panel.term)} aria-label={`${s.add} ${c.code}`}>
+                          {s.add}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {suggest.over > 0 && <p className="mt-2 text-caption font-normal text-muted-foreground">{fill(s.fillOver, { n: suggest.over })}</p>}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {week && main && <Week ctx={ctx} group={group} />}
     </section>
   );
 }
 
-/** A term's card: its courses (including the parts of multi-period courses), add course and "Fill this term". */
-function Term({ ctx, term, ects, addInfo }: { ctx: Ctx; term: string; ects: number; addInfo: (c: CourseInfo) => void }) {
-  const { s, locale, plan, info, tn, edit } = ctx;
-  const [adding, setAdding] = useState(false);
-  const [suggest, setSuggest] = useState<CourseInfo[] | string | null>(null);
+/** A term's card: its courses (including the parts of multi-period courses), "Add course" and "Fill this term". */
+function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "add" | "fill" | null; onOpen: (kind: "add" | "fill") => void }) {
+  const { s, plan, info, tn, claim } = ctx;
+  const heading = useRef<HTMLHeadingElement>(null);
   const here = plan.items.filter((i) => itemTerms(i, info).includes(term));
-  const main = isMain(term);
-
-  function add(c: CourseInfo) {
-    addInfo(c);
-    edit((p) => ({ ...p, items: [...p.items, { item_id: newItemId(p), code: c.code, start_term: term, status: "planned" }] }), `+ ${c.code} · ${tn(term)}`);
-  }
-
-  async function fillThis() {
-    if (!plan.items.length) return setSuggest(s.fillNeedCourses);
-    setSuggest(s.checking);
-    const busy = here.flatMap((i) => info[i.code]?.slots ?? []);
-    const res = await fillTerm(plan, term, busy).catch((): Failed => ({ error: "unavailable" }));
-    setSuggest("error" in res ? (res.error === "limited" ? s.limited : s.paused) : res.length ? res : s.fillNone);
-  }
-
+  useEffect(() => {
+    if (claim({ term })) heading.current?.focus();
+  });
   return (
     <div className="flex min-w-0 flex-col rounded-lg border bg-card p-3 text-card-foreground" data-term={term}>
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="label-mono">{tn(term)}</h3>
-        <span className="label-mono tabular-nums text-muted-foreground">{fill(s.ects, { n: ectsText(ects, locale) })}</span>
-      </div>
+      <h3 ref={heading} tabIndex={-1} className="label-mono outline-none focus-visible:outline-2 focus-visible:outline-ring">
+        {tn(term)}
+      </h3>
       {here.length === 0 ? (
         <p className="mt-2 text-caption font-normal text-muted-foreground">{s.emptyTerm}</p>
       ) : (
@@ -149,76 +258,75 @@ function Term({ ctx, term, ects, addInfo }: { ctx: Ctx; term: string; ects: numb
         </ul>
       )}
       <div className="mt-auto flex flex-wrap gap-2 pt-3">
-        {adding ? (
-          <AddCourse s={s} label={fill(s.addLabel, { term: tn(term) })} onPick={add} onClose={() => setAdding(false)} />
-        ) : (
-          <button type="button" className={`${BTN} h-8`} onClick={() => setAdding(true)} aria-label={fill(s.addLabel, { term: tn(term) })}>
-            + {s.addCourse}
-          </button>
-        )}
-        {main && !adding && (
-          <button type="button" className={`${BTN} h-8`} onClick={suggest ? () => setSuggest(null) : fillThis} aria-expanded={!!suggest}>
-            {suggest ? s.close : s.fill}
+        <button type="button" className={`${BTN} h-8`} onClick={() => onOpen("add")} aria-expanded={panel === "add"} aria-label={fill(s.addLabel, { term: tn(term) })}>
+          + {s.addCourse}
+        </button>
+        {isMain(term) && (
+          <button type="button" className={`${BTN} h-8`} onClick={() => onOpen("fill")} aria-expanded={panel === "fill"}>
+            {s.fill}
           </button>
         )}
       </div>
-      {suggest && (
-        <div className="mt-3 border-t pt-3" aria-live="polite">
-          {typeof suggest === "string" ? (
-            <p className="text-caption font-normal">{suggest}</p>
-          ) : (
-            <>
-              <p className="label-mono text-muted-foreground">{fill(s.fillH, { term: tn(term) })}</p>
-              <p className="mt-1 text-caption font-normal text-muted-foreground">{s.fillHint}</p>
-              <ul className="mt-2 flex flex-col">
-                {suggest.map((c) => (
-                  <li key={c.code} className="flex min-h-11 items-center gap-2 border-b last:border-b-0">
-                    <span className="label-mono shrink-0">{c.code}</span>
-                    <span className="line-clamp-2 min-w-0 flex-1 text-caption font-normal">{c.title}</span>
-                    {c.ects != null && <span className="label-mono shrink-0 text-muted-foreground">{ectsText(c.ects, locale)}</span>}
-                    <button
-                      type="button"
-                      className={`${BTN} h-8`}
-                      disabled={plan.items.some((x) => x.code === c.code)}
-                      onClick={() => add(c)}
-                      aria-label={`${s.add} ${c.code}`}
-                    >
-                      {s.add}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }
 
-/** One course in a term: status, ECTS share, issues; opens to move ("Move to…", no dragging needed), status, grade, remove. */
+/**
+ * One course in a term: status, ECTS share, issues. Opens to "Move to…" (pick a term, then Move: no dragging
+ * needed, WCAG 2.5.7), status, grade and remove. Focus follows the card after a move (UX-01).
+ */
 function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
-  const { s, locale, info, tn, edit, issuesFor, terms } = ctx;
+  const { s, locale, info, tn, edit, say, aim, claim, issuesFor, terms } = ctx;
   const [open, setOpen] = useState(false);
+  const [to, setTo] = useState(item.start_term);
   const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
   const c = info[item.code];
   const spanned = itemTerms(item, info);
   const k = spanned.indexOf(term);
-  const share = itemShares(item, info).get(term);
+  const shares = itemShares(item, info);
+  const share = shares.get(term);
+  const whole = [...shares.values()].reduce((a, b) => a + b, 0);
   const problems = issuesFor(item.item_id).filter((x) => x.severity !== "info");
   const clash = problems.some((x) => x.code === "schedule_clash" || x.code === "exam_clash");
   const worst = problems.some((x) => x.severity === "error") ? "error" : problems.length ? "warning" : null;
   const offered = (t: string) => !c?.periods.length || c.periods.includes(period(t));
+  useEffect(() => {
+    if (k === 0 && claim({ item: item.item_id })) button.current?.focus();
+  });
+
+  function move() {
+    if (to === item.start_term) return;
+    aim({ item: item.item_id });
+    edit((p) => applyOps(p, [{ type: "update", item_id: item.item_id, start_term: to }]), `${item.code} → ${tn(to)}`);
+    say(fill(s.moved, { code: item.code, term: tn(to) }));
+  }
 
   return (
     <li className={`relative rounded-md border py-2 pr-2.5 ${clash ? "pl-5" : "pl-2.5"} ${item.suggested ? "border-dashed border-foreground/50" : ""} ${item.status === "failed" ? "opacity-70" : ""}`}>
       {/* A clash: a hatched edge plus the word "Clash" below, never colour alone (UX-01). */}
       {clash && <span aria-hidden className="absolute inset-y-0 left-0 w-2.5 rounded-l-md border-r border-destructive" style={HATCH} />}
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex w-full min-w-0 items-start gap-2 text-left" aria-label={`${fill(s.edit, { code: item.code })}${c?.title ? `, ${c.title}` : ""}`}>
+      <button
+        ref={button}
+        type="button"
+        data-item={k === 0 ? item.item_id : undefined}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => {
+          setTo(item.start_term);
+          setOpen(!open);
+        }}
+        className="flex w-full min-w-0 items-start gap-2 rounded-sm text-left"
+        aria-label={`${fill(s.edit, { code: item.code })}${c?.title ? `, ${c.title}` : ""}`}
+      >
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
             <span className="label-mono">{item.code}</span>
-            {share != null && <span className="label-mono tabular-nums text-muted-foreground">{ectsText(share, locale)} ECTS</span>}
+            {share != null && (
+              <span className="label-mono tabular-nums text-muted-foreground">
+                {spanned.length > 1 ? fill(s.shareOf, { n: ectsText(share, locale), total: ectsText(whole, locale) }) : fill(s.ects, { n: ectsText(share, locale) })}
+              </span>
+            )}
           </span>
           {c?.title && <span className="mt-0.5 line-clamp-2 block text-caption font-normal [overflow-wrap:anywhere]">{c.title}</span>}
           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption font-normal text-muted-foreground">
@@ -232,7 +340,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
             {spanned.length > 1 && k < spanned.length - 1 && <span>{fill(s.continuesIn, { term: tn(spanned[k + 1]) })}</span>}
             {worst && (
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                <span aria-hidden className={`size-2 rotate-45 ${worst === "error" ? "bg-destructive" : "bg-warning"}`} />
+                <Marker severity={worst} />
                 {clash ? s.clash : s[worst]}
               </span>
             )}
@@ -244,21 +352,24 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
       </button>
       {open && (
         <div id={id} className="mt-2 flex flex-col gap-2 border-t pt-2">
-          <label className="flex items-center justify-between gap-2 text-caption">
-            {s.moveTo}
-            <select
-              className={SELECT}
-              value={item.start_term}
-              onChange={(e) => edit((p) => applyOps(p, [{ type: "update", item_id: item.item_id, start_term: e.target.value }]), `${item.code} → ${tn(e.target.value)}`)}
-            >
-              {[...new Set([item.start_term, ...terms])].sort((a, b) => ordinal(a) - ordinal(b)).map((t) => (
-                <option key={t} value={t}>
-                  {tn(t)}
-                  {offered(t) ? "" : ` (${s.notOffered})`}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex min-w-0 flex-1 items-center justify-between gap-2 text-caption">
+              {s.moveTo}
+              <select className={`${SELECT} min-w-0 flex-1`} value={to} onChange={(e) => setTo(e.target.value)}>
+                {[...new Set([item.start_term, ...terms])]
+                  .sort((a, b) => ordinal(a) - ordinal(b))
+                  .map((t) => (
+                    <option key={t} value={t}>
+                      {tn(t)}
+                      {offered(t) ? "" : ` (${s.notOffered})`}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <button type="button" className={`${BTN} h-9`} onClick={move} disabled={to === item.start_term}>
+              {s.move}
+            </button>
+          </div>
           <label className="flex items-center justify-between gap-2 text-caption">
             {s.status}
             <select className={SELECT} value={item.status} onChange={(e) => edit((p) => patch(p, item.item_id, { status: e.target.value as Status }), `${item.code}: ${s[e.target.value]}`)}>
@@ -292,7 +403,15 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
                 {s.keep}
               </button>
             )}
-            <button type="button" className={`${BTN} h-8`} onClick={() => edit((p) => applyOps(p, [{ type: "remove", item_id: item.item_id }]), `− ${item.code}`)}>
+            <button
+              type="button"
+              className={`${BTN} h-8`}
+              onClick={() => {
+                aim({ term });
+                edit((p) => applyOps(p, [{ type: "remove", item_id: item.item_id }]), `− ${item.code}`);
+                say(fill(s.removed, { code: item.code }));
+              }}
+            >
               {fill(s.remove, { code: item.code })}
             </button>
           </div>
@@ -528,28 +647,32 @@ function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
   );
 }
 
-/** PLAN-05: the issues grouped by term, in plain language, each with a one-click fix applying its fix_ops (one undo step). */
-function Checks({ ctx, check, ects }: { ctx: Ctx; check: Check; ects: Map<string, number> }) {
-  const { s, plan, info, tn, edit, locale } = ctx;
+
+/**
+ * PLAN-05: the issues grouped by term with counts (a long group starts folded), in plain language. Each names its
+ * course with a link to the card and offers "Apply fix" (the issue's fix_ops, one undo step), only on fresh results.
+ */
+function Checks({ ctx, check, semesterEcts }: { ctx: Ctx; check: Check; semesterEcts: (term: string) => number }) {
+  const { s, plan, info, tn, edit, say, locale } = ctx;
   const code = (id: string | null) => plan.items.find((i) => i.item_id === id)?.code ?? "";
-  const issues = check.result?.issues ?? [];
+  const issues = (check.result?.issues ?? []).filter((i) => i.severity !== "info" || i.item_id);
   const groups = new Map<string, Issue[]>();
   for (const i of issues) {
     const key = i.term ?? plan.items.find((x) => x.item_id === i.item_id)?.start_term ?? "";
     groups.set(key, [...(groups.get(key) ?? []), i]);
   }
   const order = [...groups.keys()].sort((a, b) => (a ? ordinal(a) : Infinity) - (b ? ordinal(b) : Infinity));
-  const status =
-    check.state === "paused" ? s.paused : check.state === "offline" ? s.offline : check.state === "limited" ? s.limited : check.state === "busy" && !check.result ? s.checking : null;
+  const fresh = check.state === "idle";
+  const stale = !!check.result && (check.state === "paused" || check.state === "offline" || check.state === "limited");
+  const status = check.state === "paused" ? s.paused : check.state === "offline" ? s.offline : check.state === "limited" ? s.limited : check.state === "busy" && !check.result ? s.checking : null;
   const problems = issues.filter((i) => i.severity !== "info").length;
 
   function text(i: Issue): string {
-    const semester = i.term ? [...ects].filter(([t]) => semesterOf(t) === semesterOf(i.term!)).reduce((a, [, n]) => a + n, 0) : 0;
     return fill(s[`i_${i.code}`] ?? s.i_other, {
       code: code(i.item_id),
       other: i.related.map(code).filter(Boolean).join(", "),
       term: i.term ? tn(i.term) : "",
-      n: ectsText(semester, locale),
+      n: i.term ? ectsText(semesterEcts(i.term), locale) : "",
       target: plan.ects_target,
     });
   }
@@ -564,9 +687,15 @@ function Checks({ ctx, check, ects }: { ctx: Ctx; check: Check; ects: Map<string
       )
       .join(" · ");
   }
+  function apply(i: Issue) {
+    const moved = i.fix_ops.find((o) => o.type === "update")?.item_id;
+    if (moved) ctx.aim({ item: moved });
+    edit((p) => applyOps(p, i.fix_ops, Object.fromEntries(Object.values(info).map((c) => [c.code, c.span]))), fixLabel(i.fix_ops));
+    say(fill(s.fixed, { what: fixLabel(i.fix_ops) }));
+  }
 
   return (
-    <aside aria-labelledby="checks-h" className="order-first min-w-0 lg:sticky lg:top-4 lg:order-none lg:self-start">
+    <aside aria-labelledby="checks-h" className="order-first min-w-0 lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
       <div className="flex items-baseline justify-between gap-2 border-b pb-2">
         <h2 id="checks-h" className="font-semibold">
           {s.checksH}
@@ -576,42 +705,66 @@ function Checks({ ctx, check, ects }: { ctx: Ctx; check: Check; ects: Map<string
         </span>
       </div>
       {status && <p className="mt-3 rounded-md border border-dashed px-3 py-2 text-caption font-normal">{status}</p>}
-      {check.result && problems === 0 && <p className="mt-3 text-caption font-normal">{s.allClear}</p>}
+      {stale && <p className="mt-2 text-caption font-normal">{s.stale}</p>}
+      {check.result && problems === 0 && !stale && <p className="mt-3 text-caption font-normal">{s.allClear}</p>}
       {check.result?.truncated && <p className="mt-3 text-caption font-normal">{s.truncated}</p>}
-      <div className={`mt-3 flex flex-col gap-4 transition-opacity duration-150 ${check.state === "busy" ? "opacity-60" : ""}`}>
+      <div className={`mt-3 flex flex-col gap-3 transition-opacity duration-150 ${fresh ? "" : "opacity-60"}`}>
         {order.map((term) => (
-          <section key={term || "plan"} aria-label={term ? tn(term) : s.wholePlan}>
-            <h3 className="label-mono text-muted-foreground">{term ? tn(term) : s.wholePlan}</h3>
-            <ul className="mt-1 flex flex-col gap-2">
-              {groups.get(term)!.map((i, n) => (
-                <li key={`${i.code}-${i.item_id}-${n}`} className="rounded-md border bg-card px-3 py-2 text-card-foreground">
-                  <p className="flex items-start gap-2 text-caption">
-                    <span aria-hidden className={`mt-1 size-2 shrink-0 ${i.severity === "error" ? "rotate-45 bg-destructive" : i.severity === "warning" ? "rotate-45 bg-warning" : "rounded-full border border-foreground"}`} />
-                    <span className="min-w-0">
-                      <span className="font-semibold">{s[i.severity]}: </span>
-                      <span className="font-normal [overflow-wrap:anywhere]">{text(i)}</span>
-                    </span>
+          <Group key={term || "plan"} title={term ? tn(term) : s.wholePlan} count={groups.get(term)!.length}>
+            {groups.get(term)!.map((i, n) => (
+              <li key={`${i.code}-${i.item_id}-${n}`} className="rounded-md border bg-card px-3 py-2 text-card-foreground">
+                <p className="flex items-start gap-2 text-caption">
+                  <Marker severity={i.severity} />
+                  <span className="min-w-0">
+                    <span className="font-semibold">{s[i.severity]}: </span>
+                    <span className="font-normal [overflow-wrap:anywhere]">{text(i)}</span>
+                  </span>
+                </p>
+                {/prereq|point_lock/.test(i.code) && i.message && (
+                  <p lang="en" className="mt-1 pl-4 text-caption font-normal text-muted-foreground [overflow-wrap:anywhere]">
+                    {i.message}
                   </p>
-                  {/prereq|point_lock/.test(i.code) && i.message && (
-                    <p lang="en" className="mt-1 pl-4 text-caption font-normal text-muted-foreground [overflow-wrap:anywhere]">
-                      {i.message}
-                    </p>
+                )}
+                <div className="mt-2 flex flex-wrap gap-2 pl-4">
+                  {i.item_id && code(i.item_id) && (
+                    <button type="button" className="inline-flex min-h-9 items-center text-caption text-link underline" onClick={() => focusItem(i.item_id!)}>
+                      {fill(s.showItem, { code: code(i.item_id) })}
+                    </button>
                   )}
                   {i.fix_ops.length > 0 && (
-                    <button
-                      type="button"
-                      className={`${BTN} mt-2 h-auto min-h-9 py-1 text-left`}
-                      onClick={() => edit((p) => applyOps(p, i.fix_ops, Object.fromEntries(Object.values(info).map((c) => [c.code, c.span]))), fixLabel(i.fix_ops))}
-                    >
+                    <button type="button" className={`${BTN} h-auto min-h-9 py-1 text-left`} disabled={!fresh} onClick={() => apply(i)}>
                       {fill(s.applyFix, { what: fixLabel(i.fix_ops) })}
                     </button>
                   )}
-                </li>
-              ))}
-            </ul>
-          </section>
+                </div>
+              </li>
+            ))}
+          </Group>
         ))}
       </div>
     </aside>
+  );
+}
+
+/** A term's issues: open when there are a few, folded when there are many. */
+function Group({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(count <= 4);
+  const id = useId();
+  return (
+    <section aria-label={title}>
+      <h3>
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-h-9 w-full items-center justify-between gap-2 text-left">
+          <span className="label-mono text-muted-foreground">{title}</span>
+          <span className="label-mono tabular-nums">
+            {count} <span aria-hidden>{open ? "−" : "+"}</span>
+          </span>
+        </button>
+      </h3>
+      {open && (
+        <ul id={id} className="mt-1 flex flex-col gap-2">
+          {children}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -29,7 +29,7 @@ export type LocalPlan = { id: string; versions: Version[]; cursor: number; until
 export type Store = { v: 1; active: string | null; plans: LocalPlan[] };
 
 export const KEY = "plans";
-export const BACKUP_KEY = "plans-unreadable"; // a store we could not read is kept here, never silently dropped
+export const BACKUP_KEY = "plans-backup"; // data we couldn't read, or are about to drop, is kept here first
 export const MAX_PLANS = 5;
 export const MAX_VERSIONS = 50;
 export const MAX_ITEMS = 100;
@@ -212,28 +212,48 @@ export function restore(p: LocalPlan, index: number, label: string, now: number)
 
 export const emptyStore = (): Store => ({ v: 1, active: null, plans: [] });
 
+export const STORE_VERSION = 1;
+
+/**
+ * Brings stored data written by an older version of this planner up to STORE_VERSION; null when it can't (corrupt,
+ * or written by a newer version: never guess at a future schema, keep it untouched instead).
+ * shortcut: v1 is the only schema so far; the one step is "no `v` but a plans array" (pre-release data). Add a step
+ * here per future version, with a test.
+ */
+export function migrate(data: unknown): Partial<Store> | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  if (d.v === undefined && Array.isArray(d.plans)) return { ...d, v: 1 } as Partial<Store>;
+  return d.v === STORE_VERSION ? (d as Partial<Store>) : null;
+}
+
 /**
  * The store from its JSON. `unreadable` is true when there was something that isn't a store (corrupt or from a
- * future version): the caller keeps the raw text in BACKUP_KEY before writing anything. Plans and versions that
- * don't validate are dropped one by one; at most MAX_PLANS are kept.
+ * newer version); `dropped` when some plans or versions didn't validate and were left out. In both cases the caller
+ * keeps the raw text in BACKUP_KEY before anything is written. At most MAX_PLANS are kept.
  */
-export function parseStore(raw: string | null): { store: Store; unreadable: boolean } {
-  if (raw === null) return { store: emptyStore(), unreadable: false };
+export function parseStore(raw: string | null): { store: Store; unreadable: boolean; dropped: boolean } {
+  if (raw === null) return { store: emptyStore(), unreadable: false, dropped: false };
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch {
-    return { store: emptyStore(), unreadable: true };
+    return { store: emptyStore(), unreadable: true, dropped: false };
   }
-  const d = data as Partial<Store> | null;
-  if (!d || d.v !== 1 || !Array.isArray(d.plans)) return { store: emptyStore(), unreadable: true };
+  const d = migrate(data);
+  if (!d || !Array.isArray(d.plans)) return { store: emptyStore(), unreadable: true, dropped: false };
   const plans: LocalPlan[] = [];
+  let dropped = d.plans.length > MAX_PLANS;
   for (const p of d.plans) {
-    if (!p || typeof p.id !== "string" || !Array.isArray(p.versions) || plans.some((x) => x.id === p.id)) continue;
+    if (!p || typeof p.id !== "string" || !Array.isArray(p.versions) || plans.some((x) => x.id === p.id)) {
+      dropped = true;
+      continue;
+    }
     const versions: Version[] = [];
     for (const v of p.versions.slice(-MAX_VERSIONS)) {
       const plan = cleanPlan(v?.plan);
       if (plan) versions.push({ plan, label: text(v.label, 120), at: Number(v.at) || 0 });
+      else dropped = true;
     }
     if (!versions.length) continue;
     const cursor = Number.isInteger(p.cursor) ? Math.min(Math.max(p.cursor, 0), versions.length - 1) : versions.length - 1;
@@ -241,25 +261,30 @@ export function parseStore(raw: string | null): { store: Store; unreadable: bool
     if (plans.length === MAX_PLANS) break;
   }
   const active = plans.some((p) => p.id === d.active) ? d.active! : (plans[0]?.id ?? null);
-  return { store: { v: 1, active, plans }, unreadable: plans.length === 0 && d.plans.length > 0 };
+  const unreadable = plans.length === 0 && d.plans.length > 0;
+  return { store: { v: 1, active, plans }, unreadable, dropped: dropped && !unreadable };
 }
 
-/** Reads the store, backing up anything unreadable first so a later save can't destroy it. */
-export function loadStore(storage: Pick<Storage, "getItem" | "setItem">): { store: Store; unreadable: boolean } {
+/** Keeps `raw` in BACKUP_KEY (one slot, the latest). False when storage refuses. */
+export function backup(storage: Pick<Storage, "setItem">, raw: string): boolean {
+  try {
+    storage.setItem(BACKUP_KEY, raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Reads the store, backing up anything unreadable or partly dropped first so a later save can't destroy it. */
+export function loadStore(storage: Pick<Storage, "getItem" | "setItem">): { store: Store; unreadable: boolean; dropped: boolean } {
   let raw: string | null = null;
   try {
     raw = storage.getItem(KEY);
   } catch {
-    return { store: emptyStore(), unreadable: false }; // storage blocked: the planner works for this visit only
+    return { store: emptyStore(), unreadable: false, dropped: false }; // storage blocked: the planner works for this visit only
   }
   const out = parseStore(raw);
-  if (out.unreadable && raw !== null) {
-    try {
-      storage.setItem(BACKUP_KEY, raw);
-    } catch {
-      // nothing more we can do; the planner still opens
-    }
-  }
+  if ((out.unreadable || out.dropped) && raw !== null) backup(storage, raw);
   return out;
 }
 
@@ -340,7 +365,10 @@ async function inflate(bytes: Uint8Array, format: "deflate" | "deflate-raw"): Pr
 export async function readImport(input: string): Promise<Plan | null> {
   const s = input.trim();
   if (!s) return null;
-  if (/(^|#)v1\./.test(s) && !s.startsWith("{")) return decodeLink(s);
+  if (/(^|#)v1\./.test(s) && !s.startsWith("{")) {
+    const linked = await decodeLink(s);
+    return linked && stripGrades(linked); // a link never carries grades (PLAN-01): drop any a crafted one has
+  }
   try {
     const data = JSON.parse(s);
     return cleanPlan(data?.plan_json ?? data); // also accepts get_shared_plan's and validate_plan's wrappers

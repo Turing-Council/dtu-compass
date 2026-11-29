@@ -16,6 +16,7 @@ import {
   loadStore,
   MAX_PLANS,
   MAX_VERSIONS,
+  migrate,
   newLocal,
   parseStore,
   readImport,
@@ -23,6 +24,7 @@ import {
   restore,
   saveStore,
   spanTerms,
+  STORE_VERSION,
   stripGrades,
   timeline,
   undo,
@@ -95,6 +97,24 @@ test("store: corrupt or foreign data is backed up, never overwritten; bad plans 
   assert.equal(out.unreadable, false);
   assert.deepEqual(out.store.plans.map((p) => p.id), ["a"]); // the broken one and the duplicate id are gone
   assert.equal(out.store.active, "a"); // an unknown active plan falls back to the first
+});
+
+test("store: schema versions migrate up, a newer version is never touched, partial drops are backed up", () => {
+  const p = newLocal(plan([item("i1", "00105", "2028-spring")]), "a", "x", 1);
+  assert.deepEqual(migrate({ plans: [p] }), { plans: [p], v: STORE_VERSION }); // unversioned pre-release data
+  assert.equal(migrate({ v: STORE_VERSION + 1, plans: [] }), null);
+  assert.equal(migrate("nope"), null);
+  const newer = JSON.stringify({ v: STORE_VERSION + 1, plans: [p] });
+  const s = memory({ [KEY]: newer });
+  assert.ok(loadStore(s).unreadable);
+  assert.equal(s.data[BACKUP_KEY], newer);
+  const partial = JSON.stringify({ v: 1, active: "a", plans: [p, { id: "b", versions: [{ plan: { items: 1 } }] }] });
+  const s2 = memory({ [KEY]: partial });
+  const out = loadStore(s2);
+  assert.ok(out.dropped);
+  assert.equal(out.store.plans.length, 1);
+  assert.equal(s2.data[BACKUP_KEY], partial);
+  assert.equal(parseStore(JSON.stringify({ v: 1, active: "a", plans: [p] })).dropped, false);
 });
 
 test("store: at most 5 plans load", () => {
@@ -172,6 +192,9 @@ test("links: a make_plan_link payload decodes in the browser; exports never carr
   assert.deepEqual(await readImport(payload), exported);
   assert.deepEqual(await readImport(JSON.stringify({ plan_json: exported })), exported); // agent output
   assert.deepEqual(await readImport(JSON.stringify(exported)), exported); // our JSON download
+  // A crafted link carrying grades: the import drops them.
+  const crafted = "v1." + deflateSync(JSON.stringify(withGrade)).toString("base64url");
+  assert.equal("grade" in (await readImport(`https://x/plan/import#${crafted}`)).items[0], false);
   assert.equal(await decodeLink("https://x/plan/import#v1.!!!"), null);
   assert.equal(await decodeLink("https://x/plan/import"), null);
   assert.equal(await readImport("hello"), null);

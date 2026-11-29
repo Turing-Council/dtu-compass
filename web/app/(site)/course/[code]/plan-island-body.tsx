@@ -17,6 +17,7 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
   const [planId, setPlanId] = useState("new");
   const [term, setTerm] = useState("");
   const [done, setDone] = useState<{ title: string; created: boolean } | null>(null);
+  const [failed, setFailed] = useState(false);
   const id = useId();
   const prefix = locale === "da" ? "/da" : "";
 
@@ -24,7 +25,13 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
     const loaded = loadStore(localStorage).store;
     setStore(loaded); // eslint-disable-line react-hooks/set-state-in-effect
     setPlanId(loaded.active ?? "new");
-    const onStorage = (e: StorageEvent) => e.key === KEY && setStore(parseStore(e.newValue).store);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEY) return;
+      const next = parseStore(e.newValue);
+      // Something this page can't fully read (a newer planner in another tab): take nothing, write nothing.
+      if (next.unreadable || next.dropped) setStore(null);
+      else setStore(next.store);
+    };
     addEventListener("storage", onStorage);
     return () => removeEventListener("storage", onStorage);
   }, []);
@@ -56,7 +63,8 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
     const plan = current(local);
     const updated = commit(local, { ...plan, items: [...plan.items, { item_id: newItemId(plan), code, start_term: choice, status: "planned" }] }, `+ ${code} · ${termName(choice, locale)}`, Date.now());
     next = { ...next, active: updated.id, plans: next.plans.map((p) => (p.id === updated.id ? updated : p)) };
-    saveStore(localStorage, next);
+    if (!saveStore(localStorage, next)) return setFailed(true); // nothing was added: say so, keep the picker open
+    setFailed(false);
     setStore(next);
     setPlanId(updated.id);
     setOpen(false);
@@ -110,6 +118,11 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
             <button type="button" className={`${BTN} h-11`} onClick={add}>
               {s.add}
             </button>
+            {failed && (
+              <p role="alert" className="basis-full text-caption font-medium">
+                {s.saveError}
+              </p>
+            )}
             {already && <p className="basis-full text-caption font-normal">{fill(s.alreadyIn, { plan: current(target!).title || s.untitled, term: termName(already.start_term, locale) })}</p>}
           </div>
         )}

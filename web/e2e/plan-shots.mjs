@@ -17,13 +17,17 @@ for (const scheme of ["light", "dark"]) {
     await shot("empty");
     await page.getByRole("button", { name: "Preview" }).first().click();
     await page.getByRole("button", { name: "Add as new plan" }).waitFor();
-    await page.getByText(/problems and|No problems/).waitFor();
+    await page.getByText(/to look at|No problems/).waitFor();
     await shot("template-preview");
     await page.getByRole("button", { name: "Add as new plan" }).click();
     await page.getByText(/to check|No clashes/).first().waitFor();
     await page.getByRole("button", { name: "Week" }).first().click();
     await page.getByRole("button", { name: /^Edit 00700/ }).first().click();
     await shot("plan");
+    await page.getByRole("button", { name: "Fill this term" }).first().click();
+    await page.getByText(/^Suggestions for/).waitFor();
+    await page.getByRole("button", { name: /^Add 009/ }).first().waitFor();
+    await shot("fill");
     await page.goto(`${base}/course/00105`);
     await page.getByRole("button", { name: "+ Add to plan" }).click();
     await shot("course");

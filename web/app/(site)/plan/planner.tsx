@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   addTerms,
+  backup,
   canRedo,
   canUndo,
   cleanPlan,
@@ -28,7 +29,7 @@ import {
 } from "@/lib/plan";
 import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink, type Template, templatePlan, templates } from "./actions";
 import { Board } from "./board";
-import { BTN, BTN_PRIMARY, FIELD, fill, type Info, type S, SELECT, termName } from "./shared";
+import { BTN, BTN_PRIMARY, FIELD, fill, type Info, plural, type S, SELECT, termName } from "./shared";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
 const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
@@ -38,22 +39,29 @@ export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" 
 function starts(now: Date): string[] {
   const first = defaultStart(now);
   const out: string[] = [];
-  for (let n = ordinal(first); out.length < 5; n++) {
-    const t = addTerms(first, n - ordinal(first));
+  for (let n = 0; out.length < 5; n++) {
+    const t = addTerms(first, n);
     if (t.endsWith("autumn") || t.endsWith("spring")) out.push(t);
   }
   return out;
 }
 
 /** The planner (PLAN-01…12): plan store, undo/redo, checks, start options and export. `mode="import"`: /plan/import. */
-export default function Planner({ s, locale, mode }: { s: S; locale: "en" | "da"; mode: "plan" | "import" }) {
+export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "en" | "da"; mode: "plan" | "import"; onReady?: () => void }) {
   const [store, setStore] = useState<Store | null>(null);
-  const [flags, setFlags] = useState({ unreadable: false, saveFailed: false });
+  const [flags, setFlags] = useState({ unreadable: false, saveFailed: false, frozen: false, addFailed: false });
   const [info, setInfo] = useState<Info>({});
   const [starting, setStarting] = useState(false);
   const [check, setCheck] = useState<Check>({ result: null, state: "idle" });
   const [online, setOnline] = useState(0); // bumps when the browser comes back online: run the checks again
+  const [said, say] = useState(""); // the live region: what an action just did (moves, removals, fixes)
   const fetched = useRef(new Set<string>());
+  const focusTitle = useRef(false);
+  const claimTitle = () => {
+    const want = focusTitle.current;
+    focusTitle.current = false;
+    return want;
+  };
   const seq = useRef(0);
   const prefix = locale === "da" ? "/da" : "";
   const tn = useCallback((t: string) => termName(t, locale), [locale]);
@@ -63,13 +71,19 @@ export default function Planner({ s, locale, mode }: { s: S; locale: "en" | "da"
     const { store: loaded, unreadable } = loadStore(localStorage);
     setStore(loaded); // eslint-disable-line react-hooks/set-state-in-effect
     setFlags((f) => ({ ...f, unreadable }));
+    onReady?.();
     try {
       setInfo(JSON.parse(localStorage.getItem(INFO_KEY) ?? "{}") ?? {});
     } catch {
       // a broken cache is only a cache
     }
     const onStorage = (e: StorageEvent) => {
-      if (e.key === KEY) setStore(parseStore(e.newValue).store);
+      if (e.key !== KEY) return;
+      const next = parseStore(e.newValue);
+      // Another tab wrote something this version can't fully read (a newer planner, say): take nothing from it and
+      // stop saving here, or the next save would overwrite it.
+      if (next.unreadable || next.dropped) setFlags((f) => ({ ...f, frozen: true }));
+      else setStore(next.store);
     };
     const onOnline = () => setOnline((n) => n + 1);
     addEventListener("storage", onStorage);
@@ -78,15 +92,17 @@ export default function Planner({ s, locale, mode }: { s: S; locale: "en" | "da"
       removeEventListener("storage", onStorage);
       removeEventListener("online", onOnline);
     };
-  }, []);
+  }, [onReady]);
 
   useEffect(() => {
-    if (store) setFlags((f) => ({ ...f, saveFailed: !saveStore(localStorage, store) })); // eslint-disable-line react-hooks/set-state-in-effect
-  }, [store]);
+    if (store && !flags.frozen) setFlags((f) => ({ ...f, saveFailed: !saveStore(localStorage, store) })); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [store, flags.frozen]);
 
   const active = store?.plans.find((p) => p.id === store.active) ?? null;
   const plan = active ? current(active) : null;
-  const planKey = plan ? JSON.stringify(plan) : "";
+  // Grades stay in this browser: everything posted to the server is the plan without them (PLAN-01, PLAN-03).
+  const shared = useMemo(() => (plan ? stripGrades(plan) : null), [plan]);
+  const sharedKey = shared ? JSON.stringify(shared) : "";
 
   // Course details for codes we don't know yet (once per code per visit).
   const missing = plan ? [...new Set(plan.items.map((i) => i.code))].filter((c) => !info[c]).join(",") : "";
@@ -94,49 +110,57 @@ export default function Planner({ s, locale, mode }: { s: S; locale: "en" | "da"
     const list = missing.split(",").filter((c) => c && !fetched.current.has(c));
     if (!list.length) return;
     list.forEach((c) => fetched.current.add(c));
-    void courseInfo(list).then((res) => {
-      if (isFailed(res)) {
-        list.forEach((c) => fetched.current.delete(c));
-        return;
-      }
-      setInfo((old) => {
-        const next = { ...old, ...Object.fromEntries(res.map((c) => [c.code, c])) };
-        try {
-          const entries = Object.entries(next).slice(-300);
-          localStorage.setItem(INFO_KEY, JSON.stringify(Object.fromEntries(entries)));
-        } catch {
-          // cache only
+    void courseInfo(list).then(
+      (res) => {
+        if (isFailed(res)) {
+          list.forEach((c) => fetched.current.delete(c));
+          return;
         }
-        return next;
-      });
-    }, () => list.forEach((c) => fetched.current.delete(c)));
+        setInfo((old) => {
+          const next = { ...old, ...Object.fromEntries(res.map((c) => [c.code, c])) };
+          try {
+            localStorage.setItem(INFO_KEY, JSON.stringify(Object.fromEntries(Object.entries(next).slice(-300))));
+          } catch {
+            // cache only
+          }
+          return next;
+        });
+      },
+      () => list.forEach((c) => fetched.current.delete(c)),
+    );
   }, [missing, online]);
 
   // PLAN-05: validate_plan after every change, debounced; a stale answer is dropped.
   useEffect(() => {
-    if (!planKey) return;
+    if (!sharedKey) return;
     const id = ++seq.current;
     setCheck((c) => ({ ...c, state: "busy" })); // eslint-disable-line react-hooks/set-state-in-effect
     const timer = setTimeout(async () => {
-      const res = await checkPlan(JSON.parse(planKey)).catch((): Failed => ({ error: "unavailable" }));
+      const res = await checkPlan(JSON.parse(sharedKey)).catch((): Failed => ({ error: "unavailable" }));
       if (id !== seq.current) return;
       if (!isFailed(res)) setCheck({ result: res, state: "idle" });
       else if (res.error === "limited") setCheck((c) => ({ ...c, state: "limited" }));
       else setCheck((c) => ({ ...c, state: navigator.onLine ? "paused" : "offline" }));
     }, 400);
     return () => clearTimeout(timer);
-  }, [planKey, online]);
+  }, [sharedKey, online]);
 
   const setActive = useCallback((fn: (p: LocalPlan) => LocalPlan) => {
     setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === st.active ? fn(p) : p)) } : st));
   }, []);
   const edit = useCallback((fn: (p: Plan) => Plan, label: string) => setActive((p) => commit(p, fn(current(p)), label, Date.now())), [setActive]);
 
+  /** Adds a plan and saves it at once. False (and an error on screen) when the browser won't store it. */
   function addPlan(p: Plan, label: string): boolean {
-    if (!store || store.plans.length >= MAX_PLANS) return false;
+    if (!store || store.plans.length >= MAX_PLANS || flags.frozen) return false;
     const local = newLocal(p, crypto.randomUUID(), label, Date.now());
     const next = { ...store, active: local.id, plans: [...store.plans, local] };
-    saveStore(localStorage, next); // now, not after the render: /plan/import navigates away right after
+    if (!saveStore(localStorage, next)) {
+      setFlags((f) => ({ ...f, addFailed: true }));
+      return false;
+    }
+    setFlags((f) => ({ ...f, addFailed: false }));
+    focusTitle.current = true;
     setStore(next);
     setStarting(false);
     return true;
@@ -154,13 +178,16 @@ export default function Planner({ s, locale, mode }: { s: S; locale: "en" | "da"
     return () => removeEventListener("keydown", onKey);
   }, [setActive]);
 
-  if (!store) return <p className="mt-6 text-muted-foreground">{s.loading}</p>;
+  if (!store) return null; // the loader's placeholder stays until here
 
+  const note = (text: string) => <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{text}</p>;
   const notes = (
-    <>
-      {flags.unreadable && <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{s.unreadable}</p>}
-      {flags.saveFailed && <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{s.saveFailed}</p>}
-    </>
+    <div role="status">
+      {flags.unreadable && note(s.unreadable)}
+      {flags.frozen && note(s.otherTab)}
+      {flags.saveFailed && note(s.saveFailed)}
+      {flags.addFailed && note(s.saveError)}
+    </div>
   );
 
   if (mode === "import") return <ImportLink s={s} tn={tn} prefix={prefix} full={store.plans.length >= MAX_PLANS} onAdd={addPlan} notes={notes} />;
@@ -177,24 +204,23 @@ export default function Planner({ s, locale, mode }: { s: S; locale: "en" | "da"
   return (
     <div className="mt-6">
       {notes}
-      {/* PLAN-01: said once a plan exists, every visit. */}
-      <p className="mb-5 flex gap-2 rounded-md border px-4 py-3 text-caption font-normal">
-        <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
-        {s.saved}
+      <p aria-live="polite" className="sr-only">
+        {said}
       </p>
-      <Toolbar s={s} store={store} active={active} plan={plan} prefix={prefix} setStore={setStore} setActive={setActive} edit={edit} onNew={() => setStarting(true)} />
-      <Board s={s} locale={locale} plan={plan} local={active} info={info} setInfo={setInfo} check={check} edit={edit} setView={(v) => setActive((p) => ({ ...p, ...v }))} tn={tn} />
+      <Toolbar s={s} store={store} active={active} plan={plan} prefix={prefix} claimTitle={claimTitle} setStore={setStore} setActive={setActive} edit={edit} onNew={() => setStarting(true)} />
+      <Board s={s} locale={locale} plan={plan} local={active} info={info} setInfo={setInfo} check={check} edit={edit} say={say} setView={(v) => setActive((p) => ({ ...p, ...v }))} tn={tn} />
     </div>
   );
 }
 
-/** Plan switcher, name, ECTS target, undo/redo, history and export. */
+/** Plan name and undo/redo/history always; switcher, settings and export under "Plan options" on phones. */
 function Toolbar({
   s,
   store,
   active,
   plan,
   prefix,
+  claimTitle,
   setStore,
   setActive,
   edit,
@@ -205,6 +231,7 @@ function Toolbar({
   active: LocalPlan;
   plan: Plan;
   prefix: string;
+  claimTitle: () => boolean;
   setStore: (st: Store) => void;
   setActive: (fn: (p: LocalPlan) => LocalPlan) => void;
   edit: (fn: (p: Plan) => Plan, label: string) => void;
@@ -213,10 +240,17 @@ function Toolbar({
   const [title, setTitle] = useState(plan.title);
   const [link, setLink] = useState<{ url: string; msg: string } | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
+  const [options, setOptions] = useState(false);
+  const [grades, setGrades] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const id = useId();
   useEffect(() => {
     setTitle(plan.title); // eslint-disable-line react-hooks/set-state-in-effect
     setLink(null); // a link is for the version it was made from
   }, [plan.title, active.id, active.cursor]);
+  useEffect(() => {
+    if (claimTitle()) heading.current?.focus(); // a new plan was just added: start from its name
+  }, [active.id, claimTitle]);
 
   function rename() {
     const next = title.trim().slice(0, 120);
@@ -226,7 +260,7 @@ function Toolbar({
 
   async function copyLink() {
     setLinkBusy(true);
-    const res = await planLink(plan).catch((): Failed => ({ error: "unavailable" }));
+    const res = await planLink(stripGrades(plan)).catch((): Failed => ({ error: "unavailable" }));
     setLinkBusy(false);
     if (isFailed(res) || !res.fragment) return setLink({ url: "", msg: s.linkFailed });
     const url = `${location.origin}${prefix}/plan/import#${res.fragment}`;
@@ -239,7 +273,8 @@ function Toolbar({
   }
 
   function download() {
-    const blob = new Blob([JSON.stringify(stripGrades(plan), null, 2)], { type: "application/json" });
+    // PLAN-01: an export has no grades unless the student asks for a private backup with them.
+    const blob = new Blob([JSON.stringify(grades ? plan : stripGrades(plan), null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${(plan.title || "plan").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "plan"}.json`;
@@ -249,6 +284,7 @@ function Toolbar({
 
   function remove() {
     if (!confirm(fill(s.deleteConfirm, { title: plan.title || s.untitled }))) return;
+    backup(localStorage, JSON.stringify(store)); // the last deletion can still be recovered by hand
     const plans = store.plans.filter((p) => p.id !== active.id);
     setStore({ ...store, plans, active: plans[0]?.id ?? null });
   }
@@ -256,101 +292,127 @@ function Toolbar({
   const versions = active.versions;
   return (
     <div className="flex flex-col gap-4 border-b pb-5">
-      <div className="flex flex-wrap items-end gap-3">
-        {store.plans.length > 1 && (
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="label-mono text-muted-foreground">{s.plans}</span>
-            <select className={`${SELECT} h-11 max-w-56`} value={active.id} onChange={(e) => setStore({ ...store, active: e.target.value })}>
-              {store.plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {current(p).title || s.untitled}
-                </option>
-              ))}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 ref={heading} tabIndex={-1} className="mr-auto min-w-0 text-h2 outline-none [overflow-wrap:anywhere]">
+          {plan.title || s.untitled}
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={BTN} onClick={() => setActive(undo)} disabled={!canUndo(active)} aria-keyshortcuts="Control+Z Meta+Z">
+            <span aria-hidden>↶</span> {s.undo}
+          </button>
+          <button type="button" className={BTN} onClick={() => setActive(redo)} disabled={!canRedo(active)} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">
+            <span aria-hidden>↷</span> {s.redo}
+          </button>
+          <button type="button" className={BTN} popoverTarget={`${id}-history`}>
+            {s.history}
+          </button>
+          <button type="button" className={`${BTN} lg:hidden`} aria-expanded={options} aria-controls={`${id}-options`} onClick={() => setOptions(!options)}>
+            {s.planOptions} <span aria-hidden>{options ? "−" : "+"}</span>
+          </button>
+        </div>
+      </div>
+      {/* A native popover: Escape and a click outside close it, and it sits above the page, not over the buttons. */}
+      <div id={`${id}-history`} popover="auto" className="m-auto max-h-[70vh] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border bg-popover p-2 text-popover-foreground backdrop:bg-black/30">
+        <p className="label-mono px-2 py-1 text-muted-foreground">{s.history}</p>
+        <ol>
+          {versions
+            .map((v, i) => [v, i] as const)
+            .reverse()
+            .map(([v, i]) => (
+              <li key={i} className="flex min-h-11 items-center gap-3 border-b px-2 py-1 last:border-b-0">
+                <span className="min-w-0 flex-1 text-caption font-normal">
+                  <span className="label-mono mr-2">{fill(s.version, { n: i + 1 })}</span>
+                  <span className="[overflow-wrap:anywhere]">{v.label}</span>
+                </span>
+                {i === active.cursor ? (
+                  <span className="label-mono text-muted-foreground">{s.current}</span>
+                ) : (
+                  <button type="button" className={BTN} onClick={() => setActive((p) => restore(p, i, fill(s.restored, { n: i + 1 }), Date.now()))}>
+                    {s.restore}
+                  </button>
+                )}
+              </li>
+            ))}
+        </ol>
+      </div>
+      <div id={`${id}-options`} className={`${options ? "flex" : "hidden"} flex-col gap-4 lg:flex`}>
+        <div className="flex flex-wrap items-end gap-3">
+          {store.plans.length > 1 && (
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label-mono text-muted-foreground">{s.plans}</span>
+              <select className={`${SELECT} h-11 max-w-64`} value={active.id} title={plan.title || s.untitled} onChange={(e) => setStore({ ...store, active: e.target.value })}>
+                {store.plans.map((p) => (
+                  <option key={p.id} value={p.id} title={current(p).title || s.untitled}>
+                    {current(p).title || s.untitled}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+            <span className="label-mono text-muted-foreground">{s.planTitle}</span>
+            <input
+              className={FIELD}
+              value={title}
+              maxLength={120}
+              placeholder={s.untitled}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={rename}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            />
+          </label>
+          <label className="flex w-40 flex-col gap-1">
+            <span className="label-mono text-muted-foreground">{s.target}</span>
+            <select className={`${SELECT} h-11`} value={plan.ects_target} onChange={(e) => edit((p) => ({ ...p, ects_target: Number(e.target.value) }), `ECTS ${e.target.value}`)}>
+              {[...new Set([20, 22.5, 25, 27.5, 30, 32.5, 35, plan.ects_target])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
             </select>
           </label>
-        )}
-        <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-          <span className="label-mono text-muted-foreground">{s.planTitle}</span>
-          <input
-            className={`${FIELD} font-medium`}
-            value={title}
-            maxLength={120}
-            placeholder={s.untitled}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={rename}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          />
-        </label>
-        <label className="flex w-36 flex-col gap-1">
-          <span className="label-mono text-muted-foreground">{s.target}</span>
-          <select className={`${SELECT} h-11`} value={plan.ects_target} onChange={(e) => edit((p) => ({ ...p, ects_target: Number(e.target.value) }), `ECTS ${e.target.value}`)}>
-            {[...new Set([20, 22.5, 25, 27.5, 30, 32.5, 35, plan.ects_target])].sort((a, b) => a - b).map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={BTN} onClick={copyLink} disabled={linkBusy}>
+            {s.copyLink}
+          </button>
+          <button type="button" className={BTN} onClick={download}>
+            {s.download}
+          </button>
+          <label className="flex min-h-9 items-center gap-2 text-caption font-normal">
+            <input type="checkbox" checked={grades} onChange={(e) => setGrades(e.target.checked)} className="size-4 accent-current" />
+            {s.includeGrades}
+          </label>
+          <span className="flex-1" />
+          <button type="button" className={BTN} onClick={onNew} disabled={store.plans.length >= MAX_PLANS} title={store.plans.length >= MAX_PLANS ? s.full : undefined}>
+            + {s.newPlan}
+          </button>
+          <button type="button" className={BTN} onClick={remove}>
+            {s.deletePlan}
+          </button>
+        </div>
+        <div aria-live="polite" className="empty:hidden">
+          {link && (
+            <div className="flex flex-col gap-2">
+              <p className="text-caption font-normal">{link.msg}</p>
+              {link.url && (
+                <label className="flex flex-col gap-1">
+                  <span className="sr-only">{s.linkLabel}</span>
+                  <input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} className={`${FIELD} h-9 font-mono text-caption`} />
+                </label>
+              )}
+            </div>
+          )}
+        </div>
+        <p className="text-caption font-normal text-muted-foreground">{s.noGrades}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={BTN} onClick={() => setActive(undo)} disabled={!canUndo(active)} aria-keyshortcuts="Control+Z Meta+Z">
-          <span aria-hidden>↶</span> {s.undo}
-        </button>
-        <button type="button" className={BTN} onClick={() => setActive(redo)} disabled={!canRedo(active)} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">
-          <span aria-hidden>↷</span> {s.redo}
-        </button>
-        <details className="relative">
-          <summary className={`${BTN} cursor-pointer list-none`}>{s.history}</summary>
-          <ol className="absolute left-0 top-full z-30 mt-1 max-h-80 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground">
-            {versions
-              .map((v, i) => [v, i] as const)
-              .reverse()
-              .map(([v, i]) => (
-                <li key={i} className="flex min-h-11 items-center gap-3 border-b px-2 py-1 last:border-b-0">
-                  <span className="min-w-0 flex-1 text-caption font-normal">
-                    <span className="label-mono mr-2">{fill(s.version, { n: i + 1 })}</span>
-                    <span className="[overflow-wrap:anywhere]">{v.label}</span>
-                  </span>
-                  {i === active.cursor ? (
-                    <span className="label-mono text-muted-foreground">{s.current}</span>
-                  ) : (
-                    <button type="button" className={BTN} onClick={() => setActive((p) => restore(p, i, fill(s.restored, { n: i + 1 }), Date.now()))}>
-                      {s.restore}
-                    </button>
-                  )}
-                </li>
-              ))}
-          </ol>
-        </details>
-        <span className="mx-1 hidden h-6 border-l sm:block" />
-        <button type="button" className={BTN} onClick={copyLink} disabled={linkBusy}>
-          {s.copyLink}
-        </button>
-        <button type="button" className={BTN} onClick={download}>
-          {s.download}
-        </button>
-        <span className="flex-1" />
-        <button type="button" className={BTN} onClick={onNew} disabled={store.plans.length >= MAX_PLANS} title={store.plans.length >= MAX_PLANS ? s.full : undefined}>
-          + {s.newPlan}
-        </button>
-        <button type="button" className={BTN} onClick={remove}>
-          {s.deletePlan}
-        </button>
-      </div>
-      <div aria-live="polite" className="empty:hidden">
-        {link && (
-          <div className="flex flex-col gap-2">
-            <p className="text-caption font-normal">{link.msg}</p>
-            {link.url && (
-              <label className="flex flex-col gap-1">
-                <span className="sr-only">{s.linkLabel}</span>
-                <input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} className={`${FIELD} h-9 font-mono text-caption`} />
-              </label>
-            )}
-          </div>
-        )}
-      </div>
-      <p className="text-caption font-normal text-muted-foreground">{s.noGrades}</p>
+      {/* PLAN-01: said once a plan exists, every visit. */}
+      <p className="flex gap-2 text-caption font-normal text-muted-foreground">
+        <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
+        {s.saved}
+      </p>
     </div>
   );
 }
@@ -365,8 +427,10 @@ function Start({ s, tn, full, onCreate, onCancel }: { s: S; tn: (t: string) => s
   const [blankTitle, setBlankTitle] = useState("");
   const [preview, setPreview] = useState<{ plan: Plan; warnings: string[]; fromLink: boolean; label: string } | null>(null);
   const [msg, setMsg] = useState("");
+  const [file, setFile] = useState("");
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  const fileId = useId();
 
   useEffect(() => {
     void templates().then(
@@ -423,11 +487,12 @@ function Start({ s, tn, full, onCreate, onCancel }: { s: S; tn: (t: string) => s
   }
 
   const card = "flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-5 text-card-foreground";
+  const picked = list && list !== "failed" ? list.find((x) => x.id === tpl) : undefined;
   return (
     <section aria-labelledby="start-h" className="mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h2 id="start-h" className="text-h2">
+          <h2 id="start-h" className="text-[1.375rem] font-semibold leading-tight">
             {s.startH}
           </h2>
           <p className="mt-1 text-muted-foreground">{s.startLead}</p>
@@ -438,7 +503,7 @@ function Start({ s, tn, full, onCreate, onCancel }: { s: S; tn: (t: string) => s
           </button>
         )}
       </div>
-      {full && <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{s.full}</p>}
+      {full && note(s.full)}
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <div className={card}>
           <h3 className="font-semibold">{s.fromTemplate}</h3>
@@ -451,18 +516,21 @@ function Start({ s, tn, full, onCreate, onCancel }: { s: S; tn: (t: string) => s
             <>
               <label className="flex flex-col gap-1">
                 <span className="label-mono text-muted-foreground">{s.programme}</span>
-                <select className={`${SELECT} h-11`} value={tpl} onChange={(e) => setTpl(e.target.value)}>
+                <select className={`${SELECT} h-11 w-full`} value={tpl} onChange={(e) => setTpl(e.target.value)} title={picked?.title}>
                   {list.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.programme ? `${t.programme} · ${t.title}` : t.title}
+                    <option key={t.id} value={t.id} title={t.title}>
+                      {t.programme ?? t.title}
                     </option>
                   ))}
                 </select>
               </label>
-              {(() => {
-                const t = list.find((x) => x.id === tpl);
-                return t && <p className="text-caption font-normal text-muted-foreground">{fill(s.templateMeta, { n: t.items, ects: t.ects, s: t.suggested })}</p>;
-              })()}
+              {picked && (
+                <p className="text-caption font-normal text-muted-foreground">
+                  <span className="text-foreground [overflow-wrap:anywhere]">{picked.title}</span>
+                  <br />
+                  {fill(s.templateMeta, { n: picked.items, ects: picked.ects, s: picked.suggested })}
+                </p>
+              )}
               <TermSelect s={s} tn={tn} options={options} value={tplStart} onChange={setTplStart} />
               <button type="button" className={`${BTN_PRIMARY} mt-auto`} onClick={fromTemplate} disabled={busy || full || !tpl}>
                 {s.preview}
@@ -494,18 +562,23 @@ function Start({ s, tn, full, onCreate, onCancel }: { s: S; tn: (t: string) => s
             <span className="text-caption font-normal text-muted-foreground">{s.importHint}</span>
             <textarea ref={box} rows={4} maxLength={20000} aria-label={s.importLabel} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-caption text-card-foreground focus-visible:border-ring" />
           </label>
-          <label className="flex flex-col gap-1 text-caption font-normal text-muted-foreground">
-            {s.importFile}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <input
+              id={fileId}
               type="file"
               accept="application/json,.json"
-              className="text-caption file:mr-3 file:h-9 file:rounded-md file:border file:border-input file:bg-card file:px-3 file:text-foreground"
+              className="peer sr-only"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
+                setFile(f?.name ?? "");
                 if (f && f.size < 200_000) void fromImport(await f.text());
               }}
             />
-          </label>
+            <label htmlFor={fileId} className={`${BTN} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-ring`}>
+              {s.chooseFile}
+            </label>
+            <span className="min-w-0 truncate text-caption font-normal text-muted-foreground">{file || s.noFile}</span>
+          </div>
           <button type="button" className={`${BTN} mt-auto h-11 text-body`} onClick={() => fromImport(box.current?.value ?? "")} disabled={busy || full}>
             {s.preview}
           </button>
@@ -517,6 +590,8 @@ function Start({ s, tn, full, onCreate, onCancel }: { s: S; tn: (t: string) => s
     </section>
   );
 }
+
+const note = (text: string) => <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{text}</p>;
 
 function TermSelect({ s, tn, options, value, onChange }: { s: S; tn: (t: string) => string; options: string[]; value: string; onChange: (t: string) => void }) {
   return (
@@ -555,26 +630,44 @@ function Preview({
 }) {
   const [checked, setChecked] = useState<Checked | "failed" | null>(null);
   useEffect(() => {
-    void checkPlan(plan).then((r) => setChecked(isFailed(r) ? "failed" : r), () => setChecked("failed"));
+    void checkPlan(stripGrades(plan)).then((r) => setChecked(isFailed(r) ? "failed" : r), () => setChecked("failed"));
   }, [plan]);
   const terms = [...new Set(plan.items.map((i) => i.start_term))].sort((a, b) => ordinal(a) - ordinal(b));
-  const count = (sev: string) => (checked && checked !== "failed" ? checked.issues.filter((i) => i.severity === sev).length : 0);
+  const found = checked && checked !== "failed" ? checked.issues.filter((i) => i.severity !== "info") : [];
+  const errors = found.filter((i) => i.severity === "error").length;
   return (
     <section aria-labelledby="preview-h" className="mt-8 rounded-lg border bg-card p-5 text-card-foreground">
-      <p className="label-mono text-muted-foreground" id="preview-h">
-        {s.previewH}
-      </p>
+      <p className="label-mono text-muted-foreground">{s.previewH}</p>
       {fromLink && (
         <p className="mt-3 flex gap-2 rounded-md border border-dashed px-3 py-2 text-caption font-normal">
           <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
           {s.fromLink}
         </p>
       )}
-      <h2 className="mt-3 text-h2 [overflow-wrap:anywhere]">{plan.title || s.untitled}</h2>
-      <p className="mt-1 text-muted-foreground">{fill(s.previewMeta, { n: plan.items.length, t: terms.length })}</p>
-      <p className="mt-1 text-caption font-normal" aria-live="polite">
-        {checked === null ? s.checking : checked === "failed" ? s.previewUnchecked : count("error") + count("warning") ? fill(s.previewIssues, { e: count("error"), w: count("warning") }) : s.previewNoIssues}
-      </p>
+      <h2 id="preview-h" className="mt-3 text-h2 [overflow-wrap:anywhere]">
+        {plan.title || s.untitled}
+      </h2>
+      <p className="mt-1 text-muted-foreground">{fill(s.previewMeta, { courses: plural(s, "courses", plan.items.length), terms: plural(s, "terms", terms.length) })}</p>
+      <div className="mt-2 text-caption font-normal" aria-live="polite">
+        {checked === null ? (
+          s.checking
+        ) : checked === "failed" ? (
+          s.previewUnchecked
+        ) : found.length ? (
+          <>
+            <p>{fill(s.previewIssues, { problems: plural(s, "problems", errors), warnings: plural(s, "warnings", found.length - errors) })}</p>
+            <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+              {found.slice(0, 5).map((i, n) => (
+                <li key={n} className="[overflow-wrap:anywhere]">
+                  {i.message}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          s.previewNoIssues
+        )}
+      </div>
       {warnings.length > 0 && (
         <ul className="mt-3 flex flex-col gap-1">
           {warnings.map((w) => (
@@ -601,7 +694,7 @@ function Preview({
           </div>
         ))}
       </dl>
-      {full && <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{s.full}</p>}
+      {full && note(s.full)}
       <div className="mt-5 flex flex-wrap gap-3">
         <button type="button" className={BTN_PRIMARY} onClick={onAdd} disabled={full}>
           {s.addAsNew}
@@ -627,7 +720,7 @@ function ImportLink({ s, tn, prefix, full, onAdd, notes }: { s: S; tn: (t: strin
       setPlan(p ? { ...p, title: p.title || s.untitled } : "none");
     }
   }, [s.untitled]);
-  if (plan === null) return <p className="mt-6 text-muted-foreground">{s.loading}</p>;
+  if (plan === null) return <p className="mt-6 min-h-96 text-muted-foreground">{s.loading}</p>;
   if (plan === "none") {
     return (
       <div className="mt-6">
@@ -649,6 +742,7 @@ function ImportLink({ s, tn, prefix, full, onAdd, notes }: { s: S; tn: (t: strin
         fromLink
         full={full}
         onAdd={() => {
+          // Only once it is really saved: on a failure the error above says so and the page stays.
           if (onAdd(plan, s.importH)) router.push(`${prefix}/plan`);
         }}
       />

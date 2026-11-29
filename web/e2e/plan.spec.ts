@@ -2,6 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 
 const DOWN = `http://localhost:${PORTS.downWeb}`;
+async function streamText(stream: NodeJS.ReadableStream): Promise<string> {
+  let out = "";
+  for await (const chunk of stream) out += chunk.toString();
+  return out;
+}
 const checks = (page: Page) => page.getByRole("complementary", { name: "Checks" });
 
 async function fromTemplate(page: Page) {
@@ -12,6 +17,8 @@ async function fromTemplate(page: Page) {
   await expect(page.getByRole("heading", { name: "Example BSc, first year" })).toBeVisible();
   await page.getByRole("button", { name: "Add as new plan" }).click();
   await expect(page.getByText("Saved in this browser only.")).toBeVisible(); // PLAN-01
+  // Focus lands on the new plan's name, so keyboard and screen-reader users start there.
+  await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
 }
 
 test.describe("planner", () => {
@@ -54,7 +61,7 @@ test.describe("planner", () => {
     await page.getByRole("button", { name: "Start blank" }).click();
     const firstTerm = page.locator("[data-term]").first();
     await firstTerm.getByRole("button", { name: /^Add a course to/ }).click();
-    await firstTerm.getByRole("combobox").fill("algo");
+    await page.getByRole("combobox", { name: /^Add a course to/ }).fill("algo");
     await page.getByRole("option", { name: /00105/ }).click();
     await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible();
 
@@ -74,7 +81,7 @@ test.describe("planner", () => {
     await expect(page.getByRole("button", { name: /^Edit 00105/ })).toContainText("Passed · 12");
     await page.reload();
     await expect(page.getByRole("button", { name: /^Edit 00105/ })).toContainText("Passed · 12");
-    await page.getByText("History").click();
+    await page.getByRole("button", { name: "History" }).click();
     await page.getByRole("button", { name: "Restore" }).last().click();
     await expect(page.getByRole("button", { name: /^Edit 00105/ })).toHaveCount(0);
     await page.getByRole("button", { name: "Undo" }).click();
@@ -87,16 +94,29 @@ test.describe("planner", () => {
     const move = page.getByRole("combobox", { name: "Move to…" });
     const spring = await move.locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).find((v) => v.endsWith("-spring")));
     await move.selectOption(spring!);
-    await expect(page.locator("[data-term$=spring]").first().getByRole("button", { name: /^Edit 00102/ })).toBeVisible();
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    const moved = page.locator("[data-term$=spring]").first().getByRole("button", { name: /^Edit 00102/ });
+    await expect(moved).toBeVisible();
+    await expect(moved).toBeFocused(); // focus follows the card (UX-01)
+    await expect(page.getByText(/^Moved 00102 to Spring \d{4}\.$/)).toBeAttached(); // and the live region says so
+    await moved.click();
+    await page.getByRole("button", { name: "Remove 00102" }).click();
+    await expect(page.locator("[data-term$=spring]").first().getByRole("heading", { level: 3 })).toBeFocused();
+    await expect(page.getByText("Removed 00102.")).toBeAttached();
     await page.locator("[data-term$=autumn]").first().getByRole("button", { name: "Fill this term" }).click();
     await expect(page.getByText(/^Suggestions for Autumn/)).toBeVisible();
-    await page.locator("[data-term$=autumn]").first().getByRole("button", { name: /^Add 009/ }).first().click();
+    await expect(page.getByText(/Rating \d\.\d\/5 \(\d+\)|No rating yet/).first()).toBeVisible(); // the same numbers as a search row
+    await page.getByRole("button", { name: /^Add 009/ }).first().click();
     await expect(page.getByRole("button", { name: /^Edit 009/ }).first()).toBeVisible();
   });
 
   test("phones get a per-day list instead of the week grid, with clashes in words (UX-02)", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await fromTemplate(page);
+    // The plan's settings fold away on phones.
+    await expect(page.getByRole("textbox", { name: "Plan name" })).toBeHidden();
+    await page.getByRole("button", { name: /^Plan options/ }).click();
+    await expect(page.getByRole("textbox", { name: "Plan name" })).toBeVisible();
     await page.getByRole("button", { name: "Week" }).first().click();
     await expect(page.getByRole("table")).toBeHidden();
     await expect(page.getByText(/8–12 · 00101, 00700 · Clash/).last()).toBeVisible();
@@ -108,7 +128,7 @@ test.describe("planner", () => {
     await page.goto("/plan");
     await page.getByRole("textbox", { name: "Plan link, plan JSON or studieplan text" }).fill("00101 Introduction to Programming\n00102 Discrete Mathematics");
     await page.getByRole("button", { name: "Preview" }).last().click();
-    await expect(page.getByText("2 courses over 1 terms")).toBeVisible();
+    await expect(page.getByText("2 courses over 1 term", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Add as new plan" }).click();
     await expect(page.getByRole("button", { name: /^Edit 00101/ })).toBeVisible();
   });
@@ -118,7 +138,7 @@ test.describe("planner", () => {
     await page.evaluate(() => localStorage.setItem("plans", "{oops"));
     await page.reload();
     await expect(page.getByText("We couldn't read the plans saved in this browser.")).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem("plans-unreadable"))).toBe("{oops");
+    expect(await page.evaluate(() => localStorage.getItem("plans-backup"))).toBe("{oops");
     await page.goto("/plan/import#v1.garbage!");
     await expect(page.getByText("This link has no plan in it.")).toBeVisible();
   });
@@ -146,6 +166,35 @@ test.describe("planner", () => {
     await expect.poll(() => chip.evaluate((el) => getComputedStyle(el, "::after").content)).toBe('"✓ in your plan"');
     await page.goto("/plan");
     await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible();
+  });
+
+  test("grades never leave the browser: not in checks, links or a default download", async ({ page }) => {
+    const bodies: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST") bodies.push(r.postData() ?? "");
+    });
+    await fromTemplate(page);
+    await page.getByRole("button", { name: /^Edit 00101/ }).click();
+    await page.getByRole("combobox", { name: "Status" }).selectOption("passed");
+    await page.getByRole("combobox", { name: "Grade (private)" }).selectOption("12");
+    await expect(page.getByRole("button", { name: /^Edit 00101/ })).toContainText("Passed · 12");
+    await expect(checks(page).getByText("Checking…")).toHaveCount(0);
+    await page.getByRole("button", { name: "Copy link" }).click();
+    const link = await page.getByRole("textbox", { name: "Plan link" }).inputValue();
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const b of bodies) expect(b).not.toMatch(/"grade"/);
+    const inLink = await page.evaluate(async (l) => {
+      const b64 = l.split("#v1.")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
+    }, link);
+    expect(inLink).toContain("00101");
+    expect(inLink).not.toContain("grade");
+    const [plain] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download JSON" }).click()]);
+    expect(await streamText(await plain.createReadStream())).not.toContain("grade");
+    await page.getByRole("checkbox", { name: /Include my grades/ }).check();
+    const [backup] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download JSON" }).click()]);
+    expect(await streamText(await backup.createReadStream())).toContain('"grade": 12');
   });
 
   test("Danish planner", async ({ page }) => {

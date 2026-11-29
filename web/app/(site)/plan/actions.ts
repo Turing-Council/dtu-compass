@@ -34,9 +34,12 @@ async function guarded<T>(cost: number, run: () => Promise<T>): Promise<T | Fail
   }
 }
 
-/** A plan as validate_plan's `plan_json` (defaults written out: the generated types require them). */
-function planJson(plan: Plan, grades: boolean): Schemas["PlanJsonIn"] {
-  const p = grades ? plan : stripGrades(plan);
+/**
+ * A plan as validate_plan's `plan_json` (defaults written out: the generated types require them). Grades never
+ * leave the web server either: the browser strips them before posting, and this strips them again.
+ */
+function planJson(plan: Plan): Schemas["PlanJsonIn"] {
+  const p = stripGrades(plan);
   return {
     title: p.title || null,
     programme: p.programme ?? null,
@@ -57,12 +60,12 @@ export type Issue = {
 };
 export type Checked = { issues: Issue[]; ects: { term: string; ects: number }[]; truncated: boolean };
 
-/** PLAN-05: every check on the plan as it is now (validate_plan). Grades are sent (they're private, never kept). */
+/** PLAN-05: every check on the plan as it is now (validate_plan). Grades are never sent. */
 export async function checkPlan(raw: unknown): Promise<Checked | Failed> {
   const plan = cleanPlan(raw);
   if (!plan) return { error: "invalid" };
   return guarded(1, async () => {
-    const out = await api.validatePlan({ plan_json: planJson(plan, true) });
+    const out = await api.validatePlan({ plan_json: planJson(plan) });
     return {
       issues: out.issues.map((i) => ({ code: i.code, severity: i.severity, item_id: i.item_id, related: i.related_item_ids, term: i.term, message: i.message, fix_ops: i.fix_ops })),
       ects: out.ects_by_term.map((t) => ({ term: t.term, ects: t.ects })),
@@ -80,6 +83,9 @@ export type CourseInfo = {
   periods: string[];
   weeks: number | null;
   span: number | null;
+  /** Suggestions only: the student rating and its number of responses (UX-05). */
+  rating?: number | null;
+  votes?: number | null;
 };
 
 /** Titles, ECTS, slots and periods for the plan's courses (get_courses, summary). Unknown codes are left out. */
@@ -130,7 +136,7 @@ export async function planLink(raw: unknown): Promise<{ fragment: string } | Fai
   const plan = cleanPlan(raw);
   if (!plan) return { error: "invalid" };
   return guarded(1, async () => {
-    const { url } = await api.makePlanLink({ plan_json: planJson(plan, false) });
+    const { url } = await api.makePlanLink({ plan_json: planJson(plan) });
     // The page builds the URL on its own origin and language; only the `v1.…` payload is taken from the tool.
     return { fragment: url.split("#").at(-1) ?? "" };
   });
@@ -189,7 +195,7 @@ export async function fillTerm(raw: unknown, term: unknown, busy: unknown): Prom
   return guarded(1, async () => {
     const res = await api.recommendCourses({
       basket_codes: codes,
-      limit: 8,
+      limit: 16, // the browser leaves out courses that would push the semester far over target
       filter: { periods: [term.slice(5)], exclude_slots: blocks.flatMap((b) => [`E${b}`, `F${b}`]), include_discontinued: false },
     });
     return res.items.map((c) => ({
@@ -200,6 +206,8 @@ export async function fillTerm(raw: unknown, term: unknown, busy: unknown): Prom
       periods: c.offered_periods,
       weeks: null,
       span: null,
+      rating: c.rating,
+      votes: c.votes,
     }));
   });
 }
