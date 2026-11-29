@@ -230,9 +230,12 @@ def test_v1_tools_leaves_out_user_tools_but_rest_serves_them(post_client: TestCl
     assert names == {"echo"}  # `mine` needs sign-in: not on the public surface
 
 
-def test_user_tool_without_sign_in_is_401(post_client: TestClient) -> None:
-    r = post_client.post("/api/v1/mine", json={"text": "a"})
-    assert r.status_code == 401 and r.json()["code"] == "auth_required"
+def test_user_tool_is_401_on_rest_even_with_a_bearer(post_client: TestClient) -> None:
+    """Sign-in tools are /mcp only (AGT-03); a personal token is not accepted on REST."""
+    for headers in ({}, {"Authorization": "Bearer dtuca_pat_anything"}):
+        r = post_client.post("/api/v1/mine", json={"text": "a"}, headers=headers)
+        assert r.status_code == 401 and r.json()["code"] == "sign_in_tool_not_on_rest"
+        assert "/mcp" in r.json()["fix"]
 
 
 # --- flatten / nest ---------------------------------------------------------------------------

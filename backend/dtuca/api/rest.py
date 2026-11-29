@@ -3,7 +3,10 @@
 Read tools that take only course parameters become ``GET /api/v1/{name}``: query parameters,
 arrays as repeated parameters, the fields of a nested model (``filter``) flattened to the top
 level. They are CDN-cacheable (§4.6). Everything else is ``POST /api/v1/{name}`` with the input
-model as JSON body. ``GET /v1/tools`` lists the same tools as OpenAI function definitions.
+model as JSON body. The sign-in tools (``auth="user"``) are generated too (registry parity) but
+answer 401 here: they are ``/mcp`` only (AGT-03) and personal tokens are not accepted on REST
+(AGT-07). They start working when web sign-in (#79) defines the web-session credential.
+``GET /v1/tools`` lists the public tools as OpenAI function definitions.
 """
 
 import hashlib
@@ -11,11 +14,12 @@ import inspect
 from importlib.metadata import version
 from typing import Annotated, Any
 
-from fastapi import Body, FastAPI, Query, Request, Response
+from fastapi import Body, Depends, FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, create_model
 
 from dtuca.api.clientip import client_ip
+from dtuca.auth import AuthError
 from dtuca.tools.registry import (
     REGISTRY,
     CallerKind,
@@ -82,6 +86,27 @@ def _context(request: Request) -> ToolCtx:
     )
 
 
+def _not_over_rest(name: str) -> AuthError:
+    return AuthError(
+        "sign_in_tool_not_on_rest",
+        f"{name} is a sign-in tool: it is served on /mcp only, and personal access tokens are "
+        "not accepted on the REST API.",
+        "Call it over MCP at /mcp with `Authorization: Bearer dtuca_pat_...`. REST access for "
+        "signed-in users comes with web sign-in.",
+        401,
+        "Bearer",  # no resource_metadata: that document describes /mcp, not this API
+    )
+
+
+def _refuse(defn: ToolDef) -> Any:
+    """A dependency, so the 401 comes before the body is validated."""
+
+    async def refuse() -> None:
+        raise _not_over_rest(defn.name)
+
+    return refuse
+
+
 def _signature(**params: Any) -> inspect.Signature:
     return inspect.Signature(
         [
@@ -136,7 +161,7 @@ def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
     }
     for defn in registry.tools.values():
         extra: dict[int | str, dict[str, Any]] = (
-            {401: {"model": ErrorBody, "description": "Sign-in required"}}
+            {401: {"model": ErrorBody, "description": "Sign-in tools are /mcp only (see /mcp)"}}
             if defn.auth == "user"
             else {}
         )
@@ -148,6 +173,7 @@ def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
             summary=defn.name,
             description=defn.description,
             tags=["tools"],
+            dependencies=[Depends(_refuse(defn))] if defn.auth == "user" else None,
             response_model=None,
             responses={
                 200: {"model": defn.output_model, "description": "Tool output"},

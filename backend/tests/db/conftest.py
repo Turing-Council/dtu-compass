@@ -3,9 +3,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session, sessionmaker
 
+from dtuca.db import models as m
 from dtuca.db.session import make_engine
 
 ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
@@ -44,3 +47,13 @@ def engine() -> Iterator[Engine]:
         conn.execute(text("CREATE SCHEMA public"))
     yield eng
     eng.dispose()
+
+
+@pytest.fixture
+def factory(alembic_cfg: Config, engine: Engine) -> Iterator[sessionmaker[Session]]:
+    """Sessions on a migrated, emptied database (modules may define their own ``factory``)."""
+    command.upgrade(alembic_cfg, "head")
+    f = sessionmaker(engine, expire_on_commit=False)
+    with f.begin() as s:
+        s.add(m.DatasetRelease(id=3, status="published"))
+    yield f

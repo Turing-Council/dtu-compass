@@ -13,9 +13,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
 import dtuca.tools  # noqa: F401  (registers the tools)
+from dtuca import auth
 from dtuca.api import clientip
 from dtuca.api.limits import BodyLimit
-from dtuca.api.mcp import PublicMcp, security_from_env
+from dtuca.api.mcp import McpEndpoint, security_from_env
 from dtuca.api.rest import NO_STORE, mount_rest
 from dtuca.catalogue.snapshot import Snapshot, SnapshotHolder
 from dtuca.db.session import database_url
@@ -50,17 +51,24 @@ def create_app(
     ``sessions``: database sessions for the tools that keep data (templates, feedback); default
     is a pool on ``DATABASE_URL`` (none without it: those tools answer 503).
     ``mcp_security``: default from ``MCP_ALLOWED_HOSTS`` / ``MCP_ALLOWED_ORIGINS``."""
-    mcp = PublicMcp(
-        registry,
-        lambda: s.snapshot if (s := app.state.snapshots) else None,
-        mcp_security or security_from_env(),
-        lambda: app.state.sessions,
-    )
+    security = mcp_security or security_from_env()
+
+    def endpoint(*, signed_in: bool) -> McpEndpoint:
+        return McpEndpoint(
+            registry,
+            lambda: s.snapshot if (s := app.state.snapshots) else None,
+            security,
+            lambda: app.state.sessions,
+            signed_in=signed_in,
+        )
+
+    mcp, mcp_signed_in = endpoint(signed_in=False), endpoint(signed_in=True)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         clientip.check_env()  # a bad CIDR or limit stops the server here, not every request
         feedback.check_env()
+        auth.check_env()
         owned = None
         if snapshots is None and os.environ.get("DATABASE_URL"):
             owned = SnapshotHolder.from_env()
@@ -74,7 +82,7 @@ def create_app(
         if owned:
             await owned.start()  # loads in the background; /readyz is 503 until it has
         # The mounted MCP app has no lifespan of its own; its session manager runs here.
-        async with mcp.manager.run():
+        async with mcp.manager.run(), mcp_signed_in.manager.run():
             yield
         if owned:
             await owned.stop()
@@ -88,7 +96,9 @@ def create_app(
 
     @app.exception_handler(ToolError)
     async def tool_error(request: Request, e: ToolError) -> JSONResponse:
-        return JSONResponse(e.body(), status_code=e.status, headers=NO_STORE)
+        return JSONResponse(
+            e.body(), status_code=e.status, headers={**NO_STORE, **getattr(e, "headers", {})}
+        )
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, e: RequestValidationError) -> JSONResponse:
@@ -129,9 +139,18 @@ def create_app(
             "data_as_of": snap.data_as_of.model_dump(mode="json"),
         }
 
+    @app.get("/.well-known/oauth-protected-resource", include_in_schema=False)
+    @app.get("/.well-known/oauth-protected-resource/mcp", include_in_schema=False)
+    async def protected_resource() -> JSONResponse:
+        """RFC 9728 metadata for ``/mcp``; names no authorisation server yet (dtuca.auth). Cached
+        only when ``PUBLIC_API_URL`` is configured: the development fallback is not canonical."""
+        cache = {"Cache-Control": "public, max-age=300"} if auth.configured_origin() else NO_STORE
+        return JSONResponse(auth.resource_metadata(auth.public_origin()), headers=cache)
+
     mount_rest(app, registry)
     # POST only: stateless JSON mode never streams, so GET gets 405 instead of an open SSE stream.
     app.router.routes.append(Route("/mcp/public", mcp.asgi, methods=["POST"]))
+    app.router.routes.append(Route("/mcp", mcp_signed_in.asgi, methods=["POST"]))
     return app
 
 

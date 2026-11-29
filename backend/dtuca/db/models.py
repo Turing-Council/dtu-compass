@@ -255,9 +255,10 @@ class VocabularyMap(Base):
 
 
 # --- user data (02-architecture §3.2) ----------------------------------------------------------
-# ``app_user`` does not exist yet, so ``plan.owner_id`` is a plain nullable uuid; M3 adds the FK.
-# Starter templates (SHR-05a) are ``plan`` rows with ``template_kind = 'starter'`` and no owner
-# (ADR-005), so curated and community plans later need no second table.
+# ``plan.owner_id`` references ``app_user`` (migration 0005 added the FK ``NOT VALID``, then
+# validated it: ADR-005). Starter templates (SHR-05a) are ``plan`` rows with
+# ``template_kind = 'starter'`` and no owner (ADR-005), so curated and community plans later need
+# no second table.
 
 
 class Plan(Base):
@@ -281,12 +282,16 @@ class Plan(Base):
             postgresql_where=text("template_kind = 'starter'"),
         ),
         UniqueConstraint("slug", name="uq_plan_slug"),
+        Index("ix_plan_owner", "owner_id"),  # get_me, the 20-plan cap, cascade from app_user
     )
 
     id: Mapped[UUID] = mapped_column(
         primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
     )
-    owner_id: Mapped[UUID | None] = mapped_column()
+    # ACC-04: the FK cascades, so account deletion that must keep anonymised public plans has to
+    # set ``owner_id`` to NULL on those plans *before* deleting the ``app_user`` row (NULL is also
+    # what templates use, so give them ``template_kind`` or a marker first). Not built yet.
+    owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
     programme_code: Mapped[str | None] = mapped_column(Text)  # study_line code
@@ -358,3 +363,154 @@ class Feedback(Base):
     contact: Mapped[str | None] = mapped_column(Text)
     context: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     status: Mapped[str] = mapped_column(Text, server_default="new")
+
+
+class AppUser(Base):
+    """A signed-in student. ``idp_subject`` stays NULL until web sign-in exists (users made by the
+    admin CLI). No student number, no email (PRIV-02)."""
+
+    __tablename__ = "app_user"
+    __table_args__ = (
+        _check_in("locale", ("en", "da")),
+        UniqueConstraint("idp_subject", name="uq_app_user_idp_subject"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
+    )
+    idp_subject: Mapped[str | None] = mapped_column(Text)
+    display_name: Mapped[str] = mapped_column(Text)
+    programme_code: Mapped[str | None] = mapped_column(Text)
+    start_term: Mapped[str | None] = mapped_column(Text)
+    locale: Mapped[str] = mapped_column(Text, server_default="en")
+    aggregate_opt_in: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WebSession(Base):
+    """Stub for web sign-in (§7); nothing reads or writes it yet."""
+
+    __tablename__ = "web_session"
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
+    )
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
+    refresh_token_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PersonalToken(Base):
+    """AGT-07 / SEC-05: only the SHA-256 of ``dtuca_pat_<random>`` is stored (``dtuca.auth``)."""
+
+    __tablename__ = "personal_token"
+    __table_args__ = (
+        UniqueConstraint("hash", name="uq_personal_token_hash"),
+        CheckConstraint(
+            "scopes <@ ARRAY['plans:read', 'plans:write']::text[]", name="ck_token_scopes"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
+    )
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(Text)
+    hash: Mapped[str] = mapped_column(Text)
+    scopes: Mapped[list[str]] = mapped_column(TextArray)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PlanVersion(Base):
+    """A full snapshot of a plan after every write: undo (PLAN-10), diff (AGT-08) and the audit
+    trail (SEC-05). ``items_json`` carries grades (the owner's private data); visibility and
+    ``share_grades`` are not versioned. **Never serve this table on a shared view** (shared plans,
+    templates, the gallery): history and grades belong to the owner's own tools only."""
+
+    __tablename__ = "plan_version"
+    __table_args__ = (_check_in("actor_kind", ("web", "assistant", "mcp")),)
+
+    plan_id: Mapped[UUID] = mapped_column(
+        ForeignKey("plan.id", ondelete="CASCADE"), primary_key=True
+    )
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    items_json: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    meta_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    actor_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    actor_kind: Mapped[str] = mapped_column(Text)
+    client_id: Mapped[str | None] = mapped_column(Text)  # ``pat:<token id>`` for a token
+    message: Mapped[str | None] = mapped_column(Text)  # untrusted: written by the actor
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PendingApproval(Base):
+    """AGT-08: an owner-approval action an agent asked for. ``change_json`` is the whole requested
+    change (visibility / share_grades / reset_link). Nothing here is applied by a token."""
+
+    __tablename__ = "pending_approval"
+    __table_args__ = (
+        _check_in("action", ("publish", "unlist", "share_grades", "delete")),
+        _check_in("requested_by_kind", ("assistant", "mcp")),
+        _check_in("decision", ("approved", "rejected")),
+        Index("ix_pending_approval_plan", "plan_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
+    )
+    plan_id: Mapped[UUID] = mapped_column(ForeignKey("plan.id", ondelete="CASCADE"))
+    action: Mapped[str] = mapped_column(Text)
+    change_json: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    requested_by_kind: Mapped[str] = mapped_column(Text)
+    client_id: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision: Mapped[str | None] = mapped_column(Text)
+
+
+class PlanStar(Base):
+    """Used from M4 (the gallery)."""
+
+    __tablename__ = "plan_star"
+
+    plan_id: Mapped[UUID] = mapped_column(
+        ForeignKey("plan.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class PlanReport(Base):
+    """Used from M4 (moderation)."""
+
+    __tablename__ = "plan_report"
+
+    plan_id: Mapped[UUID] = mapped_column(
+        ForeignKey("plan.id", ondelete="CASCADE"), primary_key=True
+    )
+    reporter_id: Mapped[UUID] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
+    )
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WriteRate(Base):
+    """SEC-03: calls per user per one-second bucket, counted here so replicas agree."""
+
+    __tablename__ = "write_rate"
+    __table_args__ = (Index("ix_write_rate_bucket", "bucket"),)
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
+    )
+    bucket: Mapped[int] = mapped_column(BigInteger, primary_key=True)  # epoch seconds
+    n: Mapped[int] = mapped_column(Integer)

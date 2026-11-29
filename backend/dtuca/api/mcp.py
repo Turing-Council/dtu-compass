@@ -1,10 +1,16 @@
-"""``/mcp/public``: the registry's public tools over MCP (AGT-01, 02-architecture §5).
+"""``/mcp/public`` and ``/mcp``: the registry's tools over MCP (AGT-01, 02-architecture §5).
 
 Built on the official SDK's low-level ``Server`` so each tool publishes the registry's own JSON
 Schemas (an ``MCPServer`` decorator would re-derive them from a function signature and nest the
 flat input one level down). Transport is stateless streamable HTTP: nothing is kept between
-requests, so any replica can answer any call. Auth-required tools are not listed; ``/mcp`` with
-OAuth is a later milestone.
+requests, so any replica can answer any call.
+
+``/mcp/public`` lists the public tools and needs no token. ``/mcp`` lists the public tools and the
+sign-in tools the caller's scopes allow; ``dtuca.auth.BearerAuth`` has already checked the personal
+access token (401 with ``WWW-Authenticate`` otherwise) and left the ``Principal`` in the ASGI scope.
+A call needing a scope the token lacks is a tool result with ``insufficient_scope`` (HTTP 200), not
+the HTTP 403 challenge of the MCP authorisation spec; see ``dtuca.auth`` for why that is enough
+for personal tokens.
 """
 
 import json
@@ -20,8 +26,10 @@ from mcp.server.streamable_http_manager import StreamableHTTPASGIApp, Streamable
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.exceptions import MCPError
 from sqlalchemy.orm import Session
+from starlette.types import ASGIApp
 
 from dtuca.api.clientip import client_ip
+from dtuca.auth import BearerAuth, Principal, with_principal
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.tools.registry import (
     CallerKind,
@@ -82,8 +90,12 @@ def _error(e: ToolError) -> t.CallToolResult:
     return t.CallToolResult(content=[t.TextContent(text=json.dumps(e.body()))], is_error=True)
 
 
-class PublicMcp:
-    """The ASGI app to mount and the session manager whose ``run()`` the app lifespan enters."""
+class McpEndpoint:
+    """The ASGI app to mount and the session manager whose ``run()`` the app lifespan enters.
+
+    ``signed_in=False`` serves the public tools to anyone (``/mcp/public``). ``signed_in=True``
+    (``/mcp``) serves every tool, wrapped in ``BearerAuth``; each call then runs as the token's
+    user."""
 
     def __init__(
         self,
@@ -91,13 +103,26 @@ class PublicMcp:
         get_snapshot: Callable[[], Snapshot | None],
         security: TransportSecuritySettings,
         get_sessions: Callable[[], Callable[[], Session] | None] = lambda: None,
+        *,
+        signed_in: bool = False,
     ) -> None:
-        tools = {d.name: d for d in registry.public()}
+        tools = {d.name: d for d in (registry.tools.values() if signed_in else registry.public())}
+
+        def principal_of(ctx: ServerRequestContext[Any]) -> Principal | None:
+            req = ctx.request
+            return req.scope.get("dtuca_principal") if signed_in and req is not None else None
 
         async def list_tools(
             ctx: ServerRequestContext[Any], params: t.PaginatedRequestParams | None
         ) -> t.ListToolsResult:
-            return t.ListToolsResult(tools=[_tool(d) for d in tools.values()])
+            who = principal_of(ctx)
+            return t.ListToolsResult(
+                tools=[
+                    _tool(d)
+                    for d in tools.values()
+                    if d.auth == "public" or (who and set(d.scopes) <= who.scopes)
+                ]
+            )
 
         async def call_tool(
             ctx: ServerRequestContext[Any], params: t.CallToolRequestParams
@@ -117,6 +142,8 @@ class PublicMcp:
                     client_ip=client_ip(ctx.request) if ctx.request is not None else None,
                     source="mcp",
                 )
+                if who := principal_of(ctx):
+                    caller = with_principal(caller, who)
                 out = await invoke(d, caller, inp)
             except ToolError as e:
                 return _error(e)
@@ -137,4 +164,6 @@ class PublicMcp:
             security_settings=security,
             max_request_body_size=MAX_BODY_BYTES,
         )
-        self.asgi = StreamableHTTPASGIApp(self.manager)
+        self.asgi: ASGIApp = StreamableHTTPASGIApp(self.manager)
+        if signed_in:
+            self.asgi = BearerAuth(self.asgi, get_sessions)

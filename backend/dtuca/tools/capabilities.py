@@ -29,17 +29,4 @@ CAPABILITIES: dict[str, tuple[str, ...]] = {
     "Report a data issue on a course": ("report_data_issue",),
 }
 
-PLANNED = frozenset(
-    {
-        "create_plan",
-        "delete_plan",
-        "edit_plan",
-        "export_plan",
-        "get_me",
-        "get_plan",
-        "restore_plan_version",
-        "set_sharing",
-        "star_plan",
-        "update_me",
-    }
-)
+PLANNED = frozenset({"export_plan", "star_plan"})

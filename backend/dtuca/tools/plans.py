@@ -23,8 +23,10 @@ from dtuca.domain.plan import (
     DEFAULT_ECTS_TARGET,
     MAX_ITEMS,
     CourseInfo,
+    Issue,
     Plan,
     PlanItem,
+    PlanReport,
     Status,
     validate,
 )
@@ -296,6 +298,39 @@ def normalise_plan(snap: Snapshot, raw: PlanJsonIn) -> Plan:
 # --- validate_plan -------------------------------------------------------------------------
 
 
+def issue_counts(report: PlanReport) -> dict[str, int]:
+    return {
+        s: sum(1 for i in report.issues if i.severity == s) for s in ("error", "warning", "info")
+    }
+
+
+def check_plan(
+    snap: Snapshot, plan: Plan, groups: dict[str, list[str]] | None = None
+) -> PlanReport:
+    """``validate`` on the snapshot's latest offerings (prerequisites outside the plan included,
+    so an `add` fix can name them)."""
+    view = {i.code: course_info(snap.latest[i.code]) for i in plan.items if i.code in snap.latest}
+    for info in list(view.values()):
+        for group in info.prereqs:
+            view.update({c: course_info(snap.latest[c]) for c in group.codes if c in snap.latest})
+    return validate(plan, view, groups)
+
+
+def issue_out(i: Issue) -> IssueOut:
+    return IssueOut(
+        code=i.code,
+        severity=i.severity.value,
+        item_id=i.item_id,
+        related_item_ids=list(i.related_item_ids),
+        term=i.term,
+        message=i.message,
+        fix_ops=[
+            FixOpOut(type=f.type, item_id=f.item_id, code=f.code, start_term=f.start_term)
+            for f in i.fix_ops
+        ],
+    )
+
+
 @tool(
     "validate_plan",
     f"""
@@ -325,15 +360,8 @@ def validate_plan(ctx: ToolCtx, inp: ValidatePlanIn) -> ValidatePlanOut:
     raw = inp.plan_json or decode_plan_link(inp.plan_link or "")
     plan = normalise_plan(snap, raw)
     plan_start = parse_term(raw.start_term) if raw.start_term else None
-    view = {i.code: course_info(snap.latest[i.code]) for i in plan.items if i.code in snap.latest}
-    for info in list(view.values()):  # prerequisites outside the plan, so `add` fixes can name them
-        for group in info.prereqs:
-            view.update({c: course_info(snap.latest[c]) for c in group.codes if c in snap.latest})
-    groups = {g.label: g.codes for g in inp.groups}
-    report = validate(plan, view, groups)
-    counts = {
-        s: sum(1 for i in report.issues if i.severity == s) for s in ("error", "warning", "info")
-    }
+    report = check_plan(snap, plan, {g.label: g.codes for g in inp.groups})
+    counts = issue_counts(report)
     steps = ["Apply an issue's fix_ops with edit_plan (or in your own plan JSON), then re-check."]
     if not report.issues:
         steps = ["No issues: nothing to fix."]
@@ -360,21 +388,7 @@ def validate_plan(ctx: ToolCtx, inp: ValidatePlanIn) -> ValidatePlanOut:
                 for i in plan.items
             ],
         ),
-        issues=[
-            IssueOut(
-                code=i.code,
-                severity=i.severity.value,
-                item_id=i.item_id,
-                related_item_ids=list(i.related_item_ids),
-                term=i.term,
-                message=i.message,
-                fix_ops=[
-                    FixOpOut(type=f.type, item_id=f.item_id, code=f.code, start_term=f.start_term)
-                    for f in i.fix_ops
-                ],
-            )
-            for i in report.issues
-        ],
+        issues=[issue_out(i) for i in report.issues],
         issue_counts=counts,
         issues_truncated=report.truncated,
         ects_by_term=[
