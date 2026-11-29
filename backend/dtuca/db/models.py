@@ -122,6 +122,9 @@ class Course(Base):
     span_periods: Mapped[int | None] = mapped_column(SmallInteger)
     duration_weeks: Mapped[int | None] = mapped_column(SmallInteger)
     slots: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
+    # Alternative schedules as [[code, ...], ...]: attend one group, all of its slots; `[]` =
+    # `slots` is the one group (rows from before the column). See dtuca.domain.slots.
+    schedule_groups: Mapped[list[list[str]]] = mapped_column(JSONB, server_default="[]")
     exam_form: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
     aids: Mapped[str | None] = mapped_column(Text)
     examiner: Mapped[str | None] = mapped_column(Text)

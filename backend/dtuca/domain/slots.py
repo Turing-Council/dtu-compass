@@ -24,6 +24,12 @@ _PERIOD_WORDS = (
     (Period.JUL, re.compile(r"\bjul(?:y|i)?\b", re.IGNORECASE)),
     (Period.AUG, re.compile(r"\baug(?:ust)?\b", re.IGNORECASE)),
 )
+_SCHEME = re.compile(r"Sch(?:eme|ema)\s+[A-Z]\s*:", re.IGNORECASE)
+_OR = re.compile(r"\bor\b", re.IGNORECASE)
+# A schedule line starts with a season or month word or a slot code; anything else is prose.
+_LISTING = re.compile(
+    r"(?i:spring|autumn|fall|jan(?:uary)?|june?|july?|aug(?:ust)?)\b|[EF](?:[1-5][AB]?|7)\b"
+)
 _SPECIAL = re.compile(r"special\s+schedule|off\s*schedule", re.IGNORECASE)
 
 
@@ -43,6 +49,8 @@ class Schedule:
     slots: tuple[Slot, ...]
     periods: tuple[Period, ...]  # seasons / 3-week periods mentioned, chronological
     special: bool  # "Special schedule" / offschedule
+    # Alternatives (one group is attended, all its slots), each in a single season.
+    groups: tuple[tuple[str, ...], ...] = ()
 
     @property
     def is_unknown(self) -> bool:
@@ -59,6 +67,49 @@ def _expand(block: str, times: str | None) -> list[tuple[str, str | None]]:
     return [(block, (times or "").strip() or None)]
 
 
+def _slots_of(text: str) -> dict[str, Slot]:
+    """Every slot named in ``text``, by code (the season word beats the slot letter, §5 #12)."""
+    slots: dict[str, Slot] = {}
+    for match in _SLOT.finditer(text):
+        word = match["season"]
+        spring = word.lower() == "spring" if word else match["letter"] == "F"
+        period = Period.SPRING if spring else Period.AUTUMN
+        for block, time_text in _expand(match["block"], match["times"]):
+            code = f"{'F' if spring else 'E'}{block}"
+            slots.setdefault(code, Slot(code, period, time_text))
+    return slots
+
+
+def _by_season(slots: dict[str, Slot]) -> list[frozenset[str]]:
+    """One set of codes per season named, in order of appearance."""
+    seasons = dict.fromkeys(s.period for s in slots.values())
+    return [frozenset(c for c, s in slots.items() if s.period is p) for p in seasons]
+
+
+def _groups(text: str, everything: dict[str, Slot]) -> tuple[tuple[str, ...], ...]:
+    """The alternatives DTU lists (rules: PLAN-12 in docs/rebuild/01-requirements.md): the
+    `Scheme A:` / `Scheme B:` segments; else each schedule line and each side of an `or`; else all
+    slots together. `and`, commas and `E2` (= E2A + E2B) join slots that are all attended; a
+    group has one season, as a course in a semester follows that season's slots only. Prose lines
+    (not starting with a season or slot) are only used when nothing else names a slot.
+    shortcut: prose such as "exercises in E1B or E2A" is not understood; revisit if DTU's texts
+    become structured."""
+    schemes: list[str] = []
+    lines: list[str] = []
+    for line in text.splitlines():
+        head, *rest = _SCHEME.split(line)
+        schemes += rest
+        if not rest:
+            lines += [p for p in _OR.split(head) if _LISTING.match(p.strip())]
+    found: list[frozenset[str]] = []
+    for piece in schemes or lines:
+        found += [g for g in _by_season(_slots_of(piece)) if g not in found]
+    if not found:
+        found = _by_season(everything)
+    kept = [g for g in found if not any(g < other for other in found)]  # a subset is no choice
+    return tuple(tuple(sorted(g)) for g in kept)
+
+
 def parse_schedule(text: str | None) -> Schedule | None:
     """Parse a DTU schedule text; `None` when there is no text at all.
 
@@ -68,21 +119,14 @@ def parse_schedule(text: str | None) -> Schedule | None:
     """
     if text is None or not text.strip():
         return None
-    slots: dict[str, Slot] = {}
-    periods: set[Period] = set()
-    for match in _SLOT.finditer(text):
-        word = match["season"]
-        spring = word.lower() == "spring" if word else match["letter"] == "F"
-        period = Period.SPRING if spring else Period.AUTUMN
-        for block, time_text in _expand(match["block"], match["times"]):
-            code = f"{'F' if spring else 'E'}{block}"
-            slots.setdefault(code, Slot(code, period, time_text))
-        periods.add(period)
+    slots = _slots_of(text)
+    periods: set[Period] = {s.period for s in slots.values()}
     periods.update(period for period, pattern in _PERIOD_WORDS if pattern.search(text))
     return Schedule(
         slots=tuple(slots.values()),
         periods=tuple(sorted(periods, key=list(Period).index)),
         special=bool(_SPECIAL.search(text)),
+        groups=_groups(text, slots),
     )
 
 

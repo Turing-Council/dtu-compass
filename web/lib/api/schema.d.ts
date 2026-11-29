@@ -104,7 +104,8 @@ export interface paths {
          * get_courses
          * @description Batch lookup of DTU courses by code (up to 100; 10 with detail="full"). Use it after
          *     search_courses, or for codes you read elsewhere (study regulations, a student's plan).
-         *     detail="summary": identity, ects, levels, languages, offered periods, schedule slots, exam.
+         *     detail="summary": identity, ects, levels, languages, offered periods, schedule slots (`slots`: all slots named;
+         *     `schedule_groups`: the alternative schedules, attend one group), exam.
          *     detail="stats": adds grade statistics (avg_grade on the 7-step scale, pass_pct, fail_pct),
          *     student evaluations (rating, workload 1..5) and per-term history. detail="full": adds teachers
          *     (with person_id), prerequisites as groups (every group must be met; one code per group is
@@ -890,6 +891,8 @@ export interface components {
              * @description Successors of this code.
              */
             replaced_by?: string[] | null;
+            /** Schedule Groups */
+            schedule_groups: string[][];
             /** Slots */
             slots: string[];
             /** Span Periods */

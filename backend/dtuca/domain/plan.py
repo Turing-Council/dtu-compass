@@ -12,6 +12,10 @@ Rules the checks share:
   satisfied prerequisites but are not checked for prerequisites or offering.
 - A schedule clash needs a shared term and either the same weekly block (``F2A`` and ``E2A`` are
   the same hours) in autumn/spring, or two items in the same 3-week period (always a clash).
+  A course may list alternative schedules (``schedule_groups``: attend one group, all of its
+  slots): two courses clash only when every alternative of one overlaps every alternative of the
+  other, i.e. when no pair of alternatives is free. This is checked per pair of items, so three
+  courses fighting over two alternatives are not caught.
   A course without slots never clashes: it gets an ``info`` issue instead (never blocks).
 - A prerequisite group is satisfied by any one of its codes that is passed, or planned/enrolled
   in a term that ends before the item starts.
@@ -84,6 +88,8 @@ class CourseInfo:
     duration_weeks: int | None = None
     span_periods: int = 1  # periods of the same kind it runs for (ADR-003)
     slots: tuple[str, ...] = ()  # `E1A`; empty = schedule unknown
+    # Alternative schedules (attend one group: all its slots); empty = ``slots`` is the one group.
+    schedule_groups: tuple[tuple[str, ...], ...] = ()
     exam_slot: str | None = None
     point_locks: tuple[str, ...] = ()
     prereqs: tuple[PrereqGroup, ...] = ()
@@ -167,11 +173,30 @@ def _can_run(info: CourseInfo, term: Term) -> bool:
     return term.period in _MAIN if offered is None else offered
 
 
-def _blocks(info: CourseInfo, term: Term) -> frozenset[str]:
-    """Weekly blocks (`2A`) the course uses in an autumn or spring term; empty = unknown."""
-    codes = [s.upper() for s in info.slots if s.upper() in SLOT_TIMES]
+def _alternatives(info: CourseInfo, term: Term) -> list[frozenset[str]]:
+    """The alternative sets of weekly blocks (`2A`) the course may use in an autumn or spring term;
+    empty = unknown. A schedule with no slot of the term's season counts every block it names."""
     letter = "E" if term.period is Period.AUTUMN else "F"
-    return frozenset(c[1:] for c in [c for c in codes if c[0] == letter] or codes)
+    groups = [
+        [c for s in g if (c := s.upper()) in SLOT_TIMES]
+        for g in info.schedule_groups or (info.slots,)
+    ]
+    mine = [frozenset(c[1:] for c in g if c[0] == letter) for g in groups]
+    found = [g for g in dict.fromkeys(mine) if g]
+    anything = frozenset(c[1:] for g in groups for c in g)
+    return found or ([anything] if anything else [])
+
+
+def _overlap(a: list[frozenset[str]], b: list[frozenset[str]]) -> frozenset[str]:
+    """The blocks a and b are bound to share (the first pair's), empty when some alternative of
+    each is disjoint from the other's (or either is unknown): then nothing clashes."""
+    first: frozenset[str] = frozenset()
+    for x in a:
+        for y in b:
+            if not (x & y):
+                return frozenset()
+            first = first or x & y
+    return first
 
 
 def _schedule_clash(
@@ -181,7 +206,7 @@ def _schedule_clash(
     for term in sorted(set(_terms(a, ia)) & set(_terms(b, ib))):
         if term.period not in _MAIN:
             return term, None
-        if common := _blocks(ia, term) & _blocks(ib, term):
+        if common := _overlap(_alternatives(ia, term), _alternatives(ib, term)):
             return term, f"{'E' if term.period is Period.AUTUMN else 'F'}{min(common)}"
     return None
 
@@ -353,7 +378,7 @@ def _item_issues(
                 offered_periods=tuple(p.value for p in info.offered_periods),
             )
         )
-    if x.start_term.period in _MAIN and not _blocks(info, x.start_term):
+    if x.start_term.period in _MAIN and not _alternatives(info, x.start_term):
         found.append(
             Issue(
                 "schedule_unknown",
@@ -493,7 +518,7 @@ class PlanIndex:
     def __init__(self, plan: Plan, view: CatalogueView) -> None:
         self._view = view
         self._active = [i for i in plan.items if i.code in view and i.status is not Status.FAILED]
-        self._blocks: dict[Term, set[str]] = defaultdict(set)
+        self._blocks: dict[Term, list[list[frozenset[str]]]] = defaultdict(list)
         self._short: set[Term] = set()
         self._exams: dict[Term, set[str]] = defaultdict(set)
         for i in self._active:
@@ -501,7 +526,7 @@ class PlanIndex:
             terms = _terms(i, info)
             for t in terms:
                 if t.period in _MAIN:
-                    self._blocks[t] |= _blocks(info, t)
+                    self._blocks[t].append(_alternatives(info, t))
                 else:
                     self._short.add(t)
             if info.exam_slot:
@@ -520,7 +545,10 @@ class PlanIndex:
             return False
         terms = _terms(PlanItem("", info.code, start, info.span_periods), info)
         for t in terms:
-            if t in self._short or (t.period in _MAIN and _blocks(info, t) & self._blocks[t]):
+            if t in self._short or (
+                t.period in _MAIN
+                and any(_overlap(_alternatives(info, t), mine) for mine in self._blocks[t])
+            ):
                 return False
         return not (exam and info.exam_slot and info.exam_slot.upper() in self._exams[terms[-1]])
 
