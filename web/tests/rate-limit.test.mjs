@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clientKey, inCidrs, MAX_KEYS, take } from "../lib/rate-limit.ts";
+import { clientKey, forwardHeaders, inCidrs, MAX_KEYS, take } from "../lib/rate-limit.ts";
 
 test("take: a bucket of perMinute points, refilled over a minute, per key", () => {
   const b = new Map();
@@ -47,4 +47,11 @@ test("inCidrs: IPv4, IPv6 and mapped addresses", () => {
   assert.equal(inCidrs(null, dtu), false);
   assert.equal(inCidrs("192.38.100.7", undefined), false);
   assert.equal(inCidrs("192.38.100.7", "192.38.64.0/99"), false);
+});
+
+test("forwardHeaders: only with both a client key and the secret", () => {
+  assert.deepEqual(forwardHeaders("1.2.3.4", "s"), { "x-client-ip": "1.2.3.4", "x-internal-auth": "s" });
+  assert.deepEqual(forwardHeaders("1.2.3.4", undefined), {}); // feature off
+  assert.deepEqual(forwardHeaders("1.2.3.4", ""), {});
+  assert.deepEqual(forwardHeaders(null, "s"), {}); // untrusted caller: the API falls back to our address
 });

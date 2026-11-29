@@ -3,6 +3,7 @@
 // Every path called here is either in openapi.json or on the allow-list in tests/api-paths.test.mjs (AGT-13).
 import createClient from "openapi-fetch";
 import { cache } from "react";
+import { clientIpHeaders } from "../client-ip";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -21,7 +22,10 @@ const TIMEOUT_MS = 10_000;
 const client = createClient<paths>({
   baseUrl: API_URL,
   cache: "no-store",
-  fetch: (req: Request) => fetch(req, { signal: AbortSignal.any([req.signal, AbortSignal.timeout(TIMEOUT_MS)]) }),
+  fetch: async (req: Request) => {
+    for (const [k, v] of Object.entries(await clientIpHeaders())) req.headers.set(k, v); // SEC-03: the visitor's address, issue #74
+    return fetch(req, { signal: AbortSignal.any([req.signal, AbortSignal.timeout(TIMEOUT_MS)]) });
+  },
 });
 
 /** A failed API call. `status` 0 means the API could not be reached. */

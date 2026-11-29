@@ -73,3 +73,11 @@ export function inCidrs(ip: string | null, cidrs: string | undefined): boolean {
     return addr[0] >> shift === base[0] >> shift;
   });
 }
+
+/**
+ * Headers that hand the API the visitor's address (issue #74): `X-Client-IP` plus the shared secret that makes the API
+ * believe it. Empty when there is no secret (feature off) or no trusted client key.
+ */
+export function forwardHeaders(key: string | null, secret: string | undefined): Record<string, string> {
+  return key && secret ? { "x-client-ip": key, "x-internal-auth": secret } : {};
+}

@@ -34,6 +34,8 @@ function contentSecurityPolicy(nonce: string | null): string {
  * Does the course (or that year of it) exist? `null` = yes, or we can't tell: the API is down or answered with
  * anything but its own "course_not_found" (see readCourseMiss), so the page itself answers 5xx and the CDN
  * never caches a false 404. Otherwise what the API says about the miss, for the not-found page.
+ * It doesn't forward the visitor's address (lib/client-ip.ts does that for the page's own calls, ADR-006): the proxy
+ * runs on every request, including bots, and this call is cheap and has no per-client limit to attribute.
  * A cheap `detail=summary` call, made only on a CDN miss. Malformed codes and years are a miss without a call.
  */
 async function courseMiss(code: string, year: string | undefined): Promise<CourseMiss | null> {
@@ -56,7 +58,7 @@ async function courseMiss(code: string, year: string | undefined): Promise<Cours
 // that second run must keep what the first decided. A random per-process value, so a client can't forge it
 // (a forged marker could otherwise plant a locale or a 404 body in a CDN-cached URL).
 const PASS = crypto.randomUUID();
-const INTERNAL = ["x-nonce", "x-locale", "x-course-miss", "x-proxy-pass"]; // set here, never trusted from a client
+const INTERNAL = ["x-nonce", "x-locale", "x-course-miss", "x-proxy-pass", "x-client-ip", "x-internal-auth"]; // set here, never trusted from a client
 
 /**
  * Every request: sets the locale from the URL (`/da/…` is Danish; next.config.ts strips the prefix so the
