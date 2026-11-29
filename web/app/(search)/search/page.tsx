@@ -148,11 +148,12 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
               {result instanceof ApiError ? "No results" : `${result.total.toLocaleString("en")} ${result.total === 1 ? "course" : "courses"}`}
             </h2>
             <div className="flex flex-wrap items-end gap-2">
-              <Select name="sort" label="Sort by" value={state.sort?.[0] ?? "relevance"} options={Object.entries(SORTS)} />
+              <Select name="sort" label="Sort by" value={state.sort?.[0]} fallback="relevance" options={Object.entries(SORTS)} />
               <Select
                 name="order"
                 label="Order"
-                value={state.order?.[0] ?? ""}
+                value={state.order?.[0]}
+                fallback=""
                 options={[
                   ["", "Default"],
                   ["asc", "Ascending"],
@@ -322,13 +323,27 @@ function Facet({
   );
 }
 
-function Select({ name, label, value, options }: { name: string; label: string; value: string; options: [string, string][] }) {
+/** `fallback` is the value when the URL has none; AutoSubmit keeps it out of the URL (data-default). */
+function Select({
+  name,
+  label,
+  value,
+  fallback,
+  options,
+}: {
+  name: string;
+  label: string;
+  value?: string;
+  fallback: string;
+  options: [string, string][];
+}) {
   return (
     <label className="flex flex-col gap-1">
       <span className="label-mono text-muted-foreground">{label}</span>
       <select
         name={name}
-        defaultValue={value}
+        defaultValue={value ?? fallback}
+        data-default={fallback}
         className="h-9 rounded-md border border-input bg-background px-2 text-caption text-foreground"
       >
         {options.map(([v, text]) => (

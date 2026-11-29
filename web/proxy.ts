@@ -47,11 +47,15 @@ export function proxy(request: NextRequest) {
   const nonce = CDN_CACHED.test(pathname) ? null : btoa(crypto.randomUUID());
   const csp = contentSecurityPolicy(nonce);
   headers.set("content-security-policy", csp);
+  headers.delete("x-nonce"); // never trust a client-sent nonce: only ours reaches the layout
   if (nonce) headers.set("x-nonce", nonce);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);
   return response;
 }
 
-// Pages only: skip Next's static assets and files with an extension (icons, fonts, the manifest).
-export const config = { matcher: "/((?!_next/|.*\\.\\w+$).*)" };
+// Everything but Next's static assets and real asset files; any other dotted path (/foo.bar,
+// /search.php) still gets a CSP. next.config.ts adds a static frame-ancestors fallback for the rest.
+export const config = {
+  matcher: "/((?!_next/static/|_next/image|.*\\.(?:ico|png|jpg|jpeg|svg|webp|gif|css|js|map|txt|xml|webmanifest|woff2)$).*)",
+};

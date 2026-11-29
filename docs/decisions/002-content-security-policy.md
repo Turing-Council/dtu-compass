@@ -1,6 +1,6 @@
 # ADR-002: Content Security Policy for the web app
 
-- **Status:** Accepted (maintainer decision on #44: hash-based CSP if it doesn't add too much complexity; the issue's fallback, option 2, where it does)
+- **Status:** Proposed — maintainer to confirm. The maintainer's decision on #44 was conditional ("hash-based CSP if it doesn't add too much complexity"); the implementer judged that the condition fails and took the issue's fallback, option 2.
 - **Date:** 2026-11-29
 - **Related Issue / Requirement:** `#44`, `SEC-01`, `SEC-07`, `PERF-01`, `PERF-03`, 02-architecture §4.6
 
@@ -22,7 +22,7 @@ So a build-time `script-src 'self' 'sha256-…'` policy is impossible on any rou
 
 ## Decision
 
-Two policies, both set per request in `web/proxy.ts`, which now runs for every page (not for `/_next/*` or files with an extension):
+Two policies, both set per request in `web/proxy.ts`, which now runs for every request except `/_next/static`, `/_next/image` and a fixed list of asset extensions (`ico png jpg jpeg svg webp gif css js map txt xml webmanifest woff2`), so dotted paths such as `/search.php` or `/p/abc.html` still get a policy. `next.config.ts` adds a static `frame-ancestors 'none'` policy to every response as a fallback for anything the proxy skips:
 
 **Uncached pages** (`/`, `/search`, `/connect`, the root 404, and later `/s/*` and signed-in pages): a fresh nonce per request.
 
@@ -50,7 +50,10 @@ The other headers (`nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions
 ### What it doesn't protect
 
 - **On course pages, an injected inline `<script>` would run.** The defence there is the layers before CSP: React escapes all text, scraped DTU HTML is allow-list sanitised at ingest and again on render (`SafeHtml`, SEC-01), and scraped text elsewhere is rendered as plain text (`*_untrusted`, SEC-06). The CSP still limits what such a script can do (no other origin, no eval). There is no user state on these pages to steal (§4.6 anonymous shell).
+- An injected script on a cached page runs **on our origin**. `connect-src 'self'` stops it sending data elsewhere, but not calling our own `/api`. Today nothing there acts as the viewer. Once sign-in exists, such a script could read and write the viewer's plans with their cookie. So the cached-page policy must be revisited before sign-in or cookie-authenticated writes ship (M3).
+- **Client-side navigation keeps the first page's policy.** A browser applies the CSP of the document it loaded. Following a `<Link>` from a course page (relaxed) to `/search` keeps the relaxed policy for the rest of that tab's session until a full page load. The reverse direction keeps the stricter one.
 - Navigation-based exfiltration (`location = "https://evil/?" + …`) isn't covered by any CSP directive.
+- Only the proxy decides the nonce: it deletes any client-sent `x-nonce` header on every request before the layout reads it.
 
 ## Alternatives Considered
 
@@ -62,7 +65,7 @@ The other headers (`nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions
 ## Consequences
 
 - `web/proxy.ts` runs on every page request, not only `/course/*`. It does no I/O; the cost is one `randomUUID()` per uncached request.
-- New routes are uncached (nonce) by default. A route added to the CDN cache rule must also be added to `CDN_CACHED` in `proxy.ts`, or its cached HTML carries a stale nonce and its scripts are blocked for later viewers. The e2e test checks the policy per route.
+- New routes are uncached (nonce) by default. A route added to the CDN cache rule must also be added to `CDN_CACHED` in `proxy.ts`, or the CDN serves one nonce to every viewer and it stops being a secret. The e2e test checks the policy per route.
 - Third-party scripts can't be added without changing this ADR. Umami (ADR-001) is served from our own domain, so it fits `script-src 'self'` and `connect-src 'self'`; on nonce pages its tag needs the nonce or must be loaded by a trusted script.
 - e2e (`web/e2e/smoke.spec.ts`) asserts the header on every route type and loads each page with zero CSP violations, the theme script applied and the page hydrated.
 
@@ -70,4 +73,5 @@ The other headers (`nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions
 
 - Next.js offers a way to emit the RSC payload as non-script data or with per-response hashes, or
 - we add an edge worker at the CDN (then per-response hashes on cached pages become cheap), or
+- **before sign-in or cookie-authenticated writes ship (M3)**: an injected script on a relaxed page could then act as the viewer through `/api`, or
 - a course page starts rendering user-generated content (shared plans on `/p/*` count: recheck before SHR-08 ships).

@@ -76,6 +76,8 @@ test("filter changes apply right away and keep defaults out of the URL", async (
   await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /BSc/ }).check();
   await expect(page).toHaveURL(/level=BSc/);
   expect(page.url()).not.toMatch(/sort=|order=/);
+  await page.getByLabel("Sort by").selectOption("title");
+  await expect(page).toHaveURL(/sort=title/);
   await expect(page.getByText("Press Search to apply filter changes.")).toBeHidden(); // <noscript> only
 });
 
@@ -112,7 +114,29 @@ test("security headers are set", async ({ request }) => {
 });
 
 // SEC-01 / ADR-002: a nonce on uncached pages, inline scripts allowed only on CDN-cached ones.
-const CSP_ROUTES = ["/", "/search?q=algorithms", "/search?q=nothing-matches", "/connect", "/course/00105", "/course/00700/2025-2026", "/course/00199", "/no-such-page"];
+const CSP_ROUTES = [
+  "/",
+  "/search?q=algorithms",
+  "/search?q=nothing-matches",
+  "/connect",
+  "/course/00105",
+  "/course/00700/2025-2026",
+  "/course/00199",
+  "/no-such-page",
+  // Dotted paths that aren't assets still get the full policy.
+  "/foo.bar",
+  "/search.php?q=x",
+  "/course/00105.x",
+  "/p/abc.html",
+];
+const CDN_CACHED = /^\/(course|templates|p)\//;
+
+test("a client-sent x-nonce never reaches the page", async ({ request }) => {
+  for (const path of ["/search", "/course/00105"]) {
+    const res = await request.get(path, { headers: { "x-nonce": "attacker" } });
+    expect(await res.text(), path).not.toContain("attacker");
+  }
+});
 
 test("every page sends a Content-Security-Policy", async ({ request }) => {
   for (const path of CSP_ROUTES) {
@@ -121,7 +145,7 @@ test("every page sends a Content-Security-Policy", async ({ request }) => {
       expect(csp, path).toContain(d);
     }
     expect(csp, path).not.toContain("unsafe-eval");
-    if (path.startsWith("/course/")) expect(csp, path).toContain("script-src 'self' 'unsafe-inline'");
+    if (CDN_CACHED.test(path)) expect(csp, path).toContain("script-src 'self' 'unsafe-inline'");
     else expect(csp, path).toMatch(/script-src 'self' 'nonce-[\w+/=]+' 'strict-dynamic'/);
   }
   const nonce = async () => /'nonce-([^']+)'/.exec((await request.get("/search")).headers()["content-security-policy"])?.[1];
