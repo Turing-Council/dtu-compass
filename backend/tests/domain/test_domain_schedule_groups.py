@@ -27,6 +27,23 @@ WED_OR_FRI = (
 )
 BOTH = "Autumn\nA student taking the course is expected to participate both E5 and E3B."
 PROSE_SLOT = "Spring F3B (Fri 13-17)\nIn spring 2028, the schedule changes to F1B."
+# Separate lines without a word that says "alternative": one weekly pattern (23711, 62090).
+LINES_23711 = "Autumn E1A (Mon 8-12) and Autumn E3A (Tues 8-12)\nAutumn E5B (Wed 13-17)"
+LINES_62090 = "Autumn E1B (Thurs 13-17) and Autumn E4A (Tues 13-17)\nAutumn E5B (Wed 13-17)\nN/A."
+# Lecture slot plus "either ... or" in prose: the lecture is required (30330).
+LECTURE_30330 = (
+    "Autumn E1A (Mon 8-12) and Autumn E1B (Thurs 13-17)\nAutumn E2A (Mon 13-17)\n"
+    "Lectures in module E1-A, exercises in either E1-B or E2-A (the student can choose to "
+    "participate in one or the other module for the exercises)."
+)
+WED_OR_THU = (
+    "Autumn E5B (Wed 13-17)\nAutumn E1B (Thurs 13-17)\nWednesday afternoon is the primary "
+    "schedule, but Thursday afternoon is also available."
+)
+WED_OR_MONTUE = (
+    "Autumn E5 (Wed 8-17)\nAutumn E2A (Mon 13-17) and Autumn E3A (Tues 8-12)\n"
+    "Spring F5 (Wed 8-17) or\nSpring F2A (Mon 13-17) and Spring F3A (Tues 8-12)"
+)
 AUTUMN = Term(2027, Period.AUTUMN)
 
 
@@ -108,11 +125,25 @@ def test_prose_mentions_are_not_alternatives() -> None:
 def test_or_inside_a_prose_line_is_not_split() -> None:
     lab = "Autumn E3A (Tues 8-12)\nLaboratory exercises take place in module E4A or E3B."
     assert groups(lab) == [["E3A"]]
-    exercises = (
-        "Autumn E1A (Mon 8-12) and Autumn E1B (Thurs 13-17)\nAutumn E2A (Mon 13-17)\n"
-        "Lectures in module E1-A, exercises in either E1-B or E2-A (the student can choose)."
-    )
-    assert groups(exercises) == [["E1A", "E1B"], ["E2A"]]
+
+
+def test_prose_naming_a_listed_slot_keeps_the_lecture_required() -> None:
+    assert groups(LECTURE_30330) == [["E1A", "E1B", "E2A"]]
+    lecture = info("30330", LECTURE_30330)
+    assert clashes(lecture, simple("X", "E1A")) == ["E1A"]  # the lecture slot is always attended
+
+
+def test_separate_lines_are_alternatives_only_with_a_cue() -> None:
+    assert groups(LINES_23711) == [["E1A", "E3A", "E5B"]]
+    assert groups(LINES_62090) == [["E1B", "E4A", "E5B"]]
+    assert groups(WED_OR_THU) == [["E5B"], ["E1B"]]  # "also available"
+    assert groups(WED_OR_MONTUE) == [
+        ["E5A", "E5B"],
+        ["E2A", "E3A"],
+        ["F5A", "F5B"],
+        ["F2A", "F3A"],
+    ]
+    assert clashes(info("23711", LINES_23711), simple("X", "E1A")) == ["E1A"]
 
 
 def test_no_slots_no_groups() -> None:
@@ -165,3 +196,32 @@ def test_validate_and_fits_agree(text: str) -> None:
     for slot in ("E1A", "E2B", "E3A", "E4B", "E5A", "E5B", "E1B"):
         other = simple("O", slot)
         assert bool(clashes(course, other)) == (not fits(course, other))
+
+
+# --- clashes that only exist together (review of #97) ------------------------------------------
+
+
+def joint(*courses: CourseInfo) -> list[tuple[str, ...]]:
+    plan = Plan(tuple(PlanItem(c.code, c.code, AUTUMN) for c in courses))
+    report = validate(plan, {c.code: c for c in courses})
+    return [i.codes for i in report.issues if i.code == "schedule_clash"]
+
+
+def test_each_scheme_blocked_by_a_different_course_is_a_clash() -> None:
+    math = info("01001", MATH_1A)
+    x, y = simple("X", "E2B"), simple("Y", "E4B")  # X rules out scheme A, Y scheme B
+    assert clashes(math, x) == [] and clashes(math, y) == [] and clashes(x, y) == []
+    for order in ((math, x, y), (x, y, math), (y, math, x)):
+        (codes,) = joint(*order)
+        assert set(codes) == {"01001", "X", "Y"} and codes[0] == "01001"  # on the flexible one
+    plan = Plan((PlanItem("m", "01001", AUTUMN), PlanItem("x", "X", AUTUMN)))
+    index = PlanIndex(plan, {"01001": math, "X": x})
+    assert not index.fits(y, AUTUMN)
+    assert index.fits(simple("Z", "E3B"), AUTUMN)  # outside both schemes' blocks
+    assert joint(math, x, simple("Z", "E3B")) == []
+
+
+def test_independent_alternatives_do_not_conflict() -> None:
+    math = info("01001", MATH_1A)
+    wed_or_fri = info("62074", WED_OR_FRI)
+    assert joint(math, wed_or_fri, simple("X", "E2B"), simple("Y", "E5B")) == []

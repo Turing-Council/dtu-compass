@@ -26,6 +26,10 @@ _PERIOD_WORDS = (
 )
 _SCHEME = re.compile(r"Sch(?:eme|ema)\s+[A-Z]\s*:", re.IGNORECASE)
 _OR = re.compile(r"\bor\b", re.IGNORECASE)
+# Words that make separate schedule lines alternatives rather than one weekly pattern.
+_CUE = re.compile(
+    r"\b(?:or|either|eller|also available|not required to take part)\b|\balternativ", re.IGNORECASE
+)
 # A schedule line starts with a season or month word or a slot code; anything else is prose.
 _LISTING = re.compile(
     r"(?i:spring|autumn|fall|jan(?:uary)?|june?|july?|aug(?:ust)?)\b|[EF](?:[1-5][AB]?|7)\b"
@@ -87,20 +91,33 @@ def _by_season(slots: dict[str, Slot]) -> list[frozenset[str]]:
 
 
 def _groups(text: str, everything: dict[str, Slot]) -> tuple[tuple[str, ...], ...]:
-    """The alternatives DTU lists (rules: PLAN-12 in docs/rebuild/01-requirements.md): the
-    `Scheme A:` / `Scheme B:` segments; else each schedule line and each side of an `or`; else all
-    slots together. `and`, commas and `E2` (= E2A + E2B) join slots that are all attended; a
-    group has one season, as a course in a semester follows that season's slots only. Prose lines
-    (not starting with a season or slot) are only used when nothing else names a slot.
-    shortcut: prose such as "exercises in E1B or E2A" is not understood; revisit if DTU's texts
-    become structured."""
+    """The alternatives DTU lists (rules: PLAN-12 in docs/rebuild/01-requirements.md). `and`,
+    commas and `E2` (= E2A + E2B) join slots that are all attended; a group has one season, as a
+    course in a semester follows that season's slots only.
+
+    1. `Scheme A:` / `Scheme B:` segments are the alternatives.
+    2. Else separate schedule lines (those starting with a season or slot) and the sides of an
+       `or` are alternatives only when the text says so (`_CUE`) and no prose line names a slot of
+       a schedule line ("lectures E1A, exercises in either E1B or E2A": the lecture is required,
+       so the lines stay one group).
+    3. Else the schedule lines together are one group; text without schedule lines is one group
+       of every slot named in it (prose is otherwise ignored here, its slots stay in `slots`).
+    """
     schemes: list[str] = []
     lines: list[str] = []
+    prose: list[str] = []
     for line in text.splitlines():
         head, *rest = _SCHEME.split(line)
         schemes += rest
-        if not rest and _LISTING.match(head.strip()):
-            lines += _OR.split(head)
+        if not rest:
+            (lines if _LISTING.match(head.strip()) else prose).append(head)
+    if not schemes:
+        named = set(_slots_of("\n".join(lines)))
+        in_prose = bool(named & set(_slots_of("\n".join(prose))))
+        if _CUE.search(text) and not in_prose:
+            lines = [side for line in lines for side in _OR.split(line)]
+        else:
+            lines = ["\n".join(lines)]
     found: list[frozenset[str]] = []
     for piece in schemes or lines:
         found += [g for g in _by_season(_slots_of(piece)) if g not in found]

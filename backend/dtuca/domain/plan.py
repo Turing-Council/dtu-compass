@@ -14,8 +14,10 @@ Rules the checks share:
   the same hours) in autumn/spring, or two items in the same 3-week period (always a clash).
   A course may list alternative schedules (``schedule_groups``: attend one group, all of its
   slots): two courses clash only when every alternative of one overlaps every alternative of the
-  other, i.e. when no pair of alternatives is free. This is checked per pair of items, so three
-  courses fighting over two alternatives are not caught.
+  other, i.e. when no pair of alternatives is free. Then, per term, the courses with alternatives
+  must all be placeable at once (one alternative each, no shared block; ``_feasible``): Mathematics
+  1a plus one course in each of its schemes' blocks is a clash although each pair is free. That
+  clash names an irreducible set of courses (``_blockers``).
   A course without slots never clashes: it gets an ``info`` issue instead (never blocks).
 - A prerequisite group is satisfied by any one of its codes that is passed, or planned/enrolled
   in a term that ends before the item starts.
@@ -44,6 +46,7 @@ ECTS_TOLERANCE = 5.0
 MAX_ITEMS = 100
 MAX_PAIR_ISSUES = 200  # a plan of 100 identical courses would otherwise give ~10,000 clashes
 _SEARCH_TERMS = 8  # how far a fix looks for another term
+_SEARCH_NODES = 50_000  # budget of the alternative search (``_feasible``)
 _MAIN = (Period.AUTUMN, Period.SPRING)  # 13-week periods with weekly slots; the rest are 3 weeks
 _SPRING_SEMESTER = (Period.SPRING, Period.JUN, Period.JUL, Period.AUG)
 
@@ -198,6 +201,41 @@ def _overlap(a: list[frozenset[str]], b: list[frozenset[str]]) -> frozenset[str]
     return first
 
 
+def _feasible(groups: list[list[frozenset[str]]]) -> bool:
+    """Can every course take one of its alternatives so that no two share a block? Backtracking,
+    fewest alternatives first (a few hundred nodes for a term of ten courses); a search that
+    outgrows ``_SEARCH_NODES`` answers yes, never inventing a clash."""
+    order = sorted(groups, key=len)
+    budget = [_SEARCH_NODES]
+
+    def place(k: int, used: frozenset[str]) -> bool:
+        if k == len(order):
+            return True
+        for alt in order[k]:
+            budget[0] -= 1
+            if budget[0] < 0:
+                return True
+            if not alt & used and place(k + 1, used | alt):
+                return True
+        return False
+
+    return place(0, frozenset())
+
+
+def _blockers(groups: list[list[frozenset[str]]]) -> list[int]:
+    """Indices of an irreducible set of courses that cannot be scheduled together (drop each one in
+    order while the rest still cannot); empty when they can. ``validate`` and ``PlanIndex.fits``
+    both use this, with the same order, so they name the same courses."""
+    if _feasible(groups):
+        return []
+    keep = list(range(len(groups)))
+    for i in list(keep):
+        rest = [j for j in keep if j != i]
+        if not _feasible([groups[j] for j in rest]):
+            keep = rest
+    return keep
+
+
 def _schedule_clash(
     a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo
 ) -> tuple[Term, str | None] | None:
@@ -229,6 +267,44 @@ def _exam_clash(
 def _clashes(a: PlanItem, b: PlanItem, view: CatalogueView) -> bool:
     ia, ib = view[a.code], view[b.code]
     return bool(_schedule_clash(a, ia, b, ib) or _exam_clash(a, ia, b, ib))
+
+
+def _joint_issues(active: list[PlanItem], view: CatalogueView) -> list[Issue]:
+    """Courses that clash only together (each pair has a free combination, all of them do not): one
+    ``schedule_clash`` per term, on a course with alternatives, naming the others."""
+    found: list[Issue] = []
+    for term in sorted({t for i in active for t in _terms(i, view[i.code]) if t.period in _MAIN}):
+        here: dict[str, tuple[PlanItem, list[frozenset[str]]]] = {}
+        for i in active:
+            alts = _alternatives(view[i.code], term)
+            if alts and term in _terms(i, view[i.code]):
+                here.setdefault(i.code, (i, alts))
+        items = list(here.values())
+        blocked = [items[k] for k in _blockers([alts for _, alts in items])]
+        movable = [(i, alts) for i, alts in blocked if i.status is not Status.PASSED]
+        if len(blocked) < 3 or not movable:  # a pair is reported by the pairwise check
+            continue
+        mover, mine = next(((i, a) for i, a in reversed(movable) if len(a) > 1), movable[-1])
+        others = [i for i, _ in blocked if i is not mover]
+        taken = frozenset().union(*(a for i, alts in blocked if i is not mover for a in alts))
+        common = frozenset().union(*mine) & taken
+        letter = "E" if term.period is Period.AUTUMN else "F"
+        found.append(
+            Issue(
+                "schedule_clash",
+                Severity.ERROR,
+                mover.item_id,
+                f"{mover.code} and {', '.join(i.code for i in others)} cannot all keep a "
+                f"schedule without overlap in {term}: every combination of their alternative "
+                "schedules shares a weekly block.",
+                _move(mover, view, [i for i in active if i is not mover]),
+                tuple(i.item_id for i in others),
+                codes=(mover.code, *(i.code for i in others)),
+                term=str(term),
+                slot=f"{letter}{min(common)}" if common else None,
+            )
+        )
+    return found
 
 
 def _nearby(term: Term) -> Iterator[Term]:
@@ -483,6 +559,8 @@ def validate(
             pairs, truncated = pairs[:MAX_PAIR_ISSUES], True
             break
     issues += pairs
+    if not truncated:
+        issues += _joint_issues(active, view)
     for x in live:
         issues += _item_issues(x, view, active, floor)
     target_issues, by_term = _target_issues(active, view, plan.ects_target)
@@ -517,7 +595,8 @@ class PlanIndex:
     def __init__(self, plan: Plan, view: CatalogueView) -> None:
         self._view = view
         self._active = [i for i in plan.items if i.code in view and i.status is not Status.FAILED]
-        self._blocks: dict[Term, list[list[frozenset[str]]]] = defaultdict(list)
+        # per term, each course's alternatives in plan order (a duplicate of a course is ignored)
+        self._blocks: dict[Term, dict[str, list[frozenset[str]]]] = defaultdict(dict)
         self._short: set[Term] = set()
         self._exams: dict[Term, set[str]] = defaultdict(set)
         for i in self._active:
@@ -525,7 +604,8 @@ class PlanIndex:
             terms = _terms(i, info)
             for t in terms:
                 if t.period in _MAIN:
-                    self._blocks[t].append(_alternatives(info, t))
+                    if alts := _alternatives(info, t):
+                        self._blocks[t].setdefault(i.code, alts)
                 else:
                     self._short.add(t)
             if info.exam_slot:
@@ -544,12 +624,20 @@ class PlanIndex:
             return False
         terms = _terms(PlanItem("", info.code, start, info.span_periods), info)
         for t in terms:
-            if t in self._short or (
-                t.period in _MAIN
-                and any(_overlap(_alternatives(info, t), mine) for mine in self._blocks[t])
-            ):
+            if t in self._short or (t.period in _MAIN and self._clashes(info, t)):
                 return False
         return not (exam and info.exam_slot and info.exam_slot.upper() in self._exams[terms[-1]])
+
+    def _clashes(self, info: CourseInfo, t: Term) -> bool:
+        """Pairwise with a course of the plan, or jointly (see ``_joint_issues``) with several."""
+        mine = _alternatives(info, t)
+        if not mine:
+            return False
+        others = list(self._blocks[t].values())
+        if any(_overlap(mine, theirs) for theirs in others):
+            return True
+        blocked = _blockers([*others, mine])
+        return len(blocked) >= 3 and len(others) in blocked  # the candidate is the last one
 
     def prereqs_met(self, info: CourseInfo, start: Term | None = None) -> bool:
         """Every mandatory OR-group has a passed course, or one over before ``start``. Without

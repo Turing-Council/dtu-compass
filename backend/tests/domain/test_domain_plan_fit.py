@@ -301,6 +301,28 @@ def _pool() -> CatalogueView:
         info(
             "01010", offered=(A, S), slots=("F5A",), prereqs=(PrereqGroup(("01006",), MANDATORY),)
         ),
+        # Alternative schedules (#96): Mathematics 1a's two schemes, a Wednesday-or-Friday course
+        # and a two-scheme spring course, so plans contend for the same blocks together.
+        info(
+            "01011",
+            offered=(A,),
+            slots=("E1A", "E2A", "E2B", "E3A", "E4A", "E4B"),
+            schedule_groups=(("E1A", "E2A", "E2B"), ("E3A", "E4A", "E4B")),
+        ),
+        info(
+            "01012",
+            offered=(A, S),
+            slots=("E5A", "E4B", "F5A", "F4B"),
+            schedule_groups=(("E5A",), ("E4B",), ("F5A",), ("F4B",)),
+        ),
+        info(
+            "01013",
+            offered=(S,),
+            slots=("F1A", "F2A", "F3A", "F4A"),
+            schedule_groups=(("F1A", "F2A"), ("F3A", "F4A")),
+        ),
+        info("01014", offered=(A,), slots=("E2B", "E4B")),
+        info("01015", offered=(A, S), slots=("E4B", "F4B")),
     )
 
 
@@ -313,40 +335,46 @@ def test_fit_and_prereqs_agree_with_validate_on_random_plans() -> None:
     rng = random.Random(20261129)  # noqa: S311
     v = _pool()
     codes = sorted(v)
-    terms = [f"{y}-{p.value}" for y in (2027, 2028) for p in Period]
-    checked = 0
-    for _ in range(250):
-        chosen = rng.sample(codes, rng.randint(0, 5))
-        plan = [
-            item(
-                f"p{n}",
-                code,
-                rng.choice(terms),
-                span=v[code].span_periods,
-                status=rng.choice(list(Status)),
-            )
-            for n, code in enumerate(chosen)
-        ]
-        index = PlanIndex(Plan(tuple(plan)), v)
-        for code in codes:
-            if code in chosen:
-                continue
-            t = parse_term(rng.choice(terms))
-            assert t
-            new = PlanItem("new", code, t, v[code].span_periods)
-            mine = [
-                i
-                for i in validate(Plan((*plan, new)), v).issues
-                if i.item_id == "new" or "new" in i.related_item_ids
+    everywhere = [f"{y}-{p.value}" for y in (2027, 2028) for p in Period]
+    checked = joint = 0
+    # Every term, then only two: crowded terms are where alternatives contend.
+    for terms in (everywhere, ["2027-autumn", "2028-spring"]):
+        for _ in range(250):
+            chosen = rng.sample(codes, rng.randint(0, 5))
+            plan = [
+                item(
+                    f"p{n}",
+                    code,
+                    rng.choice(terms),
+                    span=v[code].span_periods,
+                    status=rng.choice(list(Status)),
+                )
+                for n, code in enumerate(chosen)
             ]
-            clean = not any(
-                i.code in ("schedule_clash", "point_lock_overlap", "not_offered") for i in mine
-            )
-            assert index.fits(v[code], t) == clean, (chosen, plan, code, str(t), mine)
-            ok = not any(i.code == "mandatory_prereq_missing" and i.item_id == "new" for i in mine)
-            assert index.prereqs_met(v[code], t) == ok, (plan, code, str(t), mine)
-            checked += 1
+            index = PlanIndex(Plan(tuple(plan)), v)
+            for code in codes:
+                if code in chosen:
+                    continue
+                t = parse_term(rng.choice(terms))
+                assert t
+                new = PlanItem("new", code, t, v[code].span_periods)
+                mine = [
+                    i
+                    for i in validate(Plan((*plan, new)), v).issues
+                    if i.item_id == "new" or "new" in i.related_item_ids
+                ]
+                clean = not any(
+                    i.code in ("schedule_clash", "point_lock_overlap", "not_offered") for i in mine
+                )
+                assert index.fits(v[code], t) == clean, (chosen, plan, code, str(t), mine)
+                joint += any(i.code == "schedule_clash" and len(i.codes) > 2 for i in mine)
+                ok = not any(
+                    i.code == "mandatory_prereq_missing" and i.item_id == "new" for i in mine
+                )
+                assert index.prereqs_met(v[code], t) == ok, (plan, code, str(t), mine)
+                checked += 1
     assert checked > 1500
+    assert joint > 5  # courses that clash only together are in the mix
 
 
 def test_a_point_locked_course_fits_nowhere_in_either_direction() -> None:
