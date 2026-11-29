@@ -757,6 +757,13 @@ const en = {
           paras: ["No cookies. No advertising or analytics trackers. No account, so no personal profile. Fonts and images are served from our own domain, not from third parties."],
         },
         {
+          id: "errors",
+          title: "Error reports",
+          paras: [
+            "When something breaks, the site sends an error report (what failed, the page address with plan links and share codes removed, browser type) to Sentry, our error-tracking service, hosted in the EU (Frankfurt). No cookies, no account data, no IP address is stored; reports are kept for at most 90 days (Sentry plan retention). This is for fixing bugs, not for analytics.",
+          ],
+        },
+        {
           id: "ai",
           title: "If you use it through an AI assistant",
           paras: [
@@ -1520,6 +1527,13 @@ const da: Dict = {
           id: "none",
           title: "Hvad vi ikke gør",
           paras: ["Ingen cookies. Ingen reklame- eller analysesporing. Ingen konto, altså ingen personlig profil. Skrifttyper og billeder leveres fra vores eget domæne, ikke fra tredjeparter."],
+        },
+        {
+          id: "errors",
+          title: "Fejlrapporter",
+          paras: [
+            "Når noget går i stykker, sender siden en fejlrapport (hvad der fejlede, sidens adresse uden planlinks og delingskoder, browsertype) til Sentry, vores fejlsporingstjeneste, der kører i EU (Frankfurt). Der gemmes ingen cookies, ingen kontodata og ingen IP-adresse; rapporter gemmes højst 90 dage (Sentrys planopbevaring). Det bruges til at rette fejl, ikke til analyse.",
+          ],
         },
         {
           id: "ai",
