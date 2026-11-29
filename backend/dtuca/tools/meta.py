@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dtuca.catalogue.search import SortKey
 from dtuca.catalogue.snapshot import DataAsOf
 from dtuca.domain.slots import Weekday
+from dtuca.pipeline.opendata import LICENCE
 from dtuca.tools.registry import ToolCtx, tool
 
 
@@ -112,7 +113,7 @@ def get_dataset_info(ctx: ToolCtx, inp: GetDatasetInfoIn) -> GetDatasetInfoOut:
     }
     return GetDatasetInfoOut(
         release_id=snap.release_id,
-        licence="CC-BY-4.0",
+        licence=LICENCE,
         downloads=_downloads(),
         data_as_of=ctx.data_as_of,
         embedding_model=snap.embeddings.model if snap.embeddings else None,

@@ -61,7 +61,7 @@ def test_csv_schema_nulls_and_plain_text() -> None:
     assert row["pass_pct"] == "90.0"  # noqa: S105
     assert row["level"] == "BSc; MSc"
     assert row["title_da"] == "" and row["campus"] == ""  # null is an empty cell
-    assert row["description"] == "Learn\nmaths\none"
+    assert row["description_untrusted"] == "Learn maths\none"
     for cell in rows[1]:
         assert "<" not in cell and cell not in ("None", "null")
 
@@ -78,12 +78,12 @@ def test_jsonl_has_every_offering_with_term_history() -> None:
     assert [t["term"] for t in by_year["2025-2026"]["terms"]] == ["2025-autumn"]
     assert by_year["2025-2026"]["terms"][0]["grade_counts"]["g12"] == 1
     assert [t["term"] for t in by_year["2024-2025"]["terms"]] == ["2024-autumn"]
-    assert by_year["2025-2026"]["text"]["description"] == "Learn\nmaths\none"
+    assert by_year["2025-2026"]["text_untrusted"]["description"] == "Learn maths\none"
     assert by_year["2025-2026"]["title_da"] is None
 
 
 def test_datapackage_structure() -> None:
-    files = opendata.build_files(_data(), V1)
+    files = opendata.build_files(_data(), V1, cleared=True)
     pkg = json.loads(files[opendata.DATAPACKAGE_NAME])
     assert pkg["licenses"][0]["name"] == "CC-BY-4.0"
     assert pkg["version"] == "7" and pkg["dataAsOf"]["info"] == "2026-01-05"
@@ -123,3 +123,47 @@ def test_publish_gate() -> None:
 def test_cli_registers_opendata() -> None:
     args = cli._build_parser().parse_args(["opendata", "--out", "x", "--for-publish"])
     assert args.command == "opendata" and args.for_publish and args.release == "current"
+
+
+def test_ungated_v1_export_does_not_claim_the_licence() -> None:
+    files = opendata.build_files(_data(), V1)
+    pkg = json.loads(files[opendata.DATAPACKAGE_NAME])
+    assert pkg["licenses"][0]["name"] == "licence-pending"
+    assert b"#58" in files[opendata.README_NAME] and b"CC-BY-4.0" not in files[opendata.README_NAME]
+    plain = json.loads(opendata.build_files(_data(), {})[opendata.DATAPACKAGE_NAME])
+    assert plain["licenses"][0]["name"] == "CC-BY-4.0"
+
+
+def test_text_of_joins_inline_and_breaks_blocks() -> None:
+    t = opendata.text_of
+    assert t("<p>Use <b>Python</b> and <i>R</i>, e.g. x<sub>2</sub>.</p>") == (
+        "Use Python and R, e.g. x2."
+    )
+    assert t("<p>One</p><p>Two<br>three</p><ul><li>a</li><li>b</li></ul>") == (
+        "One\nTwo\nthree\na\nb"
+    )
+    assert t('<p>See <a href="https://x.dk">the page</a> (https://x.dk) now</p>') == (
+        "See the page now"
+    )
+    assert t("<p>  </p>") is None and t(None) is None
+
+
+def test_csv_formula_injection_only_in_text_columns() -> None:
+    data = SnapshotData(
+        release_id=1,
+        data_as_of=DataAsOf(),
+        offerings=tuple(
+            offering(
+                f"0100{i}",
+                title_en=p + "x",
+                text=CourseText(content=f"<p>{p}1+1</p>"),
+                stats=stats(avg=-3.0, fail=0.0),
+            )
+            for i, p in enumerate(["=", "+", "-", "@", "\t"])
+        ),
+    )
+    rows = list(csv.DictReader(io.StringIO(opendata.courses_csv(data).decode())))
+    assert [r["title_en"][0] for r in rows] == ["'"] * 5
+    assert all(r["content_untrusted"].startswith("'") for r in rows[:4])
+    assert all(r["avg_grade"] == "-3.0" for r in rows)  # numbers stay numbers
+    assert rows[0]["code"] == "01000"

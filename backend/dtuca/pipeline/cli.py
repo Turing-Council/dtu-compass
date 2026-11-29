@@ -348,7 +348,9 @@ def _opendata(args: argparse.Namespace) -> int:
                 return 1
             if args.for_publish:
                 check_publishable(release.sources_json)
-            written = write_opendata(load_data(session, rid), release.sources_json, args.out)
+            written = write_opendata(
+                load_data(session, rid), release.sources_json, args.out, cleared=args.for_publish
+            )
     except PublishBlocked as e:
         print(e)
         return 1

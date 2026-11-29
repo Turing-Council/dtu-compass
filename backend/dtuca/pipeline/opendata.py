@@ -23,6 +23,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -52,15 +53,33 @@ ATTRIBUTION = (
 )
 
 
+PENDING = "Local export, licence pending (issue #58): not cleared for redistribution"
+
+
 class PublishBlocked(RuntimeError):
     pass
 
 
+_BLOCKS = "p, li, div, ul, ol, tr, table, blockquote, pre, h1, h2, h3, h4, h5, h6"
+_BARE_LINK = re.compile(r"\(\s*https?://[^\s)]+\s*\)")
+_BREAK = "\x00"
+
+
 def text_of(html: str | None) -> str | None:
-    """Plain text of sanitised course HTML; ``None`` when nothing is left."""
+    """Plain text of sanitised course HTML; ``None`` when nothing is left. Only br and block
+    elements (p, li, ul, ol, ...) make line breaks; inline tags join their text. Link text is
+    kept, a bare ``(https://...)`` after it is dropped."""
     if html is None:
         return None
-    return LexborHTMLParser(html).text(separator="\n", strip=True) or None
+    tree = LexborHTMLParser(html)
+    for node in tree.css("br"):
+        node.replace_with(_BREAK)
+    for node in tree.css(_BLOCKS):
+        node.insert_before(_BREAK)
+        node.insert_after(_BREAK)
+    raw = tree.text(separator="", strip=False)
+    lines = (" ".join(_BARE_LINK.sub("", x).split()) for x in raw.split(_BREAK))
+    return "\n".join(x for x in lines if x) or None
 
 
 def _joined(values: tuple[str, ...]) -> str | None:
@@ -119,16 +138,24 @@ COLUMNS: tuple[Column, ...] = (
     Column("workload", "number", "Evaluation: workload, 1 much less than expected to 5 much more.", lambda o: o.stats.eval.workload.average),
     Column("overworked_pct", "number", "Share of students answering 4 or 5 on workload, percent.", lambda o: o.stats.eval.overworked_pct),
     Column("eval_votes", "integer", "Evaluation responses (largest count of any question).", lambda o: o.stats.votes),
-    Column("description", "string", "General course objectives, plain text.", lambda o: text_of(o.text.description)),
-    Column("learning_objectives", "string", "Learning objectives, plain text.", lambda o: text_of(o.text.objectives)),
-    Column("content", "string", "Course content, plain text.", lambda o: text_of(o.text.content)),
+    Column("description_untrusted", "string", "General course objectives, plain text (scraped, untrusted).", lambda o: text_of(o.text.description)),
+    Column("learning_objectives_untrusted", "string", "Learning objectives, plain text (scraped, untrusted).", lambda o: text_of(o.text.objectives)),
+    Column("content_untrusted", "string", "Course content, plain text (scraped, untrusted).", lambda o: text_of(o.text.content)),
     Column("source_url", "string", "Course page at DTU.", lambda o: f"{DTU_URL}/course/{o.code}"),
 )
 # fmt: on
 
 
-def _cell(v: Any) -> str:
-    return "" if v is None else str(v)
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _cell(v: Any, kind: str) -> str:
+    """Empty for null. Text cells that a spreadsheet would run as a formula get a leading
+    ``'``; numeric cells are never touched (a negative number must stay one)."""
+    if v is None:
+        return ""
+    out = str(v)
+    return "'" + out if kind == "string" and out.startswith(_FORMULA_START) else out
 
 
 def courses_csv(data: SnapshotData) -> bytes:
@@ -142,7 +169,7 @@ def courses_csv(data: SnapshotData) -> bytes:
     w.writerow([c.name for c in COLUMNS])
     for code in sorted(latest):
         if not latest[code].discontinued:
-            w.writerow([_cell(c.get(latest[code])) for c in COLUMNS])
+            w.writerow([_cell(c.get(latest[code]), c.type) for c in COLUMNS])
     return buf.getvalue().encode()
 
 
@@ -182,7 +209,7 @@ def _offering_json(o: Offering, terms: list[TermStatRec]) -> dict[str, Any]:
         "examiner": o.examiner,
         "grading_scale": o.grading_scale,
         "exam_slot": o.exam_slot,
-        "exam_date_text": o.exam_date_text,
+        "exam_date_text_untrusted": o.exam_date_text,
         "point_lock_codes": list(o.point_lock_codes),
         "previous_codes": list(o.previous_codes),
         "discontinued": o.discontinued,
@@ -192,9 +219,11 @@ def _offering_json(o: Offering, terms: list[TermStatRec]) -> dict[str, Any]:
             {"code": p.from_code, "kind": p.kind, "group": p.group_id} for p in o.prereqs
         ],
         "prerequisite_notes": [
-            {"kind": h.kind, "text": text_of(h.text_untrusted)} for h in o.prereq_hints
+            {"kind": h.kind, "text_untrusted": text_of(h.text_untrusted)} for h in o.prereq_hints
         ],
-        "text": {k: text_of(v) for k, v in o.text.model_dump(exclude={"schema_version"}).items()},
+        "text_untrusted": {
+            k: text_of(v) for k, v in o.text.model_dump(exclude={"schema_version"}).items()
+        },
         "stats": {
             "grade_state": s.grade.state.value,
             "avg_grade": s.grade.average,
@@ -259,7 +288,7 @@ def _iso(d: date | None) -> str | None:
 
 
 def _datapackage(
-    data: SnapshotData, sources: Mapping[str, Any], files: dict[str, bytes]
+    data: SnapshotData, sources: Mapping[str, Any], files: dict[str, bytes], licensed: bool
 ) -> dict[str, Any]:
     asof = data.data_as_of
     srcs: list[dict[str, Any]] = [
@@ -294,6 +323,8 @@ def _datapackage(
         + ATTRIBUTION,
         "licenses": [
             {"name": LICENCE, "path": LICENCE_URL, "title": "Creative Commons Attribution 4.0"}
+            if licensed
+            else {"name": "licence-pending", "title": PENDING},
         ],
         "sources": srcs,
         "homepage": REPO_URL,
@@ -327,12 +358,13 @@ def _datapackage(
     }
 
 
-def _readme(data: SnapshotData, sources: Mapping[str, Any]) -> str:
+def _readme(data: SnapshotData, sources: Mapping[str, Any], licensed: bool) -> str:
     a = data.data_as_of
     lines = [
         "# DTU courses open dataset",
         "",
-        f"Release {data.release_id}. Licence: [{LICENCE}]({LICENCE_URL}).",
+        f"Release {data.release_id}. "
+        + (f"Licence: [{LICENCE}]({LICENCE_URL})." if licensed else f"**{PENDING}**"),
         "",
         f"**Attribution:** {ATTRIBUTION}",
         "",
@@ -362,18 +394,24 @@ def _readme(data: SnapshotData, sources: Mapping[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_files(data: SnapshotData, sources: Mapping[str, Any]) -> dict[str, bytes]:
-    """The four files, name -> bytes. Pure and deterministic."""
+def build_files(
+    data: SnapshotData, sources: Mapping[str, Any], *, cleared: bool = False
+) -> dict[str, bytes]:
+    """The four files, name -> bytes. Pure and deterministic. A release with v1-derived rows
+    claims CC BY 4.0 only when ``cleared`` (the publish gate passed); else it says licence pending."""
+    licensed = cleared or not uses_v1(sources)
     files = {CSV_NAME: courses_csv(data), JSONL_NAME: courses_jsonl_gz(data)}
-    files[README_NAME] = _readme(data, sources).encode()
-    package = _datapackage(data, sources, files)
+    files[README_NAME] = _readme(data, sources, licensed).encode()
+    package = _datapackage(data, sources, files, licensed)
     files[DATAPACKAGE_NAME] = (json.dumps(package, indent=2, ensure_ascii=False) + "\n").encode()
     return files
 
 
-def write_opendata(data: SnapshotData, sources: Mapping[str, Any], out: Path) -> dict[str, int]:
+def write_opendata(
+    data: SnapshotData, sources: Mapping[str, Any], out: Path, *, cleared: bool = False
+) -> dict[str, int]:
     out.mkdir(parents=True, exist_ok=True)
-    files = build_files(data, sources)
+    files = build_files(data, sources, cleared=cleared)
     for name, b in files.items():
         (out / name).write_bytes(b)
     return {n: len(b) for n, b in files.items()}
