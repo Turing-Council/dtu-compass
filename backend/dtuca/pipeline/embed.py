@@ -9,6 +9,12 @@ Without model files (``EMBEDDING_MODEL_DIR``, see ``dtuca.catalogue.embeddings``
 warning and the release has no vectors: search stays fuzzy and ``recommend_courses`` is
 unavailable until ``python -m dtuca.pipeline.embed`` is run (a published release is only reloaded
 by the api when the pointer moves, so embed before publishing).
+
+Switching ``EMBEDDING_MODEL`` is a new release, not a restart: vectors of two models are never
+mixed, so the pipeline (set to the new model) publishes a release whose vectors it made, and only
+then do the api nodes (set to the same model) use them. Until then an api serving the old release
+with another model configured logs it once, keeps search fuzzy and answers 503 to
+``recommend_courses`` with text (basket-only recommendations still work from the stored vectors).
 """
 
 import logging
@@ -167,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
         print("no embedding model: run with --download (or `just fetch-model`)")
         return 1
     print(f"release {rid}: {result.model}: computed {result.computed}, reused {result.reused}")
+    print("a running api reloads only when the published release changes: publish a new release")
     return 0
 
 

@@ -33,3 +33,18 @@
 {"query": "brandsikring af bygninger", "expected": ["41931", "41B13", "41933", "41B06", "41B24"]}
 {"query": "sandsynlighedsregning og statistik", "expected": ["02405", "02323", "02402", "02403"]}
 {"query": "ledelse og personlig udvikling", "expected": ["62I01", "62B06"]}
+{"query": "how hearing works and how sound signals are processed", "expected": ["22001", "22003", "22007"]}
+{"query": "remote sensing from satellites and radar", "expected": ["30350", "30340", "30555"]}
+{"query": "geographic information systems and digital maps", "expected": ["30530"]}
+{"query": "analysis and stability of electric power grids", "expected": ["46700", "46705", "46711", "46715"]}
+{"query": "photovoltaic solar cells and solar energy", "expected": ["34552", "10871", "10260", "34193"]}
+{"query": "nuclear reactors and fusion energy", "expected": ["10411", "10415", "10402"]}
+{"query": "composite materials and fibre structures", "expected": ["41516", "46420", "46411"]}
+{"query": "CRISPR gene editing in mammalian cells", "expected": ["22240"]}
+{"query": "designing user interfaces and user experience with prototypes", "expected": ["02266", "02810"]}
+{"query": "learning to program from scratch", "expected": ["02100", "02312"]}
+{"query": "vindmøller og vedvarende energi", "expected": ["46000", "46300", "46310", "46320"]}
+{"query": "kryptografi og it-sikkerhed", "expected": ["02231", "02232", "63860"]}
+{"query": "geoteknik og jordbundsmekanik", "expected": ["12411", "12412", "12421", "12422"]}
+{"query": "maskinlæring og neurale netværk", "expected": ["02452", "02456", "02460"]}
+{"query": "elektriske kraftsystemer", "expected": ["46700", "46705", "46711"]}

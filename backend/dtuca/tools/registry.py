@@ -9,8 +9,9 @@ are ``null`` (CAT-11); a section the caller did not ask for is declared with ``s
 left out of the JSON instead.
 
 Rate limits (SEC-03, §7) are not enforced yet; ``cost`` is the weight a limiter will use:
-``search_courses`` 1 (more once it embeds a query: ``mode`` is in its input), ``recommend_courses``
-3, ``get_courses`` 1 per 10 codes (summary) or per code (full), so the static weight is the minimum.
+``search_courses`` 1, or 3 when its input lets it run the embedding model (``cost_of``),
+``recommend_courses`` 3, ``get_courses`` 1 per 10 codes (summary) or per code (full), so the static
+weight is the minimum. A limiter calls ``ToolDef.cost_for(input)`` before running the handler.
 SEC-03's "a call with ``codes[]`` is never treated as a cached read" is
 about that cost accounting, which is not implemented yet. It does not change the §5 REST rule:
 ``GET /api/v1/get_courses`` stays CDN-cacheable like every course-only read.
@@ -131,6 +132,11 @@ class ToolDef:
     input_model: type[BaseModel]
     output_model: type[BaseModel]
     handler: Handler
+    cost_of: Callable[[Any], int] | None = None  # input -> weight, when it depends on the call
+
+    def cost_for(self, inp: BaseModel) -> int:
+        """The rate-limit weight of this call (SEC-03): ``cost``, or what ``cost_of`` says."""
+        return self.cost_of(inp) if self.cost_of else self.cost
 
     def input_schema(self) -> dict[str, Any]:
         return self.input_model.model_json_schema()
@@ -154,6 +160,7 @@ class Registry:
         auth: Literal["public", "user"] = "public",
         annotations: Annotations | None = None,
         cost: int = 1,
+        cost_of: Callable[[Any], int] | None = None,
         http: Literal["GET", "POST"] = "GET",
     ) -> Callable[[Handler], Handler]:
         def register(fn: Handler) -> Handler:
@@ -174,6 +181,7 @@ class Registry:
                 input_model=inp,
                 output_model=out,
                 handler=fn,
+                cost_of=cost_of,
             )
             return fn
 

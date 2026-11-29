@@ -62,7 +62,7 @@ class ModelSpec:
     @property
     def label(self) -> str:
         """Stored with every release and vector (PIPE-09): model, revision and weights format."""
-        return f"{self.repo}@{self.revision[:12]}+int8"
+        return f"{self.repo}@{self.revision[:12]}+{self.files['model.onnx'][1][:8]}"
 
     @property
     def dir_name(self) -> str:
@@ -75,8 +75,8 @@ MINILM = ModelSpec(
     revision="1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
     files={
         "model.onnx": (
-            "onnx/model_qint8_arm64.onnx",
-            "4278337fd0ff3c68bfb6291042cad8ab363e1d9fbc43dcb499fe91c871902474",
+            "onnx/model_quint8_avx2.onnx",
+            "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21",
         ),
         "tokenizer.json": (
             "tokenizer.json",
@@ -87,8 +87,10 @@ MINILM = ModelSpec(
     passage_prefix="",
     dim=384,
     passage_tokens=256,
-    min_cosine=0.0,  # not calibrated: not the selected model
-    duplicate_cosine=0.99,  # v1's value
+    # Calibrated like e5 below: cosines spread wide (nonsense queries top out at 0.37, the best
+    # course of a real English query is mostly >= 0.42); variants of one course sit down to 0.97.
+    min_cosine=0.38,
+    duplicate_cosine=0.97,
 )
 E5_SMALL = ModelSpec(
     key="multilingual-e5-small",
@@ -108,9 +110,10 @@ E5_SMALL = ModelSpec(
     passage_prefix="passage: ",
     dim=384,
     passage_tokens=512,
-    # Calibrated on the full 2026 catalogue (see the PR): nonsense queries top out at cosine 0.82,
-    # the best course of a real query is >= 0.86; pairs >= 0.985 are the same course under two
-    # codes (programme or summer-school variants), below 0.97 they are related but distinct.
+    # Calibrated on the full catalogue and tests/fixtures/relevance.jsonl (ADR-004): nonsense
+    # queries top out at cosine 0.82, the best course of a real query is >= 0.86; pairs >= 0.985
+    # are the same course under two codes (programme or summer-school variants), below 0.97 they
+    # are related but distinct. e5 cosines are compressed, hence thresholds this high.
     min_cosine=0.83,
     duplicate_cosine=0.985,
 )
@@ -257,6 +260,23 @@ def _sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
+_verified: set[tuple[str, int, int]] = set()  # (path, mtime_ns, size) of files that matched
+
+
+def verify_model(spec: ModelSpec, root: Path | None = None) -> None:
+    """Raise if a model file does not match its pinned sha256. A file is hashed once per
+    (path, mtime, size), so a later load costs nothing and a swapped file is still caught."""
+    d = model_dir(spec, root)
+    for name, (_, sha256) in spec.files.items():
+        st = (d / name).stat()
+        key = (str(d / name), st.st_mtime_ns, st.st_size)
+        if key in _verified:
+            continue
+        if _sha256_of(d / name) != sha256:
+            raise RuntimeError(f"{d / name} does not match its pinned sha256; `just fetch-model`")
+        _verified.add(key)
+
+
 def ensure_model(spec: ModelSpec, root: Path | None = None) -> Path:
     """Download what is missing or has the wrong sha256 (verified, written atomically); returns
     the model dir. Run by ``fetch`` and ``--download``, never on a request."""
@@ -296,6 +316,7 @@ def load_embedder(*, download: bool = False) -> Embedder | None:
         if not has_model(spec):
             log.warning("embedding model %s not found in %s", spec.key, model_dir(spec))
             return None
+        verify_model(spec)
         return OnnxEmbedder(spec, model_dir(spec))
     except Exception:
         log.exception("embedding model could not be loaded")
@@ -355,18 +376,42 @@ _warned: set[str] = set()
 
 
 def embedder_for(release_model: str | None) -> CachedEmbedder | None:
-    """The shared embedder if it made the release's vectors; ``None`` (logged once) otherwise."""
+    """The shared embedder if it made the release's vectors; ``None`` (logged once) otherwise.
+
+    The model is loaded here, on first use, and only for a release whose vectors come from the
+    configured model: a worker serving a release without vectors, or with another model's (a
+    model switch needs a new release, ADR-004), never pays for the model's memory.
+    """
+    if release_model is None:
+        return None
+    if not _Shared.loaded and _configured_label() != release_model:
+        _warn_mismatch(release_model, _configured_label())
+        return None
     emb = get_embedder()
-    if release_model is None or emb is None:
+    if emb is None:
         return None
     if emb.model != release_model:
-        if release_model not in _warned:
-            _warned.add(release_model)
-            log.warning(
-                "release vectors are %s but the loaded model is %s", release_model, emb.model
-            )
+        _warn_mismatch(release_model, emb.model)
         return None
     return emb
+
+
+def _configured_label() -> str | None:
+    try:
+        return selected_spec().label
+    except ValueError:
+        return None
+
+
+def _warn_mismatch(release_model: str, configured: str | None) -> None:
+    if release_model not in _warned:
+        _warned.add(release_model)
+        log.warning(
+            "release vectors are %s but this server uses %s: semantic search and recommend text "
+            "stay off until a release made with that model is published",
+            release_model,
+            configured,
+        )
 
 
 def reset_embedder() -> None:

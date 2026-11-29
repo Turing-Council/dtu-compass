@@ -6,7 +6,7 @@ import pytest
 
 from dtuca.catalogue.embeddings import reset_embedder, set_embedder
 from dtuca.catalogue.snapshot import Snapshot
-from dtuca.tools.registry import ToolError
+from dtuca.tools.registry import REGISTRY, ToolError, validate_input
 
 from .test_tools import call, codes
 
@@ -53,6 +53,20 @@ async def test_text_weight_is_configurable_and_bad_values_fall_back(
         monkeypatch.setenv("RECOMMEND_TEXT_WEIGHT", value)
         out = await call(embedded_snapshot, "recommend_courses", **args)
         assert out["text_weight"] == expected
+
+
+def test_effective_cost_weights_the_calls_that_may_embed() -> None:
+    def cost(name: str, **args: Any) -> int:
+        d = REGISTRY.tools[name]
+        return d.cost_for(validate_input(d, args))
+
+    assert cost("search_courses", query="algorithms") == 1
+    assert cost("search_courses", query="how encryption works", mode="auto") == 1
+    assert cost("search_courses", query="compilers", mode="submit") == 1  # too short to embed
+    assert cost("search_courses", query="how encryption works", mode="submit") == 3
+    assert cost("search_courses", query="compilers", mode="semantic") == 3
+    assert cost("recommend_courses", basket_codes=["02101"]) == 3
+    assert cost("get_courses", codes=["02101"]) == 1
 
 
 async def test_recommend_needs_some_input_and_at_most_20_codes(

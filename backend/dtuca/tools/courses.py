@@ -133,6 +133,13 @@ def _query_embed(snap: Snapshot) -> tuple[QueryEmbed | None, float]:
     ), spec.min_cosine if spec else 0.0
 
 
+def _search_cost(inp: SearchCoursesIn) -> int:
+    """SEC-03: 3 (as recommend_courses) when the call may embed the query, else 1. An upper bound
+    from the input: ``submit`` only embeds when no title matches, which is known later."""
+    words = len((inp.query or "").split())
+    return 3 if inp.mode == "semantic" or (inp.mode == "submit" and words >= 3) else 1
+
+
 @tool(
     "search_courses",
     f"""
@@ -155,6 +162,7 @@ def _query_embed(snap: Snapshot) -> tuple[QueryEmbed | None, float]:
     {_UNTRUSTED}
     """,
     cost=1,
+    cost_of=_search_cost,
 )
 def search_courses(ctx: ToolCtx, inp: SearchCoursesIn) -> SearchCoursesOut:
     req = SearchRequest(

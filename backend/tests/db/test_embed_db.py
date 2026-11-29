@@ -44,6 +44,14 @@ def test_a_run_without_a_model_leaves_the_release_without_vectors(
     assert Snapshot.build(load_data(session, result.release_id)).embeddings is None
 
 
+def test_bug14_embedding_text_of_a_release_has_the_mandatory_prerequisites(
+    session: Session, pipeline_store: RawStore
+) -> None:
+    rid = normalise_and_store(session, pipeline_store, YEARS).release_id
+    last = latest_texts(session, rid)["02105"].splitlines()[-1]
+    assert last.startswith("Mandatory prerequisites:") and "01904" in last  # digits kept, §5 #14
+
+
 def test_the_run_hook_embeds_the_candidate_and_the_snapshot_loads_it(
     session: Session, pipeline_store: RawStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:

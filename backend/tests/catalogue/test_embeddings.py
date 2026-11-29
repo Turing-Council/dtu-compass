@@ -23,7 +23,7 @@ from .factories import offering, snapshot
 from .fake_embedder import FakeEmbedder, recs_for
 
 
-def test_course_text_keeps_digits_and_danish_letters_and_adds_mandatory_prereqs() -> None:
+def test_bug14_embedding_text_keeps_digits_danish_letters_and_mandatory_prereqs() -> None:
     text = CourseText(
         description="<p>Algoritmer &amp; datastrukturer<br>i 2 uger</p>",
         objectives="<ul><li>Analysér</li><li>æøå</li></ul>",
@@ -141,10 +141,56 @@ def test_pinned_specs_are_revisions_and_hashes_not_branches() -> None:
         assert E.spec_for(spec.label) is spec
 
 
+def test_every_supported_model_has_calibrated_thresholds() -> None:
+    labels = {s.label for s in E.SPECS.values()}
+    assert len(labels) == len(E.SPECS)  # a label names exactly one set of weights
+    for spec in E.SPECS.values():
+        assert 0 < spec.min_cosine < spec.duplicate_cosine <= 1, spec.key  # none left uncalibrated
+
+
 def test_missing_model_files_mean_no_embedder(monkeypatch: pytest.MonkeyPatch) -> None:
     assert E.load_embedder() is None  # the autouse fixture points at an empty directory
     assert E.get_embedder() is None
     assert E.embedder_for("any-model") is None
+
+
+def test_verify_model_hashes_once_per_file_state_and_catches_a_swapped_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    d = tmp_path / SPEC.dir_name
+    d.mkdir()
+    (d / "model.onnx").write_bytes(BODY)
+    (d / "tokenizer.json").write_bytes(b"{}")
+    hashed: list[Path] = []
+    real = E._sha256_of
+
+    def counting(p: Path) -> str:
+        hashed.append(p)
+        return real(p)
+
+    monkeypatch.setattr(E, "_sha256_of", counting)
+    E.verify_model(SPEC, tmp_path)
+    E.verify_model(SPEC, tmp_path)
+    assert len(hashed) == 2  # each file once, not again while its mtime and size are unchanged
+    (d / "model.onnx").write_bytes(b"swapped file")
+    with pytest.raises(RuntimeError, match="sha256"):
+        E.verify_model(SPEC, tmp_path)
+
+
+def test_the_model_is_loaded_only_for_a_release_made_with_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loads: list[int] = []
+
+    def no_model(download: bool = False) -> None:
+        loads.append(1)
+
+    monkeypatch.setattr(E, "load_embedder", no_model)
+    assert E.embedder_for(None) is None  # a release without vectors
+    assert E.embedder_for("another-model") is None  # vectors of a model this server is not set to
+    assert loads == []  # no 420 MB for either
+    assert E.embedder_for(E.selected_spec().label) is None  # (the stub finds no model)
+    assert loads == [1]
 
 
 def test_embedder_for_needs_the_model_that_made_the_vectors() -> None:
