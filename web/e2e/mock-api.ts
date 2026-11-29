@@ -34,6 +34,7 @@ function hit(c: S["CourseOut"]): S["CourseHit"] {
     department_code: c.department_code,
     offered_periods: c.offered_periods,
     slots: c.slots,
+    schedule_groups: c.schedule_groups,
     exam_form: c.exam_forms,
     grading_scale: c.grading_scale,
     discontinued: c.discontinued,
@@ -215,11 +216,25 @@ const terms = (i: Item) => spanTerms(i.start_term, i.span_periods, info(i.code)?
 const runs = (code: string, term: string) => !!info(code)?.offered_periods.includes(period(term));
 /** Where two items collide: the first shared term and the weekly slot (E1A), null in a 3-week period. */
 function clashAt(a: Item, b: Item): { term: string; slot: string | null } | null {
-  const blocks = (i: Item) => (info(i.code)?.slots ?? []).map((s) => s.slice(1));
+  /** The alternative sets of blocks (2A) of the course in a season; as the backend, no slot of the season = all of them. */
+  const alts = (i: Item, t: string) => {
+    const c = info(i.code);
+    const letter = period(t) === "autumn" ? "E" : "F";
+    const all = c?.schedule_groups?.length ? c.schedule_groups : [c?.slots ?? []];
+    const mine = all.map((g) => g.filter((s) => s[0] === letter).map((s) => s.slice(1))).filter((g) => g.length);
+    return mine.length ? mine : [all.flat().map((s) => s.slice(1))].filter((g) => g.length);
+  };
   for (const t of terms(a).filter((t) => terms(b).includes(t))) {
     if (!["autumn", "spring"].includes(period(t))) return { term: t, slot: null }; // one 3-week period
-    const block = blocks(a).find((x) => blocks(b).includes(x));
-    if (block) return { term: t, slot: `${period(t) === "autumn" ? "E" : "F"}${block}` };
+    // a clash needs every alternative of one to overlap every alternative of the other
+    let first: string | undefined;
+    let free = false;
+    for (const x of alts(a, t)) for (const y of alts(b, t)) {
+      const common = x.find((s) => y.includes(s));
+      if (common === undefined) free = true;
+      else first ??= common;
+    }
+    if (!free && first) return { term: t, slot: `${period(t) === "autumn" ? "E" : "F"}${first}` };
   }
   return null;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { HALVES, slotCell, slotTimes } from "@/lib/format";
+import { alternatives, assignAlternatives, HALVES, slotCell, slotTimes } from "@/lib/format";
 import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades, timeline } from "@/lib/plan";
 import { type CourseInfo, type Failed, fillTerm, findCourses, type Issue } from "./actions";
 import type { Check } from "./planner";
@@ -537,32 +537,63 @@ function AddCourse({ s, label, onPick, onClose }: { s: S; label: string; onPick:
 /**
  * PLAN-04: the week of a semester's main term (DTU slots, Mon–Fri × 8–12 / 13–17, plus 18–22 when used) and its
  * 3-week periods as their own lane. A clash is hatched and says "Clash" (UX-01). Phones get a per-day list (UX-02).
+ * A course with alternative schedules takes the alternative of the assignment that leaves nothing overlapping (the
+ * plan checker's search; when none exists, courses with one schedule first, then the first free one) as solid cells;
+ * its other alternatives are dashed cells saying "or" (#96).
  */
 function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
   const { s, plan, info, tn, locale } = ctx;
   const main = group.find(isMain)!;
   const inMain = plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(main));
   const cells = new Map<string, string[]>();
+  const maybe = new Map<string, string[]>(); // cells of the alternatives not taken
   const unknown: string[] = [];
+  const season = main.endsWith("spring") ? "F" : "E";
+  const add = (to: Map<string, string[]>, key: string, code: string) => {
+    const list = to.get(key) ?? [];
+    if (!list.includes(code)) to.set(key, [...list, code]);
+  };
+  const courses: { code: string; alts: string[][] }[] = [];
   for (const i of inMain) {
-    const slots = (info[i.code]?.slots ?? []).map(slotCell).filter((c) => c !== null);
-    if (!slots.length) unknown.push(i.code);
-    for (const c of slots) {
-      const key = `${c.day}-${c.half}`;
-      const list = cells.get(key) ?? [];
-      if (!list.includes(i.code)) cells.set(key, [...list, i.code]);
+    const c = info[i.code];
+    const alts = alternatives(c?.slots ?? [], c?.schedule_groups, season).map((g) =>
+      g.map((s) => slotCell(s)!).map((x) => `${x.day}-${x.half}`),
+    );
+    if (!alts.length) unknown.push(i.code);
+    else if (!courses.some((x) => x.code === i.code)) courses.push({ code: i.code, alts });
+  }
+  const pick = assignAlternatives(courses.map((x) => x.alts));
+  const used = new Set<string>();
+  const chosen = courses.map(() => 0);
+  if (pick) pick.forEach((n, k) => (chosen[k] = n));
+  else {
+    // No overlap-free assignment: it is a clash. Courses with one schedule first, then the first free alternative.
+    const order = courses.map((_, k) => k).sort((a, b) => courses[a].alts.length - courses[b].alts.length || a - b);
+    for (const k of order) {
+      const free = courses[k].alts.findIndex((g) => g.every((key) => !used.has(key)));
+      chosen[k] = Math.max(free, 0);
+      courses[k].alts[chosen[k]].forEach((key) => used.add(key));
     }
   }
-  const evening = [...cells.keys()].some((k) => k.endsWith("-2"));
+  courses.forEach(({ code, alts }, k) => {
+    for (const key of alts[chosen[k]]) add(cells, key, code);
+    if (alts.length > 1) for (const key of alts.flat()) if (!alts[chosen[k]].includes(key)) add(maybe, key, code);
+  });
+  const evening = [...cells.keys(), ...maybe.keys()].some((k) => k.endsWith("-2"));
   const halves = evening ? [0, 1, 2] : [0, 1];
   const days = locale === "da" ? ["Man", "Tir", "Ons", "Tor", "Fre"] : ["Mon", "Tue", "Wed", "Thu", "Fri"];
   const time = (h: number) => (h === 2 ? s.evening : HALVES[h]);
   const short = group.filter((t) => !isMain(t));
   const lane = short.map((t) => [t, plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(t)).map((i) => i.code)] as const);
-  const Cell = ({ codes }: { codes: string[] }) => (
+  const Cell = ({ codes, or = [] }: { codes: string[]; or?: string[] }) => (
     <>
       {codes.join(", ")}
       {codes.length > 1 && <span className="block font-semibold">{s.clash}</span>}
+      {or.length > 0 && (
+        <span className="block text-muted-foreground">
+          {s.orSlot} {or.join(", ")}
+        </span>
+      )}
     </>
   );
   return (
@@ -591,13 +622,14 @@ function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
                   </th>
                   {days.map((d, day) => {
                     const codes = cells.get(`${day}-${h}`) ?? [];
+                    const or = maybe.get(`${day}-${h}`) ?? [];
                     return (
                       <td
                         key={d}
                         className={`h-12 rounded-sm px-1 font-mono text-label ${codes.length ? (codes.length > 1 ? "border-2 border-destructive" : "bg-primary text-primary-foreground") : "border border-dashed"}`}
                         style={codes.length > 1 ? HATCH : undefined}
                       >
-                        <Cell codes={codes} />
+                        <Cell codes={codes} or={codes.length ? [] : or} />
                       </td>
                     );
                   })}
@@ -607,16 +639,19 @@ function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
           </table>
           <ul className="mt-2 flex flex-col sm:hidden">
             {days.map((d, day) => {
-              const rows = halves.map((h) => [h, cells.get(`${day}-${h}`) ?? []] as const).filter(([, c]) => c.length);
+              const rows = halves
+                .map((h) => [h, cells.get(`${day}-${h}`) ?? [], maybe.get(`${day}-${h}`) ?? []] as const)
+                .filter(([, c, o]) => c.length || o.length);
               return (
                 <li key={d} className="flex gap-3 border-b py-2 last:border-b-0">
                   <span className="label-mono w-10 shrink-0 text-muted-foreground">{d}</span>
                   <span className="flex min-w-0 flex-col gap-1 text-caption">
                     {rows.length === 0 && <span className="font-normal text-muted-foreground">{s.dayEmpty}</span>}
-                    {rows.map(([h, codes]) => (
-                      <span key={h} className={`rounded-sm px-1.5 py-0.5 ${codes.length > 1 ? "border-2 border-destructive" : ""}`} style={codes.length > 1 ? HATCH : undefined}>
+                    {rows.map(([h, codes, or]) => (
+                      <span key={h} className={`rounded-sm px-1.5 py-0.5 ${codes.length > 1 ? "border-2 border-destructive" : ""} ${codes.length ? "" : "border border-dashed"}`} style={codes.length > 1 ? HATCH : undefined}>
                         <span className="font-mono tabular-nums">{time(h)}</span> · <span className="font-mono">{codes.join(", ")}</span>
                         {codes.length > 1 && <span className="font-semibold"> · {s.clash}</span>}
+                        {or.length > 0 && <span className="text-muted-foreground"> · {s.orSlot} <span className="font-mono">{or.join(", ")}</span></span>}
                       </span>
                     ))}
                   </span>

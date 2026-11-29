@@ -140,6 +140,7 @@ class Offering(_Record):
     span_periods: int | None = None
     duration_weeks: int | None = None
     slots: tuple[str, ...] = ()
+    schedule_groups: tuple[tuple[str, ...], ...] = ()
     exam_form: tuple[str, ...] = ()
     aids: str | None = None
     examiner: str | None = None
@@ -523,6 +524,7 @@ def load_data(session: Session, release_id: int) -> SnapshotData:
             span_periods=c.span_periods,
             duration_weeks=c.duration_weeks,
             slots=tuple(c.slots),
+            schedule_groups=tuple(tuple(g) for g in c.schedule_groups),
             exam_form=tuple(c.exam_form),
             aids=c.aids,
             examiner=c.examiner,

@@ -138,6 +138,21 @@ test.describe("planner", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
+  test("a course with alternative schedules clashes only when none is free; the week shows the others (#96)", async ({ page }) => {
+    await page.goto("/plan");
+    // 00101 has E1A: scheme A of 00115 (E1A, E2A) overlaps it, scheme B (E3A, E4A) is free. The alternatives come
+    // first in the plan on purpose: the week must not hatch Mon 8-12 because the first scheme was taken in order.
+    await page.getByRole("textbox", { name: "Plan link, plan JSON or studieplan text" }).fill("00115 Mathematics 1 (two schedules)\n00101 Introduction to Programming");
+    await page.getByRole("button", { name: "Preview" }).last().click();
+    await page.getByRole("button", { name: "Add as new plan" }).click();
+    await expect(page.getByRole("button", { name: /^Edit 00115/ })).toBeVisible();
+    await expect(checks(page).getByText(/clashes with/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Edit 00115/ })).not.toContainText("Clash");
+    await page.getByRole("button", { name: "Week" }).first().click();
+    await expect(page.getByRole("table").getByText("or 00115")).toBeVisible(); // scheme A's free cell, dashed
+    await expect(page.getByText("Clash", { exact: true })).toHaveCount(0);
+  });
+
   test("import from a studieplan paste adds a new plan after a preview", async ({ page }) => {
     await page.goto("/plan");
     await page.getByRole("textbox", { name: "Plan link, plan JSON or studieplan text" }).fill("00101 Introduction to Programming\n00102 Discrete Mathematics");

@@ -103,6 +103,8 @@ export type CourseInfo = {
   title: string | null;
   ects: number | null;
   slots: string[];
+  /** Alternative schedules (attend one group); absent in older caches: `slots` is then the one schedule. */
+  schedule_groups?: string[][];
   periods: string[];
   weeks: number | null;
   span: number | null;
@@ -126,6 +128,7 @@ export async function courseInfo(codes: unknown): Promise<CourseInfo[] | Failed>
       title: (locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? null,
       ects: c.ects,
       slots: c.slots,
+      schedule_groups: c.schedule_groups,
       periods: c.offered_periods,
       weeks: c.duration_weeks,
       span: c.span_periods,
@@ -145,6 +148,7 @@ export async function findCourses(query: unknown): Promise<CourseInfo[]> {
       title: (locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? null,
       ects: c.ects,
       slots: c.slots,
+      schedule_groups: c.schedule_groups,
       periods: c.offered_periods,
       weeks: null,
       span: null,
@@ -227,6 +231,7 @@ export async function fillTerm(raw: unknown, term: unknown): Promise<CourseInfo[
       title: (locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? null,
       ects: c.ects,
       slots: c.slots,
+      schedule_groups: c.schedule_groups,
       periods: c.offered_periods,
       weeks: null,
       span: null,

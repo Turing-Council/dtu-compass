@@ -262,6 +262,7 @@ class CourseHit(BaseModel):
     department_code: str | None
     offered_periods: list[str]
     slots: list[str]
+    schedule_groups: list[list[str]]  # alternative schedules; see CourseOut
     exam_form: list[str]
     grading_scale: str | None
     discontinued: bool
@@ -308,6 +309,7 @@ def hit(snap: Snapshot, code: str, fit: PlanFit | None = None) -> CourseHit:
         department_code=o.department_code,
         offered_periods=list(o.offered_periods),
         slots=list(o.slots),
+        schedule_groups=[list(g) for g in o.schedule_groups],
         exam_form=list(o.exam_form),
         grading_scale=o.grading_scale,
         discontinued=o.discontinued,

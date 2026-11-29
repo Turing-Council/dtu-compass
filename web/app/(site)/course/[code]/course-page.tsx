@@ -13,7 +13,7 @@ import { WeekGrid } from "@/components/week-grid";
 import { PlanIsland } from "./plan-island";
 import { ReportIsland } from "./report-island";
 import { api, ApiError, type Course, getThresholds, lookupCourse, type Recommendation, type Schemas } from "@/lib/api/client";
-import { ects, fixed, initials, periodLabel, slotCell, slotTimes, termLabel } from "@/lib/format";
+import { alternatives, ects, fixed, initials, periodLabel, slotCell, slotTimes, termLabel } from "@/lib/format";
 import { percentShares, plural, shareLabel } from "@/lib/grades";
 import { type I18n, type Locale } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
@@ -478,12 +478,18 @@ function Tile({ id, label, explain, i18n, children }: { id: string; label: strin
 const PERIOD_ORDER = ["autumn", "jan", "spring", "jun", "jul", "aug"];
 const THREE_WEEK = ["jan", "jun", "jul", "aug"];
 
+/** The times of each alternative schedule of a season, joined with "or": "Mon 8–12, Thu 13–17 or Tue 8–12". */
+function alternativeTimes(c: Course, season: "E" | "F", t: I18n["t"]): string[] {
+  const times = alternatives(c.slots, c.schedule_groups, season, false).map((g) => slotTimes(g, t.days).join(", "));
+  return times.length > 1 ? [times.join(` ${t.course.orWord} `)] : times;
+}
+
 /** One line per period, so a two-period course says which days belong to which: "Autumn: Mon 8–12, Thu 13–17". */
 function Week({ c, i18n }: { c: Course; i18n: I18n }) {
   const { t } = i18n;
   const times: Record<string, string[]> = {
-    autumn: slotTimes(c.slots.filter((s) => s.startsWith("E")), t.days),
-    spring: slotTimes(c.slots.filter((s) => s.startsWith("F")), t.days),
+    autumn: alternativeTimes(c, "E", t),
+    spring: alternativeTimes(c, "F", t),
   };
   const periods = [...new Set([...c.offered_periods, ...Object.keys(times).filter((p) => times[p].length)])].sort(
     (a, b) => PERIOD_ORDER.indexOf(a) - PERIOD_ORDER.indexOf(b),
@@ -504,7 +510,7 @@ function Week({ c, i18n }: { c: Course; i18n: I18n }) {
           ))}
         </ul>
       )}
-      <WeekGrid slots={c.slots} i18n={i18n} />
+      <WeekGrid slots={c.slots} groups={c.schedule_groups} i18n={i18n} />
       {c.exam_forms.length > 0 && (
         <p className="text-caption text-muted-foreground">
           {t.course.exam1}: {c.exam_forms.map(i18n.label).join(", ")}

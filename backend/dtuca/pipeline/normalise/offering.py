@@ -141,6 +141,7 @@ def normalise_offering(
         "span_periods": span.span,
         "duration_weeks": dur.weeks,
         "slots": [s.code for s in schedule.slots] if schedule else [],
+        "schedule_groups": [list(g) for g in schedule.groups] if schedule else [],
         "exam_form": forms,
         "aids": aid,
         "examiner": examiner,

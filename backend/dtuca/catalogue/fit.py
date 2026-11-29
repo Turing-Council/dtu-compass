@@ -31,6 +31,7 @@ def course_info(o: Offering) -> CourseInfo:
         span_periods=o.span_periods or 1,
         offered_periods=tuple(Period(p) for p in o.offered_periods if p in Period),
         slots=o.slots,
+        schedule_groups=o.schedule_groups,
         exam_slot=o.exam_slot,
         point_locks=o.point_lock_codes,
         prereqs=tuple(PrereqGroup(tuple(sorted(c)), kinds[g]) for g, c in sorted(groups.items())),
