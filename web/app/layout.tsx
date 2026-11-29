@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { THEME_SCRIPT } from "@/components/theme-toggle";
 import { getI18n } from "@/lib/i18n-server";
 import { OG_LOCALE } from "@/lib/seo";
+import { browserConfig } from "@/lib/sentry";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -43,11 +44,14 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const nonce = (await headers()).get("x-nonce") ?? undefined; // set by proxy.ts on uncached pages (ADR-002)
   const { t } = await getI18n();
+  const sentry = browserConfig();
   return (
     <html lang={t.htmlLang} className={`${poppins.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Static string, no user input: applies a saved theme before first paint. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Browser Sentry config, read at runtime by instrumentation-client.ts; absent while SENTRY_DSN is unset. */}
+        {sentry && <meta name="sentry" content={sentry} />}
       </head>
       <body className="flex min-h-full flex-col">
         <a

@@ -760,7 +760,7 @@ const en = {
           id: "errors",
           title: "Error reports",
           paras: [
-            "When something breaks, the site sends an error report (what failed, the page address with plan links and share codes removed, browser type) to Sentry, our error-tracking service, hosted in the EU (Frankfurt). For a small sample of visits it also sends how fast the page loaded. No cookies, no account data, no IP address is stored; reports are kept for at most 90 days. This is for fixing bugs, not for analytics.",
+            "When something breaks, the site sends an error report (what failed, the page address with plan links and share codes removed, browser type, approximate location (country/city)) to Sentry, our error-tracking service, hosted in the EU (Frankfurt). For a small sample of visits it also sends how fast the page loaded. No cookies, no account data, no IP address is stored; reports are kept for at most 90 days. This is for fixing bugs, not for analytics.",
           ],
         },
         {
@@ -1532,7 +1532,7 @@ const da: Dict = {
           id: "errors",
           title: "Fejlrapporter",
           paras: [
-            "Når noget går i stykker, sender siden en fejlrapport (hvad der fejlede, sidens adresse uden planlinks og delingskoder, browsertype) til Sentry, vores fejlsporingstjeneste, der kører i EU (Frankfurt). For en lille stikprøve af besøg sendes også, hvor hurtigt siden indlæste. Der gemmes ingen cookies, ingen kontodata og ingen IP-adresse; rapporter gemmes højst 90 dage. Det bruges til at rette fejl, ikke til analyse.",
+            "Når noget går i stykker, sender siden en fejlrapport (hvad der fejlede, sidens adresse uden planlinks og delingskoder, browsertype, omtrentlig placering (land/by)) til Sentry, vores fejlsporingstjeneste, der kører i EU (Frankfurt). For en lille stikprøve af besøg sendes også, hvor hurtigt siden indlæste. Der gemmes ingen cookies, ingen kontodata og ingen IP-adresse; rapporter gemmes højst 90 dage. Det bruges til at rette fejl, ikke til analyse.",
           ],
         },
         {
