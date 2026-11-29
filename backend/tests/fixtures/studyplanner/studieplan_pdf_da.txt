@@ -1,0 +1,40 @@
+Studieplan for Student Name (s000000)
+på studiet Civilingeniør, cand.polyt. i Computer Science and Engineering 120 ECTS planlagt
+Studieår 1 1. september 2026 - 31. august 2027
+1. Semester
+13 uger efterår 2026 Placeri
+ng
+Status ECTS
+02203 Design af digitale systemer E2B Tilmeldt
+5
+12105 Kvantitative metoder til vurdering af bæredygtighed (Polyteknisk
+grundlag)
+E7 Tilmeldt
+5
+Januar 2027 Placeri
+ng
+Status ECTS
+38400 Innovation i ingeniørarbejdet (Polyteknisk grundlag) Januar Tilmeldt
+5
+2. Semester
+13 uger forår 2027 Placeri
+ng
+Status ECTS
+02214 Hardware/software-codesign F1B 5
+Juni/Juli/August 2027 Placeri
+ng
+Status ECTS
+34752 Bioinspireret styring af robotter August 5
+ECTS i dette studieår: 60
+Studieår 2 1. september 2027 - 31. august 2028
+4. Semester
+13 uger forår 2028 Placeri
+ng
+Status ECTS
+22058 Bærbare sensorer F4B 5
+Speciale 30
+ECTS i dette studieår: 60
+Polyteknisk grundlag
+Retningsspecifikke kurser
+Speciale
+Valgfrie kurser

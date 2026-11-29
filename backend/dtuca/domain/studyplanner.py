@@ -5,12 +5,14 @@ recognise: course codes (with letters, §5 #4), semester headings (`Autumn 2024`
 2025`, `January 2025`), status words in English and Danish (passed/bestået, enrolled/tilmeldt,
 failed/ikke bestået, planned/planlagt) and a Danish 7-step-scale grade next to a status word or
 after `grade`/`karakter`. A heading line without codes sets the term and status for the lines
-after it; a line with codes may carry its own. Everything else is returned as unrecognised.
-No pattern is built from the input.
+after it; a line with codes may carry its own. A status alone on a line right after a row with
+none (text copied from the PDF export wraps long titles) belongs to that row. A status word on a
+line with no code but with ECTS (`120 ECTS planned`) counts credits and is ignored.
+Everything else is returned as unrecognised. No pattern is built from the input.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from dtuca.domain.codes import extract_codes
 from dtuca.domain.plan import Status
@@ -50,6 +52,8 @@ _GRADES = {"-3", "00", "02", "4", "7", "10", "12"}
 _GRADE_WORDS = ("grade", "karakter")
 _NOT_A_GRADE_AFTER = ("ects", "point", "points", "weeks", "uger")
 _SEMESTER_HEADING = re.compile(r"^semester\s+\d+\b", re.IGNORECASE)
+_SPLIT_SIGNED_UP = re.compile(r"\bsigned[ \t]*\n\s*up\b", re.IGNORECASE)  # PDF line breaks
+_ECTS = re.compile(r"\bects\b", re.IGNORECASE)
 _TRIM = " \t,;:()[]|"
 
 
@@ -95,22 +99,30 @@ def _grade_in(line: str) -> int | None:
 
 def parse_study_planner_text(text: str) -> ParseResult:
     """Items in order of appearance (same code, term, status and grade once), and leftover lines."""
-    items: dict[tuple[str, Term | None, Status | None, int | None], None] = {}
+    rows: list[ParsedItem] = []
+    open_row: int | None = None  # where the last code line's rows start while they lack a status
     unrecognised: list[str] = []
     term: Term | None = None
     status: Status | None = None
-    for raw in text[:MAX_TEXT_CHARS].splitlines():
+    for raw in _SPLIT_SIGNED_UP.sub("signed up", text[:MAX_TEXT_CHARS]).splitlines():
         line = raw.strip()
         if not line:
             continue
+        codes = extract_codes(line)
         line_term, line_status = _term_in(line), _status_in(line)
-        if codes := extract_codes(line):
+        if not codes and _ECTS.search(line):
+            line_status = None  # "120 ECTS planned" counts credits; it is not a status
+        if codes:
             grade = _grade_in(line)
-            for code in codes:
-                items[(code, line_term or term, line_status or status, grade)] = None
+            open_row = len(rows) if line_status is None else None
+            rows += [ParsedItem(c, line_term or term, line_status or status, grade) for c in codes]
+        elif line_status and not line_term and open_row is not None:
+            rows[open_row:] = [replace(row, status=line_status) for row in rows[open_row:]]
+            open_row = None
         elif line_term or line_status or _SEMESTER_HEADING.match(line):
             term = line_term or (None if _SEMESTER_HEADING.match(line) else term)
             status = line_status or status
+            open_row = None
         elif len(unrecognised) < MAX_UNRECOGNISED:
             unrecognised.append(line[:_LINE_CHARS])
-    return ParseResult(tuple(ParsedItem(*k) for k in items), tuple(unrecognised))
+    return ParseResult(tuple(dict.fromkeys(rows)), tuple(unrecognised))

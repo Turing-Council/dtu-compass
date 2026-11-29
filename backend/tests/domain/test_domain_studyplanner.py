@@ -1,8 +1,9 @@
 """studieplan.dtu.dk paste parsing (REC-06).
 
-The fixtures in tests/fixtures/studyplanner are SYNTHETIC: plausible pastes written by hand, not
-copies of a real page (whose exact layout we have not captured). The parser is written to cope
-with layout drift, so these cover the shapes it claims to handle.
+studieplan.dtu.dk only exports a PDF, so students paste text copied out of it.
+`studieplan_pdf_en.txt` is that text from a real export, anonymised (#55). The other fixtures are
+SYNTHETIC: plausible pastes written by hand. The parser is written to cope with layout drift, so
+these cover the shapes it claims to handle.
 """
 
 from pathlib import Path
@@ -50,6 +51,63 @@ def test_english_semester_list_with_grades_and_a_retake() -> None:
         "Total: 60 ECTS",
         "Print this page",
     )
+
+
+def test_real_pdf_export_text_en() -> None:
+    """studieplan.dtu.dk only exports a PDF; this is text copied out of a real one (anonymised).
+
+    The status "Signed up" breaks across lines, wrapped titles push the slot and status onto a
+    line of their own, and courses not yet signed up for have no status at all.
+    """
+    result = parse((FIXTURES / "studieplan_pdf_en.txt").read_text())
+    assert rows(result) == [
+        ("02203", "2026-autumn", "enrolled", None),
+        ("02201", "2026-autumn", "enrolled", None),
+        ("38106", "2026-autumn", "enrolled", None),
+        ("02207", "2026-autumn", "enrolled", None),
+        ("12105", "2026-autumn", "enrolled", None),  # status two lines below the code
+        ("38400", "2027-jan", "enrolled", None),
+        ("02214", "2027-spring", None, None),
+        ("02280", "2027-spring", None, None),
+        ("02225", "2027-spring", None, None),
+        ("34755", "2027-spring", None, None),
+        ("34752", "2027-aug", None, None),
+        ("02226", "2027-autumn", None, None),
+        ("30021", "2027-autumn", None, None),
+        ("34365", "2027-autumn", None, None),
+        ("02267", "2028-jan", None, None),
+        ("34374", "2028-spring", None, None),
+        ("22058", "2028-spring", None, None),
+    ]
+    assert "Thesis 30" in result.unrecognised
+    assert "Elective courses" in result.unrecognised
+    # "120 ECTS planned" describes the plan's credits, not a status for every course
+    assert any("120 ECTS planned" in line for line in result.unrecognised)
+
+
+def test_pdf_export_text_da_synthetic() -> None:
+    """SYNTHETIC: the English export above with what the Danish UI would plausibly print."""
+    result = parse((FIXTURES / "studieplan_pdf_da.txt").read_text())
+    assert rows(result) == [
+        ("02203", "2026-autumn", "enrolled", None),
+        ("12105", "2026-autumn", "enrolled", None),
+        ("38400", "2027-jan", "enrolled", None),
+        ("02214", "2027-spring", None, None),
+        ("34752", "2027-aug", None, None),
+        ("22058", "2028-spring", None, None),
+    ]
+    assert "Speciale 30" in result.unrecognised
+
+
+def test_a_status_on_its_own_line_belongs_to_the_row_above() -> None:
+    text = "Autumn 2026\n02101 Intro (Polytechnical\nFoundation)\nE7 Signed\nup\n02105 Algo\n"
+    assert rows(parse(text)) == [
+        ("02101", "2026-autumn", "enrolled", None),
+        ("02105", "2026-autumn", None, None),
+    ]
+    # a row with its own status keeps it; the next status-only line is a heading again
+    text = "02101 Intro Passed\nEnrolled\n02105 Algo\n"
+    assert rows(parse(text)) == [("02101", None, "passed", None), ("02105", None, "enrolled", None)]
 
 
 def test_danish_headings_statuses_and_grades() -> None:
