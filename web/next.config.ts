@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 // Baseline security headers (SEC-07). The full Content-Security-Policy is set per page in proxy.ts
@@ -34,4 +35,16 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry (OPS-03): source maps upload only with SENTRY_AUTH_TOKEN (web/Dockerfile build secret); the SDK runs only with SENTRY_DSN.
+const config = withSentryConfig(nextConfig, {
+  org: "turing-development-hub",
+  project: "dtu-compass-web",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  release: { name: process.env.SENTRY_RELEASE || undefined },
+  telemetry: false,
+});
+// withSentryConfig sets clientTraceMetadata, which writes sentry-trace and baggage meta tags into every SSR page; on
+// CDN-cached pages one trace would be shared by every viewer.
+config.experimental = { ...config.experimental, clientTraceMetadata: [] };
+
+export default config;
