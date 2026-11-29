@@ -39,7 +39,6 @@ PLANNED = frozenset(
         "get_shared_plan",
         "list_templates",
         "make_plan_link",
-        "recommend_courses",
         "report_data_issue",
         "restore_plan_version",
         "set_sharing",

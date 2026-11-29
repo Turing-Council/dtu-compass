@@ -87,6 +87,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recommend_courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * recommend_courses
+         * @description Recommend DTU courses similar to a basket of courses and/or a free-text description of
+         *     interests. Scores are cosine similarity of text embeddings; the basket (mean of its courses)
+         *     and the text are weighted 50/50 when both are given. Leaves out the basket, near-duplicates of
+         *     basket courses, and courses that overlap them in credit (point locks). `filter` is the same as
+         *     in search_courses (use `filter.within_codes` to rank a list you already have).
+         *     Each item has the course fields of search_courses plus `score` and a `breakdown`: for every
+         *     basket course and for the text, its `similarity` to the item and its `contribution` to `score`
+         *     (the contributions add up to it). `prereqs_unlocked` lists courses that require a basket
+         *     course, with `mandatory_met` true when the basket covers all their mandatory prerequisites.
+         *     Pages with `cursor`/`next_cursor`. Codes that are unknown or have no text are listed in
+         *     `basket_ignored`. Needs the catalogue's embeddings: answers 503 `embeddings_unavailable` when
+         *     the release has none, or `embedding_model_unavailable` when `interests_text` cannot be embedded
+         *     (retry with `basket_codes` only).
+         *     Typical sequence: search_courses or parse_study_planner_text -> recommend_courses ->
+         *     get_courses(detail="stats") for the shortlist.
+         */
+        post: operations["recommend_courses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search_courses": {
         parameters: {
             query?: never;
@@ -101,6 +135,10 @@ export interface paths {
          *     Returns one page of items (code, titles, ects, levels, languages, periods, slots, exam_form,
          *     and avg_grade / pass_pct / fail_pct / rating / workload / votes when known; null = no data),
          *     `total`, `next_cursor`, `data_as_of` and `next_steps`.
+         *     `query` also matches meaning: for a natural-language description of a topic ("how encryption
+         *     works", "forecasting") set `mode="semantic"`; `semantic` in the output says whether it applied
+         *     (it falls back to code and title matching when the embedding model is not available; at most
+         *     the 100 closest courses are returned).
          *     Typical sequence: get_dataset_info (valid values for filter fields such as study_lines and
          *     departments) -> search_courses -> get_courses(codes, detail="stats" or "full") for the
          *     shortlist.
@@ -193,6 +231,164 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Contribution */
+        Contribution: {
+            /**
+             * Code
+             * @description The basket course; null for the interests text.
+             */
+            code: string | null;
+            /**
+             * Contribution
+             * @description Share of `score` this input accounts for.
+             */
+            contribution: number;
+            /**
+             * Similarity
+             * @description Cosine between this input and the course, -1..1.
+             */
+            similarity: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "course" | "text";
+        };
+        /**
+         * CourseFilter
+         * @description The shared flat filter (SRCH-02/03). Unset or empty = no restriction.
+         *
+         *     OR within a field, AND across fields. ``exclude_*`` drop every course with any matching
+         *     slot / day. Courses with no data for a range field fail that range (never "0").
+         */
+        CourseFilter: {
+            /**
+             * Aids
+             * @description Exam aids, from get_dataset_info.
+             */
+            aids?: string[];
+            /**
+             * Avg Grade Max
+             * @description Maximum average grade (7-step scale, -3..12).
+             */
+            avg_grade_max?: number | null;
+            /**
+             * Avg Grade Min
+             * @description Minimum average grade (7-step scale, -3..12).
+             */
+            avg_grade_min?: number | null;
+            /**
+             * Campuses
+             * @description Campuses, from get_dataset_info.
+             */
+            campuses?: string[];
+            /**
+             * Departments
+             * @description Department codes, from get_dataset_info.
+             */
+            departments?: string[];
+            /**
+             * Durations
+             * @description Course length in weeks, e.g. 3, 13.
+             */
+            durations?: number[];
+            /**
+             * Ects Max
+             * @description Maximum ECTS points.
+             */
+            ects_max?: number | null;
+            /**
+             * Ects Min
+             * @description Minimum ECTS points.
+             */
+            ects_min?: number | null;
+            /**
+             * Exam Forms
+             * @description Exam forms, from get_dataset_info.
+             */
+            exam_forms?: string[];
+            /**
+             * Examiners
+             * @description Examiners, from get_dataset_info.
+             */
+            examiners?: string[];
+            /**
+             * Exclude Days
+             * @description Drop every course with a slot on any of these weekdays.
+             */
+            exclude_days?: components["schemas"]["Weekday"][];
+            /**
+             * Exclude Slots
+             * @description Drop every course with any of these slots (avoid clashes).
+             */
+            exclude_slots?: string[];
+            /**
+             * Grading Scales
+             * @description Grading scales, from get_dataset_info.
+             */
+            grading_scales?: string[];
+            /**
+             * Include Discontinued
+             * @description Also return courses that are no longer offered.
+             * @default false
+             */
+            include_discontinued: boolean;
+            /**
+             * Languages
+             * @description Teaching languages, e.g. English.
+             */
+            languages?: string[];
+            /**
+             * Levels
+             * @description Course levels, e.g. BSc, MSc.
+             */
+            levels?: string[];
+            /**
+             * Min Votes
+             * @description Minimum number of evaluation responses.
+             */
+            min_votes?: number | null;
+            /**
+             * Pass Pct Min
+             * @description Minimum pass rate in percent.
+             */
+            pass_pct_min?: number | null;
+            /**
+             * Periods
+             * @description Offered periods, e.g. autumn, spring.
+             */
+            periods?: string[];
+            /**
+             * Rating Min
+             * @description Minimum student rating, 1..5.
+             */
+            rating_min?: number | null;
+            /**
+             * Slots
+             * @description Schedule slots, e.g. E1A, F3B. Course has any of them.
+             */
+            slots?: string[];
+            /**
+             * Study Lines
+             * @description Study line codes, from get_dataset_info.
+             */
+            study_lines?: string[];
+            /**
+             * Teacher Id
+             * @description person_id from get_courses(detail=full).
+             */
+            teacher_id?: string | null;
+            /**
+             * Within Codes
+             * @description Restrict to these course codes, e.g. a list read from the study regulations.
+             */
+            within_codes?: string[];
+            /**
+             * Workload Max
+             * @description Maximum workload, 1 (much less than expected) .. 5 (much more).
+             */
+            workload_max?: number | null;
+        };
         /**
          * CourseHit
          * @description One result row: the latest offering's identity plus the numbers lists sort on.
@@ -513,6 +709,11 @@ export interface components {
             departments: components["schemas"]["DepartmentOut"][];
             /** Durations Weeks */
             durations_weeks: number[];
+            /**
+             * Embedding Model
+             * @description Model that made the course vectors (semantic search, recommend_courses); null when the release has none.
+             */
+            embedding_model: string | null;
             /** Exam Forms */
             exam_forms: string[];
             /** Examiners */
@@ -621,6 +822,16 @@ export interface components {
              * @description Name of the group, e.g. 'Technology core'.
              */
             label: string;
+        };
+        /** IgnoredCode */
+        IgnoredCode: {
+            /** Code */
+            code: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "unknown_code" | "no_embedding";
         };
         /** IssueOut */
         IssueOut: {
@@ -862,6 +1073,133 @@ export interface components {
              */
             text_untrusted: string;
         };
+        /**
+         * PrereqsUnlocked
+         * @description REC-05: courses that list a basket course as a prerequisite (current courses only).
+         */
+        PrereqsUnlocked: {
+            /** Count */
+            count: number;
+            /**
+             * Courses
+             * @description Fully unlocked first; at most 50.
+             */
+            courses: components["schemas"]["Unlocked"][];
+        };
+        /** RecommendCoursesIn */
+        RecommendCoursesIn: {
+            /**
+             * Basket Codes
+             * @description Courses the student has taken, plans or likes (02105, ku181). At most 20.
+             */
+            basket_codes?: string[];
+            /**
+             * Cursor
+             * @description next_cursor of the previous page, unchanged.
+             */
+            cursor?: string | null;
+            /** @description The same filter as search_courses; unset or empty means no restriction. */
+            filter?: components["schemas"]["CourseFilter"];
+            /**
+             * Interests Text
+             * @description What the student wants to learn, in their own words (any language). Only the first 256 tokens count.
+             */
+            interests_text?: string | null;
+            /**
+             * Limit
+             * @description Page size, at most 50.
+             * @default 20
+             */
+            limit: number;
+        };
+        /** RecommendCoursesOut */
+        RecommendCoursesOut: {
+            /** Basket Ignored */
+            basket_ignored: components["schemas"]["IgnoredCode"][];
+            /** Basket Used */
+            basket_used: string[];
+            data_as_of: components["schemas"]["DataAsOf"];
+            /** Items */
+            items: components["schemas"]["Recommendation"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Next Steps */
+            next_steps: string[];
+            prereqs_unlocked: components["schemas"]["PrereqsUnlocked"];
+            /** Release Id */
+            release_id: number;
+            /**
+             * Text Weight
+             * @description Weight of the text input actually applied, 0..1.
+             */
+            text_weight: number;
+            /** Total */
+            total: number;
+        };
+        /** Recommendation */
+        Recommendation: {
+            /** Academic Year */
+            academic_year: string;
+            /** Avg Grade */
+            avg_grade: number | null;
+            /** Best Value */
+            best_value: number | null;
+            /**
+             * Breakdown
+             * @description Largest contribution first.
+             */
+            breakdown: components["schemas"]["Contribution"][];
+            /** Campus */
+            campus: string | null;
+            /** Code */
+            code: string;
+            /** Department Code */
+            department_code: string | null;
+            /** Discontinued */
+            discontinued: boolean;
+            /** Ects */
+            ects: number | null;
+            /** Exam Form */
+            exam_form: string[];
+            /** Fail Pct */
+            fail_pct: number | null;
+            /** Feedback */
+            feedback: number | null;
+            grade_state: components["schemas"]["GradeState"];
+            /** Grading Scale */
+            grading_scale: string | null;
+            /** Language */
+            language: string[];
+            /** Learning */
+            learning: number | null;
+            /** Level */
+            level: string[];
+            /** Motivation */
+            motivation: number | null;
+            /** Offered Periods */
+            offered_periods: string[];
+            /** Pass Pct */
+            pass_pct: number | null;
+            /** Rating */
+            rating: number | null;
+            /**
+             * Score
+             * @description Cosine of the combined query vector and the course.
+             */
+            score: number;
+            /** Slots */
+            slots: string[];
+            /** Students Per Term */
+            students_per_term: number | null;
+            /** Title Da */
+            title_da: string | null;
+            /** Title En */
+            title_en: string | null;
+            /** Votes */
+            votes: number | null;
+            /** Workload */
+            workload: number | null;
+        };
         /** SearchCoursesOut */
         SearchCoursesOut: {
             data_as_of: components["schemas"]["DataAsOf"];
@@ -882,6 +1220,11 @@ export interface components {
             next_steps: string[];
             /** Release Id */
             release_id: number;
+            /**
+             * Semantic
+             * @description True when ranking by meaning (embeddings) was applied.
+             */
+            semantic: boolean;
             /** Summary Stats */
             summary_stats?: {
                 [key: string]: components["schemas"]["SummaryStats"];
@@ -997,6 +1340,23 @@ export interface components {
             code: string;
             /** Kind */
             kind: string;
+        };
+        /** Unlocked */
+        Unlocked: {
+            /** Code */
+            code: string;
+            /**
+             * Mandatory Met
+             * @description Every mandatory prerequisite group is in the basket.
+             */
+            mandatory_met: boolean;
+            /** Title En */
+            title_en: string | null;
+            /**
+             * Via
+             * @description Basket courses it lists as a prerequisite.
+             */
+            via: string[];
         };
         /** ValidatePlanIn */
         ValidatePlanIn: {
@@ -1207,11 +1567,64 @@ export interface operations {
             };
         };
     };
+    recommend_courses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecommendCoursesIn"];
+            };
+        };
+        responses: {
+            /** @description Tool output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendCoursesOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Catalogue not loaded yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     search_courses: {
         parameters: {
             query?: {
                 /** @description Free text: a course code or code prefix (02105, 0210) or words from the title (fuzzy, English and Danish). Omit to list by filter and sort only. */
                 query?: string | null;
+                /** @description auto: code and title matching only (use for autocomplete; never runs the embedding model). submit: an explicit search; a query of 3+ words that matches no title well also ranks by meaning. semantic: always rank by meaning too; use it for a natural language description of what you want to learn ('how encryption works'). */
+                mode?: "auto" | "submit" | "semantic";
                 /** @description Teaching languages, e.g. English. */
                 languages?: string[];
                 /** @description Course levels, e.g. BSc, MSc. */

@@ -437,7 +437,7 @@ publish   → write release rows (candidate) → embeddings for changed text →
 - **Throughput.**
   - The rest is in-memory reads, about 400–800 requests/s per vCPU with orjson.
   - Planner polling hits only the version check (one indexed integer), visible tabs only, with back-off (§6). Plan reads, writes and version checks stay under 100 requests/s, so one Postgres (2 vCPU) with a 20-connection pool per replica is enough. Add PgBouncer only beyond 4 replicas.
-- **Memory.** About 300–400 MB per worker (snapshot, int8 ONNX model, Python), to be measured in M1.
+- **Memory.** Measured (issue #47, Linux api image, int8 e5-small): about 650 MB per worker, i.e. Python 50 MB + model and tokenizer 420 MB (the 250k-token tokenizer alone is 282 MB) + snapshot with vectors 150 MB, so about 1.3 GB for 2 workers on a node. With `all-MiniLM-L6-v2` it is about 250 MB per worker. The model loads only when the release's vectors come from it. To be re-measured under load in M1; ADR-004 is proposed until a maintainer confirms the memory trade-off.
 
 **Reference deployment** (cost target COST-01), budgeted per node:
 

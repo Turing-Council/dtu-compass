@@ -3,6 +3,7 @@
 from dtuca.catalogue.payloads import CourseStats, CourseText
 from dtuca.catalogue.snapshot import (
     DataAsOf,
+    EmbeddingRecs,
     Offering,
     Snapshot,
     SnapshotData,
@@ -68,6 +69,7 @@ def snapshot(
     release_id: int = 1,
     term_stats: tuple[TermStatRec, ...] = (),
     study_lines: tuple[StudyLineRec, ...] = (),
+    embeddings: EmbeddingRecs | None = None,
 ) -> Snapshot:
     return Snapshot.build(
         SnapshotData(
@@ -76,5 +78,6 @@ def snapshot(
             offerings=offerings,
             term_stats=term_stats,
             study_lines=study_lines,
+            embeddings=embeddings,
         )
     )

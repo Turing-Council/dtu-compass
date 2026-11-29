@@ -14,12 +14,15 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from rapidfuzz import fuzz, process
 
+from dtuca.catalogue.embeddings import QUERY_TOKENS_SEARCH, embedder_for, spec_for
 from dtuca.catalogue.payloads import TermEvalCounts
 from dtuca.catalogue.search import (
     MAX_LIMIT,
     CourseFilter,
     CourseHit,
     InvalidCursorError,
+    QueryEmbed,
+    SearchMode,
     SearchRequest,
     SortKey,
 )
@@ -54,6 +57,15 @@ class SearchCoursesIn(_Model):
         description=(
             "Free text: a course code or code prefix (02105, 0210) or words from the title "
             "(fuzzy, English and Danish). Omit to list by filter and sort only."
+        ),
+    )
+    mode: SearchMode = Field(
+        default="auto",
+        description=(
+            "auto: code and title matching only (use for autocomplete; never runs the embedding "
+            "model). submit: an explicit search; a query of 3+ words that matches no title well "
+            "also ranks by meaning. semantic: always rank by meaning too; use it for a natural "
+            "language description of what you want to learn ('how encryption works')."
         ),
     )
     filter: CourseFilter = Field(
@@ -103,9 +115,29 @@ class SearchCoursesOut(_Model):
     next_cursor: str | None = Field(
         description="Pass as `cursor` for the next page; null at the end."
     )
+    semantic: bool = Field(description="True when ranking by meaning (embeddings) was applied.")
     facet_counts: dict[str, dict[str, int]] | None = section()
     summary_stats: dict[str, SummaryStats] | None = section()
     next_steps: list[str]
+
+
+def _query_embed(snap: Snapshot) -> tuple[QueryEmbed | None, float]:
+    """The query embedder (and the model's cosine floor) when it made the release's vectors."""
+    model = snap.embeddings.model if snap.embeddings else None
+    emb = embedder_for(model)
+    if emb is None or model is None:
+        return None, 0.0
+    spec = spec_for(model)
+    return (
+        lambda q: emb.embed_one(q, "query", QUERY_TOKENS_SEARCH)
+    ), spec.min_cosine if spec else 0.0
+
+
+def _search_cost(inp: SearchCoursesIn) -> int:
+    """SEC-03: 3 (as recommend_courses) when the call may embed the query, else 1. An upper bound
+    from the input: ``submit`` only embeds when no title matches, which is known later."""
+    words = len((inp.query or "").split())
+    return 3 if inp.mode == "semantic" or (inp.mode == "submit" and words >= 3) else 1
 
 
 @tool(
@@ -116,6 +148,10 @@ class SearchCoursesOut(_Model):
     Returns one page of items (code, titles, ects, levels, languages, periods, slots, exam_form,
     and avg_grade / pass_pct / fail_pct / rating / workload / votes when known; null = no data),
     `total`, `next_cursor`, `data_as_of` and `next_steps`.
+    `query` also matches meaning: for a natural-language description of a topic ("how encryption
+    works", "forecasting") set `mode="semantic"`; `semantic` in the output says whether it applied
+    (it falls back to code and title matching when the embedding model is not available; at most
+    the 100 closest courses are returned).
     Typical sequence: get_dataset_info (valid values for filter fields such as study_lines and
     departments) -> search_courses -> get_courses(codes, detail="stats" or "full") for the
     shortlist.
@@ -126,11 +162,13 @@ class SearchCoursesOut(_Model):
     {_UNTRUSTED}
     """,
     cost=1,
+    cost_of=_search_cost,
 )
 def search_courses(ctx: ToolCtx, inp: SearchCoursesIn) -> SearchCoursesOut:
     req = SearchRequest(
         filter=inp.filter,
         q=inp.query,
+        mode=inp.mode,
         sort=inp.sort,
         order=inp.order,
         seed=inp.seed,
@@ -139,8 +177,9 @@ def search_courses(ctx: ToolCtx, inp: SearchCoursesIn) -> SearchCoursesOut:
         facets="facet_counts" in inp.include,
         summary="summary_stats" in inp.include,
     )
+    embed, min_cosine = _query_embed(ctx.snapshot)
     try:
-        page = run_search(ctx.snapshot, req)
+        page = run_search(ctx.snapshot, req, embed, min_cosine)
     except InvalidCursorError as e:
         raise ToolError(
             "invalid_cursor",
@@ -153,12 +192,15 @@ def search_courses(ctx: ToolCtx, inp: SearchCoursesIn) -> SearchCoursesOut:
         steps.insert(0, "More results: call again with the same arguments and cursor=next_cursor.")
     if not page.items:
         steps = ["No match: loosen the filter or check valid values with get_dataset_info."]
+    if inp.mode != "auto" and inp.query and embed is None:
+        steps.append("Ranking by meaning is unavailable now: results are code and title matches.")
     return SearchCoursesOut(
         release_id=page.release_id,
         data_as_of=ctx.data_as_of,
         total=page.total,
         items=page.items,
         next_cursor=page.next_cursor,
+        semantic=page.semantic,
         facet_counts=page.facets,
         summary_stats=page.summary,
         next_steps=steps,

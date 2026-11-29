@@ -92,6 +92,7 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     total: items.length,
     items: items.slice(start, start + limit),
     next_cursor: start + limit < items.length ? String(start + limit) : null,
+    semantic: false,
     facet_counts: p.getAll("include").includes("facet_counts") ? facet_counts : null,
     next_steps: [],
   };

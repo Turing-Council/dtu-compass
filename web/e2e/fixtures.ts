@@ -433,6 +433,7 @@ for (let i = 0; i < 40; i++) {
 export const DATASET: S["GetDatasetInfoOut"] = {
   release_id: 1,
   data_as_of: DATA_AS_OF,
+  embedding_model: null,
   counts: { courses: COURSES.length, current_courses: COURSES.length - 1, offerings: COURSES.length, study_lines: 0, teachers: 2 },
   academic_years: ["2026-2027", "2025-2026", "2024-2025"],
   study_lines: [],

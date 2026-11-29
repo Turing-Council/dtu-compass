@@ -19,6 +19,7 @@ keep text only for the latest offering and read history from Postgres.
 """
 
 import asyncio
+import base64
 import contextlib
 import logging
 import os
@@ -33,6 +34,8 @@ from types import MappingProxyType
 from typing import Any, Literal
 
 import msgpack
+import numpy as np
+from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict
 from rapidfuzz.utils import default_process
 from sqlalchemy import create_engine, select
@@ -163,6 +166,15 @@ class TermStatRec(_Record):
     inherited_from_code: str | None = None
 
 
+class EmbeddingRecs(_Record):
+    """The release's course vectors: ``codes[i]`` has the i-th ``dim`` float32s of the bytes."""
+
+    model: str
+    dim: int
+    codes: tuple[str, ...]
+    vectors_b64: str  # base64 of codes x dim float32 (msgpack cache: no raw bytes in JSON mode)
+
+
 class SnapshotData(_Record):
     format_version: Literal[1] = 1
     release_id: int
@@ -170,6 +182,7 @@ class SnapshotData(_Record):
     offerings: tuple[Offering, ...]
     term_stats: tuple[TermStatRec, ...] = ()
     study_lines: tuple[StudyLineRec, ...] = ()
+    embeddings: EmbeddingRecs | None = None  # None: the release has none (no model at build time)
 
 
 # --- derived, in-memory views --------------------------------------------------------------
@@ -211,6 +224,28 @@ class Row:
     students_per_term: int | None
     schedule: int | None  # week position of the earliest slot (SlotTime.order); None = unknown
     best_value: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class Embeddings:
+    """Normalised course vectors of the release; ``matrix[index[code]]`` is a code's vector."""
+
+    model: str
+    codes: tuple[str, ...]
+    index: Mapping[str, int]
+    matrix: NDArray[np.float32]  # read-only, rows have unit length
+
+
+def _embeddings(recs: EmbeddingRecs | None) -> Embeddings | None:
+    if recs is None or not recs.codes:
+        return None
+    flat = np.frombuffer(base64.b64decode(recs.vectors_b64), dtype=np.float32)
+    matrix = flat.reshape(len(recs.codes), recs.dim).copy()
+    matrix /= np.maximum(np.linalg.norm(matrix, axis=1, keepdims=True), 1e-12)
+    matrix.flags.writeable = False
+    return Embeddings(
+        recs.model, recs.codes, MappingProxyType({c: i for i, c in enumerate(recs.codes)}), matrix
+    )
 
 
 def _year_key(year: str) -> tuple[int, str]:
@@ -299,6 +334,7 @@ class Snapshot:
     teachers: Mapping[str, frozenset[str]]  # person_id -> codes (latest offering)
     title_choices: tuple[str, ...]  # preprocessed en + da titles, parallel to title_codes
     title_codes: tuple[str, ...]
+    embeddings: Embeddings | None  # None: semantic search and recommend_courses are unavailable
     data: SnapshotData
 
     @classmethod
@@ -395,6 +431,7 @@ class Snapshot:
             teachers=MappingProxyType({p: frozenset(cs) for p, cs in teachers.items()}),
             title_choices=tuple(t for _, t in choices),
             title_codes=tuple(c for c, _ in choices),
+            embeddings=_embeddings(data.embeddings),
             data=data,
         )
 
@@ -404,6 +441,32 @@ class Snapshot:
 
 def current_release_id(session: Session) -> int | None:
     return session.scalar(select(m.CurrentRelease.release_id))
+
+
+def _load_embeddings(session: Session, release_id: int, model: str | None) -> EmbeddingRecs | None:
+    """The release's vectors made by its recorded model; a row of another size is skipped."""
+    if model is None:
+        return None
+    stmt = (
+        select(m.CourseEmbedding.code, m.CourseEmbedding.vector)
+        .where(m.CourseEmbedding.release_id == release_id, m.CourseEmbedding.model == model)
+        .order_by(m.CourseEmbedding.code)
+    )
+    rows = list(session.execute(stmt))
+    if not rows:
+        return None
+    dim = len(rows[0][1]) // 4
+    good = [(c, v) for c, v in rows if len(v) == dim * 4]
+    if len(good) != len(rows):
+        log.warning(
+            "release %s: %d embeddings of another size skipped", release_id, len(rows) - len(good)
+        )
+    return EmbeddingRecs(
+        model=model,
+        dim=dim,
+        codes=tuple(c for c, _ in good),
+        vectors_b64=base64.b64encode(b"".join(v for _, v in good)).decode("ascii"),
+    )
 
 
 def load_data(session: Session, release_id: int) -> SnapshotData:
@@ -481,6 +544,7 @@ def load_data(session: Session, release_id: int) -> SnapshotData:
     return SnapshotData(
         release_id=release_id,
         data_as_of=DataAsOf(info=rel.info_as_of, grades=rel.grades_as_of, evals=rel.evals_as_of),
+        embeddings=_load_embeddings(session, rel.id, rel.embedding_model),
         offerings=offerings,
         term_stats=tuple(
             TermStatRec(

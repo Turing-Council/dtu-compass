@@ -79,6 +79,10 @@ build-web:
 migrate:
     cd backend && uv run --locked alembic upgrade head
 
+# Download the pinned ONNX embedding model (~120 MB, sha256-checked) to $EMBEDDING_MODEL_DIR (default ~/.cache/dtuca/models); semantic search, recommend_courses and `pytest -m model` use it.
+fetch-model:
+    cd backend && uv run --locked python -m dtuca.catalogue.embeddings fetch
+
 # Write web/openapi.json from the registry-generated REST layer (AGT-05). Needs no server.
 gen-openapi:
     cd backend && uv run --locked python -m dtuca.api.openapi

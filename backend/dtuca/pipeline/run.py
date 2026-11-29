@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from dtuca.db import models as m
 from dtuca.pipeline import vocabulary
 from dtuca.pipeline.corpus import load_corpus
+from dtuca.pipeline.embed import embed_candidate
 from dtuca.pipeline.fetch import RawStore
 from dtuca.pipeline.normalise import normalise
 from dtuca.pipeline.publish import current_release_id, load_previous, publish, write_candidate
@@ -74,6 +75,7 @@ def normalise_and_store(
     rows = normalise(corpus, vocabulary.load(session))
     report = validate(rows, load_previous(session))
     release_id = write_candidate(session, rows, report)
+    embed_candidate(session, release_id)  # PIPE-09; a no-op without model files
     published = report.ok and publish_if_valid
     if published:
         publish(session, release_id)
