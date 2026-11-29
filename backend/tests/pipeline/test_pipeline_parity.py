@@ -8,6 +8,7 @@ CI compares it without a database or the network. docs/parity/report.* is that s
 import hashlib
 import json
 import random
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,8 @@ import httpx
 import pytest
 import respx
 
-from dtuca.catalogue.snapshot import TermStatRec
+from dtuca.catalogue.payloads import build_course_stats as real_stats
+from dtuca.catalogue.snapshot import SnapshotData, TermStatRec
 from dtuca.domain.metrics import GradeCounts
 from dtuca.domain.terms import parse_term
 from dtuca.pipeline import parity as p
@@ -26,8 +28,7 @@ DOCS = Path(__file__).parents[3] / "docs" / "parity"
 
 
 def fixture_report() -> p.Report:
-    data, reference, meta = p.load_fixture(FIXTURE)
-    return p.make_report(data, reference, meta, meta["v1_input"])
+    return p.report_from_fixture(FIXTURE)
 
 
 # --- the reference set -------------------------------------------------------------------------
@@ -60,25 +61,45 @@ def test_the_set_is_the_mix_the_issue_asks_for() -> None:
 
 
 def test_the_committed_report_is_current() -> None:
-    """The report in docs/parity/ is made from this code and the fixture's 50 courses: change a
-    formula or the explainers and it must be regenerated (see the report's header)."""
+    """docs/parity/report.* is this code on this fixture, byte for byte: change a formula, an
+    explainer or the selection and it must be regenerated (see the report's header)."""
     report = fixture_report()
-    committed = json.loads((DOCS / "report.json").read_text(encoding="utf-8"))
-    now = json.loads(p.report_json(report))
-    for key in ("summary", "courses", "aggregates", "tolerances", "reasons"):
-        assert now[key] == committed[key], f"docs/parity/report.json: {key} is stale"
-    assert "**0 unexplained**" in (DOCS / "report.md").read_text(encoding="utf-8")
+    assert p.report_json(report) == (DOCS / "report.json").read_text(encoding="utf-8")
+    assert p.report_markdown(report) == (DOCS / "report.md").read_text(encoding="utf-8")
 
 
 def test_selection_is_deterministic_and_does_not_depend_on_input_order() -> None:
-    data, reference_path, meta = p.load_fixture(FIXTURE)
-    ours = p.derive_all(data, v1_input=meta["v1_input"])
-    reference, _ = p.load_reference_file(reference_path)
+    data = SnapshotData.model_validate_json((FIXTURE / "release.json").read_text(encoding="utf-8"))
+    ours = p.derive_all(data)
+    reference, _ = p.load_reference_file(FIXTURE / "reference.csv")
     first = p.select_courses(ours, reference, 20)
     items = list(ours.items())
     random.Random(1).shuffle(items)  # noqa: S311 (a reproducible order, not a secret)
     assert p.select_courses(dict(items), reference, 20) == first
     assert len(first) == 20 and set(first) <= set(ours)
+
+
+def test_a_formula_bug_is_never_absorbed_by_a_data_difference(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Inject a bug (average grade + 0.7): every cell it touches must stay UNEXPLAINED."""
+    monkeypatch.setattr(p, "build_course_stats", buggy_stats)
+    cells = [
+        m
+        for c in fixture_report().courses
+        for m in c.results
+        if m.metric == "avg_grade" and m.ours not in (None, p.PF_ONLY)
+    ]
+    assert len(cells) > 20 and {m.status for m in cells} == {p.UNEXPLAINED}
+
+
+def buggy_stats(terms: Any) -> Any:
+    """``build_course_stats`` with the average grade 0.7 too high."""
+    stats = real_stats(terms)
+    g = stats.grade
+    if g.average is None:
+        return stats
+    return stats.model_copy(update={"grade": replace(g, average=round(g.average + 0.7, 2))})
 
 
 # --- reading v1's table ------------------------------------------------------------------------
@@ -309,12 +330,64 @@ def test_a_term_where_v1_disagrees_with_its_own_input_is_named() -> None:
     ours = derive(term("2025-autumn", G1), term("2025-spring", G2))
     r = compare(ours, F25_TOTAL_STUDENTS="16", TOTAL_STUDENTS="38", STUDENTS_PER_SEMESTER="19")
     assert r["total_students"].reasons == ("v1_table_vs_scraped_input",)
-    assert r["total_students"].detail == "F25: table 16, ours 19"
+    assert r["total_students"].detail.startswith("F25: table 16, ours 19;")
     # for a release with pages we fetched, the same difference is the merge rule's
     live = derive(term("2025-autumn", G1), term("2025-spring", G2), v1_input=False)
     assert compare(live, F25_TOTAL_STUDENTS="16", TOTAL_STUDENTS="38")[
         "total_students"
     ].reasons == ("merge_our_pages_win",)
+
+
+def drifted(ours: p.Ours) -> dict[str, str]:
+    """A v1 row that counts three 7s fewer in 2025-spring than we do, consistent with itself."""
+    raw = table(ours, GRADE_7="15", F25_TOTAL_STUDENTS="16", TOTAL_STUDENTS="38")
+    values = p._table_values(p.reference_row(row(**raw)))
+    return {
+        **raw,
+        "AVERAGE_GRADE": str(values["avg_grade"]),
+        "PERCENT_PASSED": str(values["pass_pct"]),
+        "PERCENT_FAILED": str(values["fail_pct"]),
+        "PERCENT_ABSENT": str(values["absent_pct"]),
+        "STUDENTS_PER_SEMESTER": "19",
+    }
+
+
+def test_a_data_difference_is_only_claimed_where_the_tables_own_numbers_reproduce_it() -> None:
+    ours = derive(term("2025-autumn", G1), term("2025-spring", G2))
+    result = p.compare_course(ours, p.reference_row(row(**drifted(ours))))
+    cells = {m.metric: m for m in result.results}
+    assert cells["avg_grade"].reasons == ("v1_table_vs_scraped_input",)
+    assert cells["total_students"].reasons == ("v1_table_vs_scraped_input",)
+    assert "table minus ours" in cells["total_students"].detail
+    # no rule reproduces students per term from the table's numbers: it is never claimed
+    assert cells["students_per_term"].reasons == ()
+    # a total that does not equal the sum of the term differences is not explained
+    off = dict(drifted(ours), TOTAL_STUDENTS="30")
+    odd = p.compare_course(ours, p.reference_row(row(**off)))
+    assert {m.metric: m for m in odd.results}["total_students"].status == p.UNEXPLAINED
+
+
+def test_a_formula_bug_in_a_course_with_a_term_mismatch_stays_unexplained(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ours = derive(term("2025-autumn", G1), term("2025-spring", G2))
+    raw = drifted(ours)  # the table is right (v1's own numbers), our code gets it wrong
+    monkeypatch.setattr(p, "build_course_stats", buggy_stats)
+    bad = derive(term("2025-autumn", G1), term("2025-spring", G2))
+    cells = {m.metric: m for m in p.compare_course(bad, p.reference_row(row(**raw))).results}
+    assert cells["avg_grade"].status == p.UNEXPLAINED  # the drift label does not cover it
+    assert cells["total_students"].status == p.EXPLAINED  # counts have no formula to get wrong
+
+
+def test_equal_within_tolerance_is_marked_not_identical() -> None:
+    ours = derive(term("2025-autumn", G1), term("2025-spring", G2))
+    avg = ours.values["avg_grade"] + 0.01
+    result = p.compare_course(ours, p.reference_row(row(**table(ours, AVERAGE_GRADE=str(avg)))))
+    cells = {m.metric: m for m in result.results}
+    assert cells["avg_grade"].status == p.EQUAL and not cells["avg_grade"].exact
+    assert cells["terms_run"].exact
+    md = p.report_markdown(p.Report({}, {}, (result,), ()))
+    assert "not identical" in md and "| 02105 | average grade |" in md
 
 
 def test_averages_include_courses_with_zero_percent_fail() -> None:

@@ -63,7 +63,9 @@ _LABEL = {key: label for key, label, _ in METRICS}
 # Reasons a difference may be explained: id -> (title, where it is specified).
 REASONS: Final = {
     "bug09_overworked_denominator": (
-        "overworked % divides by workload votes; v1 divided by learning votes",
+        "overworked % divides by workload votes; v1 divided by learning votes. v1's value is "
+        "reconstructed as 100 x (4 + 5 star) / LEARNING_VOTES (the table has no overworked "
+        "column); the independent check is that our 4 + 5 answers equal the table's star counts",
         "requirements §5 #9, CAT-06",
     ),
     "bug11_decimal_ects": (
@@ -84,13 +86,16 @@ REASONS: Final = {
         "CAT-04",
     ),
     "cat17_predecessor_chain": (
-        "back-fill follows a predecessor's own predecessors; v1 took only the courses listed in "
-        "the course's Previous Course field",
+        "back-fill is breadth first and reaches predecessors of predecessors; v1 took only the "
+        "courses listed in the course's own Previous Course field. Reproduced by re-deriving the "
+        "course without the terms a deeper predecessor supplied",
         "CAT-17",
     ),
     "v1_table_vs_scraped_input": (
-        "v1's table and v1's own scraped file (the input we parse) disagree for a term: v1 built "
-        "the table from other data than it saved; not ours to reproduce",
+        "v1's table disagrees with v1's own scraped file (the input we parse) for a term. Used "
+        "only when v1's formula on the table's own counts reproduces the table's value, those "
+        "counts differ from ours, and (for totals and votes) the difference equals the sum of the "
+        "per-term differences",
         "pinned v1 commit",
     ),
     "merge_our_pages_win": (
@@ -103,6 +108,21 @@ REASONS: Final = {
         "term was under its re-exam threshold",
         "CAT-05",
     ),
+}
+
+# What kind of difference a reason is, for the report.
+BUG, RULE, DATA = "section 5 bug fixed", "documented rule", "data difference"
+KIND: Final = {
+    "bug09_overworked_denominator": BUG,
+    "bug10_zero_fail_average": BUG,
+    "bug11_decimal_ects": BUG,
+    "bug13_absent_undercount": BUG,
+    "bug19_hidden_not_no_data": BUG,
+    "cat04_absent_only_not_pass_fail": RULE,
+    "cat05_largest_term_runs": RULE,
+    "cat17_predecessor_chain": RULE,
+    "v1_table_vs_scraped_input": DATA,
+    "merge_our_pages_win": DATA,
 }
 
 
@@ -390,8 +410,12 @@ def select_courses(
 ) -> dict[str, list[str]]:
     """``n`` courses present in both, as ``{code: [categories]}``, chosen by rule, not by hand:
     per category the largest courses (big BSc) or the lowest ``sha256(code)``, then the rest by
-    hash. The same inputs always give the same set."""
-    common = sorted(set(ours) & set(reference))
+    hash. The same inputs always give the same set. Courses whose v1 table disagrees with v1's own
+    input for a term are left out (``population``): they cannot show whether our formulas match,
+    and the check looks at counts only, so a formula bug cannot remove a course from the set."""
+    common = sorted(
+        c for c in set(ours) & set(reference) if _input_gap(ours[c], reference[c]) is None
+    )
     cats = {c: _categories(ours[c], reference[c]) for c in common}
     chosen: list[str] = []
 
@@ -514,11 +538,8 @@ def _semester(term: str) -> str:
     return parsed.semester_code if parsed else term
 
 
-def _term_mismatch(o: Ours, r: Reference, key: str) -> str | None:
-    """The first term where the table has N graded students (learning votes, for evaluation
-    metrics) and our own terms have M."""
-    grades = key in _GRADE_KEYS
-    theirs = r.term_students if grades else r.term_votes
+def _term_counts(o: Ours, grades: bool) -> dict[str, int | None]:
+    """Our graded students (or learning votes) per semester code."""
     mine: dict[str, int | None] = {}
     for t in o.terms:
         if grades:
@@ -527,19 +548,66 @@ def _term_mismatch(o: Ours, r: Reference, key: str) -> str | None:
             q = t.eval_counts.learning if t.eval_counts else None
             n = sum(q) if q else None
         mine[_semester(t.term)] = n or None
-    for sem in sorted(mine.keys() | theirs.keys()):
-        if mine.get(sem) != theirs.get(sem):
-            return f"{sem}: table {_fmt(theirs.get(sem))}, ours {_fmt(mine.get(sem))}"
+    return mine
+
+
+def _term_deltas(o: Ours, r: Reference, grades: bool) -> dict[str, int]:
+    """Per semester where the table and our terms differ: table minus ours."""
+    theirs = r.term_students if grades else r.term_votes
+    mine = _term_counts(o, grades)
+    return {
+        sem: (theirs.get(sem) or 0) - (mine.get(sem) or 0)
+        for sem in sorted(mine.keys() | theirs.keys())
+        if mine.get(sem) != theirs.get(sem)
+    }
+
+
+def _term_mismatch(o: Ours, r: Reference, key: str) -> str | None:
+    """The first term where the table has N graded students (learning votes, for evaluation
+    metrics) and our own terms have M."""
+    grades = key in _GRADE_KEYS
+    theirs = r.term_students if grades else r.term_votes
+    mine = _term_counts(o, grades)
+    for sem in _term_deltas(o, r, grades):
+        return f"{sem}: table {_fmt(theirs.get(sem))}, ours {_fmt(mine.get(sem))}"
     return None
+
+
+def _input_gap(o: Ours, r: Reference) -> str | None:
+    """Where v1's table disagrees with the terms v1 scraped (as v1 would have back-filled them):
+    the first such term, else ``None``. Looks at counts only."""
+    view = v1_view(o) or o
+    return _term_mismatch(view, r, "total_students") or _term_mismatch(view, r, "learning_votes")
+
+
+def _table_values(r: Reference) -> dict[str, Any]:
+    """v1's grade metrics recomputed from the table's own counts through the same code path as
+    ours (``build_course_stats``), so a formula bug shows here as a mismatch."""
+    g = build_course_stats([TermInput(r.counts if r.counts.total else None)]).grade
+    return {
+        "avg_grade": PF_ONLY if g.pass_fail_only else g.average,
+        "pass_pct": g.pass_pct,
+        "fail_pct": g.fail_pct,
+        "absent_pct": g.absent_pct,
+    }
 
 
 def _explain_drift(key: str, o: Ours, r: Reference) -> Explanation | None:
     """A term where the table does not match the data it was built from (v1 input), or where our
-    own page won over v1's (any other input): neither is a formula difference to reproduce."""
-    mismatch = None if key == "ects" else _term_mismatch(o, r, key)
+    own page won over v1's (any other input). Never a blanket label: per metric the table's own
+    numbers must reproduce its value, otherwise the cell stays unexplained."""
+    mismatch = _term_mismatch(o, r, key)
     if mismatch is None:
         return None
-    return ("v1_table_vs_scraped_input" if o.v1_input else "merge_our_pages_win"), mismatch
+    reason = "v1_table_vs_scraped_input" if o.v1_input else "merge_our_pages_win"
+    if key in ("avg_grade", "pass_pct", "fail_pct", "absent_pct"):
+        if r.counts != o.counts and _same(_table_values(r)[key], r.values[key], _TOLERANCE[key]):
+            return reason, f"{mismatch}; our formula on the table's own counts gives its value"
+    elif key in ("total_students", "learning_votes"):
+        deltas = _term_deltas(o, r, key == "total_students")
+        if (r.values[key] or 0) - (o.values[key] or 0) == sum(deltas.values()):
+            return reason, f"{mismatch}; table minus ours = sum of the term differences"
+    return None
 
 
 def v1_view(o: Ours) -> Ours | None:
@@ -571,6 +639,7 @@ class MetricResult:
     status: str
     reasons: tuple[str, ...] = ()
     detail: str = ""
+    exact: bool = True  # equal, and not only within the tolerance
 
 
 @dataclass(frozen=True, slots=True)
@@ -592,7 +661,7 @@ def compare_course(o: Ours, r: Reference, categories: Sequence[str] = ()) -> Cou
     for key, _, tol in METRICS:
         ours, theirs = o.values[key], r.values[key]
         if _same(ours, theirs, tol):
-            results.append(MetricResult(key, ours, theirs, EQUAL))
+            results.append(MetricResult(key, ours, theirs, EQUAL, exact=bool(ours == theirs)))
             continue
         # Explain with our course as is, or as v1 would have back-filled it (plus that reason).
         reasons: tuple[str, ...] = ()
@@ -657,7 +726,7 @@ class Report:
     release: dict[str, Any]
     courses: tuple[CourseResult, ...]
     aggregates: tuple[Aggregate, ...]
-    missing_in_release: tuple[str, ...] = field(default=())  # reference codes we do not have
+    population: dict[str, Any] = field(default_factory=dict)  # all of v1's table, not only the set
 
     def count(self, status: str) -> int:
         return sum(c.count(status) for c in self.courses)
@@ -667,6 +736,25 @@ class Report:
         return [(c.code, m) for c in self.courses for m in c.results if m.status == UNEXPLAINED]
 
 
+def describe_population(
+    ours: Mapping[str, Ours], reference: Mapping[str, Reference]
+) -> dict[str, Any]:
+    """All of v1's table against the release, for the report: how many courses it has in common
+    with us and how many of those the table does not reproduce from its own input."""
+    common = sorted(set(ours) & set(reference))
+    gaps = {c: g for c in common if (g := _input_gap(ours[c], reference[c]))}
+    left = sum(
+        compare_course(ours[c], reference[c]).count(UNEXPLAINED) for c in gaps
+    )  # what including them would add to the unexplained
+    return {
+        "in_table_and_release": len(common),
+        "in_table_not_in_release": len(set(reference) - set(ours)),
+        "table_disagrees_with_its_input": len(gaps),
+        "unexplained_cells_if_included": left,
+        "examples": [f"{c} {g}" for c, g in list(gaps.items())[:5]],
+    }
+
+
 def build_report(
     ours: Mapping[str, Ours],
     reference: Mapping[str, Reference],
@@ -674,6 +762,7 @@ def build_report(
     codes: Mapping[str, Sequence[str]] | None = None,
     reference_info: Mapping[str, Any] | None = None,
     release_info: Mapping[str, Any] | None = None,
+    population: Mapping[str, Any] | None = None,
 ) -> Report:
     chosen = select_courses(ours, reference) if codes is None else codes
     courses = tuple(compare_course(ours[c], reference[c], chosen[c]) for c in sorted(chosen))
@@ -682,7 +771,7 @@ def build_report(
         dict(release_info or {}),
         courses,
         tuple(aggregates(courses)),
-        tuple(sorted(set(reference) - set(ours))),
+        dict(population) if population is not None else describe_population(ours, reference),
     )
 
 
@@ -709,10 +798,11 @@ def report_json(report: Report) -> str:
         },
         "tolerances": _TOLERANCE,
         "reasons": {
-            k: {"title": t, "spec": s} for k, (t, s) in (REASONS | REASONS_AGGREGATE).items()
+            k: {"title": t, "spec": s, "kind": KIND[k]}
+            for k, (t, s) in (REASONS | REASONS_AGGREGATE).items()
         },
         "aggregates": [_slots(a) for a in report.aggregates],
-        "reference_codes_missing_in_release": len(report.missing_in_release),
+        "population": report.population,
         "courses": [
             {
                 "code": c.code,
@@ -735,15 +825,15 @@ def report_markdown(report: Report) -> str:
     n = len(report.courses)
     total = n * len(METRICS)
     equal, explained, bad = report.count(EQUAL), report.count(EXPLAINED), report.count(UNEXPLAINED)
-    ref, rel = report.reference, report.release
+    ref, rel, pop = report.reference, report.release, report.population
     lines = [
         "# v1 parity report (DQ-02)",
         "",
         "Generated by `python -m dtuca.pipeline parity`; do not edit by hand. Our derived metrics "
         f"for {n} reference courses against v1's final website table. A difference is explained "
-        "only when it is reproduced from our data with v1's formula, or traced to a term where "
-        "v1's table and its own input disagree (column *Checked*); the test suite fails on any "
-        "`UNEXPLAINED` one, and when this file is stale. Regenerate with "
+        "only when it is reproduced from our data with v1's formula, or from the table's own "
+        "counts where v1's table disagrees with its own input (column *Checked*). The test "
+        "suite fails on any `UNEXPLAINED` one and when this file is stale. Regenerate with "
         "`uv run python -m dtuca.pipeline parity --release ID` after a v1-only run "
         "(see `docs/parity/regressions.md`).",
         "",
@@ -760,11 +850,23 @@ def report_markdown(report: Report) -> str:
         "",
     ]
     by_reason = Counter(x for c in report.courses for m in c.results for x in m.reasons)
+    by_kind = Counter({k: 0 for k in (BUG, RULE, DATA)})
+    for c in report.courses:
+        for m in c.results:
+            if m.reasons:  # a cell with two reasons counts once, under its last one
+                by_kind[KIND[m.reasons[-1]]] += 1
     if by_reason:
-        lines += ["| Reason | Differences | What |", "|---|---:|---|"]
+        lines += [
+            f"Of the {explained} explained: "
+            + ", ".join(f"{n} {k}" for k, n in by_kind.items())
+            + " (a chain back-fill that also explains a cell counts under its other reason).",
+            "",
+            "| Reason | Kind | Differences | What |",
+            "|---|---|---:|---|",
+        ]
         for reason, count in by_reason.most_common():
             title, spec = REASONS[reason]
-            lines.append(f"| `{reason}` | {count} | {title} ({spec}) |")
+            lines.append(f"| `{reason}` | {KIND[reason]} | {count} | {title} ({spec}) |")
         lines.append("")
     idle = [r for r in REASONS if r not in by_reason]
     if idle:
@@ -795,7 +897,19 @@ def report_markdown(report: Report) -> str:
                 f"{_fmt(a.ours)} | {a.status}{f' (`{a.reason}`)' if a.reason else ''} |"
             )
         lines.append("")
-    lines += ["## Courses with differences", ""]
+    inexact = [
+        (c.code, m) for c in report.courses for m in c.results if m.status == EQUAL and not m.exact
+    ]
+    lines += ["## Equal within the tolerance, not identical", ""]
+    if inexact:
+        lines += ["| Course | Metric | Ours | v1 |", "|---|---|---:|---:|"]
+        lines += [
+            f"| {code} | {_LABEL[m.metric]} | {_fmt(m.ours)} | {_fmt(m.reference)} |"
+            for code, m in inexact
+        ]
+    else:
+        lines.append("None: every equal value is identical.")
+    lines += ["", "## Courses with differences", ""]
     shown = [c for c in report.courses if c.count(EQUAL) != len(c.results)]
     if not shown:
         lines += ["None: every metric of every course is equal.", ""]
@@ -822,8 +936,8 @@ def report_markdown(report: Report) -> str:
     lines += [
         "## The reference set",
         "",
-        "Chosen by rule (`select_courses`): the largest BSc courses, then per category the lowest "
-        "`sha256(code)`, then the rest by hash.",
+        "Chosen by rule (`select_courses`) among courses whose table matches its own input: the "
+        "largest BSc courses, then per category the lowest `sha256(code)`, then the rest by hash.",
         "",
         "| Course | Name | Selected as |",
         "|---|---|---|",
@@ -834,7 +948,17 @@ def report_markdown(report: Report) -> str:
     ]
     lines += [
         "",
-        f"Reference courses the release does not have: {len(report.missing_in_release)}.",
+        "## All of v1's table",
+        "",
+        f"{pop.get('in_table_and_release', 0)} courses are in v1's table and in the release; "
+        f"{pop.get('in_table_not_in_release', 0)} are only in the table. For "
+        f"{pop.get('table_disagrees_with_its_input', 0)} of the common ones v1's table does not "
+        "match the data v1 scraped for it (a term's graded students or learning votes differ, "
+        "e.g. " + "; ".join(pop.get("examples", [])[:3]) + "). Those courses are not eligible for "
+        "the reference set: they cannot show whether our formulas match. Compared anyway, "
+        f"{pop.get('unexplained_cells_if_included', 0)} of their cells would stay unexplained "
+        "(students per term, terms run and evaluation metrics, which the table's own numbers do "
+        "not let us reproduce).",
         "",
     ]
     return "\n".join(lines)
@@ -873,10 +997,16 @@ def load_release(session: Any, release: str) -> tuple[SnapshotData, dict[str, An
 
 
 def make_report(
-    data: SnapshotData, reference_path: Path, release_info: Mapping[str, Any], v1_input: bool
+    data: SnapshotData,
+    reference_path: Path,
+    release_info: Mapping[str, Any],
+    v1_input: bool,
+    *,
+    reference_info: Mapping[str, Any] | None = None,
+    population: Mapping[str, Any] | None = None,
 ) -> Report:
     reference, sha = load_reference_file(reference_path)
-    info = {
+    info = reference_info or {
         "file": files.REFERENCE_PATH,
         "commit": files.COMMIT,
         "sha256": sha,
@@ -887,6 +1017,7 @@ def make_report(
         reference,
         reference_info=info,
         release_info=release_info,
+        population=population,
     )
 
 
@@ -904,14 +1035,13 @@ def write_fixture(
     out: Path,
     data: SnapshotData,
     reference_path: Path,
-    codes: Sequence[str],
-    release_info: Mapping[str, Any],
+    report: Report,
 ) -> None:
     """The reference set as a small committed fixture for CI: v1's rows (the columns we read),
     and our offerings and terms of these courses with everything else dropped."""
     from dtuca.catalogue.payloads import CourseText
 
-    keep = set(codes)
+    keep = {c.code for c in report.courses}
     with reference_path.open(encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         columns = [
@@ -953,11 +1083,29 @@ def write_fixture(
     )
     (out / "release.json").write_text(small.model_dump_json() + "\n", encoding="utf-8")
     (out / "meta.json").write_text(
-        json.dumps(dict(release_info), indent=1, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(
+            {
+                "release": report.release,
+                "reference": report.reference,
+                "population": report.population,
+            },
+            indent=1,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
     )
 
 
-def load_fixture(directory: Path) -> tuple[SnapshotData, Path, dict[str, Any]]:
+def report_from_fixture(directory: Path) -> Report:
+    """The report of the committed fixture (what CI compares with docs/parity/)."""
     data = SnapshotData.model_validate_json((directory / "release.json").read_text("utf-8"))
     meta = json.loads((directory / "meta.json").read_text("utf-8"))
-    return data, directory / "reference.csv", meta
+    return make_report(
+        data,
+        directory / "reference.csv",
+        meta["release"],
+        meta["release"]["v1_input"],
+        reference_info=meta["reference"],
+        population=meta["population"],
+    )

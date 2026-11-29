@@ -170,9 +170,9 @@ def test_previous_codes_split_on_and_slash_comma(raw: str | None, expected: list
         # ADR-003: 13 + 13 is autumn then spring, stored as one start period and span 2
         ((Period.AUTUMN, Period.SPRING), "13 weeks + 13 weeks", ["autumn"], 2, False),
         ((Period.AUTUMN, Period.SPRING), "26 weeks", ["autumn"], 2, False),
-        ((Period.AUTUMN,), "26 weeks", ["autumn"], 2, False),
-        ((Period.SPRING,), "26 weeks", ["spring"], 2, False),
-        # other shapes keep their flag
+        # other shapes keep their flag, also autumn only or spring only
+        ((Period.AUTUMN,), "26 weeks", ["autumn"], 2, True),
+        ((Period.SPRING,), "26 weeks", ["spring"], 2, True),
         ((Period.AUTUMN, Period.JUN), "26 weeks", ["autumn"], 2, True),
         ((Period.AUTUMN, Period.SPRING), "39 weeks", ["autumn", "spring"], 3, True),
         (
@@ -440,6 +440,28 @@ def test_backfill_follows_chains_and_survives_cycles() -> None:
     assert out["A0001"]["2020-autumn"].inherited_from == "C0001"  # reached through B0001
     assert out["C0001"]["2020-autumn"].inherited_from is None
     assert predecessor_chain("A0001", chain) == ["B0001", "C0001"]
+
+
+def test_backfill_is_breadth_first_listed_predecessors_before_their_predecessors() -> None:
+    """41972 lists "41964 and 41517"; 41964 has a predecessor of its own (11352) with data for the
+    same terms as 41517. The course's own listed 41517 beats the deeper 11352 (CAT-17)."""
+    own = {
+        "41972": {"2022-spring": _g(1)},
+        "41964": {},
+        "11352": {"2021-spring": _g(99), "2022-spring": _g(95), "2020-spring": _g(90)},
+        "41517": {"2021-spring": _g(7), "2022-spring": _g(8)},
+    }
+    previous = {"41972": ["41964", "41517"], "41964": ["11352"]}
+    assert predecessor_chain("41972", previous) == ["41964", "41517", "11352"]
+    out = with_predecessors(["41972"], own, previous)["41972"]
+    assert out["2022-spring"] == _g(1)  # own data first
+    assert out["2021-spring"] == TermData(GradeCounts(g12=7), inherited_from="41517")
+    assert out["2020-spring"] == TermData(GradeCounts(g12=90), inherited_from="11352")  # deeper
+    assert predecessor_chain("A0001", {"A0001": ["B0001", "C0001"], "B0001": ["D0001"]}) == [
+        "B0001",
+        "C0001",
+        "D0001",
+    ]
 
 
 def test_backfill_fills_grades_and_evaluations_independently() -> None:

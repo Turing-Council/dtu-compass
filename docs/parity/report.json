@@ -3,19 +3,19 @@
   {
    "courses": 43,
    "metric": "fail_pct",
-   "ours": 6.57,
+   "ours": 6.43,
    "reason": "bug10_zero_fail_average",
    "status": "explained",
-   "v1_rule": 9.11,
+   "v1_rule": 8.93,
    "zeros": 12
   },
   {
    "courses": 43,
    "metric": "absent_pct",
-   "ours": 5.05,
+   "ours": 5.33,
    "reason": "bug10_zero_fail_average",
    "status": "explained",
-   "v1_rule": 6.39,
+   "v1_rule": 6.74,
    "zeros": 9
   }
  ],
@@ -29,6 +29,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 10.0,
      "reasons": [],
@@ -37,6 +38,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 6.8,
      "reasons": [],
@@ -45,6 +47,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 79.4,
      "reasons": [],
@@ -53,6 +56,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 13.9,
      "reasons": [],
@@ -61,6 +65,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 6.7,
      "reasons": [],
@@ -69,6 +74,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 3518,
      "reasons": [],
@@ -77,6 +83,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 1083,
      "reasons": [],
@@ -85,6 +92,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 3,
      "reasons": [],
@@ -93,6 +101,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.06,
      "reasons": [],
@@ -101,6 +110,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.42,
      "reasons": [],
@@ -109,6 +119,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.77,
      "reasons": [],
@@ -117,6 +128,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.97,
      "reasons": [],
@@ -125,6 +137,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.68,
      "reasons": [],
@@ -133,6 +146,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 6245,
      "reasons": [],
@@ -141,6 +155,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 2104,
      "reasons": [],
@@ -149,6 +164,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 2070,
      "reasons": [],
@@ -157,6 +173,7 @@
     },
     {
      "detail": "1196 of 2070 workload votes (v1: of 2104 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 57.8,
      "reasons": [
@@ -172,153 +189,166 @@
    "categories": [
     "big_bsc"
    ],
-   "code": "01002",
+   "code": "01035",
    "grade_state": "ok",
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
-     "ours": 10.0,
+     "ours": 5.0,
      "reasons": [],
-     "reference": 10.0,
+     "reference": 5.0,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
-     "ours": 5.58,
+     "ours": 5.19,
      "reasons": [],
-     "reference": 5.58,
+     "reference": 5.19,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
-     "ours": 72.6,
+     "ours": 73.8,
      "reasons": [],
-     "reference": 72.7,
+     "reference": 73.8,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
-     "ours": 19.6,
+     "ours": 20.7,
      "reasons": [],
-     "reference": 19.6,
+     "reference": 20.7,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
-     "ours": 7.8,
+     "ours": 5.6,
      "reasons": [],
-     "reference": 7.7,
+     "reference": 5.6,
      "status": "equal"
     },
     {
-     "detail": "F26: table 1179, ours 1183",
+     "detail": "",
+     "exact": true,
      "metric": "total_students",
-     "ours": 3467,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 3463,
-     "status": "explained"
+     "ours": 2460,
+     "reasons": [],
+     "reference": 2460,
+     "status": "equal"
     },
     {
-     "detail": "F26: table 1179, ours 1183",
+     "detail": "",
+     "exact": true,
      "metric": "students_per_term",
-     "ours": 1156,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 1154,
-     "status": "explained"
+     "ours": 220,
+     "reasons": [],
+     "reference": 220,
+     "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
-     "ours": 3,
+     "ours": 11,
      "reasons": [],
-     "reference": 3,
+     "reference": 11,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
-     "ours": 3.82,
+     "ours": 4.02,
      "reasons": [],
-     "reference": 3.82,
+     "reference": 4.02,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
-     "ours": 4.18,
+     "ours": 4.19,
      "reasons": [],
-     "reference": 4.18,
+     "reference": 4.19,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
-     "ours": 3.6,
+     "ours": 3.66,
      "reasons": [],
-     "reference": 3.6,
+     "reference": 3.66,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
-     "ours": 3.65,
+     "ours": 4.23,
      "reasons": [],
-     "reference": 3.65,
+     "reference": 4.23,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
-     "ours": 3.47,
+     "ours": 3.43,
      "reasons": [],
-     "reference": 3.47,
+     "reference": 3.43,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
-     "ours": 3478,
+     "ours": 2025,
      "reasons": [],
-     "reference": 3478,
+     "reference": 2025,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
-     "ours": 1176,
+     "ours": 681,
      "reasons": [],
-     "reference": 1176,
+     "reference": 681,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
-     "ours": 1141,
+     "ours": 675,
      "reasons": [],
-     "reference": 1141,
+     "reference": 675,
      "status": "equal"
     },
     {
-     "detail": "549 of 1141 workload votes (v1: of 1176 learning)",
+     "detail": "300 of 675 workload votes (v1: of 681 learning)",
+     "exact": true,
      "metric": "overworked_pct",
-     "ours": 48.1,
+     "ours": 44.4,
      "reasons": [
       "bug09_overworked_denominator"
      ],
-     "reference": 46.7,
+     "reference": 44.1,
      "status": "explained"
     }
    ],
-   "name": "Mathematics 1b (Polytechnical foundation)"
+   "name": "Advanced Engineering Mathematics 2"
   },
   {
    "categories": [
@@ -329,6 +359,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -337,6 +368,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 6.1,
      "reasons": [],
@@ -345,6 +377,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 72.7,
      "reasons": [],
@@ -353,6 +386,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 19.7,
      "reasons": [],
@@ -361,6 +395,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 7.6,
      "reasons": [],
@@ -369,6 +404,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 132,
      "reasons": [],
@@ -377,6 +413,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 62,
      "reasons": [],
@@ -385,6 +422,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 2,
      "reasons": [],
@@ -393,6 +431,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.22,
      "reasons": [],
@@ -401,6 +440,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.32,
      "reasons": [],
@@ -409,6 +449,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.17,
      "reasons": [],
@@ -417,6 +458,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.15,
      "reasons": [],
@@ -425,6 +467,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.21,
      "reasons": [],
@@ -433,6 +476,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 282,
      "reasons": [],
@@ -441,6 +485,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 96,
      "reasons": [],
@@ -449,6 +494,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 91,
      "reasons": [],
@@ -457,6 +503,7 @@
     },
     {
      "detail": "21 of 91 workload votes (v1: of 96 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 23.1,
      "reasons": [
@@ -477,6 +524,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -485,6 +533,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 5.44,
      "reasons": [],
@@ -493,6 +542,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 73.3,
      "reasons": [],
@@ -501,6 +551,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 20.0,
      "reasons": [],
@@ -509,6 +560,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 6.6,
      "reasons": [],
@@ -517,6 +569,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 3701,
      "reasons": [],
@@ -525,6 +578,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 1088,
      "reasons": [],
@@ -533,6 +587,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 3,
      "reasons": [],
@@ -541,6 +596,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.44,
      "reasons": [],
@@ -549,6 +605,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.7,
      "reasons": [],
@@ -557,6 +614,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.22,
      "reasons": [],
@@ -565,6 +623,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.38,
      "reasons": [],
@@ -573,6 +632,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.21,
      "reasons": [],
@@ -581,6 +641,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 5702,
      "reasons": [],
@@ -589,6 +650,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 1920,
      "reasons": [],
@@ -597,6 +659,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 1878,
      "reasons": [],
@@ -605,6 +668,7 @@
     },
     {
      "detail": "714 of 1878 workload votes (v1: of 1920 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 38.0,
      "reasons": [
@@ -618,6 +682,171 @@
   },
   {
    "categories": [
+    "big_bsc"
+   ],
+   "code": "02105",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "avg_grade",
+     "ours": 6.57,
+     "reasons": [],
+     "reference": 6.57,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "pass_pct",
+     "ours": 76.7,
+     "reasons": [],
+     "reference": 76.7,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "fail_pct",
+     "ours": 14.3,
+     "reasons": [],
+     "reference": 14.3,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "absent_pct",
+     "ours": 9.0,
+     "reasons": [],
+     "reference": 9.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "total_students",
+     "ours": 2811,
+     "reasons": [],
+     "reference": 2811,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "students_per_term",
+     "ours": 468,
+     "reasons": [],
+     "reference": 468,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "terms_run",
+     "ours": 6,
+     "reasons": [],
+     "reference": 6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "rating",
+     "ours": 3.95,
+     "reasons": [],
+     "reference": 3.95,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "learning",
+     "ours": 4.18,
+     "reasons": [],
+     "reference": 4.18,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "motivation",
+     "ours": 3.8,
+     "reasons": [],
+     "reference": 3.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "feedback",
+     "ours": 3.87,
+     "reasons": [],
+     "reference": 3.87,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "workload",
+     "ours": 3.06,
+     "reasons": [],
+     "reference": 3.06,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "rating_votes",
+     "ours": 1755,
+     "reasons": [],
+     "reference": 1755,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "learning_votes",
+     "ours": 587,
+     "reasons": [],
+     "reference": 587,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "workload_votes",
+     "ours": 583,
+     "reasons": [],
+     "reference": 583,
+     "status": "equal"
+    },
+    {
+     "detail": "142 of 583 workload votes (v1: of 587 learning)",
+     "exact": true,
+     "metric": "overworked_pct",
+     "ours": 24.4,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 24.2,
+     "status": "explained"
+    }
+   ],
+   "name": "Algorithms and Data Structures 1"
+  },
+  {
+   "categories": [
     "renamed_backfill",
     "three_week",
     "chain_backfill"
@@ -627,6 +856,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -635,6 +865,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 6.74,
      "reasons": [
@@ -645,6 +876,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 76.5,
      "reasons": [
@@ -655,6 +887,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 13.6,
      "reasons": [
@@ -665,6 +898,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 9.9,
      "reasons": [
@@ -675,6 +909,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 810,
      "reasons": [
@@ -685,6 +920,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 99,
      "reasons": [
@@ -695,6 +931,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 8,
      "reasons": [
@@ -705,6 +942,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.11,
      "reasons": [
@@ -715,6 +953,7 @@
     },
     {
      "detail": "",
+     "exact": false,
      "metric": "learning",
      "ours": 4.25,
      "reasons": [],
@@ -723,6 +962,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.19,
      "reasons": [
@@ -733,6 +973,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.9,
      "reasons": [
@@ -743,6 +984,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.47,
      "reasons": [
@@ -753,6 +995,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 697,
      "reasons": [
@@ -763,6 +1006,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 235,
      "reasons": [
@@ -773,6 +1017,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 230,
      "reasons": [
@@ -783,6 +1028,7 @@
     },
     {
      "detail": "16 of 37 workload votes (v1: of 38 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 47.4,
      "reasons": [
@@ -802,6 +1048,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -810,6 +1057,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 4.87,
      "reasons": [],
@@ -818,6 +1066,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 62.0,
      "reasons": [],
@@ -826,6 +1075,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 24.3,
      "reasons": [],
@@ -834,6 +1084,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 13.6,
      "reasons": [],
@@ -842,6 +1093,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 1143,
      "reasons": [],
@@ -850,6 +1102,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 190,
      "reasons": [],
@@ -858,6 +1111,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -866,6 +1120,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.54,
      "reasons": [],
@@ -874,6 +1129,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.9,
      "reasons": [],
@@ -882,6 +1138,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.41,
      "reasons": [],
@@ -890,6 +1147,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.3,
      "reasons": [],
@@ -898,6 +1156,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.27,
      "reasons": [],
@@ -906,6 +1165,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 560,
      "reasons": [],
@@ -914,6 +1174,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 189,
      "reasons": [],
@@ -922,6 +1183,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 186,
      "reasons": [],
@@ -930,6 +1192,7 @@
     },
     {
      "detail": "73 of 186 workload votes (v1: of 189 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 39.2,
      "reasons": [
@@ -951,6 +1214,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -959,6 +1223,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 6.68,
      "reasons": [
@@ -969,6 +1234,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 83.1,
      "reasons": [
@@ -979,6 +1245,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 7.7,
      "reasons": [
@@ -989,6 +1256,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 9.2,
      "reasons": [
@@ -999,6 +1267,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 662,
      "reasons": [
@@ -1009,6 +1278,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 92,
      "reasons": [
@@ -1019,6 +1289,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 7,
      "reasons": [
@@ -1029,6 +1300,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.39,
      "reasons": [
@@ -1039,6 +1311,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.61,
      "reasons": [
@@ -1049,6 +1322,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.11,
      "reasons": [
@@ -1059,6 +1333,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.45,
      "reasons": [
@@ -1069,6 +1344,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.64,
      "reasons": [
@@ -1079,6 +1355,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 473,
      "reasons": [
@@ -1089,6 +1366,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 159,
      "reasons": [
@@ -1099,6 +1377,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 157,
      "reasons": [
@@ -1109,6 +1388,7 @@
     },
     {
      "detail": "77 of 149 workload votes (v1: of 151 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 52.9,
      "reasons": [
@@ -1123,156 +1403,6 @@
   },
   {
    "categories": [
-    "big_bsc"
-   ],
-   "code": "02402",
-   "grade_state": "ok",
-   "metrics": [
-    {
-     "detail": "",
-     "metric": "ects",
-     "ours": 5.0,
-     "reasons": [],
-     "reference": 5.0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "avg_grade",
-     "ours": 5.49,
-     "reasons": [],
-     "reference": 5.49,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "pass_pct",
-     "ours": 73.7,
-     "reasons": [],
-     "reference": 73.7,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "fail_pct",
-     "ours": 19.4,
-     "reasons": [],
-     "reference": 19.4,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "absent_pct",
-     "ours": 6.9,
-     "reasons": [],
-     "reference": 6.9,
-     "status": "equal"
-    },
-    {
-     "detail": "F25: table 649, ours 648",
-     "metric": "total_students",
-     "ours": 3366,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 3367,
-     "status": "explained"
-    },
-    {
-     "detail": "",
-     "metric": "students_per_term",
-     "ours": 561,
-     "reasons": [],
-     "reference": 561,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "terms_run",
-     "ours": 6,
-     "reasons": [],
-     "reference": 6,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "rating",
-     "ours": 3.64,
-     "reasons": [],
-     "reference": 3.64,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "learning",
-     "ours": 3.82,
-     "reasons": [],
-     "reference": 3.82,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "motivation",
-     "ours": 3.25,
-     "reasons": [],
-     "reference": 3.25,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "feedback",
-     "ours": 3.84,
-     "reasons": [],
-     "reference": 3.84,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "workload",
-     "ours": 3.12,
-     "reasons": [],
-     "reference": 3.12,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "rating_votes",
-     "ours": 4103,
-     "reasons": [],
-     "reference": 4103,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "learning_votes",
-     "ours": 1385,
-     "reasons": [],
-     "reference": 1385,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "workload_votes",
-     "ours": 1351,
-     "reasons": [],
-     "reference": 1351,
-     "status": "equal"
-    },
-    {
-     "detail": "393 of 1351 workload votes (v1: of 1385 learning)",
-     "metric": "overworked_pct",
-     "ours": 29.1,
-     "reasons": [
-      "bug09_overworked_denominator"
-     ],
-     "reference": 28.4,
-     "status": "explained"
-    }
-   ],
-   "name": "Statistics (Polytechnical Foundation)"
-  },
-  {
-   "categories": [
     "msc",
     "three_week"
    ],
@@ -1281,6 +1411,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -1289,6 +1420,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 8.26,
      "reasons": [],
@@ -1297,6 +1429,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 94.2,
      "reasons": [],
@@ -1305,6 +1438,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 2.1,
      "reasons": [],
@@ -1313,6 +1447,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 3.8,
      "reasons": [],
@@ -1321,6 +1456,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 240,
      "reasons": [],
@@ -1329,6 +1465,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 40,
      "reasons": [],
@@ -1337,6 +1474,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -1345,6 +1483,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.99,
      "reasons": [],
@@ -1353,6 +1492,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.15,
      "reasons": [],
@@ -1361,6 +1501,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.87,
      "reasons": [],
@@ -1369,6 +1510,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.94,
      "reasons": [],
@@ -1377,6 +1519,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.9,
      "reasons": [],
@@ -1385,6 +1528,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 192,
      "reasons": [],
@@ -1393,6 +1537,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 66,
      "reasons": [],
@@ -1401,6 +1546,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 63,
      "reasons": [],
@@ -1409,6 +1555,7 @@
     },
     {
      "detail": "42 of 63 workload votes (v1: of 66 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 66.7,
      "reasons": [
@@ -1425,11 +1572,12 @@
     "big_bsc",
     "renamed_backfill"
    ],
-   "code": "02451",
+   "code": "02503",
    "grade_state": "ok",
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -1437,65 +1585,62 @@
      "status": "equal"
     },
     {
-     "detail": "E25: table 70, ours none",
-     "metric": "avg_grade",
-     "ours": 5.28,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 5.25,
-     "status": "explained"
-    },
-    {
-     "detail": "E25: table 70, ours none",
-     "metric": "pass_pct",
-     "ours": 73.6,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 73.0,
-     "status": "explained"
-    },
-    {
-     "detail": "E25: table 70, ours none",
-     "metric": "fail_pct",
-     "ours": 17.0,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 17.3,
-     "status": "explained"
-    },
-    {
-     "detail": "E25: table 70, ours none",
-     "metric": "absent_pct",
-     "ours": 9.4,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 9.7,
-     "status": "explained"
-    },
-    {
-     "detail": "E25: table 70, ours none",
-     "metric": "total_students",
-     "ours": 5995,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 6065,
-     "status": "explained"
-    },
-    {
      "detail": "",
-     "metric": "students_per_term",
-     "ours": 545,
+     "exact": true,
+     "metric": "avg_grade",
+     "ours": 8.1,
      "reasons": [],
-     "reference": 545,
+     "reference": 8.1,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
+     "metric": "pass_pct",
+     "ours": 87.4,
+     "reasons": [],
+     "reference": 87.4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "fail_pct",
+     "ours": 4.6,
+     "reasons": [],
+     "reference": 4.6,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "absent_pct",
+     "ours": 8.0,
+     "reasons": [],
+     "reference": 8.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "total_students",
+     "ours": 2741,
+     "reasons": [],
+     "reference": 2741,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "students_per_term",
+     "ours": 249,
+     "reasons": [],
+     "reference": 249,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 11,
      "reasons": [],
@@ -1504,80 +1649,89 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
-     "ours": 3.77,
+     "ours": 3.81,
      "reasons": [],
-     "reference": 3.77,
+     "reference": 3.81,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
-     "ours": 4.12,
+     "ours": 4.22,
      "reasons": [],
-     "reference": 4.12,
+     "reference": 4.22,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
-     "ours": 3.48,
+     "ours": 4.07,
      "reasons": [],
-     "reference": 3.48,
+     "reference": 4.07,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
-     "ours": 3.71,
+     "ours": 3.14,
      "reasons": [],
-     "reference": 3.71,
+     "reference": 3.14,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
-     "ours": 3.83,
+     "ours": 2.9,
      "reasons": [],
-     "reference": 3.83,
+     "reference": 2.9,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
-     "ours": 3993,
+     "ours": 2191,
      "reasons": [],
-     "reference": 3993,
+     "reference": 2191,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
-     "ours": 1345,
+     "ours": 739,
      "reasons": [],
-     "reference": 1345,
+     "reference": 739,
      "status": "equal"
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
-     "ours": 1318,
+     "ours": 724,
      "reasons": [],
-     "reference": 1318,
+     "reference": 724,
      "status": "equal"
     },
     {
-     "detail": "827 of 1318 workload votes (v1: of 1345 learning)",
+     "detail": "140 of 724 workload votes (v1: of 739 learning)",
+     "exact": true,
      "metric": "overworked_pct",
-     "ours": 62.7,
+     "ours": 19.3,
      "reasons": [
       "bug09_overworked_denominator"
      ],
-     "reference": 61.5,
+     "reference": 18.9,
      "status": "explained"
     }
    ],
-   "name": "Introduction to Machine Learning"
+   "name": "Image analysis"
   },
   {
    "categories": [
@@ -1588,6 +1742,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -1596,6 +1751,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 7.29,
      "reasons": [],
@@ -1604,6 +1760,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 82.5,
      "reasons": [],
@@ -1612,6 +1769,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 9.5,
      "reasons": [],
@@ -1620,6 +1778,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 7.9,
      "reasons": [],
@@ -1628,6 +1787,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 63,
      "reasons": [],
@@ -1636,6 +1796,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 21,
      "reasons": [],
@@ -1644,6 +1805,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 3,
      "reasons": [],
@@ -1652,6 +1814,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.71,
      "reasons": [],
@@ -1660,6 +1823,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.85,
      "reasons": [],
@@ -1668,6 +1832,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.27,
      "reasons": [],
@@ -1676,6 +1841,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.0,
      "reasons": [],
@@ -1684,6 +1850,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.5,
      "reasons": [],
@@ -1692,6 +1859,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 78,
      "reasons": [],
@@ -1700,6 +1868,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 26,
      "reasons": [],
@@ -1708,6 +1877,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 26,
      "reasons": [],
@@ -1716,6 +1886,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 46.2,
      "reasons": [],
@@ -1735,6 +1906,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -1743,6 +1915,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": null,
      "reasons": [],
@@ -1751,6 +1924,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": null,
      "reasons": [],
@@ -1759,6 +1933,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": null,
      "reasons": [],
@@ -1767,6 +1942,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": null,
      "reasons": [],
@@ -1775,6 +1951,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": null,
      "reasons": [],
@@ -1783,6 +1960,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": null,
      "reasons": [],
@@ -1791,6 +1969,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 0,
      "reasons": [],
@@ -1799,6 +1978,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 5.0,
      "reasons": [],
@@ -1807,6 +1987,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 5.0,
      "reasons": [],
@@ -1815,6 +1996,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 5.0,
      "reasons": [],
@@ -1823,6 +2005,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 5.0,
      "reasons": [],
@@ -1831,6 +2014,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 5.0,
      "reasons": [],
@@ -1839,6 +2023,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 3,
      "reasons": [],
@@ -1847,6 +2032,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 1,
      "reasons": [],
@@ -1855,6 +2041,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 1,
      "reasons": [],
@@ -1863,6 +2050,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 100.0,
      "reasons": [],
@@ -1883,6 +2071,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -1891,6 +2080,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 9.66,
      "reasons": [],
@@ -1899,6 +2089,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 98.0,
      "reasons": [],
@@ -1907,6 +2098,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -1915,6 +2107,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 2.0,
      "reasons": [],
@@ -1923,6 +2116,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 101,
      "reasons": [],
@@ -1931,6 +2125,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 17,
      "reasons": [],
@@ -1939,6 +2134,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -1947,6 +2143,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.44,
      "reasons": [],
@@ -1955,6 +2152,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.74,
      "reasons": [],
@@ -1963,6 +2161,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.6,
      "reasons": [],
@@ -1971,6 +2170,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.97,
      "reasons": [],
@@ -1979,6 +2179,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 2.74,
      "reasons": [],
@@ -1987,6 +2188,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 174,
      "reasons": [],
@@ -1995,6 +2197,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 58,
      "reasons": [],
@@ -2003,6 +2206,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 58,
      "reasons": [],
@@ -2011,6 +2215,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 6.9,
      "reasons": [],
@@ -2029,6 +2234,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 2.5,
      "reasons": [],
@@ -2037,6 +2243,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": null,
      "reasons": [],
@@ -2045,6 +2252,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": null,
      "reasons": [],
@@ -2053,6 +2261,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": null,
      "reasons": [],
@@ -2061,6 +2270,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": null,
      "reasons": [],
@@ -2069,6 +2279,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": null,
      "reasons": [],
@@ -2077,6 +2288,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": null,
      "reasons": [],
@@ -2085,6 +2297,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 0,
      "reasons": [],
@@ -2093,6 +2306,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": null,
      "reasons": [],
@@ -2101,6 +2315,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": null,
      "reasons": [],
@@ -2109,6 +2324,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": null,
      "reasons": [],
@@ -2117,6 +2333,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": null,
      "reasons": [],
@@ -2125,6 +2342,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": null,
      "reasons": [],
@@ -2133,6 +2351,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 0,
      "reasons": [],
@@ -2141,6 +2360,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 0,
      "reasons": [],
@@ -2149,6 +2369,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 0,
      "reasons": [],
@@ -2157,6 +2378,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": null,
      "reasons": [],
@@ -2168,157 +2390,6 @@
   },
   {
    "categories": [
-    "pass_fail",
-    "renamed_backfill"
-   ],
-   "code": "12950",
-   "grade_state": "ok",
-   "metrics": [
-    {
-     "detail": "",
-     "metric": "ects",
-     "ours": 2.5,
-     "reasons": [],
-     "reference": 2.5,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "avg_grade",
-     "ours": "pass/fail",
-     "reasons": [],
-     "reference": "pass/fail",
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "pass_pct",
-     "ours": 99.3,
-     "reasons": [],
-     "reference": 99.4,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "fail_pct",
-     "ours": 0.6,
-     "reasons": [],
-     "reference": 0.5,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "absent_pct",
-     "ours": 0.1,
-     "reasons": [],
-     "reference": 0.1,
-     "status": "equal"
-    },
-    {
-     "detail": "F22: table 96, ours 75",
-     "metric": "total_students",
-     "ours": 1555,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 1576,
-     "status": "explained"
-    },
-    {
-     "detail": "F22: table 96, ours 75",
-     "metric": "students_per_term",
-     "ours": 130,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 131,
-     "status": "explained"
-    },
-    {
-     "detail": "",
-     "metric": "terms_run",
-     "ours": 12,
-     "reasons": [],
-     "reference": 12,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "rating",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "learning",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "motivation",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "feedback",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "workload",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "rating_votes",
-     "ours": 0,
-     "reasons": [],
-     "reference": 0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "learning_votes",
-     "ours": 0,
-     "reasons": [],
-     "reference": 0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "workload_votes",
-     "ours": 0,
-     "reasons": [],
-     "reference": 0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "overworked_pct",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    }
-   ],
-   "name": "Sustainability evaluation and communication"
-  },
-  {
-   "categories": [
     "msc",
     "zero_fail"
    ],
@@ -2327,6 +2398,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -2335,6 +2407,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 10.31,
      "reasons": [],
@@ -2343,6 +2416,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 96.9,
      "reasons": [],
@@ -2351,6 +2425,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -2359,6 +2434,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 3.1,
      "reasons": [],
@@ -2367,6 +2443,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 491,
      "reasons": [],
@@ -2375,6 +2452,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 82,
      "reasons": [],
@@ -2383,6 +2461,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -2391,6 +2470,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.91,
      "reasons": [],
@@ -2399,6 +2479,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.0,
      "reasons": [],
@@ -2407,6 +2488,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.77,
      "reasons": [],
@@ -2415,6 +2497,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.96,
      "reasons": [],
@@ -2423,6 +2506,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.31,
      "reasons": [],
@@ -2431,6 +2515,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 525,
      "reasons": [],
@@ -2439,6 +2524,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 178,
      "reasons": [],
@@ -2447,6 +2533,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 172,
      "reasons": [],
@@ -2455,6 +2542,7 @@
     },
     {
      "detail": "57 of 172 workload votes (v1: of 178 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 33.1,
      "reasons": [
@@ -2468,6 +2556,171 @@
   },
   {
    "categories": [
+    "msc",
+    "letter_code",
+    "zero_fail"
+   ],
+   "code": "23F13",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "avg_grade",
+     "ours": 10.44,
+     "reasons": [],
+     "reference": 10.44,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "pass_pct",
+     "ours": 100.0,
+     "reasons": [],
+     "reference": 100.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "fail_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "absent_pct",
+     "ours": 0.0,
+     "reasons": [],
+     "reference": 0.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "total_students",
+     "ours": 9,
+     "reasons": [],
+     "reference": 9,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "students_per_term",
+     "ours": 4,
+     "reasons": [],
+     "reference": 4,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "terms_run",
+     "ours": 2,
+     "reasons": [],
+     "reference": 2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "rating",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "learning",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "motivation",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "feedback",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "workload",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "rating_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "learning_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "workload_votes",
+     "ours": 0,
+     "reasons": [],
+     "reference": 0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "overworked_pct",
+     "ours": null,
+     "reasons": [],
+     "reference": null,
+     "status": "equal"
+    }
+   ],
+   "name": "Food safety in context and global food system"
+  },
+  {
+   "categories": [
     "pass_fail",
     "low_votes",
     "zero_fail"
@@ -2477,6 +2730,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 2.5,
      "reasons": [],
@@ -2485,6 +2739,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": "pass/fail",
      "reasons": [],
@@ -2493,6 +2748,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 100.0,
      "reasons": [],
@@ -2501,6 +2757,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -2509,6 +2766,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.0,
      "reasons": [],
@@ -2517,6 +2775,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 11,
      "reasons": [],
@@ -2525,6 +2784,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 6,
      "reasons": [],
@@ -2533,6 +2793,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 2,
      "reasons": [],
@@ -2541,6 +2802,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.92,
      "reasons": [],
@@ -2549,6 +2811,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.0,
      "reasons": [],
@@ -2557,6 +2820,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.88,
      "reasons": [],
@@ -2565,6 +2829,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.88,
      "reasons": [],
@@ -2573,6 +2838,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.12,
      "reasons": [],
@@ -2581,6 +2847,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 24,
      "reasons": [],
@@ -2589,6 +2856,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 8,
      "reasons": [],
@@ -2597,6 +2865,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 8,
      "reasons": [],
@@ -2605,6 +2874,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 25.0,
      "reasons": [],
@@ -2624,6 +2894,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -2632,6 +2903,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 6.73,
      "reasons": [],
@@ -2640,6 +2912,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 95.3,
      "reasons": [],
@@ -2648,6 +2921,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 2.3,
      "reasons": [],
@@ -2656,6 +2930,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 2.3,
      "reasons": [],
@@ -2664,6 +2939,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 43,
      "reasons": [],
@@ -2672,6 +2948,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 7,
      "reasons": [],
@@ -2680,6 +2957,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -2688,6 +2966,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.08,
      "reasons": [],
@@ -2696,6 +2975,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.94,
      "reasons": [],
@@ -2704,6 +2984,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.71,
      "reasons": [],
@@ -2712,6 +2993,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.59,
      "reasons": [],
@@ -2720,6 +3002,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.82,
      "reasons": [],
@@ -2728,6 +3011,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 50,
      "reasons": [],
@@ -2736,6 +3020,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 16,
      "reasons": [],
@@ -2744,6 +3029,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 17,
      "reasons": [],
@@ -2752,6 +3038,7 @@
     },
     {
      "detail": "12 of 17 workload votes (v1: of 16 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 70.6,
      "reasons": [
@@ -2773,6 +3060,7 @@
    "metrics": [
     {
      "detail": "v1 5 = 10 x 0.5",
+     "exact": true,
      "metric": "ects",
      "ours": 0.5,
      "reasons": [
@@ -2783,6 +3071,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": null,
      "reasons": [],
@@ -2791,6 +3080,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": null,
      "reasons": [],
@@ -2799,6 +3089,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": null,
      "reasons": [],
@@ -2807,6 +3098,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": null,
      "reasons": [],
@@ -2815,6 +3107,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": null,
      "reasons": [],
@@ -2823,6 +3116,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": null,
      "reasons": [],
@@ -2831,6 +3125,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 0,
      "reasons": [],
@@ -2839,6 +3134,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": null,
      "reasons": [],
@@ -2847,6 +3143,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": null,
      "reasons": [],
@@ -2855,6 +3152,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": null,
      "reasons": [],
@@ -2863,6 +3161,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": null,
      "reasons": [],
@@ -2871,6 +3170,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": null,
      "reasons": [],
@@ -2879,6 +3179,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 0,
      "reasons": [],
@@ -2887,6 +3188,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 0,
      "reasons": [],
@@ -2895,6 +3197,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 0,
      "reasons": [],
@@ -2903,6 +3206,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": null,
      "reasons": [],
@@ -2922,6 +3226,7 @@
    "metrics": [
     {
      "detail": "v1 5 = 10 x 0.5",
+     "exact": true,
      "metric": "ects",
      "ours": 0.5,
      "reasons": [
@@ -2932,6 +3237,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": null,
      "reasons": [],
@@ -2940,6 +3246,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": null,
      "reasons": [],
@@ -2948,6 +3255,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": null,
      "reasons": [],
@@ -2956,6 +3264,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": null,
      "reasons": [],
@@ -2964,6 +3273,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": null,
      "reasons": [],
@@ -2972,6 +3282,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": null,
      "reasons": [],
@@ -2980,6 +3291,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 0,
      "reasons": [],
@@ -2988,6 +3300,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": null,
      "reasons": [],
@@ -2996,6 +3309,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": null,
      "reasons": [],
@@ -3004,6 +3318,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": null,
      "reasons": [],
@@ -3012,6 +3327,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": null,
      "reasons": [],
@@ -3020,6 +3336,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": null,
      "reasons": [],
@@ -3028,6 +3345,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 0,
      "reasons": [],
@@ -3036,6 +3354,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 0,
      "reasons": [],
@@ -3044,6 +3363,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 0,
      "reasons": [],
@@ -3052,6 +3372,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": null,
      "reasons": [],
@@ -3071,6 +3392,7 @@
    "metrics": [
     {
      "detail": "v1 5 = 10 x 0.5",
+     "exact": true,
      "metric": "ects",
      "ours": 0.5,
      "reasons": [
@@ -3081,6 +3403,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": null,
      "reasons": [],
@@ -3089,6 +3412,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": null,
      "reasons": [],
@@ -3097,6 +3421,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": null,
      "reasons": [],
@@ -3105,6 +3430,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": null,
      "reasons": [],
@@ -3113,6 +3439,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": null,
      "reasons": [],
@@ -3121,6 +3448,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": null,
      "reasons": [],
@@ -3129,6 +3457,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 0,
      "reasons": [],
@@ -3137,6 +3466,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": null,
      "reasons": [],
@@ -3145,6 +3475,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": null,
      "reasons": [],
@@ -3153,6 +3484,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": null,
      "reasons": [],
@@ -3161,6 +3493,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": null,
      "reasons": [],
@@ -3169,6 +3502,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": null,
      "reasons": [],
@@ -3177,6 +3511,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 0,
      "reasons": [],
@@ -3185,6 +3520,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 0,
      "reasons": [],
@@ -3193,6 +3529,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 0,
      "reasons": [],
@@ -3201,6 +3538,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": null,
      "reasons": [],
@@ -3212,6 +3550,171 @@
   },
   {
    "categories": [
+    "pass_fail"
+   ],
+   "code": "26371",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "ects",
+     "ours": 2.5,
+     "reasons": [],
+     "reference": 2.5,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "avg_grade",
+     "ours": "pass/fail",
+     "reasons": [],
+     "reference": "pass/fail",
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "pass_pct",
+     "ours": 90.2,
+     "reasons": [],
+     "reference": 90.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "fail_pct",
+     "ours": 1.8,
+     "reasons": [],
+     "reference": 1.8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "absent_pct",
+     "ours": 8.0,
+     "reasons": [],
+     "reference": 8.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "total_students",
+     "ours": 400,
+     "reasons": [],
+     "reference": 400,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "students_per_term",
+     "ours": 50,
+     "reasons": [],
+     "reference": 50,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "terms_run",
+     "ours": 8,
+     "reasons": [],
+     "reference": 8,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "rating",
+     "ours": 4.16,
+     "reasons": [],
+     "reference": 4.16,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "learning",
+     "ours": 4.19,
+     "reasons": [],
+     "reference": 4.19,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "motivation",
+     "ours": 4.2,
+     "reasons": [],
+     "reference": 4.2,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "feedback",
+     "ours": 4.08,
+     "reasons": [],
+     "reference": 4.08,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "workload",
+     "ours": 3.12,
+     "reasons": [],
+     "reference": 3.12,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "rating_votes",
+     "ours": 442,
+     "reasons": [],
+     "reference": 442,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "learning_votes",
+     "ours": 148,
+     "reasons": [],
+     "reference": 148,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "workload_votes",
+     "ours": 146,
+     "reasons": [],
+     "reference": 146,
+     "status": "equal"
+    },
+    {
+     "detail": "45 of 146 workload votes (v1: of 148 learning)",
+     "exact": true,
+     "metric": "overworked_pct",
+     "ours": 30.8,
+     "reasons": [
+      "bug09_overworked_denominator"
+     ],
+     "reference": 30.4,
+     "status": "explained"
+    }
+   ],
+   "name": "Inorganic qualitative analysis (Laboratory exercises)"
+  },
+  {
+   "categories": [
     "msc"
    ],
    "code": "26422",
@@ -3219,6 +3722,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -3227,6 +3731,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 7.3,
      "reasons": [],
@@ -3235,6 +3740,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 81.2,
      "reasons": [],
@@ -3243,6 +3749,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 8.0,
      "reasons": [],
@@ -3251,6 +3758,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 10.8,
      "reasons": [],
@@ -3259,6 +3767,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 287,
      "reasons": [],
@@ -3267,6 +3776,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 46,
      "reasons": [],
@@ -3275,6 +3785,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -3283,6 +3794,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.78,
      "reasons": [],
@@ -3291,6 +3803,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.17,
      "reasons": [],
@@ -3299,6 +3812,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.65,
      "reasons": [],
@@ -3307,6 +3821,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.5,
      "reasons": [],
@@ -3315,6 +3830,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.44,
      "reasons": [],
@@ -3323,6 +3839,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 324,
      "reasons": [],
@@ -3331,6 +3848,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 109,
      "reasons": [],
@@ -3339,6 +3857,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 106,
      "reasons": [],
@@ -3347,6 +3866,7 @@
     },
     {
      "detail": "41 of 106 workload votes (v1: of 109 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 38.7,
      "reasons": [
@@ -3368,6 +3888,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -3376,6 +3897,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 5.18,
      "reasons": [],
@@ -3384,6 +3906,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 62.5,
      "reasons": [],
@@ -3392,6 +3915,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 6.2,
      "reasons": [],
@@ -3400,6 +3924,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 31.2,
      "reasons": [],
@@ -3408,6 +3933,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 16,
      "reasons": [],
@@ -3416,6 +3942,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 8,
      "reasons": [],
@@ -3424,6 +3951,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 2,
      "reasons": [],
@@ -3432,6 +3960,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.94,
      "reasons": [],
@@ -3440,6 +3969,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.17,
      "reasons": [],
@@ -3448,6 +3978,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.0,
      "reasons": [],
@@ -3456,6 +3987,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.67,
      "reasons": [],
@@ -3464,6 +3996,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.0,
      "reasons": [],
@@ -3472,6 +4005,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 18,
      "reasons": [],
@@ -3480,6 +4014,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 6,
      "reasons": [],
@@ -3488,6 +4023,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 6,
      "reasons": [],
@@ -3496,6 +4032,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 16.7,
      "reasons": [],
@@ -3514,6 +4051,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -3522,6 +4060,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 6.36,
      "reasons": [],
@@ -3530,6 +4069,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 91.0,
      "reasons": [],
@@ -3538,6 +4078,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 5.5,
      "reasons": [],
@@ -3546,6 +4087,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 3.5,
      "reasons": [],
@@ -3554,6 +4096,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 3183,
      "reasons": [],
@@ -3562,6 +4105,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 316,
      "reasons": [],
@@ -3570,6 +4114,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 10,
      "reasons": [],
@@ -3578,6 +4123,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 2.2,
      "reasons": [],
@@ -3586,6 +4132,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 2.41,
      "reasons": [],
@@ -3594,6 +4141,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 2.04,
      "reasons": [],
@@ -3602,6 +4150,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 2.15,
      "reasons": [],
@@ -3610,6 +4159,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 2.8,
      "reasons": [],
@@ -3618,6 +4168,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 4424,
      "reasons": [],
@@ -3626,6 +4177,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 1495,
      "reasons": [],
@@ -3634,6 +4186,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 1456,
      "reasons": [],
@@ -3642,6 +4195,7 @@
     },
     {
      "detail": "266 of 1456 workload votes (v1: of 1495 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 18.3,
      "reasons": [
@@ -3663,6 +4217,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 7.5,
      "reasons": [],
@@ -3671,6 +4226,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 9.62,
      "reasons": [],
@@ -3679,6 +4235,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 100.0,
      "reasons": [],
@@ -3687,6 +4244,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -3695,6 +4253,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.0,
      "reasons": [],
@@ -3703,6 +4262,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 16,
      "reasons": [],
@@ -3711,6 +4271,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 16,
      "reasons": [],
@@ -3719,6 +4280,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 1,
      "reasons": [],
@@ -3727,6 +4289,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.38,
      "reasons": [],
@@ -3735,6 +4298,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.6,
      "reasons": [],
@@ -3743,6 +4307,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.4,
      "reasons": [],
@@ -3751,6 +4316,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.13,
      "reasons": [],
@@ -3759,6 +4325,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.13,
      "reasons": [],
@@ -3767,6 +4334,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 45,
      "reasons": [],
@@ -3775,6 +4343,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 15,
      "reasons": [],
@@ -3783,6 +4352,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 15,
      "reasons": [],
@@ -3791,6 +4361,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 33.3,
      "reasons": [],
@@ -3811,6 +4382,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -3819,6 +4391,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 10.29,
      "reasons": [],
@@ -3827,6 +4400,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 97.4,
      "reasons": [],
@@ -3835,6 +4409,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -3843,6 +4418,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 2.6,
      "reasons": [],
@@ -3851,6 +4427,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 39,
      "reasons": [],
@@ -3859,6 +4436,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 13,
      "reasons": [],
@@ -3867,6 +4445,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 3,
      "reasons": [],
@@ -3875,6 +4454,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.61,
      "reasons": [],
@@ -3883,6 +4463,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.0,
      "reasons": [],
@@ -3891,6 +4472,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.81,
      "reasons": [],
@@ -3899,6 +4481,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.0,
      "reasons": [],
@@ -3907,6 +4490,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.43,
      "reasons": [],
@@ -3915,6 +4499,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 64,
      "reasons": [],
@@ -3923,6 +4508,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 22,
      "reasons": [],
@@ -3931,6 +4517,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 21,
      "reasons": [],
@@ -3939,6 +4526,7 @@
     },
     {
      "detail": "9 of 21 workload votes (v1: of 22 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 42.9,
      "reasons": [
@@ -3959,6 +4547,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -3967,6 +4556,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": null,
      "reasons": [],
@@ -3975,6 +4565,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": null,
      "reasons": [],
@@ -3983,6 +4574,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": null,
      "reasons": [],
@@ -3991,6 +4583,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": null,
      "reasons": [],
@@ -3999,6 +4592,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": null,
      "reasons": [],
@@ -4007,6 +4601,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": null,
      "reasons": [],
@@ -4015,6 +4610,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 0,
      "reasons": [],
@@ -4023,6 +4619,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": null,
      "reasons": [],
@@ -4031,6 +4628,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": null,
      "reasons": [],
@@ -4039,6 +4637,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": null,
      "reasons": [],
@@ -4047,6 +4646,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": null,
      "reasons": [],
@@ -4055,6 +4655,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": null,
      "reasons": [],
@@ -4063,6 +4664,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 0,
      "reasons": [],
@@ -4071,6 +4673,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 0,
      "reasons": [],
@@ -4079,6 +4682,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 0,
      "reasons": [],
@@ -4087,6 +4691,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": null,
      "reasons": [],
@@ -4105,6 +4710,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -4113,6 +4719,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 9.43,
      "reasons": [],
@@ -4121,6 +4728,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 96.2,
      "reasons": [],
@@ -4129,6 +4737,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.7,
      "reasons": [],
@@ -4137,6 +4746,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 3.1,
      "reasons": [],
@@ -4145,6 +4755,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 585,
      "reasons": [],
@@ -4153,6 +4764,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 98,
      "reasons": [],
@@ -4161,6 +4773,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -4169,6 +4782,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.52,
      "reasons": [],
@@ -4177,6 +4791,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.55,
      "reasons": [],
@@ -4185,6 +4800,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.5,
      "reasons": [],
@@ -4193,6 +4809,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.52,
      "reasons": [],
@@ -4201,6 +4818,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 2.93,
      "reasons": [],
@@ -4209,6 +4827,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 491,
      "reasons": [],
@@ -4217,6 +4836,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 165,
      "reasons": [],
@@ -4225,6 +4845,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 161,
      "reasons": [],
@@ -4233,6 +4854,7 @@
     },
     {
      "detail": "30 of 161 workload votes (v1: of 165 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 18.6,
      "reasons": [
@@ -4254,6 +4876,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 10.0,
      "reasons": [],
@@ -4262,6 +4885,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": "pass/fail",
      "reasons": [],
@@ -4270,6 +4894,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 97.4,
      "reasons": [],
@@ -4278,6 +4903,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 2.6,
      "reasons": [],
@@ -4286,6 +4912,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.0,
      "reasons": [],
@@ -4294,6 +4921,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 39,
      "reasons": [],
@@ -4302,6 +4930,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 13,
      "reasons": [],
@@ -4310,6 +4939,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 3,
      "reasons": [],
@@ -4318,6 +4948,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.14,
      "reasons": [],
@@ -4326,6 +4957,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.16,
      "reasons": [],
@@ -4334,6 +4966,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.16,
      "reasons": [],
@@ -4342,6 +4975,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.11,
      "reasons": [],
@@ -4350,6 +4984,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.37,
      "reasons": [],
@@ -4358,6 +4993,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 56,
      "reasons": [],
@@ -4366,6 +5002,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 19,
      "reasons": [],
@@ -4374,6 +5011,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 19,
      "reasons": [],
@@ -4382,6 +5020,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 36.8,
      "reasons": [],
@@ -4402,6 +5041,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -4410,6 +5050,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": "pass/fail",
      "reasons": [],
@@ -4418,6 +5059,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 72.2,
      "reasons": [],
@@ -4426,6 +5068,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 14.8,
      "reasons": [],
@@ -4434,6 +5077,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 13.0,
      "reasons": [],
@@ -4442,6 +5086,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 54,
      "reasons": [],
@@ -4450,6 +5095,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 9,
      "reasons": [],
@@ -4458,6 +5104,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -4466,6 +5113,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.78,
      "reasons": [],
@@ -4474,6 +5122,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.89,
      "reasons": [],
@@ -4482,6 +5131,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.67,
      "reasons": [],
@@ -4490,6 +5140,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.78,
      "reasons": [],
@@ -4498,6 +5149,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 4.22,
      "reasons": [],
@@ -4506,6 +5158,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 27,
      "reasons": [],
@@ -4514,6 +5167,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 9,
      "reasons": [],
@@ -4522,6 +5176,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 9,
      "reasons": [],
@@ -4530,6 +5185,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 66.7,
      "reasons": [],
@@ -4549,6 +5205,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -4557,6 +5214,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 9.36,
      "reasons": [],
@@ -4565,6 +5223,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 98.8,
      "reasons": [],
@@ -4573,6 +5232,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.1,
      "reasons": [],
@@ -4581,6 +5241,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 1.2,
      "reasons": [],
@@ -4589,6 +5250,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 1634,
      "reasons": [],
@@ -4597,6 +5259,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 272,
      "reasons": [],
@@ -4605,6 +5268,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -4613,6 +5277,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.46,
      "reasons": [],
@@ -4621,6 +5286,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.33,
      "reasons": [],
@@ -4629,6 +5295,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.3,
      "reasons": [],
@@ -4637,6 +5304,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.76,
      "reasons": [],
@@ -4645,6 +5313,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 2.87,
      "reasons": [],
@@ -4653,6 +5322,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 1844,
      "reasons": [],
@@ -4661,6 +5331,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 625,
      "reasons": [],
@@ -4669,6 +5340,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 607,
      "reasons": [],
@@ -4677,6 +5349,7 @@
     },
     {
      "detail": "119 of 607 workload votes (v1: of 625 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 19.6,
      "reasons": [
@@ -4700,6 +5373,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -4708,6 +5382,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": "pass/fail",
      "reasons": [],
@@ -4716,6 +5391,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 99.1,
      "reasons": [],
@@ -4724,6 +5400,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -4732,6 +5409,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.9,
      "reasons": [],
@@ -4740,6 +5418,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 113,
      "reasons": [],
@@ -4748,6 +5427,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 19,
      "reasons": [],
@@ -4756,6 +5436,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -4764,6 +5445,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.64,
      "reasons": [],
@@ -4772,6 +5454,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.73,
      "reasons": [],
@@ -4780,6 +5463,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.73,
      "reasons": [],
@@ -4788,6 +5472,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.47,
      "reasons": [],
@@ -4796,6 +5481,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.53,
      "reasons": [],
@@ -4804,6 +5490,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 45,
      "reasons": [],
@@ -4812,6 +5499,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 15,
      "reasons": [],
@@ -4820,6 +5508,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 15,
      "reasons": [],
@@ -4828,6 +5517,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 40.0,
      "reasons": [],
@@ -4846,6 +5536,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 10.0,
      "reasons": [],
@@ -4854,6 +5545,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 8.01,
      "reasons": [],
@@ -4862,6 +5554,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 97.1,
      "reasons": [],
@@ -4870,6 +5563,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.6,
      "reasons": [],
@@ -4878,6 +5572,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 2.3,
      "reasons": [],
@@ -4886,6 +5581,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 174,
      "reasons": [],
@@ -4894,6 +5590,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 29,
      "reasons": [],
@@ -4902,6 +5599,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -4910,6 +5608,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.15,
      "reasons": [],
@@ -4918,6 +5617,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.4,
      "reasons": [],
@@ -4926,6 +5626,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.91,
      "reasons": [],
@@ -4934,6 +5635,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.14,
      "reasons": [],
@@ -4942,6 +5644,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.78,
      "reasons": [],
@@ -4950,6 +5653,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 259,
      "reasons": [],
@@ -4958,6 +5662,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 87,
      "reasons": [],
@@ -4966,6 +5671,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 87,
      "reasons": [],
@@ -4974,6 +5680,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 63.2,
      "reasons": [],
@@ -4992,6 +5699,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -5000,6 +5708,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 5.31,
      "reasons": [],
@@ -5008,6 +5717,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 84.6,
      "reasons": [],
@@ -5016,6 +5726,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 15.4,
      "reasons": [],
@@ -5024,6 +5735,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.0,
      "reasons": [],
@@ -5032,6 +5744,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 13,
      "reasons": [],
@@ -5040,6 +5753,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 6,
      "reasons": [],
@@ -5048,6 +5762,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 2,
      "reasons": [],
@@ -5056,6 +5771,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.19,
      "reasons": [],
@@ -5064,6 +5780,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.14,
      "reasons": [],
@@ -5072,6 +5789,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.86,
      "reasons": [],
@@ -5080,6 +5798,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.57,
      "reasons": [],
@@ -5088,6 +5807,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.43,
      "reasons": [],
@@ -5096,6 +5816,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 21,
      "reasons": [],
@@ -5104,6 +5825,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 7,
      "reasons": [],
@@ -5112,6 +5834,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 7,
      "reasons": [],
@@ -5120,6 +5843,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 42.9,
      "reasons": [],
@@ -5128,199 +5852,6 @@
     }
    ],
    "name": "Process technology"
-  },
-  {
-   "categories": [
-    "msc",
-    "renamed_backfill",
-    "chain_backfill"
-   ],
-   "code": "41972",
-   "grade_state": "ok",
-   "metrics": [
-    {
-     "detail": "",
-     "metric": "ects",
-     "ours": 5.0,
-     "reasons": [],
-     "reference": 5.0,
-     "status": "equal"
-    },
-    {
-     "detail": "F21: table 19, ours none",
-     "metric": "avg_grade",
-     "ours": 7.83,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 7.95,
-     "status": "explained"
-    },
-    {
-     "detail": "F21: table 19, ours none",
-     "metric": "pass_pct",
-     "ours": 89.0,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 91.2,
-     "status": "explained"
-    },
-    {
-     "detail": "F21: table 19, ours none",
-     "metric": "fail_pct",
-     "ours": 4.2,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 4.5,
-     "status": "explained"
-    },
-    {
-     "detail": "F21: table 19, ours none",
-     "metric": "absent_pct",
-     "ours": 6.8,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 4.3,
-     "status": "explained"
-    },
-    {
-     "detail": "F21: table 19, ours none",
-     "metric": "total_students",
-     "ours": 501,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 352,
-     "status": "explained"
-    },
-    {
-     "detail": "F21: table 19, ours none",
-     "metric": "students_per_term",
-     "ours": 84,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 59,
-     "status": "explained"
-    },
-    {
-     "detail": "",
-     "metric": "terms_run",
-     "ours": 6,
-     "reasons": [],
-     "reference": 6,
-     "status": "equal"
-    },
-    {
-     "detail": "F22: table 14, ours none",
-     "metric": "rating",
-     "ours": 3.1,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 3.21,
-     "status": "explained"
-    },
-    {
-     "detail": "F22: table 14, ours none",
-     "metric": "learning",
-     "ours": 3.69,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 3.79,
-     "status": "explained"
-    },
-    {
-     "detail": "F22: table 14, ours none",
-     "metric": "motivation",
-     "ours": 3.32,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 3.43,
-     "status": "explained"
-    },
-    {
-     "detail": "F22: table 14, ours none",
-     "metric": "feedback",
-     "ours": 2.28,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 2.38,
-     "status": "explained"
-    },
-    {
-     "detail": "F22: table 14, ours none",
-     "metric": "workload",
-     "ours": 3.43,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 3.49,
-     "status": "explained"
-    },
-    {
-     "detail": "F22: table 14, ours none",
-     "metric": "rating_votes",
-     "ours": 386,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 350,
-     "status": "explained"
-    },
-    {
-     "detail": "F22: table 14, ours none",
-     "metric": "learning_votes",
-     "ours": 131,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 119,
-     "status": "explained"
-    },
-    {
-     "detail": "F22: table 14, ours none",
-     "metric": "workload_votes",
-     "ours": 128,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 114,
-     "status": "explained"
-    },
-    {
-     "detail": "F22: table 14, ours none",
-     "metric": "overworked_pct",
-     "ours": 38.3,
-     "reasons": [
-      "cat17_predecessor_chain",
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 42.0,
-     "status": "explained"
-    }
-   ],
-   "name": "Plated Steel Structures"
   },
   {
    "categories": [
@@ -5334,6 +5865,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -5342,6 +5874,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 9.95,
      "reasons": [],
@@ -5350,6 +5883,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 100.0,
      "reasons": [],
@@ -5358,6 +5892,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -5366,6 +5901,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.0,
      "reasons": [],
@@ -5374,6 +5910,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 39,
      "reasons": [],
@@ -5382,6 +5919,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 13,
      "reasons": [],
@@ -5390,6 +5928,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 3,
      "reasons": [],
@@ -5398,6 +5937,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.42,
      "reasons": [],
@@ -5406,6 +5946,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.43,
      "reasons": [],
@@ -5414,6 +5955,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.83,
      "reasons": [],
@@ -5422,6 +5964,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.0,
      "reasons": [],
@@ -5430,6 +5973,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.8,
      "reasons": [],
@@ -5438,6 +5982,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 19,
      "reasons": [],
@@ -5446,6 +5991,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 7,
      "reasons": [],
@@ -5454,6 +6000,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 5,
      "reasons": [],
@@ -5462,6 +6009,7 @@
     },
     {
      "detail": "3 of 5 workload votes (v1: of 7 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 60.0,
      "reasons": [
@@ -5475,161 +6023,6 @@
   },
   {
    "categories": [
-    "msc",
-    "pass_fail",
-    "letter_code",
-    "zero_fail"
-   ],
-   "code": "42B88",
-   "grade_state": "ok",
-   "metrics": [
-    {
-     "detail": "",
-     "metric": "ects",
-     "ours": 1.0,
-     "reasons": [],
-     "reference": 1.0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "avg_grade",
-     "ours": "pass/fail",
-     "reasons": [],
-     "reference": "pass/fail",
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "pass_pct",
-     "ours": 100.0,
-     "reasons": [],
-     "reference": 100.0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "fail_pct",
-     "ours": 0.0,
-     "reasons": [],
-     "reference": 0.0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "absent_pct",
-     "ours": 0.0,
-     "reasons": [],
-     "reference": 0.0,
-     "status": "equal"
-    },
-    {
-     "detail": "F21: table 20, ours none",
-     "metric": "total_students",
-     "ours": 28,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 48,
-     "status": "explained"
-    },
-    {
-     "detail": "F21: table 20, ours none",
-     "metric": "students_per_term",
-     "ours": 14,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 16,
-     "status": "explained"
-    },
-    {
-     "detail": "F21: table 20, ours none",
-     "metric": "terms_run",
-     "ours": 2,
-     "reasons": [
-      "v1_table_vs_scraped_input"
-     ],
-     "reference": 3,
-     "status": "explained"
-    },
-    {
-     "detail": "",
-     "metric": "rating",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "learning",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "motivation",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "feedback",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "workload",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "rating_votes",
-     "ours": 0,
-     "reasons": [],
-     "reference": 0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "learning_votes",
-     "ours": 0,
-     "reasons": [],
-     "reference": 0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "workload_votes",
-     "ours": 0,
-     "reasons": [],
-     "reference": 0,
-     "status": "equal"
-    },
-    {
-     "detail": "",
-     "metric": "overworked_pct",
-     "ours": null,
-     "reasons": [],
-     "reference": null,
-     "status": "equal"
-    }
-   ],
-   "name": "Startup Boards"
-  },
-  {
-   "categories": [
     "msc"
    ],
    "code": "46300",
@@ -5637,6 +6030,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 10.0,
      "reasons": [],
@@ -5645,6 +6039,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 8.31,
      "reasons": [],
@@ -5653,6 +6048,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 90.4,
      "reasons": [],
@@ -5661,6 +6057,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 7.2,
      "reasons": [],
@@ -5669,6 +6066,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 2.4,
      "reasons": [],
@@ -5677,6 +6075,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 670,
      "reasons": [],
@@ -5685,6 +6084,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 111,
      "reasons": [],
@@ -5693,6 +6093,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -5701,6 +6102,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.16,
      "reasons": [],
@@ -5709,6 +6111,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.33,
      "reasons": [],
@@ -5717,6 +6120,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.06,
      "reasons": [],
@@ -5725,6 +6129,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.1,
      "reasons": [],
@@ -5733,6 +6138,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.5,
      "reasons": [],
@@ -5741,6 +6147,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 1115,
      "reasons": [],
@@ -5749,6 +6156,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 372,
      "reasons": [],
@@ -5757,6 +6165,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 373,
      "reasons": [],
@@ -5765,6 +6174,7 @@
     },
     {
      "detail": "",
+     "exact": false,
      "metric": "overworked_pct",
      "ours": 46.1,
      "reasons": [],
@@ -5784,6 +6194,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -5792,6 +6203,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 9.34,
      "reasons": [],
@@ -5800,6 +6212,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 92.3,
      "reasons": [],
@@ -5808,6 +6221,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 3.0,
      "reasons": [],
@@ -5816,6 +6230,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 4.7,
      "reasons": [],
@@ -5824,6 +6239,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 169,
      "reasons": [],
@@ -5832,6 +6248,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 28,
      "reasons": [],
@@ -5840,6 +6257,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -5848,6 +6266,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.32,
      "reasons": [],
@@ -5856,6 +6275,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.55,
      "reasons": [],
@@ -5864,6 +6284,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 4.35,
      "reasons": [],
@@ -5872,6 +6293,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.05,
      "reasons": [],
@@ -5880,6 +6302,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.54,
      "reasons": [],
@@ -5888,6 +6311,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 250,
      "reasons": [],
@@ -5896,6 +6320,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 84,
      "reasons": [],
@@ -5904,6 +6329,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 83,
      "reasons": [],
@@ -5912,6 +6338,7 @@
     },
     {
      "detail": "34 of 83 workload votes (v1: of 84 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 41.0,
      "reasons": [
@@ -5933,6 +6360,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -5941,6 +6369,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 9.17,
      "reasons": [],
@@ -5949,6 +6378,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 99.2,
      "reasons": [],
@@ -5957,6 +6387,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -5965,6 +6396,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.8,
      "reasons": [],
@@ -5973,6 +6405,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 239,
      "reasons": [],
@@ -5981,6 +6414,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 120,
      "reasons": [],
@@ -5989,6 +6423,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 2,
      "reasons": [],
@@ -5997,6 +6432,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.91,
      "reasons": [],
@@ -6005,6 +6441,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.06,
      "reasons": [],
@@ -6013,6 +6450,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.82,
      "reasons": [],
@@ -6021,6 +6459,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.85,
      "reasons": [],
@@ -6029,6 +6468,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.6,
      "reasons": [],
@@ -6037,6 +6477,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 246,
      "reasons": [],
@@ -6045,6 +6486,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 82,
      "reasons": [],
@@ -6053,6 +6495,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 81,
      "reasons": [],
@@ -6061,6 +6504,7 @@
     },
     {
      "detail": "39 of 81 workload votes (v1: of 82 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 48.1,
      "reasons": [
@@ -6082,6 +6526,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -6090,6 +6535,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": "pass/fail",
      "reasons": [],
@@ -6098,6 +6544,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 90.0,
      "reasons": [],
@@ -6106,6 +6553,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -6114,6 +6562,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 10.0,
      "reasons": [],
@@ -6122,6 +6571,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 70,
      "reasons": [],
@@ -6130,6 +6580,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 18,
      "reasons": [],
@@ -6138,6 +6589,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 4,
      "reasons": [],
@@ -6146,6 +6598,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.83,
      "reasons": [],
@@ -6154,6 +6607,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.88,
      "reasons": [],
@@ -6162,6 +6616,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.88,
      "reasons": [],
@@ -6170,6 +6625,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.75,
      "reasons": [],
@@ -6178,6 +6634,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.44,
      "reasons": [],
@@ -6186,6 +6643,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 48,
      "reasons": [],
@@ -6194,6 +6652,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 16,
      "reasons": [],
@@ -6202,6 +6661,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 16,
      "reasons": [],
@@ -6210,6 +6670,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 43.8,
      "reasons": [],
@@ -6229,6 +6690,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 2.5,
      "reasons": [],
@@ -6237,6 +6699,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": "pass/fail",
      "reasons": [],
@@ -6245,6 +6708,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 90.8,
      "reasons": [],
@@ -6253,6 +6717,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -6261,6 +6726,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 9.2,
      "reasons": [],
@@ -6269,6 +6735,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 65,
      "reasons": [],
@@ -6277,6 +6744,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 32,
      "reasons": [],
@@ -6285,6 +6753,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 2,
      "reasons": [],
@@ -6293,6 +6762,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.57,
      "reasons": [],
@@ -6301,6 +6771,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.53,
      "reasons": [],
@@ -6309,6 +6780,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.82,
      "reasons": [],
@@ -6317,6 +6789,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.36,
      "reasons": [],
@@ -6325,6 +6798,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 2.79,
      "reasons": [],
@@ -6333,6 +6807,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 101,
      "reasons": [],
@@ -6341,6 +6816,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 34,
      "reasons": [],
@@ -6349,6 +6825,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 33,
      "reasons": [],
@@ -6357,6 +6834,7 @@
     },
     {
      "detail": "7 of 33 workload votes (v1: of 34 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 21.2,
      "reasons": [
@@ -6377,6 +6855,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -6385,6 +6864,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 6.27,
      "reasons": [],
@@ -6393,6 +6873,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 84.4,
      "reasons": [],
@@ -6401,6 +6882,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 9.6,
      "reasons": [],
@@ -6409,6 +6891,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 5.9,
      "reasons": [],
@@ -6417,6 +6900,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 135,
      "reasons": [],
@@ -6425,6 +6909,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 22,
      "reasons": [],
@@ -6433,6 +6918,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -6441,6 +6927,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 2.91,
      "reasons": [],
@@ -6449,6 +6936,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 2.87,
      "reasons": [],
@@ -6457,6 +6945,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 2.84,
      "reasons": [],
@@ -6465,6 +6954,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 3.03,
      "reasons": [],
@@ -6473,6 +6963,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.24,
      "reasons": [],
@@ -6481,6 +6972,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 112,
      "reasons": [],
@@ -6489,6 +6981,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 38,
      "reasons": [],
@@ -6497,6 +6990,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 37,
      "reasons": [],
@@ -6505,6 +6999,7 @@
     },
     {
      "detail": "11 of 37 workload votes (v1: of 38 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 29.7,
      "reasons": [
@@ -6525,6 +7020,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -6533,6 +7029,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": "pass/fail",
      "reasons": [],
@@ -6541,6 +7038,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 95.6,
      "reasons": [],
@@ -6549,6 +7047,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 3.2,
      "reasons": [],
@@ -6557,6 +7056,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 1.3,
      "reasons": [],
@@ -6565,6 +7065,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 472,
      "reasons": [],
@@ -6573,6 +7074,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 157,
      "reasons": [],
@@ -6581,6 +7083,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 3,
      "reasons": [],
@@ -6589,6 +7092,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 3.31,
      "reasons": [],
@@ -6597,6 +7101,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.71,
      "reasons": [],
@@ -6605,6 +7110,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.3,
      "reasons": [],
@@ -6613,6 +7119,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 2.93,
      "reasons": [],
@@ -6621,6 +7128,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.34,
      "reasons": [],
@@ -6629,6 +7137,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 788,
      "reasons": [],
@@ -6637,6 +7146,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 265,
      "reasons": [],
@@ -6645,6 +7155,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 262,
      "reasons": [],
@@ -6653,6 +7164,7 @@
     },
     {
      "detail": "94 of 262 workload votes (v1: of 265 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 35.9,
      "reasons": [
@@ -6673,6 +7185,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -6681,6 +7194,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 5.07,
      "reasons": [],
@@ -6689,6 +7203,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 67.5,
      "reasons": [],
@@ -6697,6 +7212,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 24.4,
      "reasons": [],
@@ -6705,6 +7221,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 8.1,
      "reasons": [],
@@ -6713,6 +7230,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 160,
      "reasons": [],
@@ -6721,6 +7239,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 24,
      "reasons": [],
@@ -6729,6 +7248,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -6737,6 +7257,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 2.56,
      "reasons": [],
@@ -6745,6 +7266,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 3.03,
      "reasons": [],
@@ -6753,6 +7275,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 2.63,
      "reasons": [],
@@ -6761,6 +7284,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 2.01,
      "reasons": [],
@@ -6769,6 +7293,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.21,
      "reasons": [],
@@ -6777,6 +7302,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 219,
      "reasons": [],
@@ -6785,6 +7311,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 73,
      "reasons": [],
@@ -6793,6 +7320,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 73,
      "reasons": [],
@@ -6801,6 +7329,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 32.9,
      "reasons": [],
@@ -6820,6 +7349,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 15.0,
      "reasons": [],
@@ -6828,6 +7358,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 10.33,
      "reasons": [],
@@ -6836,6 +7367,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 100.0,
      "reasons": [],
@@ -6844,6 +7376,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.0,
      "reasons": [],
@@ -6852,6 +7385,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.0,
      "reasons": [],
@@ -6860,6 +7394,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 36,
      "reasons": [],
@@ -6868,6 +7403,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 5,
      "reasons": [],
@@ -6876,6 +7412,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 7,
      "reasons": [],
@@ -6884,6 +7421,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": null,
      "reasons": [],
@@ -6892,6 +7430,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": null,
      "reasons": [],
@@ -6900,6 +7439,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": null,
      "reasons": [],
@@ -6908,6 +7448,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": null,
      "reasons": [],
@@ -6916,6 +7457,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": null,
      "reasons": [],
@@ -6924,6 +7466,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 0,
      "reasons": [],
@@ -6932,6 +7475,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 0,
      "reasons": [],
@@ -6940,6 +7484,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 0,
      "reasons": [],
@@ -6948,6 +7493,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": null,
      "reasons": [],
@@ -6966,6 +7512,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -6974,6 +7521,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": null,
      "reasons": [],
@@ -6982,6 +7530,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": null,
      "reasons": [],
@@ -6990,6 +7539,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": null,
      "reasons": [],
@@ -6998,6 +7548,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": null,
      "reasons": [],
@@ -7006,6 +7557,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": null,
      "reasons": [],
@@ -7014,6 +7566,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": null,
      "reasons": [],
@@ -7022,6 +7575,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 0,
      "reasons": [],
@@ -7030,6 +7584,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": null,
      "reasons": [],
@@ -7038,6 +7593,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": null,
      "reasons": [],
@@ -7046,6 +7602,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": null,
      "reasons": [],
@@ -7054,6 +7611,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": null,
      "reasons": [],
@@ -7062,6 +7620,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": null,
      "reasons": [],
@@ -7070,6 +7629,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 0,
      "reasons": [],
@@ -7078,6 +7638,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 0,
      "reasons": [],
@@ -7086,6 +7647,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 0,
      "reasons": [],
@@ -7094,6 +7656,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": null,
      "reasons": [],
@@ -7112,6 +7675,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 10.0,
      "reasons": [],
@@ -7120,6 +7684,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 9.48,
      "reasons": [],
@@ -7128,6 +7693,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 98.9,
      "reasons": [],
@@ -7136,6 +7702,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 1.1,
      "reasons": [],
@@ -7144,6 +7711,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.0,
      "reasons": [],
@@ -7152,6 +7720,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 87,
      "reasons": [],
@@ -7160,6 +7729,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 17,
      "reasons": [],
@@ -7168,6 +7738,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 5,
      "reasons": [],
@@ -7176,6 +7747,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": null,
      "reasons": [],
@@ -7184,6 +7756,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": null,
      "reasons": [],
@@ -7192,6 +7765,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": null,
      "reasons": [],
@@ -7200,6 +7774,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": null,
      "reasons": [],
@@ -7208,6 +7783,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": null,
      "reasons": [],
@@ -7216,6 +7792,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 0,
      "reasons": [],
@@ -7224,6 +7801,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 0,
      "reasons": [],
@@ -7232,6 +7810,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 0,
      "reasons": [],
@@ -7240,6 +7819,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": null,
      "reasons": [],
@@ -7260,6 +7840,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 5.0,
      "reasons": [],
@@ -7268,6 +7849,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": 8.87,
      "reasons": [],
@@ -7276,6 +7858,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 97.0,
      "reasons": [],
@@ -7284,6 +7867,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 0.5,
      "reasons": [],
@@ -7292,6 +7876,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 2.5,
      "reasons": [],
@@ -7300,6 +7885,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 3844,
      "reasons": [],
@@ -7308,6 +7894,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 349,
      "reasons": [],
@@ -7316,6 +7903,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 11,
      "reasons": [],
@@ -7324,6 +7912,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 4.1,
      "reasons": [],
@@ -7332,6 +7921,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 4.07,
      "reasons": [],
@@ -7340,6 +7930,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 3.9,
      "reasons": [],
@@ -7348,6 +7939,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 4.34,
      "reasons": [],
@@ -7356,6 +7948,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 3.38,
      "reasons": [],
@@ -7364,6 +7957,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 2936,
      "reasons": [],
@@ -7372,6 +7966,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 987,
      "reasons": [],
@@ -7380,6 +7975,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 973,
      "reasons": [],
@@ -7388,6 +7984,7 @@
     },
     {
      "detail": "397 of 973 workload votes (v1: of 987 learning)",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 40.8,
      "reasons": [
@@ -7411,6 +8008,7 @@
    "metrics": [
     {
      "detail": "",
+     "exact": true,
      "metric": "ects",
      "ours": 7.5,
      "reasons": [],
@@ -7419,6 +8017,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "avg_grade",
      "ours": "pass/fail",
      "reasons": [],
@@ -7427,6 +8026,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "pass_pct",
      "ours": 94.5,
      "reasons": [],
@@ -7435,6 +8035,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "fail_pct",
      "ours": 5.5,
      "reasons": [],
@@ -7443,6 +8044,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "absent_pct",
      "ours": 0.0,
      "reasons": [],
@@ -7451,6 +8053,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "total_students",
      "ours": 55,
      "reasons": [],
@@ -7459,6 +8062,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "students_per_term",
      "ours": 9,
      "reasons": [],
@@ -7467,6 +8071,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "terms_run",
      "ours": 6,
      "reasons": [],
@@ -7475,6 +8080,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating",
      "ours": 5.0,
      "reasons": [],
@@ -7483,6 +8089,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning",
      "ours": 5.0,
      "reasons": [],
@@ -7491,6 +8098,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "motivation",
      "ours": 5.0,
      "reasons": [],
@@ -7499,6 +8107,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "feedback",
      "ours": 5.0,
      "reasons": [],
@@ -7507,6 +8116,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload",
      "ours": 5.0,
      "reasons": [],
@@ -7515,6 +8125,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "rating_votes",
      "ours": 3,
      "reasons": [],
@@ -7523,6 +8134,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "learning_votes",
      "ours": 1,
      "reasons": [],
@@ -7531,6 +8143,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "workload_votes",
      "ours": 1,
      "reasons": [],
@@ -7539,6 +8152,7 @@
     },
     {
      "detail": "",
+     "exact": true,
      "metric": "overworked_pct",
      "ours": 100.0,
      "reasons": [],
@@ -7547,48 +8161,269 @@
     }
    ],
    "name": "Radioactive Isotopes and Ionizing Radiation"
+  },
+  {
+   "categories": [
+    "letter_code",
+    "renamed_backfill",
+    "chain_backfill"
+   ],
+   "code": "MA776",
+   "grade_state": "ok",
+   "metrics": [
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "ects",
+     "ours": 5.0,
+     "reasons": [],
+     "reference": 5.0,
+     "status": "equal"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "avg_grade",
+     "ours": 5.9,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 8.9,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "pass_pct",
+     "ours": 73.8,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 93.9,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "fail_pct",
+     "ours": 13.8,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 0.8,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "absent_pct",
+     "ours": 12.4,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 5.3,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "total_students",
+     "ours": 493,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 131,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "students_per_term",
+     "ours": 54,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 66,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "terms_run",
+     "ours": 9,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 2,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "rating",
+     "ours": 3.17,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.32,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "learning",
+     "ours": 3.55,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.59,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "motivation",
+     "ours": 3.07,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.21,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "feedback",
+     "ours": 2.9,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 3.15,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "workload",
+     "ours": 2.99,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 2.79,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "rating_votes",
+     "ours": 521,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 206,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "learning_votes",
+     "ours": 175,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 70,
+     "status": "explained"
+    },
+    {
+     "detail": "",
+     "exact": true,
+     "metric": "workload_votes",
+     "ours": 173,
+     "reasons": [
+      "cat17_predecessor_chain"
+     ],
+     "reference": 68,
+     "status": "explained"
+    },
+    {
+     "detail": "11 of 68 workload votes (v1: of 70 learning)",
+     "exact": true,
+     "metric": "overworked_pct",
+     "ours": 23.7,
+     "reasons": [
+      "cat17_predecessor_chain",
+      "bug09_overworked_denominator"
+     ],
+     "reference": 15.7,
+     "status": "explained"
+    }
+   ],
+   "name": "Applied electrical engineering"
   }
  ],
+ "population": {
+  "examples": [
+   "01002 F26: table 1179, ours 1183",
+   "01004 F26: table 176, ours 177",
+   "01037 F26: table 408, ours 409",
+   "02180 F26: table 333, ours 326",
+   "02231 F26: table none, ours 6"
+  ],
+  "in_table_and_release": 1744,
+  "in_table_not_in_release": 2,
+  "table_disagrees_with_its_input": 49,
+  "unexplained_cells_if_included": 88
+ },
  "reasons": {
   "bug09_overworked_denominator": {
+   "kind": "section 5 bug fixed",
    "spec": "requirements §5 #9, CAT-06",
-   "title": "overworked % divides by workload votes; v1 divided by learning votes"
+   "title": "overworked % divides by workload votes; v1 divided by learning votes. v1's value is reconstructed as 100 x (4 + 5 star) / LEARNING_VOTES (the table has no overworked column); the independent check is that our 4 + 5 answers equal the table's star counts"
   },
   "bug10_zero_fail_average": {
+   "kind": "section 5 bug fixed",
    "spec": "requirements §5 #10",
    "title": "average stats include courses with 0%; v1 skipped every falsy value"
   },
   "bug11_decimal_ects": {
+   "kind": "section 5 bug fixed",
    "spec": "requirements §5 #11",
    "title": "ECTS with a decimal comma (1,5; 0,5) is read as 1.5; v1 read 15 (its /10 repair only covers values above 21)"
   },
   "bug13_absent_undercount": {
+   "kind": "section 5 bug fixed",
    "spec": "requirements §5 #13, CAT-04",
    "title": "'Ikke godkendt' counts as absent; v1's ABSENT leaves it out"
   },
   "bug19_hidden_not_no_data": {
+   "kind": "section 5 bug fixed",
    "spec": "requirements §5 #19, CAT-11",
    "title": "grades hidden for <= 3 students are 'hidden' (no number), not a pooled 0% fail"
   },
   "cat04_absent_only_not_pass_fail": {
+   "kind": "documented rule",
    "spec": "CAT-04",
    "title": "a course with only absent students has no grade data; v1 called it 'Pass/Fail'"
   },
   "cat05_largest_term_runs": {
+   "kind": "documented rule",
    "spec": "CAT-05",
    "title": "the largest term always counts as a run; v1 showed 0 students and 0 terms when every term was under its re-exam threshold"
   },
   "cat17_predecessor_chain": {
+   "kind": "documented rule",
    "spec": "CAT-17",
-   "title": "back-fill follows a predecessor's own predecessors; v1 took only the courses listed in the course's Previous Course field"
+   "title": "back-fill is breadth first and reaches predecessors of predecessors; v1 took only the courses listed in the course's own Previous Course field. Reproduced by re-deriving the course without the terms a deeper predecessor supplied"
   },
   "merge_our_pages_win": {
+   "kind": "data difference",
    "spec": "issue #46",
    "title": "a term of a page we fetched replaces v1's data for it (merge rule, issue #46); the table has v1's"
   },
   "v1_table_vs_scraped_input": {
+   "kind": "data difference",
    "spec": "pinned v1 commit",
-   "title": "v1's table and v1's own scraped file (the input we parse) disagree for a term: v1 built the table from other data than it saved; not ours to reproduce"
+   "title": "v1's table disagrees with v1's own scraped file (the input we parse) for a term. Used only when v1's formula on the table's own counts reproduces the table's value, those counts differ from ours, and (for totals and votes) the difference equals the sum of the per-term differences"
   }
  },
  "reference": {
@@ -7597,15 +8432,14 @@
   "pinned": true,
   "sha256": "72e07b9f79ad29fccd53f826f532d52c9c2a89dbe4b2a060be38c23cf8f53447"
  },
- "reference_codes_missing_in_release": 2,
  "release": {
   "description": "built from v1's scraped files only (commit `8e71e43c768b61b4347f734dd4d1a636081a3b8e`)",
   "v1_input": true
  },
  "summary": {
   "courses": 50,
-  "equal": 766,
-  "explained": 84,
+  "equal": 777,
+  "explained": 73,
   "metrics": 850,
   "unexplained": 0
  },

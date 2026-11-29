@@ -9,6 +9,7 @@ from alembic.config import Config
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from dtuca.domain.terms import parse_term
 from dtuca.pipeline import cli
 from dtuca.pipeline import parity as p
 from dtuca.pipeline.fetch import RawStore
@@ -57,12 +58,20 @@ def test_cli_writes_the_report_and_fails_on_an_unexplained_difference(
     add_v1(pipeline_store)
     release = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True, v1=v1_pin)
     session.commit()
-    # One v1 row for a course this release has: every metric disagrees, nothing explains them.
+    # One v1 row for a course this release has, agreeing with the release on every term (so the
+    # course is eligible) but not on the numbers: nothing explains those.
+    data, _, _ = p.load_release(session, str(release.release_id))
+    terms = [t for t in data.term_stats if t.code == "02105"]
+    cols: dict[str, str] = {"COURSE": "02105", "NAME": "X", "AVERAGE_GRADE": "1.23"}
+    for t in terms:
+        parsed = parse_term(t.term)
+        assert parsed is not None
+        cols[f"{parsed.semester_code}_TOTAL_STUDENTS"] = str(sum(t.grade_counts or ()))
+        cols[f"{parsed.semester_code}_LEARNING_VOTES"] = str(
+            sum(t.eval_counts.learning or ()) if t.eval_counts else 0
+        )
     reference = tmp_path / "course_df.csv"
-    reference.write_text(
-        "COURSE,NAME,AVERAGE_GRADE,TOTAL_STUDENTS,PERCENT_FAILED\n02105,X,1.23,7,99.9\n",
-        encoding="utf-8",
-    )
+    reference.write_text(",".join(cols) + "\n" + ",".join(cols.values()) + "\n", encoding="utf-8")
     out = tmp_path / "out"
     code = cli.main(
         [

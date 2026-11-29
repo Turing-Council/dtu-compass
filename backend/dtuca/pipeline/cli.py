@@ -342,9 +342,7 @@ def _parity(args: argparse.Namespace) -> int:
     (args.out_dir / "report.md").write_text(parity.report_markdown(report), encoding="utf-8")
     (args.out_dir / "report.json").write_text(parity.report_json(report), encoding="utf-8")
     if args.write_fixture:
-        parity.write_fixture(
-            args.write_fixture, data, path, [c.code for c in report.courses], report.release
-        )
+        parity.write_fixture(args.write_fixture, data, path, report)
     n = {s: report.count(s) for s in (parity.EQUAL, parity.EXPLAINED, parity.UNEXPLAINED)}
     print(
         f"parity of {len(report.courses)} courses: " + ", ".join(f"{k}={v}" for k, v in n.items())
