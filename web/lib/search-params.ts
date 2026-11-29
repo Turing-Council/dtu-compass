@@ -60,7 +60,17 @@ export function toQuery(state: SearchState, limit = 25): Record<string, unknown>
     else if (key in NUMBER) q[NUMBER[key as keyof typeof NUMBER]] = Number(values[0]);
     else if (SINGLE[key as keyof typeof SINGLE]) q[SINGLE[key as keyof typeof SINGLE]!] = values[0];
   }
+  // The search page is always an explicit search (Enter or the button): a long natural-language query may rank
+  // by meaning (SRCH-01). Only autocomplete uses the default `auto`.
+  if (q.query) q.mode = "submit";
   return q;
+}
+
+/** The shared CourseFilter (recommend_courses' `filter`) for a state: its filters, without query, sort or page. */
+export function toFilter(state: SearchState): Record<string, unknown> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { limit, include, query, mode, sort, order, cursor, ...filter } = toQuery(state);
+  return filter;
 }
 
 /** `/search?…` for `state` with `change` applied: a key → new values (empty removes it). Drops the cursor. */

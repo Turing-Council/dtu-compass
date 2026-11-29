@@ -6,7 +6,7 @@ import { localePath, LOCALES } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 const SITE = (process.env.SITE_URL || "http://localhost:3000").replace(/\/$/, "");
-const PAGES = ["/", "/about", "/faq", "/methodology", "/data", "/privacy", "/connect"];
+const PAGES = ["/", "/discover", "/about", "/faq", "/methodology", "/data", "/privacy", "/connect"];
 const MAX_PAGES = 100; // 100 × 50 = 5,000 courses: well above the ~1,750 there are, and a stop if a cursor ever loops
 const TTL_MS = 60 * 60 * 1000;
 

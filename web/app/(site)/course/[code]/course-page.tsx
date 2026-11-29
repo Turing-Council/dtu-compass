@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution, MIN_SHARE_N } from "@/components/grade-distribution";
 import { InfoPopover } from "@/components/info-popover";
 import { MetricTile } from "@/components/metric-tile";
@@ -9,7 +10,7 @@ import { SafeHtml } from "@/components/safe-html";
 import { SampleSize } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
 import { WeekGrid } from "@/components/week-grid";
-import { api, ApiError, type Course, lookupCourse, type Schemas } from "@/lib/api/client";
+import { api, ApiError, type Course, lookupCourse, type Recommendation, type Schemas } from "@/lib/api/client";
 import { ects, fixed, initials, periodLabel, slotCell, slotTimes, termLabel } from "@/lib/format";
 import { percentShares, plural, shareLabel } from "@/lib/grades";
 import { type I18n, type Locale } from "@/lib/i18n";
@@ -46,6 +47,22 @@ async function titlesFor(codes: string[], locale: Locale): Promise<Map<string, s
   }
 }
 
+/**
+ * CRS-09 "Similar courses": recommend_courses with this course as the whole basket, top 5. The same for every
+ * viewer (no user state), so the page stays CDN-cacheable. Any failure, e.g. 503 `embeddings_unavailable` for a
+ * release without embeddings, hides the section instead of failing the page. So does a slow API: the call is
+ * cancelled after SIMILAR_MS, so it never holds up a CDN miss. Trade-off: a page rendered while it timed out stays
+ * cached without the section until the CDN entry expires.
+ */
+const SIMILAR_MS = 400;
+async function similarTo(code: string): Promise<Recommendation[]> {
+  try {
+    return (await api.recommendCourses({ basket_codes: [code], limit: 5 }, AbortSignal.timeout(SIMILAR_MS))).items;
+  } catch {
+    return [];
+  }
+}
+
 export async function courseMetadata(code: string, year?: string): Promise<Metadata> {
   const { t, locale, tag, label } = await getI18n();
   const c = await loadCourse(code, year);
@@ -73,17 +90,21 @@ export async function courseMetadata(code: string, year?: string): Promise<Metad
 export async function CoursePage({ code, year, term }: { code: string; year?: string; term?: string }) {
   const i18n = await getI18n();
   const { t, locale, tag, href, label } = i18n;
+  const similarCall = similarTo(code); // never rejects; runs alongside the course lookup
   const c = await loadCourse(code, year);
   const groups = c.prerequisites ?? [];
-  const titles = await titlesFor(
-    [
-      ...groups.flatMap((g) => g.any_of),
-      ...(c.unlocks ?? []).map((u) => u.code),
-      ...(c.replaced_by ?? []),
-      ...c.point_lock_codes,
-    ],
-    locale,
-  );
+  const [titles, similar] = await Promise.all([
+    titlesFor(
+      [
+        ...groups.flatMap((g) => g.any_of),
+        ...(c.unlocks ?? []).map((u) => u.code),
+        ...(c.replaced_by ?? []),
+        ...c.point_lock_codes,
+      ],
+      locale,
+    ),
+    similarCall,
+  ]);
   const stats = c.stats;
   const history = [...(stats?.history ?? [])].reverse(); // newest first
   const text = c.text;
@@ -201,6 +222,45 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
               </div>
             )}
           </div>
+        </Section>
+      )}
+
+      {similar.length > 0 && (
+        <Section id="similar" title={c18.similar}>
+          <p className="text-caption font-normal text-muted-foreground">{c18.similarHint}</p>
+          {/* Wide screens: search rows. Phones: two compact lines each (a search row is about six lines there). */}
+          <div className="mt-4 hidden lg:block">
+            <CourseRowHeader i18n={i18n} />
+            <ol>
+              {similar.map((s) => (
+                <CourseRow key={s.code} c={s} i18n={i18n} plainLink />
+              ))}
+            </ol>
+          </div>
+          <ol className="mt-3 lg:hidden">
+            {similar.map((s) => (
+              <li key={s.code} className="border-b py-2.5">
+                <a href={href(`/course/${s.code}`)} className="group block text-pretty">
+                  <span className="label-mono mr-2 text-muted-foreground">{s.code}</span>
+                  <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">{pick(locale, s.title_en, s.title_da) ?? s.code}</span>
+                </a>
+                <span className="mt-0.5 block text-caption font-normal text-muted-foreground">
+                  {[
+                    s.ects != null && `${ects(s.ects, tag)} ECTS`,
+                    s.offered_periods.map((p) => periodLabel(p, t.periods)).join(", "),
+                    s.rating != null && s.votes != null && `${t.searchPage.row.rating} ${fixed(s.rating, 1, tag)}/5 (${plural(s.votes, t.units.response[0], t.units.response[1], tag)})`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4">
+            <Link href={`${href("/discover")}?add=${c.code}`} className="text-link underline">
+              {c18.moreLikeThis(c.code)}
+            </Link>
+          </p>
         </Section>
       )}
 

@@ -9,7 +9,7 @@ for (const scheme of ["light", "dark"]) {
   for (const width of [375, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: width < 768 ? 812 : 900 }, colorScheme: scheme });
     for (const route of routes) {
-      await page.goto(base + route);
+      await page.goto(base + route, { waitUntil: "networkidle" }); // client-loaded parts too (/discover results)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 0) console.log(`horizontal scroll: ${route} at ${width} px (${overflow} px)`);
       const name = route.replace(/^\/$/, "/home").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");

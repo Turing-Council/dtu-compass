@@ -305,7 +305,7 @@ Every capability in the UI maps to a tool or is web-only for a stated reason. A 
 |---|---|
 | Search, facets, ranges, exclusions, sort presets, facet counts, summary stats | `search_courses` |
 | "Fits my plan" (SRCH-04), "Fill this term" (PLAN-07) | `search_courses` / `recommend_courses` with `fits_terms`, `prereqs_met` |
-| Course page, course history by year, compare courses, teacher's other courses | `get_courses`, `search_courses(filter.teacher_id)` |
+| Course page, course history by year, similar courses (CRS-09), compare courses, teacher's other courses | `get_courses`, `recommend_courses(basket_codes=[code])`, `search_courses(filter.teacher_id)` |
 | Recommender: basket, interests, breakdown, unlocked courses | `recommend_courses` |
 | Studieplan paste import | `parse_study_planner_text` + `create_plan` or `edit_plan` |
 | Local plan: checks, link export, link import | `validate_plan`, `make_plan_link`, `validate_plan(plan_link)` |

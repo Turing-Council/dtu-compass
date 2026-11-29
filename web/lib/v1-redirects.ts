@@ -4,9 +4,8 @@
 // value is the category, e.g. `/browse?dk=language&bsc=course_type&Mon 8-12=timetable` (extraction/extract_backend.md §2).
 // `browseToSearch` maps that to the readable `/search` format (SRCH-07). Unknown pairs are ignored, as v1 did.
 
-/** Where `/recommender` goes. The recommender page (`/discover`) is not built yet: until it exists this is a
- *  302 to /search, so browsers and crawlers don't cache a permanent redirect to the wrong place. Then: 301 → /discover. */
-export const RECOMMENDER_TARGET = { path: "/search", status: 302 } as const;
+/** Where v1's `/recommender` goes: its successor, the recommender page. */
+export const RECOMMENDER_TARGET = { path: "/discover", status: 301 } as const;
 
 type Param = [key: string, value: string];
 

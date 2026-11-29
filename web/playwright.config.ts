@@ -8,7 +8,8 @@ export const PORTS = { api: 8100, web: 3200, downApi: 8101, downWeb: 3201, stray
 const standalone = (port: number, api: number) => ({
   command: "node .next/standalone/server.js", // static/ and public/ are copied in by `just test-web-e2e`
   port,
-  env: { PORT: String(port), HOSTNAME: "127.0.0.1", API_URL: `http://localhost:${api}`, SITE_URL: `http://localhost:${port}` },
+  // The /discover rate limit (lib/rate-limit.ts) is per client and every test is one client: lift it here.
+  env: { PORT: String(port), HOSTNAME: "127.0.0.1", API_URL: `http://localhost:${api}`, SITE_URL: `http://localhost:${port}`, DISCOVER_RATE_PER_MINUTE: "100000" },
   reuseExistingServer: !process.env.CI,
 });
 
