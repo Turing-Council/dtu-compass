@@ -1,0 +1,168 @@
+import { type ReactNode, useId } from "react";
+import { SampleSize } from "@/components/sample-size";
+import { GRADE_STEPS, type Grade, percentShares, shareLabel } from "@/lib/grades";
+import { cn } from "@/lib/utils";
+
+export { GRADE_STEPS, type Grade } from "@/lib/grades";
+
+type Bar = { label: string; count: number; fail: boolean };
+type Group = { name: string; bars: Bar[] };
+
+const MIN_BAR = 3; // % of the plot height for any non-zero bar
+const MIN_FAIL_BAR = 9; // tall enough for the hatch to show
+
+/**
+ * Server-rendered grade histogram (PERF-03: plain SVG, no chart library).
+ *
+ * The 7-step scale and pass/fail are separate groups, each with its own n and its own percentages
+ * (whole numbers summing to 100). Each bar shows its share and count; failing grades are hatched and
+ * a legend says so, so colour is never the only signal (UX-01). Groups below SMALL_SAMPLE are marked.
+ * States: `hidden` (results withheld for 3 or fewer students, CAT-11), no data (nothing passed or all
+ * zero), pass/fail only. Bar heights are relative to the most common grade in the group.
+ *
+ * <GradeDistribution grades={{ "12": 41, "10": 77, ... }} caption="Winter exam 2025" />
+ * <GradeDistribution passFail={{ passed: 12, failed: 3 }} />
+ * <GradeDistribution hidden />
+ */
+export function GradeDistribution({
+  grades,
+  passFail,
+  hidden = false,
+  caption = "Grade distribution",
+  className,
+}: {
+  grades?: Partial<Record<Grade, number>> | null;
+  passFail?: { passed: number; failed: number } | null;
+  hidden?: boolean;
+  /** Shown above the chart and used as the table caption, e.g. the exam term. */
+  caption?: string;
+  className?: string;
+}) {
+  const hatch = useId();
+  const groups: Group[] = [];
+  if (grades) {
+    const bars = GRADE_STEPS.map((g) => ({ label: g, count: grades[g] ?? 0, fail: g === "00" || g === "-3" }));
+    if (bars.some((b) => b.count > 0)) groups.push({ name: "7-step scale", bars });
+  }
+  if (passFail && passFail.passed + passFail.failed > 0) {
+    groups.push({
+      name: "Pass/fail",
+      bars: [
+        { label: "Pass", count: passFail.passed, fail: false },
+        { label: "Fail", count: passFail.failed, fail: true },
+      ],
+    });
+  }
+  const cols = grades ? GRADE_STEPS.length : 2;
+
+  let body;
+  if (hidden) {
+    body = <Note>Grades are hidden for this term: 3 or fewer students took the exam.</Note>;
+  } else if (groups.length === 0) {
+    body = <Note>No grade data for this term.</Note>;
+  } else {
+    body = groups.map((group) => {
+      const counts = group.bars.map((b) => b.count);
+      const n = counts.reduce((s, c) => s + c, 0);
+      const max = Math.max(...counts);
+      const pct = percentShares(counts);
+      return (
+        <div key={group.name} className="mt-4 first:mt-0">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <span className="text-caption">{group.name}</span>
+            <SampleSize n={n} one="student" other="students" />
+          </div>
+          <div
+            aria-hidden
+            className={cn("grid gap-1 sm:gap-2", !grades && "max-w-48")}
+            style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+          >
+            {group.bars.map((b, i) => {
+              const h = b.count === 0 ? 0 : Math.max((b.count / max) * 100, b.fail ? MIN_FAIL_BAR : MIN_BAR);
+              return (
+                <div key={b.label} className="flex min-w-0 flex-col items-center">
+                  <span className="text-caption tabular-nums">{shareLabel(b.count, pct[i])}</span>
+                  <svg viewBox="0 0 10 100" preserveAspectRatio="none" className="mt-1 h-24 w-full border-b sm:h-32">
+                    <rect
+                      y={100 - h}
+                      width="10"
+                      height={h}
+                      className={b.fail ? "stroke-chart-fail" : "fill-chart-bar"}
+                      fill={b.fail ? `url(#${hatch})` : undefined}
+                      strokeWidth={b.fail ? 0.6 : undefined}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                  <span className="mt-1 font-mono text-label font-medium">{b.label}</span>
+                  <span className="text-caption font-normal text-muted-foreground tabular-nums">{b.count}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    });
+  }
+
+  return (
+    <figure className={cn("min-w-0", className)}>
+      <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <span className="font-medium">{caption}</span>
+        {groups.length > 0 && !hidden && (
+          <span className="inline-flex items-center gap-1.5 text-caption font-normal text-muted-foreground">
+            <svg aria-hidden viewBox="0 0 12 12" className="size-3 border border-chart-fail">
+              <rect width="12" height="12" fill={`url(#${hatch})`} />
+            </svg>
+            Hatched: not passed
+          </span>
+        )}
+      </figcaption>
+      {/* One hatch definition per chart (userSpaceOnUse keeps the stripes even on stretched bars) */}
+      <svg width="0" height="0" className="absolute" aria-hidden>
+        <defs>
+          <pattern id={hatch} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="4" height="4" className="fill-chart-fail/20" />
+            <rect width="2" height="4" className="fill-chart-fail" />
+          </pattern>
+        </defs>
+      </svg>
+      {body}
+      {groups.length > 0 && !hidden && (
+        <table className="sr-only">
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Grade</th>
+              <th scope="col">Students</th>
+              <th scope="col">Share of group</th>
+            </tr>
+          </thead>
+          {groups.map((group) => {
+            const pct = percentShares(group.bars.map((b) => b.count));
+            const n = group.bars.reduce((s, b) => s + b.count, 0);
+            return (
+              <tbody key={group.name}>
+                <tr>
+                  <th scope="rowgroup" colSpan={3}>
+                    {group.name}, {n} students
+                  </th>
+                </tr>
+                {group.bars.map((b, i) => (
+                  <tr key={b.label}>
+                    <th scope="row">{b.label}</th>
+                    <td>{b.count}</td>
+                    <td>{shareLabel(b.count, pct[i])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            );
+          })}
+        </table>
+      )}
+    </figure>
+  );
+}
+
+function Note({ children }: { children: ReactNode }) {
+  return <p className="rounded-md border border-dashed px-4 py-6 text-caption font-normal text-muted-foreground">{children}</p>;
+}

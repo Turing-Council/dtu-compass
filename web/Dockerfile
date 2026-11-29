@@ -4,6 +4,9 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+# Canonical origin for og:image and other absolute URLs; pages are prerendered, so it is baked in here.
+ARG SITE_URL=http://localhost:3000
+ENV SITE_URL=$SITE_URL
 RUN pnpm build
 
 FROM node:26-slim

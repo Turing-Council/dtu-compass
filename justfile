@@ -13,7 +13,7 @@ down:
 
 lint: lint-backend lint-web
 typecheck: typecheck-backend typecheck-web
-test: test-backend test-domain-cov
+test: test-backend test-domain-cov test-web
 
 lint-backend:
     cd backend && uv run --locked ruff check . && uv run --locked ruff format --check .
@@ -27,7 +27,6 @@ typecheck-backend:
 typecheck-web:
     cd web && pnpm typecheck
 
-# No web tests yet.
 test-backend:
     cd backend && uv run --locked pytest --cov=dtuca --cov-report=
 
@@ -35,8 +34,13 @@ test-backend:
 test-domain-cov: test-backend
     cd backend && uv run --locked coverage report --include='dtuca/domain/*' --fail-under=90
 
+# Token contrast (UX-01), grade maths, bit-grid files (node:test, no dependencies).
+test-web:
+    cd web && pnpm test
+
+# Builds, then fails if any route's first-load JS exceeds the budget (PERF-03, web/scripts/check-bundle.mjs).
 build-web:
-    cd web && pnpm build
+    cd web && pnpm build && node scripts/check-bundle.mjs
 
 # Apply catalogue migrations to $DATABASE_URL.
 migrate:

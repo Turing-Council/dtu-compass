@@ -2,43 +2,163 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * DTU Compass design tokens (Turing Council brand book v1.0). Rules: docs/design/README.md.
+ *
+ * Every semantic colour is `light-dark(<light>, <dark>)`, so the theme follows `color-scheme`:
+ * - system default: `color-scheme: light dark` on :root, no JS needed;
+ * - manual choice: the inline script in layout.tsx sets html[data-theme];
+ * - always-navy regions (header, footer, bit grid) set `scheme-dark` locally.
+ * tests/tokens.test.mjs parses these lines and checks WCAG AA for every text/background pair.
+ */
+
+/* Light and dark follow the scheme; `dark:` utilities match it too. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *, .scheme-dark, .scheme-dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Brand palette (07-colour/tc-colours.css). Raw values: use the semantic tokens below in UI. */
+  --tc-navy: #030f4f;
+  --tc-navy-900: #02092f;
+  --tc-navy-700: #17225d;
+  --tc-navy-500: #2e386d;
+  --tc-navy-300: #8187a7;
+  --tc-navy-100: #dcdde6;
+  --tc-paper: #f4f4f8;
+  --tc-lilac: #c3c6ec;
+}
+
+/* Declared on every scheme root: the build turns light-dark() into per-element variables,
+   so tokens must be re-declared where `scheme-dark` / `scheme-light` switch the scheme locally. */
+:root,
+.scheme-light,
+.scheme-dark {
+  /* Surfaces and text */
+  --background: light-dark(#f4f4f8, #030f4f);
+  --foreground: light-dark(#030f4f, #ffffff);
+  --card: light-dark(#ffffff, #02092f);
+  --card-foreground: light-dark(#030f4f, #ffffff);
+  --popover: light-dark(#ffffff, #17225d);
+  --popover-foreground: light-dark(#030f4f, #ffffff);
+  --primary: light-dark(#030f4f, #ffffff);
+  --primary-foreground: light-dark(#ffffff, #030f4f);
+  --secondary: light-dark(#dcdde6, #17225d);
+  --secondary-foreground: light-dark(#030f4f, #ffffff);
+  --muted: light-dark(#f4f4f8, #17225d);
+  --muted-foreground: light-dark(#2e386d, #c3c6ec);
+  --accent: light-dark(#dcdde6, #17225d);
+  --accent-foreground: light-dark(#030f4f, #ffffff);
+
+  /* Lines and focus (non-text: need 3:1) */
+  --border: light-dark(#dcdde6, #2e386d);
+  --input: light-dark(#8187a7, #8187a7);
+  --ring: light-dark(#2f3eea, #c3c6ec);
+
+  /* Links. Brand contrast rules: blue/purple never as text on navy, orange/green/lilac never as
+     text on white. */
+  --link: light-dark(#2f3eea, #c3c6ec);
+  /* Status colours are MARKERS only (dots, borders, rules: 3:1), never text. Status text is
+     foreground, so no green/orange text ever lands on white. */
+  --success: light-dark(#12796b, #1fd082);
+  --warning: light-dark(#8c4840, #fc7634);
+  /* No red in the palette; a dedicated error colour needs brand approval. */
+  --destructive: light-dark(#8c4840, #fc7634);
+
+  /* Data: grade bars (pass), failing grades (also hatched), bar track */
+  --chart-bar: light-dark(#030f4f, #c3c6ec);
+  --chart-fail: light-dark(#8c4840, #fc7634);
+  --chart-track: light-dark(#dcdde6, #17225d);
+  --chart-1: light-dark(#030f4f, #c3c6ec);
+  --chart-2: light-dark(#2e386d, #8187a7);
+  --chart-3: light-dark(#8187a7, #2e386d);
+  --chart-4: light-dark(#12796b, #1fd082);
+  --chart-5: light-dark(#8c4840, #fc7634);
+
+  /* Bit grid: navy home, so these never flip */
+  --bit-0: #17225d;
+
+  --radius: 0.375rem;
+
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--card-foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
 
 @theme inline {
+  --font-sans: var(--font-poppins), Arial, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-link: var(--link);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-bar: var(--chart-bar);
+  --color-chart-fail: var(--chart-fail);
+  --color-chart-track: var(--chart-track);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Brand colours for accents only (see contrast rules above) */
+  --color-navy: var(--tc-navy);
+  --color-navy-900: var(--tc-navy-900);
+  --color-navy-700: var(--tc-navy-700);
+  --color-navy-500: var(--tc-navy-500);
+  --color-navy-300: var(--tc-navy-300);
+  --color-navy-100: var(--tc-navy-100);
+  --color-paper: var(--tc-paper);
+  --color-lilac: var(--tc-lilac);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -48,83 +168,73 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+/* Type scale (08-type): text-display, text-h1, text-h2, text-body, text-caption, text-label */
+@theme {
+  --text-display: 4rem;
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 700;
+  --text-h1: 2.5rem;
+  --text-h1--line-height: 2.75rem;
+  --text-h1--letter-spacing: -0.02em;
+  --text-h1--font-weight: 700;
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 2.125rem;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h2--font-weight: 600;
+  --text-body: 1rem;
+  --text-body--line-height: 1.625rem;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-caption--font-weight: 500;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1rem;
+  --text-label--letter-spacing: 0.1em;
+  --text-label--font-weight: 500;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* JetBrains Mono label: dates, codes, numbers. `label-mono` = font, size, caps, tracking. */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  letter-spacing: var(--text-label--letter-spacing);
+  font-weight: 500;
+  text-transform: uppercase;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
+    @apply border-border outline-ring;
   }
   html {
     @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-body text-foreground;
+  }
+  /* One visible focus style everywhere (UX-01) */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+  ::selection {
+    background: var(--tc-lilac);
+    color: var(--tc-navy);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

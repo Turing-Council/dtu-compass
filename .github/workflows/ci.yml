@@ -57,7 +57,7 @@ jobs:
       - uses: extractions/setup-just@v4
       - run: pnpm install --frozen-lockfile
         working-directory: web
-      - run: just lint-web typecheck-web build-web
+      - run: just lint-web typecheck-web test-web build-web
 
   infra:
     runs-on: ubuntu-latest
