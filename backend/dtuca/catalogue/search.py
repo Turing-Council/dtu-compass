@@ -1,0 +1,377 @@
+"""Non-semantic course search over a ``Snapshot`` (02-architecture §4.3; SRCH-01/02/05/06/08/09).
+
+Pure functions of ``(snapshot, request)``: no I/O, so it is cheap to call from REST, MCP and the
+assistant. Filtering is set algebra (OR within a facet, AND across facets), ranges compare flat
+values, free text is a case-insensitive code prefix, else rapidfuzz on the en + da titles. User
+input is never compiled into a regular expression (SEC-02, §5 #5).
+
+``schedule`` orders by the earliest slot in the week (Monday 8-12 first, Tuesday evening after
+Tuesday afternoon, ...); a course without a known slot has no schedule and sorts last.
+
+Sorting puts courses with no data last in either direction (§5 #19) and breaks ties by code.
+
+``best_value`` (SRCH-06 preset) = z(rating) - z(workload). The z-scores use the population mean
+and standard deviation over every course in the snapshot that has at least 10 evaluation votes
+and both a rating and a workload average; courses outside that pool have no ``best_value`` and
+sort last. Workload runs 1 (much less time than expected) to 5 (much more), so a high rating
+and a light workload score high.
+"""
+
+import base64
+import binascii
+import hashlib
+import json
+from bisect import bisect_left
+from collections.abc import Iterable
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from rapidfuzz import fuzz, process
+from rapidfuzz.utils import default_process
+
+from dtuca.catalogue.snapshot import FACETS, Row, Snapshot
+from dtuca.domain.metrics import GradeState, SummaryStats, summarise
+from dtuca.domain.slots import Weekday
+
+MAX_LIMIT = 50
+FUZZY_CUTOFF = 60.0
+SUMMARY_METRICS = ("rating", "workload", "avg_grade", "fail_pct")
+
+SortKey = Literal[
+    "relevance",
+    "code",
+    "title",
+    "rating",
+    "workload",
+    "avg_grade",
+    "ects",
+    "students_per_term",
+    "schedule",
+    "fail_pct",
+    "votes",
+    "learning",
+    "motivation",
+    "feedback",
+    "best_value",
+]
+# Sorts whose natural direction is "best first"; everything else defaults to ascending.
+_DEFAULT_DESC = frozenset({"relevance", "best_value"})
+
+
+_DAY_ALIASES = {
+    "monday": "mon",
+    "tuesday": "tue",
+    "tues": "tue",
+    "wednesday": "wed",
+    "thursday": "thu",
+    "thur": "thu",
+    "thurs": "thu",
+    "friday": "fri",
+    "saturday": "sat",
+    "sunday": "sun",
+}
+
+
+class InvalidCursorError(ValueError):
+    """The cursor is not one this service produced."""
+
+
+class CourseFilter(BaseModel):
+    """The shared flat filter (SRCH-02/03). Unset or empty = no restriction.
+
+    OR within a field, AND across fields. ``exclude_*`` drop every course with any matching
+    slot / day. Courses with no data for a range field fail that range (never "0").
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    languages: list[str] = Field(default_factory=list, max_length=10)
+    levels: list[str] = Field(default_factory=list, max_length=10)
+    periods: list[str] = Field(default_factory=list, max_length=10)
+    slots: list[str] = Field(default_factory=list, max_length=40)
+    exclude_slots: list[str] = Field(default_factory=list, max_length=40)
+    exclude_days: list[Weekday] = Field(default_factory=list, max_length=7)
+    exam_forms: list[str] = Field(default_factory=list, max_length=20)
+    grading_scales: list[str] = Field(default_factory=list, max_length=10)
+    campuses: list[str] = Field(default_factory=list, max_length=10)
+    departments: list[str] = Field(default_factory=list, max_length=60)
+    study_lines: list[str] = Field(default_factory=list, max_length=60)
+    aids: list[str] = Field(default_factory=list, max_length=20)
+    examiners: list[str] = Field(default_factory=list, max_length=20)
+    durations: list[int] = Field(default_factory=list, max_length=20)  # weeks
+    ects_min: float | None = Field(default=None, ge=0)
+    ects_max: float | None = Field(default=None, ge=0)
+    avg_grade_min: float | None = Field(default=None, ge=-3, le=12)
+    avg_grade_max: float | None = Field(default=None, ge=-3, le=12)
+    pass_pct_min: float | None = Field(default=None, ge=0, le=100)
+    rating_min: float | None = Field(default=None, ge=1, le=5)
+    workload_max: float | None = Field(default=None, ge=1, le=5)
+    min_votes: int | None = Field(default=None, ge=0)
+    within_codes: list[str] = Field(default_factory=list, max_length=100)
+    teacher_id: str | None = Field(default=None, max_length=200)
+    include_discontinued: bool = False
+
+    @field_validator("slots", "exclude_slots", "within_codes")
+    @classmethod
+    def _upper(cls, v: list[str]) -> list[str]:
+        return [x.strip().upper() for x in v]
+
+    @field_validator("exclude_days", mode="before")
+    @classmethod
+    def _day_names(cls, v: object) -> object:
+        """Accept "Tuesday" / "Tues" / "tue"; anything that is not a weekday stays and fails."""
+        if not isinstance(v, list):
+            return v
+        return [
+            _DAY_ALIASES.get(x.strip().lower(), x.strip().lower()) if isinstance(x, str) else x
+            for x in v
+        ]
+
+
+class SearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    filter: CourseFilter = Field(default_factory=CourseFilter)
+    q: str | None = Field(default=None, max_length=200)
+    sort: SortKey = "relevance"  # without q, relevance falls back to code
+    order: Literal["asc", "desc"] | None = None  # default: desc for relevance/best_value, else asc
+    limit: int = Field(default=20, ge=1, le=MAX_LIMIT)
+    cursor: str | None = Field(default=None, max_length=200)
+    facets: bool = False
+    summary: bool = False
+
+
+class CourseHit(BaseModel):
+    """One result row: the latest offering's identity plus the numbers lists sort on."""
+
+    code: str
+    academic_year: str
+    title_en: str | None
+    title_da: str | None
+    ects: float | None
+    level: list[str]
+    language: list[str]
+    campus: str | None
+    department_code: str | None
+    offered_periods: list[str]
+    slots: list[str]
+    exam_form: list[str]
+    grading_scale: str | None
+    discontinued: bool
+    grade_state: GradeState  # "hidden" (<= 3 students) is not "no_data"
+    avg_grade: float | None
+    pass_pct: float | None
+    fail_pct: float | None
+    rating: float | None
+    workload: float | None
+    learning: float | None
+    motivation: float | None
+    feedback: float | None
+    votes: int | None
+    students_per_term: int | None
+    best_value: float | None
+
+
+class SearchPage(BaseModel):
+    release_id: int
+    total: int
+    items: list[CourseHit]
+    next_cursor: str | None
+    facets: dict[str, dict[str, int]] | None = None  # facet -> value -> count given the others
+    summary: dict[str, SummaryStats] | None = None  # over the whole result set, not the page
+
+
+def _hit(snap: Snapshot, code: str) -> CourseHit:
+    o, r = snap.latest[code], snap.rows[code]
+    return CourseHit(
+        code=code,
+        academic_year=o.academic_year,
+        title_en=o.title_en,
+        title_da=o.title_da,
+        ects=o.ects,
+        level=list(o.level),
+        language=list(o.language),
+        campus=o.campus,
+        department_code=o.department_code,
+        offered_periods=list(o.offered_periods),
+        slots=list(o.slots),
+        exam_form=list(o.exam_form),
+        grading_scale=o.grading_scale,
+        discontinued=o.discontinued,
+        grade_state=o.stats.grade.state,
+        avg_grade=r.avg_grade,
+        pass_pct=r.pass_pct,
+        fail_pct=r.fail_pct,
+        rating=r.rating,
+        workload=r.workload,
+        learning=r.learning,
+        motivation=r.motivation,
+        feedback=r.feedback,
+        votes=r.votes,
+        students_per_term=r.students_per_term,
+        best_value=r.best_value,
+    )
+
+
+# --- free text ------------------------------------------------------------------------------
+
+
+def _text_scores(snap: Snapshot, q: str) -> dict[str, float]:
+    """Code -> relevance. A code prefix wins outright; otherwise fuzzy match on titles."""
+    q = q.strip()
+    if q.isalnum():
+        prefix = q.upper()
+        i = bisect_left(snap.codes, prefix)
+        hits = []
+        while i < len(snap.codes) and snap.codes[i].startswith(prefix):
+            hits.append(snap.codes[i])
+            i += 1
+        if hits:
+            return {c: 1000.0 if c == prefix else 100.0 for c in hits}
+    needle = default_process(q)
+    if not needle:
+        return {}
+    scores: dict[str, float] = {}
+    for _, score, idx in process.extract(
+        needle,
+        snap.title_choices,
+        scorer=fuzz.WRatio,
+        processor=None,
+        score_cutoff=FUZZY_CUTOFF,
+        limit=None,
+    ):
+        code = snap.title_codes[idx]
+        scores[code] = max(score, scores.get(code, 0.0))
+    return scores
+
+
+# --- filtering ------------------------------------------------------------------------------
+
+
+def _union(sets: Iterable[frozenset[str]]) -> frozenset[str]:
+    return frozenset().union(*sets)
+
+
+def _in_ranges(r: Row, f: CourseFilter) -> bool:
+    def ok(v: float | None, lo: float | None = None, hi: float | None = None) -> bool:
+        if lo is None and hi is None:
+            return True
+        return v is not None and (lo is None or v >= lo) and (hi is None or v <= hi)
+
+    return (
+        ok(r.ects, f.ects_min, f.ects_max)
+        and ok(r.avg_grade, f.avg_grade_min, f.avg_grade_max)
+        and ok(r.pass_pct, f.pass_pct_min)
+        and ok(r.rating, f.rating_min)
+        and ok(r.workload, hi=f.workload_max)
+        and ok(r.votes, f.min_votes)
+    )
+
+
+def _filter(
+    snap: Snapshot, f: CourseFilter, text: dict[str, float] | None
+) -> tuple[frozenset[str], dict[str, frozenset[str]]]:
+    """Returns (codes passing every constraint but the facet fields, the facet constraints)."""
+    base = snap.all_codes if f.include_discontinued else snap.current
+    if text is not None:
+        base = base.intersection(text)
+    if f.within_codes:
+        base = base.intersection(f.within_codes)
+    if f.teacher_id is not None:
+        base = base & snap.teachers.get(f.teacher_id, frozenset())
+    if f.exclude_slots:
+        base = base - _union(snap.facets["slots"].get(s, frozenset()) for s in f.exclude_slots)
+    if f.exclude_days:
+        base = base - _union(snap.days.get(d, frozenset()) for d in f.exclude_days)
+    base = frozenset(c for c in base if _in_ranges(snap.rows[c], f))
+    facet_sets = {
+        name: _union(snap.facets[name].get(str(v), frozenset()) for v in values)
+        for name in FACETS
+        if (values := getattr(f, name))
+    }
+    return base, facet_sets
+
+
+def _facet_counts(
+    snap: Snapshot, f: CourseFilter, base: frozenset[str], facet_sets: dict[str, frozenset[str]]
+) -> dict[str, dict[str, int]]:
+    """Per value: courses matching everything except that facet's own selection."""
+    out: dict[str, dict[str, int]] = {}
+    for name in FACETS:
+        others = base.intersection(*(s for n, s in facet_sets.items() if n != name))
+        selected = {str(v) for v in getattr(f, name)}
+        counts = {v: len(others & cs) for v, cs in snap.facets[name].items()}
+        out[name] = {v: n for v, n in sorted(counts.items()) if n or v in selected}
+    return out
+
+
+# --- sorting and paging ---------------------------------------------------------------------
+
+
+def _order(
+    snap: Snapshot, codes: Iterable[str], sort: SortKey, desc: bool, text: dict[str, float] | None
+) -> list[str]:
+    ordered = sorted(codes)  # ties break by code ascending (reverse sort keeps this stable)
+    if sort == "relevance" and text is None:
+        sort, desc = "code", False  # nothing to rank by
+
+    def value(code: str) -> float | str | None:
+        if sort == "relevance":
+            return text.get(code) if text else None
+        if sort == "code":
+            return code
+        return getattr(snap.rows[code], sort)  # type: ignore[no-any-return]
+
+    present = [c for c in ordered if value(c) is not None]
+    missing = [c for c in ordered if value(c) is None]  # no data is last in both directions
+    present.sort(key=value, reverse=desc)  # type: ignore[arg-type]
+    return present + missing
+
+
+def _fingerprint(req: SearchRequest) -> str:
+    raw = req.model_dump_json(exclude={"cursor", "limit", "facets", "summary"})
+    return hashlib.blake2s(raw.encode(), digest_size=6).hexdigest()
+
+
+def _encode_cursor(release_id: int, fingerprint: str, offset: int) -> str:
+    raw = json.dumps([release_id, fingerprint, offset]).encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _decode_offset(cursor: str, release_id: int, fingerprint: str) -> int:
+    """Offset to resume from; 0 (restart) when the cursor is from another release or query."""
+    try:
+        rid, fp, offset = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+        if not (isinstance(rid, int) and isinstance(fp, str) and isinstance(offset, int)):
+            raise ValueError("bad cursor fields")
+        if offset < 0:
+            raise ValueError("negative offset")
+    except (binascii.Error, ValueError, TypeError, UnicodeDecodeError) as e:
+        raise InvalidCursorError("invalid cursor") from e
+    return offset if (rid, fp) == (release_id, fingerprint) else 0
+
+
+def search(snap: Snapshot, req: SearchRequest) -> SearchPage:
+    f = req.filter
+    text = _text_scores(snap, req.q) if req.q and req.q.strip() else None
+    base, facet_sets = _filter(snap, f, text)
+    matched = base.intersection(*facet_sets.values())
+
+    desc = req.order == "desc" or (req.order is None and req.sort in _DEFAULT_DESC)
+    ordered = _order(snap, matched, req.sort, desc, text)
+
+    fp = _fingerprint(req)
+    start = _decode_offset(req.cursor, snap.release_id, fp) if req.cursor else 0
+    end = start + req.limit
+    return SearchPage(
+        release_id=snap.release_id,
+        total=len(ordered),
+        items=[_hit(snap, c) for c in ordered[start:end]],
+        next_cursor=_encode_cursor(snap.release_id, fp, end) if end < len(ordered) else None,
+        facets=_facet_counts(snap, f, base, facet_sets) if req.facets else None,
+        summary=(
+            {m: summarise(getattr(snap.rows[c], m) for c in matched) for m in SUMMARY_METRICS}
+            if req.summary
+            else None
+        ),
+    )

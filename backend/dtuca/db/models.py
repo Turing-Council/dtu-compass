@@ -122,9 +122,9 @@ class Course(Base):
     point_lock_codes: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
     previous_codes: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
     discontinued: Mapped[bool] = mapped_column(Boolean, server_default="false")
-    # Sanitised HTML per section: description, objectives, content, remarks, ...
+    # Sanitised HTML per section; shape and versioning: dtuca.catalogue.payloads.CourseText
     text_json: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
-    # {grade: {...}, eval: {...}, students_per_term, terms_run}
+    # Derived per-course stats; shape and versioning: dtuca.catalogue.payloads.CourseStats
     stats_json: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
 
 
@@ -143,6 +143,7 @@ class CourseTermStats(Base):
         ARRAY(Integer)
     )  # int[10]; NULL = no data
     grades_hidden: Mapped[bool] = mapped_column(Boolean, server_default="false")  # <= 3 students
+    # Raw 1..5 answer counts per question; shape: dtuca.catalogue.payloads.TermEvalCounts
     eval_counts: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     inherited_from_code: Mapped[str | None] = mapped_column(Text)
 
@@ -153,8 +154,9 @@ class PrereqEdge(Base):
 
     release_id: Mapped[int] = _release_fk()
     academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
-    from_code: Mapped[str] = mapped_column(Text, primary_key=True)
-    to_code: Mapped[str] = mapped_column(Text, primary_key=True)
+    # Direction (see dtuca.catalogue.payloads): to_code is the course that requires from_code.
+    from_code: Mapped[str] = mapped_column(Text, primary_key=True)  # the required course
+    to_code: Mapped[str] = mapped_column(Text, primary_key=True)  # the course with the requirement
     kind: Mapped[str] = mapped_column(Text, primary_key=True)
     group_id: Mapped[int] = mapped_column(SmallInteger, primary_key=True)  # same group = OR
 
