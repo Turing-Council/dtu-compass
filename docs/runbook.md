@@ -34,6 +34,15 @@ just feedback-purge        # or: python -m dtuca.pipeline feedback purge [--days
 
 with `DATABASE_URL` set (in production: in the `compass-pipeline` container).
 
+## Deploys and rollback (ADR-008)
+
+A merge to `main` deploys itself: the Images workflow builds both images, moves `:main`, then
+calls Dokploy's `compose.deploy`. Check the `deploy` job in Actions and the compose app's
+Deployments tab. Roll back by setting `IMAGE_TAG=<old full sha>` in the Dokploy Environment tab
+and deploying; remove it to follow `main` again. Never re-run an old Images run to roll back:
+it neither moves `:main` nor deploys once its commit is no longer the head of `main`. A deploy kills a running pipeline job (see
+below). Setup and details: `infra/dokploy/README.md`, "Deploy on merge".
+
 ## Refreshing the catalogue (PIPE-08)
 
 The first release is built from v1 only (`infra/dokploy/README.md`, "First release"). Later
@@ -120,7 +129,10 @@ docker exec "$C" sh -c 'tail -f "$(ls -t /data/raw-store/refresh-*.log | head -1
 
 The log ends with `exit 0` and "release N is now live". Exit 1 means validation failed and the
 release stays a candidate (read the report; no `--force` without the maintainer), 3 means another
-run holds the lock. Do not redeploy or restart `compass-pipeline` while it runs.
+run holds the lock. Do not redeploy or restart `compass-pipeline` while it runs. Every merge to
+`main` redeploys production (ADR-008) and recreates `compass-pipeline` when its image changed, so
+hold merges until the log ends, or start the run again afterwards (fetched pages are kept, the
+lock is released).
 
 ### Suggested Dokploy schedules
 
