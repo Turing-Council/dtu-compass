@@ -62,6 +62,7 @@ class PlanItem:
     span_periods: int = 1
     status: Status = Status.PLANNED
     grade: int | None = None  # private: validation ignores it and no output carries it
+    suggested: bool = False  # an elective to swap; stored and edited, never checked
 
 
 @dataclass(frozen=True, slots=True)

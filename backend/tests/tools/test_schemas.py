@@ -74,8 +74,17 @@ def test_inputs_are_flat(d: reg.ToolDef) -> None:
                     else:
                         assert _is_scalar_or_scalars(schema, inner)
             elif sub.get("type") == "array" and _is_object(schema, sub["items"]):
-                flat = resolve(schema, sub["items"])["properties"].values()
-                assert all(_is_scalar_or_scalars(schema, p) for p in flat)
+                flat = resolve(schema, sub["items"])["properties"]
+                # The one exception: edit_plan's `replace_items` op carries `items[]` (§5.1), a
+                # list of flat objects inside an op.
+                nested = {"items"} if d.name == "edit_plan" else set()
+                assert all(
+                    _is_scalar_or_scalars(schema, p) for k, p in flat.items() if k not in nested
+                )
+                for k in nested & set(flat):
+                    inner = resolve(schema, next(x for x in flat[k]["anyOf"] if x != _NULL))
+                    inner_props = resolve(schema, inner["items"])["properties"].values()
+                    assert all(_is_scalar_or_scalars(schema, p) for p in inner_props)
 
 
 @pytest.mark.parametrize("d", TOOLS, ids=lambda d: d.name)
@@ -117,8 +126,17 @@ def test_every_property_is_documented_for_llms(d: reg.ToolDef) -> None:
 
 @pytest.mark.parametrize("d", TOOLS, ids=lambda d: d.name)
 def test_annotations_say_read_only(d: reg.ToolDef) -> None:
-    writes = {"report_data_issue"}  # additive only: never changes or deletes what exists
+    # Write tools, and whether they may overwrite or delete what exists (destructiveHint).
+    writes = {
+        "report_data_issue": False,  # additive only
+        "update_me": False,
+        "create_plan": False,
+        "edit_plan": True,
+        "restore_plan_version": True,
+        "set_sharing": False,  # cannot widen exposure by itself (AGT-08)
+        "delete_plan": True,
+    }
     assert d.annotations["readOnlyHint"] is (d.name not in writes)
     assert d.annotations["openWorldHint"] is False
     if d.name in writes:
-        assert d.annotations["destructiveHint"] is False
+        assert d.annotations["destructiveHint"] is writes[d.name]

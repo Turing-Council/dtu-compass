@@ -8,7 +8,10 @@ handler's annotations and their JSON Schemas are what every entry point publishe
 are ``null`` (CAT-11); a section the caller did not ask for is declared with ``section()`` and is
 left out of the JSON instead.
 
-Rate limits (SEC-03, §7) are not enforced yet; ``cost`` is the weight a limiter will use:
+Signed-in tools (``auth="user"``) declare ``scopes``; ``invoke`` refuses a caller without a user
+or without them and counts every write against a per-user limit kept in Postgres
+(``WRITES_PER_SECOND``).
+The other rate limits (SEC-03, §7) are not enforced yet; ``cost`` is the weight a limiter will use:
 ``search_courses`` 1, or 3 when its input lets it run the embedding model (``cost_of``),
 ``recommend_courses`` 3, ``get_courses`` 1 per 10 codes (summary) or per code (full), so the static
 weight is the minimum. A limiter calls ``ToolDef.cost_for(input)`` before running the handler.
@@ -23,9 +26,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal
+from uuid import UUID
 
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
@@ -54,6 +59,10 @@ class ToolCtx:
     sessions: Callable[[], Session] | None = None
     client_ip: str | None = None  # SEC-03: CDN header, only from CDN ranges; else the peer
     source: Literal["web", "mcp"] = "mcp"  # which entry point (feedback.source)
+    # Signed-in calls (``dtuca.auth.with_principal``): who, and what is recorded in plan_version.
+    user_id: UUID | None = None
+    client_id: str | None = None  # ``pat:<token id>``
+    actor_kind: Literal["web", "assistant", "mcp"] = "mcp"
 
     def db(self) -> Session:
         if self.sessions is None:
@@ -148,6 +157,7 @@ class ToolDef:
     annotations: Annotations
     cost: int
     http: Literal["GET", "POST"]
+    scopes: tuple[str, ...]
     input_model: type[BaseModel]
     output_model: type[BaseModel]
     handler: Handler
@@ -181,6 +191,7 @@ class Registry:
         cost: int = 1,
         cost_of: Callable[[Any], int] | None = None,
         http: Literal["GET", "POST"] = "GET",
+        scopes: tuple[str, ...] = (),
     ) -> Callable[[Handler], Handler]:
         def register(fn: Handler) -> Handler:
             if name in self.tools:
@@ -197,6 +208,7 @@ class Registry:
                 annotations=annotations or {"readOnlyHint": True, "openWorldHint": False},
                 cost=cost,
                 http=http,
+                scopes=scopes,
                 input_model=inp,
                 output_model=out,
                 handler=fn,
@@ -214,15 +226,52 @@ REGISTRY = Registry()
 tool = REGISTRY.tool
 
 
+WRITES_PER_SECOND = 5  # SEC-03, per user; a batch of 100 ops is one call
+
+
+def _count_write(ctx: ToolCtx) -> int:
+    """Calls by this user in the current second (this one included), counted in Postgres so
+    replicas agree. shortcut: fixed one-second windows, so up to 2x the limit across a boundary."""
+    with ctx.db() as s, s.begin():
+        bucket = "floor(extract(epoch FROM clock_timestamp()))::bigint"
+        n = s.execute(
+            text(
+                f"INSERT INTO write_rate (user_id, bucket, n) VALUES (:u, {bucket}, 1) "  # noqa: S608
+                "ON CONFLICT (user_id, bucket) DO UPDATE SET n = write_rate.n + 1 RETURNING n"
+            ),
+            {"u": ctx.user_id},
+        ).scalar_one()
+        s.execute(text(f"DELETE FROM write_rate WHERE bucket < {bucket} - 60"))  # noqa: S608
+    return int(n)
+
+
 async def invoke(defn: ToolDef, ctx: ToolCtx, inp: BaseModel) -> dict[str, Any]:
     """Run a handler on an already validated input; returns the JSON-ready output."""
-    if defn.auth == "user" and ctx.caller is CallerKind.ANONYMOUS:
-        raise ToolError(
-            "auth_required",
-            f"{defn.name} needs a signed-in user.",
-            "Sign in, or use a tool marked public.",
-            status=401,
-        )
+    if defn.auth == "user":
+        if ctx.user_id is None:
+            raise ToolError(
+                "auth_required",
+                f"{defn.name} needs a signed-in user.",
+                "Send a personal access token (`Authorization: Bearer dtuca_pat_...`) to /mcp.",
+                status=401,
+            )
+        if missing := sorted(set(defn.scopes) - ctx.scopes):
+            raise ToolError(
+                "insufficient_scope",
+                f"{defn.name} needs the scope {', '.join(missing)}, which this token lacks.",
+                "Create a token with that scope.",
+                status=403,
+            )
+        if not defn.annotations.get("readOnlyHint", True):
+            if await run_in_threadpool(_count_write, ctx) > WRITES_PER_SECOND:
+                raise ToolError(
+                    "rate_limited",
+                    f"More than {WRITES_PER_SECOND} writes a second.",
+                    "Batch your changes into one edit_plan call (up to 100 ops) and retry in a "
+                    "second.",
+                    status=429,
+                    extra={"retry_after_seconds": 1},
+                )
     out = await run_in_threadpool(defn.handler, ctx, inp)
     return out.model_dump(mode="json")
 
