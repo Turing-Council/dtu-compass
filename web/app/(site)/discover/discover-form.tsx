@@ -9,6 +9,7 @@ const COLLAPSE_AT = 6; // longer baskets show the first few and "Show all"
 const LONG_WORDS = 180; // about where the API's 256-token cut (REC-08) starts dropping text
 const CODE = /^[A-Z0-9]{1,10}$/;
 const fill = (s: string, k: string, v: string | number) => s.replace(`{${k}}`, String(v));
+const isLong = (text: string) => text.trim().split(/\s+/).length > LONG_WORDS;
 
 type Saved = { basket: Picked[]; interests: string };
 
@@ -61,6 +62,28 @@ export function DiscoverForm({
   const [showAll, setShowAll] = useState(false);
   const quiet = useRef(false); // the next submit was started by the page (restore, basket or filter change)
   const scrollAfter = useRef(false);
+  const announce = useRef(false); // the student changed the basket: say that the results below changed
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const resultsBox = useRef<HTMLElement>(null);
+  const [seen, setSeen] = useState({ results: true, button: true }); // what is on screen
+
+  // Phones: the results are below the whole form. Offer a way there only while they are off-screen below and the
+  // Find courses button is off-screen too, so the link never covers it.
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => {
+      setSeen((v) => {
+        const next = { ...v };
+        for (const e of entries) {
+          if (e.target === resultsBox.current) next.results = e.isIntersecting || e.boundingClientRect.top < 0;
+          else next.button = e.isIntersecting;
+        }
+        return next;
+      });
+    });
+    if (resultsBox.current) io.observe(resultsBox.current);
+    if (submitButton.current) io.observe(submitButton.current);
+    return () => io.disconnect();
+  }, []);
 
   function submit(byPage: boolean) {
     quiet.current = byPage;
@@ -86,10 +109,11 @@ export function DiscoverForm({
   }
 
   useEffect(() => {
-    if (pending || !scrollAfter.current) return;
-    scrollAfter.current = false;
-    document.getElementById("results")?.scrollIntoView({ block: "start" });
-  }, [pending]);
+    if (pending) return;
+    if (scrollAfter.current) document.getElementById("results")?.scrollIntoView({ block: "start" });
+    else if (announce.current) setNote(s.updated);
+    scrollAfter.current = announce.current = false;
+  }, [pending, s.updated]);
 
   // Restore the basket and interests; take `?add=CODE` (a course page's "More courses like…") and drop it from the URL.
   useEffect(() => {
@@ -103,7 +127,9 @@ export function DiscoverForm({
     if (add && CODE.test(add) && saved.basket.length < MAX && !saved.basket.some((c) => c.code === add)) saved.basket.push({ code: add, title: null });
     const box = form.current?.elements.namedItem("interests");
     if (box instanceof HTMLTextAreaElement && !box.value) box.value = saved.interests;
-    setBasket(saved.basket); // eslint-disable-line react-hooks/set-state-in-effect -- localStorage is only readable after hydration
+    // localStorage is only readable after hydration.
+    setLong(isLong(saved.interests)); // eslint-disable-line react-hooks/set-state-in-effect
+    setBasket(saved.basket);
     if (add && saved.basket.some((c) => c.code === add && !c.title)) {
       void suggest(add).then((found) => {
         const hit = found.find((c) => c.code === add);
@@ -131,7 +157,10 @@ export function DiscoverForm({
     const list = basket ?? [];
     const fresh = items.filter((c) => !list.some((b) => b.code === c.code));
     const room = MAX - list.length;
-    if (fresh.length && room > 0) setBasket([...list, ...fresh.slice(0, room)]);
+    if (fresh.length && room > 0) {
+      announce.current = true;
+      setBasket([...list, ...fresh.slice(0, room)]);
+    }
     return Math.min(fresh.length, room);
   }
 
@@ -145,7 +174,7 @@ export function DiscoverForm({
         const t = e.target;
         if (t instanceof HTMLTextAreaElement && t.name === "interests") {
           persist();
-          setLong(t.value.trim().split(/\s+/).length > LONG_WORDS);
+          setLong(isLong(t.value));
         } else if (t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type === "checkbox")) submit(true);
       }}
       className="mt-6 flex flex-col gap-8"
@@ -176,7 +205,10 @@ export function DiscoverForm({
                       </span>
                       <button
                         type="button"
-                        onClick={() => setBasket(basket.filter((b) => b.code !== c.code))}
+                        onClick={() => {
+                          announce.current = true;
+                          setBasket(basket.filter((b) => b.code !== c.code));
+                        }}
                         aria-label={fill(s.remove, "code", c.code)}
                         className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                       >
@@ -219,7 +251,7 @@ export function DiscoverForm({
               </span>
             )}
           </label>
-  
+
           <details className="min-w-0 rounded-lg border px-4">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between font-medium">
               {filtersTitle}
@@ -227,9 +259,10 @@ export function DiscoverForm({
             </summary>
             <div id="filters">{state.filters ?? filters}</div>
           </details>
-  
+
           <div className="flex flex-col gap-2">
             <button
+              ref={submitButton}
               type="submit"
               className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 text-body font-medium text-primary-foreground transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97]"
             >
@@ -240,15 +273,15 @@ export function DiscoverForm({
             </p>
           </div>
         </div>
-        {/* The results are below the whole form, so keep a way there in view while the form is. */}
-        {ran && (
+        {/* See the IntersectionObserver above: only while both the results and the Find courses button are off-screen. */}
+        {ran && !seen.results && !seen.button && (
           <a href="#results" className="sticky bottom-3 z-10 inline-flex h-11 items-center justify-center rounded-md border bg-card text-caption font-medium shadow-none lg:hidden">
             {pending ? s.busy : s.toResults} <span aria-hidden className="ml-1.5">↓</span>
           </a>
         )}
       </div>
 
-      <section id="results" aria-labelledby="results-heading" aria-busy={pending} className={`min-w-0 scroll-mt-4 transition-opacity duration-150 ${pending ? "opacity-60" : ""}`}>
+      <section ref={resultsBox} id="results" aria-labelledby="results-heading" aria-busy={pending} className={`min-w-0 scroll-mt-4 transition-opacity duration-150 ${pending ? "opacity-60" : ""}`}>
         {state.results}
       </section>
     </form>

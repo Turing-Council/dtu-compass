@@ -15,6 +15,7 @@ test.describe("discover", () => {
     await page.getByRole("option", { name: /00105/ }).click();
     await expect(page.getByRole("button", { name: "Remove 00105" })).toBeVisible();
     await expect(results(page).getByRole("heading", { name: /\d+ courses/ })).toBeVisible();
+    await expect(page.getByText("Results updated below.")).toBeVisible(); // feedback after an add (aria-live)
     // One input: said once above the list, not on every row; labels are about this list, not absolute.
     await expect(results(page).getByText("All results are based on 00105 Algorithms and Data Structures 1.")).toBeVisible();
     await expect(results(page).getByText(/^Based on /)).toHaveCount(0);
@@ -62,7 +63,7 @@ test.describe("discover", () => {
     await expect(page.getByRole("button", { name: "Remove 00102" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove 99999" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Your courses" }).getByText("Introduction to Programming")).toBeVisible();
-    await expect(results(page).getByText(/Percentages show how much/)).toBeVisible();
+    await expect(results(page).getByText(/For the top 5:/)).toBeVisible();
     await expect(firstRow(page).getByText(/^Based on 0010[12] /).first()).toBeVisible();
     await expect(firstRow(page).getByText(/^\d+%$/).first()).toBeVisible();
   });
@@ -83,6 +84,8 @@ test.describe("discover", () => {
     await expect(box).toHaveValue("signal processing for audio");
     await box.fill("word ".repeat(200));
     await expect(page.getByText("We only read about the first 200 words.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("We only read about the first 200 words.")).toBeVisible(); // also for restored text
   });
 
   test("a weak best match says so", async ({ page }) => {
@@ -126,7 +129,7 @@ test.describe("similar courses on the course page", () => {
   test("listed with their numbers, with a way into /discover", async ({ page }) => {
     await page.goto("/course/00105");
     const similar = page.getByRole("region", { name: "Similar courses" });
-    await expect(similar.locator("ol > li")).toHaveCount(5);
+    await expect(similar.getByRole("listitem")).toHaveCount(5); // the phone list is hidden at this width
     await expect(similar.locator("ol").getByRole("link", { name: /00105/ })).toHaveCount(0); // never the course itself
     await similar.getByRole("link", { name: "More courses like 00105" }).click();
     await expect(page).toHaveURL(/\/discover$/);
@@ -168,4 +171,13 @@ test.describe("discover without JavaScript", () => {
     await expect(page).toHaveURL(/\/discover$/);
     await expect(firstRow(page)).toContainText("21.");
   });
+});
+
+test("the header's mark and nav share one row on a 320 px phone, in both languages", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const path of ["/discover", "/da/discover"]) {
+    await page.goto(path);
+    const [mark, nav] = await page.evaluate(() => [...document.querySelectorAll("header > div > :not(form)")].map((e) => e.getBoundingClientRect().top));
+    expect(Math.abs(mark - nav), path).toBeLessThan(12);
+  }
 });

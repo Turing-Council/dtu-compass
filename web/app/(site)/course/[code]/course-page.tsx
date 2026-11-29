@@ -228,7 +228,8 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       {similar.length > 0 && (
         <Section id="similar" title={c18.similar}>
           <p className="text-caption font-normal text-muted-foreground">{c18.similarHint}</p>
-          <div className="mt-4">
+          {/* Wide screens: search rows. Phones: two compact lines each (a search row is about six lines there). */}
+          <div className="mt-4 hidden lg:block">
             <CourseRowHeader i18n={i18n} />
             <ol>
               {similar.map((s) => (
@@ -236,6 +237,25 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
               ))}
             </ol>
           </div>
+          <ol className="mt-3 lg:hidden">
+            {similar.map((s) => (
+              <li key={s.code} className="border-b py-2.5">
+                <a href={href(`/course/${s.code}`)} className="group block text-pretty">
+                  <span className="label-mono mr-2 text-muted-foreground">{s.code}</span>
+                  <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">{pick(locale, s.title_en, s.title_da) ?? s.code}</span>
+                </a>
+                <span className="mt-0.5 block text-caption font-normal text-muted-foreground">
+                  {[
+                    s.ects != null && `${ects(s.ects, tag)} ECTS`,
+                    s.offered_periods.map((p) => periodLabel(p, t.periods)).join(", "),
+                    s.rating != null && s.votes != null && `${t.searchPage.row.rating} ${fixed(s.rating, 1, tag)}/5 (${plural(s.votes, t.units.response[0], t.units.response[1], tag)})`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ol>
           <p className="mt-4">
             <Link href={`${href("/discover")}?add=${c.code}`} className="text-link underline">
               {c18.moreLikeThis(c.code)}

@@ -11,19 +11,28 @@ import { api, ApiError } from "@/lib/api/client";
 import { readState } from "@/lib/search-params";
 import { cleanBasket, cleanEntries } from "@/lib/discover";
 import { getI18n } from "@/lib/i18n-server";
-import { type Bucket, clientIp, take } from "@/lib/rate-limit";
+import { type Bucket, clientKey, inCidrs, take } from "@/lib/rate-limit";
 import { DiscoverResults, RateLimited } from "./results";
 
 export type Picked = { code: string; title: string | null };
 
-// SEC-03, interim: the API sees only this server's address for these calls, so limit per client here. Points per
-// minute per client; a recommendation with free text costs the most (it runs the embedding model). Follow-up for
-// forwarding a trusted client IP to the API: issue #74.
-const PER_MINUTE = Number(process.env.DISCOVER_RATE_PER_MINUTE) || 60;
-const buckets = new Map<string, Bucket>();
-async function allowed(cost: number): Promise<boolean> {
+// SEC-03, interim: the API sees only this server's address for these calls, so limit per client here (lib/rate-limit.ts;
+// forwarding a trusted client IP to the API instead: issue #74). Configuration:
+// - TRUSTED_CLIENT_IP_HEADER: production sets `cf-connecting-ip` (the origin is reachable through the tunnel only).
+//   TRUSTED_PROXY=1 instead trusts the X-Forwarded-For entry our own proxy appends. With neither, every caller shares
+//   one bucket (development, tests).
+// - DISCOVER_ALLOWLIST_CIDRS: DTU's egress ranges skip the limit. Campus NAT puts hundreds of students behind one
+//   address, so a per-IP cap there would block real use (SEC-03); the loose default below covers other shared networks.
+// - DISCOVER_RATE_PER_MINUTE: points per client per minute, default 600. A recommendation costs 1, or 3 with free
+//   text (it runs the embedding model); a paste import 2. Autocomplete has its own bucket at 1 point per lookup, so
+//   typing never eats the budget for recommendations.
+const PER_MINUTE = Number(process.env.DISCOVER_RATE_PER_MINUTE) || 600;
+const buckets = { recommend: new Map<string, Bucket>(), suggest: new Map<string, Bucket>() };
+async function allowed(kind: keyof typeof buckets, cost: number): Promise<boolean> {
   const h = await headers();
-  return take(buckets, clientIp((n) => h.get(n), process.env.TRUSTED_CLIENT_IP_HEADER), cost, PER_MINUTE, Date.now());
+  const key = clientKey((n) => h.get(n), process.env.TRUSTED_CLIENT_IP_HEADER, !!process.env.TRUSTED_PROXY);
+  if (inCidrs(key, process.env.DISCOVER_ALLOWLIST_CIDRS)) return true;
+  return take(buckets[kind], key ?? "shared", cost, PER_MINUTE, Date.now());
 }
 
 /**
@@ -42,7 +51,7 @@ export async function recommend(_previous: DiscoverState, form: FormData): Promi
   const params = cleanEntries(entries.filter(([k]) => k !== "basket"));
   const basket = cleanBasket(entries.filter(([k]) => k === "basket").map(([, v]) => v));
   const i18n = await getI18n();
-  if (!(await allowed(params.interests?.[0]?.trim() ? 3 : 1))) return { results: <RateLimited i18n={i18n} />, filters: null, interests: null };
+  if (!(await allowed("recommend", params.interests?.[0]?.trim() ? 3 : 1))) return { results: <RateLimited i18n={i18n} />, filters: null, interests: null };
   // A plain form post (no JS) carries the action id in the body, not this header. Its result goes straight to the
   // HTML renderer, not through the RSC payload, so it must already be rendered: no async components left in it,
   // and no client components (the results use plain links for that).
@@ -54,13 +63,14 @@ export async function recommend(_previous: DiscoverState, form: FormData): Promi
   };
   // React writes the current state into the re-rendered form as the next post's "previous state"; markup can't be
   // written there (the form would lose its action), and the previous state is unused anyway: write nothing.
+  // Covered by e2e/discover.spec.ts "discover without JavaScript" (a second post, the pager, must still work).
   return Object.assign(state, { toJSON: () => null });
 }
 
 /** Autocomplete: search_courses in `auto` mode (code and title matching only, never the embedding model). */
 export async function suggest(query: unknown): Promise<Picked[]> {
   const q = typeof query === "string" ? query.trim().slice(0, 100) : "";
-  if (!q || !(await allowed(0.5))) return [];
+  if (!q || !(await allowed("suggest", 1))) return [];
   const { locale } = await getI18n();
   try {
     const res = await api.searchCourses({ query: q, mode: "auto", limit: 8 });
@@ -76,7 +86,7 @@ export async function suggest(query: unknown): Promise<Picked[]> {
  */
 export async function importPaste(text: unknown): Promise<{ found: Picked[]; unknown: string[]; limited?: true }> {
   if (typeof text !== "string" || !text.trim()) return { found: [], unknown: [] };
-  if (!(await allowed(2))) return { found: [], unknown: [], limited: true };
+  if (!(await allowed("recommend", 2))) return { found: [], unknown: [], limited: true };
   const { locale } = await getI18n();
   const parsed = await api.parseStudyPlannerText(text.slice(0, 20000));
   const codes = cleanBasket(parsed.items.map((i) => i.code));

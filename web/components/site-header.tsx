@@ -17,7 +17,8 @@ export async function SiteHeader({ search = true }: { search?: boolean }) {
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
         <Link href={href("/")} className="-m-1 flex items-center gap-2.5 rounded-md p-1 font-semibold tracking-[-0.01em]">
           <CompassMark tile={false} small className="size-7" />
-          DTU Compass
+          {/* Below 360 px the mark alone, so the nav stays on the same row (the name is still the link's label). */}
+          <span className="max-[359px]:sr-only">DTU Compass</span>
         </Link>
         {search && <SearchForm i18n={i18n} className="order-last basis-full md:order-none md:max-w-sm md:flex-1 md:basis-auto" />}
         {/* Phones: one row next to the mark; "Connect your AI" is also in the footer. */}

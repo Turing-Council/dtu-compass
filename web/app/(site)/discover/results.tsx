@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { api, ApiError, type RecommendIn, type Schemas } from "@/lib/api/client";
-import { isWeak, rankBand, reasons } from "@/lib/discover";
+import { isWeak, rankBand, reasons, TOP_FEW } from "@/lib/discover";
 import { plural } from "@/lib/grades";
 import type { I18n, Locale } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
@@ -109,7 +109,7 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
               return (
                 <CourseRow key={c.code} c={c} rank={rank} i18n={i18n} plainLink>
                   {band !== 2 && <span className="label-mono mt-1 block text-muted-foreground">{d.bands[band]}</span>}
-                  {inputs > 1 && (
+                  {inputs > 1 && rank <= TOP_FEW && (
                     <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-caption font-normal">
                       {why.top.map((r) => (
                         <li key={r.code ?? "text"}>
