@@ -696,7 +696,7 @@ const en = {
         },
         {
           q: "Does it track me?",
-          a: "No cookies and no ad or analytics trackers. Your theme and language choice stay in your browser.",
+          a: "No cookies and no ad or analytics trackers. Your theme and language choice stay in your browser. Error reports are covered on the Privacy page.",
           link: ["/privacy", "Privacy"],
         },
       ] as Faq[],
@@ -760,7 +760,7 @@ const en = {
           id: "errors",
           title: "Error reports",
           paras: [
-            "When something breaks, the site sends an error report (what failed, the page address with plan links and share codes removed, browser type) to Sentry, our error-tracking service, hosted in the EU (Frankfurt). No cookies, no account data, no IP address is stored; reports are kept for at most 90 days (Sentry plan retention). This is for fixing bugs, not for analytics.",
+            "When something breaks, the site sends an error report (what failed, the page address with plan links and share codes removed, browser type) to Sentry, our error-tracking service, hosted in the EU (Frankfurt). For a small sample of visits it also sends how fast the page loaded. No cookies, no account data, no IP address is stored; reports are kept for at most 90 days. This is for fixing bugs, not for analytics.",
           ],
         },
         {
@@ -1468,7 +1468,7 @@ const da: Dict = {
         },
         {
           q: "Sporer det mig?",
-          a: "Ingen cookies og ingen reklame- eller analysesporing. Dit valg af tema og sprog bliver i din browser.",
+          a: "Ingen cookies og ingen reklame- eller analysesporing. Dit valg af tema og sprog bliver i din browser. Fejlrapporter er beskrevet på privatlivssiden.",
           link: ["/privacy", "Privatliv"],
         },
       ],
@@ -1532,7 +1532,7 @@ const da: Dict = {
           id: "errors",
           title: "Fejlrapporter",
           paras: [
-            "Når noget går i stykker, sender siden en fejlrapport (hvad der fejlede, sidens adresse uden planlinks og delingskoder, browsertype) til Sentry, vores fejlsporingstjeneste, der kører i EU (Frankfurt). Der gemmes ingen cookies, ingen kontodata og ingen IP-adresse; rapporter gemmes højst 90 dage (Sentrys planopbevaring). Det bruges til at rette fejl, ikke til analyse.",
+            "Når noget går i stykker, sender siden en fejlrapport (hvad der fejlede, sidens adresse uden planlinks og delingskoder, browsertype) til Sentry, vores fejlsporingstjeneste, der kører i EU (Frankfurt). For en lille stikprøve af besøg sendes også, hvor hurtigt siden indlæste. Der gemmes ingen cookies, ingen kontodata og ingen IP-adresse; rapporter gemmes højst 90 dage. Det bruges til at rette fejl, ikke til analyse.",
           ],
         },
         {
