@@ -9,6 +9,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import CheckConstraint, Connection, Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
+from dtuca.db import migrate
 from dtuca.db.models import Base
 
 pytestmark = pytest.mark.db
@@ -31,6 +32,11 @@ CATALOGUE_TABLES = {
 
 def test_single_head(alembic_cfg: Config) -> None:
     assert len(ScriptDirectory.from_config(alembic_cfg).get_heads()) == 1
+
+
+def test_module_entry_point_migrates_without_alembic_ini(engine: Engine) -> None:
+    migrate.main()  # what the compose `migrate` service runs
+    assert CATALOGUE_TABLES <= set(inspect(engine).get_table_names())
 
 
 def test_upgrade_downgrade_roundtrip(alembic_cfg: Config, engine: Engine) -> None:

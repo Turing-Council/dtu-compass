@@ -10,12 +10,53 @@
 
 ---
 
+## Run locally
+
+Needs Docker and [just](https://just.systems/).
+
+```sh
+just up          # db, migrate, seed, api, web; `just down` stops it
+```
+
+Then open <http://localhost:3000> (web) or <http://localhost:8000/readyz> (api; reports the loaded release id). The stack starts with a small committed demo of about 60 courses (`infra/seed/`), so nothing is scraped. Options (ports, passwords, seed file) are in `infra/.env.example`.
+
+### Use real data
+
+The full catalogue is not committed (the licence for redistributing DTU's data is undecided, #28). Build it from DTU's public pages once, and keep it locally:
+
+```sh
+cd backend && RAW_STORE_DIR=../.raw-store uv run python -m dtuca.pipeline fetch --years 2020-2021..2026-2027   # polite fetch, about 3-4 hours
+just seed-full                                           # normalise the raw store, validate, export to infra/seed/local/ (gitignored)
+just seed infra/seed/local/full-release.jsonl.gz         # import and publish it; the api switches within 30 s
+```
+
+`seed-full` stops and prints the validation report if it fails; a human reads the first report before anything is published. Any release can be moved between databases with `python -m dtuca.pipeline export --release current --out FILE` and `import --in FILE --publish` (idempotent). `just seed-demo-build` regenerates the demo seed from a raw store.
+
+## Connect your AI (MCP)
+
+The api serves the public tools (search, course details, dataset info) at `http://localhost:8000/mcp/public`.
+
+```sh
+claude mcp add --transport http dtu-compass http://localhost:8000/mcp/public
+```
+
+Cursor (`~/.cursor/mcp.json`):
+
+```json
+{ "mcpServers": { "dtu-compass": { "url": "http://localhost:8000/mcp/public" } } }
+```
+
+Claude Desktop (`claude_desktop_config.json`) reaches a local HTTP server through the `mcp-remote` bridge:
+
+```json
+{ "mcpServers": { "dtu-compass": { "command": "npx", "args": ["mcp-remote", "http://localhost:8000/mcp/public"] } } }
+```
+
 ## Development
 
 Needs [uv](https://docs.astral.sh/uv/), [pnpm](https://pnpm.io/), [just](https://just.systems/) and Docker.
 
 ```sh
-just up          # db + api (:8000) + web (:3000) via docker compose; `just down` stops it
 just lint        # ruff + eslint
 just typecheck   # mypy + tsc
 just test        # pytest

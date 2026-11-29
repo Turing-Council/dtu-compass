@@ -1,15 +1,47 @@
 # One entry point for local and CI tasks (docs/rebuild/02-architecture.md §9.1).
 set shell := ["bash", "-euo", "pipefail", "-c"]
+# Same file docker compose reads; optional (a missing file is ignored).
+set dotenv-path := "infra/.env"
 
 default:
     @just --list
 
-# Start the full local stack (db, api, web).
-up:
-    docker compose -f infra/docker-compose.yml up --build
+compose := "docker compose -f infra/docker-compose.yml"
+
+# Start the full local stack (db, migrate, seed, api, web) with the demo data; `just up -d` detaches.
+up *args:
+    {{compose}} up --build {{args}}
 
 down:
-    docker compose -f infra/docker-compose.yml down
+    {{compose}} down
+
+# Import a release export into the compose database and publish it (default: the committed demo; the api switches within 30 s).
+seed file="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -z "{{file}}" ]; then
+      {{compose}} run --rm seed python -m dtuca.pipeline import --in /seed/demo-release.jsonl.gz --publish
+    else
+      f="$(cd "$(dirname "{{file}}")" && pwd)/$(basename "{{file}}")"
+      {{compose}} run --rm -v "$f:/import/seed.jsonl.gz:ro" seed \
+        python -m dtuca.pipeline import --in /import/seed.jsonl.gz --publish
+    fi
+
+# Normalise a full raw store ($RAW_STORE_DIR, from `pipeline fetch`) and export it to infra/seed/local/; stops on a failed report (DQ-01), then `just seed <file>`.
+seed-full years="2020-2021..2026-2027":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{compose}} up -d --wait db
+    {{compose}} run --rm migrate
+    export DATABASE_URL="postgresql+psycopg://${POSTGRES_USER:-dtuca}:${POSTGRES_PASSWORD:-dtuca-dev-only}@127.0.0.1:${DB_PORT:-5433}/${POSTGRES_DB:-dtuca}"
+    export RAW_STORE_DIR="${RAW_STORE_DIR:-$PWD/.raw-store}"
+    cd backend
+    uv run --locked python -m dtuca.pipeline run --no-fetch --years "{{years}}"
+    uv run --locked python -m dtuca.pipeline export --release latest --out ../infra/seed/local/full-release.jsonl.gz
+
+# Rebuild the committed demo seed from a raw store ($RAW_STORE_DIR, default ./.raw-store). Needs docker.
+seed-demo-build:
+    infra/seed/build-demo.sh
 
 lint: lint-backend lint-web
 typecheck: typecheck-backend typecheck-web

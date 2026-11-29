@@ -5,8 +5,10 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 COPY dtuca ./dtuca
+# uv's cache of a source-tree wheel is keyed on pyproject.toml, so without --reinstall-package an
+# edited or new module would be served from a stale wheel.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-editable
+    uv sync --frozen --no-dev --no-editable --reinstall-package dtuca
 
 FROM python:3.14-slim-trixie
 RUN useradd --system --uid 10001 --no-create-home app

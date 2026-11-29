@@ -1,6 +1,13 @@
-# Local stack (OPS-04). Credentials come from infra/.env (copy infra/.env.example);
-# the fallbacks below are dev-only values so a bare `docker compose up` also works.
+# Local stack (OPS-04): db -> migrate -> seed -> api -> web.
+# Credentials and options come from infra/.env (copy infra/.env.example); the fallbacks below are
+# dev-only values so a bare `docker compose up` also works. Data: see "Run locally" in README.md.
 name: dtu-compass
+
+x-api: &api
+  build: ../backend
+  image: dtu-compass-api
+  environment: &api-env
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-dtuca}:${POSTGRES_PASSWORD:-dtuca-dev-only}@db:5432/${POSTGRES_DB:-dtuca}
 
 services:
   db:
@@ -11,29 +18,70 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-dtuca}
     volumes:
       - db-data:/var/lib/postgresql
+    ports:
+      # Loopback only; `just seed-full` runs the pipeline on the host against it.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  api:
-    build: ../backend
-    environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-dtuca}:${POSTGRES_PASSWORD:-dtuca-dev-only}@db:5432/${POSTGRES_DB:-dtuca}
+  # One-shot: apply the schema, then exit.
+  migrate:
+    <<: *api
+    command: ["python", "-m", "dtuca.db.migrate"]
     depends_on:
       db:
         condition: service_healthy
+
+  # One-shot: import a release and publish it. Idempotent (the same file is never imported twice)
+  # and --if-empty, so restarting the stack never replaces data you seeded with `just seed FILE`.
+  seed:
+    <<: *api
+    command:
+      - python
+      - -m
+      - dtuca.pipeline
+      - import
+      - --in
+      - ${SEED_FILE:-/seed/demo-release.jsonl.gz}
+      - --publish
+      - --if-empty
+    volumes:
+      - ./seed:/seed:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    <<: *api
+    environment:
+      <<: *api-env
+      # On a volume so a restart while Postgres is down still serves the last snapshot (SCAL-03).
+      SNAPSHOT_CACHE_PATH: /var/cache/dtuca/snapshot.msgpack
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
+    volumes:
+      - snapshot-cache:/var/cache/dtuca
+    depends_on:
+      seed:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/healthz')"]
+      # /readyz is 503 until a snapshot is loaded, so `web` starts only once there is data.
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/readyz')"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+      start_period: 10s
 
   web:
-    build: ../web
+    build:
+      context: ../web
+      args:
+        SITE_URL: ${SITE_URL:-http://localhost:3000}
     environment:
       API_URL: http://api:8000
     depends_on:
@@ -44,3 +92,4 @@ services:
 
 volumes:
   db-data:
+  snapshot-cache:
