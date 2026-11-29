@@ -115,3 +115,13 @@ def test_term_from_eval_period(code: str, expected: str) -> None:
 )
 def test_term_from_eval_period_rejects_unknown(code: str) -> None:
     assert term_from_eval_period(code) is None
+
+
+def test_span_terms_main_only_steps_through_the_13_week_periods() -> None:
+    autumn, spring = Term(2027, Period.AUTUMN), Term(2028, Period.SPRING)
+    assert span_terms(autumn, 3, main_only=True) == [autumn, spring, Term(2028, Period.AUTUMN)]
+    assert span_terms(spring, 2, main_only=True) == [spring, Term(2028, Period.AUTUMN)]
+    assert span_terms(autumn, 2) == [autumn, Term(2028, Period.JAN)]  # consecutive by default
+    jan = Term(2028, Period.JAN)
+    assert span_terms(jan, 2, main_only=True) == [jan, Term(2028, Period.SPRING)]
+    assert span_terms(autumn, 0, main_only=True) == []

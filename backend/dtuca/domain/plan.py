@@ -1,0 +1,436 @@
+"""Plan validation (PLAN-04, PLAN-05, PLAN-12; 02-architecture §3.2 and §5).
+
+Pure: the caller hands in the plan and a ``CatalogueView`` (code -> ``CourseInfo``, built from the
+snapshot by the tool layer). Nothing here reads a clock, a file or the network.
+
+Rules the checks share:
+
+- An item occupies ``span_periods`` terms from ``start_term``: consecutive periods, except that a
+  course of 26+ weeks (a multiple of 13) steps through the 13-week periods only, autumn then
+  spring (ADR-003). Failed items are
+  history: they are only checked for unknown codes. Passed items count for ECTS, clashes and as
+  satisfied prerequisites but are not checked for prerequisites or offering.
+- A schedule clash needs a shared term and either the same weekly block (``F2A`` and ``E2A`` are
+  the same hours) in autumn/spring, or two items in the same 3-week period (always a clash).
+  A course without slots never clashes: it gets an ``info`` issue instead (never blocks).
+- A prerequisite group is satisfied by any one of its codes that is passed, or planned/enrolled
+  in a term that ends before the item starts.
+- ECTS are split across the spanned periods by duration (13 weeks for autumn and spring, 3 for
+  the others). The target (PLAN-05) is checked per semester, because the 3-week periods belong to
+  the semester around them: autumn + jan, spring + jun + jul + aug. Only semesters with at least
+  one planned or enrolled item are checked, and failed items never count.
+- ``fix_ops`` are ``edit_plan`` ops (add, remove, update). Apply all of one issue's ops together.
+"""
+
+from collections import defaultdict
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, replace
+from enum import StrEnum
+from itertools import combinations
+
+from dtuca.domain.prereqs import PrereqGroup, PrereqKind
+from dtuca.domain.slots import SLOT_TIMES
+from dtuca.domain.terms import Period, Term, span_terms
+
+DEFAULT_ECTS_TARGET = 30.0
+ECTS_TOLERANCE = 5.0
+MAX_ITEMS = 100
+MAX_PAIR_ISSUES = 200  # a plan of 100 identical courses would otherwise give ~10,000 clashes
+_SEARCH_TERMS = 8  # how far a fix looks for another term
+_MAIN = (Period.AUTUMN, Period.SPRING)  # 13-week periods with weekly slots; the rest are 3 weeks
+_SPRING_SEMESTER = (Period.SPRING, Period.JUN, Period.JUL, Period.AUG)
+
+
+class Status(StrEnum):
+    PLANNED = "planned"
+    ENROLLED = "enrolled"
+    PASSED = "passed"
+    FAILED = "failed"
+
+
+class Severity(StrEnum):
+    ERROR = "error"
+    WARNING = "warning"
+    INFO = "info"
+
+
+@dataclass(frozen=True, slots=True)
+class PlanItem:
+    item_id: str
+    code: str  # upper-case
+    start_term: Term
+    span_periods: int = 1
+    status: Status = Status.PLANNED
+    grade: int | None = None  # private: validation ignores it and no output carries it
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    items: tuple[PlanItem, ...]
+    ects_target: float = DEFAULT_ECTS_TARGET
+
+
+@dataclass(frozen=True, slots=True)
+class CourseInfo:
+    """What the checks need to know about one course (its latest offering)."""
+
+    code: str
+    ects: float | None = None
+    offered_periods: tuple[Period, ...] = ()  # empty = unknown
+    duration_weeks: int | None = None
+    slots: tuple[str, ...] = ()  # `E1A`; empty = schedule unknown
+    exam_slot: str | None = None
+    point_locks: tuple[str, ...] = ()
+    prereqs: tuple[PrereqGroup, ...] = ()
+
+
+CatalogueView = Mapping[str, CourseInfo]
+
+
+@dataclass(frozen=True, slots=True)
+class FixOp:
+    """An `edit_plan` op: add {code, start_term}, remove {item_id}, update {item_id, start_term}."""
+
+    type: str
+    item_id: str | None = None
+    code: str | None = None
+    start_term: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Issue:
+    code: str
+    severity: Severity
+    item_id: str | None
+    message: str
+    fix_ops: tuple[FixOp, ...] = ()
+    related_item_ids: tuple[str, ...] = ()
+    term: str | None = None  # ects_off_target: the semester's first term
+
+
+@dataclass(frozen=True, slots=True)
+class TermEcts:
+    term: str
+    ects: float
+    passed_ects: float
+
+
+@dataclass(frozen=True, slots=True)
+class GroupEcts:
+    label: str
+    ects: float
+    passed_ects: float
+    codes_in_plan: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PlanReport:
+    issues: tuple[Issue, ...]
+    ects_by_term: tuple[TermEcts, ...]
+    ects_by_group: tuple[GroupEcts, ...]
+    truncated: bool = False  # clash/exclusion issues stopped at MAX_PAIR_ISSUES
+
+
+# --- helpers -------------------------------------------------------------------------------
+
+
+def _terms(item: PlanItem, info: CourseInfo) -> list[Term]:
+    weeks = info.duration_weeks
+    long = weeks is not None and weeks >= 26 and weeks % 13 == 0  # 13-week periods only
+    return span_terms(item.start_term, max(item.span_periods, 1), main_only=long)
+
+
+def _end(item: PlanItem, info: CourseInfo) -> Term:
+    return _terms(item, info)[-1]
+
+
+def _offered(info: CourseInfo, term: Term) -> bool | None:
+    return term.period in info.offered_periods if info.offered_periods else None
+
+
+def _can_run(info: CourseInfo, term: Term) -> bool:
+    """Offered then, or unknown and a 13-week period (never suggest a 3-week one blind)."""
+    offered = _offered(info, term)
+    return term.period in _MAIN if offered is None else offered
+
+
+def _blocks(info: CourseInfo, term: Term) -> frozenset[str]:
+    """Weekly blocks (`2A`) the course uses in an autumn or spring term; empty = unknown."""
+    codes = [s.upper() for s in info.slots if s.upper() in SLOT_TIMES]
+    letter = "E" if term.period is Period.AUTUMN else "F"
+    return frozenset(c[1:] for c in [c for c in codes if c[0] == letter] or codes)
+
+
+def _schedule_clash(a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo) -> str | None:
+    for term in sorted(set(_terms(a, ia)) & set(_terms(b, ib))):
+        if term.period not in _MAIN:
+            return f"both run in the 3-week period {term}"
+        if common := _blocks(ia, term) & _blocks(ib, term):
+            block = min(common)
+            t = SLOT_TIMES[f"{'E' if term.period is Period.AUTUMN else 'F'}{block}"]
+            return f"both use slot {block} ({t.day.value.capitalize()} {t.start}-{t.end}) in {term}"
+    return None
+
+
+def _exam_clash(a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo) -> str | None:
+    same = ia.exam_slot and ib.exam_slot and ia.exam_slot.upper() == ib.exam_slot.upper()
+    if same and _end(a, ia) == _end(b, ib):
+        return f"both have their exam in slot {ia.exam_slot} in {_end(a, ia)}"
+    return None
+
+
+def _clashes(a: PlanItem, b: PlanItem, view: CatalogueView) -> bool:
+    ia, ib = view[a.code], view[b.code]
+    return bool(_schedule_clash(a, ia, b, ib) or _exam_clash(a, ia, b, ib))
+
+
+def _nearby(term: Term) -> Iterator[Term]:
+    for d in range(1, _SEARCH_TERMS + 1):
+        yield term + d
+        yield term + -d
+
+
+def _move(
+    item: PlanItem, view: CatalogueView, others: list[PlanItem], *, avoid_clashes: bool = True
+) -> tuple[FixOp, ...]:
+    """`update` moving `item` to the nearest term (later first) where it runs and clashes with
+    nothing; empty when there is none."""
+    for term in _nearby(item.start_term):
+        trial = replace(item, start_term=term)
+        if _can_run(view[item.code], term) and not (
+            avoid_clashes and any(_clashes(trial, o, view) for o in others)
+        ):
+            return (FixOp("update", item_id=item.item_id, start_term=str(term)),)
+    return ()
+
+
+def _shares(item: PlanItem, info: CourseInfo) -> dict[Term, float]:
+    """ECTS per spanned term, split by duration (13 weeks, or 3 for the short periods)."""
+    if info.ects is None:
+        return {}
+    terms = _terms(item, info)
+    weeks = [13 if t.period in _MAIN else 3 for t in terms]
+    return {t: info.ects * w / sum(weeks) for t, w in zip(terms, weeks, strict=True)}
+
+
+def _semester(term: Term) -> tuple[int, bool]:
+    return term.academic_year_start, term.period in _SPRING_SEMESTER
+
+
+# --- checks --------------------------------------------------------------------------------
+
+
+def _prereq_issue(
+    x: PlanItem, group: PrereqGroup, active: list[PlanItem], view: CatalogueView, floor: Term
+) -> Issue | None:
+    codes = [c for c in group.codes if c != x.code]
+    mine = [p for p in active if p.code in codes]
+    if not codes or any(
+        p.status is Status.PASSED or _end(p, view[p.code]) < x.start_term for p in mine
+    ):
+        return None
+    mandatory = group.kind is PrereqKind.MANDATORY
+    fix: tuple[FixOp, ...] = ()
+    if mine:
+        first = min(mine, key=lambda p: _end(p, view[p.code]))
+        where = f"{first.code} is planned in {first.start_term}, not before"
+        for term in (_end(first, view[first.code]) + d for d in range(1, _SEARCH_TERMS + 1)):
+            if _can_run(view[x.code], term):
+                fix = (FixOp("update", item_id=x.item_id, start_term=str(term)),)
+                break
+    else:
+        where = "none of them is in the plan"
+        target = next((c for c in codes if c in view), None)
+        term = x.start_term + -1
+        while target and term >= floor and not _can_run(view[target], term):
+            term = term + -1
+        if target and term >= floor:
+            fix = (FixOp("add", code=target, start_term=str(term)),)
+    return Issue(
+        f"{'mandatory' if mandatory else 'recommended'}_prereq_missing",
+        Severity.ERROR if mandatory else Severity.WARNING,
+        x.item_id,
+        f"{x.code} needs {' or '.join(codes)} before it "
+        f"({'mandatory' if mandatory else 'recommended'}): {where}. "
+        "Plan it earlier or mark it passed.",
+        fix,
+        tuple(p.item_id for p in mine),
+    )
+
+
+def _pair_issues(
+    a: PlanItem, b: PlanItem, view: CatalogueView, active: list[PlanItem]
+) -> list[Issue]:
+    ia, ib = view[a.code], view[b.code]
+    found: list[Issue] = []
+    if b.code in ia.point_locks or a.code in ib.point_locks:
+        drop, keep = (a, b) if b.status is Status.PASSED else (b, a)
+        found.append(
+            Issue(
+                "point_lock_overlap",
+                Severity.ERROR,
+                drop.item_id,
+                f"{a.code} and {b.code} are not applicable together: credit counts for one.",
+                () if drop.status is Status.PASSED else (FixOp("remove", item_id=drop.item_id),),
+                (keep.item_id,),
+            )
+        )
+    if a.status is Status.PASSED and b.status is Status.PASSED:
+        return found  # history compared on today's schedule: nothing the student can fix
+    for kind, reason in (
+        ("schedule_clash", _schedule_clash(a, ia, b, ib)),
+        ("exam_clash", _exam_clash(a, ia, b, ib)),
+    ):
+        if reason:
+            mover, other = (a, b) if b.status is Status.PASSED else (b, a)
+            found.append(
+                Issue(
+                    kind,
+                    Severity.ERROR,
+                    mover.item_id,
+                    f"{a.code} and {b.code}: {reason}.",
+                    _move(mover, view, [i for i in active if i is not mover]),
+                    (other.item_id,),
+                )
+            )
+    return found
+
+
+def _item_issues(
+    x: PlanItem, view: CatalogueView, active: list[PlanItem], floor: Term
+) -> list[Issue]:
+    info = view[x.code]
+    found = [i for g in info.prereqs if (i := _prereq_issue(x, g, active, view, floor))]
+    if _offered(info, x.start_term) is False:
+        rest = [i for i in active if i is not x]
+        periods = ", ".join(p.value for p in info.offered_periods)
+        found.append(
+            Issue(
+                "not_offered",
+                Severity.WARNING,
+                x.item_id,
+                f"{x.code} is not offered in {x.start_term} (offered: {periods}).",
+                _move(x, view, rest) or _move(x, view, rest, avoid_clashes=False),
+            )
+        )
+    if x.start_term.period in _MAIN and not _blocks(info, x.start_term):
+        found.append(
+            Issue(
+                "schedule_unknown",
+                Severity.INFO,
+                x.item_id,
+                f"{x.code} has no known weekly schedule in {x.start_term}; "
+                "clashes cannot be checked.",
+            )
+        )
+    if info.ects is None:
+        found.append(
+            Issue(
+                "ects_unknown",
+                Severity.INFO,
+                x.item_id,
+                f"{x.code} has no ECTS value; it counts as 0.",
+            )
+        )
+    return found
+
+
+def _target_issues(
+    active: list[PlanItem], view: CatalogueView, target: float
+) -> tuple[list[Issue], tuple[TermEcts, ...]]:
+    total: dict[Term, float] = defaultdict(float)
+    passed: dict[Term, float] = defaultdict(float)
+    semester: dict[tuple[int, bool], dict[Term, float]] = defaultdict(lambda: defaultdict(float))
+    checked: set[tuple[int, bool]] = set()
+    for i in active:
+        for term, share in _shares(i, view[i.code]).items():
+            total[term] += share
+            passed[term] += share if i.status is Status.PASSED else 0.0
+            semester[_semester(term)][term] += share
+            if i.status is not Status.PASSED:
+                checked.add(_semester(term))
+    found: list[Issue] = []
+    for key in sorted(checked):
+        terms = sorted(semester[key])
+        got = sum(semester[key].values())
+        if abs(got - target) > ECTS_TOLERANCE + 1e-9:
+            found.append(
+                Issue(
+                    "ects_off_target",
+                    Severity.WARNING,
+                    None,
+                    f"{' + '.join(map(str, terms))}: {got:g} ECTS planned, target {target:g} "
+                    f"({abs(got - target):g} {'over' if got > target else 'under'}).",
+                    term=str(terms[0]),
+                )
+            )
+    by_term = tuple(
+        TermEcts(str(t), round(total[t], 2), round(passed[t], 2)) for t in sorted(total)
+    )
+    return found, by_term
+
+
+def validate(
+    plan: Plan, view: CatalogueView, groups: Mapping[str, list[str]] | None = None
+) -> PlanReport:
+    """Run every PLAN-05 check. ``groups`` maps a label to course codes for ECTS sums."""
+    issues = [
+        Issue(
+            "unknown_course",
+            Severity.ERROR,
+            i.item_id,
+            f"{i.code} is not in the catalogue, so it cannot be checked.",
+            (FixOp("remove", item_id=i.item_id),),
+        )
+        for i in plan.items
+        if i.code not in view
+    ]
+    active = [i for i in plan.items if i.code in view and i.status is not Status.FAILED]
+    live = [i for i in active if i.status in (Status.PLANNED, Status.ENROLLED)]
+    floor = min((i.start_term for i in plan.items), default=Term(0, Period.AUTUMN))
+
+    by_code: dict[str, list[PlanItem]] = defaultdict(list)
+    for i in sorted(active, key=lambda i: i.status is not Status.PASSED):  # keep a passed one
+        by_code[i.code].append(i)
+    for code, same in by_code.items():  # a failed attempt plus a retake is not a duplicate
+        issues += [
+            Issue(
+                "duplicate_course",
+                Severity.WARNING,
+                extra.item_id,
+                f"{code} is in the plan more than once.",
+                (FixOp("remove", item_id=extra.item_id),),
+                (same[0].item_id,),
+            )
+            for extra in same[1:]
+        ]
+    pairs: list[Issue] = []
+    truncated = False
+    for a, b in combinations(active, 2):
+        if a.code != b.code:
+            pairs += _pair_issues(a, b, view, active)
+        if len(pairs) > MAX_PAIR_ISSUES:  # something would be dropped
+            pairs, truncated = pairs[:MAX_PAIR_ISSUES], True
+            break
+    issues += pairs
+    for x in live:
+        issues += _item_issues(x, view, active, floor)
+    target_issues, by_term = _target_issues(active, view, plan.ects_target)
+    issues += target_issues
+
+    by_group = []
+    for label, codes in (groups or {}).items():
+        wanted = {c.upper() for c in codes}
+        hit = [i for i in active if i.code in wanted]
+        ects = [(view[i.code].ects or 0.0, i.status is Status.PASSED) for i in hit]
+        by_group.append(
+            GroupEcts(
+                label,
+                round(sum(e for e, _ in ects), 2),
+                round(sum(e for e, p in ects if p), 2),
+                tuple(dict.fromkeys(i.code for i in hit)),
+            )
+        )
+    start = {i.item_id: i.start_term.ordinal for i in plan.items}
+    issues.sort(key=lambda s: (start.get(s.item_id or "", 10**9), s.code))
+    return PlanReport(tuple(issues), by_term, tuple(by_group), truncated)

@@ -157,6 +157,17 @@ def academic_year_terms(start_year: int) -> list[Term]:
     return [first + i for i in range(PERIODS_PER_YEAR)]
 
 
-def span_terms(start: Term, span_periods: int) -> list[Term]:
-    """The `span_periods` consecutive terms a plan item occupies (PLAN-12)."""
-    return [start + i for i in range(max(span_periods, 0))]
+def span_terms(start: Term, span_periods: int, *, main_only: bool = False) -> list[Term]:
+    """The `span_periods` terms a plan item occupies (PLAN-12, ADR-003).
+
+    Consecutive periods by default (`Autumn + January`, `Spring + June`). With `main_only`, a
+    course that starts in autumn or spring steps through the 13-week periods only, autumn then
+    spring then autumn: a 26-week course runs autumn and spring, not autumn and January.
+    """
+    count = max(span_periods, 0)
+    if not main_only or start.period not in (Period.AUTUMN, Period.SPRING):
+        return [start + i for i in range(count)]
+    terms = [start]
+    for _ in range(count - 1):
+        terms.append(terms[-1] + (2 if terms[-1].period is Period.AUTUMN else 4))
+    return terms[:count]
