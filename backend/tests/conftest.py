@@ -1,3 +1,4 @@
+import hashlib
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -92,11 +93,25 @@ def pipeline_store(tmp_path: Path, fx: Callable[[str], str]) -> RawStore:
     return store
 
 
-def add_v1_fixtures(store: RawStore, commit: str = v1_files.COMMIT) -> None:
-    """Save the excerpts of the v1 files (tests/fixtures/v1/) as a fetch of ``commit`` would."""
+def fixture_pin() -> v1_files.Pin:
+    """A manifest for the excerpts in tests/fixtures/v1/ (the real one is for the full files)."""
+    return v1_files.Pin(
+        v1_files.COMMIT,
+        {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(V1_FIXTURES.iterdir())},
+    )
+
+
+def add_v1_fixtures(store: RawStore, pin: v1_files.Pin | None = None) -> None:
+    """Save the excerpts of the v1 files (tests/fixtures/v1/) as a fetch of the pin would."""
+    pin = pin or fixture_pin()
     for path in sorted(V1_FIXTURES.iterdir()):
-        url = v1_files.url(path.name, commit)
+        url = pin.url(path.name)
         store.save(url, url, path.read_bytes(), 200)
+
+
+@pytest.fixture
+def v1_pin() -> v1_files.Pin:
+    return fixture_pin()
 
 
 @pytest.fixture

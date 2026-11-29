@@ -2,6 +2,7 @@
 
 import hashlib
 from collections.abc import Callable
+from collections.abc import Set as AbstractSet
 from pathlib import Path
 
 import httpx
@@ -15,7 +16,9 @@ from dtuca.pipeline.normalise.offering import name_key, person_id
 from dtuca.pipeline.records import GradesRecord, Teacher
 from dtuca.pipeline.sources import v1
 from dtuca.pipeline.sources.v1 import files
-from dtuca.pipeline.sources.v1.load import PHONEBOOK_URL, _linked
+from dtuca.pipeline.sources.v1.files import Pin
+from dtuca.pipeline.sources.v1.load import PHONEBOOK_URL, _linked, split_glued
+from dtuca.pipeline.validate import validate
 
 YEARS = [f"{y}-{y + 1}" for y in range(2021, 2027)]
 V1_DIR = Path(__file__).parents[1] / "fixtures" / "v1"
@@ -23,12 +26,12 @@ V1_DIR = Path(__file__).parents[1] / "fixtures" / "v1"
 
 @pytest.fixture
 def merged(
-    pipeline_store: RawStore, add_v1: Callable[[RawStore], None]
+    pipeline_store: RawStore, add_v1: Callable[[RawStore], None], v1_pin: Pin
 ) -> tuple[Corpus, v1.V1Data]:
     """Our saved pages (see conftest ``pipeline_store``) with the v1 excerpts merged under them."""
     add_v1(pipeline_store)
     corpus = load_corpus(pipeline_store, YEARS)
-    data = v1.load_v1(pipeline_store, YEARS)
+    data = v1.load_v1(pipeline_store, YEARS, v1_pin)
     v1.merge_v1(corpus, data)
     return corpus, data
 
@@ -36,8 +39,10 @@ def merged(
 # --- load ---------------------------------------------------------------------------------
 
 
-def test_load_v1_parses_the_stored_files_and_keeps_their_hashes(v1_store: RawStore) -> None:
-    data = v1.load_v1(v1_store, ["2022-2023"])
+def test_load_v1_parses_the_stored_files_and_keeps_their_hashes(
+    v1_store: RawStore, v1_pin: Pin
+) -> None:
+    data = v1.load_v1(v1_store, ["2022-2023"], v1_pin)
     assert sorted(code for (year, code) in data.courses if year == "2022-2023") == [
         "01005", "01020", "01034", "02105", "02223", "KU002",
     ]  # fmt: skip
@@ -48,30 +53,114 @@ def test_load_v1_parses_the_stored_files_and_keeps_their_hashes(v1_store: RawSto
     assert ("02105", "2023-spring") in data.evals
     assert set(data.photos) == {"philip bille", "inge li gørtz"}
     assert data.commit == files.COMMIT
+    assert data.file_sha256 == {n: v1_pin.files[n] for n in v1_pin.expected(["2022-2023"])}
     for name, digest in data.file_sha256.items():
         assert digest == hashlib.sha256((V1_DIR / name).read_bytes()).hexdigest()
     assert (data.parse["v1_info"]["ok"], data.parse["v1_info"]["failed"]) == (6, 0)
     assert (data.parse["v1_grades"]["ok"], data.parse["v1_grades"]["skipped"]) == (5, 5)
     assert data.parse["v1_evals"]["ok"] == 4
-    assert data.missing == []
+    assert data.problems == []
 
 
-def test_load_v1_without_any_stored_file_says_what_to_do(tmp_path: Path) -> None:
-    with pytest.raises(v1.V1Missing, match="without --no-fetch"):
-        v1.load_v1(RawStore(tmp_path), ["2022-2023"])
+def test_load_v1_without_any_stored_file_says_what_to_do(tmp_path: Path, v1_pin: Pin) -> None:
+    with pytest.raises(v1.V1Missing, match="fetch --sources v1"):
+        v1.load_v1(RawStore(tmp_path), ["2022-2023"], v1_pin)
+    with pytest.raises(v1.V1Missing, match="no data for 2030-2031"):
+        v1.load_v1(RawStore(tmp_path), ["2030-2031"], v1_pin)
 
 
-def test_files_v1_does_not_have_are_listed_not_fatal(v1_store: RawStore) -> None:
-    data = v1.load_v1(v1_store, ["2022-2023", "2023-2024"])
-    assert "scraped_info_2023_2024.csv" in data.missing and data.courses
+def test_an_expected_file_that_is_missing_is_a_problem(v1_store: RawStore, v1_pin: Pin) -> None:
+    pin = Pin(v1_pin.commit, {**v1_pin.files, "scraped_info_2023_2024.csv": "0" * 64})
+    data = v1.load_v1(v1_store, ["2022-2023", "2023-2024"], pin)
+    assert data.problems == ["scraped_info_2023_2024.csv: not in the raw store"]
+    assert data.courses  # what is there is still used
 
 
-def test_a_broken_file_fails_that_source_only(v1_store: RawStore) -> None:
-    url = files.url("scraped_grades_F23.csv")
-    v1_store.save(url, url, b"COURSE,nothing\n02105,1\n", 200)
-    data = v1.load_v1(v1_store, ["2022-2023"])
+def test_a_file_with_another_hash_is_refused(v1_store: RawStore, v1_pin: Pin) -> None:
+    url = v1_pin.url("scraped_info_2022_2023.csv")
+    v1_store.save(url, url, b"<html>Not found</html>", 200)  # e.g. a changed branch or a proxy
+    data = v1.load_v1(v1_store, ["2022-2023"], v1_pin)
+    assert len(data.problems) == 1 and "is not the manifest's" in data.problems[0]
+    assert not any(y == "2022-2023" for (y, _) in data.courses)
+    assert "scraped_info_2022_2023.csv" not in data.file_sha256
+    bad = v1_pin.url("scraped_orbit_2022_2023.json")
+    v1_store.save(bad, bad, b"{}", 404)
+    assert (
+        "scraped_orbit_2022_2023.json: HTTP 404"
+        in v1.load_v1(v1_store, ["2022-2023"], v1_pin).problems
+    )
+
+
+def test_a_damaged_cached_copy_is_noticed_even_when_its_sidecar_says_all_is_well(
+    v1_store: RawStore, v1_pin: Pin
+) -> None:
+    doc = v1_store.latest(v1_pin.url("scraped_grades_F23.csv"))
+    assert doc is not None
+    doc.body_path.write_bytes(doc.body_path.read_bytes() + b"02105,1,1,1,1,1,1,1,1,1,1\n")
+    data = v1.load_v1(v1_store, ["2022-2023"], v1_pin)
+    assert data.problems == [data.problems[0]] and "scraped_grades_F23.csv" in data.problems[0]
+
+
+def _validated(corpus: Corpus) -> list[str]:
+    study_lines = {
+        r["raw_value"]: r["canonical_value"]
+        for r in vocabulary.seed_rows()
+        if r["kind"] == vocabulary.STUDY_LINE
+    }
+    return validate(normalise(corpus, study_lines)).errors
+
+
+def test_a_missing_wrong_or_unparseable_expected_file_blocks_the_release(
+    v1_store: RawStore, v1_pin: Pin
+) -> None:
+    years = ["2022-2023"]
+    clean = Corpus(tuple(years))
+    v1.merge_v1(clean, v1.load_v1(v1_store, years, v1_pin))
+    assert [e for e in _validated(clean) if e.startswith("v1:")] == []
+
+    junk = b"COURSE,nothing\n02105,1\n"  # right hash for the manifest, but not a grades file
+    url = v1_pin.url("scraped_grades_F23.csv")
+    v1_store.save(url, url, junk, 200)
+    pin = Pin(
+        v1_pin.commit, {**v1_pin.files, "scraped_grades_F23.csv": hashlib.sha256(junk).hexdigest()}
+    )
+    data = v1.load_v1(v1_store, years, pin)
     assert data.parse["v1_grades"]["failed"] == 1 and data.courses
     assert any("missing columns" in msg for (_, msg) in data.parse_errors)
+    broken = Corpus(tuple(years))
+    v1.merge_v1(broken, data)
+    errors = [e for e in _validated(broken) if e.startswith("v1:")]
+    assert len(errors) == 1 and "scraped_grades_F23.csv: cannot be parsed" in errors[0]
+
+    gone = Pin(v1_pin.commit, {**v1_pin.files, "scraped_evals_E22.csv": "1" * 64})
+    wrong = Corpus(tuple(years))
+    v1.merge_v1(wrong, v1.load_v1(v1_store, years, gone))
+    assert any("scraped_evals_E22.csv: sha256" in e for e in _validated(wrong))
+
+
+def test_a_long_cell_parses_and_the_csv_limit_is_left_as_it_was() -> None:
+    import csv
+
+    from dtuca.pipeline.sources.v1.parse import parse_info_csv
+
+    before = csv.field_size_limit()
+    header = fx_header()
+    row = ["02105"] + [""] * (len(header) - 1)
+    row[header.index("Content")] = "x" * 300_000
+    row[header.index("Point( ECTS )")] = "5"
+    row[header.index("Last updated")] = "1. maj, 2022"
+    text = ",".join(header) + "\n" + ",".join(row) + "\n"
+    assert parse_info_csv(text, "2022-2023").records.courses["02105"].content_untrusted
+    assert csv.field_size_limit() == before
+
+
+def fx_header() -> list[str]:
+    return (
+        (V1_DIR / "scraped_info_2022_2023.csv")
+        .read_text(encoding="utf-8")
+        .splitlines()[0]
+        .split(",")
+    )
 
 
 # --- merge --------------------------------------------------------------------------------
@@ -150,23 +239,94 @@ def test_teachers_are_linked_to_one_known_phone_book_id(merged: tuple[Corpus, v1
 
 def test_one_five_ects_is_not_mistaken_for_fifteen(merged: tuple[Corpus, v1.V1Data]) -> None:
     corpus, data = merged
-    record = data.courses[("2022-2023", "02105")].model_copy(update={"ects_raw": "15"})
-    data.courses[("2022-2023", "02105")] = record
-    ours = corpus.courses[("2026-2027", "02105")].model_copy(update={"ects_raw": "1,5"})
-    other = Corpus(tuple(YEARS), courses={("2026-2027", "02105"): ours})
-    v1.merge_v1(other, data)
-    assert other.courses[("2022-2023", "02105")].ects_raw == "1,5"
-    assert other.provenance["v1"]["used"]["ects_fixed"] == 1
+    data.courses[("2022-2023", "02105")] = data.courses[("2022-2023", "02105")].model_copy(
+        update={"ects_raw": "15"}
+    )
+    ours = corpus.courses[("2026-2027", "02105")]
+
+    def run(ects: str | None) -> Corpus:
+        courses = (
+            {}
+            if ects is None
+            else {("2026-2027", "02105"): ours.model_copy(update={"ects_raw": ects})}
+        )
+        other = Corpus(tuple(YEARS), courses=courses)
+        v1.merge_v1(other, data)
+        return other
+
+    fixed = run("1,5")  # a page of ours says 1,5
+    assert fixed.courses[("2022-2023", "02105")].ects_raw == "1,5"
+    assert fixed.provenance["v1"]["used"]["ects_fixed"] == 1 and not ects_warnings(fixed)
+    assert run("15").courses[("2022-2023", "02105")].ects_raw == "15"  # ours says 15: resolved
+    assert not ects_warnings(run("15"))
+    unresolved = run(None)  # no evidence: kept, and counted in a warning
+    assert unresolved.courses[("2022-2023", "02105")].ects_raw == "15"
+    assert ects_warnings(unresolved)
+    assert "ECTS 15" in "".join(_validated_warnings(unresolved))
 
 
-def test_provenance_names_the_commit_and_every_file(merged: tuple[Corpus, v1.V1Data]) -> None:
+def ects_warnings(corpus: Corpus) -> list[str]:
+    return [w for w in corpus.provenance["v1"]["warnings"] if "ECTS 15 that may be 1,5" in w]
+
+
+def _validated_warnings(corpus: Corpus) -> list[str]:
+    study_lines = {
+        r["raw_value"]: r["canonical_value"]
+        for r in vocabulary.seed_rows()
+        if r["kind"] == vocabulary.STUDY_LINE
+    }
+    return validate(normalise(corpus, study_lines)).warnings
+
+
+def test_names_v1_ran_together_are_split_at_known_people_or_kept_whole() -> None:
+    glued = Teacher(
+        name="Vibeke Rønn Kaj-Åge Henneberg", role="co", email="khen@dtu.dk"
+    )  # real v1 cell: Vibeke Rønn had no contact data
+    parts, unsure = split_glued(glued, {"kaj-åge henneberg"})
+    assert [(t.name, t.email) for t in parts] == [
+        ("Vibeke Rønn", None),
+        ("Kaj-Åge Henneberg", "khen@dtu.dk"),
+    ] and not unsure
+    parts, unsure = split_glued(glued, {"vibeke rønn"})  # the first part is the known one
+    assert [t.name for t in parts] == ["Vibeke Rønn", "Kaj-Åge Henneberg"] and not unsure
+    # nobody known: one name, and no e-mail that might belong to someone else
+    parts, unsure = split_glued(glued, set())
+    assert [(t.name, t.email) for t in parts] == [
+        ("Vibeke Rønn Kaj-Åge Henneberg", None)
+    ] and unsure
+    # a known whole name, a short name, or a one-word part are left alone
+    assert split_glued(glued, {"vibeke rønn kaj-åge henneberg"})[1] is False
+    short = Teacher(name="Anne Marie Hansen", role="main", email="a@dtu.dk")
+    assert split_glued(short, {"marie hansen"}) == ([short], False)
+
+
+def test_glued_names_are_counted_in_a_validation_warning(
+    merged: tuple[Corpus, v1.V1Data],
+) -> None:
+    _, data = merged
+    row = data.courses[("2022-2023", "01005")]
+    data.courses[("2022-2023", "01005")] = row.model_copy(
+        update={"teachers": [Teacher(name="Zed Qux Yan Wei", role="main", email="zq@dtu.dk")]}
+    )
+    corpus = Corpus(tuple(YEARS))
+    v1.merge_v1(corpus, data)
+    t = corpus.courses[("2022-2023", "01005")].teachers[0]
+    assert (t.name, t.email) == ("Zed Qux Yan Wei", None)
+    assert any("look like several people" in w for w in _validated_warnings(corpus))
+
+
+def test_provenance_names_the_commit_every_file_and_the_known_limits(
+    merged: tuple[Corpus, v1.V1Data],
+) -> None:
     corpus, data = merged
     p = corpus.provenance["v1"]
     assert p["commit"] == files.COMMIT and p["repo"] == "JonatanRasmussen/dtu-course-browser"
     assert p["files"] == dict(sorted(data.file_sha256.items())) and len(p["files"]) == 13
-    assert "scraped_info_2021_2022.csv" in p["files_not_in_v1"]
-    assert set(p["used"]) >= {"offerings", "grade_terms", "eval_terms"}
+    assert p["problems"] == [] and set(p["used"]) >= {"offerings", "grade_terms", "eval_terms"}
     assert corpus.parse["v1_info"]["ok"] == 10
+    limits = " ".join(p["known_limits"])
+    for needle in ("hidden", "Ikke godkendt", "January", "ECTS 1,5"):
+        assert needle in limits
 
 
 def test_people_get_the_portrait_url_by_name(merged: tuple[Corpus, v1.V1Data]) -> None:
@@ -196,19 +356,30 @@ def test_people_get_the_portrait_url_by_name(merged: tuple[Corpus, v1.V1Data]) -
 # --- fetch --------------------------------------------------------------------------------
 
 
-async def test_fetch_v1_downloads_once_and_then_serves_from_the_store(tmp_path: Path) -> None:
-    requests: list[str] = []
-
+def serve(
+    requests: list[str],
+    tampered: AbstractSet[str] = frozenset(),
+    redirect: AbstractSet[str] = frozenset(),
+) -> httpx.MockTransport:
     def handler(req: httpx.Request) -> httpx.Response:
         requests.append(str(req.url))
-        path = Path(req.url.path)
-        if (V1_DIR / path.name).exists() and req.url.host == "raw.githubusercontent.com":
-            return httpx.Response(200, content=(V1_DIR / path.name).read_bytes())
+        name = Path(req.url.path).name
+        if name in redirect:
+            return httpx.Response(302, headers={"location": "https://evil.example/x.csv"})
+        if (V1_DIR / name).exists() and req.url.host == "raw.githubusercontent.com":
+            body = (V1_DIR / name).read_bytes()
+            return httpx.Response(200, content=body + b"\n" if name in tampered else body)
         return httpx.Response(404, text="404: Not Found")
 
-    store = RawStore(tmp_path)
-    transport = httpx.MockTransport(handler)
-    counts = await v1.fetch_v1(store, ["2022-2023"], transport=transport)
+    return httpx.MockTransport(handler)
+
+
+async def test_fetch_v1_downloads_once_and_then_serves_from_the_store(
+    tmp_path: Path, v1_pin: Pin
+) -> None:
+    requests: list[str] = []
+    store, transport = RawStore(tmp_path), serve(requests)
+    counts = await v1.fetch_v1(store, ["2022-2023"], v1_pin, transport=transport)
     assert counts == {"fetched": 7}
     assert all(
         u.startswith(
@@ -216,12 +387,64 @@ async def test_fetch_v1_downloads_once_and_then_serves_from_the_store(tmp_path: 
         )
         for u in requests
     )
-    assert v1.load_v1(store, ["2022-2023"]).courses
-    again = await v1.fetch_v1(store, ["2022-2023"], transport=transport)
+    assert v1.load_v1(store, ["2022-2023"], v1_pin).courses
+    again = await v1.fetch_v1(store, ["2022-2023"], v1_pin, transport=transport)
     assert again == {"cached": 7} and len(requests) == 7  # --no-fetch behaviour: nothing asked
+    assert await v1.fetch_v1(store, ["2030-2031"], v1_pin, transport=transport) == {}
 
-    counts = await v1.fetch_v1(store, ["2023-2024"], transport=transport)
-    assert counts == {"fetched": 7, "http_error": 7}  # v1 has none of them in the fixtures
+
+async def test_a_download_that_is_not_the_manifests_file_is_refused_and_not_stored(
+    tmp_path: Path, v1_pin: Pin
+) -> None:
+    store = RawStore(tmp_path)
+    counts = await v1.fetch_v1(
+        store, ["2022-2023"], v1_pin, transport=serve([], tampered={"scraped_info_2022_2023.csv"})
+    )
+    assert counts == {"fetched": 6, "failed": 1}
+    assert store.latest(v1_pin.url("scraped_info_2022_2023.csv")) is None  # never cached
+
+
+async def test_redirects_are_not_followed(tmp_path: Path, v1_pin: Pin) -> None:
+    requests: list[str] = []
+    store = RawStore(tmp_path)
+    counts = await v1.fetch_v1(
+        store,
+        ["2022-2023"],
+        v1_pin,
+        transport=serve(requests, redirect={"scraped_orbit_2022_2023.json"}),
+    )
+    assert counts == {"fetched": 6, "failed": 1}
+    assert not any("evil.example" in u for u in requests)
+
+
+async def test_a_cached_copy_that_changed_is_reported_by_fetch(tmp_path: Path, v1_pin: Pin) -> None:
+    store, transport = RawStore(tmp_path), serve([])
+    await v1.fetch_v1(store, ["2022-2023"], v1_pin, transport=transport)
+    doc = store.latest(v1_pin.url("scraped_evals_E22.csv"))
+    assert doc is not None
+    doc.body_path.write_bytes(b"damaged")
+    assert await v1.fetch_v1(store, ["2022-2023"], v1_pin, transport=transport) == {
+        "cached": 6,
+        "failed": 1,
+    }
+
+
+def test_the_raw_store_only_takes_the_v1_repository_from_its_host(tmp_path: Path) -> None:
+    store = RawStore(tmp_path)
+    ok = (
+        "https://raw.githubusercontent.com/JonatanRasmussen/dtu-course-browser/"
+        + "a" * 40
+        + "/x.csv"
+    )
+    assert store.latest(ok) is None  # allowed: nothing stored yet
+    for bad in (
+        "https://raw.githubusercontent.com/someone/else/main/x.csv",
+        "https://raw.githubusercontent.com/JonatanRasmussen/dtu-course-browser-fork/x.csv",
+        "https://raw.githubusercontent.com/JonatanRasmussen/dtu-course-browser/../../evil/x.csv",
+        "http://raw.githubusercontent.com/JonatanRasmussen/dtu-course-browser/x.csv",
+    ):
+        with pytest.raises(ValueError, match="refusing key"):
+            store.latest(bad)
 
 
 # --- command line -------------------------------------------------------------------------
@@ -240,6 +463,19 @@ def test_cli_takes_v1_as_a_source_and_pins_the_commit() -> None:
     )
     assert args.sources == ["v1", "info", "grades", "evals"] and args.v1_commit == files.COMMIT
     assert len(args.years) == 7 and args.no_fetch
+
+
+def test_cli_refuses_a_branch_instead_of_a_commit_and_contradicting_flags(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    raw = ["--raw-store", str(tmp_path)]
+    code = cli.main(
+        [*raw, "fetch", "--years", "2022-2023", "--sources", "v1", "--v1-commit", "main"]
+    )
+    assert code == 2 and "40-character commit SHA" in capsys.readouterr().out
+    code = cli.main([*raw, "run", "--years", "2022-2023", "--sources", "v1", "--no-v1"])
+    assert code == 2 and "contradicts" in capsys.readouterr().out
+    assert cli._build_parser().parse_args(["run", "--years", "2022-2023", "--no-v1"]).no_v1
 
 
 def test_cli_rejects_unknown_sources_and_names_v1(

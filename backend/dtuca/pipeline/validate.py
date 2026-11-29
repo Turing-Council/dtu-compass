@@ -2,7 +2,8 @@
 
 Blocking (``errors``): payloads that do not match the catalogue contract, rows pointing at
 nothing, duplicate keys, an unknown study-line name (CAT-08), more than 5 % of the previous
-release's offerings lost, or more than 5 % of a source's pages failing to parse. Everything else
+release's offerings lost, more than 5 % of a source's pages failing to parse, or an expected v1
+file that is missing, has the wrong hash or cannot be parsed. Everything else
 (``warnings``: ambiguous period spans, unreadable values, a sample diff) is for a human.
 Pure: the previous release comes in as ``PreviousRelease``.
 """
@@ -142,6 +143,10 @@ def validate(rows: ReleaseRows, previous: PreviousRelease | None = None) -> Vali
             errors.append(f"{source}: {c['failed']} of {attempted} pages failed to parse")
     for e in rows.sources.get("parse_errors", [])[:5]:
         warnings.append(f"parse: {e['count']} x {e['source']}: {e['error']}")
+
+    v1 = rows.sources.get("v1") or {}
+    errors += [f"v1: {p}" for p in v1.get("problems", [])]  # an expected file is missing or wrong
+    warnings += v1.get("warnings", [])
 
     ambiguous = [i for i in rows.issues if i.kind == "ambiguous_span"]
     if ambiguous:

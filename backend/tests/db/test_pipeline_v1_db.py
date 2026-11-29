@@ -18,8 +18,8 @@ from dtuca.domain.metrics import GradeCounts
 from dtuca.pipeline.export import export_release
 from dtuca.pipeline.fetch import RawStore
 from dtuca.pipeline.publish import current_release_id, publish
-from dtuca.pipeline.run import normalise_and_store
-from dtuca.pipeline.sources.v1 import COMMIT
+from dtuca.pipeline.run import normalise_and_store, previous_v1_commit, resolve_v1
+from dtuca.pipeline.sources.v1 import COMMIT, Pin, pinned
 
 pytestmark = pytest.mark.db
 
@@ -39,8 +39,10 @@ def store(pipeline_store: RawStore, add_v1: Callable[[RawStore], None]) -> RawSt
     return pipeline_store
 
 
-def test_snapshot_has_v1_history_and_our_current_pages(session: Session, store: RawStore) -> None:
-    result = normalise_and_store(session, store, YEARS, publish_if_valid=True, v1_commit=COMMIT)
+def test_snapshot_has_v1_history_and_our_current_pages(
+    session: Session, store: RawStore, v1_pin: Pin
+) -> None:
+    result = normalise_and_store(session, store, YEARS, publish_if_valid=True, v1=v1_pin)
     assert result.report.ok and result.published, result.report.errors
     release = session.get(m.DatasetRelease, result.release_id)
     assert release is not None
@@ -76,11 +78,13 @@ def test_snapshot_has_v1_history_and_our_current_pages(session: Session, store: 
     assert "2023-spring" not in {t.term for t in snap.term_stats["KU002"]}  # unknown, not hidden
 
 
-def test_portraits_reach_existing_persons_on_publish(session: Session, store: RawStore) -> None:
+def test_portraits_reach_existing_persons_on_publish(
+    session: Session, store: RawStore, v1_pin: Pin
+) -> None:
     first = normalise_and_store(session, store, YEARS, publish_if_valid=True)  # without v1
     assert session.get(m.Person, "dtu-53341").photo_url is None  # type: ignore[union-attr]
 
-    second = normalise_and_store(session, store, YEARS, v1_commit=COMMIT)
+    second = normalise_and_store(session, store, YEARS, v1=v1_pin)
     release = session.get(m.DatasetRelease, second.release_id)
     assert release is not None
     updates = release.sources_json["person_updates"]
@@ -100,9 +104,9 @@ def test_portraits_reach_existing_persons_on_publish(session: Session, store: Ra
 
 
 def test_the_export_carries_the_portrait_url(
-    session: Session, store: RawStore, tmp_path: Path
+    session: Session, store: RawStore, tmp_path: Path, v1_pin: Pin
 ) -> None:
-    result = normalise_and_store(session, store, YEARS, publish_if_valid=True, v1_commit=COMMIT)
+    result = normalise_and_store(session, store, YEARS, publish_if_valid=True, v1=v1_pin)
     out = tmp_path / "release.jsonl.gz"
     export_release(session, result.release_id, out)
     with gzip.open(out, "rt", encoding="utf-8") as f:
@@ -110,3 +114,37 @@ def test_the_export_carries_the_portrait_url(
     people = {d["r"]["id"]: d["r"] for d in docs if d.get("t") == "person"}
     assert people["dtu-53341"]["photo_url"].startswith("https://orbit.dtu.dk/")
     assert docs[0]["release"]["sources_json"]["v1"]["commit"] == COMMIT
+
+
+def test_a_run_continues_with_the_v1_commit_of_the_live_release(
+    session: Session, store: RawStore, v1_pin: Pin
+) -> None:
+    assert previous_v1_commit(session) is None
+    assert resolve_v1(session, False, COMMIT) == (None, None)  # nothing live: no v1 unasked
+    first = normalise_and_store(session, store, YEARS, publish_if_valid=True, v1=v1_pin)
+    assert first.published and previous_v1_commit(session) == COMMIT
+    release = session.get(m.DatasetRelease, first.release_id)
+    assert release is not None and release.sources_json["v1"]["known_limits"]
+
+    # without --sources v1 the run goes on with it, and says so
+    pin, note = resolve_v1(session, False, COMMIT)
+    assert pin == pinned() and note and COMMIT in note and "--no-v1" in note
+    assert resolve_v1(session, True, COMMIT) == (pinned(), None)
+    # an explicit --no-v1 leaves it out; the loss check then blocks the release
+    assert resolve_v1(session, False, COMMIT, disabled=True) == (None, None)
+    without = normalise_and_store(session, store, YEARS, v1=None)
+    assert not without.report.ok and any("are missing" in e for e in without.report.errors)
+    # a commit nobody has a manifest for is an error, not a silent unverified import
+    with pytest.raises(ValueError, match="no manifest for commit"):
+        resolve_v1(session, True, "0" * 40)
+
+
+def test_an_expected_v1_file_that_is_wrong_keeps_the_release_a_candidate(
+    session: Session, store: RawStore, v1_pin: Pin
+) -> None:
+    url = v1_pin.url("scraped_info_2022_2023.csv")
+    store.save(url, url, b"<html>moved</html>", 200)
+    result = normalise_and_store(session, store, YEARS, publish_if_valid=True, v1=v1_pin)
+    assert not result.report.ok and not result.published
+    assert any(e.startswith("v1: scraped_info_2022_2023.csv: sha256") for e in result.report.errors)
+    assert current_release_id(session) is None

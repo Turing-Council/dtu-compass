@@ -15,10 +15,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-# raw.githubusercontent.com: the pinned v1 dataset (dtuca.pipeline.sources.v1).
-ALLOWED_HOSTS = frozenset(
-    {"kurser.dtu.dk", "karakterer.dtu.dk", "evaluering.dtu.dk", "raw.githubusercontent.com"}
-)
+ALLOWED_HOSTS = frozenset({"kurser.dtu.dk", "karakterer.dtu.dk", "evaluering.dtu.dk"})
+# The one other place we store things from: the v1 dataset's repository on its raw-file host,
+# nothing else on that host (dtuca.pipeline.sources.v1).
+ALLOWED_PATH_PREFIXES = {"raw.githubusercontent.com": "/JonatanRasmussen/dtu-course-browser/"}
 
 
 def request_key(url: str, form: dict[str, str] | None = None) -> str:
@@ -48,9 +48,17 @@ class RawStore:
         """Directory of a key. Scraped text must not pick where we read or write: only https
         URLs on the DTU hosts are accepted, and the result must stay inside the store root."""
         parts = urlsplit(key)
-        host = parts.hostname
-        if parts.scheme != "https" or host not in ALLOWED_HOSTS:
-            raise ValueError(f"refusing key outside the DTU hosts: {key!r}")
+        host = parts.hostname or ""
+        prefix = ALLOWED_PATH_PREFIXES.get(host)
+        if parts.scheme != "https" or not (
+            host in ALLOWED_HOSTS
+            or (
+                prefix is not None
+                and parts.path.startswith(prefix)
+                and ".." not in parts.path.split("/")
+            )
+        ):
+            raise ValueError(f"refusing key outside the allowed sources: {key!r}")
         d = self.root / host / hashlib.sha256(key.encode()).hexdigest()[:16]
         if not d.resolve().is_relative_to(self.root.resolve()):
             raise ValueError(f"refusing key that resolves outside the raw store: {key!r}")

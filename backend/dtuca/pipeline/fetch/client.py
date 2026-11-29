@@ -75,6 +75,8 @@ class Fetcher:
         backoff_s: float = 1.0,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        follow_redirects: bool = True,
+        accept: Callable[[FetchRequest, bytes], str | None] | None = None,
     ) -> None:
         self.store = store
         self.max_per_host = max_per_host
@@ -82,6 +84,8 @@ class Fetcher:
         self.retries = retries  # extra attempts after the first
         self.backoff_s = backoff_s
         self._sleep = sleep
+        # ``accept(request, body)`` returns an error to refuse a response: nothing is stored
+        self._accept = accept
         self._sems: dict[str, asyncio.Semaphore] = {}
         # One client = one cookie jar, so the kurser.dtu.dk session cookie is primed once.
         mounts: dict[str, httpx.AsyncBaseTransport] = {}
@@ -91,7 +95,7 @@ class Fetcher:
         self._client = httpx.AsyncClient(
             headers={"User-Agent": USER_AGENT, "Accept-Language": "en"},
             timeout=TIMEOUT_S,
-            follow_redirects=True,
+            follow_redirects=follow_redirects,
             transport=transport,
             mounts=mounts,
         )
@@ -150,6 +154,8 @@ class Fetcher:
             if host == "kurser.dtu.dk" and _RELOAD_MARKER in body and len(body) < 2000:
                 error, primed = "cookie priming page", True  # cookie is set now; ask again
                 continue
+            if self._accept and (refused := self._accept(req, body)):
+                return FetchOutcome(req, None, error=refused)
             doc = self.store.save(req.key, req.url, body, status, etag)
             return FetchOutcome(req, doc)
         return FetchOutcome(req, None, error=error)

@@ -64,9 +64,7 @@ def _build_parser() -> argparse.ArgumentParser:
     f.add_argument("--codes", type=_csv, help="explicit course codes instead of the archive list")
     f.add_argument("--max-age", type=_age, default=timedelta(days=7), help="skip fresher copies")
     f.add_argument("--concurrency", type=int, default=4, help="requests in flight per host")
-    f.add_argument(
-        "--v1-commit", default=v1.COMMIT, help="commit of the v1 dataset (default: pinned)"
-    )
+    f.add_argument("--v1-commit", default=v1.COMMIT, help="40-hex commit of v1 (needs a manifest)")
     sub.add_parser("parse", help="parse the raw store, print ok/failed per source")
     r = sub.add_parser("run", help="fetch, parse, normalise, validate, optionally publish")
     r.add_argument("--years", type=_years, required=True, help="e.g. 2020-2021..2026-2027")
@@ -75,10 +73,13 @@ def _build_parser() -> argparse.ArgumentParser:
     r.add_argument("--codes", type=_csv, help="explicit course codes instead of the archive list")
     r.add_argument("--max-age", type=_age, default=timedelta(days=7), help="skip fresher copies")
     r.add_argument("--concurrency", type=int, default=4, help="requests in flight per host")
-    r.add_argument(
-        "--v1-commit", default=v1.COMMIT, help="commit of the v1 dataset (default: pinned)"
-    )
+    r.add_argument("--v1-commit", default=v1.COMMIT, help="40-hex commit of v1 (needs a manifest)")
     r.add_argument("--no-fetch", action="store_true", help="normalise what the raw store has")
+    r.add_argument(
+        "--no-v1",
+        action="store_true",
+        help="do not continue with v1 although the live release was built with it",
+    )
     r.add_argument("--publish", action="store_true", help="switch the live release if valid")
     pub = sub.add_parser("publish", help="publish a candidate release")
     pub.add_argument("release_id", type=int)
@@ -113,13 +114,21 @@ async def _fetch(args: argparse.Namespace) -> int:
             summary = await run_fetch(fetcher, args.years, dtu, limit=args.limit, codes=args.codes)
         by_source = summary.by_source
     if V1_SOURCE in args.sources:
+        try:
+            pin = v1.pin_for(args.v1_commit)
+        except ValueError as e:
+            print(e)
+            return 2
         by_source[V1_SOURCE] = await v1.fetch_v1(
-            store, args.years, args.v1_commit, concurrency=args.concurrency
+            store, args.years, pin, concurrency=args.concurrency
         )
     print(f"raw store: {args.raw_store.resolve()}")
     print(f"{'source':<10}{'fetched':>9}{'cached':>9}{'http>=400':>11}{'failed':>8}")
     for source, c in sorted(by_source.items()):
         print(f"{source:<10}{c['fetched']:>9}{c['cached']:>9}{c['http_error']:>11}{c['failed']:>8}")
+    if by_source.get(V1_SOURCE, Counter())["failed"]:
+        print("some v1 files could not be fetched or do not match the manifest")
+        return 1
     return 0
 
 
@@ -168,11 +177,14 @@ def _print_report(report: ValidationReport) -> None:
 
 
 async def _run(args: argparse.Namespace) -> int:
+    if args.no_v1 and V1_SOURCE in args.sources:
+        print("--no-v1 contradicts --sources v1")
+        return 2
     from sqlalchemy.orm import Session
 
     from dtuca.db.session import make_engine
     from dtuca.pipeline.publish import RunInProgress, run_lock
-    from dtuca.pipeline.run import normalise_and_store
+    from dtuca.pipeline.run import normalise_and_store, resolve_v1
 
     engine = make_engine()
     try:
@@ -182,17 +194,22 @@ async def _run(args: argparse.Namespace) -> int:
                 if code:
                     return code
             with Session(engine, expire_on_commit=False) as session:
+                pin, note = resolve_v1(
+                    session, V1_SOURCE in args.sources, args.v1_commit, disabled=args.no_v1
+                )
+                if note:
+                    print(note)
                 result = normalise_and_store(
                     session,
                     RawStore(args.raw_store),
                     args.years,
                     publish_if_valid=args.publish,
-                    v1_commit=args.v1_commit if V1_SOURCE in args.sources else None,
+                    v1=pin,
                 )
     except RunInProgress as e:
         print(f"{e}; try again when it has finished")
         return 3
-    except v1.V1Missing as e:
+    except (v1.V1Missing, ValueError) as e:
         print(e)
         return 2
     finally:

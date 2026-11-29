@@ -31,24 +31,46 @@ def fx(name: str) -> str:
 # --- no code from the dataset ever runs ---------------------------------------------------
 
 
-def test_nothing_in_dtuca_loads_pickles() -> None:
-    """The .pkl files next to the CSVs run code when loaded (issue #46)."""
+def test_nothing_in_dtuca_loads_pickles_or_runs_dataset_text() -> None:
+    """The .pkl files next to the CSVs run code when loaded (issue #46); no deserialiser or
+    evaluator that does is used anywhere in dtuca/."""
     source = Path(__file__).parents[2] / "dtuca"
+    forbidden = re.compile(
+        r"pickle|\.pkl\b|marshal|shelve|\bdill\b|joblib|yaml\.load|\b(?:eval|exec)\s*\(", re.I
+    )
     offenders = [
         str(p.relative_to(source))
         for p in source.rglob("*.py")
-        if re.search(r"pickle|\.pkl\b|marshal|\beval\(", p.read_text(encoding="utf-8"), re.I)
+        if forbidden.search(p.read_text(encoding="utf-8"))
     ]
     assert offenders == []
 
 
-def test_only_csv_and_json_can_be_addressed() -> None:
+def test_only_csv_and_json_at_a_full_commit_sha_can_be_addressed() -> None:
     for name in ("scraped_info_2022_2023.pkl", "scraped_grades_F23.pickle", "../x.csv", "a/b.json"):
         with pytest.raises(ValueError, match="not a v1 CSV/JSON"):
-            files.url(name)
-    assert files.url("scraped_grades_F23.csv").endswith(
+            files.url(name, files.COMMIT)
+    for commit in ("main", "v1.0", files.COMMIT[:12], files.COMMIT.upper(), files.COMMIT + "0", ""):
+        with pytest.raises(ValueError, match="40-character commit SHA"):
+            files.url("scraped_grades_F23.csv", commit)
+    assert files.url("scraped_grades_F23.csv", files.COMMIT).endswith(
         f"/{files.COMMIT}/scraped_data/scraped_grades_F23.csv"
     )
+
+
+def test_the_manifest_lists_every_file_of_the_pinned_years() -> None:
+    pin = files.pinned()
+    years = [f"{y}-{y + 1}" for y in range(2020, 2027)]
+    assert pin.commit == files.COMMIT and pin.expected(years) == files.names_for(years)
+    assert len(pin.files) == 49 and all(
+        re.fullmatch(r"[0-9a-f]{64}", h) for h in pin.files.values()
+    )
+    assert pin.expected(["2030-2031"]) == []  # v1 has nothing for years it does not cover
+    assert files.pin_for(files.COMMIT) == pin
+    with pytest.raises(ValueError, match="no manifest for commit"):
+        files.pin_for("0" * 40)
+    with pytest.raises(ValueError, match="40-character"):
+        files.pin_for("main")
 
 
 def test_file_names_of_a_year() -> None:

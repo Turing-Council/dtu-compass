@@ -36,8 +36,7 @@ from dtuca.pipeline.records import (
     Teacher,
 )
 
-csv.field_size_limit(1 << 24)  # the longest v1 cell is ~100 kB of course text
-
+MAX_CELL = 1 << 24  # the longest v1 cell is ~100 kB of course text; the csv default is 128 kB
 MAX_LIST_CELL = 200  # chars; an evaluation list is ~20
 MAX_STUDY_LINES_CELL = 20_000
 
@@ -53,10 +52,13 @@ class Parsed[T]:
 
 
 def _rows(text: str, required: tuple[str, ...]) -> tuple[list[str], list[list[str]]]:
+    previous = csv.field_size_limit(MAX_CELL)  # a process-wide setting: put back what was there
     try:
-        rows = list(csv.reader(io.StringIO(text.lstrip("﻿"), newline="")))
+        rows = list(csv.reader(io.StringIO(text.lstrip("\ufeff"), newline="")))
     except csv.Error as e:
         raise V1FormatError(f"not CSV: {e}") from e
+    finally:
+        csv.field_size_limit(previous)
     if not rows:
         raise V1FormatError("empty file")
     header = rows[0]
@@ -94,8 +96,9 @@ _ECTS = re.compile(r"\d+")
 
 def _ects(value: str | None) -> str | None:
     """v1 read ``7,5`` as 75 and divided values above 21 by ten; a leading zero is ``0,5``. A
-    round ten (30) is a real value. ``15`` is kept though it is 1,5 about one time in twelve
-    (shortcut: such a course reads as 15 until a page we fetched ourselves replaces it)."""
+    round ten (30) is a real value. ``15`` is kept though it is 1,5 about one time in four (in
+    our own pages 14 of 60); ``merge_v1`` resolves it from a page of ours for the same code and
+    reports the rest."""
     text = _text(value)
     if text is None or not _ECTS.fullmatch(text):
         return text
