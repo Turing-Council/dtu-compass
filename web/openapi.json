@@ -1257,6 +1257,66 @@
         "title": "GetDatasetInfoOut",
         "type": "object"
       },
+      "GradeCountsOut": {
+        "additionalProperties": false,
+        "description": "Students per grade in one term; JSON keys are the grade labels.",
+        "properties": {
+          "-3": {
+            "title": "-3",
+            "type": "integer"
+          },
+          "00": {
+            "title": "00",
+            "type": "integer"
+          },
+          "02": {
+            "title": "02",
+            "type": "integer"
+          },
+          "10": {
+            "title": "10",
+            "type": "integer"
+          },
+          "12": {
+            "title": "12",
+            "type": "integer"
+          },
+          "4": {
+            "title": "4",
+            "type": "integer"
+          },
+          "7": {
+            "title": "7",
+            "type": "integer"
+          },
+          "absent": {
+            "title": "Absent",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "12",
+          "10",
+          "7",
+          "4",
+          "02",
+          "00",
+          "-3",
+          "passed",
+          "failed",
+          "absent"
+        ],
+        "title": "GradeCountsOut",
+        "type": "object"
+      },
       "GradeInfo": {
         "additionalProperties": false,
         "properties": {
@@ -1359,7 +1419,7 @@
                 "type": "null"
               }
             ],
-            "description": "Grade histogram of the latest term with grades on karakterer.dtu.dk.",
+            "description": "Grade histogram of the latest term with visible grades on karakterer.dtu.dk.",
             "title": "Grades Url"
           },
           "kurser_url": {
@@ -1731,17 +1791,13 @@
           "grade_counts": {
             "anyOf": [
               {
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "type": "object"
+                "$ref": "#/components/schemas/GradeCountsOut"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Students per grade: keys 12, 10, 7, 4, 02, 00, -3, passed, failed, absent; null when hidden or no data.",
-            "title": "Grade Counts"
+            "description": "Students per grade (keys 12 .. -3, passed, failed, absent); null unless ok."
           },
           "grade_state": {
             "$ref": "#/components/schemas/GradeState"

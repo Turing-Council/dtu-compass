@@ -293,7 +293,9 @@ def term_snapshot() -> Snapshot:
     return snapshot(
         offering("05001"),
         offering("05002"),
+        offering("05003"),
         term_stats=(
+            TermStatRec(code="05003", term="2024-autumn", grade_counts=_grades(g7=50, g4=50)),
             TermStatRec(
                 code="05001", term="2024-autumn", grade_counts=_grades(g12=40, g7=100, g00=10)
             ),
@@ -306,6 +308,7 @@ def term_snapshot() -> Snapshot:
                 inherited_from_code="05000",
             ),
             TermStatRec(code="05001", term="2023-autumn", eval_counts=ev),
+            TermStatRec(code="05001", term="2022-autumn", grade_counts=_grades()),
         ),
     )
 
@@ -323,6 +326,7 @@ async def test_history_has_grade_counts_flags_and_answer_counts(term_snapshot: S
     assert hid["grades_hidden"] is True and hid["grade_counts"] is None
     assert hid["inherited_from_code"] == "05000" and hid["reexam_only"] is False
     assert h["2023-autumn"]["grade_counts"] is None  # no data, not zeros
+    assert h["2022-autumn"]["grade_counts"] is None  # all-zero array is no data
     assert h["2023-autumn"]["answer_counts"] == {
         "learning": [1, 2, 3, 4, 5], "motivation": None, "feedback": None, "workload": None,
     }  # fmt: skip
@@ -335,9 +339,11 @@ async def test_links(term_snapshot: Snapshot) -> None:
     out = await call(term_snapshot, "get_courses", codes=["05001", "05002"])
     a, b = out["courses"]
     assert a["links"]["kurser_url"] == "https://kurser.dtu.dk/course/2025-2026/05001"
-    # newest term with grades is the hidden 2025-autumn one, carried over from 05000
-    assert a["links"]["grades_url"] == "https://karakterer.dtu.dk/Histogram/1/05000/Winter-2025"
+    # newest term is hidden (2025-autumn): skipped; 2025-spring has visible grades -> Summer-2025
+    assert a["links"]["grades_url"] == "https://karakterer.dtu.dk/Histogram/1/05001/Summer-2025"
     assert b["links"]["grades_url"] is None
+    out = await call(term_snapshot, "get_courses", codes=["05003"])
+    assert out["courses"][0]["links"]["grades_url"].endswith("/05003/Winter-2024")
 
 
 async def test_search_random_is_seeded_and_cursor_stable(course_snapshot: Snapshot) -> None:
