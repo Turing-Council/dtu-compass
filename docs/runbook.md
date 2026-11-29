@@ -67,9 +67,10 @@ live 2026-2027 pages on top of a v1-only release: no offering lost, no duplicate
   and `- `).
 - **Grades** are merged per (code, exam term), live wins. `fetch --years 2026-2027` covers the
   exam periods of that year only (`Winter-2026`, `Summer-2027`); older terms stay as v1 has them,
-  or come from live pages if their period is in the store. Where both exist, live differs from v1
-  only in the "absent" column (v1 leaves out "Ikke godkendt") and in terms of at most three
-  students, which v1 cannot tell from "no exam" and live marks hidden.
+  or come from live pages if their period is in the store. Where both exist, live agrees with v1 in
+  almost every term (1629 of 1668 in the check), differs in the "absent" column in nearly all the
+  rest (v1 leaves out "Ikke godkendt"), and marks terms of at most three students as hidden, which
+  v1 cannot tell from "no exam".
 - **Evaluations** are searched per course, and a search returns every term of that course, so
   older terms of the current year's courses come from live pages too. A semester's v1 evaluation
   is dropped when we have any live evaluation of that code in it: v1 folded the 3-week periods
