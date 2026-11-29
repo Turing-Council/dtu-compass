@@ -29,6 +29,7 @@ from db.signin import (
 )
 from dtuca import auth
 from dtuca.api.app import create_app
+from dtuca.api.clientip import ConfigError
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.db import models as m
 from dtuca.pipeline import cli
@@ -41,8 +42,10 @@ RESOURCE_METADATA = f'resource_metadata="{ORIGIN}/.well-known/oauth-protected-re
 
 
 @pytest.fixture(autouse=True)
-def _no_write_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reg, "WRITES_PER_SECOND", 10_000)
+    monkeypatch.setenv("PUBLIC_API_URL", ORIGIN)
+    monkeypatch.delenv("APP_ENV", raising=False)
 
 
 @pytest.fixture
@@ -257,27 +260,65 @@ def test_get_is_405(snap: Snapshot, factory: sessionmaker[Session]) -> None:
 def test_protected_resource_metadata_names_no_authorisation_server_yet(
     snap: Snapshot, path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("PUBLIC_API_URL", raising=False)
-    monkeypatch.delenv("SITE_URL", raising=False)
+    monkeypatch.setenv("PUBLIC_API_URL", "https://compass.example/")
+    monkeypatch.setenv("SITE_URL", "https://web.example")  # the web origin is not the resource
     client = TestClient(create_app(FixedSnapshot(snap)))
-    r = client.get(f"/.well-known/oauth-protected-resource{path}")
+    r = client.get(f"/.well-known/oauth-protected-resource{path}", headers={"host": "evil.example"})
     assert r.status_code == 200 and r.headers["content-type"] == "application/json"
     body = r.json()
-    assert body["resource"] == "http://testserver/mcp"
+    assert body["resource"] == "https://compass.example/mcp"  # never from Host or SITE_URL
     assert body["scopes_supported"] == ["plans:read", "plans:write"]
     assert body["bearer_methods_supported"] == ["header"]
     assert "authorization_servers" not in body  # until the broker decision (#79)
-    monkeypatch.setenv("PUBLIC_API_URL", "https://compass.example/")
-    assert client.get("/.well-known/oauth-protected-resource").json()["resource"] == (
-        "https://compass.example/mcp"
+    assert r.headers["cache-control"] == "public, max-age=300"
+
+
+def test_unconfigured_development_origin_is_fixed_and_not_cached(
+    snap: Snapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PUBLIC_API_URL", raising=False)
+    monkeypatch.setenv("SITE_URL", "https://web.example")
+    r = TestClient(create_app(FixedSnapshot(snap))).get(
+        "/.well-known/oauth-protected-resource", headers={"host": "evil.example"}
     )
+    assert r.json()["resource"] == "http://localhost:8000/mcp"
+    assert r.headers["cache-control"] == "no-store"
 
 
-async def test_challenge_uses_the_configured_public_origin(
+@pytest.mark.parametrize(
+    ("env", "ok"),
+    [
+        ({}, True),  # development by default
+        ({"APP_ENV": "development"}, True),
+        ({"APP_ENV": "production"}, False),
+        ({"APP_ENV": "staging"}, False),
+        ({"APP_ENV": "production", "PUBLIC_API_URL": "https://compass.example"}, True),
+        ({"PUBLIC_API_URL": "compass.example"}, False),  # not an origin
+        ({"APP_ENV": "production", "PUBLIC_API_URL": "  "}, False),
+    ],
+)
+def test_public_api_url_is_required_outside_development(env: dict[str, str], ok: bool) -> None:
+    if ok:
+        auth.check_env(env)
+    else:
+        with pytest.raises(ConfigError, match="PUBLIC_API_URL"):
+            auth.check_env(env)
+
+
+def test_the_app_refuses_to_start_in_production_without_a_public_api_url(
+    snap: Snapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("PUBLIC_API_URL", raising=False)
+    with pytest.raises(ConfigError), TestClient(create_app(FixedSnapshot(snap))):
+        pass
+
+
+async def test_challenge_uses_the_configured_public_origin_not_the_host_header(
     snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("PUBLIC_API_URL", "https://compass.example")
-    r = await post_mcp(snap, factory, {})
+    r = await post_mcp(snap, factory, {})  # sent to http://localhost
     assert r.headers["www-authenticate"] == (
         'Bearer resource_metadata="https://compass.example/.well-known/oauth-protected-resource"'
     )
@@ -286,32 +327,26 @@ async def test_challenge_uses_the_configured_public_origin(
 # --- REST routes of the sign-in tools ----------------------------------------------------------
 
 
-def test_rest_sign_in_tools_need_a_bearer_and_say_so_in_openapi(
+def test_rest_routes_of_sign_in_tools_exist_but_refuse_personal_tokens(
     snap: Snapshot, factory: sessionmaker[Session]
 ) -> None:
     _, tok = make_user(factory)
-    _, reader = make_user(factory, ("plans:read",), "Reader")
     client = TestClient(create_app(FixedSnapshot(snap), sessions=factory))
     spec = client.get("/openapi.json").json()
-    schemes = spec["components"]["securitySchemes"]
-    assert schemes["HTTPBearer"]["type"] == "http" and schemes["HTTPBearer"]["scheme"] == "bearer"
+    assert "securitySchemes" not in spec.get("components", {})
     for name, d in reg.REGISTRY.tools.items():
-        op = spec["paths"][f"/api/v1/{name}"][d.http.lower()]
-        assert bool(op.get("security")) is (d.auth == "user"), name
-        if d.auth == "user":
-            assert d.http == "POST" and {"401", "403"} <= set(op["responses"])
-    r = client.post("/api/v1/get_me", json={})
-    assert r.status_code == 401 and r.headers["www-authenticate"].startswith("Bearer resource_meta")
-    assert client.post("/api/v1/get_me", json={}, headers=bearer("dtuca_pat_x")).status_code == 401
-    ok = client.post("/api/v1/get_me", json={}, headers=bearer(tok))
-    assert ok.status_code == 200 and ok.json()["plans"] == []
-    assert ok.headers["cache-control"] == "no-store"
-    made = client.post("/api/v1/create_plan", json={"title": "Via REST"}, headers=bearer(tok))
-    assert made.status_code == 200 and made.json()["version"] == 1
-    denied = client.post("/api/v1/create_plan", json={"title": "x"}, headers=bearer(reader))
-    assert denied.status_code == 403 and denied.json()["code"] == "insufficient_scope"
-    bad = client.post("/api/v1/edit_plan", json={"plan_id": "x", "ops": []}, headers=bearer(tok))
-    assert bad.status_code == 422
+        op = spec["paths"][f"/api/v1/{name}"][d.http.lower()]  # still generated (parity)
+        assert ("401" in op["responses"]) is (d.auth == "user"), name
+        assert not op.get("security")
+    for header in ({}, bearer(tok), bearer("dtuca_pat_x")):  # a valid token changes nothing
+        for name in ("get_me", "create_plan", "edit_plan"):
+            r = client.post(f"/api/v1/{name}", json={"junk": 1}, headers=header)  # 401 before 422
+            assert r.status_code == 401, name
+            body = r.json()
+            assert body["code"] == "sign_in_tool_not_on_rest" and "/mcp" in body["fix"]
+            assert r.headers["www-authenticate"] == "Bearer"  # not the /mcp metadata challenge
+            assert tok not in r.text
+    assert rows(factory, m.Plan) == []  # nothing was created
     # public routes do not look at the header at all
     assert client.post("/api/v1/validate_plan", json={"plan_json": {"items": []}},
                        headers=bearer("garbage")).status_code == 200  # fmt: skip

@@ -2735,17 +2735,8 @@ export interface operations {
                     "application/json": components["schemas"]["GetPlanOut"];
                 };
             };
-            /** @description Missing or invalid token */
+            /** @description Sign-in tools are /mcp only (see /mcp) */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The token lacks the scope */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2764,15 +2755,6 @@ export interface operations {
             };
             /** @description Invalid input */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Too many writes */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2813,17 +2795,8 @@ export interface operations {
                     "application/json": components["schemas"]["DeletePlanOut"];
                 };
             };
-            /** @description Missing or invalid token */
+            /** @description Sign-in tools are /mcp only (see /mcp) */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The token lacks the scope */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2842,15 +2815,6 @@ export interface operations {
             };
             /** @description Invalid input */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Too many writes */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2891,17 +2855,8 @@ export interface operations {
                     "application/json": components["schemas"]["EditPlanOut"];
                 };
             };
-            /** @description Missing or invalid token */
+            /** @description Sign-in tools are /mcp only (see /mcp) */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The token lacks the scope */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2920,15 +2875,6 @@ export interface operations {
             };
             /** @description Invalid input */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Too many writes */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3073,17 +3019,8 @@ export interface operations {
                     "application/json": components["schemas"]["GetMeOut"];
                 };
             };
-            /** @description Missing or invalid token */
+            /** @description Sign-in tools are /mcp only (see /mcp) */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The token lacks the scope */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3102,15 +3039,6 @@ export interface operations {
             };
             /** @description Invalid input */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Too many writes */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3151,17 +3079,8 @@ export interface operations {
                     "application/json": components["schemas"]["GetPlanOut"];
                 };
             };
-            /** @description Missing or invalid token */
+            /** @description Sign-in tools are /mcp only (see /mcp) */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The token lacks the scope */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3180,15 +3099,6 @@ export interface operations {
             };
             /** @description Invalid input */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Too many writes */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3535,17 +3445,8 @@ export interface operations {
                     "application/json": components["schemas"]["EditPlanOut"];
                 };
             };
-            /** @description Missing or invalid token */
+            /** @description Sign-in tools are /mcp only (see /mcp) */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The token lacks the scope */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3564,15 +3465,6 @@ export interface operations {
             };
             /** @description Invalid input */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Too many writes */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3727,17 +3619,8 @@ export interface operations {
                     "application/json": components["schemas"]["SetSharingOut"];
                 };
             };
-            /** @description Missing or invalid token */
+            /** @description Sign-in tools are /mcp only (see /mcp) */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The token lacks the scope */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3756,15 +3639,6 @@ export interface operations {
             };
             /** @description Invalid input */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Too many writes */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3805,17 +3679,8 @@ export interface operations {
                     "application/json": components["schemas"]["ProfileOut"];
                 };
             };
-            /** @description Missing or invalid token */
+            /** @description Sign-in tools are /mcp only (see /mcp) */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The token lacks the scope */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3834,15 +3699,6 @@ export interface operations {
             };
             /** @description Invalid input */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Too many writes */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };

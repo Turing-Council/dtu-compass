@@ -3,7 +3,9 @@
 Read tools that take only course parameters become ``GET /api/v1/{name}``: query parameters,
 arrays as repeated parameters, the fields of a nested model (``filter``) flattened to the top
 level. They are CDN-cacheable (§4.6). Everything else is ``POST /api/v1/{name}`` with the input
-model as JSON body; the sign-in tools also need ``Authorization: Bearer <personal token>``.
+model as JSON body. The sign-in tools (``auth="user"``) are generated too (registry parity) but
+answer 401 here: they are ``/mcp`` only (AGT-03) and personal tokens are not accepted on REST
+(AGT-07). They start working when web sign-in (#79) defines the web-session credential.
 ``GET /v1/tools`` lists the public tools as OpenAI function definitions.
 """
 
@@ -13,13 +15,11 @@ from importlib.metadata import version
 from typing import Annotated, Any
 
 from fastapi import Body, Depends, FastAPI, Query, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from fastapi.security import HTTPBearer
 from pydantic import BaseModel, ConfigDict, create_model
 
 from dtuca.api.clientip import client_ip
-from dtuca.auth import authenticate, public_origin, with_principal
+from dtuca.auth import AuthError
 from dtuca.tools.registry import (
     REGISTRY,
     CallerKind,
@@ -86,13 +86,25 @@ def _context(request: Request) -> ToolCtx:
     )
 
 
-async def _signed_in(request: Request, ctx: ToolCtx) -> ToolCtx:
-    """``ctx`` as the personal token in ``Authorization: Bearer`` (never a cookie); 401 without."""
-    origin = public_origin(request.headers.get("host"), request.url.scheme)
-    principal = await run_in_threadpool(
-        authenticate, ctx.sessions, request.headers.get("authorization"), origin
+def _not_over_rest(name: str) -> AuthError:
+    return AuthError(
+        "sign_in_tool_not_on_rest",
+        f"{name} is a sign-in tool: it is served on /mcp only, and personal access tokens are "
+        "not accepted on the REST API.",
+        "Call it over MCP at /mcp with `Authorization: Bearer dtuca_pat_...`. REST access for "
+        "signed-in users comes with web sign-in.",
+        401,
+        "Bearer",  # no resource_metadata: that document describes /mcp, not this API
     )
-    return with_principal(ctx, principal)
+
+
+def _refuse(defn: ToolDef) -> Any:
+    """A dependency, so the 401 comes before the body is validated."""
+
+    async def refuse() -> None:
+        raise _not_over_rest(defn.name)
+
+    return refuse
 
 
 def _signature(**params: Any) -> inspect.Signature:
@@ -130,22 +142,12 @@ def _get_route(defn: ToolDef) -> Any:
 
 def _post_route(defn: ToolDef) -> Any:
     async def endpoint(request: Request, body: BaseModel) -> Response:
-        ctx = _context(request)
-        if defn.auth == "user":
-            ctx = await _signed_in(request, ctx)
-        return JSONResponse(await invoke(defn, ctx, body), headers=NO_STORE)
+        return JSONResponse(await invoke(defn, _context(request), body), headers=NO_STORE)
 
     endpoint.__signature__ = _signature(  # type: ignore[attr-defined]
         request=Request, body=Annotated[defn.input_model, Body()]
     )
     return endpoint
-
-
-bearer = HTTPBearer(
-    auto_error=False,  # dtuca.auth answers (401 + WWW-Authenticate); this declares the scheme
-    description="Personal access token `dtuca_pat_...` (AGT-07). Sent as `Authorization: Bearer`; "
-    "cookies are not accepted.",
-)
 
 
 def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
@@ -159,11 +161,7 @@ def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
     }
     for defn in registry.tools.values():
         extra: dict[int | str, dict[str, Any]] = (
-            {
-                401: {"model": ErrorBody, "description": "Missing or invalid token"},
-                403: {"model": ErrorBody, "description": "The token lacks the scope"},
-                429: {"model": ErrorBody, "description": "Too many writes"},
-            }
+            {401: {"model": ErrorBody, "description": "Sign-in tools are /mcp only (see /mcp)"}}
             if defn.auth == "user"
             else {}
         )
@@ -175,7 +173,7 @@ def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
             summary=defn.name,
             description=defn.description,
             tags=["tools"],
-            dependencies=[Depends(bearer)] if defn.auth == "user" else None,
+            dependencies=[Depends(_refuse(defn))] if defn.auth == "user" else None,
             response_model=None,
             responses={
                 200: {"model": defn.output_model, "description": "Tool output"},

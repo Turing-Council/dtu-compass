@@ -8,9 +8,11 @@ here (the broker is a separate decision, #79).
   is stored and the plain value is shown once, when it is created. Tokens are scoped
   (``plans:read``, ``plans:write``), revocable, and record ``last_used_at`` (written at most once
   a minute per token).
-- Presented as ``Authorization: Bearer <token>`` only, and only on ``/mcp`` and the REST routes of
-  the sign-in tools. Cookies are never looked at. A web-session token or an OAuth token for the
-  broker would be recognised here later (another prefix); today an unknown prefix is simply invalid.
+- Presented as ``Authorization: Bearer <token>`` only, and only on ``/mcp`` (AGT-03, AGT-07: the
+  sign-in tools are MCP-only, and a PAT is not a web credential, so the REST routes of those
+  tools answer 401 until web sign-in, #79). Cookies are never looked at. A web-session token or an
+  OAuth token for the broker would be recognised here later (another prefix); today an unknown
+  prefix is simply invalid.
 - A token is found by the hash of what the caller sent (an indexed unique lookup, so timing says
   nothing an attacker can use: it depends on a SHA-256 they cannot steer), and the stored and
   computed digests are then compared with ``hmac.compare_digest``.
@@ -18,6 +20,12 @@ here (the broker is a separate decision, #79).
 
 ``/mcp`` answers a missing or bad token with 401 and ``WWW-Authenticate: Bearer
 resource_metadata="<origin>/.well-known/oauth-protected-resource"`` (RFC 9728, MCP authorisation).
+The origin is ``PUBLIC_API_URL`` only (never the Host header, never ``SITE_URL``, which is the web
+app); outside development (``APP_ENV`` set to anything but ``development``) the api refuses to
+start without it (``check_env``). Scope failures are tool results (HTTP 200) not the 403 +
+``WWW-Authenticate: error="insufficient_scope"`` of the MCP authorisation spec: the body is read by
+the transport after this wrapper, ``tools/list`` already hides what a token may not call, and
+scopes of a PAT never change. Revisit when OAuth step-up exists (#79).
 ``resource_metadata()`` is that document. It names no authorisation server yet (the field is
 optional): clients that cannot run an OAuth flow use a personal token. When the broker decision
 (#79) lands, ``authorization_servers`` gets filled in from configuration and OAuth access tokens
@@ -29,7 +37,7 @@ import hmac
 import logging
 import os
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any
@@ -42,6 +50,7 @@ from sqlalchemy.orm import Session
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from dtuca.api.clientip import ConfigError
 from dtuca.db.models import AppUser, PersonalToken
 from dtuca.tools.registry import CallerKind, ToolCtx, ToolError
 
@@ -69,10 +78,32 @@ class AuthError(ToolError):
         self.headers = {"WWW-Authenticate": challenge}
 
 
-def public_origin(host: str | None, scheme: str = "http") -> str:
-    """The api's public origin: ``PUBLIC_API_URL``, else ``SITE_URL``, else the request's own."""
-    configured = os.environ.get("PUBLIC_API_URL") or os.environ.get("SITE_URL") or ""
-    return configured.rstrip("/") or f"{scheme}://{host or 'localhost'}"
+DEV_ORIGIN = "http://localhost:8000"
+
+
+def configured_origin() -> str | None:
+    """``PUBLIC_API_URL`` without a trailing slash, or None when it is not set."""
+    return os.environ.get("PUBLIC_API_URL", "").strip().rstrip("/") or None
+
+
+def public_origin() -> str:
+    """The api's public origin as MCP clients reach it. Never taken from the request."""
+    return configured_origin() or DEV_ORIGIN
+
+
+def check_env(env: Mapping[str, str] = os.environ) -> None:
+    """Startup check: ``PUBLIC_API_URL`` must be a http(s) origin, and is required unless
+    ``APP_ENV`` is unset or ``development``."""
+    url = env.get("PUBLIC_API_URL", "").strip()
+    if not url and env.get("APP_ENV", "development") != "development":
+        raise ConfigError(
+            "PUBLIC_API_URL is required when APP_ENV is not 'development': the origin MCP "
+            "clients reach the api at, e.g. https://compass.example"
+        )
+    if url and not url.startswith(("https://", "http://")):
+        raise ConfigError("PUBLIC_API_URL must start with https:// (or http:// in development)")
+    if not url:
+        log.warning("PUBLIC_API_URL is not set: /mcp advertises %s (development only)", DEV_ORIGIN)
 
 
 def challenge(origin: str, error: str | None = None) -> str:
@@ -176,10 +207,9 @@ class BearerAuth:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         h = Headers(scope=scope)
-        origin = public_origin(h.get("host"), scope.get("scheme", "http"))
         try:
             scope["dtuca_principal"] = await run_in_threadpool(
-                authenticate, self.get_sessions(), h.get("authorization"), origin
+                authenticate, self.get_sessions(), h.get("authorization"), public_origin()
             )
         except ToolError as e:
             headers = {"Cache-Control": "no-store", **getattr(e, "headers", {})}

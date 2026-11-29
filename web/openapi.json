@@ -5883,13 +5883,6 @@
         "title": "Weekday",
         "type": "string"
       }
-    },
-    "securitySchemes": {
-      "HTTPBearer": {
-        "description": "Personal access token `dtuca_pat_...` (AGT-07). Sent as `Authorization: Bearer`; cookies are not accepted.",
-        "scheme": "bearer",
-        "type": "http"
-      }
     }
   },
   "info": {
@@ -5931,17 +5924,7 @@
                 }
               }
             },
-            "description": "Missing or invalid token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The token lacks the scope"
+            "description": "Sign-in tools are /mcp only (see /mcp)"
           },
           "404": {
             "content": {
@@ -5963,16 +5946,6 @@
             },
             "description": "Invalid input"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too many writes"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -5984,11 +5957,6 @@
             "description": "Catalogue not loaded yet"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "create_plan",
         "tags": [
           "tools"
@@ -6028,17 +5996,7 @@
                 }
               }
             },
-            "description": "Missing or invalid token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The token lacks the scope"
+            "description": "Sign-in tools are /mcp only (see /mcp)"
           },
           "404": {
             "content": {
@@ -6060,16 +6018,6 @@
             },
             "description": "Invalid input"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too many writes"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -6081,11 +6029,6 @@
             "description": "Catalogue not loaded yet"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "delete_plan",
         "tags": [
           "tools"
@@ -6125,17 +6068,7 @@
                 }
               }
             },
-            "description": "Missing or invalid token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The token lacks the scope"
+            "description": "Sign-in tools are /mcp only (see /mcp)"
           },
           "404": {
             "content": {
@@ -6157,16 +6090,6 @@
             },
             "description": "Invalid input"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too many writes"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -6178,11 +6101,6 @@
             "description": "Catalogue not loaded yet"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "edit_plan",
         "tags": [
           "tools"
@@ -6398,17 +6316,7 @@
                 }
               }
             },
-            "description": "Missing or invalid token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The token lacks the scope"
+            "description": "Sign-in tools are /mcp only (see /mcp)"
           },
           "404": {
             "content": {
@@ -6430,16 +6338,6 @@
             },
             "description": "Invalid input"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too many writes"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -6451,11 +6349,6 @@
             "description": "Catalogue not loaded yet"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "get_me",
         "tags": [
           "tools"
@@ -6495,17 +6388,7 @@
                 }
               }
             },
-            "description": "Missing or invalid token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The token lacks the scope"
+            "description": "Sign-in tools are /mcp only (see /mcp)"
           },
           "404": {
             "content": {
@@ -6527,16 +6410,6 @@
             },
             "description": "Invalid input"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too many writes"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -6548,11 +6421,6 @@
             "description": "Catalogue not loaded yet"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "get_plan",
         "tags": [
           "tools"
@@ -6964,17 +6832,7 @@
                 }
               }
             },
-            "description": "Missing or invalid token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The token lacks the scope"
+            "description": "Sign-in tools are /mcp only (see /mcp)"
           },
           "404": {
             "content": {
@@ -6996,16 +6854,6 @@
             },
             "description": "Invalid input"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too many writes"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -7017,11 +6865,6 @@
             "description": "Catalogue not loaded yet"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "restore_plan_version",
         "tags": [
           "tools"
@@ -7688,17 +7531,7 @@
                 }
               }
             },
-            "description": "Missing or invalid token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The token lacks the scope"
+            "description": "Sign-in tools are /mcp only (see /mcp)"
           },
           "404": {
             "content": {
@@ -7720,16 +7553,6 @@
             },
             "description": "Invalid input"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too many writes"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -7741,11 +7564,6 @@
             "description": "Catalogue not loaded yet"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "set_sharing",
         "tags": [
           "tools"
@@ -7785,17 +7603,7 @@
                 }
               }
             },
-            "description": "Missing or invalid token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The token lacks the scope"
+            "description": "Sign-in tools are /mcp only (see /mcp)"
           },
           "404": {
             "content": {
@@ -7817,16 +7625,6 @@
             },
             "description": "Invalid input"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too many writes"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -7838,11 +7636,6 @@
             "description": "Catalogue not loaded yet"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "update_me",
         "tags": [
           "tools"

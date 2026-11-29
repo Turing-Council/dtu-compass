@@ -1,8 +1,11 @@
 """accounts, personal tokens, plan versions, pending approvals, write-rate counters
 
 Expand only: new tables, and one foreign key on the existing ``plan.owner_id`` added ``NOT VALID``
-(no table scan, no long lock) and then validated in a second statement (ADR-005). Templates have
-``owner_id`` NULL, which a foreign key allows, so validation cannot fail on existing rows.
+(no table scan) and then validated in an ``autocommit_block``, i.e. after the migration's own
+transaction has committed, so the validation scan does not run under the lock ``ADD CONSTRAINT``
+took (ADR-005). Templates have ``owner_id`` NULL, which a foreign key allows, so validation cannot
+fail on existing rows; were it ever to, the tables above would already exist and the fix is to
+repair the rows and re-run ``VALIDATE CONSTRAINT`` by hand. ``plan.owner_id`` also gets an index.
 
 Revision ID: 0005
 Revises: 0004
@@ -161,10 +164,13 @@ def upgrade() -> None:
         "ALTER TABLE plan ADD CONSTRAINT plan_owner_id_fkey FOREIGN KEY (owner_id) "
         "REFERENCES app_user (id) ON DELETE CASCADE NOT VALID"
     )
-    op.execute("ALTER TABLE plan VALIDATE CONSTRAINT plan_owner_id_fkey")
+    op.create_index("ix_plan_owner", "plan", ["owner_id"], unique=False)
+    with op.get_context().autocommit_block():
+        op.execute("ALTER TABLE plan VALIDATE CONSTRAINT plan_owner_id_fkey")
 
 
 def downgrade() -> None:
+    op.drop_index("ix_plan_owner", table_name="plan")
     op.drop_constraint("plan_owner_id_fkey", "plan", type_="foreignkey")
     op.drop_table("plan_version")
     op.drop_table("plan_star")

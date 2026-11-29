@@ -282,11 +282,15 @@ class Plan(Base):
             postgresql_where=text("template_kind = 'starter'"),
         ),
         UniqueConstraint("slug", name="uq_plan_slug"),
+        Index("ix_plan_owner", "owner_id"),  # get_me, the 20-plan cap, cascade from app_user
     )
 
     id: Mapped[UUID] = mapped_column(
         primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
     )
+    # ACC-04: the FK cascades, so account deletion that must keep anonymised public plans has to
+    # set ``owner_id`` to NULL on those plans *before* deleting the ``app_user`` row (NULL is also
+    # what templates use, so give them ``template_kind`` or a marker first). Not built yet.
     owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
@@ -423,7 +427,8 @@ class PersonalToken(Base):
 class PlanVersion(Base):
     """A full snapshot of a plan after every write: undo (PLAN-10), diff (AGT-08) and the audit
     trail (SEC-05). ``items_json`` carries grades (the owner's private data); visibility and
-    ``share_grades`` are not versioned."""
+    ``share_grades`` are not versioned. **Never serve this table on a shared view** (shared plans,
+    templates, the gallery): history and grades belong to the owner's own tools only."""
 
     __tablename__ = "plan_version"
     __table_args__ = (_check_in("actor_kind", ("web", "assistant", "mcp")),)

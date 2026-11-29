@@ -97,6 +97,17 @@ async def test_get_me_lists_plans_and_update_me_changes_the_profile(
         assert e.value.code == code
 
 
+async def test_get_me_counts_only_your_own_items(
+    snap: Snapshot, factory: sessionmaker[Session], me: tuple[UUID, str]
+) -> None:
+    uid, tok = me
+    other, _ = make_user(factory, name="Other")
+    add_plan(factory, other, FIRST_YEAR, title="Theirs")
+    add_plan(factory, uid, FIRST_YEAR[:2], title="Mine")
+    out = await call(snap, factory, tok, "get_me")
+    assert [(p["title_untrusted"], p["item_count"]) for p in out["plans"]] == [("Mine", 2)]
+
+
 # --- create_plan -------------------------------------------------------------------------------
 
 
@@ -818,3 +829,33 @@ async def test_stored_text_only_appears_in_untrusted_fields(
     ]
     assert [leaks(o) for o in outs] == [[]] * len(outs)
     assert MARK in str(outs[1]) and MARK in str(outs[3])  # it is there, just labelled
+
+
+def keys_of(node: Any) -> set[str]:
+    if isinstance(node, dict):
+        return set(node) | {k for v in node.values() for k in keys_of(v)}
+    if isinstance(node, list):
+        return {k for v in node for k in keys_of(v)}
+    return set()
+
+
+async def test_shared_views_never_carry_history_grades_or_actors(
+    snap: Snapshot, factory: sessionmaker[Session], me: tuple[UUID, str]
+) -> None:
+    """plan_version holds grades and who edited: a template (or later a shared plan) is served
+    without any of it, even when the stored rows do have grades and versions."""
+    _, tok = me
+    tid = add_plan(factory, None, FIRST_YEAR, template_kind="starter", reviewed=True,
+                   visibility="public", grades=True)  # fmt: skip
+    with factory.begin() as s:
+        assert s.scalar(select(func.count()).select_from(m.PlanVersion)) == 1
+        assert s.scalar(select(func.count()).where(m.PlanItem.grade.is_not(None))) == 4
+    shared = await call(snap, factory, tok, "get_shared_plan", template_id=tid)
+    listed = await call(snap, factory, tok, "list_templates")
+    banned = {"history", "share_grades", "version", "items_json",
+              "meta_json", "actor_kind", "actor_user_id", "client_id", "message_untrusted",
+              "owner_id", "pending_approvals"}  # fmt: skip
+    assert not (keys_of(shared) | keys_of(listed)) & banned
+    # plan_json items have the keys (the plan JSON shape) but never the stored values
+    items = shared["plan_json"]["items"]
+    assert [(i["grade"], i["status"]) for i in items] == [(None, "planned")] * 4

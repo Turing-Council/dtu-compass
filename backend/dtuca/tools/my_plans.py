@@ -377,14 +377,14 @@ def _user(session: Session, ctx: ToolCtx) -> m.AppUser:
 def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
     with ctx.db() as s:
         user = _user(s, ctx)
-        counts = (
-            select(m.PlanItem.plan_id, func.count().label("n"))
-            .group_by(m.PlanItem.plan_id)
-            .subquery()
+        count = (  # only this plan's items: correlated, so no other user's rows are read
+            select(func.count())
+            .select_from(m.PlanItem)
+            .where(m.PlanItem.plan_id == m.Plan.id)
+            .scalar_subquery()
         )
         rows = s.execute(
-            select(m.Plan, func.coalesce(counts.c.n, 0))
-            .outerjoin(counts, counts.c.plan_id == m.Plan.id)
+            select(m.Plan, count)
             .where(m.Plan.owner_id == ctx.user_id, m.Plan.template_kind.is_(None))
             .order_by(m.Plan.updated_at.desc())
         ).all()
