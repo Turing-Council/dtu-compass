@@ -49,6 +49,38 @@ test("pass/fail courses say so instead of 'No data'", async ({ page }) => {
   await expect(page.getByText("Pass/fail", { exact: true }).first()).toBeVisible();
 });
 
+test("fits your week names the period of each set of days", async ({ page }) => {
+  await page.goto("/course/00700");
+  const week = page.getByRole("region", { name: "Fits your week" });
+  await expect(week.getByText("Autumn: Mon 8–12, Thu 13–17")).toBeVisible();
+  await expect(week.getByText("Spring: times not published")).toBeVisible();
+});
+
+test("a new course says 'no results yet' once", async ({ page }) => {
+  await page.goto("/course/00701");
+  await expect(page.getByText("No grades or evaluations yet")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Grades" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "What students said" })).toHaveCount(0);
+});
+
+test("small samples: no average grade below 5 students; hints of one kind share a heading", async ({ page }) => {
+  await page.goto("/course/00999");
+  await expect(page.getByText("10.4")).toHaveCount(0);
+  const before = page.getByRole("region", { name: "Before you start" });
+  await expect(before.getByText("Recommended", { exact: true })).toHaveCount(1);
+  await expect(before.getByRole("listitem").filter({ hasText: /^(Python programming|linear algebra|basic statistics)$/ })).toHaveCount(3);
+});
+
+test("filter changes apply right away and keep defaults out of the URL", async ({ page }) => {
+  await page.goto("/search?q=algorithms");
+  await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /BSc/ }).check();
+  await expect(page).toHaveURL(/level=BSc/);
+  expect(page.url()).not.toMatch(/sort=|order=/);
+  await page.getByLabel("Sort by").selectOption("title");
+  await expect(page).toHaveURL(/sort=title/);
+  await expect(page.getByText("Press Search to apply filter changes.")).toBeHidden(); // <noscript> only
+});
+
 test("metric explanations open as popovers", async ({ page }) => {
   await page.goto("/course/00105");
   await page.getByRole("button", { name: 'What "Rating" means' }).click();
@@ -79,6 +111,72 @@ test("security headers are set", async ({ request }) => {
   expect(h["x-frame-options"]).toBe("DENY");
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+});
+
+// SEC-01 / ADR-002: a nonce on uncached pages, inline scripts allowed only on CDN-cached ones.
+const CSP_ROUTES = [
+  "/",
+  "/search?q=algorithms",
+  "/search?q=nothing-matches",
+  "/connect",
+  "/course/00105",
+  "/course/00700/2025-2026",
+  "/course/00199",
+  "/no-such-page",
+  // Dotted paths that aren't assets still get the full policy.
+  "/foo.bar",
+  "/search.php?q=x",
+  "/course/00105.x",
+  "/p/abc.html",
+];
+const CDN_CACHED = /^\/(course|templates|p)\//;
+
+test("a client-sent x-nonce never reaches the page", async ({ request }) => {
+  for (const path of ["/search", "/course/00105"]) {
+    const res = await request.get(path, { headers: { "x-nonce": "attacker" } });
+    expect(await res.text(), path).not.toContain("attacker");
+  }
+});
+
+test("every page sends a Content-Security-Policy", async ({ request }) => {
+  for (const path of CSP_ROUTES) {
+    const csp = (await request.get(path)).headers()["content-security-policy"] ?? "";
+    for (const d of ["default-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'"]) {
+      expect(csp, path).toContain(d);
+    }
+    expect(csp, path).not.toContain("unsafe-eval");
+    if (CDN_CACHED.test(path)) expect(csp, path).toContain("script-src 'self' 'unsafe-inline'");
+    else expect(csp, path).toMatch(/script-src 'self' 'nonce-[\w+/=]+' 'strict-dynamic'/);
+  }
+  const nonce = async () => /'nonce-([^']+)'/.exec((await request.get("/search")).headers()["content-security-policy"])?.[1];
+  expect(await nonce()).not.toBe(await nonce()); // fresh per request
+});
+
+test("pages run with zero CSP violations", async ({ page }) => {
+  const violations: string[] = [];
+  page.on("console", (m) => {
+    if (/Content Security Policy/i.test(m.text())) violations.push(m.text());
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (e) => console.error(`Content Security Policy: ${e.violatedDirective} ${e.blockedURI}`));
+    localStorage.setItem("theme", "dark");
+  });
+  for (const path of CSP_ROUTES) {
+    const res = await page.goto(path);
+    // The inline theme script ran. (Course 404s come as Next's client-rendered error shell, which has no head script.)
+    if (!(path.startsWith("/course/") && res?.status() === 404)) await expect(page.locator("html"), path).toHaveAttribute("data-theme", "dark");
+    // Hydrated: the client-side theme toggle reacts.
+    await page.getByRole("button", { name: /^Theme: Dark/ }).click();
+    await expect(page.getByRole("button", { name: /^Theme: System/ }), path).toBeVisible();
+    await page.evaluate(() => localStorage.setItem("theme", "dark"));
+  }
+  // Client-side navigation from a nonce page into a course page loads its chunks under the policy.
+  await page.goto("/search?q=algorithms");
+  await page.getByRole("link", { name: /Algorithms and Data Structures 1/ }).click();
+  await expect(page).toHaveURL(/\/course\/00105$/);
+  await page.getByRole("button", { name: 'What "Rating" means' }).click();
+  await expect(page.getByRole("note", { name: "Rating" })).toBeVisible();
+  expect(violations).toEqual([]);
 });
 
 test("API unavailable: a 5xx the CDN won't cache, never 200 or 404", async ({ request, page }) => {

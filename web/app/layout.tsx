@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Poppins } from "next/font/google";
+import { headers } from "next/headers";
 import { THEME_SCRIPT } from "@/components/theme-toggle";
 import "./globals.css";
 
@@ -32,12 +33,13 @@ export const viewport: Viewport = {
 };
 
 /** Root shell: fonts, theme script and skip link. Header and footer live in the route-group layouts. */
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined; // set by proxy.ts on uncached pages (ADR-002)
   return (
     <html lang="en" className={`${poppins.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
-        {/* Static string, no user input: applies a saved theme before first paint. CSP: needs its sha256. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Static string, no user input: applies a saved theme before first paint. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
         <a

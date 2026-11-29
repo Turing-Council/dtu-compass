@@ -8,17 +8,12 @@ import { join } from "node:path";
 const root = new URL("..", import.meta.url).pathname;
 const spec = JSON.parse(readFileSync(join(root, "openapi.json"), "utf8"));
 
-/** Non-registry endpoints the web may call, with the reason. §5.3's list plus read-only metadata. */
+/**
+ * Non-registry endpoints the web calls today, with the reason. Only endpoints that exist: add one of
+ * §5.3's (`/api/plan_version`, `/api/assistant`, `/auth`, ...) in the PR that first calls it.
+ */
 const ALLOWED = {
   "/v1/tools": "Registry metadata for the /connect tool list (AGT-12); generated from the registry, kept out of the OpenAPI schema",
-  "/api/plan_version": "§5.3 allow-list (polling)",
-  "/api/assistant": "§5.3 allow-list",
-  "/auth": "§5.3 allow-list",
-  "/api/approvals": "§5.3 allow-list",
-  "/api/tokens": "§5.3 allow-list",
-  "/api/account": "§5.3 allow-list",
-  "/api/reports": "§5.3 allow-list",
-  "/api/feedback": "§5.3 allow-list",
 };
 
 function sources(dir) {

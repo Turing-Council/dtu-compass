@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
-// Baseline security headers (SEC-07). The strict Content-Security-Policy (SEC-01) waits for an ADR on
-// hashes vs nonces for Next's inline scripts on CDN-cached pages; `frame-ancestors` is safe already.
+// Baseline security headers (SEC-07). The full Content-Security-Policy is set per page in proxy.ts
+// (ADR-002); this frame-ancestors-only policy is the fallback for anything the proxy skips. Where both
+// apply, browsers enforce both, and this one only restricts framing.
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

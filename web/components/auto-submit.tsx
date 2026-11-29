@@ -16,6 +16,10 @@ export function AutoSubmit({ formId }: { formId: string }) {
     };
     const onFormData = (e: FormDataEvent) => {
       for (const [key, value] of [...e.formData]) if (value === "") e.formData.delete(key);
+      // A select on its declared default (data-default) adds nothing: keep it out of the URL.
+      for (const s of form.querySelectorAll("select")) {
+        if (s.name && s.dataset.default !== undefined && s.value === s.dataset.default) e.formData.delete(s.name);
+      }
     };
     form.addEventListener("change", onChange);
     form.addEventListener("formdata", onFormData);
