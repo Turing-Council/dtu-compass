@@ -35,20 +35,47 @@ def walk(schema: dict[str, Any], node: dict[str, Any], depth: int = 0):  # type:
         yield from walk(schema, sub, depth)
 
 
+def _is_object(schema: dict[str, Any], node: dict[str, Any]) -> bool:
+    return resolve(schema, node).get("type") == "object"
+
+
+def _is_scalar_or_scalars(schema: dict[str, Any], node: dict[str, Any]) -> bool:
+    node = resolve(schema, node)
+    if "anyOf" in node:
+        return all(_is_scalar_or_scalars(schema, sub) for sub in node["anyOf"])
+    if node.get("type") == "array":
+        return resolve(schema, node["items"]).get("type") not in ("object", "array")
+    return node.get("type") != "object"
+
+
 @pytest.mark.parametrize("d", TOOLS, ids=lambda d: d.name)
 def test_inputs_are_flat(d: reg.ToolDef) -> None:
     schema = d.input_schema()
     assert schema["type"] == "object" and schema["additionalProperties"] is False
-    for depth, node in walk(schema, schema):
-        # No unions except "X or null"; no oneOf/allOf; objects nest at most one level (filter).
+    for _, node in walk(schema, schema):
+        # No unions except "X or null"; no oneOf/allOf.
         assert "oneOf" not in node and "allOf" not in node
         if "anyOf" in node:
             assert len(node["anyOf"]) == 2 and _NULL in node["anyOf"], node
         if node.get("type") == "object":
-            assert depth <= 1, "inputs nest at most one object deep (the shared filter)"
             assert node["additionalProperties"] is False
-        if node.get("type") == "array":
-            assert resolve(schema, node["items"]).get("type") != "object", "no arrays of objects"
+    # Shape: the root holds scalars, scalar lists, one object level (the shared filter, a plan)
+    # and lists of flat objects (plan items, groups, ops); a flat object holds scalars and
+    # scalar lists only; a one-level object may also hold lists of flat objects.
+    for prop in schema["properties"].values():
+        for sub in prop.get("anyOf", [prop]):
+            sub = resolve(schema, sub)
+            if sub.get("type") == "object":
+                for inner in sub["properties"].values():
+                    inner = resolve(schema, inner)
+                    if inner.get("type") == "array" and _is_object(schema, inner["items"]):
+                        flat = resolve(schema, inner["items"])["properties"].values()
+                        assert all(_is_scalar_or_scalars(schema, p) for p in flat)
+                    else:
+                        assert _is_scalar_or_scalars(schema, inner)
+            elif sub.get("type") == "array" and _is_object(schema, sub["items"]):
+                flat = resolve(schema, sub["items"])["properties"].values()
+                assert all(_is_scalar_or_scalars(schema, p) for p in flat)
 
 
 @pytest.mark.parametrize("d", TOOLS, ids=lambda d: d.name)

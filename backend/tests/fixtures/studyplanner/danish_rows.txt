@@ -1,0 +1,11 @@
+Studieplan
+Efterår 2022
+02101 Introduktion til programmering 5 ECTS Bestået Karakter: 10
+01005 Matematik 1 5 ECTS Ikke bestået
+Forår 2023
+01005 Matematik 1 5 ECTS Bestået Karakter: -3
+02105 Algoritmer og datastrukturer 1 5 ECTS Bestået Karakter: 00
+Efterår 2023
+31002 Introduktion til kemi 5 ECTS Tilmeldt
+Juni 2024
+26120 Feltkursus 5 ECTS Planlagt

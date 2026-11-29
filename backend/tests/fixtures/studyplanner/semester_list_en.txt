@@ -1,0 +1,24 @@
+Study Planner
+Bachelor of Science in Engineering (Software Technology)
+
+Autumn 2023
+01001 Mathematics 1 (Polytechnical Foundation) 5 ECTS Passed Grade: 7
+02101 Introductory Programming 5 ECTS Passed Grade: 10
+02105 Algorithms and Data Structures 1 5 ECTS Passed Grade: 4
+
+January 2024
+01017 Discrete Mathematics 5 ECTS Passed Grade: 12
+
+Spring 2024
+01002 Mathematics 1b 7.5 ECTS Failed
+02157 Functional Programming 5 ECTS Passed 7
+KU181 Introduction to Cognitive Science 5 ECTS Passed Grade: 02
+
+Autumn 2024
+01002 Mathematics 1b 7.5 ECTS Enrolled
+02110 Algorithms and Data Structures 2 5 ECTS Enrolled
+
+Spring 2025
+02148 Introduction to Database Systems 5 ECTS Planned
+Total: 60 ECTS
+Print this page
