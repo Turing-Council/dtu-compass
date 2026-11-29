@@ -29,9 +29,8 @@ test("search, then open a course page", async ({ page }) => {
 });
 
 test("a course view makes one full get_courses call for the course", async ({ page, request }) => {
-  await request.get(`${API}/__calls`); // clear the log
-  await page.goto("/course/00456"); // a course no other test opens, as the log is shared by parallel tests
-  const calls: string[] = await (await request.get(`${API}/__calls`)).json();
+  await page.goto("/course/00456"); // a course no other test opens, as the log is shared by parallel tests (read with ?keep: never clear it under them)
+  const calls: string[] = await (await request.get(`${API}/__calls?keep`)).json();
   // The page, its metadata and its not-found state share one lookup; proxy.ts adds one cheap summary call to tell 404 from 200.
   expect(calls.filter((c) => c.startsWith("/api/v1/get_courses?codes=00456&detail=full"))).toHaveLength(1);
   expect(calls.filter((c) => c.startsWith("/api/v1/get_courses?codes=00456&detail=summary"))).toHaveLength(1);
@@ -533,9 +532,9 @@ test.describe("info pages and SEO files", () => {
 
   test("the sitemap's course list is cached in the process, so a crawler hit doesn't fan out to the API", async ({ request }) => {
     await request.get("/sitemap.xml"); // builds (or reuses) the list
-    await request.get(`${API}/__calls`); // clear the log
+    const seen = ((await (await request.get(`${API}/__calls?keep`)).json()) as string[]).length; // ?keep: other tests count calls in this log
     expect((await request.get("/sitemap.xml")).status()).toBe(200);
-    const calls: string[] = await (await request.get(`${API}/__calls`)).json();
+    const calls: string[] = ((await (await request.get(`${API}/__calls?keep`)).json()) as string[]).slice(seen);
     expect(calls.filter((c) => c.startsWith("/api/v1/search_courses?") && c.includes("sort=code"))).toHaveLength(0);
   });
 });
