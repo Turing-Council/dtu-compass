@@ -61,8 +61,8 @@ test.describe("planner", () => {
     await page.getByRole("textbox", { name: "Plan name" }).fill("Undo test");
     await page.getByRole("button", { name: "Start blank" }).click();
     const firstTerm = page.locator("[data-term]").first();
-    await firstTerm.getByRole("button", { name: /^Add a course to/ }).click();
-    await page.getByRole("combobox", { name: /^Add a course to/ }).fill("algo");
+    await firstTerm.getByRole("button", { name: /^Add course to/ }).click();
+    await page.getByRole("combobox", { name: /^Add course to/ }).fill("algo");
     await page.getByRole("option", { name: /00105/ }).click();
     await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible();
 
@@ -104,13 +104,17 @@ test.describe("planner", () => {
     await page.getByRole("button", { name: "Remove 00102" }).click();
     await expect(page.locator("[data-term$=spring]").first().getByRole("heading", { level: 3 })).toBeFocused();
     await expect(page.getByText("Removed 00102.")).toBeAttached();
-    await request.get(`${API}/__calls`); // clear the log
+    const seen = ((await (await request.get(`${API}/__calls?keep`)).json()) as string[]).length; // ?keep: parallel tests share this log, so none of them clears it
     await page.locator("[data-term$=autumn]").first().getByRole("button", { name: "Fill this term" }).click();
     await expect(page.getByText(/^Suggestions for Autumn/)).toBeVisible();
     // SRCH-04 / PLAN-07: the plan goes with the call, and the API does the fitting (no client-side slot list).
-    const calls: string[] = await (await request.get(`${API}/__calls`)).json();
-    const recommend = calls.filter((c) => c.startsWith("/api/v1/recommend_courses "));
-    expect(recommend).toHaveLength(1);
+    // Only the fill call carries a plan; a course page elsewhere sends a bare basket. The call can land after the panel shows, so poll.
+    let recommend: string[] = [];
+    await expect(async () => {
+      const calls: string[] = ((await (await request.get(`${API}/__calls?keep`)).json()) as string[]).slice(seen);
+      recommend = calls.filter((c) => c.startsWith("/api/v1/recommend_courses ") && c.includes('"plan_json"'));
+      expect(recommend).toHaveLength(1);
+    }).toPass();
     const sent = JSON.parse(recommend[0].slice("/api/v1/recommend_courses ".length));
     expect(sent.filter.fits_terms).toEqual([expect.stringMatching(/^\d{4}-autumn$/)]);
     expect(sent.filter.prereqs_met).toBe(true);

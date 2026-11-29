@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 
 // FDB-01 / FDB-04: "Report a data issue" on the course page. The mock API logs every request body (GET /__calls). This
-// spec has its own web and mock API (PORTS.report*), so no other spec clears the log under it; its tests read it with
-// `?keep` and each filters on its own note.
+// spec has its own web and mock API (PORTS.report*). Rule for all specs: never clear a shared mock API's call log; read it
+// with `?keep` and slice or filter (here: each test filters on its own note).
 const API = `http://localhost:${PORTS.reportApi}`;
 test.use({ baseURL: `http://localhost:${PORTS.reportWeb}` });
 

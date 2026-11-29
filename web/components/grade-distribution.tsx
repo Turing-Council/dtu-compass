@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 export { GRADE_STEPS, type Grade } from "@/lib/grades";
 
-type Bar = { label: string; count: number; fail: boolean };
+type Bar = { label: string; count: number; fail: boolean; pass?: boolean };
 type Group = { name: string; bars: Bar[] };
 
 const MIN_BAR = 3; // % of the plot height for any non-zero bar
@@ -17,7 +17,7 @@ const MIN_FAIL_BAR = 9; // tall enough for the hatch to show
  * Server-rendered grade histogram (PERF-03: plain SVG, no chart library).
  *
  * The 7-step scale and pass/fail are separate groups, each with its own n and its own percentages
- * (whole numbers summing to 100). Each bar shows its share and count; failing grades are hatched and
+ * (whole numbers summing to 100). Each bar shows its share and count; failing grades are hatched, a pass/fail "pass" is dotted and
  * a legend says so, so colour is never the only signal (UX-01). Groups below `thresholds.smallSample` are marked, and below `thresholds.minShareN` bars show counts only.
  * States: `hidden` (results withheld for 3 or fewer students, CAT-11), no data (nothing passed or all
  * zero), pass/fail only. Bar heights are relative to the most common grade in the group.
@@ -45,6 +45,7 @@ export function GradeDistribution({
   thresholds: Thresholds;
 }) {
   const hatch = useId();
+  const dots = useId();
   const t = i18n.t.grades;
   caption ??= t.caption;
   const groups: Group[] = [];
@@ -56,7 +57,7 @@ export function GradeDistribution({
     groups.push({
       name: t.passFail,
       bars: [
-        { label: t.pass, count: passFail.passed, fail: false },
+        { label: t.pass, count: passFail.passed, fail: false, pass: true },
         { label: t.fail, count: passFail.failed, fail: true },
       ],
     });
@@ -90,15 +91,15 @@ export function GradeDistribution({
               return (
                 <div key={b.label} className="flex min-w-0 flex-col items-center">
                   <span className="text-caption tabular-nums">{n < thresholds.minShareN ? b.count : shareLabel(b.count, pct[i])}</span>
-                  <svg viewBox="0 0 10 100" preserveAspectRatio="none" className="mt-1 h-24 w-full border-b sm:h-32 lg:h-40">
+                  <svg className="mt-1 h-24 w-full border-b sm:h-32 lg:h-40">
+                    {/* Percent units, no viewBox: the patterns below stay in screen pixels (dots round, stripes even). */}
                     <rect
-                      y={100 - h}
-                      width="10"
-                      height={h}
-                      className={b.fail ? "stroke-chart-fail" : "fill-chart-bar"}
-                      fill={b.fail ? `url(#${hatch})` : undefined}
-                      strokeWidth={b.fail ? 0.6 : undefined}
-                      vectorEffect="non-scaling-stroke"
+                      y={`${100 - h}%`}
+                      width="100%"
+                      height={`${h}%`}
+                      className={b.fail ? "stroke-chart-fail" : b.pass ? "stroke-chart-pass" : "fill-chart-bar"}
+                      fill={b.fail ? `url(#${hatch})` : b.pass ? `url(#${dots})` : undefined}
+                      strokeWidth={b.fail || b.pass ? 1.5 : undefined}
                     />
                   </svg>
                   <span className="mt-1 font-mono text-label font-medium">{b.label}</span>
@@ -126,16 +127,29 @@ export function GradeDistribution({
               </svg>
               {t.hatched}
             </span>
+            {groups.some((g) => g.bars.some((b) => b.pass)) && (
+              <span className="inline-flex items-center gap-1.5">
+                <svg aria-hidden viewBox="0 0 12 12" className="size-3 border border-chart-pass">
+                  <rect width="12" height="12" fill={`url(#${dots})`} />
+                </svg>
+                {t.dotted}
+              </span>
+            )}
             <span>{t.scaled}</span>
           </span>
         )}
       </figcaption>
-      {/* One hatch definition per chart (userSpaceOnUse keeps the stripes even on stretched bars) */}
+      {/* One hatch and one dot definition per chart (userSpaceOnUse: pixel-sized, whatever the bar) */}
       <svg width="0" height="0" className="absolute" aria-hidden>
         <defs>
           <pattern id={hatch} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="4" height="4" className="fill-chart-fail/20" />
             <rect width="2" height="4" className="fill-chart-fail" />
+          </pattern>
+          {/* Pass in a pass/fail group: its own tone (green) and a dotted fill, so it never reads as a 7-step bar (spec §5 #18) */}
+          <pattern id={dots} width="5" height="5" patternUnits="userSpaceOnUse">
+            <rect width="5" height="5" className="fill-chart-pass/20" />
+            <circle cx="2.5" cy="2.5" r="1.3" className="fill-chart-pass" />
           </pattern>
         </defs>
       </svg>

@@ -301,7 +301,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   }
 
   return (
-    <li className={`relative rounded-md border py-2 pr-2.5 ${clash ? "pl-5" : "pl-2.5"} ${item.suggested ? "border-dashed border-foreground/50" : ""} ${item.status === "failed" ? "opacity-70" : ""}`}>
+    <li className={`relative rounded-md border py-2 pr-2.5 ${clash ? "pl-5" : "pl-2.5"} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}>
       {/* A clash: a hatched edge plus the word "Clash" below, never colour alone (UX-01). */}
       {clash && <span aria-hidden className="absolute inset-y-0 left-0 w-2.5 rounded-l-md border-r border-destructive" style={HATCH} />}
       <button
@@ -315,10 +315,11 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
           setOpen(!open);
         }}
         className="flex w-full min-w-0 items-start gap-2 rounded-sm text-left"
-        aria-label={`${fill(s.edit, { code: item.code })}${c?.title ? `, ${c.title}` : ""}`}
       >
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
+            {/* The name is the visible text, led by the verb (WCAG 2.5.3: a voice user says what they see). */}
+            <span className="sr-only">{s.edit} </span>
             <span className="label-mono">{item.code}</span>
             {share != null && (
               <span className="label-mono tabular-nums text-muted-foreground">
@@ -543,6 +544,7 @@ function AddCourse({ s, label, onPick, onClose }: { s: S; label: string; onPick:
  */
 function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
   const { s, plan, info, tn, locale } = ctx;
+  const weekId = useId();
   const main = group.find(isMain)!;
   const inMain = plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(main));
   const cells = new Map<string, string[]>();
@@ -598,12 +600,12 @@ function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
   );
   return (
     <div className="mt-3 rounded-lg border p-3">
-      <p className="label-mono text-muted-foreground">{fill(s.weekH, { term: tn(main) })}</p>
+      <p id={weekId} className="label-mono text-muted-foreground">{fill(s.weekH, { term: tn(main) })}</p>
       {cells.size === 0 ? (
         <p className="mt-2 text-caption font-normal">{s.weekNone}</p>
       ) : (
         <>
-          <table className="mt-2 hidden w-full table-fixed border-separate border-spacing-1 text-center sm:table">
+          <table aria-labelledby={weekId} className="mt-2 hidden w-full table-fixed border-separate border-spacing-1 text-center sm:table">
             <thead>
               <tr>
                 <td className="w-16" />
@@ -732,7 +734,7 @@ function Checks({ ctx, check }: { ctx: Ctx; check: Check }) {
       {stale && <p className="mt-2 text-caption font-normal">{s.stale}</p>}
       {check.result && problems === 0 && !stale && <p className="mt-3 text-caption font-normal">{s.allClear}</p>}
       {check.result?.truncated && <p className="mt-3 text-caption font-normal">{s.truncated}</p>}
-      <div className={`mt-3 flex flex-col gap-3 transition-opacity duration-150 ${fresh ? "" : "opacity-60"}`}>
+      <div className={`mt-3 flex flex-col gap-3 transition-opacity duration-150 ${fresh ? "" : "opacity-80"}`}>
         {order.map((term) => (
           <Group key={term || "plan"} title={term ? tn(term) : s.wholePlan} count={groups.get(term)!.length}>
             {groups.get(term)!.map((i, n) => (

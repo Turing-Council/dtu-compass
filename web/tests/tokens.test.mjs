@@ -52,6 +52,8 @@ const pairs = [
   ["chart-fail", "card", UI],
   ["chart-bar", "background", UI],
   ["chart-fail", "background", UI],
+  ["chart-pass", "card", UI],
+  ["chart-pass", "background", UI],
 ];
 
 test("all tokens in the pair list are defined with light-dark()", () => {
@@ -68,6 +70,14 @@ for (const scheme of ["light", "dark"]) {
       assert.ok(ratio >= min, `${tokens[fg][scheme]} on ${tokens[bg][scheme]} is ${ratio.toFixed(2)}:1`);
     });
   }
+}
+
+// Spec §5 #18: Pass (pass/fail), the 7-step bars and fail never share a tone, in either scheme.
+for (const scheme of ["light", "dark"]) {
+  test(`${scheme}: chart-bar, chart-pass and chart-fail are three different colours`, () => {
+    const tones = ["chart-bar", "chart-pass", "chart-fail"].map((t) => tokens[t][scheme]);
+    assert.equal(new Set(tones).size, 3, tones.join(", "));
+  });
 }
 
 // Brand book: blue and purple never as text on navy; orange, green and lilac never as text on white.

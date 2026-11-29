@@ -29,9 +29,8 @@ test("search, then open a course page", async ({ page }) => {
 });
 
 test("a course view makes one full get_courses call for the course", async ({ page, request }) => {
-  await request.get(`${API}/__calls`); // clear the log
-  await page.goto("/course/00456"); // a course no other test opens, as the log is shared by parallel tests
-  const calls: string[] = await (await request.get(`${API}/__calls`)).json();
+  await page.goto("/course/00456"); // a course no other test opens, as the log is shared by parallel tests (read with ?keep: never clear it under them)
+  const calls: string[] = await (await request.get(`${API}/__calls?keep`)).json();
   // The page, its metadata and its not-found state share one lookup; proxy.ts adds one cheap summary call to tell 404 from 200.
   expect(calls.filter((c) => c.startsWith("/api/v1/get_courses?codes=00456&detail=full"))).toHaveLength(1);
   expect(calls.filter((c) => c.startsWith("/api/v1/get_courses?codes=00456&detail=summary"))).toHaveLength(1);
@@ -58,6 +57,22 @@ test("bug18: failing grade bars are hatched and every bar has a visible label", 
   await expect(label).toBeVisible();
   expect(await label.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
   expect(await label.evaluate((e) => getComputedStyle(e).color)).not.toMatch(/, 0\)$|transparent/);
+});
+
+test("bug18: Pass in a pass/fail group differs from the 7-step bars in tone and pattern", async ({ page }) => {
+  const mark = (rect: ReturnType<typeof page.locator>) =>
+    rect.evaluate((e) => ({ fill: e.getAttribute("fill"), colour: getComputedStyle(e).fill !== "none" && !e.getAttribute("fill") ? getComputedStyle(e).fill : getComputedStyle(e).stroke }));
+  await page.goto("/course/00105");
+  const step = await mark(page.locator("figure svg rect.fill-chart-bar").first()); // a 7-step bar: solid navy (light) / lilac (dark)
+  await page.goto("/course/00700"); // pass/fail only
+  const pass = await mark(page.locator("figure svg rect.stroke-chart-pass").first());
+  const fail = await mark(page.locator("figure svg rect.stroke-chart-fail").first());
+  expect(step.fill).toBeNull(); // solid
+  expect(pass.fill).toMatch(/^url\(#/); // dotted
+  expect(fail.fill).toMatch(/^url\(#/); // hatched
+  expect(new Set([step.colour, pass.colour, fail.colour]).size).toBe(3); // three tones
+  await expect(page.getByText("Dotted: passed (pass/fail)")).toBeVisible(); // the legend names it
+  expect(await page.locator("figure svg pattern").evaluateAll((ps) => new Set(ps.map((p) => p.innerHTML.includes("<circle"))).size)).toBe(2); // dot and stripe patterns
 });
 
 test("bug07: a missing 'Learning objectives' section is left out, never printed as None", async ({ page }) => {
@@ -517,9 +532,9 @@ test.describe("info pages and SEO files", () => {
 
   test("the sitemap's course list is cached in the process, so a crawler hit doesn't fan out to the API", async ({ request }) => {
     await request.get("/sitemap.xml"); // builds (or reuses) the list
-    await request.get(`${API}/__calls`); // clear the log
+    const seen = ((await (await request.get(`${API}/__calls?keep`)).json()) as string[]).length; // ?keep: other tests count calls in this log
     expect((await request.get("/sitemap.xml")).status()).toBe(200);
-    const calls: string[] = await (await request.get(`${API}/__calls`)).json();
+    const calls: string[] = ((await (await request.get(`${API}/__calls?keep`)).json()) as string[]).slice(seen);
     expect(calls.filter((c) => c.startsWith("/api/v1/search_courses?") && c.includes("sort=code"))).toHaveLength(0);
   });
 });

@@ -35,7 +35,7 @@ function HeaderCell({ label, unit, i18n }: { label: string; unit: Units; i18n: I
   return (
     <span className="text-right" title={i18n.t.units.sampleSizeTitle(unit.full)}>
       {label}
-      <span className="block font-normal opacity-70">{unit.short}</span>
+      <span className="block font-normal">{unit.short}</span>
     </span>
   );
 }
