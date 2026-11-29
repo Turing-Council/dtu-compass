@@ -105,6 +105,16 @@ def test_prose_mentions_are_not_alternatives() -> None:
     assert schedule is not None and [s.code for s in schedule.slots] == ["F3B", "F1B"]
 
 
+def test_or_inside_a_prose_line_is_not_split() -> None:
+    lab = "Autumn E3A (Tues 8-12)\nLaboratory exercises take place in module E4A or E3B."
+    assert groups(lab) == [["E3A"]]
+    exercises = (
+        "Autumn E1A (Mon 8-12) and Autumn E1B (Thurs 13-17)\nAutumn E2A (Mon 13-17)\n"
+        "Lectures in module E1-A, exercises in either E1-B or E2-A (the student can choose)."
+    )
+    assert groups(exercises) == [["E1A", "E1B"], ["E2A"]]
+
+
 def test_no_slots_no_groups() -> None:
     schedule = parse_schedule("January")
     assert schedule is not None and schedule.groups == ()

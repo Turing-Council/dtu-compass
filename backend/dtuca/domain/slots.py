@@ -99,8 +99,8 @@ def _groups(text: str, everything: dict[str, Slot]) -> tuple[tuple[str, ...], ..
     for line in text.splitlines():
         head, *rest = _SCHEME.split(line)
         schemes += rest
-        if not rest:
-            lines += [p for p in _OR.split(head) if _LISTING.match(p.strip())]
+        if not rest and _LISTING.match(head.strip()):
+            lines += _OR.split(head)
     found: list[frozenset[str]] = []
     for piece in schemes or lines:
         found += [g for g in _by_season(_slots_of(piece)) if g not in found]
