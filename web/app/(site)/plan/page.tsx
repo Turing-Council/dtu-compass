@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { getI18n } from "@/lib/i18n-server";
+import { alternates } from "@/lib/seo";
+import { PlanLoader } from "./loader";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getI18n();
+  return { title: t.plan.title, description: t.plan.description, alternates: alternates(locale, "/plan") };
+}
+
+/**
+ * /plan, the local study planner (PLAN-01…12, ACC-01). Plans live in this browser's localStorage only: the page
+ * itself is the same for everyone and carries no plan state (02-architecture §4.6). Not CDN-cached, so it gets the
+ * nonce CSP (ADR-002). The planner's code loads after the shell (loader.tsx) to keep first-load JS in budget.
+ */
+export default async function PlanPage() {
+  const { t, locale } = await getI18n();
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-10">
+      <h1 className="text-h2">{t.plan.title}</h1>
+      <p className="mt-2 max-w-2xl text-muted-foreground">{t.plan.client.lead}</p>
+      <PlanLoader s={t.plan.client} locale={locale} mode="plan" />
+    </div>
+  );
+}

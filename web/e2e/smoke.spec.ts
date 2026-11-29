@@ -99,6 +99,7 @@ test("filter changes apply right away and keep defaults out of the URL", async (
   await page.goto("/search?q=algorithms", { waitUntil: "networkidle" }); // hydrated: AutoSubmit listens
   await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /BSc/ }).check();
   await expect(page).toHaveURL(/level=BSc/);
+  await page.waitForLoadState("networkidle"); // the new page is hydrated before the next change (else it can race)
   expect(page.url()).not.toMatch(/sort=|order=/);
   await page.getByLabel("Sort by").selectOption("title");
   await expect(page).toHaveURL(/sort=title/);
@@ -211,6 +212,9 @@ const CSP_ROUTES = [
   "/connect",
   "/discover",
   "/da/discover",
+  "/plan",
+  "/da/plan",
+  "/plan/import",
   "/course/00105",
   "/course/00700/2025-2026",
   "/course/00199",
@@ -302,7 +306,7 @@ test("an API that answers a generic 404 gives a 5xx, never a course 404", async 
 for (const width of [320, 375]) {
   test(`no horizontal scroll at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    for (const path of ["/", "/search?q=algorithms", "/discover", "/da/discover", "/course/00105", "/course/00701", "/course/00999", "/connect", "/da/course/00105", "/da/search?q=algorithms", "/about", "/faq", "/methodology", "/da/methodology", "/data", "/privacy", "/course/00199"]) {
+    for (const path of ["/", "/search?q=algorithms", "/discover", "/da/discover", "/plan", "/da/plan", "/course/00105", "/course/00701", "/course/00999", "/connect", "/da/course/00105", "/da/search?q=algorithms", "/about", "/faq", "/methodology", "/da/methodology", "/data", "/privacy", "/course/00199"]) {
       await page.goto(path);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, path).toBeLessThanOrEqual(0);

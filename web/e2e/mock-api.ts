@@ -1,13 +1,15 @@
 // Tiny stand-in for the FastAPI service, serving e2e/fixtures.ts (no backend, no dependencies).
 // Run: `node e2e/mock-api.ts [port]` (Node strips the types). Implements just enough of
 // search_courses / get_courses / get_dataset_info / recommend_courses / parse_study_planner_text / GET /v1/tools
-// for the smoke test and screenshots.
+// and the planner's validate_plan / make_plan_link / list_templates / get_shared_plan, for the e2e tests and screenshots.
 // `MOCK_UNAVAILABLE=1` answers every tool call with 503, like an API that is still loading its catalogue.
 // `MOCK_GENERIC_404=1` answers every API call with a routing 404 (`{"code":"not_found"}`), like a misconfigured API_URL.
 // `GET /__calls` returns every API request seen so far and clears the log (`?keep` leaves it), for tests that count calls.
 import { createServer } from "node:http";
+import { deflateSync, inflateSync } from "node:zlib";
 import type { components } from "../lib/api/schema";
-import { COURSES, DATA_AS_OF, DATASET, TOOLS } from "./fixtures.ts";
+import { addTerms, ordinal, period, semesterOf, spanTerms } from "../lib/plan.ts";
+import { COURSES, DATA_AS_OF, DATASET, TEMPLATE, TOOLS } from "./fixtures.ts";
 
 type S = components["schemas"];
 const port = Number(process.argv[2] ?? 8100);
@@ -181,6 +183,182 @@ function parse(text: string): S["ParseStudyPlannerTextOut"] {
   return { items: codes.map((code) => ({ code, term: null, status: "passed", grade: null })), unrecognised_lines_untrusted: [], next_steps: [] };
 }
 
+
+// --- the planner ------------------------------------------------------------------------------
+// validate_plan with a small subset of the real checks (backend/dtuca/domain/plan.py): unknown course, not offered,
+// schedule clash (same weekly block, or two courses in one 3-week period), missing mandatory prerequisite, and ECTS
+// per semester against the target. Deterministic fix_ops: move to the nearest later term where the course runs and
+// clashes with nothing.
+type PlanIn = S["PlanJsonIn"];
+type Item = { item_id: string; code: string; start_term: string; span_periods: number; status: S["PlanItemOut"]["status"] };
+
+function normalise(plan: PlanIn): Item[] {
+  return plan.items.map((i, n) => {
+    const c = COURSES.find((x) => x.code === i.code.toUpperCase());
+    return { item_id: i.item_id ?? `i${n + 1}`, code: i.code.toUpperCase(), start_term: i.start_term, span_periods: i.span_periods ?? c?.span_periods ?? 1, status: i.status ?? "planned" };
+  });
+}
+
+const info = (code: string) => COURSES.find((x) => x.code === code);
+const terms = (i: Item) => spanTerms(i.start_term, i.span_periods, info(i.code)?.duration_weeks);
+const runs = (code: string, term: string) => !!info(code)?.offered_periods.includes(period(term));
+function clash(a: Item, b: Item): boolean {
+  const shared = terms(a).filter((t) => terms(b).includes(t));
+  if (!shared.length) return false;
+  if (shared.some((t) => !["autumn", "spring"].includes(period(t)))) return true; // one 3-week period
+  const blocks = (i: Item) => (info(i.code)?.slots ?? []).map((s) => s.slice(1));
+  return blocks(a).some((x) => blocks(b).includes(x));
+}
+function moveFix(x: Item, others: Item[]): S["FixOpOut"][] {
+  for (let d = 1; d <= 6; d++) {
+    const t = addTerms(x.start_term, d);
+    if (runs(x.code, t) && !others.some((o) => clash({ ...x, start_term: t }, o))) return [{ type: "update", item_id: x.item_id, start_term: t, code: null }];
+  }
+  return [];
+}
+
+function validate(plan: PlanIn): S["ValidatePlanOut"] {
+  const items = normalise(plan);
+  const active = items.filter((i) => i.status !== "failed" && info(i.code));
+  const issues: S["IssueOut"][] = [];
+  const issue = (code: string, severity: S["IssueOut"]["severity"], item: Item | null, message: string, fix_ops: S["FixOpOut"][] = [], related: string[] = [], term: string | null = null) =>
+    issues.push({ code, severity, item_id: item?.item_id ?? null, message, fix_ops, related_item_ids: related, term: term ?? item?.start_term ?? null });
+  for (const i of items) if (!info(i.code)) issue("unknown_course", "error", i, `${i.code} is not in the catalogue.`, [{ type: "remove", item_id: i.item_id, code: null, start_term: null }]);
+  for (const [n, a] of active.entries()) {
+    for (const b of active.slice(n + 1)) {
+      if (a.status === "passed" && b.status === "passed") continue;
+      if (clash(a, b)) {
+        const [mover, other] = b.status === "passed" ? [a, b] : [b, a];
+        issue("schedule_clash", "error", mover, `${a.code} and ${b.code}: same weekly slot.`, moveFix(mover, active.filter((o) => o !== mover)), [other.item_id]);
+      }
+    }
+  }
+  for (const x of active.filter((i) => i.status === "planned" || i.status === "enrolled")) {
+    if (!runs(x.code, x.start_term)) issue("not_offered", "warning", x, `${x.code} is not offered in ${x.start_term}.`, moveFix(x, active.filter((o) => o !== x)));
+    for (const g of (info(x.code)?.prerequisites ?? []).filter((g) => g.kind === "mandatory")) {
+      const ok = active.some((p) => g.any_of.includes(p.code) && (p.status === "passed" || ordinal(terms(p).at(-1)!) < ordinal(x.start_term)));
+      if (!ok) issue("mandatory_prereq_missing", "error", x, `${x.code} needs ${g.any_of.join(" or ")} before it (mandatory).`, [], active.filter((p) => g.any_of.includes(p.code)).map((p) => p.item_id));
+    }
+  }
+  const byTerm = new Map<string, { ects: number; passed: number }>();
+  for (const i of active) {
+    const ts = terms(i);
+    const weeks = ts.map((t) => (["autumn", "spring"].includes(period(t)) ? 13 : 3));
+    ts.forEach((t, k) => {
+      const share = ((info(i.code)?.ects ?? 0) * weeks[k]) / weeks.reduce((a, b) => a + b, 0);
+      const row = byTerm.get(t) ?? { ects: 0, passed: 0 };
+      row.ects += share;
+      if (i.status === "passed") row.passed += share;
+      byTerm.set(t, row);
+    });
+  }
+  const target = plan.ects_target ?? 30;
+  const semesters = new Map<number, { first: string; ects: number }>();
+  for (const [t, v] of [...byTerm].sort((a, b) => ordinal(a[0]) - ordinal(b[0]))) {
+    const s = semesters.get(semesterOf(t)) ?? { first: t, ects: 0 };
+    s.ects += v.ects;
+    semesters.set(semesterOf(t), s);
+  }
+  for (const s of semesters.values()) {
+    if (Math.abs(s.ects - target) > 5) issue("ects_off_target", "warning", null, `The semester from ${s.first} has ${s.ects} ECTS; the target is ${target}.`, [], [], s.first);
+  }
+  const counts = { error: 0, warning: 0, info: 0 };
+  for (const i of issues) counts[i.severity]++;
+  return {
+    release_id: 1,
+    data_as_of: DATA_AS_OF,
+    plan: { title_untrusted: plan.title ?? null, description_untrusted: null, programme_untrusted: plan.programme ?? null, start_term: plan.start_term ?? null, ects_target: target, tags_untrusted: [], items },
+    issues,
+    issue_counts: counts,
+    issues_truncated: false,
+    ects_by_term: [...byTerm].sort((a, b) => ordinal(a[0]) - ordinal(b[0])).map(([term, v]) => ({ term, ects: v.ects, passed_ects: v.passed })),
+    ects_by_group: [],
+    next_steps: [],
+  };
+}
+
+function validateIn(b: S["ValidatePlanIn"]): [number, unknown] {
+  let plan = b.plan_json ?? null;
+  if (b.plan_link) {
+    try {
+      const payload = b.plan_link.split("#").at(-1)!.replace(/^v1\./, "");
+      plan = JSON.parse(inflateSync(Buffer.from(payload, "base64url")).toString());
+    } catch {
+      return [422, { code: "invalid_input", message: "The payload is not deflate-compressed.", fix: "Check the link." }];
+    }
+  }
+  if (!plan) return [422, { code: "invalid_input", message: "Give plan_json or plan_link.", fix: "Add one." }];
+  return [200, validate(plan)];
+}
+
+function link(b: S["MakePlanLinkIn"]): [number, unknown] {
+  const checked = validate(b.plan_json);
+  const body = { ...b.plan_json, items: checked.plan.items.map((n, k) => ({ ...n, ...(b.plan_json.items[k].suggested ? { suggested: true } : {}) })) };
+  const payload = "v1." + deflateSync(JSON.stringify(body)).toString("base64url");
+  return [200, { url: `http://compass.example/plan/import#${payload}`, issues: checked.issues, issue_counts: checked.issue_counts, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] }];
+}
+
+function templates(): S["ListTemplatesOut"] {
+  const ects = TEMPLATE.items.reduce((s, i) => s + (info(i.code)?.ects ?? 0), 0);
+  return {
+    release_id: 1,
+    data_as_of: DATA_AS_OF,
+    next_cursor: null,
+    next_steps: [],
+    templates: [
+      {
+        template_id: TEMPLATE.template_id,
+        title_untrusted: TEMPLATE.title_untrusted,
+        kind: "starter",
+        programme: TEMPLATE.programme,
+        programme_name: TEMPLATE.programme_name,
+        start_term: TEMPLATE.start_term,
+        item_count: TEMPLATE.items.length,
+        suggested_count: TEMPLATE.items.filter((i) => i.suggested).length,
+        ects_total: ects,
+        generated_from_release_id: 1,
+      },
+    ],
+  };
+}
+
+/** get_shared_plan: shifted by whole years; a spring start realigns (autumn items one year later) with a warning. */
+function shared(b: S["GetSharedPlanIn"]): [number, unknown] {
+  if (b.template_id !== TEMPLATE.template_id) return [404, { code: "template_not_found", message: "No such template.", fix: "Use list_templates." }];
+  const start = b.start_term ?? TEMPLATE.start_term;
+  const years = Number(start.slice(0, 4)) - Number(TEMPLATE.start_term.slice(0, 4));
+  const realigned = period(start) === "spring";
+  const items = TEMPLATE.items.map((i) => {
+    const autumnSemester = ["autumn", "jan"].includes(period(i.start_term));
+    const t = addTerms(i.start_term, (years + (realigned && autumnSemester ? 1 : 0)) * 6);
+    return { ...i, start_term: t, ects: info(i.code)?.ects ?? null, title_untrusted: info(i.code)?.title_en ?? null, warnings: [] };
+  });
+  const plan_json = { title: null, start_term: start, ects_target: 30, items: items.map((i) => ({ item_id: i.item_id, code: i.code, start_term: i.start_term, span_periods: i.span_periods, status: "planned" as const, suggested: i.suggested })) };
+  return [
+    200,
+    {
+      template_id: TEMPLATE.template_id,
+      kind: "starter",
+      title_untrusted: TEMPLATE.title_untrusted,
+      description_untrusted: null,
+      programme: TEMPLATE.programme,
+      programme_name: TEMPLATE.programme_name,
+      tags_untrusted: [],
+      template_start_term: TEMPLATE.start_term,
+      start_term: start,
+      shifted_years: years,
+      realigned,
+      warnings: realigned ? ["Autumn and January courses moved to the next autumn: check prerequisites."] : [],
+      items,
+      plan_json,
+      generated_from_release_id: 1,
+      release_id: 1,
+      data_as_of: DATA_AS_OF,
+      next_steps: [],
+    },
+  ];
+}
+
 const calls: string[] = [];
 
 createServer(async (req, res) => {
@@ -217,5 +395,9 @@ createServer(async (req, res) => {
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));
   if (url.pathname === "/api/v1/recommend_courses") return send(...recommend(JSON.parse(body || "{}")));
   if (url.pathname === "/api/v1/parse_study_planner_text") return send(200, parse(JSON.parse(body || "{}").text ?? ""));
+  if (url.pathname === "/api/v1/validate_plan") return send(...validateIn(JSON.parse(body || "{}")));
+  if (url.pathname === "/api/v1/make_plan_link") return send(...link(JSON.parse(body || "{}")));
+  if (url.pathname === "/api/v1/list_templates") return send(200, templates());
+  if (url.pathname === "/api/v1/get_shared_plan") return send(...shared(JSON.parse(body || "{}")));
   send(404, { code: "not_found", message: "Not Found", fix: "See /openapi.json." });
 }).listen(port, () => console.log(`mock api on http://localhost:${port}`));
