@@ -32,6 +32,7 @@ web/.turbo/
 
 # Local data / raw HTML store / snapshots / ONNX cache
 data/
+!web/app/**/data/
 raw_html/
 *.onnx
 *.sqlite3

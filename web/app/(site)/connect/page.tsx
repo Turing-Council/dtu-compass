@@ -2,20 +2,19 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { listTools } from "@/lib/api/client";
+import { getI18n } from "@/lib/i18n-server";
+import { alternates } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Connect your AI",
-  description: "Use DTU Compass from Claude, ChatGPT, Cursor or VS Code: a public, read-only MCP server with DTU course data.",
-};
-
-const EXAMPLES = [
-  "Which autumn MSc courses in machine learning have a light workload and no Friday classes?",
-  "Compare 02450 and 02456: grades, pass rates and what students said.",
-  "What do I need before I can take 02105, and what does it lead to?",
-];
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getI18n();
+  return { title: t.connect.title, description: t.connect.description, alternates: alternates(locale, "/connect") };
+}
 
 /** AGT-12: how to add the public MCP server to an AI client, and the tools it offers (live from the registry). */
 export default async function ConnectPage() {
+  const { t } = await getI18n();
+  const c = t.connect;
+  const copy = { label: c.copy, done: c.copied };
   const url = new URL("/mcp/public", process.env.SITE_URL || "http://localhost:3000").toString();
   const tools = await listTools().catch(() => null);
 
@@ -23,54 +22,62 @@ export default async function ConnectPage() {
     // Same outer grid as every other page; the reading column stays narrow inside it.
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 md:py-14">
       <div className="max-w-3xl">
-      <p className="label-mono text-muted-foreground">MCP · read-only · no account</p>
-      <h1 className="mt-3 text-h1 text-balance">Connect your AI</h1>
-      <p className="mt-4 text-muted-foreground">
-        Use DTU Compass from your AI assistant: add it to Claude, ChatGPT, Cursor or VS Code and ask about DTU courses in your own words. Your assistant
-        gets the same data as this site: grades, evaluations, schedules and prerequisites. It can only read course data;
-        it needs no account and can&rsquo;t see or change anything of yours.
-      </p>
+      <p className="label-mono text-muted-foreground">{c.eyebrow}</p>
+      <h1 className="mt-3 text-h1 text-balance">{c.title}</h1>
+      <p className="mt-4 text-muted-foreground">{c.lead}</p>
 
       <div className="mt-8 flex items-center gap-3 rounded-lg border bg-card p-4">
         <div className="min-w-0 flex-1">
-          <p className="label-mono text-muted-foreground">Server URL</p>
+          <p className="label-mono text-muted-foreground">{c.serverUrl}</p>
           <code className="mt-2 block font-mono text-body break-all select-all">{url}</code>
         </div>
-        <CopyButton text={url} label="Copy URL" />
+        <CopyButton text={url} label={c.copyUrl} done={c.copied} />
       </div>
 
       <Client name="Claude Code">
-        <p>Run this in a terminal:</p>
-        <Code>{`claude mcp add --transport http dtu-compass ${url}`}</Code>
+        <p>{c.claudeCode}</p>
+        <Code copy={copy}>{`claude mcp add --transport http dtu-compass ${url}`}</Code>
       </Client>
-      <Client name="Claude (desktop app and claude.ai)">
+      <Client name={c.claudeDesktop}>
         <p>
-          Open <b>Settings → Connectors → Add custom connector</b>, name it DTU Compass and paste the server URL.
+          {c.claudeDesktopBody[0]}
+          <b>{c.claudeDesktopBody[1]}</b>
+          {c.claudeDesktopBody[2]}
         </p>
       </Client>
       <Client name="ChatGPT">
         <p>
-          Open <b>Settings → Apps &amp; Connectors</b>, turn on developer mode under <b>Advanced settings</b>, then{" "}
-          <b>Create</b> a connector with the server URL and no authentication. Custom connectors depend on your ChatGPT
-          plan.
+          {c.chatgptBody[0]}
+          <b>{c.chatgptBody[1]}</b>
+          {c.chatgptBody[2]}
+          <b>{c.chatgptBody[3]}</b>
+          {c.chatgptBody[4]}
+          <b>{c.chatgptBody[5]}</b>
+          {c.chatgptBody[6]}
         </p>
       </Client>
       <Client name="Cursor">
         <p>
-          Add this to <code className="font-mono">~/.cursor/mcp.json</code> (or <code className="font-mono">.cursor/mcp.json</code> in a project):
+          {c.cursorBody[0]}
+          <code className="font-mono">~/.cursor/mcp.json</code>
+          {c.cursorBody[1]}
+          <code className="font-mono">.cursor/mcp.json</code>
+          {c.cursorBody[2]}
         </p>
-        <Code>{JSON.stringify({ mcpServers: { "dtu-compass": { url } } }, null, 2)}</Code>
+        <Code copy={copy}>{JSON.stringify({ mcpServers: { "dtu-compass": { url } } }, null, 2)}</Code>
       </Client>
       <Client name="VS Code">
         <p>
-          Add this to <code className="font-mono">.vscode/mcp.json</code>, then start the server from the file:
+          {c.vscodeBody[0]}
+          <code className="font-mono">.vscode/mcp.json</code>
+          {c.vscodeBody[1]}
         </p>
-        <Code>{JSON.stringify({ servers: { "dtu-compass": { type: "http", url } } }, null, 2)}</Code>
+        <Code copy={copy}>{JSON.stringify({ servers: { "dtu-compass": { type: "http", url } } }, null, 2)}</Code>
       </Client>
 
       <section aria-labelledby="tools-h" className="mt-12 border-t pt-6">
         <h2 id="tools-h" className="text-h2">
-          Tools
+          {c.tools}
         </h2>
         {tools ? (
           <dl className="mt-4 border-t">
@@ -82,16 +89,16 @@ export default async function ConnectPage() {
             ))}
           </dl>
         ) : (
-          <p className="mt-4 text-muted-foreground">The tool list is not available right now. Try again in a minute.</p>
+          <p className="mt-4 text-muted-foreground">{c.toolsDown}</p>
         )}
       </section>
 
       <section aria-labelledby="try-h" className="mt-12 border-t pt-6">
         <h2 id="try-h" className="text-h2">
-          Things to ask
+          {c.ask}
         </h2>
         <ul className="mt-4 flex flex-col gap-3">
-          {EXAMPLES.map((e) => (
+          {c.examples.map((e) => (
             <li key={e} className="border-l-2 pl-4 text-muted-foreground">
               {e}
             </li>
@@ -112,13 +119,13 @@ function Client({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function Code({ children }: { children: string }) {
+function Code({ children, copy }: { children: string; copy: { label: string; done: string } }) {
   return (
     <div className="flex items-start gap-2 rounded-md border bg-card p-3">
       <pre className="min-w-0 flex-1 font-mono text-caption whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
         <code className="select-all">{children}</code>
       </pre>
-      <CopyButton text={children} />
+      <CopyButton text={children} label={copy.label} done={copy.done} />
     </div>
   );
 }

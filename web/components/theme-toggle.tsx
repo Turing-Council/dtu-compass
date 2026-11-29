@@ -7,14 +7,17 @@ type Theme = "system" | "light" | "dark";
 const KEY = "theme";
 const NEXT: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
 const ICON = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
-const LABEL = { system: "System", light: "Light", dark: "Dark" };
+type Texts = { names: Record<Theme, string>; label: string; title: string };
+const fill = (tpl: string, cur: string, next: string) => tpl.replace("{cur}", cur).replace("{next}", next);
 
 /**
- * Inline script for <head>: applies a saved manual theme before first paint (no flash).
- * No saved choice means "system": CSS follows prefers-color-scheme via `color-scheme: light dark`.
+ * Inline script for <head>: applies a saved manual theme before first paint (no flash), and sends a visitor
+ * who chose Danish (localStorage `locale`, set by the language switch) from an English URL to its /da twin.
+ * No saved theme means "system": CSS follows prefers-color-scheme via `color-scheme: light dark`.
+ * The server never varies a page by this preference, so CDN-cached HTML stays identical for everyone.
  * CSP (ADR-002): runs under the nonce on uncached pages and under 'unsafe-inline' on CDN-cached ones.
  */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${KEY}");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
+export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${KEY}");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);var p=location.pathname;if(localStorage.getItem("locale")==="da"&&!/^\\/da(\\/|$)/.test(p))location.replace("/da"+(p==="/"?"":p)+location.search+location.hash)}catch(e){}})()`;
 
 function read(): Theme {
   try {
@@ -59,21 +62,22 @@ function apply(theme: Theme) {
  * Cycles the colour theme: system, light, dark (UX-03, default system). Shows the current theme as
  * text next to the icon from `sm` up; the accessible name says the current and the next theme.
  */
-export function ThemeToggle() {
+export function ThemeToggle({ texts }: { texts: Texts }) {
   const theme = useSyncExternalStore(subscribe, read, () => "system" as Theme);
   const Icon = ICON[theme];
+  const [cur, next] = [texts.names[theme], texts.names[NEXT[theme]]];
   return (
     <button
       type="button"
       // Ghost button look, written out: importing Button/cn here would ship ~30 KB of client JS.
       className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-caption font-medium transition-[transform,background-color] duration-150 ease-out select-none hover:bg-accent active:scale-[0.97] sm:px-3 [&_svg]:size-4"
       onClick={() => apply(NEXT[theme])}
-      aria-label={`Theme: ${LABEL[theme]}. Switch to ${LABEL[NEXT[theme]]}.`}
-      title={`Theme: ${LABEL[theme]}. Click for ${LABEL[NEXT[theme]]}.`}
+      aria-label={fill(texts.label, cur, next)}
+      title={fill(texts.title, cur, next)}
     >
       <Icon aria-hidden />
       <span aria-hidden className="hidden sm:inline">
-        {LABEL[theme]}
+        {cur}
       </span>
     </button>
   );

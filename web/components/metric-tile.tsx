@@ -1,15 +1,9 @@
 import type { ReactNode } from "react";
 import { SampleSize } from "@/components/sample-size";
+import { EN, type I18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export { SMALL_SAMPLE } from "@/components/sample-size";
-
-const MISSING = {
-  none: ["No data", "Not available for this course"],
-  hidden: ["Hidden", "Not shown for 3 or fewer students"],
-  few: ["Too few", "Fewer than 5 students: not shown"],
-  passfail: ["Pass/fail", "Graded pass/fail, so there is no average"],
-} as const;
 
 /**
  * One headline number with its mono label and sample size (UX-05: every metric shows its n).
@@ -23,11 +17,12 @@ export function MetricTile({
   value,
   unit,
   sampleSize,
-  sampleUnit = { one: "response", other: "responses" },
+  sampleUnit,
   smallSample,
   missing = "none",
   detail,
   className,
+  i18n = EN,
 }: {
   label: string;
   value: ReactNode | null;
@@ -38,15 +33,18 @@ export function MetricTile({
   sampleUnit?: { one: string; other: string };
   /** Force the small-sample marker on or off (default: n < SMALL_SAMPLE). */
   smallSample?: boolean;
-  missing?: keyof typeof MISSING;
+  missing?: "none" | "hidden" | "few" | "passfail";
   /** Optional one-line context under the value, e.g. "Top 20% in department". */
   detail?: ReactNode;
   className?: string;
+  i18n?: I18n;
 }) {
   const absent = value === null;
+  const MISSING = i18n.t.sample.missing;
+  const [one, other] = i18n.t.units.response;
   return (
     <dl className={cn("flex min-w-0 flex-col gap-1 rounded-lg border bg-card p-4 text-card-foreground", className)}>
-      <dt className="label-mono text-muted-foreground">{label}</dt>
+      <dt className="label-mono text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
       <dd className="flex items-baseline gap-1 text-h2 font-semibold tabular-nums">
         {absent ? (
           <span className="text-muted-foreground">{MISSING[missing][0]}</span>
@@ -62,9 +60,9 @@ export function MetricTile({
         {absent ? (
           MISSING[missing][1]
         ) : sampleSize === null ? (
-          "Sample size unknown"
+          i18n.t.sample.unknown
         ) : (
-          <SampleSize n={sampleSize} one={sampleUnit.one} other={sampleUnit.other} small={smallSample} />
+          <SampleSize n={sampleSize} one={sampleUnit?.one ?? one} other={sampleUnit?.other ?? other} small={smallSample} i18n={i18n} />
         )}
       </dd>
     </dl>

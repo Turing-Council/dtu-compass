@@ -1,6 +1,7 @@
 import { SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { EN, type I18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -11,16 +12,19 @@ export function SearchForm({
   size = "default",
   defaultValue,
   className,
+  i18n = EN,
 }: {
   size?: "default" | "lg";
   defaultValue?: string;
   className?: string;
+  i18n?: I18n;
 }) {
   const lg = size === "lg";
+  const { t, href } = i18n;
   return (
-    <form action="/search" method="get" role="search" className={cn("flex w-full gap-2", className)}>
+    <form action={href("/search")} method="get" role="search" className={cn("flex w-full gap-2", className)}>
       <label className="relative min-w-0 flex-1">
-        <span className="sr-only">Search courses</span>
+        <span className="sr-only">{t.search.label}</span>
         <SearchIcon
           aria-hidden
           className={cn(
@@ -32,7 +36,7 @@ export function SearchForm({
           type="search"
           name="q"
           defaultValue={defaultValue}
-          placeholder={lg ? "Course code or name" : "Search courses"}
+          placeholder={lg ? t.search.lgPlaceholder : t.search.label}
           autoComplete="off"
           enterKeyHint="search"
           className={cn(lg ? "h-12 pl-10 text-body" : "h-9 pl-9")}
@@ -40,7 +44,7 @@ export function SearchForm({
       </label>
       {lg && (
         <Button type="submit" size="lg" className="h-12 px-5">
-          Search
+          {t.search.button}
         </Button>
       )}
     </form>

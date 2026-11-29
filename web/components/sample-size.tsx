@@ -1,3 +1,4 @@
+import { EN, type I18n } from "@/lib/i18n";
 import { plural } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
@@ -5,11 +6,11 @@ import { cn } from "@/lib/utils";
 export const SMALL_SAMPLE = 30;
 
 /** Text marker for small samples: navy/white text with a warning-coloured dot (never coloured text). */
-export function SmallSampleMarker() {
+export function SmallSampleMarker({ i18n = EN }: { i18n?: I18n }) {
   return (
     <span className="label-mono inline-flex items-center gap-1.5 text-foreground">
       <span aria-hidden className="size-2 rounded-full bg-warning" />
-      Small sample
+      {i18n.t.sample.small}
     </span>
   );
 }
@@ -25,17 +26,19 @@ export function SampleSize({
   other = "responses",
   small,
   className,
+  i18n = EN,
 }: {
   n: number;
   one?: string;
   other?: string;
   small?: boolean;
   className?: string;
+  i18n?: I18n;
 }) {
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-3 gap-y-1", className)}>
-      <span className="label-mono text-muted-foreground tabular-nums">{plural(n, one, other)}</span>
-      {(small ?? n < SMALL_SAMPLE) && <SmallSampleMarker />}
+      <span className="label-mono text-muted-foreground tabular-nums">{plural(n, one, other, i18n.tag)}</span>
+      {(small ?? n < SMALL_SAMPLE) && <SmallSampleMarker i18n={i18n} />}
     </span>
   );
 }

@@ -7,13 +7,13 @@ import type { ReactNode } from "react";
  * readers, and ships no client JS (PERF-03). Styles: `.info-popover` in globals.css.
  * `id` must be unique on the page.
  */
-export function InfoPopover({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+export function InfoPopover({ id, label, aria, children }: { id: string; label: string; aria?: string; children: ReactNode }) {
   return (
     <>
       <button
         type="button"
         popoverTarget={id}
-        aria-label={`What "${label}" means`}
+        aria-label={aria ?? `What "${label}" means`}
         className="-m-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
       >
         <InfoIcon aria-hidden className="size-3.5" />

@@ -1,31 +1,31 @@
 import Link from "next/link";
 import { CompassMark } from "@/components/compass-mark";
+import { LocaleSwitch } from "@/components/locale-switch";
 import { SearchForm } from "@/components/search-form";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getI18n } from "@/lib/i18n-server";
 
 /**
- * Global header: always navy (`scheme-dark`), with the mark, course search, "Connect your AI" and theme switch.
- * `search={false}` hides the search box (the home page has its own); set by the route group layout.
+ * Global header: always navy (`scheme-dark`), with the mark, course search, "Connect your AI", the language
+ * switch and the theme switch. `search={false}` hides the search box (the home page has its own).
  */
-export function SiteHeader({ search = true }: { search?: boolean }) {
+export async function SiteHeader({ search = true }: { search?: boolean }) {
+  const i18n = await getI18n();
+  const { t, locale, href } = i18n;
   return (
     <header className="scheme-dark border-b bg-background text-foreground">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="-m-1 flex items-center gap-2.5 rounded-md p-1 font-semibold tracking-[-0.01em]">
+        <Link href={href("/")} className="-m-1 flex items-center gap-2.5 rounded-md p-1 font-semibold tracking-[-0.01em]">
           <CompassMark tile={false} small className="size-7" />
           DTU Compass
         </Link>
-        {search && (
-          <SearchForm className="order-last basis-full md:order-none md:max-w-sm md:flex-1 md:basis-auto" />
-        )}
+        {search && <SearchForm i18n={i18n} className="order-last basis-full md:order-none md:max-w-sm md:flex-1 md:basis-auto" />}
         <div className="ml-auto flex items-center gap-4">
-          <a
-            href="/connect"
-            className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline"
-          >
-            Connect your AI
+          <a href={href("/connect")} className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline">
+            {t.header.connect}
           </a>
-          <ThemeToggle />
+          <LocaleSwitch to={locale === "da" ? "en" : "da"} text={t.header.switchText} label={t.header.switchLabel} />
+          <ThemeToggle texts={{ names: t.header.theme, label: t.header.themeLabel, title: t.header.themeTitle }} />
         </div>
       </div>
     </header>

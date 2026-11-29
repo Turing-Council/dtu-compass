@@ -25,6 +25,6 @@ export function shareLabel(count: number, percent: number): string {
 }
 
 /** "1 response", "2 responses". */
-export function plural(n: number, one: string, other: string): string {
-  return `${n.toLocaleString("en")} ${n === 1 ? one : other}`;
+export function plural(n: number, one: string, other: string, tag = "en"): string {
+  return `${n.toLocaleString(tag)} ${n === 1 ? one : other}`;
 }
