@@ -18,9 +18,11 @@ _MARKER = re.compile(
 )
 _SENTENCE = re.compile(r"\.(?=\s|$)|[;\n]")
 _ITEM_SEPARATOR = re.compile(r"[,&+]")
-_WORD_AND = re.compile(r"\s+(?:and|og)\s+", re.IGNORECASE)
-_OR = re.compile(r"\s+(?:or|eller)\s+|/", re.IGNORECASE)
-_WORD_OR = re.compile(r"\s(?:or|eller)\s", re.IGNORECASE)
+# Lookarounds, not `\s+...\s+`: a consuming pattern eats the space the next word needs,
+# so `a or b or c` would leave the second `or` behind.
+_WORD_AND = re.compile(r"(?<!\S)(?:and|og)(?!\S)", re.IGNORECASE)
+_WORD_OR = re.compile(r"(?<!\S)(?:or|eller)(?!\S)", re.IGNORECASE)
+_OR = re.compile(r"(?<!\S)(?:or|eller)(?!\S)|/", re.IGNORECASE)
 _FILLER = re.compile(r"\b(?:courses?|kurser?|the)\b|[()]", re.IGNORECASE)
 _BULLET = re.compile(r"^\s*[-*•]\s*")
 _NOTHING = frozenset({"none", "no", "ingen", "n/a", "na", "-", "\u2013", ""})
@@ -50,10 +52,16 @@ class PrereqGroup:
 
 @dataclass(frozen=True, slots=True)
 class PrereqHint:
-    """A clause we could not parse confidently; shown to the student, never checked."""
+    """A clause we could not parse confidently; shown to the student, never checked.
+
+    `codes` are the course codes mentioned in the text. They are informational only: they
+    never become edges, and "subsequent courses" come from reversing edges only (CAT-09),
+    not from hints. Whether hint codes should also count is a spec question.
+    """
 
     text: str
     kind: PrereqKind
+    codes: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +79,8 @@ def _item_groups(item: str) -> list[tuple[str, ...]] | None:
     codes = extract_codes(item)
     if not codes:
         return None
+    if _WORD_OR.search(item) and _WORD_AND.search(item):
+        return None  # "a or b and c": precedence is ambiguous, like "a, b or c"
     rest = item.upper()
     for code in codes:
         rest = rest.replace(code, " ")
@@ -125,5 +135,5 @@ def parse_prereqs(text: str | None, default_kind: PrereqKind = PrereqKind.MANDAT
                 hints.setdefault((" ".join(hint.split()), kind))
     return PrereqParse(
         tuple(PrereqGroup(codes, k) for codes, k in groups),
-        tuple(PrereqHint(t, k) for t, k in hints),
+        tuple(PrereqHint(t, k, tuple(extract_codes(t))) for t, k in hints),
     )

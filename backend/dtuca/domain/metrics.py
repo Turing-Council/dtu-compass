@@ -122,9 +122,9 @@ class GradeStats:
     total_students: int | None
     average: float | None  # None for pass/fail-only courses, hidden and no data
     pass_fail_only: bool
-    percent_passed: float | None
-    percent_failed: float | None
-    percent_absent: float | None
+    pass_pct: float | None
+    fail_pct: float | None
+    absent_pct: float | None
 
 
 def _pct(part: int, total: int) -> float:
@@ -181,20 +181,18 @@ def term_activity(per_term: Sequence[GradeCounts | None]) -> TermActivity:
     Over terms with students: a term is a real run, not a re-exam-only term, if
     `students > mean(students) · (0.05 + mean(share not passed)) · 1.5`.
     `students_per_term` is the rounded mean over real terms. Hidden/no-data terms are skipped.
+
+    Documented replacement for one v1 quirk (CAT-05): the largest term always counts as a
+    real run. In v1 a course with a high not-passed share (above ~62%) cleared no
+    threshold and showed 0 students and 0 terms although it had run.
     """
-    stats = [
-        (c.total, s)
-        for c in per_term
-        if c is not None and c.total > 0 and (s := grade_stats(c)).percent_passed is not None
-    ]
+    stats = [(c.total, grade_stats(c).pass_pct or 0.0) for c in per_term if c and c.total > 0]
     if not stats:
         return TermActivity(None, 0)
     avg_students = mean(total for total, _ in stats)
-    avg_not_passed = mean(1 - (s.percent_passed or 0) / 100 for _, s in stats)
+    avg_not_passed = mean(1 - pass_pct / 100 for _, pass_pct in stats)
     threshold = avg_students * (0.05 + avg_not_passed) * 1.5
-    real = [total for total, _ in stats if total > threshold]
-    if not real:
-        return TermActivity(None, 0)
+    real = [total for total, _ in stats if total > threshold] or [max(t for t, _ in stats)]
     return TermActivity(round(mean(real)), len(real))
 
 
@@ -231,7 +229,7 @@ class EvalCounts:
 class EvalStats:
     votes: int
     average: float | None
-    share_4_5: float | None  # (c4 + c5) / votes
+    share_4_5_pct: float | None  # 0..100
     tier: int  # 0 = no data, 1..9
 
 
@@ -248,14 +246,16 @@ def eval_tier(average: float | None) -> int:
 
 
 def eval_stats(counts: EvalCounts | None) -> EvalStats:
-    """average = Σ k·c_k / votes (2 dp); share of 4-5 = (c4+c5)/votes (1 dp); tier from average."""
+    """average = Σ k·c_k / votes (2 dp); share of 4-5 in % = 100(c4+c5)/votes (1 dp); tier."""
     if counts is None or counts.votes == 0:
         return EvalStats(0, None, None, 0)
     votes = counts.votes
     average = round(
         (counts.c1 + 2 * counts.c2 + 3 * counts.c3 + 4 * counts.c4 + 5 * counts.c5) / votes, 2
     )
-    return EvalStats(votes, average, round((counts.c4 + counts.c5) / votes, 1), eval_tier(average))
+    return EvalStats(
+        votes, average, round(100 * (counts.c4 + counts.c5) / votes, 1), eval_tier(average)
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,10 +265,10 @@ class CourseEvalSummary:
     feedback: EvalStats
     workload: EvalStats
     rating: EvalStats  # pooled learning + motivation + feedback; workload is NOT part of it
-    overworked_percent: float | None
+    overworked_pct: float | None
 
 
-def overworked_percent(workload: EvalCounts | None) -> float | None:
+def overworked_pct(workload: EvalCounts | None) -> float | None:
     """100·(w4 + w5) / **workload** votes, 1 dp; `None` without workload votes (§5 #9).
 
     v1 divided by learning votes.
@@ -293,7 +293,7 @@ def summarise_evals(
         feedback=eval_stats(feedback),
         workload=eval_stats(workload),
         rating=eval_stats(pooled),
-        overworked_percent=overworked_percent(workload),
+        overworked_pct=overworked_pct(workload),
     )
 
 

@@ -4,12 +4,13 @@ from dtuca.domain.metrics import (
     EvalCounts,
     GradeCounts,
     GradeState,
+    TermActivity,
     eval_stats,
     eval_tier,
     grade_counts_from_labels,
     grade_stats,
     normalise_grade_label,
-    overworked_percent,
+    overworked_pct,
     sum_eval_counts,
     sum_grade_counts,
     summarise,
@@ -74,9 +75,9 @@ def test_grade_stats_average_and_percentages() -> None:
     assert stats.state is GradeState.OK
     assert stats.average == 4.6
     assert stats.total_students == 10
-    assert stats.percent_passed == 30.0
-    assert stats.percent_failed == 20.0
-    assert stats.percent_absent == 50.0
+    assert stats.pass_pct == 30.0
+    assert stats.fail_pct == 20.0
+    assert stats.absent_pct == 50.0
     assert not stats.pass_fail_only
 
 
@@ -84,7 +85,7 @@ def test_grade_stats_pass_fail_only() -> None:
     stats = grade_stats(GradeCounts(passed=90, failed=10, g7=1))
     assert stats.pass_fail_only
     assert stats.average is None
-    assert stats.percent_passed == round(100 * 91 / 101, 1)  # 90 passed + one 7
+    assert stats.pass_pct == round(100 * 91 / 101, 1)  # 90 passed + one 7
     # one more numeric grade than the 1:10 limit flips it back
     assert not grade_stats(GradeCounts(passed=5, failed=5, g7=1, g4=1)).pass_fail_only
 
@@ -94,24 +95,24 @@ def test_grade_stats_absent_only_is_not_pass_fail() -> None:
     assert stats.state is GradeState.OK
     assert stats.average is None
     assert not stats.pass_fail_only
-    assert stats.percent_absent == 100.0
+    assert stats.absent_pct == 100.0
 
 
 def test_bug19_no_grade_data_is_none_not_zero_percent_fail() -> None:
     for stats in (grade_stats(None), grade_stats(GradeCounts())):
         assert stats.state is GradeState.NO_DATA
-        assert stats.percent_failed is None
-        assert stats.percent_passed is None
+        assert stats.fail_pct is None
+        assert stats.pass_pct is None
         assert stats.average is None
         assert stats.total_students is None
     zero_fail = grade_stats(GradeCounts(g12=3))
-    assert zero_fail.percent_failed == 0.0
+    assert zero_fail.fail_pct == 0.0
 
 
 def test_bug19_hidden_grades_differ_from_no_data() -> None:
     hidden = grade_stats(None, hidden=True)
     assert hidden.state is GradeState.HIDDEN
-    assert hidden.percent_failed is None
+    assert hidden.fail_pct is None
     assert hidden.state is not grade_stats(None).state
     assert grade_stats(GradeCounts(g12=3), hidden=True).state is GradeState.HIDDEN
 
@@ -169,13 +170,13 @@ def test_eval_stats() -> None:
     stats = eval_stats(EvalCounts(1, 2, 3, 4, 10))
     assert stats.votes == 20
     assert stats.average == round((1 + 4 + 9 + 16 + 50) / 20, 2)
-    assert stats.share_4_5 == 0.7
+    assert stats.share_4_5_pct == 70.0
     assert stats.tier == 7
 
 
 def test_eval_stats_no_data_is_none() -> None:
     for stats in (eval_stats(None), eval_stats(EvalCounts())):
-        assert (stats.votes, stats.average, stats.share_4_5, stats.tier) == (0, None, None, 0)
+        assert (stats.votes, stats.average, stats.share_4_5_pct, stats.tier) == (0, None, None, 0)
 
 
 def test_rating_pools_learning_motivation_feedback_not_workload() -> None:
@@ -196,7 +197,7 @@ def test_summarise_evals_handles_missing_questions() -> None:
     )
     assert summary.rating.votes == 2
     assert summary.motivation.average is None
-    assert summary.overworked_percent is None
+    assert summary.overworked_pct is None
 
 
 def test_bug09_overworked_uses_workload_votes() -> None:
@@ -206,10 +207,10 @@ def test_bug09_overworked_uses_workload_votes() -> None:
         feedback=None,
         workload=EvalCounts(c3=30, c4=6, c5=4),  # 40 workload votes, 10 overworked
     )
-    assert summary.overworked_percent == 25.0  # 10 / 40, not 10 / 100
-    assert overworked_percent(EvalCounts(c4=1, c5=1, c3=2)) == 50.0
-    assert overworked_percent(EvalCounts()) is None
-    assert overworked_percent(None) is None
+    assert summary.overworked_pct == 25.0  # 10 / 40, not 10 / 100
+    assert overworked_pct(EvalCounts(c4=1, c5=1, c3=2)) == 50.0
+    assert overworked_pct(EvalCounts()) is None
+    assert overworked_pct(None) is None
 
 
 def test_overall_eval_pools_counts_across_terms() -> None:
@@ -237,6 +238,8 @@ def test_summary_excludes_no_data_courses() -> None:
     assert summarise([None]).minimum is None
 
 
-def test_term_activity_v1_quirk_when_nearly_everyone_fails() -> None:
-    # v1 heuristic: with a very high not-passed share no term clears the threshold.
-    assert term_activity([GradeCounts(g00=10)]) == term_activity([])
+def test_term_activity_largest_term_always_counts() -> None:
+    # v1 returned (0 students, 0 terms) when nearly everyone failed or was absent.
+    assert term_activity([GradeCounts(g00=10)]) == TermActivity(10, 1)
+    assert term_activity([GradeCounts(g7=30, g00=70)]) == TermActivity(100, 1)
+    assert term_activity([GradeCounts(g7=35, absent=65)]) == TermActivity(100, 1)
