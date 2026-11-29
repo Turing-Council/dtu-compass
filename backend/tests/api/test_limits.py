@@ -78,3 +78,15 @@ def test_startup_check_names_the_bad_variable_and_warns_when_unset(
         clientip.check_env({})
         clientip.check_env({"CDN_CIDRS": "10.0.0.0/8"})
     assert "TRUSTED_PROXY_CIDRS is not set" in caplog.text and "deprecated" in caplog.text
+
+
+def test_web_forwarded_ip_needs_the_shared_secret() -> None:
+    web = "172.18.0.9"  # the web container: not a trusted proxy
+    ok = {"x-client-ip": "198.51.100.20", "x-internal-auth": "s3cret"}
+    env = {"INTERNAL_API_SECRET": "s3cret"}
+    assert clientip.client_ip(req(web, **ok), env) == "198.51.100.20"
+    assert clientip.client_ip(req(web, **{**ok, "x-internal-auth": "wrong"}), env) == web
+    assert clientip.client_ip(req(web, **{"x-client-ip": ok["x-client-ip"]}), env) == web  # forged
+    assert clientip.client_ip(req(web, **ok), {}) == web  # feature off: not configured
+    assert clientip.client_ip(req(web, **ok), {"INTERNAL_API_SECRET": ""}) == web
+    assert clientip.client_ip(req(web, **{**ok, "x-client-ip": "junk"}), env) == web

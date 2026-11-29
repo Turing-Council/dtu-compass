@@ -8,10 +8,17 @@ network of that hop. Only from a peer inside it is the client address read from 
 From any other peer both headers are ignored and the peer is the client. ``CDN_CIDRS`` is the old
 name of the same setting. Unset, every client shares the proxy's address (``check_env`` warns).
 
+Calls the web server makes for a browser request (server functions, SSR) reach the api directly, so
+the peer is the web container. The web adds ``X-Client-IP`` (the visitor's address) and
+``X-Internal-Auth``; when that equals ``INTERNAL_API_SECRET`` (constant-time compare) the api
+believes ``X-Client-IP`` (issue #74). Without the env var, or on a mismatch, both headers are
+ignored. The secret is never logged.
+
 The CIDR variables are parsed at startup (``check_env`` in the app lifespan), so a typo stops the
 server with a message instead of failing every request.
 """
 
+import hmac
 import ipaddress
 import logging
 import os
@@ -23,6 +30,8 @@ log = logging.getLogger(__name__)
 
 CDN_HEADER = "cf-connecting-ip"
 FORWARDED_HEADER = "x-forwarded-for"
+CLIENT_IP_HEADER = "x-client-ip"  # set by the web server, believed only with the shared secret
+INTERNAL_AUTH_HEADER = "x-internal-auth"
 PROXY_VARS = ("TRUSTED_PROXY_CIDRS", "CDN_CIDRS")  # the second is the deprecated name
 
 Network = ipaddress.IPv4Network | ipaddress.IPv6Network
@@ -81,8 +90,14 @@ def _valid(text: str) -> str | None:
 
 def client_ip(request: Any, env: Mapping[str, str] = os.environ) -> str | None:
     peer: str | None = request.client.host if request.client else None
+    headers = request.headers
+    secret = env.get("INTERNAL_API_SECRET", "")
+    if secret and hmac.compare_digest(
+        headers.get(INTERNAL_AUTH_HEADER, "").encode(), secret.encode()
+    ):
+        if ip := _valid(headers.get(CLIENT_IP_HEADER, "")):
+            return ip
     if not peer or not in_cidrs(peer, cidrs_from_env(PROXY_VARS, env)):
         return peer
-    headers = request.headers
     forwarded = headers.get(FORWARDED_HEADER, "").rpartition(",")[2]
     return _valid(headers.get(CDN_HEADER, "")) or _valid(forwarded) or peer

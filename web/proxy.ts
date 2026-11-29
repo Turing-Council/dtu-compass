@@ -56,7 +56,7 @@ async function courseMiss(code: string, year: string | undefined): Promise<Cours
 // that second run must keep what the first decided. A random per-process value, so a client can't forge it
 // (a forged marker could otherwise plant a locale or a 404 body in a CDN-cached URL).
 const PASS = crypto.randomUUID();
-const INTERNAL = ["x-nonce", "x-locale", "x-course-miss", "x-proxy-pass"]; // set here, never trusted from a client
+const INTERNAL = ["x-nonce", "x-locale", "x-course-miss", "x-proxy-pass", "x-client-ip", "x-internal-auth"]; // set here, never trusted from a client
 
 /**
  * Every request: sets the locale from the URL (`/da/…` is Danish; next.config.ts strips the prefix so the
