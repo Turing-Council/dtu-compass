@@ -2004,7 +2004,7 @@
             "title": "Items",
             "type": "array"
           },
-          "programme": {
+          "programme_untrusted": {
             "anyOf": [
               {
                 "type": "string"
@@ -2013,7 +2013,7 @@
                 "type": "null"
               }
             ],
-            "title": "Programme"
+            "title": "Programme Untrusted"
           },
           "start_term": {
             "anyOf": [
@@ -2048,7 +2048,7 @@
         "required": [
           "title_untrusted",
           "description_untrusted",
-          "programme",
+          "programme_untrusted",
           "start_term",
           "tags_untrusted",
           "ects_target",

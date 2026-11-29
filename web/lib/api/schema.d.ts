@@ -830,8 +830,8 @@ export interface components {
              * @description Normalised; grades are never returned.
              */
             items: components["schemas"]["PlanItemOut"][];
-            /** Programme */
-            programme: string | null;
+            /** Programme Untrusted */
+            programme_untrusted: string | null;
             /** Start Term */
             start_term: string | null;
             /** Tags Untrusted */

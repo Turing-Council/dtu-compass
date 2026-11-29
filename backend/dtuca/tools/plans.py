@@ -128,6 +128,9 @@ class ValidatePlanIn(_Model):
     def _exactly_one(self) -> Self:
         if (self.plan_json is None) == (self.plan_link is None):
             raise ValueError("give exactly one of plan_json and plan_link")
+        labels = [g.label for g in self.groups]
+        if len(set(labels)) != len(labels):
+            raise ValueError("group labels must be unique: merge groups that share a label")
         return self
 
 
@@ -145,7 +148,7 @@ class PlanItemOut(_Model):
 class PlanOut(_Model):
     title_untrusted: str | None
     description_untrusted: str | None
-    programme: str | None
+    programme_untrusted: str | None
     start_term: str | None
     tags_untrusted: list[str]
     ects_target: float
@@ -241,10 +244,14 @@ def decode_plan_link(link: str) -> PlanJsonIn:
         raise _bad_link(f"The plan is over {MAX_INFLATED_BYTES // 1024} KB when inflated.")
     try:
         return PlanJsonIn.model_validate(json.loads(raw))
-    except (
-        ValueError,
-        ValidationError,
-    ) as e:  # JSONDecodeError and UnicodeDecodeError are ValueErrors
+    except ValidationError as e:
+        # Field and reason only: pydantic's own text would echo the (untrusted) input values.
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}"
+            for err in e.errors(include_input=False, include_url=False)
+        )
+        raise _bad_link(f"The plan in the link is not valid plan JSON: {problems}") from e
+    except ValueError as e:  # JSONDecodeError, UnicodeDecodeError: positions, never the text
         raise _bad_link(f"The plan in the link is not valid plan JSON: {e}") from e
 
 
@@ -259,6 +266,7 @@ def _course_info(o: Offering) -> CourseInfo:
     return CourseInfo(
         code=o.code,
         ects=o.ects,
+        duration_weeks=o.duration_weeks,
         offered_periods=tuple(Period(p) for p in o.offered_periods if p in Period),
         slots=o.slots,
         exam_slot=o.exam_slot,
@@ -276,11 +284,11 @@ def normalise_plan(snap: Snapshot, raw: PlanJsonIn) -> Plan:
     for n, it in enumerate(raw.items, start=1):
         code, term = normalise_code(it.code), parse_term(it.start_term)
         if code is None:
-            problems.append(f"items[{n - 1}].code {it.code!r} is not a course code")
+            problems.append(f"items[{n - 1}].code is not a course code")
         if term is None:
-            problems.append(f"items[{n - 1}].start_term {it.start_term!r} is not YYYY-<period>")
+            problems.append(f"items[{n - 1}].start_term is not YYYY-<period>")
         if it.item_id in seen:
-            problems.append(f"items[{n - 1}].item_id {it.item_id!r} is used twice")
+            problems.append(f"items[{n - 1}].item_id is used twice")
         if it.item_id:
             seen.add(it.item_id)
         if code is None or term is None:
@@ -288,6 +296,8 @@ def normalise_plan(snap: Snapshot, raw: PlanJsonIn) -> Plan:
         offering = snap.latest.get(code)
         span = it.span_periods or (offering.span_periods if offering else None) or 1
         items.append(PlanItem(it.item_id or "", code, term, span, Status(it.status), it.grade))
+    if raw.start_term and parse_term(raw.start_term) is None:
+        problems.append("start_term is not YYYY-<period>")
     if problems:
         raise ToolError(
             "invalid_plan",
@@ -332,7 +342,11 @@ def validate_plan(ctx: ToolCtx, inp: ValidatePlanIn) -> ValidatePlanOut:
     snap = ctx.snapshot
     raw = inp.plan_json or decode_plan_link(inp.plan_link or "")
     plan = normalise_plan(snap, raw)
+    plan_start = parse_term(raw.start_term) if raw.start_term else None
     view = {i.code: _course_info(snap.latest[i.code]) for i in plan.items if i.code in snap.latest}
+    for info in list(view.values()):  # prerequisites outside the plan, so `add` fixes can name them
+        for group in info.prereqs:
+            view.update({c: _course_info(snap.latest[c]) for c in group.codes if c in snap.latest})
     groups = {g.label: g.codes for g in inp.groups}
     report = validate(plan, view, groups)
     counts = {
@@ -349,8 +363,8 @@ def validate_plan(ctx: ToolCtx, inp: ValidatePlanIn) -> ValidatePlanOut:
         plan=PlanOut(
             title_untrusted=raw.title,
             description_untrusted=raw.description,
-            programme=raw.programme,
-            start_term=raw.start_term,
+            programme_untrusted=raw.programme,
+            start_term=str(plan_start) if plan_start else None,
             tags_untrusted=raw.tags,
             ects_target=plan.ects_target,
             items=[

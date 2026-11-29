@@ -1,5 +1,7 @@
 """Plan validation (PLAN-05, PLAN-12): every check, its fix_ops and the edge cases."""
 
+import pytest
+
 from dtuca.domain.plan import (
     CatalogueView,
     CourseInfo,
@@ -140,11 +142,18 @@ def test_a_multi_period_course_occupies_every_spanned_period() -> None:
     assert only(report, "schedule_clash").related_item_ids == ("a",)
 
 
-def test_clash_between_two_passed_items_has_no_fix() -> None:
-    v = view(info("01001", slots=("E1A",)), info("01002", slots=("E1A",)))
-    items = [item("a", "01001", "2027-autumn", status=Status.PASSED)]
-    items.append(item("b", "01002", "2027-autumn", status=Status.PASSED))
-    assert only(run(items, v), "schedule_clash").fix_ops == ()
+def test_two_passed_items_are_not_compared_on_todays_schedule() -> None:
+    v = view(
+        info("01001", slots=("E1A",), exam_slot="E2B"),
+        info("01002", slots=("E1A",), exam_slot="E2B"),
+    )
+    both = [
+        item("a", "01001", "2027-autumn", status=Status.PASSED),
+        item("b", "01002", "2027-autumn", status=Status.PASSED),
+    ]
+    assert not [i for i in run(both, v).issues if i.code.endswith("clash")]
+    mixed = [both[0], item("b", "01002", "2027-autumn")]
+    assert {i.code for i in run(mixed, v).issues} >= {"schedule_clash", "exam_clash"}
 
 
 def test_a_passed_item_is_the_one_that_stays_put() -> None:
@@ -604,3 +613,90 @@ def test_a_pile_of_identical_courses_is_cut_off_instead_of_listing_every_pair() 
     report = run(items, v)
     assert report.truncated and len(report.issues) < 400
     assert not run(items[:2], v).truncated
+
+
+def test_the_cap_is_exact_and_truncated_only_when_something_was_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import dtuca.domain.plan as plan_module
+
+    v = view(*(info(f"0{n:04d}", slots=("E1A",), offered=(A,)) for n in range(3)))
+    items = [item(f"i{n}", f"0{n:04d}", "2027-autumn") for n in range(3)]  # 3 clashing pairs
+    monkeypatch.setattr(plan_module, "MAX_PAIR_ISSUES", 3)
+    exact = run(items, v)
+    assert not exact.truncated and [i.code for i in exact.issues].count("schedule_clash") == 3
+    monkeypatch.setattr(plan_module, "MAX_PAIR_ISSUES", 2)
+    cut = run(items, v)
+    assert cut.truncated and [i.code for i in cut.issues].count("schedule_clash") == 2
+
+
+# --- 26-week courses (ADR-003): autumn + spring, never January ---------------------------------
+
+
+def long_view() -> CatalogueView:
+    return view(
+        info(
+            "01005", ects=20, offered=(A,), duration_weeks=26, slots=("E1A", "F1A"), exam_slot="F2B"
+        ),
+        info("01006", ects=5, offered=(JAN,)),
+        info("01007", ects=5, offered=(S,), slots=("F1A",)),
+        info("01008", ects=5, offered=(S,), slots=("F3A",), exam_slot="F2B"),
+        info(
+            "01009",
+            ects=5,
+            offered=(A, S),
+            slots=("E4A", "F4A"),
+            prereqs=(PrereqGroup(("01005",), MANDATORY),),
+        ),
+    )
+
+
+def long_item(span: int = 2) -> PlanItem:
+    return item("l", "01005", "2027-autumn", span=span)
+
+
+def test_a_26_week_course_does_not_clash_with_a_january_course() -> None:
+    items = [long_item(), item("j", "01006", "2028-jan")]
+    assert "schedule_clash" not in {i.code for i in run(items, long_view(), 20).issues}
+
+
+def test_a_26_week_course_clashes_in_its_spring_slot() -> None:
+    items = [long_item(), item("s", "01007", "2028-spring")]
+    issue = only(run(items, long_view(), 20), "schedule_clash")
+    assert issue.item_id == "s" and "slot 1A (Mon 8-12) in 2028-spring" in issue.message
+
+
+def test_a_dependant_is_satisfied_only_after_the_last_spanned_term() -> None:
+    during = run([long_item(), item("d", "01009", "2028-spring")], long_view(), 20)
+    issue = only(during, "mandatory_prereq_missing")
+    assert "01005 is planned in 2027-autumn, not before" in issue.message
+    assert issue.fix_ops == (update("d", "2028-autumn"),)
+    after = run([long_item(), item("d", "01009", "2028-autumn")], long_view(), 20)
+    assert "mandatory_prereq_missing" not in {i.code for i in after.issues}
+
+
+def test_ects_of_a_26_week_course_are_split_between_autumn_and_spring() -> None:
+    report = run([long_item()], long_view(), 10)
+    assert [(t.term, t.ects) for t in report.ects_by_term] == [
+        ("2027-autumn", 10.0),
+        ("2028-spring", 10.0),
+    ]
+    assert not [i for i in report.issues if i.code == "ects_off_target"]
+
+
+def test_the_exam_of_a_26_week_course_is_checked_in_its_last_term() -> None:
+    items = [long_item(), item("e", "01008", "2028-spring")]
+    assert only(run(items, long_view(), 20), "exam_clash").item_id == "e"
+    early = [long_item(), item("e", "01008", "2027-autumn")]  # exam would be in autumn: no clash
+    assert "exam_clash" not in {i.code for i in run(early, long_view(), 20).issues}
+
+
+def test_a_spring_start_steps_to_the_next_autumn_and_16_weeks_stay_consecutive() -> None:
+    v = view(
+        info("01005", ects=20, offered=(S,), duration_weeks=26, slots=("F1A",)),
+        info("01010", ects=16, offered=(A,), duration_weeks=16, slots=("E1A",)),
+    )
+    spring = run([item("l", "01005", "2028-spring", span=2)], v, 10)
+    assert [t.term for t in spring.ects_by_term] == ["2028-spring", "2028-autumn"]
+    short = run([item("m", "01010", "2027-autumn", span=2)], v, 16)
+    assert [t.term for t in short.ects_by_term] == ["2027-autumn", "2028-jan"]

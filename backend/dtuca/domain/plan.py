@@ -5,7 +5,9 @@ snapshot by the tool layer). Nothing here reads a clock, a file or the network.
 
 Rules the checks share:
 
-- An item occupies ``span_periods`` consecutive terms from ``start_term``. Failed items are
+- An item occupies ``span_periods`` terms from ``start_term``: consecutive periods, except that a
+  course of 26+ weeks (a multiple of 13) steps through the 13-week periods only, autumn then
+  spring (ADR-003). Failed items are
   history: they are only checked for unknown codes. Passed items count for ECTS, clashes and as
   satisfied prerequisites but are not checked for prerequisites or offering.
 - A schedule clash needs a shared term and either the same weekly block (``F2A`` and ``E2A`` are
@@ -75,6 +77,7 @@ class CourseInfo:
     code: str
     ects: float | None = None
     offered_periods: tuple[Period, ...] = ()  # empty = unknown
+    duration_weeks: int | None = None
     slots: tuple[str, ...] = ()  # `E1A`; empty = schedule unknown
     exam_slot: str | None = None
     point_locks: tuple[str, ...] = ()
@@ -131,12 +134,14 @@ class PlanReport:
 # --- helpers -------------------------------------------------------------------------------
 
 
-def _terms(item: PlanItem) -> list[Term]:
-    return span_terms(item.start_term, max(item.span_periods, 1))
+def _terms(item: PlanItem, info: CourseInfo) -> list[Term]:
+    weeks = info.duration_weeks
+    long = weeks is not None and weeks >= 26 and weeks % 13 == 0  # 13-week periods only
+    return span_terms(item.start_term, max(item.span_periods, 1), main_only=long)
 
 
-def _end(item: PlanItem) -> Term:
-    return _terms(item)[-1]
+def _end(item: PlanItem, info: CourseInfo) -> Term:
+    return _terms(item, info)[-1]
 
 
 def _offered(info: CourseInfo, term: Term) -> bool | None:
@@ -157,7 +162,7 @@ def _blocks(info: CourseInfo, term: Term) -> frozenset[str]:
 
 
 def _schedule_clash(a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo) -> str | None:
-    for term in sorted(set(_terms(a)) & set(_terms(b))):
+    for term in sorted(set(_terms(a, ia)) & set(_terms(b, ib))):
         if term.period not in _MAIN:
             return f"both run in the 3-week period {term}"
         if common := _blocks(ia, term) & _blocks(ib, term):
@@ -169,8 +174,8 @@ def _schedule_clash(a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo) ->
 
 def _exam_clash(a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo) -> str | None:
     same = ia.exam_slot and ib.exam_slot and ia.exam_slot.upper() == ib.exam_slot.upper()
-    if same and _end(a) == _end(b):
-        return f"both have their exam in slot {ia.exam_slot} in {_end(a)}"
+    if same and _end(a, ia) == _end(b, ib):
+        return f"both have their exam in slot {ia.exam_slot} in {_end(a, ia)}"
     return None
 
 
@@ -203,7 +208,7 @@ def _shares(item: PlanItem, info: CourseInfo) -> dict[Term, float]:
     """ECTS per spanned term, split by duration (13 weeks, or 3 for the short periods)."""
     if info.ects is None:
         return {}
-    terms = _terms(item)
+    terms = _terms(item, info)
     weeks = [13 if t.period in _MAIN else 3 for t in terms]
     return {t: info.ects * w / sum(weeks) for t, w in zip(terms, weeks, strict=True)}
 
@@ -220,14 +225,16 @@ def _prereq_issue(
 ) -> Issue | None:
     codes = [c for c in group.codes if c != x.code]
     mine = [p for p in active if p.code in codes]
-    if not codes or any(p.status is Status.PASSED or _end(p) < x.start_term for p in mine):
+    if not codes or any(
+        p.status is Status.PASSED or _end(p, view[p.code]) < x.start_term for p in mine
+    ):
         return None
     mandatory = group.kind is PrereqKind.MANDATORY
     fix: tuple[FixOp, ...] = ()
     if mine:
-        first = min(mine, key=_end)
+        first = min(mine, key=lambda p: _end(p, view[p.code]))
         where = f"{first.code} is planned in {first.start_term}, not before"
-        for term in (_end(first) + d for d in range(1, _SEARCH_TERMS + 1)):
+        for term in (_end(first, view[first.code]) + d for d in range(1, _SEARCH_TERMS + 1)):
             if _can_run(view[x.code], term):
                 fix = (FixOp("update", item_id=x.item_id, start_term=str(term)),)
                 break
@@ -268,24 +275,21 @@ def _pair_issues(
                 (keep.item_id,),
             )
         )
+    if a.status is Status.PASSED and b.status is Status.PASSED:
+        return found  # history compared on today's schedule: nothing the student can fix
     for kind, reason in (
         ("schedule_clash", _schedule_clash(a, ia, b, ib)),
         ("exam_clash", _exam_clash(a, ia, b, ib)),
     ):
         if reason:
             mover, other = (a, b) if b.status is Status.PASSED else (b, a)
-            fix = (
-                ()
-                if mover.status is Status.PASSED
-                else _move(mover, view, [i for i in active if i is not mover])
-            )
             found.append(
                 Issue(
                     kind,
                     Severity.ERROR,
                     mover.item_id,
                     f"{a.code} and {b.code}: {reason}.",
-                    fix,
+                    _move(mover, view, [i for i in active if i is not mover]),
                     (other.item_id,),
                 )
             )
@@ -401,11 +405,13 @@ def validate(
             for extra in same[1:]
         ]
     pairs: list[Issue] = []
+    truncated = False
     for a, b in combinations(active, 2):
-        if len(pairs) >= MAX_PAIR_ISSUES:
-            break
         if a.code != b.code:
             pairs += _pair_issues(a, b, view, active)
+        if len(pairs) > MAX_PAIR_ISSUES:  # something would be dropped
+            pairs, truncated = pairs[:MAX_PAIR_ISSUES], True
+            break
     issues += pairs
     for x in live:
         issues += _item_issues(x, view, active, floor)
@@ -427,4 +433,4 @@ def validate(
         )
     start = {i.item_id: i.start_term.ordinal for i in plan.items}
     issues.sort(key=lambda s: (start.get(s.item_id or "", 10**9), s.code))
-    return PlanReport(tuple(issues), by_term, tuple(by_group), len(pairs) >= MAX_PAIR_ISSUES)
+    return PlanReport(tuple(issues), by_term, tuple(by_group), truncated)
