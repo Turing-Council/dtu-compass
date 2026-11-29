@@ -1,11 +1,12 @@
 import { defineConfig } from "@playwright/test";
 
 // Smoke test of the built app (`pnpm build` first) against e2e/mock-api.ts: no backend needed.
-// It runs the standalone server.js that ships in the Docker image five times: against a healthy mock API,
+// It runs the standalone server.js that ships in the Docker image six times: against a healthy mock API,
 // against one that answers 503 (catalogue loading), against one that answers a routing 404 (wrong API_URL) and
 // against one whose published thresholds a test changes (e2e/thresholds.spec.ts) and
-// against one that only e2e/report.spec.ts reads the call log of. Rule for every spec: never clear the main mock API's call log (parallel tests share it); read it with `?keep` and slice or filter.
-export const PORTS = { api: 8100, web: 3200, downApi: 8101, downWeb: 3201, strayApi: 8102, strayWeb: 3202, thresholdsApi: 8103, thresholdsWeb: 3203, reportApi: 8104, reportWeb: 3204 };
+// against one that only e2e/report.spec.ts reads the call log of (rule for every spec: never clear the main mock API's call log, parallel tests share it; read it with `?keep` and slice or filter) and
+// against one that lists no starter templates (e2e/plan.spec.ts).
+export const PORTS = { api: 8100, web: 3200, downApi: 8101, downWeb: 3201, strayApi: 8102, strayWeb: 3202, thresholdsApi: 8103, thresholdsWeb: 3203, reportApi: 8104, reportWeb: 3204, noTemplatesApi: 8105, noTemplatesWeb: 3205 };
 
 const standalone = (port: number, api: number) => ({
   command: "node .next/standalone/server.js", // static/ and public/ are copied in by `just test-web-e2e`
@@ -26,10 +27,12 @@ export default defineConfig({
     { command: `node e2e/mock-api.ts ${PORTS.strayApi}`, port: PORTS.strayApi, env: { MOCK_GENERIC_404: "1" }, reuseExistingServer: !process.env.CI },
     { command: `node e2e/mock-api.ts ${PORTS.thresholdsApi}`, port: PORTS.thresholdsApi, reuseExistingServer: !process.env.CI },
     { command: `node e2e/mock-api.ts ${PORTS.reportApi}`, port: PORTS.reportApi, reuseExistingServer: !process.env.CI },
+    { command: `node e2e/mock-api.ts ${PORTS.noTemplatesApi}`, port: PORTS.noTemplatesApi, env: { MOCK_NO_TEMPLATES: "1" }, reuseExistingServer: !process.env.CI },
     standalone(PORTS.web, PORTS.api),
     standalone(PORTS.downWeb, PORTS.downApi),
     standalone(PORTS.strayWeb, PORTS.strayApi),
     standalone(PORTS.thresholdsWeb, PORTS.thresholdsApi),
     standalone(PORTS.reportWeb, PORTS.reportApi),
+    standalone(PORTS.noTemplatesWeb, PORTS.noTemplatesApi),
   ],
 });

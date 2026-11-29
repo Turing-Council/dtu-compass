@@ -178,11 +178,22 @@ test.describe("planner", () => {
 
   test("API down: the plan stays editable and the checks say they are paused", async ({ page }) => {
     await page.goto(`${DOWN}/plan`);
-    await expect(page.getByText("Checks paused").first()).toBeVisible(); // template list unavailable
+    await expect(page.getByText("Checks paused").first()).toBeVisible(); // template list unavailable: the card stays, with the paused message
+    await expect(page.getByRole("heading", { name: "From my programme" })).toBeVisible();
     await page.getByRole("button", { name: "Start blank" }).click();
     await expect(checks(page).getByText(/^Checks paused: the server can't be reached/)).toBeVisible();
     await page.getByRole("button", { name: "Add a semester" }).click();
     await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled(); // view changes aren't plan versions
+  });
+
+  test("no approved templates: the template card is left out, blank and import lead", async ({ page }) => {
+    await page.goto(`http://localhost:${PORTS.noTemplatesWeb}/plan`);
+    await expect(page.getByRole("heading", { name: "Start a plan" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start blank" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Import" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0);
+    await expect(page.getByText("No programme templates yet")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Plan with your AI assistant" })).toHaveAttribute("href", "/connect"); // the secondary assistant link stays
   });
 
   test("course page: Add to plan, then ✓ on chips, all in the browser", async ({ page, request }) => {

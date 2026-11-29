@@ -28,6 +28,7 @@ from dtuca.pipeline import cli
 from dtuca.pipeline.fetch import RawStore
 from dtuca.pipeline.fetch.sources import course_page
 from dtuca.pipeline.run import normalise_and_store
+from dtuca.pipeline.templates import starter_id
 from dtuca.tools import feedback
 from dtuca.tools import registry as reg
 from dtuca.tools.plan_codec import unpack
@@ -647,6 +648,7 @@ def test_templates_draft_review_and_purge_commands(
     plan = next(p for p in rows_of_plans(factory) if p.programme_code == PROGRAMME)
     assert not plan.reviewed and plan.template_kind == "starter" and plan.owner_id is None
     assert plan.programme_code == PROGRAMME and plan.start_term == "2027-autumn"
+    assert plan.id == starter_id(PROGRAMME, 2027)  # the same id on every database
     assert plan.source_release_id is not None and plan.title.startswith("Software Technology (BSc)")
     with factory() as s:
         stored = dict(
@@ -674,6 +676,14 @@ def test_templates_draft_review_and_purge_commands(
     assert "kept_reviewed" in capsys.readouterr().out and reviewed(factory, plan.id)
     assert cli.main(["templates", "review", "--id", str(plan.id), "--unapprove"]) == 0
     assert not reviewed(factory, plan.id)
+    by_programme = ["templates", "review", "--programme", PROGRAMME, "--start-year", "2027"]
+    assert cli.main([*by_programme, "--approve"]) == 0 and reviewed(factory, plan.id)
+    assert cli.main([*by_programme, "--unapprove"]) == 0 and not reviewed(factory, plan.id)
+    assert cli.main(["templates", "review", "--programme", PROGRAMME, "--approve"]) == 1  # no year
+    assert (
+        cli.main(["templates", "review", "--programme", "X", "--start-year", "2027", "--approve"])
+        == 1
+    )
     assert (
         cli.main(
             ["templates", "review", "--id", "00000000-0000-0000-0000-000000000000", "--approve"]
