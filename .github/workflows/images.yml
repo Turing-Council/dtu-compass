@@ -36,16 +36,29 @@ jobs:
         with:
           context: backend
           push: true
+          build-args: |
+            SENTRY_RELEASE=${{ github.sha }}
           tags: ${{ env.REPO }}-api:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
+      - name: Sentry release and source maps (web build)
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::notice::SENTRY_AUTH_TOKEN is not set; the web build skips the Sentry release and source-map upload."
+          fi
       - uses: docker/build-push-action@v7
         with:
           context: web
           push: true
           build-args: |
             SITE_URL=${{ vars.SITE_URL || 'https://compass.turingcouncil.com' }}
+            SENTRY_RELEASE=${{ github.sha }}
+          # Build secret, never a build-arg: it stays out of the image layers. Empty = no upload (OPS-03).
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
           tags: ${{ env.REPO }}-web:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=web
