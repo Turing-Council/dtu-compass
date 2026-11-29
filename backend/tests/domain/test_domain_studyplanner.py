@@ -111,6 +111,64 @@ def test_a_status_on_its_own_line_belongs_to_the_row_above() -> None:
     assert rows(parse(text)) == [("02101", None, "passed", None), ("02105", None, "enrolled", None)]
 
 
+def test_status_headings_in_a_row_are_not_shifted_onto_the_row_above() -> None:
+    assert rows(parse("Passed\n01005 A\n02105 B\nFailed\n02110 C\n")) == [
+        ("01005", None, "passed", None),
+        ("02105", None, "passed", None),
+        ("02110", None, "failed", None),
+    ]
+    assert rows(parse("Planned\n02101 A\nEnrolled\n02102 B\n02103 C\n")) == [
+        ("02101", None, "planned", None),
+        ("02102", None, "enrolled", None),
+        ("02103", None, "enrolled", None),
+    ]
+    # With only a term heading in force, a bare status belongs to the last row (PDF layout).
+    assert rows(parse("Autumn 2024\n01005 A\n02105 B\nPassed\n02110 C\n")) == [
+        ("01005", "2024-autumn", None, None),
+        ("02105", "2024-autumn", "passed", None),
+        ("02110", "2024-autumn", None, None),
+    ]
+
+
+def test_a_status_heading_with_credits_is_still_a_heading() -> None:
+    assert rows(parse("Passed (35 ECTS)\n01005 A\n02105 B\nPlanned (10 ECTS)\n02110 C\n")) == [
+        ("01005", None, "passed", None),
+        ("02105", None, "passed", None),
+        ("02110", None, "planned", None),
+    ]
+    assert rows(parse("Bestået - 35 ECTS\n01005 A\n")) == [("01005", None, "passed", None)]
+    # but a wrapped programme name ending in the plan's credit total is not a status
+    result = parse("MSc Eng in Computer Science and\nEngineering 120 ECTS planned\n02101 A\n")
+    assert rows(result) == [("02101", None, None, None)]
+
+
+def test_the_student_name_and_id_are_never_echoed_back() -> None:
+    pastes = [
+        "Studyplan for Anders Peter Hansen\nChristensen (s123456)\non the study MSc\n02101 A\n",
+        "Studyplan for\nAnders Hansen\non the study MSc\n02101 A\n",  # split after "for"
+        "Studyplan for\nAnders (s123456)\n02101 A\n",
+        "Studyplan\u00a0for Anders\u00a0Hansen\n02101 A\n",  # non-breaking spaces from the PDF
+        "Studieplan\tfor  Anders Hansen\npå studiet Civilingeniør\n02101 A\n",
+        "Some header\nAnders Hansen s123456\n02101 A\n",  # an id anywhere drops the line
+    ]
+    for text in pastes:
+        result = parse(text)
+        assert rows(result) == [("02101", None, None, None)], text
+        leaked = [w for w in ("Anders", "Hansen", "Christensen", "123456") if w in str(result)]
+        assert not leaked, text
+
+
+def test_a_status_line_under_a_row_keeps_its_grade() -> None:
+    assert rows(parse("02101 A\nPassed Grade: 10\n")) == [("02101", None, "passed", 10)]
+
+
+def test_an_unrecognised_line_closes_the_row() -> None:
+    assert rows(parse("02101 A\nSome note\nPassed\n02105 B\n")) == [
+        ("02101", None, None, None),
+        ("02105", None, "passed", None),
+    ]
+
+
 def test_danish_headings_statuses_and_grades() -> None:
     assert rows(parse((FIXTURES / "danish_rows.txt").read_text())) == [
         ("02101", "2022-autumn", "passed", 10),

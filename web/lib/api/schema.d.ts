@@ -304,8 +304,8 @@ export interface paths {
         put?: never;
         /**
          * parse_study_planner_text
-         * @description Turn text pasted from studieplan.dtu.dk (usually copied out of its PDF export, the only export
-         *     it offers) into course items: code (codes with letters such as KU181 included), the term it
+         * @description Turn text pasted from studieplan.dtu.dk (usually copied out of its PDF export) into course
+         *     items: code (codes with letters such as KU181 included), the term it
          *     was listed under (like 2024-autumn), status (planned, enrolled, passed, failed; English and
          *     Danish words) and grade when one is shown. Terms and statuses are null when the paste does
          *     not say. Lines it could not use come back in `unrecognised_lines_untrusted`. Nothing is
