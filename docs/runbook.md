@@ -32,7 +32,7 @@ Feedback rows are deleted after 90 days or when resolved or wontfix. In producti
 just feedback-purge        # or: python -m dtuca.pipeline feedback purge [--days 90]
 ```
 
-with `DATABASE_URL` set (in production: in the `pipeline` container).
+with `DATABASE_URL` set (in production: in the `compass-pipeline` container).
 
 ## Starter templates (SHR-05a)
 

@@ -77,3 +77,5 @@ jobs:
           POSTGRES_PASSWORD: ci-only
           INTERNAL_API_SECRET: ci-only-0000000000000000000000000000
           PUBLIC_API_URL: https://compass.example
+          IMAGE_TAG: ci
+          EDGE_NETWORK: ci
