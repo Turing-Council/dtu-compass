@@ -1,3 +1,3 @@
 """Tool definitions. Importing the package registers every tool in ``registry.REGISTRY``."""
 
-from dtuca.tools import courses, meta, plans, recommend  # noqa: F401
+from dtuca.tools import courses, feedback, meta, plans, recommend, templates  # noqa: F401

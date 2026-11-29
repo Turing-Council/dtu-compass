@@ -1,4 +1,6 @@
-"""``python -m dtuca.pipeline fetch|parse|run|publish|rollback|export|import|parity``."""
+"""``python -m dtuca.pipeline fetch|parse|run|publish|rollback|export|import|parity|...``.
+
+``templates`` and ``feedback`` (``dtuca.pipeline.admin``) are added at the end of the parser."""
 
 import argparse
 import asyncio
@@ -7,6 +9,7 @@ from collections import Counter
 from datetime import timedelta
 from pathlib import Path
 
+from dtuca.pipeline import admin
 from dtuca.pipeline.fetch import Fetcher, RawStore, run_fetch
 from dtuca.pipeline.fetch.run import ALL_SOURCES
 from dtuca.pipeline.fetch.sources import classify
@@ -117,6 +120,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--out-dir", type=Path, default=PARITY_DIR, help="report.md and report.json go here"
     )
     pa.add_argument("--write-fixture", type=Path, help="also write the CI fixture to this folder")
+    admin.add_commands(sub)
     return p
 
 
@@ -413,4 +417,6 @@ def main(argv: list[str] | None = None) -> int:
         return _opendata(args)
     if args.command == "parity":
         return _parity(args)
+    if args.command in admin.COMMANDS:
+        return admin.run(args)
     return _parse(args)

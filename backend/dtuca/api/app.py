@@ -1,5 +1,5 @@
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Protocol
 
@@ -7,13 +7,19 @@ from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from mcp.server.transport_security import TransportSecuritySettings
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
 import dtuca.tools  # noqa: F401  (registers the tools)
+from dtuca.api import clientip
+from dtuca.api.limits import BodyLimit
 from dtuca.api.mcp import PublicMcp, security_from_env
 from dtuca.api.rest import NO_STORE, mount_rest
 from dtuca.catalogue.snapshot import Snapshot, SnapshotHolder
+from dtuca.db.session import database_url
+from dtuca.tools import feedback
 from dtuca.tools.registry import REGISTRY, Registry, ToolError
 
 
@@ -37,22 +43,34 @@ def create_app(
     snapshots: SnapshotSource | None = None,
     registry: Registry = REGISTRY,
     mcp_security: TransportSecuritySettings | None = None,
+    sessions: Callable[[], Session] | None = None,
 ) -> FastAPI:
     """``snapshots``: where the catalogue comes from; default is a ``SnapshotHolder`` on
     ``DATABASE_URL`` (none without it: the tools answer 503 and ``/readyz`` says not ready).
+    ``sessions``: database sessions for the tools that keep data (templates, feedback); default
+    is a pool on ``DATABASE_URL`` (none without it: those tools answer 503).
     ``mcp_security``: default from ``MCP_ALLOWED_HOSTS`` / ``MCP_ALLOWED_ORIGINS``."""
     mcp = PublicMcp(
         registry,
         lambda: s.snapshot if (s := app.state.snapshots) else None,
         mcp_security or security_from_env(),
+        lambda: app.state.sessions,
     )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        clientip.check_env()  # a bad CIDR or limit stops the server here, not every request
+        feedback.check_env()
         owned = None
         if snapshots is None and os.environ.get("DATABASE_URL"):
             owned = SnapshotHolder.from_env()
         app.state.snapshots = snapshots if owned is None else owned
+        engine = None
+        if sessions is None and os.environ.get("DATABASE_URL"):
+            engine = create_engine(
+                database_url(), pool_pre_ping=True, connect_args={"connect_timeout": 5}
+            )
+            app.state.sessions = sessionmaker(engine, expire_on_commit=False)
         if owned:
             await owned.start()  # loads in the background; /readyz is 503 until it has
         # The mounted MCP app has no lifespan of its own; its session manager runs here.
@@ -60,9 +78,13 @@ def create_app(
             yield
         if owned:
             await owned.stop()
+        if engine:
+            engine.dispose()
 
     app = FastAPI(title="DTU Compass", lifespan=lifespan)
+    app.add_middleware(BodyLimit)
     app.state.snapshots = snapshots
+    app.state.sessions = sessions
 
     @app.exception_handler(ToolError)
     async def tool_error(request: Request, e: ToolError) -> JSONResponse:

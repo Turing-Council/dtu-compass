@@ -11,7 +11,7 @@ from catalogue.factories import offering, snapshot
 
 from dtuca.catalogue.snapshot import PrereqRef, Snapshot
 from dtuca.tools import registry as reg
-from dtuca.tools.plans import MAX_COMPRESSED_BYTES, MAX_INFLATED_BYTES
+from dtuca.tools.plan_codec import MAX_COMPRESSED_BYTES, MAX_INFLATED_BYTES
 from dtuca.tools.registry import CallerKind, ToolCtx, ToolError
 
 

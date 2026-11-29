@@ -33,6 +33,18 @@ def make_vocabulary(raw_to_canonical: Mapping[str, str]) -> dict[str, str]:
 _LEVELS = ("BSc", "MSc", "BEng")
 
 
+_CATEGORIES = (
+    (re.compile(r"^polytechnical foundation \((?:bsc|msc)\),"), "foundation"),
+    (re.compile(r"^programme[ -]specific course \((?:bsc|msc)\),"), "programme"),
+)
+
+
+def study_line_category(raw: str) -> str | None:
+    """Heading of a raw study-line name: ``foundation`` or ``programme``; None for any other."""
+    key = vocab_key(raw)
+    return next((name for pattern, name in _CATEGORIES if pattern.match(key)), None)
+
+
 def study_line_row(canonical: str) -> Row:
     """``"BSc, Data Science and Management"`` -> code ``bsc-data-science-and-management``."""
     level, _, name = canonical.partition(", ")
@@ -181,8 +193,10 @@ def _study_lines(
                 )
             )
         elif canonical:  # "" = a name that is not a study line
-            row = study_line_row(canonical)
-            rows[row["code"]] = row
+            row = study_line_row(canonical) | {"category": study_line_category(raw)}
+            # a course filed twice under one line keeps the heading that has a name
+            if rows.get(row["code"], {}).get("category") is None:
+                rows[row["code"]] = row
     return list(rows.values())
 
 

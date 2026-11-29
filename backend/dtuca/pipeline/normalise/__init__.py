@@ -27,9 +27,14 @@ def normalise(corpus: Corpus, study_lines: Mapping[str, str]) -> ReleaseRows:
         for p in o.persons:
             rows.persons[p["id"]] = {**p, "photo_url": corpus.photos.get(name_key(p["name"]))}
         for line in o.study_lines:
-            rows.study_lines[line["code"]] = line
+            rows.study_lines[line["code"]] = {k: v for k, v in line.items() if k != "category"}
             rows.course_study_lines.append(
-                {"academic_year": year, "code": code, "study_line_code": line["code"]}
+                {
+                    "academic_year": year,
+                    "code": code,
+                    "study_line_code": line["code"],
+                    "category": line["category"],
+                }
             )
         latest_previous[code] = (year, o.previous_codes)
 

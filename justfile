@@ -99,6 +99,10 @@ fetch-model:
 gen-openapi:
     cd backend && uv run --locked python -m dtuca.api.openapi
 
+# FDB-04: delete feedback older than 90 days or resolved. Must be scheduled (see docs/runbook.md); needs DATABASE_URL.
+feedback-purge:
+    cd backend && uv run --locked python -m dtuca.pipeline feedback purge
+
 # Fail when web/openapi.json is stale (also asserted by a backend test, so CI catches it).
 check-openapi:
     cd backend && uv run --locked python -m dtuca.api.openapi --check

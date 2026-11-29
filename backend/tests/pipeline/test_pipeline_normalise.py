@@ -17,6 +17,7 @@ from dtuca.pipeline.normalise.offering import (
     make_vocabulary,
     normalise_offering,
     person_id,
+    study_line_category,
     study_line_row,
 )
 from dtuca.pipeline.normalise.rows import Issue, ReleaseRows, Row
@@ -343,6 +344,46 @@ def test_unknown_study_line_is_an_error_not_a_guess() -> None:
     assert [(i.kind, i.severity, i.detail) for i in issues] == [
         ("unknown_study_line", "error", "Underwater Basket Weaving (BSc)")
     ]
+
+
+@pytest.mark.parametrize(
+    ("raw", "category"),
+    [
+        ("Polytechnical foundation (BSc), Software Technology", "foundation"),
+        ("polytechnical  foundation (MSc) , Wind Energy", "foundation"),
+        ("Programme specific course (BSc), Software Technology", "programme"),
+        ("Programme-specific course (MSc), Wind Energy", "programme"),
+        ("Projects (BSc), Software Technology", None),
+        ("Technology Core Courses, Software Technology", None),
+        ("Elective course (B Eng), Software Technology", None),
+    ],
+)
+def test_study_line_category_is_the_heading_of_the_raw_name(raw: str, category: str | None) -> None:
+    assert study_line_category(raw) == category
+
+
+def test_course_study_line_rows_carry_the_category_and_study_line_rows_do_not(
+    rows: ReleaseRows,
+) -> None:
+    by_line = {
+        r["study_line_code"]: r["category"]
+        for r in rows.course_study_lines
+        if (r["code"], r["academic_year"]) == ("02105", "2026-2027")
+    }
+    assert by_line["bsc-software-technology"] == "programme"
+    assert by_line["bsc-data-science-and-management"] == "programme"
+    assert all("category" not in line for line in rows.study_lines.values())
+
+
+def test_a_second_heading_for_one_line_keeps_the_one_with_a_name() -> None:
+    vocab = {
+        "Projects (BSc), Wind": "BSc, Wind",
+        "Polytechnical foundation (BSc), Wind": "BSc, Wind",
+    }
+    for order in (list(vocab), list(reversed(vocab))):
+        rec = record().model_copy(update={"study_lines": order})
+        o = normalise_offering("2026-2027", "02105", rec, make_vocabulary(vocab), [])
+        assert [r["category"] for r in o.study_lines] == ["foundation"]
 
 
 def test_study_line_row_shape() -> None:

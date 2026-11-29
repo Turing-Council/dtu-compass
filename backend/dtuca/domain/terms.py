@@ -171,3 +171,27 @@ def span_terms(start: Term, span_periods: int, *, main_only: bool = False) -> li
     for _ in range(count - 1):
         terms.append(terms[-1] + (2 if terms[-1].period is Period.AUTUMN else 4))
     return terms[:count]
+
+
+_E_PERIODS = (Period.AUTUMN, Period.JAN)  # the autumn semester
+_F_PERIODS = (Period.SPRING, Period.JUN, Period.JUL, Period.AUG)  # the spring semester
+
+
+def semester_index(term: Term) -> int:
+    """Semesters on one timeline: autumn + January, then spring + June to August."""
+    return term.academic_year_start * 2 + (term.period in _F_PERIODS)
+
+
+def realign_year(term: Term, template_start: Term, new_start: Term) -> Term:
+    """Where a template item goes when the plan starts at `new_start` instead (SHR-03).
+
+    Whole academic years only, and every item keeps its own period. A start in the same period
+    moves everything by the years between the two starts. A start in spring for a template that
+    starts in autumn skips the autumn semester that has already passed: autumn and January items
+    go one year further, spring and June to August items land in the start spring. Whether an item
+    is still offered, and whether its prerequisites now come first, is for the plan checks.
+    """
+    years = new_start.academic_year_start - template_start.academic_year_start
+    if template_start.period is Period.AUTUMN and new_start.period is Period.SPRING:
+        years += term.period in _E_PERIODS
+    return Term(term.year + years, term.period)

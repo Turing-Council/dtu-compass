@@ -2,7 +2,7 @@
 
 Imported by ``tests/tools/conftest.py`` and ``tests/api/conftest.py``."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import date
 
@@ -10,6 +10,7 @@ import httpx2
 import pytest
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
+from sqlalchemy.orm import Session
 
 from dtuca.api.app import create_app
 from dtuca.catalogue.embeddings import set_embedder
@@ -122,9 +123,13 @@ def source(course_snapshot: Snapshot) -> FixedSnapshot:
 
 
 @asynccontextmanager
-async def mcp_client(source: FixedSnapshot, registry: Registry = REGISTRY) -> AsyncIterator[Client]:
+async def mcp_client(
+    source: FixedSnapshot,
+    registry: Registry = REGISTRY,
+    sessions: Callable[[], Session] | None = None,
+) -> AsyncIterator[Client]:
     """The SDK's client talking to ``/mcp/public`` of the app in-process."""
-    app = create_app(source, registry)
+    app = create_app(source, registry, sessions=sessions)
     async with app.router.lifespan_context(app):  # runs the MCP session manager
         transport = httpx2.ASGITransport(app=app)
         async with (

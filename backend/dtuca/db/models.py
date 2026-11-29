@@ -16,12 +16,15 @@ switched_at = now()`` (the table starts empty, so the first publish inserts), an
 ``status`` in the same transaction. The loader trusts only ``current_release`` (and treats "no row"
 as "nothing published"); ``status`` is display-only and not constrained to match the pointer.
 
-Missing values are NULL, never sentinel strings (CAT-11). User/plan tables (§3.2) live elsewhere.
+Missing values are NULL, never sentinel strings (CAT-11). The user-data tables at the end (``plan``,
+``plan_item``, ``feedback``; §3.2) are written by the tools, not the pipeline, and are never
+versioned by release.
 """
 
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
+from uuid import UUID, uuid4
 
 from sqlalchemy import (
     ARRAY,
@@ -38,7 +41,9 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     Text,
+    UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -210,6 +215,7 @@ class StudyLine(Base):
 class CourseStudyLine(Base):
     __tablename__ = "course_study_line"
     __table_args__ = (
+        _check_in("category", ("foundation", "programme")),
         _course_fk(),
         ForeignKeyConstraint(
             ["release_id", "study_line_code"],
@@ -223,6 +229,10 @@ class CourseStudyLine(Base):
     academic_year: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, primary_key=True)
     study_line_code: Mapped[str] = mapped_column(Text, primary_key=True)
+    # How the course page files the course under the line: "Polytechnical foundation (BSc), X" is
+    # foundation, "Programme specific course (BSc), X" is programme; NULL for any other heading
+    # (and for releases imported from before the column existed). Feeds the starter templates.
+    category: Mapped[str | None] = mapped_column(Text)
 
 
 class CourseEmbedding(Base):
@@ -242,3 +252,109 @@ class VocabularyMap(Base):
     kind: Mapped[str] = mapped_column(Text, primary_key=True)
     raw_value: Mapped[str] = mapped_column(Text, primary_key=True)
     canonical_value: Mapped[str] = mapped_column(Text)
+
+
+# --- user data (02-architecture §3.2) ----------------------------------------------------------
+# ``app_user`` does not exist yet, so ``plan.owner_id`` is a plain nullable uuid; M3 adds the FK.
+# Starter templates (SHR-05a) are ``plan`` rows with ``template_kind = 'starter'`` and no owner
+# (ADR-005), so curated and community plans later need no second table.
+
+
+class Plan(Base):
+    __tablename__ = "plan"
+    __table_args__ = (
+        _check_in("visibility", ("private", "unlisted", "public")),
+        _check_in("template_kind", ("starter", "curated")),
+        Index(
+            "ix_plan_template",
+            "template_kind",
+            "programme_code",
+            "start_term",
+            postgresql_where=text("template_kind IS NOT NULL"),
+        ),
+        # One starter template (draft or reviewed) per programme and start term.
+        Index(
+            "uq_plan_starter",
+            "programme_code",
+            "start_term",
+            unique=True,
+            postgresql_where=text("template_kind = 'starter'"),
+        ),
+        UniqueConstraint("slug", name="uq_plan_slug"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
+    )
+    owner_id: Mapped[UUID | None] = mapped_column()
+    title: Mapped[str] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
+    programme_code: Mapped[str | None] = mapped_column(Text)  # study_line code
+    start_term: Mapped[str | None] = mapped_column(Text)
+    visibility: Mapped[str] = mapped_column(Text, server_default="private")
+    slug: Mapped[str | None] = mapped_column(Text)
+    share_grades: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    forked_from_id: Mapped[UUID | None] = mapped_column(ForeignKey("plan.id", ondelete="SET NULL"))
+    template_kind: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
+    ects_target: Mapped[int] = mapped_column(SmallInteger, server_default="30")
+    star_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    fork_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Templates only: nothing unreviewed is ever listed or served; the release it was drafted from.
+    reviewed: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    source_release_id: Mapped[int | None] = mapped_column(
+        ForeignKey("dataset_release.id", ondelete="SET NULL")
+    )
+
+
+class PlanItem(Base):
+    __tablename__ = "plan_item"
+    __table_args__ = (_check_in("status", ("planned", "enrolled", "passed", "failed")),)
+
+    plan_id: Mapped[UUID] = mapped_column(
+        ForeignKey("plan.id", ondelete="CASCADE"), primary_key=True
+    )
+    item_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    course_code: Mapped[str] = mapped_column(Text)
+    start_term: Mapped[str] = mapped_column(Text)
+    span_periods: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    status: Mapped[str] = mapped_column(Text, server_default="planned")
+    grade: Mapped[int | None] = mapped_column(SmallInteger)
+    suggested: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    position: Mapped[int] = mapped_column(Integer, server_default="0")
+
+
+class Feedback(Base):
+    """FDB-01..04. ``context`` holds scrubbed extras; a data issue keeps its ``kind`` there."""
+
+    __tablename__ = "feedback"
+    __table_args__ = (
+        _check_in("source", ("web", "mcp")),
+        _check_in("category", ("data_issue", "bug", "idea", "assistant_vote", "survey")),
+        _check_in("status", ("new", "triaged", "resolved", "wontfix")),
+        Index("ix_feedback_created_at", "created_at"),
+        Index("ix_feedback_course", "course_code", "dataset_release_id"),
+        Index("ix_feedback_source", "source"),
+        Index("ix_feedback_sentry_event_id", "sentry_event_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    source: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(Text)
+    course_code: Mapped[str | None] = mapped_column(Text)
+    dataset_release_id: Mapped[int | None] = mapped_column(
+        ForeignKey("dataset_release.id", ondelete="SET NULL")
+    )
+    sentry_event_id: Mapped[str | None] = mapped_column(Text)
+    rating: Mapped[int | None] = mapped_column(SmallInteger)
+    message: Mapped[str | None] = mapped_column(Text)
+    contact: Mapped[str | None] = mapped_column(Text)
+    context: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    status: Mapped[str] = mapped_column(Text, server_default="new")

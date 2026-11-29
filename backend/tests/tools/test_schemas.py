@@ -117,4 +117,8 @@ def test_every_property_is_documented_for_llms(d: reg.ToolDef) -> None:
 
 @pytest.mark.parametrize("d", TOOLS, ids=lambda d: d.name)
 def test_annotations_say_read_only(d: reg.ToolDef) -> None:
-    assert d.annotations["readOnlyHint"] is True and d.annotations["openWorldHint"] is False
+    writes = {"report_data_issue"}  # additive only: never changes or deletes what exists
+    assert d.annotations["readOnlyHint"] is (d.name not in writes)
+    assert d.annotations["openWorldHint"] is False
+    if d.name in writes:
+        assert d.annotations["destructiveHint"] is False
