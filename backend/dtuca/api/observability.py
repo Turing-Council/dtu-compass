@@ -18,6 +18,9 @@ log = logging.getLogger(__name__)
 _IP = ["forwarded", "-ip", "remote-", "via", "-user"]
 # Plan links, share slugs and webhook tokens: secrets inside URLs and messages (FDB-04).
 _SECRETS = re.compile(r"((?:#|%23)v1\.)[\w-]+|(/s/)(?!\[)[^/?#\"\s]+|(/api/webhooks/)[^?#\"\s]+")
+# Query values (names stay) can hold free text; matches a bare query string or a URL's.
+_QUERY = re.compile(r"(^|[?&])([^=&?#\s]+=)[^&#\s]*")
+_QUERY_KEYS = {"query_string", "http.query", "url.full", "url", "http.url"}
 
 
 def scrub(value: Any) -> Any:
@@ -25,9 +28,18 @@ def scrub(value: Any) -> Any:
     if isinstance(value, str):
         return _SECRETS.sub(lambda m: next(g for g in m.groups() if g) + "[redacted]", value)
     if isinstance(value, dict):
-        return {k: scrub(v) for k, v in value.items()}
+        return {k: _query(k, scrub(v)) for k, v in value.items()}
     if isinstance(value, list):
         return [scrub(v) for v in value]
+    return value
+
+
+def _query(key: str, value: Any) -> Any:
+    if key in _QUERY_KEYS:
+        if isinstance(value, str):
+            return _QUERY.sub(r"\1\2[Filtered]", value)
+        if isinstance(value, dict):  # span attributes are {"value": ..., "type": ...}
+            return {k: _query(key, v) if k == "value" else v for k, v in value.items()}
     return value
 
 

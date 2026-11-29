@@ -20,7 +20,7 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 | `INTERNAL_PEER_CIDRS` | Optional: when set, a forwarded `X-Client-IP` is also required to come from a peer inside these CIDRs (the web's Docker network). The api refuses to start if `INTERNAL_API_SECRET` is shorter than 32 characters, and logs once at startup whether forwarding is on. `API_URL` on the web must be the internal URL so the secret never crosses Cloudflare. Rotation and threat model: ADR-006. |
 | `SENTRY_DSN` | Turns on Sentry errors and tracing (OPS-03); unset or blank, Sentry is off. No request bodies, cookies or client IPs are sent; plan-link, share-slug and webhook-token strings are redacted. A secret: never commit it. |
 | `SENTRY_ENVIRONMENT` | Environment tag; unset, Sentry shows `production`. |
-| `SENTRY_TRACES_SAMPLE_RATE` | Share of requests traced, 0 to 1 (default 0.01); anything else stops the api at startup. `/healthz` and `/readyz` are never traced. `SENTRY_RELEASE` is not set at runtime: CI bakes the commit SHA into the image (build arg). |
+| `SENTRY_TRACES_SAMPLE_RATE` | Share of requests traced, 0 to 1 (default 0.01); anything else stops the api at startup. `/healthz` and `/readyz` are never traced. `SENTRY_RELEASE` is not set at runtime: it is baked into the image at build time (build arg), passed by CI once #119 lands. |
 | `TRUSTED_CLIENT_IP_HEADER` (web) | `cf-connecting-ip` in production: how the web learns the visitor's address (safe because the origin is reachable through the Cloudflare Tunnel only). `TRUSTED_PROXY=1` trusts the last `X-Forwarded-For` entry instead. With neither, the web has no client key and forwards nothing. |
 
 A malformed CIDR list or limit stops the api at startup with a message naming the variable.

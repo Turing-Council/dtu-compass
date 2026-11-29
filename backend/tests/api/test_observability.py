@@ -63,6 +63,16 @@ def test_scrub_walks_containers() -> None:
     assert got == {"a": ["/s/[redacted]", 1, None], "b": {"c": "#v1.[redacted]", "d": 2.5}}
 
 
+def test_scrub_query_values() -> None:
+    got = observability.scrub({"query_string": "a=1&b=x", "url.full": "http://h/p?a=1&b=2#f"})
+    assert got == {
+        "query_string": "a=[Filtered]&b=[Filtered]",
+        "url.full": "http://h/p?a=[Filtered]&b=[Filtered]#f",
+    }
+    span = observability.scrub({"http.query": {"value": "q=x", "type": "string"}})
+    assert span == {"http.query": {"value": "q=[Filtered]", "type": "string"}}
+
+
 class _Recorder(Transport):
     def __init__(self, options: dict[str, Any]) -> None:
         super().__init__(options)
@@ -79,7 +89,12 @@ class _Recorder(Transport):
 
 @pytest.fixture
 def recorder() -> Iterator[_Recorder]:
-    env = {"SENTRY_DSN": DSN, "SENTRY_ENVIRONMENT": "test-env", "SENTRY_RELEASE": "abc123"}
+    env = {
+        "SENTRY_DSN": DSN,
+        "SENTRY_ENVIRONMENT": "test-env",
+        "SENTRY_RELEASE": "abc123",
+        "SENTRY_TRACES_SAMPLE_RATE": "1",
+    }
     opts = observability.options(env) or {}
     rec = _Recorder(opts)
     sentry_sdk.init(**opts, transport=rec)
@@ -94,6 +109,7 @@ def test_error_event_is_private(recorder: _Recorder) -> None:
     pat = "dtuca" + "_pat_test"
     note = "secret" + " note"
     payload = "SECRET" + "PAYLOAD"
+    free = "free" + "text-query"
     app: FastAPI = create_app()
 
     @app.post("/boom")
@@ -102,7 +118,7 @@ def test_error_event_is_private(recorder: _Recorder) -> None:
 
     with TestClient(app, raise_server_exceptions=False) as client:
         r = client.post(
-            f"/boom?next=%23v1.{payload}",
+            f"/boom?next=%23v1.{payload}&q={free}",
             json={"note": note},
             headers={
                 "x-internal-auth": secret,
@@ -116,7 +132,9 @@ def test_error_event_is_private(recorder: _Recorder) -> None:
     sentry_sdk.flush()
     sent = "\n".join(recorder.envelopes)
     assert "kaboom" in sent and "test-env" in sent and "abc123" in sent
-    for leak in (secret, ip, pat, note, payload):
+    for leak in (secret, ip, pat, note, payload, free):
         assert leak not in sent
+    assert '"is_segment":true' in sent  # a span was sent, so the span checks above are real
+    assert "[Filtered]" in sent
     assert "ip_address" not in sent
     assert "/healthz" not in sent
