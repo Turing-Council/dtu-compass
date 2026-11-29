@@ -22,15 +22,25 @@ branch. A merge is therefore already the release decision.
 
 - The compose file uses `${IMAGE_TAG:-main}` for both images. With `IMAGE_TAG` unset, a deploy
   pulls `:main` (`pull_policy: always`) and compose recreates the containers whose image changed.
-- `images.yml` gets a `deploy` job that runs only on a push to `main`, after the build job (both
-  images pushed and `:main` moved). It POSTs `https://dokploy.turingcouncil.com/api/compose.deploy`
-  with `{composeId}` and the `x-api-key` header, plus Cloudflare Access service-token headers
-  because Access protects the Dokploy host. A non-2xx answer fails the job.
+- The build job moves `:main` only while the run's commit is still the head of `main` (checked
+  through the GitHub API at run time) and reports that as an output. Re-running an old run
+  therefore neither moves `:main` back nor deploys.
+- `images.yml` gets a `deploy` job that runs only on a push to `main`, after the build job pushed
+  both images and actually moved `:main`. It POSTs
+  `https://dokploy.turingcouncil.com/api/compose.deploy` with `{composeId, title: "GitHub <short
+  sha>"}` and the `x-api-key` header, plus Cloudflare Access service-token headers because Access
+  protects the Dokploy host. A non-2xx answer fails the job.
 - Secrets: `DOKPLOY_API_KEY`, `DOKPLOY_COMPOSE_ID`, `CF_ACCESS_CLIENT_ID`,
-  `CF_ACCESS_CLIENT_SECRET`. Without the first two the job skips with a notice, so forks and an
+  `CF_ACCESS_CLIENT_SECRET`, stored in a GitHub Environment `production` that only `main` may use
+  (`environment: production` on the job), not as repository secrets, which any workflow on any
+  pushed branch can read. Without the first two the job skips with a notice, so forks and an
   unconfigured repo stay green. The job has `permissions: {}`, its own `concurrency` group
   (`deploy-production`, no cancel) so deploys never overlap, and never runs on
   `pull_request_target`.
+- The Dokploy key belongs to a dedicated Member with access to this compose service only. Dokploy
+  has no deploy-only role: such a Member can also read and write the service's environment
+  (production secrets included), restore backups, delete volumes and manage schedules. The key is
+  treated as a production credential, which is why it lives in the protected environment.
 - `IMAGE_TAG` stays as an override: set it to a SHA to roll back or pin.
 
 ## Alternatives Considered
@@ -44,16 +54,20 @@ branch. A merge is therefore already the release decision.
   image that doesn't exist yet when pinned): it races the build. Calling Dokploy from the workflow
   after the `:main` move removes the race.
 - **Deploy `:<sha>` from the workflow (set `IMAGE_TAG` via the API, then deploy).** Pros: Dokploy
-  always shows the exact SHA. Cons: CI would need write access to the app's environment, which
-  holds the production secrets; rewriting the whole env from CI risks losing them. Rejected for a
-  key that only needs to deploy.
+  always shows the exact SHA. Cons: `compose.saveEnvironment` replaces the whole env, so CI would
+  have to read the env (production secrets included), edit one line and write it all back on every
+  merge; a bug or a race with a human edit loses or corrupts the secrets. The key could do this
+  anyway (Dokploy has no deploy-only role), but making it routine multiplies the risk. Rejected:
+  `:main` plus the `title` with the short SHA on each Dokploy deployment and the GitHub
+  environment history give the traceability without touching the env.
 
 ## Consequences
 
 - A merge reaches production within minutes, with no manual step. The job only queues the deploy;
   its outcome is in Dokploy's Deployments tab.
-- Production follows `:main`, so Dokploy's env no longer shows which SHA runs; the Images run and
-  GHCR do. `/readyz` reports the data release, not the code.
+- Production follows `:main`, so Dokploy's env no longer shows which SHA runs. Each Dokploy
+  deployment is titled with the short SHA of the merge that triggered it, and the `production`
+  environment in GitHub lists every deploy. `/readyz` reports the data release, not the code.
 - A deploy whose new image recreates `compass-pipeline` **kills a running pipeline job** (refresh,
   first release). The raw store and the database are safe and the run lock (a Postgres session
   lock) is released, so the job can be started again. Hold merges during a long refresh.
@@ -64,9 +78,10 @@ branch. A merge is therefore already the release decision.
   compose file itself is always read from `main`, so a bad compose change is reverted by PR.
 - A schema change must stay expand/contract (`OPS-05`): `compass-migrate` runs on every deploy,
   now every merge.
-- Operationally required once: the four GitHub secrets (a Dokploy API key and a Cloudflare Access
-  service token, both with an expiry and kept in the vault) and removing the old pinned
-  `IMAGE_TAG` from the Dokploy env (`infra/dokploy/README.md`, "Deploy on merge").
+- Operationally required once: the `production` environment limited to `main` with the four
+  secrets (a Dokploy Member key and a Cloudflare Access service token, both with an expiry and
+  kept in the vault); then, after the merge, removing the old pinned `IMAGE_TAG` from the Dokploy
+  env and deploying once (`infra/dokploy/README.md`, "Deploy on merge").
 
 ## Revisit Trigger
 

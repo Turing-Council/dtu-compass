@@ -147,7 +147,8 @@ The web image bakes in `SITE_URL` at build time from the repo variable `SITE_URL
 
 - Every push to `main`, and every manual run, pushes `dtu-compass-{api,web}:<sha>`. Both images
   are built in one job.
-- `:main` moves only on `main`, and only after both images of that commit exist.
+- `:main` moves only on `main`, only after both images of that commit exist, and only while that
+  commit is still the head of `main` (a re-run of an old run doesn't move it back).
 - Deploys pull `:main` (or `IMAGE_TAG` when it is set), with `pull_policy: always`.
 - On a push to `main`, the workflow's `deploy` job then calls `compose.deploy` (ADR-008), so a
   merge reaches production within minutes. See "Deploy on merge" below.
@@ -218,23 +219,39 @@ queues the deploy: watch the result in the compose app's **Deployments** tab (or
   Hold merges while a long refresh runs, or rerun it afterwards.
 - If the secrets are missing (forks, or before setup), the job skips with a notice and stays green.
 
-**One-time setup** (repo admin). GitHub → `Turing-Council/dtu-compass` → Settings → Secrets and
-variables → Actions → **New repository secret**:
+**One-time setup** (repo admin).
+
+1. GitHub → `Turing-Council/dtu-compass` → Settings → **Environments** → New environment
+   `production`. Under Deployment branches and tags choose **Selected branches and tags** and add
+   `main` only. Create it before the first run: a job naming a missing environment creates it
+   without that restriction.
+2. In that environment (not in repository secrets, which every workflow on every branch can read)
+   add the four **environment secrets**:
 
 | Secret | Value |
 |---|---|
-| `DOKPLOY_API_KEY` | A Dokploy API key that may deploy this compose app. Create it in Dokploy (dokploy.turingcouncil.com) → profile menu → **Profile** → **API/CLI** → Generate, ideally on a dedicated `ci-github-dtu-compass` Member account limited to the dtu-compass project, with an expiry; note the expiry date in the vault. |
+| `DOKPLOY_API_KEY` | API key of a dedicated Dokploy Member (e.g. `ci-github-dtu-compass`) created only for this. In its permissions, grant access to the **dtu-compass compose service itself** (Permissions → services); access to the project alone gets 401 on `compose.deploy`. Then, signed in as that Member: Dokploy → profile menu → **Profile** → **API/CLI** → Generate, with an expiry; note the expiry in the vault. **This is a production credential:** a Member with access to the service can also read and write its environment (including `POSTGRES_PASSWORD` and `INTERNAL_API_SECRET`), restore backups, delete volumes and manage schedules. Give it no other service. |
 | `DOKPLOY_COMPOSE_ID` | `7JoVjdd2AJKrXMC4wUGEe` (the production compose app; not secret, kept with the key for one place to look) |
 | `CF_ACCESS_CLIENT_ID` | Client ID of a Cloudflare Access service token allowed by the Access application on `dokploy.turingcouncil.com`. Cloudflare dashboard → Zero Trust → Access → Service credentials → **Create Service Token** (e.g. `github-dtu-compass-deploy`), then add it to that application's policy with action **Service Auth**. |
 | `CF_ACCESS_CLIENT_SECRET` | The token's Client Secret (shown once) |
 
 The two `CF_ACCESS_*` secrets are optional in the workflow (it sends them only when set), but
 Access currently protects the whole Dokploy host, so without them the call gets a 302 to the
-Access login and the job fails. Keep all four in the vault and rotate them on expiry.
+Access login and the job fails. Keep all four in the vault and rotate them on expiry. Each deploy
+shows up in GitHub (the `production` environment's history) and in Dokploy's Deployments tab,
+titled `GitHub <short sha>` (the deploy pulls whatever `:main` is when the job runs).
 
-**Once, after ADR-008 lands:** remove `IMAGE_TAG` from the compose app's Environment tab (or set
-it to `main`). Before ADR-008 it held a pinned SHA; left in place, every automatic deploy keeps
-redeploying that old SHA.
+**Once, in this order, after ADR-008 is merged:**
+1. Remove `IMAGE_TAG` from the compose app's Environment tab (or set it to `main`). Not before
+   the merge: until then `main`'s compose file still requires `IMAGE_TAG`, and every deploy fails.
+   Left in place, it pins every automatic deploy to the old SHA.
+2. Deploy once (`compose-deploy {composeId}`), so production moves to `:main` without waiting for
+   the next merge.
+
+**Never re-run an old Images run to roll back.** The workflow moves `:main` and deploys only
+while the run's commit is still the head of `main`, so an old run does nothing; roll back with
+`IMAGE_TAG` (below). If the `:main` move fails half-way (api moved, web not), the deploy is
+skipped but `:main` names a mismatched pair: re-run that failed job before any manual deploy.
 
 **Roll back.** In Dokploy, set `IMAGE_TAG=<old full sha>` in the compose app's Environment tab
 and deploy (`compose-deploy`). Production stays on that SHA through later merges (they still

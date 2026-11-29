@@ -39,7 +39,8 @@ with `DATABASE_URL` set (in production: in the `compass-pipeline` container).
 A merge to `main` deploys itself: the Images workflow builds both images, moves `:main`, then
 calls Dokploy's `compose.deploy`. Check the `deploy` job in Actions and the compose app's
 Deployments tab. Roll back by setting `IMAGE_TAG=<old full sha>` in the Dokploy Environment tab
-and deploying; remove it to follow `main` again. A deploy kills a running pipeline job (see
+and deploying; remove it to follow `main` again. Never re-run an old Images run to roll back:
+it neither moves `:main` nor deploys once its commit is no longer the head of `main`. A deploy kills a running pipeline job (see
 below). Setup and details: `infra/dokploy/README.md`, "Deploy on merge".
 
 ## Refreshing the catalogue (PIPE-08)
