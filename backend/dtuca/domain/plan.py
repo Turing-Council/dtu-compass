@@ -510,8 +510,13 @@ class PlanIndex:
     def fits(self, info: CourseInfo, start: Term, *, exam: bool = False) -> bool:
         """The course could start in ``start``: it is not in the plan, runs then, and shares no
         weekly block (nor a 3-week period, nor with ``exam`` an exam slot) with the plan's items
-        in the terms it would occupy."""
+        in the terms it would occupy, and no point lock links it to a course of the plan."""
         if any(i.code == info.code for i in self._active) or not _can_run(info, start):
+            return False
+        if any(
+            i.code in info.point_locks or info.code in self._view[i.code].point_locks
+            for i in self._active
+        ):
             return False
         terms = _terms(PlanItem("", info.code, start, info.span_periods), info)
         for t in terms:

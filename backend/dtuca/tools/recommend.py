@@ -110,6 +110,7 @@ class RecommendCoursesOut(RecommendPage):
 )
 def recommend_courses(ctx: ToolCtx, inp: RecommendCoursesIn) -> RecommendCoursesOut:
     snap = ctx.snapshot
+    fit = plan_fit(ctx, inp, inp.filter)  # before anything is embedded
     if snap.embeddings is None:
         raise ToolError(
             "embeddings_unavailable",
@@ -139,7 +140,6 @@ def recommend_courses(ctx: ToolCtx, inp: RecommendCoursesIn) -> RecommendCourses
             status=422,
         )
     spec = spec_for(model)
-    fit = plan_fit(ctx, inp, inp.filter)
     req = RecommendRequest(
         basket=basket,
         text=text,

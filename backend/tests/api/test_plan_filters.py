@@ -261,3 +261,32 @@ def test_recommend_fills_several_terms_in_one_call(embedded_snapshot: Snapshot) 
         json={"basket_codes": ["02101"], "filter": {"fits_terms": terms}},
     )
     assert no_plan.status_code == 422 and no_plan.json()["code"] == "plan_required"
+
+
+@pytest.mark.usefixtures("embedder")
+def test_recommend_resolves_the_plan_before_it_embeds_the_text(
+    embedded_snapshot: Snapshot,
+) -> None:
+    from dtuca.catalogue.embeddings import reset_embedder
+
+    reset_embedder()  # the model is now unavailable: embedding first would answer 503
+    client = TestClient(create_app(FixedSnapshot(embedded_snapshot)))
+    r = client.post(
+        "/api/v1/recommend_courses",
+        json={
+            "interests_text": "matrices",
+            "filter": {"fits_terms": ["2027-autumn"]},
+            "plan_id": "4c1ed3a3-7c4b-4b23-8f87-1c7a7b3e9d11",
+        },
+    )
+    assert r.status_code == 401 and r.json()["code"] == "auth_required"
+    r = client.post(
+        "/api/v1/recommend_courses",
+        json={"interests_text": "matrices", "filter": {"prereqs_met": True}},
+    )
+    assert r.status_code == 422 and r.json()["code"] == "plan_required"
+
+
+def test_the_post_variant_documents_the_plan_id_401(client: TestClient) -> None:
+    post = client.get("/openapi.json").json()["paths"]["/api/v1/search_courses"]["post"]
+    assert "401" in post["responses"]

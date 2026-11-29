@@ -200,6 +200,10 @@ def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
                 responses={
                     200: {"model": defn.output_model, "description": "Tool output"},
                     **errors,
+                    401: {
+                        "model": ErrorBody,
+                        "description": "plan_id needs a signed-in caller (/mcp only)",
+                    },
                 },
             )
 

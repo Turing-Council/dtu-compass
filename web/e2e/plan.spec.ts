@@ -118,7 +118,7 @@ test.describe("planner", () => {
     expect(sent.filter.periods).toBeUndefined();
     expect(sent.plan_json.items.length).toBeGreaterThan(0);
     expect(sent.plan_json.items[0].grade).toBeUndefined(); // grades never leave the browser
-    await expect(page.getByText(/prerequisites covered/)).toBeVisible(); // the hint no longer tells students to check them
+    await expect(page.getByText(/prerequisites met/)).toBeVisible(); // the hint no longer tells students to check them
     await expect(page.getByText(/Rating \d\.\d\/5 \(\d+\)|No rating yet/).first()).toBeVisible(); // the same numbers as a search row
     await page.getByRole("button", { name: /^Add 009/ }).first().click();
     await expect(page.getByRole("button", { name: /^Edit 009/ }).first()).toBeVisible();
@@ -230,7 +230,7 @@ test.describe("planner", () => {
     await page.addInitScript((value) => localStorage.setItem("plans", value), JSON.stringify(store));
     await page.goto("/da/plan");
     await expect(page.getByText(/^00700 er i konflikt med 00101 i ugeskemaet \(E1A, Efterår 2027\)\.$/)).toBeVisible();
-    await expect(page.getByText("00110 kræver 00105 før sig (obligatorisk forudsætning).")).toBeVisible();
+    await expect(page.getByText("00110 kræver 00105 i en tidligere periode (obligatorisk forudsætning).")).toBeVisible();
     await expect(page.getByText(/ECTS planlagt, dit mål er 30\./)).toBeVisible();
     await expect(page.getByText(/needs 00105|clashes with/)).toHaveCount(0); // no English `message` leaks into the Danish page
   });

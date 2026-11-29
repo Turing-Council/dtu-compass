@@ -3791,6 +3791,15 @@ export interface operations {
                     "application/json": components["schemas"]["SearchCoursesOut"];
                 };
             };
+            /** @description plan_id needs a signed-in caller (/mcp only) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description Not found */
             404: {
                 headers: {

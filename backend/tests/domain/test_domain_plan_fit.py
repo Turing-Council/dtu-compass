@@ -1,7 +1,5 @@
 """Structured issue facts (#83) and ``PlanIndex``: does a course fit a plan? (SRCH-04, PLAN-07)."""
 
-import pytest
-
 from dtuca.domain.plan import (
     CatalogueView,
     CourseInfo,
@@ -280,44 +278,87 @@ def test_without_a_term_any_course_of_the_plan_satisfies_the_group() -> None:
 # --- the same answers as validate --------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "term", ["2027-autumn", "2027-spring", "2028-jan", "2028-jun", "2028-autumn"]
-)
-def test_fit_and_prereqs_agree_with_what_validate_would_report(term: str) -> None:
-    """Adding the course at the term gives a clash, not_offered or mandatory-prereq issue exactly
-    when ``fits`` / ``prereqs_met`` say no (exam clashes aside)."""
-    v = view(
+def _pool() -> CatalogueView:
+    """Courses of every shape: weekly slots in either season, none, 3-week periods, a 16-week and
+    a 26-week span, prerequisites (OR-groups), and a point-locked pair."""
+    return view(
         info("01001", offered=(A,), slots=("E1A",)),
         info("01002", offered=(S,), slots=("F2A",)),
+        info("01003", offered=(A, S), slots=("E1A", "F1A")),
+        info("01004", offered=(A, S)),  # no slots: never clashes
         info("42001", offered=(JAN, JUN), duration_weeks=3),
+        info("42002", offered=(JAN, JUN), duration_weeks=3),
         info("01005", offered=(A,), duration_weeks=26, span_periods=2, slots=("E3A", "F3A")),
+        info("01006", offered=(A,), duration_weeks=16, span_periods=2, slots=("E4A",)),
+        info("01007", offered=(S,), slots=("F3A",), prereqs=(PrereqGroup(("01005",), MANDATORY),)),
         info(
-            "01010",
+            "01008",
             offered=(A, S),
-            slots=("E1A", "F2A"),
+            slots=("E2A", "F2A"),
             prereqs=(PrereqGroup(("01001", "01002"), MANDATORY),),
         ),
-        info("01011", offered=(A, S, JAN), slots=("E4A",)),
+        info("01009", offered=(A, S), slots=("E5A",), point_locks=("01003",)),
         info(
-            "01012", offered=(A, S), slots=("F3A",), prereqs=(PrereqGroup(("01005",), MANDATORY),)
+            "01010", offered=(A, S), slots=("F5A",), prereqs=(PrereqGroup(("01006",), MANDATORY),)
         ),
     )
-    plan = [
-        item("a", "01001", "2027-autumn"),
-        item("b", "01002", "2027-spring"),
-        item("c", "42001", "2028-jan"),
-        item("l", "01005", "2027-autumn", span=2),
-    ]
-    index = PlanIndex(Plan(tuple(plan)), v)
-    t = parse_term(term)
-    assert t
-    for code in ("01010", "01011", "01012", "42001"):
-        if code in {i.code for i in plan}:
-            continue
-        span = v[code].span_periods
-        report = validate(Plan((*plan, PlanItem("new", code, t, span))), v)
-        mine = [i for i in report.issues if i.item_id == "new" or "new" in i.related_item_ids]
-        clean = not any(i.code in ("schedule_clash", "not_offered") for i in mine)
-        assert index.fits(v[code], t) == clean, (code, term, mine)
-        no_prereq = not any(i.code == "mandatory_prereq_missing" for i in mine)
-        assert index.prereqs_met(v[code], t) == no_prereq, (code, term, mine)
+
+
+def test_fit_and_prereqs_agree_with_validate_on_random_plans() -> None:
+    """Adding a course at a term gives a schedule clash, point lock, not_offered or mandatory
+    prerequisite issue exactly when ``fits`` / ``prereqs_met`` say no (exam clashes aside). Seeded,
+    so a failure reproduces; plans mix statuses, spans, 3-week items and every term."""
+    import random
+
+    rng = random.Random(20261129)  # noqa: S311
+    v = _pool()
+    codes = sorted(v)
+    terms = [f"{y}-{p.value}" for y in (2027, 2028) for p in Period]
+    checked = 0
+    for _ in range(250):
+        chosen = rng.sample(codes, rng.randint(0, 5))
+        plan = [
+            item(
+                f"p{n}",
+                code,
+                rng.choice(terms),
+                span=v[code].span_periods,
+                status=rng.choice(list(Status)),
+            )
+            for n, code in enumerate(chosen)
+        ]
+        index = PlanIndex(Plan(tuple(plan)), v)
+        for code in codes:
+            if code in chosen:
+                continue
+            t = parse_term(rng.choice(terms))
+            assert t
+            new = PlanItem("new", code, t, v[code].span_periods)
+            mine = [
+                i
+                for i in validate(Plan((*plan, new)), v).issues
+                if i.item_id == "new" or "new" in i.related_item_ids
+            ]
+            clean = not any(
+                i.code in ("schedule_clash", "point_lock_overlap", "not_offered") for i in mine
+            )
+            assert index.fits(v[code], t) == clean, (chosen, plan, code, str(t), mine)
+            ok = not any(i.code == "mandatory_prereq_missing" and i.item_id == "new" for i in mine)
+            assert index.prereqs_met(v[code], t) == ok, (plan, code, str(t), mine)
+            checked += 1
+    assert checked > 1500
+
+
+def test_a_point_locked_course_fits_nowhere_in_either_direction() -> None:
+    v = view(
+        info("01001", point_locks=("01002",)),
+        info("01002"),
+        info("01003"),
+        info("01004", point_locks=("01001",)),
+    )
+    assert not fits([item("a", "01001", "2027-autumn")], v, "01002", "2028-spring")  # plan locks it
+    assert not fits([item("a", "01002", "2027-autumn")], v, "01001", "2028-spring")  # it locks plan
+    assert not fits(
+        [item("a", "01001", "2027-autumn", status=Status.PASSED)], v, "01004", "2028-spring"
+    )
+    assert fits([item("a", "01001", "2027-autumn")], v, "01003", "2028-spring")

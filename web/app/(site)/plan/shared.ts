@@ -62,7 +62,7 @@ export function issueText(s: S, locale: "en" | "da", tn: (t: string) => string, 
     any_of: list(i.missing_any_of, "disjunction"),
     term: i.term ? tn(i.term) : "",
     where: where ? ` (${where})` : "",
-    offered: list(i.offered_periods.map((p) => periods[p] ?? p), "disjunction"),
+    offered: list(i.offered_periods.map((p) => (periods[p] ?? p).toLowerCase()), "disjunction"),
     n: i.ects != null ? ectsText(i.ects, locale) : "",
     target: i.target ?? "",
   });

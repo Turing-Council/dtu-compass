@@ -7869,6 +7869,16 @@
             },
             "description": "Tool output"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "plan_id needs a signed-in caller (/mcp only)"
+          },
           "404": {
             "content": {
               "application/json": {
