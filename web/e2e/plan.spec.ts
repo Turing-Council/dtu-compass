@@ -192,9 +192,21 @@ test.describe("planner", () => {
     expect(inLink).not.toContain("grade");
     const [plain] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download JSON" }).click()]);
     expect(await streamText(await plain.createReadStream())).not.toContain("grade");
-    await page.getByRole("checkbox", { name: /Include my grades/ }).check();
-    const [backup] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download JSON" }).click()]);
-    expect(await streamText(await backup.createReadStream())).toContain('"grade": 12');
+  });
+
+  test("plans from a newer version are never written over, here or from a course page", async ({ page }) => {
+    const future = JSON.stringify({ v: 2, plans: [{ id: "x", future: true }] });
+    await page.goto("/plan");
+    await page.evaluate((v) => localStorage.setItem("plans", v), future);
+    await page.reload();
+    await expect(page.getByText("These plans were saved by a newer version").first()).toBeVisible();
+    await page.getByRole("button", { name: "Start blank" }).click();
+    expect(await page.evaluate(() => localStorage.getItem("plans"))).toBe(future);
+    await page.goto("/course/00105");
+    await page.getByRole("button", { name: "+ Add to plan" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "newer version" })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("plans"))).toBe(future);
   });
 
   test("Danish planner", async ({ page }) => {

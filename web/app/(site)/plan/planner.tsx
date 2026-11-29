@@ -8,6 +8,7 @@ import {
   canRedo,
   canUndo,
   cleanPlan,
+  DELETED_KEY,
   commit,
   current,
   defaultStart,
@@ -49,7 +50,7 @@ function starts(now: Date): string[] {
 /** The planner (PLAN-01…12): plan store, undo/redo, checks, start options and export. `mode="import"`: /plan/import. */
 export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "en" | "da"; mode: "plan" | "import"; onReady?: () => void }) {
   const [store, setStore] = useState<Store | null>(null);
-  const [flags, setFlags] = useState({ unreadable: false, saveFailed: false, frozen: false, addFailed: false });
+  const [flags, setFlags] = useState({ unreadable: false, saveFailed: false, frozen: false, newer: false, addFailed: false });
   const [info, setInfo] = useState<Info>({});
   const [starting, setStarting] = useState(false);
   const [check, setCheck] = useState<Check>({ result: null, state: "idle" });
@@ -68,9 +69,10 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
 
   // Load the plans and the course cache (localStorage is only readable after hydration); follow other tabs.
   useEffect(() => {
-    const { store: loaded, unreadable } = loadStore(localStorage);
+    const { store: loaded, unreadable, newer } = loadStore(localStorage);
     setStore(loaded); // eslint-disable-line react-hooks/set-state-in-effect
-    setFlags((f) => ({ ...f, unreadable }));
+    // Saved by a newer planner: read-only here (no saves at all), so that version's data survives this one.
+    setFlags((f) => ({ ...f, unreadable: unreadable && !newer, frozen: newer, newer }));
     onReady?.();
     try {
       setInfo(JSON.parse(localStorage.getItem(INFO_KEY) ?? "{}") ?? {});
@@ -152,7 +154,11 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
 
   /** Adds a plan and saves it at once. False (and an error on screen) when the browser won't store it. */
   function addPlan(p: Plan, label: string): boolean {
-    if (!store || store.plans.length >= MAX_PLANS || flags.frozen) return false;
+    if (!store || store.plans.length >= MAX_PLANS) return false;
+    if (flags.frozen) {
+      setFlags((f) => ({ ...f, addFailed: true }));
+      return false;
+    }
     const local = newLocal(p, crypto.randomUUID(), label, Date.now());
     const next = { ...store, active: local.id, plans: [...store.plans, local] };
     if (!saveStore(localStorage, next)) {
@@ -184,9 +190,9 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
   const notes = (
     <div role="status">
       {flags.unreadable && note(s.unreadable)}
-      {flags.frozen && note(s.otherTab)}
+      {flags.newer ? note(s.newerStore) : flags.frozen && note(s.otherTab)}
       {flags.saveFailed && note(s.saveFailed)}
-      {flags.addFailed && note(s.saveError)}
+      {flags.addFailed && !flags.frozen && note(s.saveError)}
     </div>
   );
 
@@ -241,7 +247,6 @@ function Toolbar({
   const [link, setLink] = useState<{ url: string; msg: string } | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
   const [options, setOptions] = useState(false);
-  const [grades, setGrades] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   useEffect(() => {
@@ -273,8 +278,8 @@ function Toolbar({
   }
 
   function download() {
-    // PLAN-01: an export has no grades unless the student asks for a private backup with them.
-    const blob = new Blob([JSON.stringify(grades ? plan : stripGrades(plan), null, 2)], { type: "application/json" });
+    // PLAN-01: exported JSON never includes grades.
+    const blob = new Blob([JSON.stringify(stripGrades(plan), null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${(plan.title || "plan").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "plan"}.json`;
@@ -284,7 +289,7 @@ function Toolbar({
 
   function remove() {
     if (!confirm(fill(s.deleteConfirm, { title: plan.title || s.untitled }))) return;
-    backup(localStorage, JSON.stringify(store)); // the last deletion can still be recovered by hand
+    backup(localStorage, JSON.stringify(store), DELETED_KEY); // the last deletion can still be recovered by hand
     const plans = store.plans.filter((p) => p.id !== active.id);
     setStore({ ...store, plans, active: plans[0]?.id ?? null });
   }
@@ -381,10 +386,6 @@ function Toolbar({
           <button type="button" className={BTN} onClick={download}>
             {s.download}
           </button>
-          <label className="flex min-h-9 items-center gap-2 text-caption font-normal">
-            <input type="checkbox" checked={grades} onChange={(e) => setGrades(e.target.checked)} className="size-4 accent-current" />
-            {s.includeGrades}
-          </label>
           <span className="flex-1" />
           <button type="button" className={BTN} onClick={onNew} disabled={store.plans.length >= MAX_PLANS} title={store.plans.length >= MAX_PLANS ? s.full : undefined}>
             + {s.newPlan}
@@ -560,6 +561,7 @@ function Start({ s, tn, full, onCreate, onCancel }: { s: S; tn: (t: string) => s
           <h3 className="font-semibold">{s.importH}</h3>
           <label className="flex flex-col gap-1">
             <span className="text-caption font-normal text-muted-foreground">{s.importHint}</span>
+            <span className="text-caption font-normal text-muted-foreground">{s.pastePrivacy}</span>
             <textarea ref={box} rows={4} maxLength={20000} aria-label={s.importLabel} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-caption text-card-foreground focus-visible:border-ring" />
           </label>
           <div className="flex min-w-0 flex-wrap items-center gap-2">

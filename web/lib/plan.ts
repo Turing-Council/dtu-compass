@@ -30,6 +30,7 @@ export type Store = { v: 1; active: string | null; plans: LocalPlan[] };
 
 export const KEY = "plans";
 export const BACKUP_KEY = "plans-backup"; // data we couldn't read, or are about to drop, is kept here first
+export const DELETED_KEY = "plans-deleted"; // the last deleted plan's store, in its own slot
 export const MAX_PLANS = 5;
 export const MAX_VERSIONS = 50;
 export const MAX_ITEMS = 100;
@@ -265,27 +266,41 @@ export function parseStore(raw: string | null): { store: Store; unreadable: bool
   return { store: { v: 1, active, plans }, unreadable, dropped: dropped && !unreadable };
 }
 
-/** Keeps `raw` in BACKUP_KEY (one slot, the latest). False when storage refuses. */
-export function backup(storage: Pick<Storage, "setItem">, raw: string): boolean {
+/** Keeps `raw` in `key` (one slot each, the latest). False when storage refuses. */
+export function backup(storage: Pick<Storage, "setItem">, raw: string, key = BACKUP_KEY): boolean {
   try {
-    storage.setItem(BACKUP_KEY, raw);
+    storage.setItem(key, raw);
     return true;
   } catch {
     return false;
   }
 }
 
-/** Reads the store, backing up anything unreadable or partly dropped first so a later save can't destroy it. */
-export function loadStore(storage: Pick<Storage, "getItem" | "setItem">): { store: Store; unreadable: boolean; dropped: boolean } {
+/** Written by a newer planner than this code (a `v` above STORE_VERSION): read-only here, never written over. */
+export function isNewer(raw: string | null): boolean {
+  try {
+    const v = raw === null ? undefined : JSON.parse(raw)?.v;
+    return typeof v === "number" && v > STORE_VERSION;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads the store, backing up anything unreadable or partly dropped first so a later save can't destroy it.
+ * `newer`: the data comes from a newer version; the caller must not save at all (the backup is only a safety net).
+ */
+export function loadStore(storage: Pick<Storage, "getItem" | "setItem">): { store: Store; unreadable: boolean; dropped: boolean; newer: boolean } {
   let raw: string | null = null;
   try {
     raw = storage.getItem(KEY);
   } catch {
-    return { store: emptyStore(), unreadable: false, dropped: false }; // storage blocked: the planner works for this visit only
+    return { store: emptyStore(), unreadable: false, dropped: false, newer: false }; // storage blocked: the planner works for this visit only
   }
   const out = parseStore(raw);
-  if ((out.unreadable || out.dropped) && raw !== null) backup(storage, raw);
-  return out;
+  const newer = isNewer(raw);
+  if ((out.unreadable || out.dropped) && raw !== null && !newer) backup(storage, raw);
+  return { ...out, newer };
 }
 
 /**

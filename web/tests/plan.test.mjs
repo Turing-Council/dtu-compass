@@ -106,8 +106,10 @@ test("store: schema versions migrate up, a newer version is never touched, parti
   assert.equal(migrate("nope"), null);
   const newer = JSON.stringify({ v: STORE_VERSION + 1, plans: [p] });
   const s = memory({ [KEY]: newer });
-  assert.ok(loadStore(s).unreadable);
-  assert.equal(s.data[BACKUP_KEY], newer);
+  const read = loadStore(s);
+  assert.ok(read.newer && read.unreadable);
+  assert.deepEqual(Object.keys(s.data), [KEY]); // nothing written at all: that version's data stays as it is
+  assert.equal(loadStore(memory({ [KEY]: JSON.stringify({ v: 1, plans: [p] }) })).newer, false);
   const partial = JSON.stringify({ v: 1, active: "a", plans: [p, { id: "b", versions: [{ plan: { items: 1 } }] }] });
   const s2 = memory({ [KEY]: partial });
   const out = loadStore(s2);

@@ -562,7 +562,7 @@ function BeforeYouStart({ c, titles, i18n }: { c: Course; titles: Map<string, st
 function islandStrings({ t }: I18n): Record<string, string> {
   const p = t.plan.client;
   return {
-    ...Object.fromEntries((["addToPlan", "choosePlan", "chooseTerm", "newPlanOption", "add", "addedTo", "openPlan", "alreadyIn", "saved", "untitled", "create", "notOffered", "saveError"] as const).map((k) => [k, p[k]])),
+    ...Object.fromEntries((["addToPlan", "choosePlan", "chooseTerm", "newPlanOption", "add", "addedTo", "openPlan", "alreadyIn", "saved", "untitled", "create", "notOffered", "saveError", "newerStore"] as const).map((k) => [k, p[k]])),
     inPlan: t.plan.inPlan,
     passedChip: t.plan.passedChip,
   };

@@ -18,12 +18,14 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
   const [term, setTerm] = useState("");
   const [done, setDone] = useState<{ title: string; created: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [newer, setNewer] = useState(false); // plans saved by a newer planner: never written from here
   const id = useId();
   const prefix = locale === "da" ? "/da" : "";
 
   useEffect(() => {
-    const loaded = loadStore(localStorage).store;
+    const { store: loaded, newer: fromNewer } = loadStore(localStorage);
     setStore(loaded); // eslint-disable-line react-hooks/set-state-in-effect
+    setNewer(fromNewer);
     setPlanId(loaded.active ?? "new");
     const onStorage = (e: StorageEvent) => {
       if (e.key !== KEY) return;
@@ -51,6 +53,7 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
 
   function add() {
     if (!store) return;
+    if (newer) return setFailed(true);
     let next = store;
     let created = false;
     let local = store.plans.find((p) => p.id === planId);
@@ -120,7 +123,7 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
             </button>
             {failed && (
               <p role="alert" className="basis-full text-caption font-medium">
-                {s.saveError}
+                {newer ? s.newerStore : s.saveError}
               </p>
             )}
             {already && <p className="basis-full text-caption font-normal">{fill(s.alreadyIn, { plan: current(target!).title || s.untitled, term: termName(already.start_term, locale) })}</p>}
