@@ -670,7 +670,7 @@ const en = {
         },
         {
           q: "Why does a course say “Too few” or “Hidden”?",
-          a: "DTU hides grades when 3 or fewer students took an exam. We don't show an average or shares below 5 students, because a handful of people says very little. Every number shows how many students it is based on.",
+          a: "DTU hides grades when 3 or fewer students took an exam. We don't show an average or shares below {n} students, because a handful of people says very little. Every number shows how many students it is based on.",
         },
         {
           q: "Why is there no average grade for a course?",
@@ -1431,7 +1431,7 @@ const da: Dict = {
         },
         {
           q: "Hvorfor står der “For få” eller “Skjult” ved et kursus?",
-          a: "DTU skjuler karakterer, når 3 studerende eller færre var til eksamen. Vi viser hverken gennemsnit eller andele under 5 studerende, fordi en lille håndfuld siger meget lidt. Hvert tal viser, hvor mange studerende det bygger på.",
+          a: "DTU skjuler karakterer, når 3 studerende eller færre var til eksamen. Vi viser hverken gennemsnit eller andele under {n} studerende, fordi en lille håndfuld siger meget lidt. Hvert tal viser, hvor mange studerende det bygger på.",
         },
         {
           q: "Hvorfor er der intet karaktergennemsnit for et kursus?",

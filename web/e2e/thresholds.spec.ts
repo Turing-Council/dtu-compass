@@ -32,6 +32,8 @@ test("the page applies the published thresholds, fetched once per release", asyn
   await expect(page.getByText("Fewer than 2000 students: not shown").first()).toBeVisible();
   await expect(page.getByText("Too few", { exact: true }).first()).toBeVisible();
   expect(await formulaCalls(request)).toBe(1);
+  await page.goto(`${WEB}/faq`); // the FAQ names the same cut-off
+  await expect(page.getByText("below 2000 students")).toBeVisible();
 
   // And back: the next release restores the first behaviour.
   await publish(request, {});

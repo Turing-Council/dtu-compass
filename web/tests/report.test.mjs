@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { MAX_NOTE_BYTES, cleanReport, noteBytes } from "../lib/report.ts";
 
 test("a report keeps the code, the kind and the trimmed note, and nothing else", () => {
-  const raw = { code: "01005", kind: "grades", note: "  Rating is 4.1, should be 4.3  ", website: "", url: "https://x/course/01005#v1abc", plan: { items: [] }, extra: 1 };
+  const raw = { code: "01005", kind: "grades", note: "  Rating is 4.1, should be 4.3  ", hp_field: "", url: "https://x/course/01005#v1abc", plan: { items: [] }, extra: 1 };
   assert.deepEqual(cleanReport(raw), { course_code: "01005", kind: "grades", note: "Rating is 4.1, should be 4.3" });
 });
 
@@ -16,7 +16,7 @@ test("a blank note is no note", () => {
 });
 
 test("the honeypot drops the report without saying so", () => {
-  assert.equal(cleanReport({ code: "01005", kind: "other", website: "http://spam.example" }), "bot");
+  assert.equal(cleanReport({ code: "01005", kind: "other", hp_field: "http://spam.example" }), "bot");
 });
 
 test("bad input is refused", () => {

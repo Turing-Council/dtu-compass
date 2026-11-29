@@ -19,10 +19,11 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
   const [note, setNote] = useState("");
   const [trap, setTrap] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; field: "kind" | "note" | null } | null>(null);
   const [thanks, setThanks] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const firstKind = useRef<HTMLInputElement>(null);
+  const noteField = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const bytes = noteBytes(note);
   const over = bytes - MAX_NOTE_BYTES;
@@ -31,13 +32,16 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
     e.preventDefault();
     if (pending) return;
     if (!kind) {
-      setError(s.needKind);
+      setError({ text: s.needKind, field: "kind" });
       return firstKind.current?.focus();
     }
-    if (over > 0) return setError(s.tooLong);
+    if (over > 0) {
+      setError({ text: s.tooLong, field: "note" });
+      return noteField.current?.focus();
+    }
     setError(null);
     setPending(true);
-    const res = await reportIssue({ code, kind, note, website: trap }).catch(() => ({ ok: false as const, error: "unavailable" as const, retryAfter: undefined }));
+    const res = await reportIssue({ code, kind, note, hp_field: trap }).catch(() => ({ ok: false as const, error: "unavailable" as const, retryAfter: undefined }));
     setPending(false);
     if (res.ok) {
       setKind(null);
@@ -46,7 +50,8 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
       setThanks(true);
       return toggle.current?.focus(); // the submit button is gone: keep keyboard focus where it was
     }
-    setError(res.error === "limited" ? (res.retryAfter ? fill(s.limitedAfter, { n: Math.ceil(res.retryAfter / 60) }) : s.limited) : res.error === "invalid" ? s.invalid : s.unavailable);
+    const text = res.error === "limited" ? (res.retryAfter ? fill(s.limitedAfter, { n: Math.ceil(res.retryAfter / 60) }) : s.limited) : res.error === "invalid" ? s.invalid : s.unavailable;
+    setError({ text, field: null });
   }
 
   return (
@@ -72,7 +77,7 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
       </div>
       {open && (
         <form id={id} onSubmit={submit} noValidate className="relative flex max-w-2xl flex-col gap-5 rounded-md border p-4">
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex flex-col gap-2" aria-describedby={error?.field === "kind" ? `${id}-err` : undefined}>
             <legend className="label-mono mb-1 text-muted-foreground">{s.kind}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {KINDS.map((k, i) => (
@@ -100,11 +105,15 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
             </label>
             <textarea
               id={`${id}-note`}
+              ref={noteField}
               value={note}
               rows={4}
-              onChange={(e) => setNote(e.target.value)}
-              aria-describedby={`${id}-hint ${id}-count`}
-              aria-invalid={over > 0}
+              onChange={(e) => {
+                setNote(e.target.value);
+                if (error?.field === "note") setError(null);
+              }}
+              aria-describedby={`${id}-hint ${id}-count${error?.field === "note" ? ` ${id}-err` : ""}`}
+              aria-invalid={error?.field === "note" || over > 0}
               className={`${FIELD} h-auto min-h-28 resize-y py-2 aria-invalid:border-destructive`}
             />
             <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-caption font-normal text-muted-foreground">
@@ -118,17 +127,17 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
           <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
             <label>
               {s.trap}
-              <input type="text" name="website" value={trap} onChange={(e) => setTrap(e.target.value)} tabIndex={-1} autoComplete="off" />
+              <input type="text" name="hp_field" value={trap} onChange={(e) => setTrap(e.target.value)} tabIndex={-1} autoComplete="off" />
             </label>
           </div>
           <p className="text-caption font-normal text-muted-foreground">{s.privacy}</p>
           {error && (
-            <p role="alert" className="border-l-2 border-destructive pl-3 text-caption font-medium">
-              {error}
+            <p id={`${id}-err`} role="alert" className="border-l-2 border-destructive pl-3 text-caption font-medium">
+              {error.text}
             </p>
           )}
           <div>
-            <button type="submit" className={BTN_PRIMARY} disabled={pending}>
+            <button type="submit" className={`${BTN_PRIMARY} aria-disabled:pointer-events-none aria-disabled:opacity-50`} aria-disabled={pending}>
               {pending ? s.sending : s.send}
             </button>
           </div>

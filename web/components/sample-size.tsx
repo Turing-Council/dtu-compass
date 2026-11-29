@@ -1,5 +1,5 @@
 import { EN, type I18n } from "@/lib/i18n";
-import { FALLBACK_THRESHOLDS, type Thresholds } from "@/lib/thresholds";
+import type { Thresholds } from "@/lib/thresholds";
 import { plural } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ export function SampleSize({
   small,
   className,
   i18n = EN,
-  thresholds = FALLBACK_THRESHOLDS,
+  thresholds,
 }: {
   n: number;
   one?: string;
@@ -33,8 +33,8 @@ export function SampleSize({
   small?: boolean;
   className?: string;
   i18n?: I18n;
-  /** From get_dataset_info (lib/thresholds.ts); the built-in values when omitted. */
-  thresholds?: Thresholds;
+  /** From get_dataset_info (`getThresholds()`, lib/thresholds.ts). Sample data passes FALLBACK_THRESHOLDS. */
+  thresholds: Thresholds;
 }) {
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-3 gap-y-1", className)}>

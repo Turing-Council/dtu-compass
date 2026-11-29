@@ -1,9 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 
-// FDB-01 / FDB-04: "Report a data issue" on the course page. The mock API logs every request body (GET /__calls),
-// and the log is shared by parallel tests, so each test filters on its own note.
-const API = `http://localhost:${PORTS.api}`;
+// FDB-01 / FDB-04: "Report a data issue" on the course page. The mock API logs every request body (GET /__calls). This
+// spec has its own web and mock API (PORTS.report*), so no other spec clears the log under it; its tests read it with
+// `?keep` and each filters on its own note.
+const API = `http://localhost:${PORTS.reportApi}`;
+test.use({ baseURL: `http://localhost:${PORTS.reportWeb}` });
 
 const reports = async (page: Page, note: string): Promise<string[]> => {
   const calls: string[] = await (await page.request.get(`${API}/__calls?keep`)).json();
@@ -81,6 +83,7 @@ test("report: validation, with nothing sent", async ({ page }) => {
   await page.getByLabel("Details (optional)").fill("validation-note");
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(alert(page)).toHaveText("Choose what is wrong.");
+  await expect(page.getByRole("group", { name: "What is wrong?" })).toHaveAccessibleDescription("Choose what is wrong.");
   await expect(page.getByRole("radio").first()).toBeFocused();
   await page.getByRole("radio", { name: "Something else" }).check();
   await expect(alert(page)).toHaveCount(0);
@@ -90,6 +93,8 @@ test("report: validation, with nothing sent", async ({ page }) => {
   await expect(page.getByLabel("Details (optional)")).toHaveAttribute("aria-invalid", "true");
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(alert(page)).toHaveText("The note is over the 4 KB limit. Shorten it.");
+  await expect(page.getByLabel("Details (optional)")).toBeFocused();
+  await expect(page.getByLabel("Details (optional)")).toHaveAccessibleDescription(/over the 4 KB limit/);
   expect(await reports(page, "validation-note")).toHaveLength(0);
   expect(await reports(page, "åå")).toHaveLength(0);
 });
@@ -117,7 +122,7 @@ test("report: a filled honeypot looks like success and sends nothing", async ({ 
   await open(page);
   await page.getByRole("radio", { name: "Something else" }).check();
   await page.getByLabel("Details (optional)").fill("honeypot-note");
-  await page.locator('input[name="website"]').fill("http://spam.example", { force: true });
+  await page.locator('input[name="hp_field"]').fill("http://spam.example", { force: true });
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.getByText("Thanks — we'll check it.")).toBeVisible();
   expect(await reports(page, "honeypot-note")).toHaveLength(0);

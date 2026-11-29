@@ -1,7 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { SampleSize } from "@/components/sample-size";
 import { EN, type I18n } from "@/lib/i18n";
-import { FALLBACK_THRESHOLDS, type Thresholds } from "@/lib/thresholds";
+import type { Thresholds } from "@/lib/thresholds";
 import { GRADE_STEPS, type Grade, percentShares, shareLabel } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +33,7 @@ export function GradeDistribution({
   caption,
   className,
   i18n = EN,
-  thresholds = FALLBACK_THRESHOLDS,
+  thresholds,
 }: {
   grades?: Partial<Record<Grade, number>> | null;
   passFail?: { passed: number; failed: number } | null;
@@ -42,7 +42,7 @@ export function GradeDistribution({
   caption?: string;
   className?: string;
   i18n?: I18n;
-  thresholds?: Thresholds;
+  thresholds: Thresholds;
 }) {
   const hatch = useId();
   const t = i18n.t.grades;

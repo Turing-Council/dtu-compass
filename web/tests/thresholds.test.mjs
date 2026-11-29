@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DATASET } from "../e2e/fixtures.ts";
-import { FALLBACK_THRESHOLDS, parseThresholds } from "../lib/thresholds.ts";
+import { FALLBACK_THRESHOLDS, parseThresholds, THRESHOLDS_TTL_MS, thresholdsFresh } from "../lib/thresholds.ts";
 
 const formula = (name, value) => ({ thresholds: [{ name, value }] });
 
@@ -23,6 +23,14 @@ test("a value the API doesn't publish (or publishes unusably) falls back, the ot
     ...FALLBACK_THRESHOLDS,
     smallSample: 40,
   });
+});
+
+test("cached thresholds are kept for the same release and a limited time", () => {
+  const c = { release: 7, at: 1000 };
+  assert.equal(thresholdsFresh(c, 7, 1000 + THRESHOLDS_TTL_MS - 1), true);
+  assert.equal(thresholdsFresh(c, 7, 1000 + THRESHOLDS_TTL_MS), false); // an API deploy can change a cut-off without a new release
+  assert.equal(thresholdsFresh(c, 8, 1001), false); // a new release
+  assert.equal(thresholdsFresh(null, 7, 1001), false);
 });
 
 test("every formula id prefix is a methodology section", async () => {

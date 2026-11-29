@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage, SeeAlso } from "@/components/info-page";
+import { getThresholds } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
+import { FALLBACK_THRESHOLDS } from "@/lib/thresholds";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getI18n();
@@ -14,6 +16,8 @@ export default async function FaqPage() {
   const i18n = await getI18n();
   const { t, href } = i18n;
   const f = t.info.faq;
+  // The answers say "{n}" where the published cut-off goes (#76). Static text: with the API down it still renders.
+  const { minShareN } = await getThresholds().catch(() => FALLBACK_THRESHOLDS);
   return (
     <InfoPage
       eyebrow="FAQ"
@@ -33,7 +37,7 @@ export default async function FaqPage() {
           <div key={item.q} className="border-b py-6">
             <dt className="font-semibold">{item.q}</dt>
             <dd className="mt-2 text-muted-foreground">
-              {item.a}
+              {item.a.replace("{n}", String(minShareN))}
               {item.link && (
                 <>
                   {" "}

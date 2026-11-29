@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { SampleSize } from "@/components/sample-size";
 import { EN, type I18n } from "@/lib/i18n";
-import { FALLBACK_THRESHOLDS, type Thresholds } from "@/lib/thresholds";
+import type { Thresholds } from "@/lib/thresholds";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,7 +22,7 @@ export function MetricTile({
   detail,
   className,
   i18n = EN,
-  thresholds = FALLBACK_THRESHOLDS,
+  thresholds,
 }: {
   label: string;
   value: ReactNode | null;
@@ -38,7 +38,7 @@ export function MetricTile({
   detail?: ReactNode;
   className?: string;
   i18n?: I18n;
-  thresholds?: Thresholds;
+  thresholds: Thresholds;
 }) {
   const absent = value === null;
   const MISSING = i18n.t.sample.missing;

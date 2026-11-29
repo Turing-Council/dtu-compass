@@ -25,10 +25,13 @@ async function allowed(): Promise<boolean> {
 /** `limited`: too many reports (`retryAfter` seconds, when the API said); `invalid`: refused input; `unavailable`: API down. */
 export type ReportResult = { ok: true } | { ok: false; error: "limited" | "invalid" | "unavailable"; retryAfter?: number };
 
-/** FDB-01: report_data_issue for the course, with the visitor's `{ code, kind, note, website }` (website: the honeypot). */
+/** FDB-01: report_data_issue for the course, with the visitor's `{ code, kind, note, hp_field }` (hp_field: the honeypot). */
 export async function reportIssue(raw: unknown): Promise<ReportResult> {
   const report = cleanReport(raw);
-  if (report === "bot") return { ok: true }; // looks like it worked; nothing is sent
+  if (report === "bot") {
+    console.warn("report: honeypot drop"); // counted, never the payload: a spike means a bot (or an autofill that needs a new field name)
+    return { ok: true }; // looks like it worked; nothing is sent
+  }
   if (!report) return { ok: false, error: "invalid" };
   if (!(await allowed())) return { ok: false, error: "limited" };
   try {

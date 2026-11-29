@@ -14,13 +14,13 @@ export const noteBytes = (s: string) => new TextEncoder().encode(s).length;
 export type CleanReport = { course_code: string; kind: Kind; note: string | null };
 
 /**
- * The report to send, `"bot"` when the honeypot field (`website`, hidden from people) is filled in (answer as if it
+ * The report to send, `"bot"` when the honeypot field (`hp_field`, hidden from people) is filled in (answer as if it
  * worked and send nothing), or null when the input isn't a valid report.
  */
 export function cleanReport(raw: unknown): CleanReport | "bot" | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  if (typeof r.website === "string" && r.website !== "") return "bot";
+  if (typeof r.hp_field === "string" && r.hp_field !== "") return "bot";
   const { code, kind, note } = r;
   if (typeof code !== "string" || !/^[A-Z0-9]{1,10}$/.test(code)) return null;
   if (typeof kind !== "string" || !(KINDS as readonly string[]).includes(kind)) return null;

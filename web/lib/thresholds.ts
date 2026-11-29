@@ -2,6 +2,13 @@
 // text on /methodology and the numbers on screen can't drift apart (#76). Pure: no framework imports, tested in
 // tests/thresholds.test.mjs; the per-release cache and the API call are `getThresholds` in lib/api/client.ts.
 
+/** How long the process keeps the thresholds besides the release id: an API deploy can change a cut-off without a new data release. */
+export const THRESHOLDS_TTL_MS = 10 * 60 * 1000;
+
+/** Is a cached entry still good for `release` at `now`? */
+export const thresholdsFresh = (c: { release: number; at: number } | null, release: number, now: number): boolean =>
+  !!c && c.release === release && now - c.at < THRESHOLDS_TTL_MS;
+
 export type Thresholds = {
   /** Below this many students or responses a share is noise: counts only (`MIN_SHARE_N`). */
   minShareN: number;
@@ -11,7 +18,7 @@ export type Thresholds = {
   fewResponses: number;
 };
 
-/** Used when the API doesn't publish a value (an older API, or one that can't be reached before the first answer). */
+/** Used for a value the API doesn't publish (an older API). A failed call is never answered with these: see getThresholds. */
 export const FALLBACK_THRESHOLDS: Thresholds = { minShareN: 5, smallSample: 30, fewResponses: 10 };
 
 const NAMES = { minShareN: "MIN_SHARE_N", smallSample: "SMALL_SAMPLE", fewResponses: "FEW_RESPONSES" } as const;

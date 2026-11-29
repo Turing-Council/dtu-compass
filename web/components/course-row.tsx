@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { CourseHit } from "@/lib/api/client";
 import { ects, fixed, periodLabel, slotTimes } from "@/lib/format";
 import { EN, type I18n } from "@/lib/i18n";
-import { FALLBACK_THRESHOLDS, type Thresholds } from "@/lib/thresholds";
+import type { Thresholds } from "@/lib/thresholds";
 
 /** Column template shared by the header row and every result row (desktop). */
 export const ROW_GRID =
@@ -51,7 +51,7 @@ export function CourseRow({
   i18n = EN,
   rank,
   plainLink,
-  thresholds = FALLBACK_THRESHOLDS,
+  thresholds,
   children,
 }: {
   c: CourseHit;
@@ -59,8 +59,8 @@ export function CourseRow({
   rank?: number;
   /** A plain <a> (no prefetch): for markup a server function hands to the HTML renderer directly (/discover without JS), where Next's Link can't run, and for lists that shouldn't prefetch other course pages (similar courses). */
   plainLink?: boolean;
-  /** From get_dataset_info (lib/thresholds.ts); the built-in values when omitted. */
-  thresholds?: Thresholds;
+  /** From get_dataset_info (`getThresholds()`, lib/thresholds.ts). Sample data passes FALLBACK_THRESHOLDS. */
+  thresholds: Thresholds;
   /** Extra lines under the title (/discover: why it was suggested). */
   children?: ReactNode;
 }) {
