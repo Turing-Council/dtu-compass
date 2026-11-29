@@ -12,7 +12,8 @@ Calls the web server makes for a browser request (server functions, SSR) reach t
 the peer is the web container. The web adds ``X-Client-IP`` (the visitor's address) and
 ``X-Internal-Auth``; when that equals ``INTERNAL_API_SECRET`` (constant-time compare) the api
 believes ``X-Client-IP`` (issue #74). Without the env var, or on a mismatch, both headers are
-ignored. The secret is never logged.
+ignored. The secret is never logged. ``INTERNAL_PEER_CIDRS`` (optional) additionally requires the
+peer to be inside it. See ADR-006.
 
 The CIDR variables are parsed at startup (``check_env`` in the app lifespan), so a typo stops the
 server with a message instead of failing every request.
@@ -32,6 +33,9 @@ CDN_HEADER = "cf-connecting-ip"
 FORWARDED_HEADER = "x-forwarded-for"
 CLIENT_IP_HEADER = "x-client-ip"  # set by the web server, believed only with the shared secret
 INTERNAL_AUTH_HEADER = "x-internal-auth"
+SECRET_VAR = "INTERNAL_API_SECRET"  # noqa: S105 (the variable's name, not a secret)
+PEER_VAR = "INTERNAL_PEER_CIDRS"  # optional: with the secret, the peer must be inside these too
+MIN_SECRET_LEN = 32
 PROXY_VARS = ("TRUSTED_PROXY_CIDRS", "CDN_CIDRS")  # the second is the deprecated name
 
 Network = ipaddress.IPv4Network | ipaddress.IPv6Network
@@ -79,6 +83,16 @@ def check_env(env: Mapping[str, str] = os.environ) -> None:
         )
     elif not env.get(PROXY_VARS[0]):
         log.warning("CDN_CIDRS is deprecated: rename it to TRUSTED_PROXY_CIDRS")
+    cidrs_from_env((PEER_VAR,), env)  # a bad INTERNAL_PEER_CIDRS stops startup too
+    if secret := env.get(SECRET_VAR, "").strip():
+        if len(secret) < MIN_SECRET_LEN:
+            raise ConfigError(
+                f"{SECRET_VAR} is too short ({len(secret)} chars): use at least {MIN_SECRET_LEN}, "
+                "e.g. `openssl rand -hex 32`"
+            )
+        log.info("web-forwarded client IPs (X-Client-IP) are trusted with %s", SECRET_VAR)
+    else:
+        log.info("%s is not set: X-Client-IP from the web is ignored", SECRET_VAR)
 
 
 def _valid(text: str) -> str | None:
@@ -91,12 +105,15 @@ def _valid(text: str) -> str | None:
 def client_ip(request: Any, env: Mapping[str, str] = os.environ) -> str | None:
     peer: str | None = request.client.host if request.client else None
     headers = request.headers
-    secret = env.get("INTERNAL_API_SECRET", "")
-    if secret and hmac.compare_digest(
-        headers.get(INTERNAL_AUTH_HEADER, "").encode(), secret.encode()
-    ):
-        if ip := _valid(headers.get(CLIENT_IP_HEADER, "")):
-            return ip
+    secret = env.get(SECRET_VAR, "").strip()
+    given = headers.get(INTERNAL_AUTH_HEADER, "").strip().encode()
+    if secret and hmac.compare_digest(given, secret.encode()):
+        peers = cidrs_from_env(
+            (PEER_VAR,), env
+        )  # optional: the caller must also be a known address
+        if not peers or (peer and in_cidrs(peer, peers)):
+            if ip := _valid(headers.get(CLIENT_IP_HEADER, "")):
+                return ip
     if not peer or not in_cidrs(peer, cidrs_from_env(PROXY_VARS, env)):
         return peer
     forwarded = headers.get(FORWARDED_HEADER, "").rpartition(",")[2]

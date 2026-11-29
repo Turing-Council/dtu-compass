@@ -34,6 +34,8 @@ function contentSecurityPolicy(nonce: string | null): string {
  * Does the course (or that year of it) exist? `null` = yes, or we can't tell: the API is down or answered with
  * anything but its own "course_not_found" (see readCourseMiss), so the page itself answers 5xx and the CDN
  * never caches a false 404. Otherwise what the API says about the miss, for the not-found page.
+ * It doesn't forward the visitor's address (lib/client-ip.ts does that for the page's own calls, ADR-006): the proxy
+ * runs on every request, including bots, and this call is cheap and has no per-client limit to attribute.
  * A cheap `detail=summary` call, made only on a CDN miss. Malformed codes and years are a miss without a call.
  */
 async function courseMiss(code: string, year: string | undefined): Promise<CourseMiss | null> {

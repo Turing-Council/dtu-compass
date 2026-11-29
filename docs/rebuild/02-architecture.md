@@ -459,6 +459,7 @@ publish   → write release rows (candidate) → embeddings for changed text →
 ### 9.1 Hosting on Dokploy behind Cloudflare
 
 **Edge and origin:**
+- **Client IP for server-side calls:** the web forwards the visitor's address to the api with a shared secret, over the internal `API_URL` only (ADR-006).
 - **No open ports on the nodes.** Traffic reaches Dokploy's Traefik only through a Cloudflare Tunnel (`cloudflared`, one connector per node). Fallback if the tunnel is unsuitable: firewall 80/443 to Cloudflare's IP ranges plus Authenticated Origin Pulls. The client IP still comes only from `CF-Connecting-IP` (SEC-03); with the tunnel, the origin trusts that header only on requests that arrived through `cloudflared`.
 - **Cloudflare Access in front of admin surfaces:** the Dokploy dashboard, the app's `/admin`, and preview deployments. GitHub-org or email-OTP sign-in with MFA. This is a second layer; `/admin` still checks the app's own admin role.
 - **Cloudflare config as code** (OpenTofu, in `/infra/cloudflare/`): DNS, the tunnel, Access apps, Cache Rules and WAF/rate-limit rules. The cache boundaries are security rules (`/course/*` and `/p/*` cached, `/s/*` and everything user-specific never cached, DTU egress allow-listed per SEC-03), so they are reviewed in PRs and not edited in the dashboard. CI runs `tofu plan` on PRs that touch them.
