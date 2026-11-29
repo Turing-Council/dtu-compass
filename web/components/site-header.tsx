@@ -14,15 +14,18 @@ export async function SiteHeader({ search = true }: { search?: boolean }) {
   const { t, locale, href } = i18n;
   return (
     <header className="scheme-dark border-b bg-background text-foreground">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-3 px-4 sm:gap-x-6 py-3 sm:px-6">
         <Link href={href("/")} className="-m-1 flex items-center gap-2.5 rounded-md p-1 font-semibold tracking-[-0.01em]">
           <CompassMark tile={false} small className="size-7" />
-          {/* Below 360 px the mark alone, so the nav stays on the same row (the name is still the link's label). */}
-          <span className="max-[359px]:sr-only">DTU Compass</span>
+          {/* Below 420 px the mark alone, so the nav stays on the same row (the name is still the link's label). */}
+          <span className="max-[419px]:sr-only">DTU Compass</span>
         </Link>
         {search && <SearchForm i18n={i18n} className="order-last basis-full md:order-none md:max-w-sm md:flex-1 md:basis-auto" />}
         {/* Phones: one row next to the mark; "Connect your AI" is also in the footer. */}
-        <div className="ml-auto flex items-center gap-3 whitespace-nowrap sm:gap-4">
+        <div className="ml-auto flex items-center gap-2.5 whitespace-nowrap sm:gap-4">
+          <a href={href("/plan")} className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline">
+            {t.header.plan}
+          </a>
           <a href={href("/discover")} className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline">
             {t.header.discover}
           </a>

@@ -10,6 +10,7 @@ import { SafeHtml } from "@/components/safe-html";
 import { SampleSize } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
 import { WeekGrid } from "@/components/week-grid";
+import { PlanIsland } from "./plan-island";
 import { api, ApiError, type Course, lookupCourse, type Recommendation, type Schemas } from "@/lib/api/client";
 import { ects, fixed, initials, periodLabel, slotCell, slotTimes, termLabel } from "@/lib/format";
 import { percentShares, plural, shareLabel } from "@/lib/grades";
@@ -144,6 +145,10 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
             </span>
           ))}
         </p>
+        {/* CRS-03: filled in by the browser (plans are local); the space is kept so nothing jumps when it appears. */}
+        <div className="mt-4 min-h-11">
+          <PlanIsland code={c.code} periods={c.offered_periods} locale={locale} s={islandStrings(i18n)} />
+        </div>
         {c.discontinued && (c.replaced_by?.length ?? 0) > 0 && (
           <p className="mt-4 rounded-md border px-4 py-3">
             {c18.noLongerOffered} <Chips codes={c.replaced_by ?? []} titles={titles} i18n={i18n} inline />.
@@ -553,6 +558,16 @@ function BeforeYouStart({ c, titles, i18n }: { c: Course; titles: Map<string, st
   );
 }
 
+/** The few strings the plan island needs (not the whole planner dictionary: this page is cached and should stay small). */
+function islandStrings({ t }: I18n): Record<string, string> {
+  const p = t.plan.client;
+  return {
+    ...Object.fromEntries((["addToPlan", "choosePlan", "chooseTerm", "newPlanOption", "add", "addedTo", "openPlan", "alreadyIn", "saved", "untitled", "create", "notOffered", "saveError", "newerStore"] as const).map((k) => [k, p[k]])),
+    inPlan: t.plan.inPlan,
+    passedChip: t.plan.passedChip,
+  };
+}
+
 function Chips({ codes, titles, inline, joiner, i18n }: { codes: string[]; titles: Map<string, string>; inline?: boolean; joiner?: string; i18n: I18n }) {
   const chips = codes.map((code, i) => {
     const t = titles.get(code);
@@ -562,6 +577,7 @@ function Chips({ codes, titles, inline, joiner, i18n }: { codes: string[]; title
         <Link
           href={i18n.href(`/course/${code}`)}
           title={t ? `${code} ${t}` : code}
+          data-plan-chip={code}
           className="inline-flex min-w-0 max-w-full items-baseline gap-2 rounded-sm border px-2.5 py-1 text-caption hover:bg-accent"
         >
           <span className="label-mono">{code}</span>

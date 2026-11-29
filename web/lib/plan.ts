@@ -1,0 +1,393 @@
+// Local study plans (PLAN-01…12, ACC-01; 02-architecture §3.2): up to 5 plans in localStorage, in the same JSON
+// shape as validate_plan's `plan_json`, each with its own version snapshots for undo and redo (PLAN-10).
+// Pure: no framework, no clock, no storage of its own (callers pass `now` and a Storage), so node:test loads it
+// directly (tests/plan.test.mjs). Checks (clashes, prerequisites, ECTS targets) are never re-implemented here:
+// they come from validate_plan (OPS-02). Term arithmetic below is only for drawing the timeline.
+
+export type Status = "planned" | "enrolled" | "passed" | "failed";
+export type Item = {
+  item_id: string;
+  code: string;
+  start_term: string;
+  span_periods?: number | null;
+  status: Status;
+  grade?: number | null;
+  suggested?: boolean;
+};
+export type Plan = {
+  title: string;
+  programme?: string | null;
+  start_term: string;
+  ects_target: number;
+  items: Item[];
+};
+/** An edit_plan op as validate_plan's `fix_ops` gives it. */
+export type FixOp = { type: "add" | "remove" | "update"; code?: string | null; item_id?: string | null; start_term?: string | null };
+export type Version = { plan: Plan; label: string; at: number };
+/** One local plan: its snapshots, the one shown (`cursor`), and view settings that are not part of the plan. */
+export type LocalPlan = { id: string; versions: Version[]; cursor: number; until?: string | null; summer?: boolean };
+export type Store = { v: 1; active: string | null; plans: LocalPlan[] };
+
+export const KEY = "plans";
+export const BACKUP_KEY = "plans-backup"; // data we couldn't read, or are about to drop, is kept here first
+export const DELETED_KEY = "plans-deleted"; // the last deleted plan's store, in its own slot
+export const MAX_PLANS = 5;
+export const MAX_VERSIONS = 50;
+export const MAX_ITEMS = 100;
+export const STATUSES: readonly Status[] = ["planned", "enrolled", "passed", "failed"];
+export const GRADES: readonly number[] = [12, 10, 7, 4, 2, 0, -3];
+export const PERIODS = ["autumn", "jan", "spring", "jun", "jul", "aug"] as const;
+export const TERM = /^(\d{4})-(autumn|jan|spring|jun|jul|aug)$/;
+const CODE = /^[A-Z0-9]{1,10}$/;
+const ITEM_ID = /^[\w-]{1,24}$/;
+
+// --- terms ----------------------------------------------------------------------------------
+
+/** Position on one timeline (consecutive periods differ by 1), as backend domain/terms.py. */
+export function ordinal(term: string): number {
+  const m = TERM.exec(term);
+  if (!m) return NaN;
+  const i = PERIODS.indexOf(m[2] as (typeof PERIODS)[number]);
+  return (i === 0 ? Number(m[1]) : Number(m[1]) - 1) * 6 + i;
+}
+
+export function fromOrdinal(n: number): string {
+  const start = Math.floor(n / 6);
+  const i = n - start * 6;
+  return `${i === 0 ? start : start + 1}-${PERIODS[i]}`;
+}
+
+export const addTerms = (term: string, n: number) => fromOrdinal(ordinal(term) + n);
+export const period = (term: string) => term.slice(5);
+export const isMain = (term: string) => period(term) === "autumn" || period(term) === "spring";
+/** Autumn + January, or spring + June to August (PLAN-05): the unit the ECTS target is checked on. */
+export const semesterOf = (term: string) => Math.floor(ordinal(term) / 6) * 2 + (PERIODS.indexOf(period(term) as (typeof PERIODS)[number]) >= 2 ? 1 : 0);
+
+/**
+ * The terms an item occupies (PLAN-12, ADR-003): consecutive periods, except that a course of 26+ weeks (a multiple
+ * of 13) starting in autumn or spring steps through the 13-week periods only.
+ */
+export function spanTerms(start: string, span: number, durationWeeks?: number | null): string[] {
+  const n = Math.max(1, span || 1);
+  const mainOnly = !!durationWeeks && durationWeeks >= 26 && durationWeeks % 13 === 0 && isMain(start);
+  const out = [start];
+  while (out.length < n) out.push(addTerms(out.at(-1)!, mainOnly ? (period(out.at(-1)!) === "autumn" ? 2 : 4) : 1));
+  return out;
+}
+
+/** The term a new plan starts in: the coming autumn, or the coming spring once autumn has begun. */
+export function defaultStart(now: Date): string {
+  const y = now.getFullYear();
+  return now.getMonth() < 8 ? `${y}-autumn` : `${y + 1}-spring`;
+}
+
+/**
+ * The terms the timeline draws: from the plan's start through its last occupied term, `until`, and at least one
+ * academic year. July and August only when asked for (`summer`) or when an item uses them.
+ */
+export function timeline(plan: Plan, ends: string[], until?: string | null, summer?: boolean): string[] {
+  const first = ordinal(plan.start_term);
+  let last = Math.max(first + (period(plan.start_term) === "autumn" ? 3 : 1), ...ends.map(ordinal).filter((n) => !Number.isNaN(n)), until ? ordinal(until) : -Infinity);
+  if (summer && last % 6 >= 2) last = Math.floor(last / 6) * 6 + 5; // through August of that year
+  const out: string[] = [];
+  const used = new Set(ends);
+  for (let n = Math.min(first, ...ends.map(ordinal).filter((x) => !Number.isNaN(x))); n <= last; n++) {
+    const t = fromOrdinal(n);
+    if ((period(t) === "jul" || period(t) === "aug") && !summer && !used.has(t)) continue;
+    out.push(t);
+  }
+  return out;
+}
+
+// --- validation of untrusted plan data (localStorage, imports, links) ------------------------
+
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) : "");
+
+/** A plan from untrusted JSON (storage, a file, a link), cleaned; null when it isn't a plan at all. */
+export function cleanPlan(raw: unknown): Plan | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (!Array.isArray(r.items)) return null;
+  const ids = new Set<string>();
+  const items: Item[] = [];
+  for (const x of r.items.slice(0, MAX_ITEMS)) {
+    if (!x || typeof x !== "object") continue;
+    const i = x as Record<string, unknown>;
+    const code = typeof i.code === "string" ? i.code.trim().toUpperCase() : "";
+    const start = typeof i.start_term === "string" ? i.start_term.trim().toLowerCase() : "";
+    if (!CODE.test(code) || !TERM.test(start)) continue;
+    let id = typeof i.item_id === "string" && ITEM_ID.test(i.item_id) && !ids.has(i.item_id) ? i.item_id : "";
+    if (!id) id = nextId(ids);
+    ids.add(id);
+    const item: Item = { item_id: id, code, start_term: start, status: STATUSES.includes(i.status as Status) ? (i.status as Status) : "planned" };
+    if (Number.isInteger(i.span_periods) && (i.span_periods as number) >= 1 && (i.span_periods as number) <= 12) item.span_periods = i.span_periods as number;
+    if (GRADES.includes(i.grade as number)) item.grade = i.grade as number;
+    if (i.suggested === true) item.suggested = true;
+    items.push(item);
+  }
+  const startRaw = typeof r.start_term === "string" ? r.start_term.trim().toLowerCase() : "";
+  const earliest = items.map((i) => i.start_term).sort((a, b) => ordinal(a) - ordinal(b))[0];
+  const start = TERM.test(startRaw) ? startRaw : earliest;
+  if (!start) return null; // no start and no items: nothing to place on a timeline
+  const target = Number(r.ects_target);
+  return {
+    title: text(r.title, 120),
+    programme: text(r.programme, 80) || null,
+    start_term: start,
+    ects_target: Number.isFinite(target) && target >= 1 && target <= 60 ? Math.round(target * 2) / 2 : 30,
+    items,
+  };
+}
+
+function nextId(taken: Iterable<string>): string {
+  let max = 0;
+  for (const id of taken) {
+    const m = /^i(\d+)$/.exec(id);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `i${max + 1}`;
+}
+
+/** A fresh item id for `plan` (i1, i2, … like validate_plan's own). */
+export const newItemId = (plan: Plan) => nextId(plan.items.map((i) => i.item_id));
+
+/** The plan without grades: what links and JSON exports carry (PLAN-01). */
+export function stripGrades(plan: Plan): Plan {
+  return {
+    ...plan,
+    items: plan.items.map((x) => {
+      const i = { ...x };
+      delete i.grade;
+      return i;
+    }),
+  };
+}
+
+// --- edits ----------------------------------------------------------------------------------
+
+/**
+ * Applies edit_plan ops (an issue's `fix_ops`) to a plan: one call is one undo step. An op on an item that is
+ * gone, or an add with a bad code or term, is skipped, like a remove of a missing item in edit_plan.
+ */
+export function applyOps(plan: Plan, ops: FixOp[], spans: Record<string, number | null | undefined> = {}): Plan {
+  let items = plan.items.slice();
+  for (const op of ops) {
+    if (op.type === "add" && op.code && CODE.test(op.code) && op.start_term && TERM.test(op.start_term) && items.length < MAX_ITEMS) {
+      const item: Item = { item_id: nextId(items.map((i) => i.item_id)), code: op.code, start_term: op.start_term, status: "planned" };
+      if (spans[op.code]) item.span_periods = spans[op.code];
+      items.push(item);
+    } else if (op.type === "remove") {
+      items = items.filter((i) => i.item_id !== op.item_id);
+    } else if (op.type === "update" && op.start_term && TERM.test(op.start_term)) {
+      items = items.map((i) => (i.item_id === op.item_id ? { ...i, start_term: op.start_term! } : i));
+    }
+  }
+  return { ...plan, items };
+}
+
+// --- the store: plans, versions, undo/redo ----------------------------------------------------
+
+export const current = (p: LocalPlan) => p.versions[p.cursor].plan;
+export const canUndo = (p: LocalPlan) => p.cursor > 0;
+export const canRedo = (p: LocalPlan) => p.cursor < p.versions.length - 1;
+
+/** A new local plan with `plan` as version 1. */
+export function newLocal(plan: Plan, id: string, label: string, now: number): LocalPlan {
+  return { id, versions: [{ plan, label, at: now }], cursor: 0 };
+}
+
+/** `plan` as the next version: anything that was undone is dropped (as in any editor); at most MAX_VERSIONS kept. */
+export function commit(p: LocalPlan, plan: Plan, label: string, now: number): LocalPlan {
+  const versions = [...p.versions.slice(0, p.cursor + 1), { plan, label, at: now }].slice(-MAX_VERSIONS);
+  return { ...p, versions, cursor: versions.length - 1 };
+}
+
+export const undo = (p: LocalPlan): LocalPlan => (canUndo(p) ? { ...p, cursor: p.cursor - 1 } : p);
+export const redo = (p: LocalPlan): LocalPlan => (canRedo(p) ? { ...p, cursor: p.cursor + 1 } : p);
+
+/** "Restore version N" (PLAN-10): a copy of that version becomes the newest one, so nothing is lost. */
+export function restore(p: LocalPlan, index: number, label: string, now: number): LocalPlan {
+  const v = p.versions[index];
+  return v ? commit(p, v.plan, label, now) : p;
+}
+
+export const emptyStore = (): Store => ({ v: 1, active: null, plans: [] });
+
+export const STORE_VERSION = 1;
+
+/**
+ * Brings stored data written by an older version of this planner up to STORE_VERSION; null when it can't (corrupt,
+ * or written by a newer version: never guess at a future schema, keep it untouched instead).
+ * shortcut: v1 is the only schema so far; the one step is "no `v` but a plans array" (pre-release data). Add a step
+ * here per future version, with a test.
+ */
+export function migrate(data: unknown): Partial<Store> | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  if (d.v === undefined && Array.isArray(d.plans)) return { ...d, v: 1 } as Partial<Store>;
+  return d.v === STORE_VERSION ? (d as Partial<Store>) : null;
+}
+
+/**
+ * The store from its JSON. `unreadable` is true when there was something that isn't a store (corrupt or from a
+ * newer version); `dropped` when some plans or versions didn't validate and were left out. In both cases the caller
+ * keeps the raw text in BACKUP_KEY before anything is written. At most MAX_PLANS are kept.
+ */
+export function parseStore(raw: string | null): { store: Store; unreadable: boolean; dropped: boolean } {
+  if (raw === null) return { store: emptyStore(), unreadable: false, dropped: false };
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return { store: emptyStore(), unreadable: true, dropped: false };
+  }
+  const d = migrate(data);
+  if (!d || !Array.isArray(d.plans)) return { store: emptyStore(), unreadable: true, dropped: false };
+  const plans: LocalPlan[] = [];
+  let dropped = d.plans.length > MAX_PLANS;
+  for (const p of d.plans) {
+    if (!p || typeof p.id !== "string" || !Array.isArray(p.versions) || plans.some((x) => x.id === p.id)) {
+      dropped = true;
+      continue;
+    }
+    const versions: Version[] = [];
+    for (const v of p.versions.slice(-MAX_VERSIONS)) {
+      const plan = cleanPlan(v?.plan);
+      if (plan) versions.push({ plan, label: text(v.label, 120), at: Number(v.at) || 0 });
+      else dropped = true;
+    }
+    if (!versions.length) continue;
+    const cursor = Number.isInteger(p.cursor) ? Math.min(Math.max(p.cursor, 0), versions.length - 1) : versions.length - 1;
+    plans.push({ id: p.id.slice(0, 40), versions, cursor, until: typeof p.until === "string" && TERM.test(p.until) ? p.until : null, summer: p.summer === true });
+    if (plans.length === MAX_PLANS) break;
+  }
+  const active = plans.some((p) => p.id === d.active) ? d.active! : (plans[0]?.id ?? null);
+  const unreadable = plans.length === 0 && d.plans.length > 0;
+  return { store: { v: 1, active, plans }, unreadable, dropped: dropped && !unreadable };
+}
+
+/** Keeps `raw` in `key` (one slot each, the latest). False when storage refuses. */
+export function backup(storage: Pick<Storage, "setItem">, raw: string, key = BACKUP_KEY): boolean {
+  try {
+    storage.setItem(key, raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Written by a newer planner than this code (a `v` above STORE_VERSION): read-only here, never written over. */
+export function isNewer(raw: string | null): boolean {
+  try {
+    const v = raw === null ? undefined : JSON.parse(raw)?.v;
+    return typeof v === "number" && v > STORE_VERSION;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads the store, backing up anything unreadable or partly dropped first so a later save can't destroy it.
+ * `newer`: the data comes from a newer version; the caller must not save at all (the backup is only a safety net).
+ */
+export function loadStore(storage: Pick<Storage, "getItem" | "setItem">): { store: Store; unreadable: boolean; dropped: boolean; newer: boolean } {
+  let raw: string | null = null;
+  try {
+    raw = storage.getItem(KEY);
+  } catch {
+    return { store: emptyStore(), unreadable: false, dropped: false, newer: false }; // storage blocked: the planner works for this visit only
+  }
+  const out = parseStore(raw);
+  const newer = isNewer(raw);
+  if ((out.unreadable || out.dropped) && raw !== null && !newer) backup(storage, raw);
+  return { ...out, newer };
+}
+
+/**
+ * Writes the store. When the browser's quota is full, older versions are dropped (the current plans always
+ * survive) and it tries again. False when it still can't write (private mode, storage blocked).
+ */
+export function saveStore(storage: Pick<Storage, "setItem">, store: Store): boolean {
+  for (const keep of [MAX_VERSIONS, 10, 1]) {
+    const trimmed: Store = { ...store, plans: store.plans.map((p) => trim(p, keep)) };
+    try {
+      storage.setItem(KEY, JSON.stringify(trimmed));
+      return true;
+    } catch {
+      // quota or blocked: retry smaller
+    }
+  }
+  return false;
+}
+
+function trim(p: LocalPlan, keep: number): LocalPlan {
+  if (p.versions.length <= keep) return p;
+  const from = Math.max(0, Math.min(p.cursor, p.versions.length - keep));
+  const versions = p.versions.slice(from, from + keep);
+  return { ...p, versions, cursor: p.cursor - from };
+}
+
+// --- plan links (02-architecture §5.1: `…/plan/import#v1.<base64url(deflate(json))>`) ---------------
+
+const MAX_COMPRESSED = 4 * 1024;
+const MAX_INFLATED = 64 * 1024;
+
+/**
+ * The plan in a plan link (or just its `v1.<payload>`), decoded in the browser: the fragment never reaches a server.
+ * Null when it isn't a plan link or is over the caps. The result is untrusted and goes through cleanPlan.
+ */
+export async function decodeLink(link: string): Promise<Plan | null> {
+  const payload = link.trim().split("#").at(-1) ?? "";
+  if (!payload.startsWith("v1.")) return null;
+  const b64 = payload.slice(3).replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  if (!/^[A-Za-z0-9+/]*$/.test(b64) || (b64.length * 3) / 4 > MAX_COMPRESSED) return null;
+  let bytes: Uint8Array;
+  try {
+    bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+  for (const format of ["deflate", "deflate-raw"] as const) {
+    try {
+      const json = await inflate(bytes, format);
+      if (json !== null) return cleanPlan(JSON.parse(json));
+    } catch {
+      // try the next format
+    }
+  }
+  return null;
+}
+
+async function inflate(bytes: Uint8Array, format: "deflate" | "deflate-raw"): Promise<string | null> {
+  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream(format));
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_INFLATED) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(await new Blob(chunks as BlobPart[]).arrayBuffer());
+}
+
+/** A pasted plan link or plan JSON (an export of this planner, or an agent's `plan_json`). */
+export async function readImport(input: string): Promise<Plan | null> {
+  const s = input.trim();
+  if (!s) return null;
+  if (/(^|#)v1\./.test(s) && !s.startsWith("{")) {
+    const linked = await decodeLink(s);
+    return linked && stripGrades(linked); // a link never carries grades (PLAN-01): drop any a crafted one has
+  }
+  try {
+    const data = JSON.parse(s);
+    return cleanPlan(data?.plan_json ?? data); // also accepts get_shared_plan's and validate_plan's wrappers
+  } catch {
+    return null;
+  }
+}

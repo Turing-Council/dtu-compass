@@ -54,6 +54,11 @@ export const api = {
   getCourses: (query: CoursesQuery) => unwrap(client.GET("/api/v1/get_courses", { params: { query } })),
   recommendCourses: (body: RecommendIn, signal?: AbortSignal) => unwrap(client.POST("/api/v1/recommend_courses", { body, signal })),
   parseStudyPlannerText: (text: string) => unwrap(client.POST("/api/v1/parse_study_planner_text", { body: { text } })),
+  // The planner (PLAN-01…07): stateless checks, links and starter templates; plans themselves stay in the browser.
+  validatePlan: (body: Schemas["ValidatePlanIn"]) => unwrap(client.POST("/api/v1/validate_plan", { body })),
+  makePlanLink: (body: Schemas["MakePlanLinkIn"]) => unwrap(client.POST("/api/v1/make_plan_link", { body })),
+  listTemplates: (body: Schemas["ListTemplatesIn"]) => unwrap(client.POST("/api/v1/list_templates", { body })),
+  getSharedPlan: (body: Schemas["GetSharedPlanIn"]) => unwrap(client.POST("/api/v1/get_shared_plan", { body })),
   // Per-request cache: the footer and the search page both need it.
   datasetInfo: cache(() => unwrap(client.GET("/api/v1/get_dataset_info"))),
   // Opt-in (about 2k tokens): only /methodology renders them.

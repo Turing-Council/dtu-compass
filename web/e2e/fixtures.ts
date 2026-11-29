@@ -430,6 +430,39 @@ for (let i = 0; i < 40; i++) {
   );
 }
 
+// The planner (e2e/plan.spec.ts): a 26-week course that runs autumn then spring (ADR-003).
+COURSES.push(
+  course({
+    code: "00120",
+    title_en: "Programming Project",
+    ects: 10,
+    offered_periods: ["autumn"],
+    span_periods: 2,
+    duration_weeks: 26,
+    slots: ["E4A", "F4A"],
+  }),
+);
+
+/**
+ * A starter template (ADR-005) for get_shared_plan, stored for a 2026 autumn start. Its first autumn has a schedule
+ * clash on purpose (00101 and the suggested 00700 share E1A), so a test can fix it.
+ */
+export const TEMPLATE = {
+  template_id: "bsc-example-2026",
+  title_untrusted: "Example BSc, first year",
+  programme: "bsc-example",
+  programme_name: "Example Engineering",
+  start_term: "2026-autumn",
+  items: [
+    { item_id: "i1", code: "00101", start_term: "2026-autumn", span_periods: 1, suggested: false },
+    { item_id: "i2", code: "00102", start_term: "2026-autumn", span_periods: 1, suggested: false },
+    { item_id: "i3", code: "00700", start_term: "2026-autumn", span_periods: 1, suggested: true },
+    { item_id: "i4", code: "00120", start_term: "2026-autumn", span_periods: 2, suggested: false },
+    { item_id: "i5", code: "00105", start_term: "2027-spring", span_periods: 1, suggested: false },
+    { item_id: "i6", code: "00999", start_term: "2027-jan", span_periods: 1, suggested: true },
+  ],
+};
+
 export const DATASET: S["GetDatasetInfoOut"] = {
   release_id: 1,
   licence: "CC-BY-4.0",

@@ -1,0 +1,206 @@
+// Local plan store, fix_ops, terms and plan links (PLAN-01, PLAN-10, PLAN-12, ACC-01; lib/plan.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
+import {
+  applyOps,
+  BACKUP_KEY,
+  canRedo,
+  canUndo,
+  cleanPlan,
+  commit,
+  current,
+  decodeLink,
+  defaultStart,
+  KEY,
+  loadStore,
+  MAX_PLANS,
+  MAX_VERSIONS,
+  migrate,
+  newLocal,
+  parseStore,
+  readImport,
+  redo,
+  restore,
+  saveStore,
+  spanTerms,
+  STORE_VERSION,
+  stripGrades,
+  timeline,
+  undo,
+} from "../lib/plan.ts";
+
+const plan = (items = []) => ({ title: "Mine", programme: null, start_term: "2027-autumn", ects_target: 30, items });
+const item = (id, code, term, extra = {}) => ({ item_id: id, code, start_term: term, status: "planned", ...extra });
+
+function memory(init = {}) {
+  const data = { ...init };
+  return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = String(v)) };
+}
+
+test("terms: spans follow ADR-003 (26 weeks skip the 3-week periods, 16 weeks run on)", () => {
+  assert.deepEqual(spanTerms("2027-autumn", 2, 26), ["2027-autumn", "2028-spring"]);
+  assert.deepEqual(spanTerms("2028-spring", 3, 39), ["2028-spring", "2028-autumn", "2029-spring"]);
+  assert.deepEqual(spanTerms("2027-autumn", 2, 16), ["2027-autumn", "2028-jan"]);
+  assert.deepEqual(spanTerms("2028-spring", 2, null), ["2028-spring", "2028-jun"]);
+  assert.deepEqual(spanTerms("2028-jan", 1, 3), ["2028-jan"]);
+});
+
+test("terms: the timeline covers a year, every item, and July/August only on demand", () => {
+  assert.deepEqual(timeline(plan(), []), ["2027-autumn", "2028-jan", "2028-spring", "2028-jun"]);
+  assert.deepEqual(timeline(plan(), [], null, true), ["2027-autumn", "2028-jan", "2028-spring", "2028-jun", "2028-jul", "2028-aug"]);
+  assert.deepEqual(timeline(plan(), ["2028-aug"]).slice(-2), ["2028-jun", "2028-aug"]);
+  assert.equal(timeline(plan(), [], "2028-autumn").at(-1), "2028-autumn");
+  assert.equal(defaultStart(new Date(2026, 10, 29)), "2027-spring");
+  assert.equal(defaultStart(new Date(2027, 2, 1)), "2027-autumn");
+});
+
+test("store: every change is a version; undo, redo and restore never lose one", () => {
+  let p = newLocal(plan(), "a", "Created", 1);
+  p = commit(p, plan([item("i1", "00105", "2028-spring")]), "Added 00105", 2);
+  p = commit(p, plan([item("i1", "00105", "2028-spring"), item("i2", "00110", "2027-autumn")]), "Added 00110", 3);
+  assert.equal(current(p).items.length, 2);
+  p = undo(p);
+  assert.equal(current(p).items.length, 1);
+  assert.ok(canRedo(p));
+  p = redo(p);
+  assert.equal(current(p).items.length, 2);
+  assert.equal(undo(undo(undo(undo(p)))).cursor, 0); // never below the first version
+  p = restore(p, 0, "Restored version 1", 4);
+  assert.equal(current(p).items.length, 0);
+  assert.equal(p.versions.length, 4); // restoring adds a version
+  p = undo(p);
+  assert.equal(current(p).items.length, 2);
+  p = commit(p, plan(), "Cleared", 5); // a change after undo drops the redo branch
+  assert.ok(!canRedo(p));
+  assert.ok(canUndo(p));
+});
+
+test("store: at most MAX_VERSIONS snapshots are kept, newest last", () => {
+  let p = newLocal(plan(), "a", "v0", 0);
+  for (let n = 1; n <= MAX_VERSIONS + 10; n++) p = commit(p, { ...plan(), title: `v${n}` }, `v${n}`, n);
+  assert.equal(p.versions.length, MAX_VERSIONS);
+  assert.equal(current(p).title, `v${MAX_VERSIONS + 10}`);
+});
+
+test("store: corrupt or foreign data is backed up, never overwritten; bad plans are dropped one by one", () => {
+  const s = memory({ [KEY]: "{not json" });
+  const { store, unreadable } = loadStore(s);
+  assert.ok(unreadable);
+  assert.equal(store.plans.length, 0);
+  assert.equal(s.data[BACKUP_KEY], "{not json");
+
+  assert.ok(parseStore(JSON.stringify({ v: 2, plans: [] })).unreadable); // a future schema version
+  const good = newLocal(plan([item("i1", "00105", "2028-spring")]), "a", "x", 1);
+  const mixed = { v: 1, active: "zz", plans: [good, { id: "b", versions: [{ plan: { items: "nope" } }] }, null, good] };
+  const out = parseStore(JSON.stringify(mixed));
+  assert.equal(out.unreadable, false);
+  assert.deepEqual(out.store.plans.map((p) => p.id), ["a"]); // the broken one and the duplicate id are gone
+  assert.equal(out.store.active, "a"); // an unknown active plan falls back to the first
+});
+
+test("store: schema versions migrate up, a newer version is never touched, partial drops are backed up", () => {
+  const p = newLocal(plan([item("i1", "00105", "2028-spring")]), "a", "x", 1);
+  assert.deepEqual(migrate({ plans: [p] }), { plans: [p], v: STORE_VERSION }); // unversioned pre-release data
+  assert.equal(migrate({ v: STORE_VERSION + 1, plans: [] }), null);
+  assert.equal(migrate("nope"), null);
+  const newer = JSON.stringify({ v: STORE_VERSION + 1, plans: [p] });
+  const s = memory({ [KEY]: newer });
+  const read = loadStore(s);
+  assert.ok(read.newer && read.unreadable);
+  assert.deepEqual(Object.keys(s.data), [KEY]); // nothing written at all: that version's data stays as it is
+  assert.equal(loadStore(memory({ [KEY]: JSON.stringify({ v: 1, plans: [p] }) })).newer, false);
+  const partial = JSON.stringify({ v: 1, active: "a", plans: [p, { id: "b", versions: [{ plan: { items: 1 } }] }] });
+  const s2 = memory({ [KEY]: partial });
+  const out = loadStore(s2);
+  assert.ok(out.dropped);
+  assert.equal(out.store.plans.length, 1);
+  assert.equal(s2.data[BACKUP_KEY], partial);
+  assert.equal(parseStore(JSON.stringify({ v: 1, active: "a", plans: [p] })).dropped, false);
+});
+
+test("store: at most 5 plans load", () => {
+  const plans = Array.from({ length: 8 }, (_, i) => newLocal(plan(), `p${i}`, "x", i));
+  assert.equal(parseStore(JSON.stringify({ v: 1, active: null, plans })).store.plans.length, MAX_PLANS);
+});
+
+test("store: a full quota drops old versions before giving up, blocked storage says so", () => {
+  let p = newLocal(plan(), "a", "v0", 0);
+  for (let n = 1; n < 30; n++) p = commit(p, { ...plan(), title: `v${n}` }, `v${n}`, n);
+  const store = { v: 1, active: "a", plans: [p] };
+  const small = { data: {}, setItem(k, v) { if (v.length > 2000) throw new Error("QuotaExceededError"); this.data[k] = v; } };
+  assert.ok(saveStore(small, store));
+  const saved = parseStore(small.data[KEY]).store.plans[0];
+  assert.equal(current(saved).title, "v29"); // the current plan survives
+  assert.ok(saved.versions.length < 30);
+  assert.equal(saveStore({ setItem() { throw new Error("SecurityError"); } }, store), false);
+  assert.deepEqual(loadStore({ getItem() { throw new Error("SecurityError"); }, setItem() {} }).store.plans, []);
+});
+
+test("cleanPlan: untrusted input is normalised; grades only from the 7-step scale; ids made unique", () => {
+  const p = cleanPlan({
+    title: "  A\u0000title ".padEnd(300, "x"),
+    start_term: "2027-AUTUMN",
+    ects_target: "abc",
+    items: [
+      { code: "02105", start_term: "2027-autumn", status: "passed", grade: 12, item_id: "i1" },
+      { code: "bad code", start_term: "2027-autumn" },
+      { code: "00110", start_term: "2028-xmas" },
+      { code: "00110", start_term: "2028-spring", grade: 11, item_id: "i1", status: "dunno", suggested: "yes", span_periods: 99 },
+    ],
+  });
+  assert.equal(p.title.length, 120);
+  assert.ok(!p.title.includes("\u0000"));
+  assert.equal(p.start_term, "2027-autumn");
+  assert.equal(p.ects_target, 30);
+  assert.deepEqual(p.items, [
+    { item_id: "i1", code: "02105", start_term: "2027-autumn", status: "passed", grade: 12 },
+    { item_id: "i2", code: "00110", start_term: "2028-spring", status: "planned" },
+  ]);
+  assert.equal(cleanPlan({ items: [] }), null); // nothing to place
+  assert.equal(cleanPlan("x"), null);
+});
+
+test("applyOps: an issue's fix_ops apply together; ops on missing items are skipped", () => {
+  const p = plan([item("i1", "00105", "2027-autumn"), item("i2", "00110", "2027-autumn")]);
+  const out = applyOps(
+    p,
+    [
+      { type: "update", item_id: "i2", start_term: "2028-spring", code: null },
+      { type: "add", code: "00101", start_term: "2027-autumn", item_id: null },
+      { type: "remove", item_id: "i9" },
+      { type: "update", item_id: "i1", start_term: "not-a-term" },
+    ],
+    { "00101": 2 },
+  );
+  assert.deepEqual(out.items.map((i) => [i.item_id, i.code, i.start_term]), [
+    ["i1", "00105", "2027-autumn"],
+    ["i2", "00110", "2028-spring"],
+    ["i3", "00101", "2027-autumn"],
+  ]);
+  assert.equal(out.items[2].span_periods, 2);
+  assert.deepEqual(applyOps(out, [{ type: "remove", item_id: "i1" }]).items.map((i) => i.item_id), ["i2", "i3"]);
+  assert.equal(p.items.length, 2); // the input is not changed
+});
+
+test("links: a make_plan_link payload decodes in the browser; exports never carry grades", async () => {
+  const withGrade = plan([item("i1", "00105", "2028-spring", { status: "passed", grade: 7, suggested: true })]);
+  const exported = stripGrades(withGrade);
+  assert.equal("grade" in exported.items[0], false);
+  // As the API packs it: zlib container, base64url without padding.
+  const payload = "v1." + deflateSync(JSON.stringify(exported)).toString("base64url");
+  const back = await decodeLink(`https://compass.example/plan/import#${payload}`);
+  assert.deepEqual(back, exported);
+  assert.deepEqual(await readImport(payload), exported);
+  assert.deepEqual(await readImport(JSON.stringify({ plan_json: exported })), exported); // agent output
+  assert.deepEqual(await readImport(JSON.stringify(exported)), exported); // our JSON download
+  // A crafted link carrying grades: the import drops them.
+  const crafted = "v1." + deflateSync(JSON.stringify(withGrade)).toString("base64url");
+  assert.equal("grade" in (await readImport(`https://x/plan/import#${crafted}`)).items[0], false);
+  assert.equal(await decodeLink("https://x/plan/import#v1.!!!"), null);
+  assert.equal(await decodeLink("https://x/plan/import"), null);
+  assert.equal(await readImport("hello"), null);
+  // Over the 64 KB inflated cap: refused, not inflated without limit.
+  const bomb = "v1." + deflateSync(JSON.stringify({ items: [], title: "x".repeat(200_000) })).toString("base64url");
+  assert.equal(await decodeLink(bomb), null);
+});
