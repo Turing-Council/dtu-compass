@@ -90,9 +90,9 @@ def check_env(env: Mapping[str, str] = os.environ) -> None:
                 f"{SECRET_VAR} is too short ({len(secret)} chars): use at least {MIN_SECRET_LEN}, "
                 "e.g. `openssl rand -hex 32`"
             )
-        log.info("web-forwarded client IPs (X-Client-IP) are trusted with %s", SECRET_VAR)
+        log.info("web-forwarded client IPs (X-Client-IP) are trusted: shared secret configured")
     else:
-        log.info("%s is not set: X-Client-IP from the web is ignored", SECRET_VAR)
+        log.info("no shared secret configured: X-Client-IP from the web is ignored")
 
 
 def _valid(text: str) -> str | None:
