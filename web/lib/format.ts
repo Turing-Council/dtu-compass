@@ -65,6 +65,18 @@ export function slotCell(slot: string): { season: "E" | "F"; day: number; half: 
   return cell ? { season: m[1] as "E" | "F", day: cell[0], half: cell[1], block: m[2] } : null;
 }
 
+/**
+ * The alternative schedules of a course in one season (E autumn, F spring), each a list of slot codes to attend
+ * together. Without `groups` (a cached older copy, a course with one schedule) the slots are the one alternative; a
+ * schedule with no slot of the season counts every slot it names, as the plan checker does.
+ */
+export function alternatives(slots: string[], groups: string[][] | undefined, season: "E" | "F"): string[][] {
+  const all = (groups?.length ? groups : [slots]).map((g) => g.filter((c) => slotCell(c)));
+  const mine = all.map((g) => g.filter((c) => c[0] === season)).filter((g) => g.length);
+  const found = mine.length ? mine : [all.flat()].filter((g) => g.length);
+  return found.filter((g, i) => found.findIndex((h) => h.join() === g.join()) === i);
+}
+
 /** "E1A" → "Mon 8–12"; null for unknown codes. */
 export function slotTime(slot: string, days: readonly string[] = DAYS): string | null {
   const c = slotCell(slot);

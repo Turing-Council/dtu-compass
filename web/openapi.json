@@ -522,6 +522,16 @@
             ],
             "title": "Rating"
           },
+          "schedule_groups": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Schedule Groups",
+            "type": "array"
+          },
           "slots": {
             "items": {
               "type": "string"
@@ -597,6 +607,7 @@
           "department_code",
           "offered_periods",
           "slots",
+          "schedule_groups",
           "exam_form",
           "grading_scale",
           "discontinued",
@@ -4776,6 +4787,16 @@
             ],
             "title": "Rating"
           },
+          "schedule_groups": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Schedule Groups",
+            "type": "array"
+          },
           "score": {
             "description": "Cosine of the combined query vector and the course.",
             "title": "Score",
@@ -4856,6 +4877,7 @@
           "department_code",
           "offered_periods",
           "slots",
+          "schedule_groups",
           "exam_form",
           "grading_scale",
           "discontinued",

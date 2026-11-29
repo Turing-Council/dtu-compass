@@ -80,6 +80,15 @@ test("fits your week names the period of each set of days", async ({ page }) => 
   await expect(week.getByText("Spring: times not published")).toBeVisible();
 });
 
+test("alternative schedules are listed with 'or' and drawn as one grid each (#96)", async ({ page }) => {
+  await page.goto("/course/00110");
+  const week = page.getByRole("region", { name: "Fits your week" });
+  await expect(week.getByText("Autumn: Mon 8–12, Mon 13–17 or Tue 8–12, Tue 13–17")).toBeVisible();
+  await expect(week.getByText("Autumn · Option 1 of 2")).toBeVisible();
+  await expect(week.getByText("Autumn · Option 2 of 2")).toBeVisible();
+  await expect(week.getByRole("table")).toHaveCount(2);
+});
+
 test("a new course says 'no results yet' once", async ({ page }) => {
   await page.goto("/course/00701");
   await expect(page.getByText("No grades or evaluations yet")).toHaveCount(1);

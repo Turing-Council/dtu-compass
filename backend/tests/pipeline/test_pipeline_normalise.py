@@ -74,6 +74,7 @@ def test_course_row_from_a_saved_page(rows: ReleaseRows) -> None:
     assert c["department_code"] == "02"  # from the code prefix (CAT-10) ...
     assert c["department_name"] == "Department of Applied Mathematics and Computer Science"
     assert c["slots"] == ["F2B"] and c["offered_periods"] == ["spring"] and c["span_periods"] == 1
+    assert c["schedule_groups"] == [["F2B"]]
     assert c["duration_weeks"] == 13
     assert (c["exam_form"], c["aids"]) == (["Written"], "No aid")
     assert (c["grading_scale"], c["examiner"]) == ("7-step", "External")
@@ -95,6 +96,7 @@ def test_code_with_letters_and_unusual_schedule(rows: ReleaseRows) -> None:
     c = course(rows, "KU002")
     assert c["department_code"] == "KU" and c["campus"] == "Other"
     assert c["slots"] == ["E3A", "E3B", "E4A", "E4B"]
+    assert c["schedule_groups"] == [["E3A", "E3B", "E4A", "E4B"]]  # "and": all attended
     assert c["duration_weeks"] is None and c["span_periods"] == 1  # "not following DTU's schedule"
     assert c["point_lock_codes"] == ["22208", "KU001"]
 

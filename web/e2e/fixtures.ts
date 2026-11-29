@@ -136,6 +136,7 @@ function course(c: Partial<S["CourseOut"]> & { code: string; title_en: string })
     span_periods: 1,
     duration_weeks: 13,
     slots: [],
+    schedule_groups: [],
     exam_forms: ["Written exam"],
     exam_slot: null,
     aids: "All aids",
@@ -259,6 +260,18 @@ export const COURSES: S["CourseOut"][] = [
       votes: 640,
       history: [term("2024-autumn", 1050, 7.8, 8, 3.7, 300), term("2025-autumn", 1050, 8.0, 6, 3.9, 340)],
     }),
+  }),
+  course({
+    // DTU lists two schedules by programme (Scheme A / Scheme B): attend one of them (#96).
+    code: "00110",
+    title_en: "Mathematics 1 (two schedules)",
+    ects: 10,
+    offered_periods: ["autumn"],
+    slots: ["E1A", "E2A", "E3A", "E4A"],
+    schedule_groups: [
+      ["E1A", "E2A"],
+      ["E3A", "E4A"],
+    ],
   }),
   course({
     code: "00102",
