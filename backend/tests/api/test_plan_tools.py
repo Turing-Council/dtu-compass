@@ -55,6 +55,21 @@ def test_rest_issues_have_fix_ops(client: TestClient) -> None:
     ]
 
 
+def test_rest_issues_carry_the_structured_facts_additively(client: TestClient) -> None:
+    body = client.post("/api/v1/validate_plan", json={"plan_json": BAD_PLAN}).json()
+    by_code = {i["code"]: i for i in body["issues"]}
+    mandatory, not_offered = by_code["mandatory_prereq_missing"], by_code["not_offered"]
+    assert mandatory["message"] and mandatory["codes"] == ["02105"]  # message is kept
+    assert mandatory["missing_any_of"] == ["01001", "01002"]
+    assert (not_offered["term"], not_offered["offered_periods"]) == ("2027-autumn", ["spring"])
+    off = by_code["ects_off_target"]
+    assert (off["ects"], off["target"], off["codes"]) == (5.0, 30.0, [])
+    for issue in body["issues"]:  # every issue has every field: null or empty when n/a
+        assert {"codes", "term", "missing_any_of", "slot", "exam_slot"} <= set(issue)
+        assert {"offered_periods", "ects", "target"} <= set(issue)
+    assert by_code["recommended_prereq_missing"]["missing_any_of"] == ["02101"]
+
+
 @pytest.mark.parametrize(
     ("body", "code"),
     [

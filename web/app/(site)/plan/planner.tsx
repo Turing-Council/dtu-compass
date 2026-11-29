@@ -30,7 +30,7 @@ import {
 } from "@/lib/plan";
 import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink, type Template, templatePlan, templates } from "./actions";
 import { Board } from "./board";
-import { BTN, BTN_PRIMARY, FIELD, fill, type Info, plural, type S, SELECT, termName } from "./shared";
+import { BTN, BTN_PRIMARY, FIELD, fill, type Info, issueText, plural, type S, SELECT, termName } from "./shared";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
 const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
@@ -196,13 +196,13 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     </div>
   );
 
-  if (mode === "import") return <ImportLink s={s} tn={tn} prefix={prefix} full={store.plans.length >= MAX_PLANS} onAdd={addPlan} notes={notes} />;
+  if (mode === "import") return <ImportLink s={s} locale={locale} tn={tn} prefix={prefix} full={store.plans.length >= MAX_PLANS} onAdd={addPlan} notes={notes} />;
 
   if (!active || !plan || starting) {
     return (
       <>
         {notes}
-        <Start s={s} tn={tn} full={store.plans.length >= MAX_PLANS} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
+        <Start s={s} locale={locale} tn={tn} full={store.plans.length >= MAX_PLANS} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
       </>
     );
   }
@@ -419,7 +419,7 @@ function Toolbar({
 }
 
 /** First visit and "New plan": from a programme template, blank, or an import (ACC-01: always a new plan). */
-function Start({ s, tn, full, onCreate, onCancel }: { s: S; tn: (t: string) => string; full: boolean; onCreate: (p: Plan, label: string) => boolean; onCancel?: () => void }) {
+function Start({ s, locale, tn, full, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; full: boolean; onCreate: (p: Plan, label: string) => boolean; onCancel?: () => void }) {
   const options = useMemo(() => starts(new Date()), []);
   const [list, setList] = useState<Template[] | "failed" | null>(null);
   const [tpl, setTpl] = useState("");
@@ -476,6 +476,7 @@ function Start({ s, tn, full, onCreate, onCancel }: { s: S; tn: (t: string) => s
     return (
       <Preview
         s={s}
+        locale={locale}
         tn={tn}
         plan={preview.plan}
         warnings={preview.warnings}
@@ -613,6 +614,7 @@ function TermSelect({ s, tn, options, value, onChange }: { s: S; tn: (t: string)
 /** What a plan from a template, a paste, a file or a link contains, checked, before it is added (ACC-01). */
 function Preview({
   s,
+  locale,
   tn,
   plan,
   warnings,
@@ -622,6 +624,7 @@ function Preview({
   onCancel,
 }: {
   s: S;
+  locale: "en" | "da";
   tn: (t: string) => string;
   plan: Plan;
   warnings: string[];
@@ -661,7 +664,7 @@ function Preview({
             <ul className="mt-1 list-disc pl-5 text-muted-foreground">
               {found.slice(0, 5).map((i, n) => (
                 <li key={n} className="[overflow-wrap:anywhere]">
-                  {i.message}
+                  {issueText(s, locale, tn, i)}
                 </li>
               ))}
             </ul>
@@ -712,7 +715,7 @@ function Preview({
 }
 
 /** /plan/import#v1.…: the fragment is read here only (it never reaches a server), previewed, then added as a new plan. */
-function ImportLink({ s, tn, prefix, full, onAdd, notes }: { s: S; tn: (t: string) => string; prefix: string; full: boolean; onAdd: (p: Plan, label: string) => boolean; notes: React.ReactNode }) {
+function ImportLink({ s, locale, tn, prefix, full, onAdd, notes }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; onAdd: (p: Plan, label: string) => boolean; notes: React.ReactNode }) {
   const [plan, setPlan] = useState<Plan | null | "none">(null);
   const router = useRouter();
   useEffect(() => {
@@ -738,6 +741,7 @@ function ImportLink({ s, tn, prefix, full, onAdd, notes }: { s: S; tn: (t: strin
       {notes}
       <Preview
         s={s}
+        locale={locale}
         tn={tn}
         plan={plan}
         warnings={[]}

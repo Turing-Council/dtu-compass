@@ -1,6 +1,6 @@
 // Small helpers shared by the planner's client components (no React, no framework imports).
 import { type Item, period, spanTerms } from "@/lib/plan";
-import type { CourseInfo } from "./actions";
+import type { CourseInfo, Issue } from "./actions";
 
 export type S = Record<string, string>;
 export type Info = Record<string, CourseInfo>;
@@ -47,3 +47,23 @@ export const FIELD = "h-11 w-full min-w-0 rounded-md border border-input bg-card
 export const SELECT = "h-9 min-w-0 rounded-md border border-input bg-card px-2 text-caption text-card-foreground focus-visible:border-ring";
 /** Hatched background: clashes are never colour alone (UX-01); the text "Clash" goes with it. */
 export const HATCH = { backgroundImage: "repeating-linear-gradient(135deg, color-mix(in oklab, var(--destructive) 30%, transparent) 0 3px, transparent 3px 7px)" };
+
+/**
+ * An issue in the visitor's language, built from the check's structured facts (`codes`, `missing_any_of`, `term`, `slot`,
+ * ...), so every message names its courses whatever the language. `n` and `target` are the semester's ECTS.
+ */
+export function issueText(s: S, locale: "en" | "da", tn: (t: string) => string, i: Issue): string {
+  const list = (xs: string[], type: "conjunction" | "disjunction") => new Intl.ListFormat(locale, { type }).format(xs);
+  const where = [i.slot ?? i.exam_slot, i.term && i.code !== "ects_off_target" ? tn(i.term) : null].filter(Boolean).join(", ");
+  const periods: Record<string, string> = PERIOD_NAMES[locale];
+  return fill(s[`i_${i.code}`] ?? s.i_other, {
+    code: i.codes[0] ?? "",
+    other: list(i.codes.slice(1), "conjunction"),
+    any_of: list(i.missing_any_of, "disjunction"),
+    term: i.term ? tn(i.term) : "",
+    where: where ? ` (${where})` : "",
+    offered: list(i.offered_periods.map((p) => (periods[p] ?? p).toLowerCase()), "disjunction"),
+    n: i.ects != null ? ectsText(i.ects, locale) : "",
+    target: i.target ?? "",
+  });
+}

@@ -11,18 +11,17 @@ and dropped; ``make_plan_link`` writes the link ``validate_plan`` reads.
 
 import json
 import os
-from collections import defaultdict
 from dataclasses import replace
 from typing import Annotated, Literal, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from dtuca.catalogue.snapshot import DataAsOf, Offering, Snapshot
+from dtuca.catalogue.fit import course_info
+from dtuca.catalogue.snapshot import DataAsOf, Snapshot
 from dtuca.domain.codes import normalise_code
 from dtuca.domain.plan import (
     DEFAULT_ECTS_TARGET,
     MAX_ITEMS,
-    CourseInfo,
     Issue,
     Plan,
     PlanItem,
@@ -30,10 +29,9 @@ from dtuca.domain.plan import (
     Status,
     validate,
 )
-from dtuca.domain.prereqs import PrereqGroup, PrereqKind
 from dtuca.domain.studyplanner import MAX_TEXT_CHARS
 from dtuca.domain.studyplanner import parse_study_planner_text as parse_text
-from dtuca.domain.terms import Period, parse_term
+from dtuca.domain.terms import parse_term
 from dtuca.tools.plan_codec import MAX_LINK_CHARS, PlanLinkError, pack, unpack
 from dtuca.tools.registry import ToolCtx, ToolError, tool
 
@@ -107,6 +105,31 @@ class PlanJsonIn(_Model):
     items: list[PlanItemIn] = Field(max_length=MAX_ITEMS, description="At most 100 items.")
 
 
+class PlanSource(_Model):
+    """Where a tool that works with the caller's plan reads it from (at most one of the three)."""
+
+    plan_json: PlanJsonIn | None = Field(
+        default=None, description="The plan as JSON, as in validate_plan."
+    )
+    plan_link: str | None = Field(
+        default=None,
+        max_length=MAX_LINK_CHARS,
+        description="A plan link (`.../plan/import#v1.<payload>`) or just the `v1.<payload>` part.",
+    )
+    plan_id: str | None = Field(
+        default=None,
+        max_length=36,
+        description="One of your own plans, from get_me. Only on /mcp with a personal access "
+        "token that has plans:read; anonymous callers send plan_json or plan_link.",
+    )
+
+    @model_validator(mode="after")
+    def _at_most_one_plan(self) -> Self:
+        if sum(x is not None for x in (self.plan_json, self.plan_link, self.plan_id)) > 1:
+            raise ValueError("give at most one of plan_json, plan_link and plan_id")
+        return self
+
+
 class GroupIn(_Model):
     label: str = Field(max_length=60, description="Name of the group, e.g. 'Technology core'.")
     codes: list[str] = Field(max_length=100, description="Course codes that belong to the group.")
@@ -175,7 +198,27 @@ class IssueOut(_Model):
     severity: Literal["error", "warning", "info"]
     item_id: str | None = Field(description="The item to fix; null for ects_off_target.")
     related_item_ids: list[str] = Field(description="The other items involved.")
-    term: str | None = Field(description="ects_off_target: the semester's first term.")
+    codes: list[str] = Field(
+        description="Course codes involved: item_id's course first, then related_item_ids' "
+        "(empty for ects_off_target). Word the issue from these, not from `message`."
+    )
+    term: str | None = Field(
+        description="not_offered: the term; schedule_clash, exam_clash: the first shared term; "
+        "ects_off_target: the semester's first term."
+    )
+    missing_any_of: list[str] = Field(
+        description="mandatory_/recommended_prereq_missing: the OR-group; any one of these "
+        "before the course satisfies it."
+    )
+    slot: str | None = Field(
+        description="schedule_clash: the shared weekly slot (E2A, F2A); null in a 3-week period."
+    )
+    exam_slot: str | None = Field(description="exam_clash: the shared exam slot, e.g. F2B.")
+    offered_periods: list[str] = Field(
+        description="not_offered: the periods the course does run (autumn, jan, ...)."
+    )
+    ects: float | None = Field(description="ects_off_target: ECTS planned in the semester.")
+    target: float | None = Field(description="ects_off_target: the plan's ECTS target.")
     message: str
     fix_ops: list[FixOpOut] = Field(
         description="edit_plan ops that resolve this issue; apply them together. May be empty."
@@ -237,26 +280,6 @@ def decode_plan_link(link: str) -> PlanJsonIn:
         raise _bad_link(f"The plan in the link is not valid plan JSON: {problems}") from e
     except ValueError as e:  # JSONDecodeError, UnicodeDecodeError: positions, never the text
         raise _bad_link(f"The plan in the link is not valid plan JSON: {e}") from e
-
-
-def course_info(o: Offering) -> CourseInfo:
-    groups: dict[int, list[str]] = defaultdict(list)
-    kinds: dict[int, PrereqKind] = {}
-    for p in o.prereqs:
-        groups[p.group_id].append(p.from_code)
-        kinds[p.group_id] = (
-            PrereqKind.MANDATORY if p.kind == "mandatory" else PrereqKind.RECOMMENDED
-        )  # legacy = the old "recommended" field
-    return CourseInfo(
-        code=o.code,
-        ects=o.ects,
-        duration_weeks=o.duration_weeks,
-        offered_periods=tuple(Period(p) for p in o.offered_periods if p in Period),
-        slots=o.slots,
-        exam_slot=o.exam_slot,
-        point_locks=o.point_lock_codes,
-        prereqs=tuple(PrereqGroup(tuple(sorted(c)), kinds[g]) for g, c in sorted(groups.items())),
-    )
 
 
 def normalise_plan(snap: Snapshot, raw: PlanJsonIn) -> Plan:
@@ -322,7 +345,14 @@ def issue_out(i: Issue) -> IssueOut:
         severity=i.severity.value,
         item_id=i.item_id,
         related_item_ids=list(i.related_item_ids),
+        codes=list(i.codes),
         term=i.term,
+        missing_any_of=list(i.missing_any_of),
+        slot=i.slot,
+        exam_slot=i.exam_slot,
+        offered_periods=list(i.offered_periods),
+        ects=i.ects,
+        target=i.target,
         message=i.message,
         fix_ops=[
             FixOpOut(type=f.type, item_id=f.item_id, code=f.code, start_term=f.start_term)
@@ -345,7 +375,9 @@ def issue_out(i: Issue) -> IssueOut:
     which this also decodes). Optional `groups` [{{label, codes}}] returns ECTS sums per group;
     degree requirements themselves are not checked.
     Returns the normalised plan (item_ids filled in, grades dropped), `issues`
-    {{code, severity, item_id, related_item_ids, message, fix_ops}}, `ects_by_term` and
+    {{code, severity, item_id, related_item_ids, message, fix_ops}} plus the facts to word them
+    yourself (`codes`, `term`, `missing_any_of`, `slot`, `exam_slot`, `offered_periods`, `ects`,
+    `target`; null or empty when they do not apply), `ects_by_term` and
     `ects_by_group`. Each issue's `fix_ops` are edit_plan ops (add, remove, update) you can apply
     together; they may be empty. Checks use each course's latest offering.
     Typical sequence: build the plan from search_courses / recommend_courses -> validate_plan ->

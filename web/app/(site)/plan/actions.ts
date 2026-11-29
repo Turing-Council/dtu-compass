@@ -49,13 +49,22 @@ function planJson(plan: Plan): Schemas["PlanJsonIn"] {
   };
 }
 
+/** An issue as the planner words it: the check's structured facts (validate_plan), never its English `message`. */
 export type Issue = {
   code: string;
   severity: "error" | "warning" | "info";
   item_id: string | null;
   related: string[];
+  /** The courses involved: the item's first, then the related items'. */
+  codes: string[];
   term: string | null;
-  message: string;
+  /** A missing prerequisite's OR-group: any one of these before the course would do. */
+  missing_any_of: string[];
+  slot: string | null;
+  exam_slot: string | null;
+  offered_periods: string[];
+  ects: number | null;
+  target: number | null;
   fix_ops: FixOp[];
 };
 export type Checked = { issues: Issue[]; ects: { term: string; ects: number }[]; truncated: boolean };
@@ -67,7 +76,21 @@ export async function checkPlan(raw: unknown): Promise<Checked | Failed> {
   return guarded(1, async () => {
     const out = await api.validatePlan({ plan_json: planJson(plan) });
     return {
-      issues: out.issues.map((i) => ({ code: i.code, severity: i.severity, item_id: i.item_id, related: i.related_item_ids, term: i.term, message: i.message, fix_ops: i.fix_ops })),
+      issues: out.issues.map((i) => ({
+        code: i.code,
+        severity: i.severity,
+        item_id: i.item_id,
+        related: i.related_item_ids,
+        codes: i.codes,
+        term: i.term,
+        missing_any_of: i.missing_any_of,
+        slot: i.slot,
+        exam_slot: i.exam_slot,
+        offered_periods: i.offered_periods,
+        ects: i.ects,
+        target: i.target,
+        fix_ops: i.fix_ops,
+      })),
       ects: out.ects_by_term.map((t) => ({ term: t.term, ects: t.ects })),
       truncated: out.issues_truncated,
     };
@@ -182,21 +205,22 @@ export async function parsePaste(text: unknown): Promise<{ items: { code: string
 }
 
 /**
- * PLAN-07 "Fill this term": recommend_courses with the plan's courses as the basket, limited to courses offered in
- * the term's period and with none of the weekly slots the term already uses (both seasons' codes, same hours).
+ * PLAN-07 "Fill this term": recommend_courses with the plan's courses as the basket and the plan itself as the filter's
+ * context: only courses that fit the term (offered then, no clash with the plan's weekly slots, 3-week periods
+ * included) and whose mandatory prerequisites the plan covers by then (`fits_terms`, `prereqs_met`).
  */
-export async function fillTerm(raw: unknown, term: unknown, busy: unknown): Promise<CourseInfo[] | Failed> {
+export async function fillTerm(raw: unknown, term: unknown): Promise<CourseInfo[] | Failed> {
   const plan = cleanPlan(raw);
   if (!plan || typeof term !== "string" || !TERM.test(term)) return { error: "invalid" };
-  const blocks = (Array.isArray(busy) ? busy : []).filter((s): s is string => typeof s === "string" && /^[EF]\d[AB]?$/.test(s)).map((s) => s.slice(1));
   const codes = [...new Set(plan.items.filter((i) => i.status !== "failed").map((i) => i.code))].slice(0, 50);
   if (!codes.length) return [];
   const { locale } = await getI18n();
-  return guarded(1, async () => {
+  return guarded(2, async () => {
     const res = await api.recommendCourses({
       basket_codes: codes,
       limit: 16, // the browser leaves out courses that would push the semester far over target
-      filter: { periods: [term.slice(5)], exclude_slots: blocks.flatMap((b) => [`E${b}`, `F${b}`]), include_discontinued: false },
+      plan_json: planJson(plan),
+      filter: { fits_terms: [term], prereqs_met: true, include_discontinued: false },
     });
     return res.items.map((c) => ({
       code: c.code,

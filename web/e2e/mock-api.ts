@@ -49,6 +49,7 @@ function hit(c: S["CourseOut"]): S["CourseHit"] {
     votes: s.votes,
     students_per_term: s.students_per_term,
     best_value: null,
+    fits_terms: null,
   };
 }
 
@@ -140,7 +141,13 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
   if (!basket.length && !text) return [422, { code: "invalid_input", message: "Give basket_codes or interests_text.", fix: "Add one." }];
   const known = basket.filter((code) => COURSES.some((c) => c.code === code && !c.discontinued));
   const f: Partial<S["CourseFilter"]> = b.filter ?? {};
+  const fitTerms = f.fits_terms ?? [];
+  const plan = b.plan_json ? normalise(b.plan_json) : null;
+  if ((fitTerms.length || f.prereqs_met) && !plan) return [422, { code: "plan_required", message: "fits_terms and prereqs_met need a plan.", fix: "Add plan_json." }];
+  const fitsOf = (c: S["CourseOut"]) => (plan && fitTerms.length ? fitTerms.filter((t) => fitsAt(plan, c, t, !!f.prereqs_met)) : null);
   const pool = COURSES.filter((c) => !c.discontinued && !known.includes(c.code))
+    .filter((c) => !fitTerms.length || fitsOf(c)!.length > 0)
+    .filter((c) => !f.prereqs_met || fitTerms.length || prereqsMet(plan!, c, null))
     .filter((c) => !f.levels?.length || c.levels.some((l) => f.levels!.includes(l)))
     .filter((c) => !f.languages?.length || c.languages.some((l) => f.languages!.includes(l)));
   const inputs = [...known.map((code) => ({ source: "course" as const, code })), ...(text ? [{ source: "text" as const, code: null }] : [])];
@@ -153,7 +160,7 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
           return { ...i, similarity, contribution: similarity * weight(i) };
         })
         .sort((x, y) => y.contribution - x.contribution);
-      return { ...hit(c), score: breakdown.reduce((s, x) => s + x.contribution, 0), breakdown };
+      return { ...hit(c), fits_terms: fitsOf(c), score: breakdown.reduce((s, x) => s + x.contribution, 0), breakdown };
     })
     .sort((x, y) => y.score - x.score || x.code.localeCompare(y.code));
   const limit = Math.min(50, b.limit ?? 20);
@@ -206,12 +213,28 @@ function normalise(plan: PlanIn): Item[] {
 const info = (code: string) => COURSES.find((x) => x.code === code);
 const terms = (i: Item) => spanTerms(i.start_term, i.span_periods, info(i.code)?.duration_weeks);
 const runs = (code: string, term: string) => !!info(code)?.offered_periods.includes(period(term));
-function clash(a: Item, b: Item): boolean {
-  const shared = terms(a).filter((t) => terms(b).includes(t));
-  if (!shared.length) return false;
-  if (shared.some((t) => !["autumn", "spring"].includes(period(t)))) return true; // one 3-week period
+/** Where two items collide: the first shared term and the weekly slot (E1A), null in a 3-week period. */
+function clashAt(a: Item, b: Item): { term: string; slot: string | null } | null {
   const blocks = (i: Item) => (info(i.code)?.slots ?? []).map((s) => s.slice(1));
-  return blocks(a).some((x) => blocks(b).includes(x));
+  for (const t of terms(a).filter((t) => terms(b).includes(t))) {
+    if (!["autumn", "spring"].includes(period(t))) return { term: t, slot: null }; // one 3-week period
+    const block = blocks(a).find((x) => blocks(b).includes(x));
+    if (block) return { term: t, slot: `${period(t) === "autumn" ? "E" : "F"}${block}` };
+  }
+  return null;
+}
+const clash = (a: Item, b: Item) => clashAt(a, b) !== null;
+/** Mandatory OR-groups satisfied by a passed item, or one over before `term` (null: any item of the plan). */
+const prereqsMet = (plan: Item[], c: S["CourseOut"], term: string | null) =>
+  (c.prerequisites ?? [])
+    .filter((g) => g.kind === "mandatory")
+    .every((g) => plan.some((p) => p.status !== "failed" && g.any_of.includes(p.code) && (term === null || p.status === "passed" || ordinal(terms(p).at(-1)!) < ordinal(term))));
+/** SRCH-04: could the course start in `term`: not in the plan, offered then, no clash, (optionally) prerequisites met. */
+function fitsAt(plan: Item[], c: S["CourseOut"], term: string, prereqs: boolean): boolean {
+  const live = plan.filter((p) => p.status !== "failed" && info(p.code));
+  if (live.some((p) => p.code === c.code) || !runs(c.code, term)) return false;
+  const cand: Item = { item_id: "new", code: c.code, start_term: term, span_periods: c.span_periods ?? 1, status: "planned" };
+  return !live.some((p) => clash(cand, p)) && (!prereqs || prereqsMet(live, c, term));
 }
 function moveFix(x: Item, others: Item[]): S["FixOpOut"][] {
   for (let d = 1; d <= 6; d++) {
@@ -225,23 +248,40 @@ function validate(plan: PlanIn): S["ValidatePlanOut"] {
   const items = normalise(plan);
   const active = items.filter((i) => i.status !== "failed" && info(i.code));
   const issues: S["IssueOut"][] = [];
-  const issue = (code: string, severity: S["IssueOut"]["severity"], item: Item | null, message: string, fix_ops: S["FixOpOut"][] = [], related: string[] = [], term: string | null = null) =>
-    issues.push({ code, severity, item_id: item?.item_id ?? null, message, fix_ops, related_item_ids: related, term: term ?? item?.start_term ?? null });
+  const issue = (code: string, severity: S["IssueOut"]["severity"], item: Item | null, message: string, fix_ops: S["FixOpOut"][] = [], related: string[] = [], term: string | null = null, facts: Partial<S["IssueOut"]> = {}) =>
+    issues.push({
+      code,
+      severity,
+      item_id: item?.item_id ?? null,
+      message,
+      fix_ops,
+      related_item_ids: related,
+      codes: [...(item ? [item.code] : []), ...related.map((id) => items.find((i) => i.item_id === id)?.code ?? "").filter(Boolean)],
+      term: term ?? item?.start_term ?? null,
+      missing_any_of: [],
+      slot: null,
+      exam_slot: null,
+      offered_periods: [],
+      ects: null,
+      target: null,
+      ...facts,
+    });
   for (const i of items) if (!info(i.code)) issue("unknown_course", "error", i, `${i.code} is not in the catalogue.`, [{ type: "remove", item_id: i.item_id, code: null, start_term: null }]);
   for (const [n, a] of active.entries()) {
     for (const b of active.slice(n + 1)) {
       if (a.status === "passed" && b.status === "passed") continue;
-      if (clash(a, b)) {
+      const at = clashAt(a, b);
+      if (at) {
         const [mover, other] = b.status === "passed" ? [a, b] : [b, a];
-        issue("schedule_clash", "error", mover, `${a.code} and ${b.code}: same weekly slot.`, moveFix(mover, active.filter((o) => o !== mover)), [other.item_id]);
+        issue("schedule_clash", "error", mover, `${a.code} and ${b.code}: same weekly slot.`, moveFix(mover, active.filter((o) => o !== mover)), [other.item_id], at.term, { slot: at.slot });
       }
     }
   }
   for (const x of active.filter((i) => i.status === "planned" || i.status === "enrolled")) {
-    if (!runs(x.code, x.start_term)) issue("not_offered", "warning", x, `${x.code} is not offered in ${x.start_term}.`, moveFix(x, active.filter((o) => o !== x)));
+    if (!runs(x.code, x.start_term)) issue("not_offered", "warning", x, `${x.code} is not offered in ${x.start_term}.`, moveFix(x, active.filter((o) => o !== x)), [], null, { offered_periods: info(x.code)?.offered_periods ?? [] });
     for (const g of (info(x.code)?.prerequisites ?? []).filter((g) => g.kind === "mandatory")) {
       const ok = active.some((p) => g.any_of.includes(p.code) && (p.status === "passed" || ordinal(terms(p).at(-1)!) < ordinal(x.start_term)));
-      if (!ok) issue("mandatory_prereq_missing", "error", x, `${x.code} needs ${g.any_of.join(" or ")} before it (mandatory).`, [], active.filter((p) => g.any_of.includes(p.code)).map((p) => p.item_id));
+      if (!ok) issue("mandatory_prereq_missing", "error", x, `${x.code} needs ${g.any_of.join(" or ")} before it (mandatory).`, [], active.filter((p) => g.any_of.includes(p.code)).map((p) => p.item_id), null, { missing_any_of: g.any_of.filter((c) => c !== x.code) });
     }
   }
   const byTerm = new Map<string, { ects: number; passed: number }>();
@@ -264,7 +304,7 @@ function validate(plan: PlanIn): S["ValidatePlanOut"] {
     semesters.set(semesterOf(t), s);
   }
   for (const s of semesters.values()) {
-    if (Math.abs(s.ects - target) > 5) issue("ects_off_target", "warning", null, `The semester from ${s.first} has ${s.ects} ECTS; the target is ${target}.`, [], [], s.first);
+    if (Math.abs(s.ects - target) > 5) issue("ects_off_target", "warning", null, `The semester from ${s.first} has ${s.ects} ECTS; the target is ${target}.`, [], [], s.first, { ects: Math.round(s.ects * 100) / 100, target });
   }
   const counts = { error: 0, warning: 0, info: 0 };
   for (const i of issues) counts[i.severity]++;

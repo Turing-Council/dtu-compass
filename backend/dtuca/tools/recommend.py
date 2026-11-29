@@ -22,6 +22,8 @@ from dtuca.catalogue.recommend import (
 from dtuca.catalogue.search import MAX_LIMIT, CourseFilter, InvalidCursorError
 from dtuca.catalogue.snapshot import DataAsOf
 from dtuca.domain.codes import normalise_code
+from dtuca.tools.courses import plan_fit
+from dtuca.tools.plans import PlanSource
 from dtuca.tools.registry import ToolCtx, ToolError, tool
 
 MAX_TEXT_CHARS = 2000
@@ -40,7 +42,7 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class RecommendCoursesIn(_Model):
+class RecommendCoursesIn(PlanSource):
     basket_codes: list[str] = Field(
         default_factory=list,
         max_length=MAX_BASKET,
@@ -54,7 +56,8 @@ class RecommendCoursesIn(_Model):
     )
     filter: CourseFilter = Field(
         default_factory=CourseFilter,
-        description="The same filter as search_courses; unset or empty means no restriction.",
+        description="The same filter as search_courses; unset or empty means no restriction. "
+        "`fits_terms` and `prereqs_met` also need a plan (plan_json, plan_link or plan_id).",
     )
     cursor: str | None = Field(
         default=None, max_length=200, description="next_cursor of the previous page, unchanged."
@@ -66,6 +69,11 @@ class RecommendCoursesIn(_Model):
         if not self.basket_codes and not (self.interests_text or "").strip():
             raise ValueError("give basket_codes, interests_text or both")
         return self
+
+
+def _recommend_cost(inp: RecommendCoursesIn) -> int:
+    """3, plus 1 when it checks every course against a plan (``fits_terms`` / ``prereqs_met``)."""
+    return 3 + (1 if inp.filter.fits_terms or inp.filter.prereqs_met else 0)
 
 
 class RecommendCoursesOut(RecommendPage):
@@ -80,7 +88,11 @@ class RecommendCoursesOut(RecommendPage):
     interests. Scores are cosine similarity of text embeddings; the basket (mean of its courses)
     and the text are weighted 50/50 when both are given. Leaves out the basket, near-duplicates of
     basket courses, and courses that overlap them in credit (point locks). `filter` is the same as
-    in search_courses (use `filter.within_codes` to rank a list you already have).
+    in search_courses (use `filter.within_codes` to rank a list you already have). To fill terms
+    of a plan, give the plan (`plan_json`, `plan_link`, or on /mcp your `plan_id`) with
+    `filter.fits_terms` (offered then, no schedule clash, not already in the plan) and
+    `filter.prereqs_met` (mandatory prerequisites covered by the plan); each item's `fits_terms`
+    says which of the terms it fits, so several terms need one call.
     Each item has the course fields of search_courses plus `score` and a `breakdown`: for every
     basket course and for the text, its `similarity` to the item and its `contribution` to `score`
     (the contributions add up to it). `prereqs_unlocked` lists courses that require a basket
@@ -93,10 +105,12 @@ class RecommendCoursesOut(RecommendPage):
     get_courses(detail="stats") for the shortlist.
     """,
     cost=3,
+    cost_of=_recommend_cost,
     http="POST",
 )
 def recommend_courses(ctx: ToolCtx, inp: RecommendCoursesIn) -> RecommendCoursesOut:
     snap = ctx.snapshot
+    fit = plan_fit(ctx, inp, inp.filter)  # before anything is embedded
     if snap.embeddings is None:
         raise ToolError(
             "embeddings_unavailable",
@@ -135,7 +149,7 @@ def recommend_courses(ctx: ToolCtx, inp: RecommendCoursesIn) -> RecommendCourses
         text_weight=_text_weight(),
     )
     try:
-        page = recommend(snap, req, vector, spec.duplicate_cosine if spec else 0.99)
+        page = recommend(snap, req, vector, spec.duplicate_cosine if spec else 0.99, fit)
     except InvalidCursorError as e:
         raise ToolError(
             "invalid_cursor",

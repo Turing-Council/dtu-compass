@@ -221,6 +221,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 3. **REST.**
    - Read-only tools that take only course parameters become `GET /api/v1/{name}?…` (cacheable).
    - Every tool that takes a plan, and every write, is `POST /api/v1/{name}`, so plans never appear in URLs, CDN logs or access logs.
+   - A read tool that only optionally takes a plan (`search_courses`) keeps its cacheable `GET` and gets a `POST` on the same path (`operation_id` `<name>_post`) with the plan fields; MCP and `/v1/tools` list one tool with the whole input.
    - FastAPI generates the OpenAPI spec, and the web client is generated from it.
 
 **Tool context `ToolCtx`** carries:
@@ -235,7 +236,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 - Every response carries `data_as_of`.
 - Lists use cursors and include a `next_steps` hint.
 - Errors are `{code, message, fix}`.
-- Validation issues are `{code, item_id, message, fix_ops[]}`. `fix_ops` are `edit_plan` ops that would resolve the issue, e.g. an `update` moving 02105 to an Autumn term, so an agent can apply them directly.
+- Validation issues are `{code, item_id, message, fix_ops[], …}` plus the structured facts clients word the issue from (`codes[]`, `related_item_ids[]`, `term`, `missing_any_of[]`, `slot`, `exam_slot`, `offered_periods[]`, `ects`, `target`; null or empty when they do not apply), so no client parses `message`. `fix_ops` are `edit_plan` ops that would resolve the issue, e.g. an `update` moving 02105 to an Autumn term, so an agent can apply them directly.
 - Course text is truncated unless `detail="full"`.
 - Text that didn't come from us is always in `*_untrusted` fields and is shown as plain text in the UI. That covers scraped DTU free text and every plan title, description and tag, including the caller's own plans, because they may have been imported or forked.
 
@@ -245,7 +246,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 
 | Tool | What it does | Notes |
 |---|---|---|
-| `search_courses(query?, filter, sort?, include?, cursor?, limit≤50)` | Search and filter courses. `query` matches code, title (fuzzy), teacher names and, on submit, meaning (semantic) | **`filter` (CourseFilter):** all SRCH-02/03 facets, ranges and exclusions, plus: <br>• `within_codes[]` (≤100): restrict to a given list, e.g. courses an agent read from the study regulations <br>• `teacher_id` <br>• `fits_terms[]` with `plan_id` / `plan_json` / `plan_link`: no clash and offered in that term (SRCH-04) <br>• `prereqs_met`: needs a plan (PLAN-07) <br>**`sort`:** includes the presets, e.g. `best_value`. <br>**`include`:** `facet_counts` (SRCH-05), `summary_stats` (SRCH-09). <br>**Results:** report `fits_terms` per course. |
+| `search_courses(query?, filter, sort?, include?, cursor?, limit≤50)` | Search and filter courses. `query` matches code, title (fuzzy), teacher names and, on submit, meaning (semantic) | **`filter` (CourseFilter):** all SRCH-02/03 facets, ranges and exclusions, plus: <br>• `within_codes[]` (≤100): restrict to a given list, e.g. courses an agent read from the study regulations <br>• `teacher_id` <br>• `fits_terms[]` with `plan_id` / `plan_json` / `plan_link` (tool inputs next to `filter`; `plan_id` only on `/mcp`, owner only): offered in that term, no schedule clash with the plan, not already in it (SRCH-04) <br>• `prereqs_met`: needs a plan; mandatory OR-groups covered by passed courses or courses planned before the term (PLAN-07) <br>**`sort`:** includes the presets, e.g. `best_value`. <br>**`include`:** `facet_counts` (SRCH-05), `summary_stats` (SRCH-09). <br>**Results:** report `fits_terms` per course. |
 | `get_courses(codes[1..100], academic_year?, detail=summary\|stats\|full)` | Batch course lookup | **`detail=full`:** at most 10 codes. Adds teachers with `person_id`, prerequisite OR-groups, `unlocks` (subsequent courses), `replaced_by` (successor of a discontinued course), `available_years`, and from M4 the k-anonymous `often_planned_with` and `planned_by_count`. <br>**`academic_year`:** returns that year's offering. <br>**Replaces:** `get_course` and `compare_courses`. |
 | `recommend_courses(basket_codes[]?, interests_text?, filter, limit, cursor?)` | The full recommender | 50/50 basket and text weighting, per-input breakdown, exclusions, and a `prereqs_unlocked` summary. <br>**Rank inside a list:** use `within_codes`. <br>**Fill several terms in one call:** use `fits_terms[]` and `prereqs_met`; each result says which terms it fits. <br>**Replaces:** `find_similar_courses`. |
 | `validate_plan(plan_id \| plan_json \| plan_link, groups?)` | Runs all PLAN-05 checks | **Returns:** the normalised plan (so it also decodes a plan link), issues with `fix_ops`, and ECTS totals per term (the target is checked per semester). <br>**`groups`:** optional list of `{label, codes[]}` (labels unique; a map would not pass strict mode), e.g. categories an agent read from the study regulations, gives ECTS sums per group. No pass/fail verdict: degree requirements are CAT-16 and not checked here. <br>**Access:** `plan_id` only on `/mcp`, for the owner. |

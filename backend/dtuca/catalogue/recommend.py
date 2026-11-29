@@ -20,6 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 from pydantic import BaseModel, Field
 
+from dtuca.catalogue.fit import PlanFit
 from dtuca.catalogue.search import (
     MAX_LIMIT,
     CourseFilter,
@@ -110,9 +111,9 @@ def _unlocked(snap: Snapshot, basket: set[str]) -> list[Unlocked]:
     return sorted(out, key=lambda u: (not u.mandatory_met, u.code))
 
 
-def _fingerprint(req: RecommendRequest) -> str:
+def _fingerprint(req: RecommendRequest, fit: PlanFit | None) -> str:
     basket = sorted(req.basket)
-    raw = f"{basket}|{req.text}|{req.filter.model_dump_json()}|{req.text_weight}"
+    raw = f"{basket}|{req.text}|{req.filter.model_dump_json()}|{req.text_weight}|{fit and fit.key}"
     return hashlib.blake2s(raw.encode(), digest_size=6).hexdigest()
 
 
@@ -121,8 +122,10 @@ def recommend(
     req: RecommendRequest,
     text_vector: NDArray[np.float32] | None,
     duplicate_cosine: float,
+    fit: PlanFit | None = None,
 ) -> RecommendPage:
-    """``req.basket`` holds normalised codes. Needs ``snap.embeddings`` and at least one input."""
+    """``req.basket`` holds normalised codes. Needs ``snap.embeddings`` and at least one input.
+    ``fit`` is the plan behind ``filter.fits_terms`` / ``prereqs_met`` (ValueError without it)."""
     emb = snap.embeddings
     if emb is None:
         raise ValueError("the snapshot has no embeddings")
@@ -158,7 +161,7 @@ def recommend(
         if b in snap.latest:
             locked.update(snap.latest[b].point_lock_codes)
     candidates = []
-    for c in sorted(matching(snap, req.filter) & emb.index.keys()):
+    for c in sorted(matching(snap, req.filter, fit) & emb.index.keys()):
         i = emb.index[c]
         if c in basket or c in locked:
             continue
@@ -169,7 +172,7 @@ def recommend(
         candidates.append(c)
     order = sorted(candidates, key=lambda c: -score[emb.index[c]])  # stable: ties by code
 
-    fp = _fingerprint(req)
+    fp = _fingerprint(req, fit)
     start = decode_offset(req.cursor, snap.release_id, fp) if req.cursor else 0
     end = start + req.limit
     items = []
@@ -196,7 +199,7 @@ def recommend(
         parts.sort(key=lambda p: -p.contribution)
         items.append(
             Recommendation(
-                **hit(snap, c).model_dump(),
+                **hit(snap, c, fit).model_dump(),
                 score=round(float(score[i]), 4),
                 breakdown=parts,
             )

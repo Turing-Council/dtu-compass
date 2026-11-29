@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 
 const DOWN = `http://localhost:${PORTS.downWeb}`;
+const API = `http://localhost:${PORTS.api}`;
 async function streamText(stream: NodeJS.ReadableStream): Promise<string> {
   let out = "";
   for await (const chunk of stream) out += chunk.toString();
@@ -30,7 +31,7 @@ test.describe("planner", () => {
     await expect(page.getByRole("button", { name: /^Edit 00120/ })).toHaveCount(2);
     await expect(page.getByText(/continues in Spring/)).toBeVisible();
 
-    await expect(checks(page).getByText("00700 clashes with 00101 in the weekly timetable.")).toBeVisible();
+    await expect(checks(page).getByText(/^00700 clashes with 00101 in the weekly timetable \(E1A, Autumn \d{4}\)\.$/)).toBeVisible(); // the check's own facts: slot and term
     await expect(page.getByRole("button", { name: /^Edit 00700/ })).toContainText("Clash");
     await checks(page).getByRole("button", { name: /^Apply fix: move 00700 to Spring/ }).click();
     await expect(checks(page).getByText(/clashes with/)).toHaveCount(0);
@@ -88,7 +89,7 @@ test.describe("planner", () => {
     await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible();
   });
 
-  test("Move to… moves a course without dragging; Fill this term suggests courses", async ({ page }) => {
+  test("Move to… moves a course without dragging; Fill this term suggests courses", async ({ page, request }) => {
     await fromTemplate(page);
     await page.getByRole("button", { name: /^Edit 00102/ }).click();
     const move = page.getByRole("combobox", { name: "Move to…" });
@@ -103,8 +104,21 @@ test.describe("planner", () => {
     await page.getByRole("button", { name: "Remove 00102" }).click();
     await expect(page.locator("[data-term$=spring]").first().getByRole("heading", { level: 3 })).toBeFocused();
     await expect(page.getByText("Removed 00102.")).toBeAttached();
+    await request.get(`${API}/__calls`); // clear the log
     await page.locator("[data-term$=autumn]").first().getByRole("button", { name: "Fill this term" }).click();
     await expect(page.getByText(/^Suggestions for Autumn/)).toBeVisible();
+    // SRCH-04 / PLAN-07: the plan goes with the call, and the API does the fitting (no client-side slot list).
+    const calls: string[] = await (await request.get(`${API}/__calls`)).json();
+    const recommend = calls.filter((c) => c.startsWith("/api/v1/recommend_courses "));
+    expect(recommend).toHaveLength(1);
+    const sent = JSON.parse(recommend[0].slice("/api/v1/recommend_courses ".length));
+    expect(sent.filter.fits_terms).toEqual([expect.stringMatching(/^\d{4}-autumn$/)]);
+    expect(sent.filter.prereqs_met).toBe(true);
+    expect(sent.filter.exclude_slots).toBeUndefined();
+    expect(sent.filter.periods).toBeUndefined();
+    expect(sent.plan_json.items.length).toBeGreaterThan(0);
+    expect(sent.plan_json.items[0].grade).toBeUndefined(); // grades never leave the browser
+    await expect(page.getByText(/prerequisites met/)).toBeVisible(); // the hint no longer tells students to check them
     await expect(page.getByText(/Rating \d\.\d\/5 \(\d+\)|No rating yet/).first()).toBeVisible(); // the same numbers as a search row
     await page.getByRole("button", { name: /^Add 009/ }).first().click();
     await expect(page.getByRole("button", { name: /^Edit 009/ }).first()).toBeVisible();
@@ -207,6 +221,18 @@ test.describe("planner", () => {
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "newer version" })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("plans"))).toBe(future);
+  });
+
+  test("every issue names its courses in Danish too, from the check's structured facts (#83)", async ({ page }) => {
+    const item = (item_id: string, code: string) => ({ item_id, code, start_term: "2027-autumn", status: "planned" });
+    const plan = { title: "Dansk", start_term: "2027-autumn", ects_target: 30, items: [item("a", "00101"), item("b", "00700"), item("c", "00110")] };
+    const store = { v: 1, active: "p1", plans: [{ id: "p1", versions: [{ plan, label: "seed", at: 1 }], cursor: 0 }] };
+    await page.addInitScript((value) => localStorage.setItem("plans", value), JSON.stringify(store));
+    await page.goto("/da/plan");
+    await expect(page.getByText(/^00700 er i konflikt med 00101 i ugeskemaet \(E1A, Efterår 2027\)\.$/)).toBeVisible();
+    await expect(page.getByText("00110 kræver 00105 i en tidligere periode (obligatorisk forudsætning).")).toBeVisible();
+    await expect(page.getByText(/ECTS planlagt, dit mål er 30\./)).toBeVisible();
+    await expect(page.getByText(/needs 00105|clashes with/)).toHaveCount(0); // no English `message` leaks into the Danish page
   });
 
   test("Danish planner", async ({ page }) => {

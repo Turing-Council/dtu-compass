@@ -37,14 +37,19 @@ CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=86400"
 NO_STORE = {"Cache-Control": "no-store"}
 
 
-def flatten(model: type[BaseModel]) -> tuple[type[BaseModel], dict[str, list[str]]]:
-    """Query-parameter model of ``model``: fields of nested models are inlined.
+def flatten(
+    model: type[BaseModel], skip: tuple[str, ...] = ()
+) -> tuple[type[BaseModel], dict[str, list[str]]]:
+    """Query-parameter model of ``model``: fields of nested models are inlined; ``skip`` fields
+    are left out.
 
     Returns it with ``{nested field name: [inlined field names]}`` so ``nest`` can undo it.
     """
     fields: dict[str, Any] = {}
     groups: dict[str, list[str]] = {}
     for name, f in model.model_fields.items():
+        if name in skip:
+            continue
         inner = f.annotation
         if isinstance(inner, type) and issubclass(inner, BaseModel):
             groups[name] = list(inner.model_fields)
@@ -117,7 +122,7 @@ def _signature(**params: Any) -> inspect.Signature:
 
 
 def _get_route(defn: ToolDef) -> Any:
-    flat, groups = flatten(defn.input_model)
+    flat, groups = flatten(defn.input_model, defn.post_fields)
 
     # A response changes with the release or with the tool's published shape; the path and
     # query are in the tag too so it stays correct where a tag is shared across URLs.
@@ -181,6 +186,26 @@ def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
                 **extra,
             },
         )
+        if defn.post_fields:  # same path: a call with a plan cannot be a GET
+            app.add_api_route(
+                f"/api/v1/{defn.name}",
+                _post_route(defn),
+                methods=["POST"],
+                operation_id=f"{defn.name}_post",
+                summary=f"{defn.name} (with a plan)",
+                description=f"{defn.description}\n\nThis POST also takes "
+                f"{', '.join(defn.post_fields)}.",
+                tags=["tools"],
+                response_model=None,
+                responses={
+                    200: {"model": defn.output_model, "description": "Tool output"},
+                    **errors,
+                    401: {
+                        "model": ErrorBody,
+                        "description": "plan_id needs a signed-in caller (/mcp only)",
+                    },
+                },
+            )
 
     @app.get("/v1/tools", include_in_schema=False)
     async def list_tools(response: Response) -> list[dict[str, Any]]:
