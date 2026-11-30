@@ -18,11 +18,23 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 | `APP_ENV` | `development` (default) or anything else (`production`, `staging`): outside development `PUBLIC_API_URL` is mandatory. Production sets `production` (`infra/dokploy/docker-compose.yml`). |
 | `INTERNAL_API_SECRET` | Shared secret, **same value on the api and the web**. The web server adds `X-Client-IP` (the visitor's address) and `X-Internal-Auth` (this secret) to its server-side API calls (SSR, server functions); the api believes `X-Client-IP` only when `X-Internal-Auth` matches (constant-time compare). Without it on the api, both headers are ignored; without it on the web, nothing is sent. Never logged. Generate with `openssl rand -hex 32`. The web proxy strips both headers from browser requests. |
 | `INTERNAL_PEER_CIDRS` | Optional: when set, a forwarded `X-Client-IP` is also required to come from a peer inside these CIDRs (the web's Docker network). The api refuses to start if `INTERNAL_API_SECRET` is shorter than 32 characters, and logs once at startup whether forwarding is on. `API_URL` on the web must be the internal URL so the secret never crosses Cloudflare. Rotation and threat model: ADR-006. |
+| `SENTRY_DSN` | Turns on Sentry errors and tracing (OPS-03); unset or blank, Sentry is off. No request bodies, cookies or client IPs are sent; plan-link, share-slug and webhook-token strings are redacted. A secret: never commit it. |
+| `SENTRY_ENVIRONMENT` | Environment tag; unset, Sentry shows `production`. |
+| `SENTRY_TRACES_SAMPLE_RATE` | Share of requests traced, 0 to 1 (default 0.01); anything else stops the api at startup. `/healthz` and `/readyz` are never traced. `SENTRY_RELEASE` is not set at runtime: it is baked into the image at build time (build arg), passed by CI (`images.yml`, the git SHA). |
 | `TRUSTED_CLIENT_IP_HEADER` (web) | `cf-connecting-ip` in production: how the web learns the visitor's address (safe because the origin is reachable through the Cloudflare Tunnel only). `TRUSTED_PROXY=1` trusts the last `X-Forwarded-For` entry instead. With neither, the web has no client key and forwards nothing. |
 
 A malformed CIDR list or limit stops the api at startup with a message naming the variable.
 Production passes them in `infra/dokploy/docker-compose.yml`; the full list and the deployment
 steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
+
+## Sentry (OPS-03, ADR-009)
+
+- Where: Sentry org `turing-development-hub` (EU, `https://de.sentry.io`), projects `dtu-compass-api` and `dtu-compass-web`.
+- Env vars: the `SENTRY_*` rows in the tables above. Release = git SHA, baked into both images by the Images workflow.
+- Source maps: the web image build uploads them and creates the release when the `SENTRY_AUTH_TOKEN` repo secret is set (BuildKit secret, never in a layer). Unset, CI logs a notice and skips it.
+- Rotate `SENTRY_AUTH_TOKEN`: `sentry token create ...`, `gh secret set SENTRY_AUTH_TOKEN`, then revoke the old token in Sentry (Settings, Auth Tokens).
+- Rotate a DSN: add a new client key in the project, update `SENTRY_DSN` in Dokploy, redeploy, then disable the old key.
+- Test issues: resolve them after a check.
 
 ## Feedback retention (FDB-04)
 

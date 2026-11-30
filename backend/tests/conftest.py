@@ -1,4 +1,5 @@
 import hashlib
+import os
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from dtuca.pipeline.fetch.sources import (
     grades_page,
 )
 from dtuca.pipeline.sources.v1 import files as v1_files
+
+os.environ.pop("SENTRY_DSN", None)  # tests never report
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pipeline"
 V1_FIXTURES = Path(__file__).parent / "fixtures" / "v1"
