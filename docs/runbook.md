@@ -36,6 +36,20 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
 - Rotate a DSN: add a new client key in the project, update `SENTRY_DSN` in Dokploy, redeploy, then disable the old key.
 - Test issues: resolve them after a check.
 
+## CDN cache purge on publish and rollback (PERF-03, §4.6)
+
+Cloudflare caches course and template pages and the catalogue GETs under the cache tag `release`. After `publish` or `rollback` (including `run --publish` and `import --publish`) the pipeline waits until `/readyz` answers with the new release id and nothing else for about 40 s (each api worker, `API_WORKERS`, has its own snapshot that polls the database every 30 s, and `/readyz` hits a random one), then purges the tag. If that does not happen within 120 s it warns, logging the last id it saw, and purges anyway.
+
+| Variable (pipeline container) | Meaning |
+|---|---|
+| `CLOUDFLARE_PURGE_TOKEN` | Secret. A Cloudflare API token with only `Zone > Cache Purge` on the compass zone. Never commit it or log it. |
+| `CLOUDFLARE_ZONE_ID` | The zone id of the compass domain (Cloudflare dashboard, zone overview). |
+| `API_READYZ_URL` | Where the pipeline reaches the api's readiness endpoint: `http://compass-api-internal:8000/readyz` in the Dokploy stack. |
+
+- Off unless all three are set (one info line in the log). Purging is best effort: a failure or timeout is logged as a warning and never fails the publish or rollback; the 5 minute `s-maxage` is the backstop, so stale pages last at most that long.
+- Purge by hand: `curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"tags":["release"]}' https://api.cloudflare.com/client/v4/zones/$ZONE/purge_cache`.
+- Pages carry `Cache-Tag: release` from `web/next.config.ts` (course and template routes, `/da/…` too), the catalogue API GETs from `backend/dtuca/api/rest.py`. `/plan`, `/s/*` and anything per-user never carry it.
+
 ## Feedback retention (FDB-04)
 
 Feedback rows are deleted after 90 days or when resolved or wontfix. In production a daily Dokploy schedule runs it (`infra/dokploy/README.md`); by hand:

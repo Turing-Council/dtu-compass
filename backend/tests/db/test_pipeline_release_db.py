@@ -132,6 +132,18 @@ def test_second_publish_and_rollback(session: Session, pipeline_store: RawStore)
         publish(session, second.release_id)
 
 
+def test_publish_and_rollback_purge_the_cdn_tag_for_the_live_release(
+    session: Session, pipeline_store: RawStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    purged: list[int] = []
+    monkeypatch.setattr("dtuca.pipeline.publish.purge_release_tag", purged.append)
+    first = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
+    second = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
+    assert purged == [first.release_id, second.release_id]
+    rollback(session)
+    assert purged[-1] == first.release_id  # the id the api must now report, not the rolled-back one
+
+
 def test_failed_validation_leaves_a_candidate_and_nothing_published(
     session: Session, pipeline_store: RawStore
 ) -> None:
