@@ -26,6 +26,8 @@ export function Unavailable() {
   const t = TEXT[useSyncExternalStore(noop, lang, () => "en" as const)];
   return (
     <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-14 sm:px-6">
+      {/* The error boundary's render carries no route metadata, so name the document here (React hoists it to <head>). */}
+      <title>{`${t.eyebrow} · DTU Compass`}</title>
       <p className="label-mono text-muted-foreground">{t.eyebrow}</p>
       <h1 className="mt-3 text-h1">{t.h1}</h1>
       <p className="mt-3 max-w-prose text-muted-foreground">{t.body}</p>

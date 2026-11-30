@@ -34,7 +34,7 @@ Severity is axe's impact where axe found it, otherwise our estimate.
 | 8 | Footer links (18 px high) and "Surprise me" (18 px) were below the 24 px target size. They passed the spacing exception only by 2 px. | 2.5.8 | minor | `site-footer.tsx`, `(home)/page.tsx` | Fixed: `min-h-6` |
 | 9 | Standalone links on the course page (sources, "More courses like", "Their courses") were 19 to 23 px high. | 2.5.8 | minor | `course-page.tsx` | Fixed: `min-h-6` |
 | 10 | Real screen-reader behaviour of the planner's live regions and the sr-only grade table is unverified. | 4.1.3 | open question | planner, grade chart | Filed #99 |
-| 11 | Pages outside J1 (info pages, `/da` home, search and plan, styleguide, error states) are not in the axe scan. | UX-01 | open question | | Filed #100 |
+| 11 | Pages outside J1 (info pages, `/da` home, search and plan, styleguide, error states) were not in the axe scan. | UX-01 | open question | | Done in #100, see the next section |
 
 ### Section 5 #18: Pass and 7 share a colour
 
@@ -51,6 +51,17 @@ The legend names each pattern ("Hatched: not passed", "Dotted: passed (pass/fail
 The bars also became non-stretched SVG (percent units, no `viewBox`): with the old `preserveAspectRatio="none"` the patterns were stretched into ellipses and wide stripes.
 
 ![Pass/fail, light](img/passfail-light.png) ![Pass/fail, dark](img/passfail-dark.png)
+
+## Pages beyond J1 (issue #100)
+
+`e2e/a11y.spec.ts` now also scans, in light and dark: `/da`, `/da/search`, `/da/plan`, `/about`, `/faq`, `/methodology`, `/data`, `/privacy`, `/styleguide`, the course 404s (unknown course, year not offered, `/da`), the unavailable state (API answering 503 on the course page and search; a wrong `API_URL` on the course page) and the degraded home page with the API down (it has no error boundary). Each case first checks its own heading, so it can't scan some other page. `A11Y_ALL=1` found two things, both fixed:
+
+| # | Finding | WCAG | Severity | Where | Status |
+|---|---|---|---|---|---|
+| 12 | The unavailable state (served by the route error boundaries) had no `<title>`: the boundary's render carries no route metadata. | 2.4.2 | serious | `components/unavailable.tsx` | Fixed: it renders its own `<title>` |
+| 13 | `/styleguide` had three `search` landmarks with no distinct name (the header's and the form specimen, which shows once per theme). | 1.3.1 (best practice) | moderate | `styleguide/page.tsx` | Fixed: the specimen is `aria-hidden` and `inert` |
+
+Nothing moderate or minor is left open on these pages. The keyboard spec (`a11y-keyboard.spec.ts`) was not extended to them.
 
 ## Checked and found fine
 
