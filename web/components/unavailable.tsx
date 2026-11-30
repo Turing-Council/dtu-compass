@@ -21,7 +21,7 @@ const noop = () => () => {};
 // The error boundary is a client component and can't read request headers: take the language from <html lang>.
 const lang = () => (document.documentElement.lang === "da" ? "da" : "en");
 
-/** Calm state when the catalogue isn't available, rendered by the error boundaries (error.tsx, global-error.tsx). Reports `error` (OPS-03). */
+/** Calm state when the catalogue isn't available, rendered by the route error boundaries (error.tsx). Reports `error` (OPS-03). */
 export function Unavailable({ error }: { error: unknown }) {
   const l = useSyncExternalStore(noop, lang, () => "en" as const);
   const t = TEXT[l];

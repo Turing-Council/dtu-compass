@@ -50,7 +50,7 @@ Sentry org `turing-development-hub` (EU, `https://de.sentry.io`), projects `dtu-
 - `SENTRY_AUTH_TOKEN` is a GitHub repo secret (scope `org:ci`), readable by `workflow_dispatch` and branch pushes (ADR-008). Accepted for this scope; only the `build` job of `images.yml` uses it.
 - Sentry becomes a new processor: add it to the `PRIV-01` processing record. A new secret needs a rotation routine.
 - The web container serves the tunnel. It forwards the visitor IP to Sentry (SDK 11.20 cannot turn this off), and Sentry derives an approximate location (country/city) from it before dropping the IP, so error reports carry that location.
-- Early client errors are missed (lazy load). Client render errors caught by `error.tsx` and `global-error.tsx` are reported through the same lazy import (`lib/report-error.ts`, `#138`); only when `<meta name="sentry">` is present.
+- Early client errors are missed (lazy load). Client render errors caught by `error.tsx` are reported through the same lazy import (`lib/report-error.ts`, `#138`); only when Sentry is on. `global-error.tsx` is not added: a custom one costs about 0.5 KB of first-load JS on every route (`PERF-03`), left for a maintainer decision.
 - A release names the running SHA, so an event maps to exact code.
 - No staging: end-to-end checks run locally against CI-built images before a DSN is set in production.
 

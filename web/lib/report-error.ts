@@ -1,10 +1,10 @@
-// Reports errors caught by the error boundaries (error.tsx, global-error.tsx) to Sentry (OPS-03, ADR-009).
+// Reports errors caught by the error boundaries (error.tsx) to Sentry (OPS-03, ADR-009).
 // The SDK is loaded with import(), so it stays out of first-load JS (PERF-03); with Sentry off nothing is requested.
 const reported = new WeakSet<object>();
 let sdk: Promise<Pick<typeof import("@sentry/nextjs"), "init" | "captureException" | "captureRouterTransitionStart">> | undefined;
 
 /** Starts the lazy SDK chunk, once. Called by instrumentation-client.ts only when `<meta name="sentry">` is present;
- * `load` is a seam for tests. Its promise is the "Sentry is on" flag, since global-error.tsx replaces the layout that owns the meta. */
+ * `load` is a seam for tests. Its promise is the "Sentry is on" flag, not the meta, which an error boundary may unmount. */
 export const loadSentry = (load: () => NonNullable<typeof sdk> = () => import("@sentry/nextjs")) => (sdk ??= load());
 
 /** Sends a client render error once. The client options (instrumentation-client.ts) scrub it (PRIV-02). */
