@@ -224,26 +224,23 @@ def _feasible(groups: list[list[frozenset[str]]]) -> bool:
 
 def _blockers(groups: list[list[frozenset[str]]]) -> list[int]:
     """Indices of an irreducible set of courses that cannot be scheduled together (drop each one in
-    order while the rest still cannot); empty when they can. ``validate`` and ``PlanIndex.fits``
-    both use this, with the same order, so they name the same courses."""
+    order while the rest still cannot); empty when they can. Courses in a pairwise clash are tried
+    first, so an unrelated pair (reported on its own) falls out while one the joint clash needs
+    stays. ``validate`` and ``PlanIndex.fits`` both use this, with the same order, so they name
+    the same courses."""
     if _feasible(groups):
         return []
     keep = list(range(len(groups)))
-    for i in list(keep):
+    paired = [
+        k
+        for k, g in enumerate(groups)
+        if any(_overlap(g, h) for j, h in enumerate(groups) if j != k)
+    ]
+    for i in paired + [k for k in keep if k not in paired]:
         rest = [j for j in keep if j != i]
         if not _feasible([groups[j] for j in rest]):
             keep = rest
     return keep
-
-
-def _unpaired(groups: list[list[frozenset[str]]]) -> list[int]:
-    """Indices of the courses that clash pairwise with no other of ``groups``: a pair already
-    reported must not hide (or be named in) a joint clash, whatever the item order."""
-    return [
-        k
-        for k, g in enumerate(groups)
-        if not any(_overlap(g, h) for j, h in enumerate(groups) if j != k)
-    ]
 
 
 def _schedule_clash(
@@ -290,7 +287,6 @@ def _joint_issues(active: list[PlanItem], view: CatalogueView) -> list[Issue]:
             if alts and term in _terms(i, view[i.code]):
                 here.setdefault(i.code, (i, alts))
         items = list(here.values())
-        items = [items[k] for k in _unpaired([alts for _, alts in items])]
         blocked = [items[k] for k in _blockers([alts for _, alts in items])]
         movable = [(i, alts) for i, alts in blocked if i.status is not Status.PASSED]
         if len(blocked) < 3 or not movable:  # a pair is reported by the pairwise check
@@ -647,7 +643,6 @@ class PlanIndex:
         others = list(self._blocks[t].values())
         if any(_overlap(mine, theirs) for theirs in others):
             return True
-        others = [others[k] for k in _unpaired(others)]
         blocked = _blockers([*others, mine])
         return len(blocked) >= 3 and len(others) in blocked  # the candidate is the last one
 
