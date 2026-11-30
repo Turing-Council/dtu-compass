@@ -1,6 +1,6 @@
 """Normaliser: raw store -> release rows (CAT-01, 07..13, 17, PLAN-12); regressions §5 #14, #15."""
 
-from datetime import date
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -444,7 +444,7 @@ def test_no_data_for_the_latest_year_flags_nothing(pipeline_store: RawStore) -> 
 
 
 def test_as_of_dates_and_parse_counts(rows: ReleaseRows) -> None:
-    today = date.today()  # the fixtures were stored today
+    today = datetime.now(UTC).date()  # the store dates fetches in UTC (fetch/store.py)
     assert (rows.info_as_of, rows.grades_as_of, rows.evals_as_of) == (today, today, today)
     assert rows.sources["parse"]["info"]["ok"] == 5  # 02105 x2, 02002, KU002, MA100
     assert rows.sources["parse"]["info"]["skipped"] == 1  # 01005 is not offered: not a failure
