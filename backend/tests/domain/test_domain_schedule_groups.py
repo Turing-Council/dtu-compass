@@ -225,3 +225,29 @@ def test_independent_alternatives_do_not_conflict() -> None:
     math = info("01001", MATH_1A)
     wed_or_fri = info("62074", WED_OR_FRI)
     assert joint(math, wed_or_fri, simple("X", "E2B"), simple("Y", "E5B")) == []
+
+
+def test_joint_clash_is_not_masked_by_an_unrelated_pair() -> None:  # #98
+    math, x, y = info("01001", MATH_1A), simple("X", "E2B"), simple("Y", "E4B")
+    p, q = simple("P", "E5A"), simple("Q", "E5A")  # clash pairwise, unrelated to the rest
+    view = {c.code: c for c in (math, x, y, p, q)}
+    for order in ((math, x, y, p, q), (p, q, math, x, y), (p, math, x, q, y), (math, p, q, x, y)):
+        found = [set(c) for c in joint(*order)]
+        assert {"01001", "X", "Y"} in found and {"P", "Q"} in found
+        plan = Plan(tuple(PlanItem(c.code, c.code, AUTUMN) for c in order if c is not y))
+        assert not PlanIndex(plan, view).fits(y, AUTUMN)
+
+
+def test_a_pair_member_the_joint_clash_needs_stays_in_it() -> None:  # review of #98
+    def alt(code: str, *groups: tuple[str, ...]) -> CourseInfo:
+        slots = tuple(s for g in groups for s in g)
+        return CourseInfo(code, 5.0, (Period.AUTUMN,), slots=slots, schedule_groups=groups)
+
+    c, d = alt("C", ("E1A",), ("E2A",)), alt("D", ("E1A", "E2A"))  # clash pairwise
+    a, b, e = alt("A", ("E1A",), ("E3A",)), alt("B", ("E2A",), ("E3A",)), alt("E", ("E3A",))
+    view = {x.code: x for x in (a, b, c, d, e)}
+    for order in ((d, c, a, b, e), (c, a, b, e, d)):
+        found = [set(codes) for codes in joint(*order)]
+        assert {"C", "D"} in found and any(len(f) > 2 for f in found)
+    plan = Plan(tuple(PlanItem(x.code, x.code, AUTUMN) for x in (d, c, a, b)))
+    assert not PlanIndex(plan, view).fits(e, AUTUMN)
