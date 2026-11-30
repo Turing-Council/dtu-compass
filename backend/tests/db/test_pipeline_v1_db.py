@@ -3,7 +3,7 @@
 import gzip
 import json
 from collections.abc import Callable, Iterator
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -48,7 +48,7 @@ def test_snapshot_has_v1_history_and_our_current_pages(
     assert release is not None
     v1 = release.sources_json["v1"]
     assert v1["commit"] == COMMIT and len(v1["files"]) == 13 and v1["used"]["offerings"] == 7
-    assert release.sources_json["fetched"]["info"] == date.today().isoformat()  # our fetch dates
+    assert release.sources_json["fetched"]["info"] == datetime.now(UTC).date().isoformat()
     assert {"v1_info", "v1_grades", "v1_evals"} <= set(result.report.parse)
 
     snap = Snapshot.build(load_data(session, result.release_id))
