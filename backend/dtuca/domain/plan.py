@@ -224,12 +224,19 @@ def _feasible(groups: list[list[frozenset[str]]]) -> bool:
 
 def _blockers(groups: list[list[frozenset[str]]]) -> list[int]:
     """Indices of an irreducible set of courses that cannot be scheduled together (drop each one in
-    order while the rest still cannot); empty when they can. ``validate`` and ``PlanIndex.fits``
-    both use this, with the same order, so they name the same courses."""
+    order while the rest still cannot); empty when they can. Courses in a pairwise clash are tried
+    first, so an unrelated pair (reported on its own) falls out while one the joint clash needs
+    stays. ``validate`` and ``PlanIndex.fits`` both use this, with the same order, so they name
+    the same courses."""
     if _feasible(groups):
         return []
     keep = list(range(len(groups)))
-    for i in list(keep):
+    paired = [
+        k
+        for k, g in enumerate(groups)
+        if any(_overlap(g, h) for j, h in enumerate(groups) if j != k)
+    ]
+    for i in paired + [k for k in keep if k not in paired]:
         rest = [j for j in keep if j != i]
         if not _feasible([groups[j] for j in rest]):
             keep = rest
