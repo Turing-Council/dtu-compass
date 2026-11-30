@@ -38,7 +38,7 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
 
 ## CDN cache purge on publish and rollback (PERF-03, §4.6)
 
-Cloudflare caches course and template pages and the catalogue GETs under the cache tag `release`. After `publish` or `rollback` (including `run --publish` and `import --publish`) the pipeline waits until `/readyz` answers with the new release id 4 times in a row (the api has 2 workers, each with its own snapshot that polls the database about every 30 s), then purges the tag. If it waits 120 s in vain it warns and purges anyway.
+Cloudflare caches course and template pages and the catalogue GETs under the cache tag `release`. After `publish` or `rollback` (including `run --publish` and `import --publish`) the pipeline waits until `/readyz` answers with the new release id and nothing else for about 40 s (each api worker, `API_WORKERS`, has its own snapshot that polls the database every 30 s, and `/readyz` hits a random one), then purges the tag. If that does not happen within 120 s it warns, logging the last id it saw, and purges anyway.
 
 | Variable (pipeline container) | Meaning |
 |---|---|

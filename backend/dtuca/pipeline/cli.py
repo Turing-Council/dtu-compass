@@ -395,6 +395,7 @@ def _parity(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO)  # the CDN purge (cdn.py) reports through logging
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # else one line per fetched page
     if args.command in ("fetch",):
         return asyncio.run(_fetch(args))
     if args.command == "run":
