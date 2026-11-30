@@ -6662,6 +6662,16 @@
             },
             "description": "Invalid input"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too many calls from this address (see Retry-After)"
+          },
           "503": {
             "content": {
               "application/json": {
