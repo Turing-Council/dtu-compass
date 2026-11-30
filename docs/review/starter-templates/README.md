@@ -6,6 +6,8 @@ Prepared for the maintainer. Nothing here is approved: approval is a human decis
 
 A throwaway Postgres 16 and the real catalogue: the raw store with the 2026-2027 DTU pages plus the cached v1 history, `run --sources v1,info,grades,evals --years 2020-2021..2026-2027 --no-fetch --publish`, then `python -m dtuca.pipeline templates draft --start-year 2027`. The release has no embeddings (no model on the machine); templates do not use them. Result: 20 programmes drafted, all 20 balanced. Catalogue year used: 2026-2027. The sheets were regenerated after #97 (alternative schedule slots, migration 0006) landed: the first version was drafted with every listed slot of a course treated as occupied (19 of 20 balanced). The template ids did not change.
 
+The four sheets were regenerated after the foundation cap (#135, #106): see "Regenerated sheets" below. They come from the raw-store release without v1 history described under "Before and after, all 20 programmes", not from this first release, and each sheet says so in its header.
+
 ## How the programmes were chosen
 
 The catalogue has no enrolment per programme. Each BSc programme's courses come from the 'Polytechnical foundation (BSc)' and 'Programme specific course (BSc)' headings on the course pages (2026-2027, courses not discontinued). Popularity here is the sum of `students_per_term` over a programme's own (programme-specific) courses, i.e. how many seats per term its specific content fills; the foundation courses are shared by all programmes and say nothing about one of them. The number of courses breaks ties. The top five, plus the programmes named in #72:
@@ -25,10 +27,10 @@ General Engineering, Human Life Science Engineering and Data Science and Managem
 
 | Programme | Template id | ECTS (sem 1 / sem 2) | Preparer's read | Sheet |
 |---|---|---|---|---|
-| General Engineering | `253a0303-78e2-5759-81d0-e22922090f8c` | 30 / 30 | Usable with a look. | [general-engineering.md](general-engineering.md) |
-| Human Life Science Engineering | `65ba8076-ca91-507e-9f7a-4651cfd0b7d3` | 30 / 30 | Usable with a look. | [human-life-science-engineering.md](human-life-science-engineering.md) |
-| Data Science and Management | `5479d072-d427-5b39-afc6-a8cbe3dea53b` | 30 / 30 | Needs changes. | [data-science-and-management.md](data-science-and-management.md) |
-| Software Technology | `131105e8-c964-5db5-82d1-d2e46e7bcb2a` | 30 / 30 | Not ready. | [software-technology.md](software-technology.md) |
+| General Engineering | `253a0303-78e2-5759-81d0-e22922090f8c` | 30 / 30 | Usable with a look (unchanged). | [general-engineering.md](general-engineering.md) |
+| Human Life Science Engineering | `65ba8076-ca91-507e-9f7a-4651cfd0b7d3` | 30 / 30 | Usable with a look (unchanged); check that Chemistry for life sciences (26050) is not needed. | [human-life-science-engineering.md](human-life-science-engineering.md) |
+| Data Science and Management | `5479d072-d427-5b39-afc6-a8cbe3dea53b` | 30 / 30 | Needs changes, less than before (Statistics lands in June; chemistry and bioengineering still in). | [data-science-and-management.md](data-science-and-management.md) |
+| Software Technology | `131105e8-c964-5db5-82d1-d2e46e7bcb2a` | 30 / 30 | Usable with a look (was: not ready). | [software-technology.md](software-technology.md) |
 
 ## Reading the sheets
 
@@ -85,7 +87,18 @@ Every programme keeps Mathematics 1a and 1b (01001, 01002). The four programmes 
 | Data Science and Management | 01001, 02002, 26020, 42009, 42010 | 01002, 27020, 02170, 02403 (Jun), 63852 (Aug) |
 | Software Technology | 01001, 02100, 01017, 02104 (Jan) | 01002, 26021, 02105, 02161, 02403 (Jun) |
 
-The per-programme sheets above still show the drafts from before this change. Regenerate them from the new `templates draft` report before you approve anything.
+### Regenerated sheets (#106)
+
+The four sheets were regenerated from `templates draft --start-year 2027 --dry-run` on that same raw-store release (info, grades and evals; no v1 history; DTU pages fetched 2026-11-29, release built 2026-11-30). The first drafts came from the full release with the v1 history (PR #95), so the comparison below mixes two causes: the cap, and a release that has no grade counts, hence no seat counts, for courses such as Statistics 02402, Physics 10060 and Chemistry for life sciences 26050 (shown as `n/a` in the sheets, counted as 0 in the foundation order, ties by course code). The "before" columns of the 20-programme table above were measured on this same release and match the first sheets' course counts, so the cap is the main change; the one visible data effect is the choice among equivalent or tied foundation courses (Human Life Science Engineering loses 26050, Data Science and Management gets Statistics as 02403 in June, Software Technology gets Chemistry 26021 and 02403). Run `templates draft` on the production release and compare with the sheets before approving.
+
+| Programme | Courses placed, first draft | Now | Programme-specific | Foundation ECTS | Left out (of candidates) |
+|---|---|---|---|---|---|
+| General Engineering | 9 | 10 | 1 → 4 (01017, 26805, 10080, 01035) | 55 → 40 | 58 → 57 of 67 |
+| Human Life Science Engineering | 9 | 10 | 1 → 4 (23220, 23214, 23256, 26400) | 55 → 40 | 29 → 28 of 38 |
+| Data Science and Management | 9 | 10 | 1 → 4 (42009, 42010, 02170, 63852) | 55 → 40 | 20 → 19 of 29 |
+| Software Technology | 8 | 9 | 0 → 4 (01017, 02104, 02105, 02161) | 55 → 40 | 16 → 14 of 23 |
+
+Every sheet now has a "Changes since the first draft" section. Open points per programme: General Engineering and Human Life Science Engineering lose Physics (10060), and Human Life Science Engineering also its chemistry (26050); Data Science and Management still has chemistry and bioengineering in and Statistics too late for its data science courses; Software Technology has chemistry 26021 where a software student probably wants something else. All four still need the regulations (CAT-16) for a final subset.
 
 ## Approve commands
 
