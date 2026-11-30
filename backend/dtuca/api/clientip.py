@@ -74,6 +74,20 @@ def in_cidrs(ip: str, cidrs: tuple[Network, ...]) -> bool:
     return any(addr in n for n in cidrs if n.version == addr.version)
 
 
+def bucket(ip: str | None) -> str:
+    """The address a limit is counted for: an IPv6 /64 (one subscriber holds the whole range),
+    an IPv4 address as is, ``unknown`` when there is none."""
+    try:
+        addr = ipaddress.ip_address(ip or "")
+    except ValueError:
+        return "unknown"
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
 def check_env(env: Mapping[str, str] = os.environ) -> None:
     """Fail fast on a bad ``TRUSTED_PROXY_CIDRS``; warn when none is set."""
     if not cidrs_from_env(PROXY_VARS, env):

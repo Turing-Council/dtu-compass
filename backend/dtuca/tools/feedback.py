@@ -8,7 +8,6 @@ Rate limit (SEC-03): campus NAT shares a few IPs, so DTU egress ranges
 ``FEEDBACK_RATE_PER_HOUR`` (default 30), counted in memory per replica.
 """
 
-import ipaddress
 import logging
 import os
 import threading
@@ -23,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from dtuca.api.clientip import ConfigError, cidrs_from_env, in_cidrs
+from dtuca.api.clientip import ConfigError, bucket, cidrs_from_env, in_cidrs
 from dtuca.catalogue.snapshot import DataAsOf
 from dtuca.db.models import Feedback
 from dtuca.domain.codes import normalise_code
@@ -83,20 +82,6 @@ _lock = threading.Lock()
 def reset_rate_limit() -> None:
     with _lock:
         _hits.clear()
-
-
-def bucket(ip: str | None) -> str:
-    """The address a limit is counted for: an IPv6 /64 (one subscriber holds the whole range),
-    an IPv4 address as is, ``unknown`` when there is none."""
-    try:
-        addr = ipaddress.ip_address(ip or "")
-    except ValueError:
-        return "unknown"
-    if isinstance(addr, ipaddress.IPv6Address):
-        if addr.ipv4_mapped:
-            return str(addr.ipv4_mapped)
-        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
-    return str(addr)
 
 
 def check_env(env: Mapping[str, str] = os.environ) -> None:

@@ -20,7 +20,7 @@ from dtuca.api.mcp import McpEndpoint, security_from_env
 from dtuca.api.rest import NO_STORE, mount_rest
 from dtuca.catalogue.snapshot import Snapshot, SnapshotHolder
 from dtuca.db.session import database_url
-from dtuca.tools import feedback
+from dtuca.tools import feedback, ratelimit
 from dtuca.tools.registry import REGISTRY, Registry, ToolError
 
 
@@ -68,6 +68,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         clientip.check_env()  # a bad CIDR or limit stops the server here, not every request
         feedback.check_env()
+        ratelimit.check_env()
         auth.check_env()
         owned = None
         if snapshots is None and os.environ.get("DATABASE_URL"):
@@ -96,9 +97,7 @@ def create_app(
 
     @app.exception_handler(ToolError)
     async def tool_error(request: Request, e: ToolError) -> JSONResponse:
-        return JSONResponse(
-            e.body(), status_code=e.status, headers={**NO_STORE, **getattr(e, "headers", {})}
-        )
+        return JSONResponse(e.body(), status_code=e.status, headers={**NO_STORE, **e.headers})
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, e: RequestValidationError) -> JSONResponse:
