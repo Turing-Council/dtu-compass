@@ -121,7 +121,10 @@ function Components() {
         <Button variant="destructive">Remove</Button>
       </div>
       <div className="flex flex-col gap-3">
-        <SearchForm landmarkLabel="Example search" />
+        {/* A specimen, shown once per theme: hidden from AT and inert, so the page keeps one search landmark (the header's). */}
+        <div aria-hidden inert>
+          <SearchForm />
+        </div>
         <label className="flex flex-col gap-1.5">
           <span className="text-caption">Plan name</span>
           <Input defaultValue="BSc Software Technology, start 2027" />

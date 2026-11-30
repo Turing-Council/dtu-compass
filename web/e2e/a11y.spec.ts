@@ -31,6 +31,15 @@ async function templatePlan(page: Page) {
   await expect(page.getByRole("complementary", { name: "Checks" }).getByText(/clashes with/)).toBeVisible();
 }
 
+const DOWN = `http://localhost:${PORTS.downWeb}`;
+const UNAVAILABLE = "The course catalogue is not available right now";
+
+/** Opens a page and checks it is the intended state (its h1), so a mock change can't make a case scan some other page. */
+async function reach(page: Page, url: string, heading: string | RegExp) {
+  await page.goto(url);
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+}
+
 const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "home", run: (p) => p.goto("/") },
   { name: "search", run: (p) => p.goto("/search?q=algorithms") },
@@ -70,7 +79,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     name: "plan (da)",
     run: async (p) => {
       await p.goto("/da/plan");
-      await expect(p.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(p.getByRole("heading", { name: "Start en plan" })).toBeVisible();
     },
   },
   { name: "about", run: (p) => p.goto("/about") },
@@ -79,13 +88,14 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "data", run: (p) => p.goto("/data") },
   { name: "privacy", run: (p) => p.goto("/privacy") },
   { name: "styleguide", run: (p) => p.goto("/styleguide") },
-  { name: "course not found", run: (p) => p.goto("/course/00199") },
-  { name: "course not found, year", run: (p) => p.goto("/course/00105/2019-2020") },
-  { name: "course not found (da)", run: (p) => p.goto("/da/course/00199") },
-  { name: "unavailable (503), course", run: (p) => p.goto(`http://localhost:${PORTS.downWeb}/course/00105`) },
-  { name: "unavailable (503), search", run: (p) => p.goto(`http://localhost:${PORTS.downWeb}/search?q=algorithms`) },
-  { name: "unavailable (503), home", run: (p) => p.goto(`http://localhost:${PORTS.downWeb}/`) },
-  { name: "error, wrong API_URL", run: (p) => p.goto(`http://localhost:${PORTS.strayWeb}/course/00105`) },
+  { name: "course not found", run: (p) => reach(p, "/course/00199", "No course 00199") },
+  { name: "course not found, year", run: (p) => reach(p, "/course/00105/2019-2020", "00105 wasn’t offered in 2019-2020") },
+  { name: "course not found (da)", run: (p) => reach(p, "/da/course/00199", "Intet kursus 00199") },
+  { name: "unavailable (503), course", run: (p) => reach(p, `${DOWN}/course/00105`, UNAVAILABLE) },
+  { name: "unavailable (503), search", run: (p) => reach(p, `${DOWN}/search?q=algorithms`, UNAVAILABLE) },
+  // The home page has no error boundary: with the API down it renders in a degraded form, not the unavailable state.
+  { name: "home, API down", run: (p) => reach(p, `${DOWN}/`, /./) },
+  { name: "error, wrong API_URL", run: (p) => reach(p, `http://localhost:${PORTS.strayWeb}/course/00105`, UNAVAILABLE) },
 ];
 
 for (const scheme of ["light", "dark"] as const) {

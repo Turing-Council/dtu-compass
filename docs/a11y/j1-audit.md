@@ -54,12 +54,12 @@ The bars also became non-stretched SVG (percent units, no `viewBox`): with the o
 
 ## Pages beyond J1 (issue #100)
 
-`e2e/a11y.spec.ts` now also scans, in light and dark: `/da`, `/da/search`, `/da/plan`, `/about`, `/faq`, `/methodology`, `/data`, `/privacy`, `/styleguide`, the course 404s (unknown course, year not offered, `/da`), and the unavailable state (API answering 503, and a wrong `API_URL`) on the course page, search and home. `A11Y_ALL=1` found two things, both fixed:
+`e2e/a11y.spec.ts` now also scans, in light and dark: `/da`, `/da/search`, `/da/plan`, `/about`, `/faq`, `/methodology`, `/data`, `/privacy`, `/styleguide`, the course 404s (unknown course, year not offered, `/da`), the unavailable state (API answering 503 on the course page and search; a wrong `API_URL` on the course page) and the degraded home page with the API down (it has no error boundary). Each case first checks its own heading, so it can't scan some other page. `A11Y_ALL=1` found two things, both fixed:
 
 | # | Finding | WCAG | Severity | Where | Status |
 |---|---|---|---|---|---|
 | 12 | The unavailable state (served by the route error boundaries) had no `<title>`: the boundary's render carries no route metadata. | 2.4.2 | serious | `components/unavailable.tsx` | Fixed: it renders its own `<title>` |
-| 13 | `/styleguide` had two unnamed `search` landmarks (header and the form demo). | 1.3.1 (best practice) | moderate | `components/search-form.tsx`, `styleguide/page.tsx` | Fixed: `landmarkLabel` prop names the demo's landmark |
+| 13 | `/styleguide` had three `search` landmarks with no distinct name (the header's and the form specimen, which shows once per theme). | 1.3.1 (best practice) | moderate | `styleguide/page.tsx` | Fixed: the specimen is `aria-hidden` and `inert` |
 
 Nothing moderate or minor is left open on these pages. The keyboard spec (`a11y-keyboard.spec.ts`) was not extended to them.
 
