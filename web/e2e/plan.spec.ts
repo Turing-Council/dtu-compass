@@ -178,11 +178,44 @@ test.describe("planner", () => {
 
   test("API down: the plan stays editable and the checks say they are paused", async ({ page }) => {
     await page.goto(`${DOWN}/plan`);
-    await expect(page.getByText("Checks paused").first()).toBeVisible(); // template list unavailable
+    await expect(page.getByText("Checks paused").first()).toBeVisible(); // template list unavailable: the card stays, with the paused message
+    await expect(page.getByRole("heading", { name: "From my programme" })).toBeVisible();
     await page.getByRole("button", { name: "Start blank" }).click();
     await expect(checks(page).getByText(/^Checks paused: the server can't be reached/)).toBeVisible();
     await page.getByRole("button", { name: "Add a semester" }).click();
     await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled(); // view changes aren't plan versions
+  });
+
+  test("no approved templates: the template card is left out, blank and import lead, and nothing moves while the list loads", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let answered!: () => void;
+    const listed = new Promise<void>((resolve) => (answered = resolve));
+    await page.route(
+      (u) => u.pathname === "/plan",
+      async (route) => {
+        if (route.request().method() !== "POST") return route.continue(); // the page itself; the POST is the list_templates server action
+        await held; // the list stays loading until the test has looked
+        await route.continue();
+        answered();
+      },
+    );
+    await page.goto(`http://localhost:${PORTS.noTemplatesWeb}/plan`);
+    await expect(page.getByRole("heading", { name: "Start a plan" })).toBeVisible();
+    const blank = page.getByRole("heading", { name: "Start blank" });
+    await expect(blank).toBeVisible();
+    expect(await page.getByRole("heading", { name: "From my programme" }).count()).toBe(0); // one look, no retry: not while the list is still loading
+    const before = await blank.boundingBox();
+    release();
+    await listed;
+    await page.waitForTimeout(500); // the answer is rendered
+    await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0);
+    expect(await blank.boundingBox()).toEqual(before); // the empty case never moves
+    await expect(page.getByRole("button", { name: "Start blank" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Import" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0);
+    await expect(page.getByText("No programme templates yet")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Plan with your AI assistant" })).toHaveAttribute("href", "/connect"); // the secondary assistant link stays
   });
 
   test("course page: Add to plan, then ✓ on chips, all in the browser", async ({ page, request }) => {
@@ -258,5 +291,6 @@ test.describe("planner", () => {
     await page.goto("/da/plan");
     await expect(page.getByRole("heading", { level: 1, name: "Studieplanlægger" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Start en plan" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Planlæg med din AI-assistent" })).toHaveAttribute("href", "/da/connect");
   });
 });

@@ -110,6 +110,13 @@ shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input`
 - `/plan/import#v1.…`: the fragment never reaches a server; the page decodes it in the browser (`DecompressionStream`, capped at 4 KB compressed / 64 KB inflated), cleans it like any untrusted plan, previews and checks it, and adds it as a new plan (ACC-01). `noindex`.
 
 ![Planner, light theme, 1440 px (mock API)](img/plan-1440-light.png) ![Planner, dark theme, 375 px](img/plan-375-dark.png)
+
+New-plan chooser (SHR-05a): with an approved template (left) and with none, where the template card is left out and Blank and Import lead (right):
+
+![New-plan chooser with a template, light theme, 375 px](img/plan-start-templates-375-light.png) ![New-plan chooser without templates, light theme, 375 px](img/plan-start-none-375-light.png)
+
+![New-plan chooser with a template, light theme, 1440 px](img/plan-start-templates-1440-light.png) ![New-plan chooser without templates, light theme, 1440 px](img/plan-start-none-1440-light.png)
+
 - `/connect`: the public MCP URL, per-client setup and the live tool list.
 - `/about`, `/faq`, `/methodology`, `/data`, `/privacy` (ADM-01): one reading column (`InfoPage`), linked from the footer. They are plain server-rendered text. `/methodology` is the text in `web/lib/methodology.ts`, each section tied to the backend function it describes (`backend/dtuca/domain/metrics.py`, `catalogue/search.py`: average grade, pass and fail rate, rating, workload, overworked, students per term, best value) The thresholds the components apply (`MIN_SHARE_N`, `SMALL_SAMPLE`, `FEW_RESPONSES`) are not in the web: `getThresholds()` (`lib/api/client.ts`) reads them from `get_dataset_info(include=["formulas"])` once per published release (kept in the process, keyed by the release id the footer's `get_dataset_info` already returns) and the components take them as a `thresholds` prop, so changing `backend/dtuca/domain/metrics.py` changes the text and the behaviour together. Without published values the built-in fallbacks (5, 30, 10) apply. `HIDDEN_MAX_STUDENTS` is documentation only: DTU hides those grades. `/data` shows the freshness dates from `get_dataset_info`, the CC BY 4.0 licence and the credit to DTU. `/about` credits DTU Course Analyzer and Jonatan Rasmussen.
 

@@ -18,11 +18,23 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 | `APP_ENV` | `development` (default) or anything else (`production`, `staging`): outside development `PUBLIC_API_URL` is mandatory. Production sets `production` (`infra/dokploy/docker-compose.yml`). |
 | `INTERNAL_API_SECRET` | Shared secret, **same value on the api and the web**. The web server adds `X-Client-IP` (the visitor's address) and `X-Internal-Auth` (this secret) to its server-side API calls (SSR, server functions); the api believes `X-Client-IP` only when `X-Internal-Auth` matches (constant-time compare). Without it on the api, both headers are ignored; without it on the web, nothing is sent. Never logged. Generate with `openssl rand -hex 32`. The web proxy strips both headers from browser requests. |
 | `INTERNAL_PEER_CIDRS` | Optional: when set, a forwarded `X-Client-IP` is also required to come from a peer inside these CIDRs (the web's Docker network). The api refuses to start if `INTERNAL_API_SECRET` is shorter than 32 characters, and logs once at startup whether forwarding is on. `API_URL` on the web must be the internal URL so the secret never crosses Cloudflare. Rotation and threat model: ADR-006. |
+| `SENTRY_DSN` | Turns on Sentry errors and tracing (OPS-03); unset or blank, Sentry is off. No request bodies, cookies or client IPs are sent; plan-link, share-slug and webhook-token strings are redacted. A secret: never commit it. |
+| `SENTRY_ENVIRONMENT` | Environment tag; unset, Sentry shows `production`. |
+| `SENTRY_TRACES_SAMPLE_RATE` | Share of requests traced, 0 to 1 (default 0.01); anything else stops the api at startup. `/healthz` and `/readyz` are never traced. `SENTRY_RELEASE` is not set at runtime: it is baked into the image at build time (build arg), passed by CI (`images.yml`, the git SHA). |
 | `TRUSTED_CLIENT_IP_HEADER` (web) | `cf-connecting-ip` in production: how the web learns the visitor's address (safe because the origin is reachable through the Cloudflare Tunnel only). `TRUSTED_PROXY=1` trusts the last `X-Forwarded-For` entry instead. With neither, the web has no client key and forwards nothing. |
 
 A malformed CIDR list or limit stops the api at startup with a message naming the variable.
 Production passes them in `infra/dokploy/docker-compose.yml`; the full list and the deployment
 steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
+
+## Sentry (OPS-03, ADR-009)
+
+- Where: Sentry org `turing-development-hub` (EU, `https://de.sentry.io`), projects `dtu-compass-api` and `dtu-compass-web`.
+- Env vars: the `SENTRY_*` rows in the tables above. Release = git SHA, baked into both images by the Images workflow.
+- Source maps: the web image build uploads them and creates the release when the `SENTRY_AUTH_TOKEN` repo secret is set (BuildKit secret, never in a layer). Unset, CI logs a notice and skips it.
+- Rotate `SENTRY_AUTH_TOKEN`: `sentry token create ...`, `gh secret set SENTRY_AUTH_TOKEN`, then revoke the old token in Sentry (Settings, Auth Tokens).
+- Rotate a DSN: add a new client key in the project, update `SENTRY_DSN` in Dokploy, redeploy, then disable the old key.
+- Test issues: resolve them after a check.
 
 ## Feedback retention (FDB-04)
 
@@ -55,9 +67,126 @@ In short:
 | Date | Backup file | Restore time | Result |
 |---|---|---|---|
 
+## Deploys and rollback (ADR-008)
+
+A merge to `main` deploys itself: the Images workflow builds both images, moves `:main`, then
+calls Dokploy's `compose.deploy`. Check the `deploy` job in Actions and the compose app's
+Deployments tab. Roll back by setting `IMAGE_TAG=<old full sha>` in the Dokploy Environment tab
+and deploying; remove it to follow `main` again. Never re-run an old Images run to roll back:
+it neither moves `:main` nor deploys once its commit is no longer the head of `main`. A deploy kills a running pipeline job (see
+below). Setup and details: `infra/dokploy/README.md`, "Deploy on merge".
+
+## Refreshing the catalogue (PIPE-08)
+
+The first release is built from v1 only (`infra/dokploy/README.md`, "First release"). Later
+refreshes fetch the live DTU pages of the **current year only** into the raw store, then build a
+**full** release from the store (v1 history plus the live pages), so no older year drops out:
+
+```
+python -m dtuca.pipeline fetch --sources info,grades,evals --years 2026-2027
+python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish
+```
+
+`run` needs `DATABASE_URL`, both read `RAW_STORE_DIR`; the `compass-pipeline` container sets them
+(`/data/raw-store`). Keep to this shape:
+
+- **`run` always gets `--no-fetch` and the full year range.** Without `--no-fetch` it would fetch
+  every year in `--years` live from DTU. With a shorter range the release lacks the older years,
+  validation stops it (more than 5 % of the live release's offerings lost) and nothing is published.
+- **`--sources v1` stays in the list.** The v1 files are in the raw-store volume from the first
+  release and are checked against the manifest again on every run.
+
+What the refresh release changes compared to the v1-only one (checked on a real raw store with
+live 2026-2027 pages on top of a v1-only release: no offering lost, no duplicate key, validation OK):
+
+- **Years that have v1 data only** keep the same offerings, text, grades and evaluation counts.
+  Three things improve, all by design (`sources/v1/load.py`): ECTS 15 becomes 1,5 where a live page
+  of the same code says so; a code that the live current-year list shows is no longer flagged
+  `discontinued` in older years; teacher names that v1 ran together are split and linked to
+  phone-book ids more often.
+- **The current year**: a live page replaces v1's whole row per (year, code), v1 only fills codes
+  we did not fetch. The live text uses another markup than v1's (`\n` and `<ul>` instead of `<br>`
+  and `- `).
+- **Grades** are merged per (code, exam term), live wins. `fetch --years 2026-2027` covers the
+  exam periods of that year only (`Winter-2026`, `Summer-2027`); older terms stay as v1 has them,
+  or come from live pages if their period is in the store. Where both exist, live agrees with v1 in
+  almost every term (1629 of 1668 in the check), differs in the "absent" column in nearly all the
+  rest (v1 leaves out "Ikke godkendt"), and marks terms of at most three students as hidden, which
+  v1 cannot tell from "no exam".
+- **Evaluations** are searched per course, and a search returns every term of that course, so
+  older terms of the current year's courses come from live pages too. A semester's v1 evaluation
+  is dropped when we have any live evaluation of that code in it: v1 folded the 3-week periods
+  into autumn and spring, live shows them as their own terms (`jan`, `jun`, `jul`, `aug`). Same
+  counts, new term label. Courses that are not in the current year keep v1's labels.
+
+### When to run it
+
+| Run | When | What to fetch |
+|---|---|---|
+| New course pages | Weekly while next year's courses are being published and registration is open, monthly otherwise | `--sources info` |
+| Grades | After each exam period's results are out (`Winter-YYYY`, `Summer-YYYY`) | `--sources grades` |
+| Evaluations | After each term's evaluation results are out | `--sources evals` |
+
+The `run` line is always the same: it reads everything in the store, whatever the last `fetch`
+touched. `fetch` skips pages fetched less than `--max-age` ago (default `7d`); `--max-age 0s`
+fetches everything again. A weekly cron fetches each page at about the same time of day, so with
+the default roughly half the pages are a little under 7 days old and are skipped: give a weekly
+fetch `--max-age 6d`. A failed or interrupted `fetch` can simply be started again: pages already
+stored are skipped.
+
+**Rollover to the next academic year.** The years in the Dokploy schedules and in the commands
+above are written out, so they must be edited by hand at rollover, in this order:
+
+1. When DTU publishes next year's course pages (around spring), add the new year to `fetch --years`
+   (`--years 2026-2027,2027-2028`). A year that is not named is never fetched, so this has to come
+   first.
+2. Once the new year's pages are in the store, extend the end of `run --years` to it
+   (`2020-2021..2027-2028`). Before that, keep `run` as it was: a year without pages gives no
+   `discontinued` flags (a warning in the report).
+3. When the old year's summer grades are in (`Summer-YYYY`, fetched for the year you name), drop the
+   old year from `fetch --years`. Its pages stay in the store and in every later release, because
+   the `run` range keeps it.
+
+### Run it detached
+
+From the Dokploy server terminal, so closing the terminal does not stop it. The log goes to the
+raw-store volume (a file next to the page folders does no harm):
+
+```
+C=$(docker ps -q --filter name=compass-pipeline)
+docker exec -d "$C" sh -c '{ date; python -u -m dtuca.pipeline fetch --sources info,grades,evals --years 2026-2027 \
+  && python -u -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; \
+  echo "exit $?"; date; } > /data/raw-store/refresh-$(date +%F).log 2>&1'
+docker exec "$C" sh -c 'tail -f "$(ls -t /data/raw-store/refresh-*.log | head -1)"'
+```
+
+The log ends with `exit 0` and "release N is now live". Exit 1 means validation failed and the
+release stays a candidate (read the report; no `--force` without the maintainer), 3 means another
+run holds the lock. Do not redeploy or restart `compass-pipeline` while it runs. Every merge to
+`main` redeploys production (ADR-008) and recreates `compass-pipeline` when its image changed, so
+hold merges until the log ends, or start the run again afterwards (fetched pages are kept, the
+lock is released).
+
+### Suggested Dokploy schedules
+
+Service `compass-pipeline`, shell `sh`, Europe/Copenhagen (see `infra/dokploy/README.md`):
+
+| Name | Cron | Command |
+|---|---|---|
+| catalogue-info | `0 4 * * 1` (outside registration, instead of weekly: `0 4 15 * *`) | `{ python -m dtuca.pipeline fetch --sources info --years 2026-2027 --max-age 6d && python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; } > /data/raw-store/refresh-info.log 2>&1` |
+| catalogue-results | `0 14 1 * *` | the same with `--sources grades,evals` (default `--max-age`) in `fetch` and `refresh-results.log` |
+
+Keep the schedules apart. Only `run` takes the run lock; `fetch` does not, so two overlapping jobs
+both fetch (twice the requests to DTU) and the second `run` exits 3 without publishing. That is why
+the monthly job is at 14:00 on the 1st, ten hours after the weekly one, and the monthly
+replacement for the weekly job is on the 15th. If a run takes longer than the gap, move one of them.
+
+Do not schedule evaluations weekly: with the default `--max-age` every evaluation page of every
+current course would be fetched again each week.
+
 ## Starter templates (SHR-05a)
 
-After a release is published: `python -m dtuca.pipeline templates draft --start-year YYYY`, read the report, then `templates review --id <uuid> --approve` for each plan that is fine. Nothing unreviewed is listed or served. Needs a release built after migration 0004 (the normaliser fills `course_study_line.category`).
+After a release is published: `python -m dtuca.pipeline templates draft --start-year YYYY`, read the report, then `templates review --id <uuid> --approve` (or `--programme <study line code> --start-year YYYY` in place of `--id`) for each plan that is fine. A new draft's id is deterministic (uuid5 of programme and start term). Review sheets for the first drafts: `docs/review/starter-templates/`. Nothing unreviewed is listed or served. Needs a release built after migration 0004 (the normaliser fills `course_study_line.category`).
 
 ## Personal access tokens and the authenticated `/mcp` (AGT-07, ACC-05)
 

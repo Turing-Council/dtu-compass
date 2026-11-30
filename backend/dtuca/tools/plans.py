@@ -535,7 +535,7 @@ def make_plan_link(ctx: ToolCtx, inp: MakePlanLinkIn) -> MakePlanLinkOut:
 class ParseStudyPlannerTextIn(_Model):
     text: str = Field(
         max_length=MAX_TEXT_CHARS,
-        description="Text copied from studieplan.dtu.dk (a semester list, a course list). "
+        description="Text copied from studieplan.dtu.dk, usually out of its PDF export. "
         "At most 20,000 characters.",
     )
 
@@ -558,11 +558,12 @@ class ParseStudyPlannerTextOut(_Model):
 @tool(
     "parse_study_planner_text",
     f"""
-    Turn text pasted from studieplan.dtu.dk into course items: code (codes with letters such as
-    KU181 included), the term it was listed under (like 2024-autumn), status (planned, enrolled,
-    passed, failed; English and Danish words) and grade when one is shown. Terms and statuses are
-    null when the paste does not say. Lines it could not use come back in
-    `unrecognised_lines_untrusted`. Nothing is stored.
+    Turn text pasted from studieplan.dtu.dk (usually copied out of its PDF export) into course
+    items: code (codes with letters such as KU181 included), the term it
+    was listed under (like 2024-autumn), status (planned, enrolled, passed, failed; English and
+    Danish words) and grade when one is shown. Terms and statuses are null when the paste does
+    not say. Lines it could not use come back in `unrecognised_lines_untrusted`. Nothing is
+    stored.
     Typical sequence: parse_study_planner_text -> fill in missing terms (a plan item needs a
     start_term) -> validate_plan -> create_plan or make_plan_link.
     {_UNTRUSTED}

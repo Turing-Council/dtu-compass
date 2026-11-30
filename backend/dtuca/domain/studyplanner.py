@@ -5,12 +5,18 @@ recognise: course codes (with letters, §5 #4), semester headings (`Autumn 2024`
 2025`, `January 2025`), status words in English and Danish (passed/bestået, enrolled/tilmeldt,
 failed/ikke bestået, planned/planlagt) and a Danish 7-step-scale grade next to a status word or
 after `grade`/`karakter`. A heading line without codes sets the term and status for the lines
-after it; a line with codes may carry its own. Everything else is returned as unrecognised.
-No pattern is built from the input.
+after it; a line with codes may carry its own. When no status heading is in force, a status
+alone on the line right after a row with none (the PDF export wraps long titles) belongs to that
+row, with its grade, not to the rows after it; so with only a term heading, `02105 B` / `Passed`
+/ `02110 C` gives B passed and C null. A line ending in the plan's credit total (`120 ECTS
+planned`) is not a status. The PDF export's fixed layout lines (column headers, ECTS totals,
+bare numbers, legend) are skipped silently. So are the header from `Studyplan for` up to the
+`on the study` line and any line with a student id (`s123456`): a name is never echoed back.
+Everything else is returned as unrecognised. No pattern is built from the input.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from dtuca.domain.codes import extract_codes
 from dtuca.domain.plan import Status
@@ -50,7 +56,28 @@ _GRADES = {"-3", "00", "02", "4", "7", "10", "12"}
 _GRADE_WORDS = ("grade", "karakter")
 _NOT_A_GRADE_AFTER = ("ects", "point", "points", "weeks", "uger")
 _SEMESTER_HEADING = re.compile(r"^semester\s+\d+\b", re.IGNORECASE)
+_SPLIT_SIGNED_UP = re.compile(r"\bsigned\s+up\b", re.IGNORECASE)  # the PDF breaks it in two
+_ECTS_TOTAL = re.compile(r"\d+\s*ects\s+(planned|planlagt)$", re.IGNORECASE)
+_STUDENT_ID = re.compile(r"\bs\d{6}\b", re.IGNORECASE)
+_HEADER_START = re.compile(r"^stud(y|ie)plan for\b", re.IGNORECASE)
+_HEADER_END = ("on the study", "på studiet")
+_HEADER_LINES = 2  # a wrapped name: at most this many lines between the two header lines
 _TRIM = " \t,;:()[]|"
+# Fixed layout lines of the studieplan PDF export (EN, and DA as we expect it), compared casefolded.
+_LAYOUT_LINES = frozenset(
+    {
+        "placeme", "nt", "placeri", "ng", "up", "status ects",
+        "foundation)", "grundlag)",  # "(Polytechnical Foundation)" wrapped onto its own line
+        "the polytechnic foundation", "programme specific courses", "master's thesis",
+        "elective courses",
+        "polyteknisk grundlag", "retningsspecifikke kurser", "speciale", "valgfrie kurser",
+    }
+)  # fmt: skip
+_LAYOUT_PREFIXES = (
+    "on the study ", "på studiet ",
+    "year of study ", "studieår ", "ects in this year of study", "ects i dette studieår",
+)  # fmt: skip
+_SEMESTER_NUMBER = re.compile(r"^\d+\.\s*semester$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,24 +120,58 @@ def _grade_in(line: str) -> int | None:
     return None
 
 
+def _is_layout(line: str) -> bool:
+    text = line.casefold()
+    return (
+        text.isdigit()
+        or text in _LAYOUT_LINES
+        or text.startswith(_LAYOUT_PREFIXES)
+        or bool(_SEMESTER_NUMBER.match(text))
+    )
+
+
 def parse_study_planner_text(text: str) -> ParseResult:
     """Items in order of appearance (same code, term, status and grade once), and leftover lines."""
-    items: dict[tuple[str, Term | None, Status | None, int | None], None] = {}
+    rows: list[ParsedItem] = []
+    open_row: int | None = None  # where the last code line's rows start while they lack a status
+    header_left = 0
     unrecognised: list[str] = []
     term: Term | None = None
     status: Status | None = None
-    for raw in text[:MAX_TEXT_CHARS].splitlines():
-        line = raw.strip()
-        if not line:
+    for raw in _SPLIT_SIGNED_UP.sub("signed up", text[:MAX_TEXT_CHARS]).splitlines():
+        line = " ".join(raw.split())  # also folds the PDF's non-breaking spaces and tabs
+        if not line or _STUDENT_ID.search(line):
+            continue
+        codes = extract_codes(line)
+        if _HEADER_START.match(line):
+            header_left = _HEADER_LINES
+            continue
+        if header_left and not codes:
+            header_left = 0 if line.casefold().startswith(_HEADER_END) else header_left - 1
+            continue
+        header_left = 0
+        if not codes and _is_layout(line):
             continue
         line_term, line_status = _term_in(line), _status_in(line)
-        if codes := extract_codes(line):
+        if not codes and _ECTS_TOTAL.search(line):
+            line_status = None  # "... 120 ECTS planned" is the plan's credit total, not a status
+        if codes:
             grade = _grade_in(line)
-            for code in codes:
-                items[(code, line_term or term, line_status or status, grade)] = None
+            open_row = len(rows) if line_status is None and status is None else None
+            rows += [ParsedItem(c, line_term or term, line_status or status, grade) for c in codes]
+        elif line_status and not line_term and open_row is not None:
+            grade = _grade_in(line)
+            rows[open_row:] = [
+                replace(row, status=line_status, grade=row.grade if grade is None else grade)
+                for row in rows[open_row:]
+            ]
+            open_row = None
         elif line_term or line_status or _SEMESTER_HEADING.match(line):
             term = line_term or (None if _SEMESTER_HEADING.match(line) else term)
             status = line_status or status
-        elif len(unrecognised) < MAX_UNRECOGNISED:
-            unrecognised.append(line[:_LINE_CHARS])
-    return ParseResult(tuple(ParsedItem(*k) for k in items), tuple(unrecognised))
+            open_row = None
+        else:
+            open_row = None
+            if len(unrecognised) < MAX_UNRECOGNISED:
+                unrecognised.append(line[:_LINE_CHARS])
+    return ParseResult(tuple(dict.fromkeys(rows)), tuple(unrecognised))

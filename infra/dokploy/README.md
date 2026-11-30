@@ -114,7 +114,7 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `POSTGRES_PASSWORD` | yes | yes | `openssl rand -hex 32` (hex, so it is safe in the URL) |
 | `INTERNAL_API_SECRET` | yes | yes | `openssl rand -hex 32` (at least 32 characters). Api and web get the same value |
 | `PUBLIC_API_URL` | no | yes | `https://compass.turingcouncil.com`. With `APP_ENV=production` the api won't start without it |
-| `IMAGE_TAG` | no | yes | the full commit SHA to deploy (the image tag the Images workflow pushed). Never `main` |
+| `IMAGE_TAG` | no | no | unset (the compose default is `main`, so every deploy runs the newest images, ADR-008). Set it to a full commit SHA only to roll back or pin; unset it to follow `main` again |
 | `EDGE_NETWORK` | no | yes | the compose app's `appName` (`compose-one`), which is the name of the isolated network |
 | `EDGE_SUBNET` | no | no | `10.213.0.0/24`. Must match the pre-created isolated network |
 | `INTERNAL_SUBNET` | no | no | `10.213.1.0/24` |
@@ -126,6 +126,12 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `FEEDBACK_RATE_PER_HOUR` | no | no | `30` |
 | `OPENDATA_BASE_URL` | no | no | base URL of the latest open-data GitHub release assets (CAT-14) |
 | `DISCOVER_RATE_PER_MINUTE` / `DISCOVER_ALLOWLIST_CIDRS` | no | no | web-side limits; empty means the defaults |
+| `SENTRY_DSN_API` | no | no | Sentry DSN for the api (not secret). Empty means Sentry is off |
+| `SENTRY_DSN_WEB` | no | no | Sentry DSN for the web (not secret). Empty means Sentry is off |
+| `SENTRY_ENVIRONMENT` | no | no | `production` (the compose default) |
+| `SENTRY_TRACES_SAMPLE_RATE` | no | no | empty means the app default `0.01` once a DSN is set; `0` turns tracing off |
+
+Add the Sentry variables in the Environment tab, not with `compose.saveEnvironment`, which replaces the whole env (ADR-008).
 
 The compose file sets these itself, so don't add them in Dokploy:
 
@@ -147,8 +153,11 @@ The web image bakes in `SITE_URL` at build time from the repo variable `SITE_URL
 
 - Every push to `main`, and every manual run, pushes `dtu-compass-{api,web}:<sha>`. Both images
   are built in one job.
-- `:main` moves only on `main`, and only after both images of that commit exist.
-- Deploys use the SHA (`IMAGE_TAG`), with `pull_policy: always`.
+- `:main` moves only on `main`, only after both images of that commit exist, and only while that
+  commit is still the head of `main` (a re-run of an old run doesn't move it back).
+- Deploys pull `:main` (or `IMAGE_TAG` when it is set), with `pull_policy: always`.
+- On a push to `main`, the workflow's `deploy` job then calls `compose.deploy` (ADR-008), so a
+  merge reaches production within minutes. See "Deploy on merge" below.
 
 ## First deployment (follow-up, via the Dokploy MCP / API)
 
@@ -175,7 +184,7 @@ the field names against `/swagger`.
 5. **Environment.** Generate the secrets locally and never print them: run `openssl rand -hex 32`
    twice. Then call:
    ```
-   compose-saveEnvironment {composeId, env: "POSTGRES_PASSWORD=…\nINTERNAL_API_SECRET=…\nPUBLIC_API_URL=https://compass.turingcouncil.com\nPUBLIC_HOST=compass.turingcouncil.com\nIMAGE_TAG=<sha>\nEDGE_NETWORK=<appName>"}
+   compose-saveEnvironment {composeId, env: "POSTGRES_PASSWORD=…\nINTERNAL_API_SECRET=…\nPUBLIC_API_URL=https://compass.turingcouncil.com\nPUBLIC_HOST=compass.turingcouncil.com\nEDGE_NETWORK=<appName>"}
    ```
    Store both secrets in the vault.
 6. **Domains.** None.
@@ -184,23 +193,78 @@ the field names against `/swagger`.
    - `compass-api` stays *unhealthy* (`/readyz` answers 503), so Traefik doesn't route to it until
      the first release is published. This is expected.
    - Run "Verify network isolation" (above). Don't go on until it passes.
-8. **First release.** This is a polite fetch of the current year from DTU plus the cached v1
-   history, so it takes a while. Run it in `compass-pipeline`, either through a schedule's "Run
-   now" or from the container terminal:
+8. **First release.** Built from the cached v1 history only: it downloads the 49 hash-checked v1
+   files into the raw store and does not touch DTU. Run it in `compass-pipeline`, either through a
+   schedule's "Run now" or from the container terminal:
    ```
-   python -m dtuca.pipeline run --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish
+   python -m dtuca.pipeline run --sources v1 --years 2020-2021..2026-2027 --publish
    ```
    - It exits 0 once the release is live, and the api turns healthy within 30 s.
    - If it exits 1, read the report. Don't use `--force` without the maintainer.
+   - Then run the first current-year refresh (live DTU pages of 2026-2027 on top of v1), the two
+     commands of "Refreshing the catalogue" in the [runbook](../../docs/runbook.md), preferably
+     detached as described there. It is polite and takes a while.
    - Then run `python -m dtuca.pipeline templates draft --start-year 2026`, review the drafts and
      approve them (runbook).
 9. **Smoke test.** Run `just smoke https://compass.turingcouncil.com`. Add `EXPECT_RELEASE=<id>`
    to also check the release id.
 10. **Schedules, database backups, Cloudflare.** See the sections below.
 
-**Later deploys.** Set `IMAGE_TAG` to the new SHA and call `compose-deploy`.
-**Roll back.** Set `IMAGE_TAG` to the previous SHA and redeploy. To roll back a bad dataset, run
-`python -m dtuca.pipeline rollback` in `compass-pipeline`.
+## Deploy on merge (ADR-008)
+
+**Later deploys are automatic.** Every merge to `main` runs the Images workflow: it builds both
+images, moves `:main`, then its `deploy` job POSTs `compose.deploy {composeId}` to Dokploy, which
+pulls the compose file from `main` and `docker compose up`s the new `:main` images. The job only
+queues the deploy: watch the result in the compose app's **Deployments** tab (or
+`compose-readLogs`). To deploy by hand (e.g. after a manual Images run), call
+`compose-deploy {composeId}`.
+
+- A deploy recreates `compass-pipeline` when its image changed, which **kills a running pipeline
+  job** (refresh, first release). The raw store and the database are safe (pages already fetched
+  are kept; the run lock is a Postgres session lock and is released), so just start it again.
+  Hold merges while a long refresh runs, or rerun it afterwards.
+- If the secrets are missing (forks, or before setup), the job skips with a notice and stays green.
+
+**One-time setup** (repo admin).
+
+1. GitHub → `Turing-Council/dtu-compass` → Settings → **Environments** → New environment
+   `production`. Under Deployment branches and tags choose **Selected branches and tags** and add
+   `main` only. Create it before the first run: a job naming a missing environment creates it
+   without that restriction.
+2. In that environment (not in repository secrets, which every workflow on every branch can read)
+   add the four **environment secrets**:
+
+| Secret | Value |
+|---|---|
+| `DOKPLOY_API_KEY` | API key of a dedicated Dokploy Member (e.g. `ci-github-dtu-compass`) created only for this. In its permissions, grant access to the **dtu-compass compose service itself** (Permissions → services); access to the project alone gets 401 on `compose.deploy`. Then, signed in as that Member: Dokploy → profile menu → **Profile** → **API/CLI** → Generate, with an expiry; note the expiry in the vault. **This is a production credential:** a Member with access to the service can also read and write its environment (including `POSTGRES_PASSWORD` and `INTERNAL_API_SECRET`), restore backups, delete volumes and manage schedules. Give it no other service. |
+| `DOKPLOY_COMPOSE_ID` | `7JoVjdd2AJKrXMC4wUGEe` (the production compose app; not secret, kept with the key for one place to look) |
+| `CF_ACCESS_CLIENT_ID` | Client ID of a Cloudflare Access service token allowed by the Access application on `dokploy.turingcouncil.com`. Cloudflare dashboard → Zero Trust → Access → Service credentials → **Create Service Token** (e.g. `github-dtu-compass-deploy`), then add it to that application's policy with action **Service Auth**. |
+| `CF_ACCESS_CLIENT_SECRET` | The token's Client Secret (shown once) |
+
+The two `CF_ACCESS_*` secrets are optional in the workflow (it sends them only when set), but
+Access currently protects the whole Dokploy host, so without them the call gets a 302 to the
+Access login and the job fails. Keep all four in the vault and rotate them on expiry. Each deploy
+shows up in GitHub (the `production` environment's history) and in Dokploy's Deployments tab,
+titled `GitHub <short sha>` (the deploy pulls whatever `:main` is when the job runs).
+
+**Once, in this order, after ADR-008 is merged:**
+1. Remove `IMAGE_TAG` from the compose app's Environment tab (or set it to `main`). Not before
+   the merge: until then `main`'s compose file still requires `IMAGE_TAG`, and every deploy fails.
+   Left in place, it pins every automatic deploy to the old SHA.
+2. Deploy once (`compose-deploy {composeId}`), so production moves to `:main` without waiting for
+   the next merge.
+
+**Never re-run an old Images run to roll back.** The workflow moves `:main` and deploys only
+while the run's commit is still the head of `main`, so an old run does nothing; roll back with
+`IMAGE_TAG` (below). If the `:main` move fails half-way (api moved, web not), the deploy is
+skipped but `:main` names a mismatched pair: re-run that failed job before any manual deploy.
+
+**Roll back.** In Dokploy, set `IMAGE_TAG=<old full sha>` in the compose app's Environment tab
+and deploy (`compose-deploy`). Production stays on that SHA through later merges (they still
+redeploy, but with the pinned images). To resume, remove `IMAGE_TAG` (or set it to `main`) and
+deploy again. The old SHA's images stay in GHCR. The compose file itself always comes from
+`main`, so a broken compose change is rolled back by reverting it in a PR. To roll back a bad
+dataset, run `python -m dtuca.pipeline rollback` in `compass-pipeline`.
 
 ## Scheduled jobs (Dokploy → the compose app → Schedules)
 
@@ -211,13 +275,22 @@ the field names against `/swagger`.
 | Name | Service | Cron | Command |
 |---|---|---|---|
 | feedback-purge (FDB-04) | `compass-pipeline` | `30 3 * * *` | `python -m dtuca.pipeline feedback purge` |
-| pipeline-refresh (PIPE-08) | `compass-pipeline` | `0 4 * * 1` | `python -m dtuca.pipeline run --sources v1,info,grades,evals --years 2025-2026..2026-2027 --publish` |
+| catalogue-info (PIPE-08) | `compass-pipeline` | `0 4 * * 1` | `{ python -m dtuca.pipeline fetch --sources info --years 2026-2027 --max-age 6d && python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; } > /data/raw-store/refresh-info.log 2>&1` |
 
-- **pipeline-refresh.** Weekly during registration periods; outside them, change the cron to
-  monthly (`0 4 1 * *`, PIPE-08).
+- **catalogue-info.** Weekly during registration periods; outside them, change the cron to
+  monthly (`0 4 15 * *`, PIPE-08). `--max-age 6d` keeps a weekly run from skipping pages fetched
+  just under 7 days earlier.
+  - It fetches the current year only and builds the full release (v1 history plus live pages) from
+    the raw store. The year range of `run` must stay complete: a shorter one loses offerings and
+    validation blocks the release.
   - Raw pages younger than 7 days aren't refetched.
   - The run lock stops two runs from overlapping.
-  - The live release pins v1, so the refresh keeps using it.
+  - The years are written out in the command: edit them at each academic-year rollover (order in
+    the runbook).
+  - Add a second schedule for grades and evaluations (`catalogue-results`, `0 14 1 * *`, or by hand
+    after an exam period or an evaluation release). Keep the jobs apart: `fetch` takes no run lock,
+    so overlapping jobs double the requests and the second `run` exits 3. See "Refreshing the catalogue" in the
+    [runbook](../../docs/runbook.md) for the commands, when to run them and how to run them detached.
 - Database backups are not a schedule: they use the compose app's **Backups** tab (next section).
   If an older `pg-dump` schedule exists, delete it once the first R2 backup has succeeded.
 

@@ -1,0 +1,67 @@
+Studyplan for Student Name (s000000)
+on the study MSc Eng in Computer Science and Engineering 120 ECTS planned
+Year of study 1 September 2026 - 31 August 2027
+1. Semester
+13 weeks autumn 2026 Placeme
+nt
+Status ECTS
+02203 Design of Digital Systems E2B Signed
+up
+5
+02201 Agile Hardware Design E4A Signed
+up
+5
+38106 Developing an Entrepreneurial mindset E1B Signed
+up
+5
+02207 Verification of Digital Systems E1A Signed
+up
+5
+12105 Quantitative methods to assess sustainability (Polytechnical
+Foundation)
+E7 Signed
+up
+5
+January 2027 Placeme
+nt
+Status ECTS
+38400 Innovation in Engineering (Polytechnical Foundation) January Signed
+up
+5
+2. Semester
+13 weeks spring 2027 Placeme
+nt
+Status ECTS
+02214 Hardware/Software Codesign F1B 5
+02280 Artificial Intelligence and Multi-Agent Systems F4A 10
+02225 Distributed Real-Time Systems F4B 5
+34755 Building dependable robot systems F3B 5
+June/July/August 2027 Placeme
+nt
+Status ECTS
+34752 Bio-inspired control for robots August 5
+ECTS in this year of study: 60
+Year of study 1 September 2027 - 31 August 2028
+3. Semester
+13 weeks autumn 2027 Placeme
+nt
+Status ECTS
+02226 Networked Embedded Systems E1B 5
+30021 Digital Instrumentation E4A 5
+34365 IoT Prototyping E2B 5
+January 2028 Placeme
+nt
+Status ECTS
+02267 Software Development of Web Services January 5
+4. Semester
+13 weeks spring 2028 Placeme
+nt
+Status ECTS
+34374 IoT Hardware and PCB Design F4B 5
+22058 Wearable Sensors: Designing and Prototyping F4B 5
+Thesis 30
+ECTS in this year of study: 60
+The polytechnic foundation
+Programme specific courses
+Master's Thesis
+Elective courses

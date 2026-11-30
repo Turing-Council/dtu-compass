@@ -11,10 +11,14 @@ specific course (BSc), <programme>") is stored by the normaliser in ``course_stu
 so a draft is reproducible from the release alone. Re-running replaces a programme's unreviewed
 draft in place (same id) and never touches a reviewed one (one starter per programme and start
 term, enforced by a unique index).
+
+A new draft's id is deterministic (``starter_id``: uuid5 of programme and start term), so the id in
+a review sheet is the id on any database that drafts it from scratch. ``templates review`` also
+takes ``--programme`` and ``--start-year`` instead of an id, for a draft created earlier.
 """
 
 from dataclasses import dataclass
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -37,6 +41,10 @@ DESCRIPTION = (
 
 class TemplateError(RuntimeError):
     pass
+
+
+def starter_id(programme_code: str, start_year: int) -> UUID:
+    return uuid5(NAMESPACE_URL, f"dtuca:starter:{programme_code}:{Term(start_year, Period.AUTUMN)}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,7 +169,9 @@ def _store(
     release: int,
     draft: Draft,
 ) -> Plan:
-    plan = existing or Plan(template_kind=STARTER, visibility="public")
+    plan = existing or Plan(
+        id=starter_id(code, start_year), template_kind=STARTER, visibility="public"
+    )
     plan.title = f"{name} (BSc): first year, autumn {start_year}"
     plan.description = DESCRIPTION.format(name=name)
     plan.programme_code = code
@@ -189,10 +199,33 @@ def _store(
     return plan
 
 
-def set_reviewed(session: Session, template_id: UUID, approved: bool) -> Plan:
-    plan = session.get(Plan, template_id)
+def set_reviewed(
+    session: Session,
+    template_id: UUID | None,
+    approved: bool,
+    *,
+    programme: str | None = None,
+    start_year: int | None = None,
+) -> Plan:
+    """Approve or withdraw a template, by id or by programme code and start year (autumn)."""
+    if template_id is not None and (programme or start_year):
+        raise TemplateError("give --id or --programme with --start-year, not both")
+    if template_id is not None:
+        plan = session.get(Plan, template_id)
+        what = f"id {template_id}"
+    elif programme and start_year:
+        plan = session.scalar(
+            select(Plan).where(
+                Plan.template_kind == STARTER,
+                Plan.programme_code == programme,
+                Plan.start_term == str(Term(start_year, Period.AUTUMN)),
+            )
+        )
+        what = f"programme {programme} starting autumn {start_year}"
+    else:
+        raise TemplateError("give --id, or both --programme and --start-year")
     if plan is None or plan.template_kind is None:
-        raise TemplateError(f"no template with id {template_id}")
+        raise TemplateError(f"no template with {what}")
     plan.reviewed = approved
     session.commit()
     return plan

@@ -3,6 +3,7 @@
 // search_courses / get_courses / get_dataset_info / recommend_courses / parse_study_planner_text / GET /v1/tools
 // and the planner's validate_plan / make_plan_link / list_templates / get_shared_plan, for the e2e tests and screenshots.
 // `MOCK_UNAVAILABLE=1` answers every tool call with 503, like an API that is still loading its catalogue.
+// `MOCK_NO_TEMPLATES=1` lists no approved starter templates, like production before a human has approved any.
 // `MOCK_GENERIC_404=1` answers every API call with a routing 404 (`{"code":"not_found"}`), like a misconfigured API_URL.
 // `POST /api/v1/report_data_issue` accepts a report for a known course; a note containing `[mock:429]` answers like the
 // real per-IP limit (429 rate_limited with retry_after_seconds), `[mock:503]` like an API that is down.
@@ -364,7 +365,7 @@ function templates(): S["ListTemplatesOut"] {
     data_as_of: DATA_AS_OF,
     next_cursor: null,
     next_steps: [],
-    templates: [
+    templates: process.env.MOCK_NO_TEMPLATES ? [] : [
       {
         template_id: TEMPLATE.template_id,
         title_untrusted: TEMPLATE.title_untrusted,
