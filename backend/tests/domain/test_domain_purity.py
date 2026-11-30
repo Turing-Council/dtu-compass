@@ -12,6 +12,7 @@ ALLOWED_MODULES = {
     "__future__",
     "collections",
     "dataclasses",
+    "datetime",  # value types; the clock itself stays banned (CLOCK_CALLS)
     "decimal",
     "enum",
     "functools",
