@@ -38,6 +38,55 @@ Before and after #97 (four programmes). Before, Mathematics 1a/1b counted six sl
 
 So the remaining gap is no longer false clashes but the generator's rule that every course under the 'Polytechnical foundation' heading is mandatory. If that heading is a menu, the drafts over-fill with foundation and should pick a subset before more templates are approved. There is no command to edit a draft, only to approve or withdraw it.
 
+## Choosing a subset of the foundation (#106)
+
+The generator (`dtuca.domain.starter.draft_first_year`) no longer places every foundation course. Without the study regulations (CAT-16) it uses this rule:
+
+1. **At most 20 ECTS of polytechnical foundation per semester** (`FOUNDATION_CAP_ECTS`). A two-semester course counts its share in each semester (Physics 10060: 5 + 5). That leaves at least 10 of the 30 ECTS per semester for the programme's own courses. The cap also holds when a short semester is filled with suggested courses.
+2. **Foundation order:** first the foundation courses that another candidate of the programme names as a prerequisite (Mathematics 1a for 1b, statistics for a data science course), then the rest. Within each group, the most seats per term first (`students_per_term`), then course code. So the result is deterministic.
+3. Programme-specific courses then go in as before. A semester still short of 27.5 ECTS is filled with `suggested` courses.
+4. A foundation course left out because of the cap gets the reason `foundation cap: 20 ECTS of polytechnical foundation per semester`. The `templates draft` report lists every left-out foundation course of a programme on its own line, `foundation not placed: <code> (<reason>), ...`, so a reviewer can swap one in by hand.
+
+Known limits: the order uses catalogue-wide seats, not this programme's enrolment, so a programme can get chemistry where its regulations ask for physics (or the reverse). Duplicate-code variants (01003 for 01001, 26021/26022 for 26020) now show the cap as their reason. Check the subset against sdb.dtu.dk before approving.
+
+### Before and after, all 20 programmes
+
+Dry run of `templates draft --start-year 2027` on the same local release, first with the generator on `main` and then with this rule. This release was built from the raw store (`run --sources info,grades,evals --years 2020-2021..2026-2027 --no-fetch --publish`, catalogue year 2026-2027) without the v1 history. Seat counts can therefore differ a little from the release the sheets were drafted from. The "before" column matches the sheets above: 9 courses placed and 1 programme-specific for General Engineering. "Programme-specific" counts the programme's own courses, including any marked `suggested`. "Other programmes" counts suggested courses from other programmes. Both runs: 20 programmes drafted, all 20 balanced.
+
+| Programme | Foundation ECTS placed | Programme-specific placed | Other programmes (suggested) | Foundation courses left out by the cap |
+|---|---|---|---|---:|
+| Architectural Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 6 |
+| Artificial Intelligence and Data | 55 → 40 | 1 (5 ECTS) → 3 (20 ECTS) | 0 → 0 | 6 |
+| Biomedical Engineering | 55 → 40 | 1 (5 ECTS) → 2 (10 ECTS) | 0 → 2 (10 ECTS) | 10 |
+| Biotechnology | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 5 |
+| Chemistry and Technology | 50 → 40 | 3 (12.5 ECTS) → 5 (22.5 ECTS) | 0 → 0 | 6 |
+| Civil Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 6 |
+| Computer Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 8 |
+| Cybertechnology | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 6 |
+| Data Science and Management | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 7 |
+| Design and Innovation | 55 → 40 | 1 (5 ECTS) → 3 (15 ECTS) | 0 → 1 (5 ECTS) | 6 |
+| Earth and Space Physics and Engineering | 45 → 40 | 3 (15 ECTS) → 4 (20 ECTS) | 0 → 0 | 7 |
+| Electrical Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 7 |
+| Engineering Physics | 45 → 40 | 3 (15 ECTS) → 3 (15 ECTS) | 0 → 1 (5 ECTS) | 6 |
+| Environmental Engineering | 50 → 40 | 2 (10 ECTS) → 2 (15 ECTS) | 0 → 1 (5 ECTS) | 4 |
+| General Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 12 |
+| Human Life Science Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 4 |
+| Mathematics and Technology | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 7 |
+| Mechanical Engineering | 55 → 40 | 1 (5 ECTS) → 3 (20 ECTS) | 0 → 0 | 8 |
+| Software Technology | 55 → 40 | 0 → 4 (20 ECTS) | 1 (5 ECTS) → 0 | 8 |
+| Sustainable Energy Design | 55 → 40 | 1 (5 ECTS) → 3 (20 ECTS) | 0 → 0 | 7 |
+
+Every programme keeps Mathematics 1a and 1b (01001, 01002). The four programmes with sheets, after the change:
+
+| Programme | Autumn semester (incl. January) | Spring semester (incl. June, August) |
+|---|---|---|
+| General Engineering | 01001, 02002, 26020, 01017, 26805 (Jan) | 01002, 02402, 10080, 42621 (Jun), 01035 (Aug) |
+| Human Life Science Engineering | 01001, 02002, 27002, 23220, 23214 (Jan) | 01002, 02402, 23256, 26400, 42621 (Jun) |
+| Data Science and Management | 01001, 02002, 26020, 42009, 42010 | 01002, 27020, 02170, 02403 (Jun), 63852 (Aug) |
+| Software Technology | 01001, 02100, 01017, 02104 (Jan) | 01002, 26021, 02105, 02161, 02403 (Jun) |
+
+The per-programme sheets above still show the drafts from before this change. Regenerate them from the new `templates draft` report before you approve anything.
+
 ## Approve commands
 
 Template ids are deterministic (`uuid5` of programme code and start term), so these ids are the ones a fresh production database gets from `templates draft`. Run the commands in production, in the Dokploy `compass-pipeline` container, and only after production has published a release (it needs one) and `python -m dtuca.pipeline templates draft --start-year 2027` has been run there; until then no template row exists to approve. If a draft already exists there from before ids were deterministic, use the `--programme` form: it finds the draft by programme and start year.

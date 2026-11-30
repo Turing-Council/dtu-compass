@@ -1,6 +1,8 @@
 from dtuca.domain.plan import CourseInfo
 from dtuca.domain.prereqs import PrereqGroup, PrereqKind
 from dtuca.domain.starter import (
+    FOUNDATION_CAP_ECTS,
+    FOUNDATION_CAPPED,
     MAX_SEMESTER_ECTS,
     MIN_SEMESTER_ECTS,
     Candidate,
@@ -36,7 +38,7 @@ def terms(d: Draft) -> dict[str, str]:
 
 def test_courses_go_to_a_term_they_are_offered_in() -> None:
     view = {"A": info("A", AUTUMN, 30, ("E1A",)), "B": info("B", SPRING, 30, ("F1A",))}
-    d = draft(view, [Candidate("A", True), Candidate("B", False)])
+    d = draft(view, [Candidate("A", False), Candidate("B", False)])
     assert terms(d) == {"A": "2027-autumn", "B": "2028-spring"}
     assert d.ects_by_semester == (30.0, 30.0) and d.balanced and not d.issues
 
@@ -80,7 +82,7 @@ def test_programme_course_needs_its_recommended_prerequisite_but_foundation_does
 
 def test_a_semester_never_goes_over_the_cap() -> None:
     view = {c: info(c, AUTUMN, 10, (f"E{n}A",)) for n, c in enumerate("ABCD", 1)}
-    d = draft(view, [Candidate(c, True) for c in "ABCD"])
+    d = draft(view, [Candidate(c, False) for c in "ABCD"])
     assert len(d.items) == 3 and d.ects_by_semester[0] == 30.0 <= MAX_SEMESTER_ECTS
     assert "over 32.5" in d.left_out["D"]
 
@@ -104,7 +106,7 @@ def test_short_semesters_are_filled_with_suggested_electives_most_attended_first
     d = draft(
         view,
         [
-            Candidate("CORE", True),
+            Candidate("CORE", False),
             Candidate("E1", False, popularity=1),
             Candidate("E2", False, popularity=9),
             Candidate("S1", False),
@@ -126,3 +128,42 @@ def test_a_two_semester_course_counts_in_both_semesters() -> None:
     d = draft_first_year([Candidate("L", True, span_periods=2)], {"L": long}, 2027)
     assert d.items[0].start_term == Term(2027, Period.AUTUMN)
     assert d.ects_by_semester == (10.0, 10.0)
+
+
+def foundation_heavy() -> tuple[dict[str, CourseInfo], list[Candidate]]:
+    """Six 5-ECTS foundation courses and two programme courses, all autumn, no clashes."""
+    view = {f"F{n}": info(f"F{n}", AUTUMN, 5, (f"E{n}A",)) for n in range(1, 7)}
+    view |= {"P1": info("P1", AUTUMN, 5, ("E7A",)), "P2": info("P2", AUTUMN, 5, ("E7B",))}
+    pool = [Candidate(f"F{n}", True, popularity=n) for n in range(1, 7)]
+    return view, [*pool, Candidate("P1", False), Candidate("P2", False)]
+
+
+def test_the_foundation_is_capped_so_programme_courses_fit() -> None:
+    view, pool = foundation_heavy()
+    d = draft(view, pool)
+    # 4 x 5 ECTS of foundation, the most attended, then the programme's own courses
+    assert {i.code for i in d.items} == {"F6", "F5", "F4", "F3", "P1", "P2"}
+    assert not any(i.suggested for i in d.items) and d.ects_by_semester[0] == 30.0
+    assert d.left_out == {"F2": FOUNDATION_CAPPED, "F1": FOUNDATION_CAPPED}
+
+
+def test_under_the_cap_a_foundation_course_the_programme_builds_on_wins_over_seats() -> None:
+    view, pool = foundation_heavy()
+    view["P1"] = info("P1", SPRING, 5, ("F7A",), (PrereqGroup(("F1",), PrereqKind.RECOMMENDED),))
+    d = draft(view, pool)
+    assert "F1" in terms(d) and "F3" not in terms(d)  # F1 has the fewest seats, but P1 needs it
+    assert terms(d)["P1"] == "2028-spring"
+
+
+def test_the_cap_counts_a_two_semester_course_and_holds_for_fillers() -> None:
+    view, pool = foundation_heavy()
+    view["L"] = CourseInfo("L", 10.0, AUTUMN, slots=("E8A",), duration_weeks=26)
+    d = draft(view, [Candidate("L", True, 2, popularity=99), *pool[:6]])  # foundation only
+    # L (5 per semester) and three 5-ECTS courses; the short semester is not refilled with more
+    assert d.ects_by_semester == (FOUNDATION_CAP_ECTS, 5.0) and len(d.left_out) == 3
+
+
+def test_the_draft_is_deterministic_whatever_the_input_order() -> None:
+    view, pool = foundation_heavy()
+    first = draft(view, pool)
+    assert draft(view, list(reversed(pool))) == first == draft(view, pool)
