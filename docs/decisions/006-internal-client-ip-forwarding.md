@@ -64,3 +64,14 @@ Per-client limits work for server-side calls once both services share the secret
 
 If the API becomes reachable by untrusted networks beside the web, or the limits start protecting something
 more valuable than cost and availability, move to mTLS or per-request signatures.
+
+## Addendum (2026-11-30): the per-client tool limit
+
+The SEC-03 limiter that uses this address is one check in `registry.invoke`
+(`backend/dtuca/tools/ratelimit.py`), so REST, MCP and the `/v1/tools` calls share it (AGT-05). It keys on
+`ToolCtx.client_ip` as resolved above (IPv6 per /64), charges `ToolDef.cost_for(input)` against a token
+bucket of `API_RATE_LIMIT_PER_MINUTE` units refilled over a minute, and exempts `API_RATE_ALLOWLIST_CIDRS`
+(else `FEEDBACK_ALLOWLIST_CIDRS`). It is off unless that variable is set, because with the secret or the proxy
+ranges missing every visitor would share one bucket. Counts are per process; a shared store (Postgres or
+Redis) comes when replicas times workers make that too loose. The web's interim `/discover` limiter
+(`web/lib/rate-limit.ts`) stays until this is on in production. Enabling steps: `docs/runbook.md`.
