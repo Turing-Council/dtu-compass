@@ -12,6 +12,8 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 | `TRUSTED_PROXY_CIDRS` | Comma-separated CIDRs of the reverse proxy directly in front of the api (Traefik's Docker network). Only from a peer inside it are `CF-Connecting-IP`, then the last `X-Forwarded-For` entry, believed; otherwise the peer is the client. **Unset, all visitors share one address**, so the per-IP feedback limit is shared by the whole site and the DTU allow-list never matches. The api logs a warning at startup when it is unset, and once (naming the peer) when a request with `CF-Connecting-IP` arrives from outside it. `CDN_CIDRS` is the deprecated old name. |
 | `FEEDBACK_ALLOWLIST_CIDRS` | DTU egress ranges: never rate limited for `report_data_issue` (campus NAT shares a few addresses). |
 | `FEEDBACK_RATE_PER_HOUR` | Reports per hour for every other address (default 30). IPv6 is counted per /64. In memory, per replica. |
+| `API_RATE_LIMIT_PER_MINUTE` | Per-client limit on every tool call over REST and MCP (SEC-03), in cost units a minute (a plain lookup 1, free-text `search_courses`/`recommend_courses` 3 or more; burst up to one minute's worth). **Unset or 0: off (the default).** IPv6 is counted per /64. In memory, per api process. Over the limit: 429 `rate_limited` with `Retry-After` on REST, an `is_error` result on MCP. Enable only as described below. |
+| `API_RATE_ALLOWLIST_CIDRS` | DTU egress ranges never limited by `API_RATE_LIMIT_PER_MINUTE`. Unset: `FEEDBACK_ALLOWLIST_CIDRS` is used. |
 | `FEEDBACK_DISCORD_WEBHOOK_URL` | Private Turing Council channel for new reports. Unset: no notification. A secret: never commit it. |
 | `SITE_URL` | Origin of the web app, used in the links `make_plan_link` returns and in the `approve_url` of owner-approval requests (default `http://localhost:3000`). |
 | `PUBLIC_API_URL` | Origin the api is reached at by MCP clients (e.g. `https://compass.example`), used in the `WWW-Authenticate` challenge and the `/.well-known/oauth-protected-resource` document of `/mcp`. **Required unless `APP_ENV` is unset or `development`**: the api refuses to start without it. Never taken from the Host header or `SITE_URL`. Unset in development it advertises `http://localhost:8000`. |
@@ -22,6 +24,27 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 | `SENTRY_ENVIRONMENT` | Environment tag; unset, Sentry shows `production`. |
 | `SENTRY_TRACES_SAMPLE_RATE` | Share of requests traced, 0 to 1 (default 0.01); anything else stops the api at startup. `/healthz` and `/readyz` are never traced. `SENTRY_RELEASE` is not set at runtime: it is baked into the image at build time (build arg), passed by CI (`images.yml`, the git SHA). |
 | `TRUSTED_CLIENT_IP_HEADER` (web) | `cf-connecting-ip` in production: how the web learns the visitor's address (safe because the origin is reachable through the Cloudflare Tunnel only). `TRUSTED_PROXY=1` trusts the last `X-Forwarded-For` entry instead. With neither, the web has no client key and forwards nothing. |
+
+### Turning on the per-client tool limit
+
+The limit keys on the client address the api resolves, so turn it on only when that address is
+per visitor; otherwise all of Traefik's or the web's traffic shares one bucket and real users get
+429s.
+
+0. Pass `API_RATE_LIMIT_PER_MINUTE` and `API_RATE_ALLOWLIST_CIDRS` through in the compass-api
+   `environment:` list of `infra/dokploy/docker-compose.yml` (an `infra/` change: needs the
+   maintainer's approval). Until then, setting them in Dokploy does nothing and the startup log
+   says "rate limit off".
+1. `TRUSTED_PROXY_CIDRS` is set and no "outside TRUSTED_PROXY_CIDRS" warning appears in the api log.
+2. `INTERNAL_API_SECRET` is set on both api and web (startup log: "web-forwarded client IPs ... are
+   trusted") and the web has `TRUSTED_CLIENT_IP_HEADER=cf-connecting-ip`.
+3. `API_RATE_ALLOWLIST_CIDRS` (or `FEEDBACK_ALLOWLIST_CIDRS`) lists DTU's egress ranges, since a
+   whole campus shares a few NAT addresses.
+4. Start generous, e.g. `API_RATE_LIMIT_PER_MINUTE=600` (about 10 units/s, SEC-03), check the
+   startup log says "per-client tool rate limit on", and watch for `rate_limited` responses before
+   tightening. Each api process counts on its own, so the effective limit is this setting ×
+   `API_WORKERS` (default 2) × api replicas.
+   To turn it off again, unset it or set 0 and redeploy.
 
 A malformed CIDR list or limit stops the api at startup with a message naming the variable.
 Production passes them in `infra/dokploy/docker-compose.yml`; the full list and the deployment

@@ -21,6 +21,7 @@ from sqlalchemy import Engine, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from dtuca.api import clientip
 from dtuca.api.app import create_app
 from dtuca.catalogue.payloads import CourseText, build_course_stats
 from dtuca.catalogue.snapshot import Snapshot, StudyLineRec
@@ -377,10 +378,10 @@ def test_one_ipv6_prefix_is_one_bucket(monkeypatch: pytest.MonkeyPatch) -> None:
     """A /64 belongs to one subscriber: cycling through its addresses is not a way around."""
     monkeypatch.setenv("FEEDBACK_RATE_PER_HOUR", "2")
     feedback.reset_rate_limit()
-    assert feedback.bucket("2001:db8:1:2::1") == feedback.bucket("2001:db8:1:2:ffff::9")
-    assert feedback.bucket("2001:db8:1:3::1") != feedback.bucket("2001:db8:1:2::1")
-    assert feedback.bucket("::ffff:1.2.3.4") == feedback.bucket("1.2.3.4") == "1.2.3.4"
-    assert feedback.bucket(None) == feedback.bucket("not an ip") == "unknown"
+    assert clientip.bucket("2001:db8:1:2::1") == clientip.bucket("2001:db8:1:2:ffff::9")
+    assert clientip.bucket("2001:db8:1:3::1") != clientip.bucket("2001:db8:1:2::1")
+    assert clientip.bucket("::ffff:1.2.3.4") == clientip.bucket("1.2.3.4") == "1.2.3.4"
+    assert clientip.bucket(None) == clientip.bucket("not an ip") == "unknown"
     hits = [feedback.retry_after(f"2001:db8:1:2::{n:x}", now=n) for n in range(1, 5)]
     assert hits[:2] == [None, None] and all(h for h in hits[2:])
     assert feedback.retry_after("2001:db8:1:3::1", now=5) is None  # the next /64 is separate

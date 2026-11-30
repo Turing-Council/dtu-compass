@@ -1,4 +1,4 @@
-// WCAG 2.2 AA scan of every journey-J1 page in light and dark (UX-01, issue #67). Serious and critical axe
+// WCAG 2.2 AA scan of every journey-J1 page, the info pages, /da, the styleguide and the error states, in light and dark (UX-01, issues #67, #100). Serious and critical axe
 // violations fail CI; lower impacts are listed in docs/a11y/j1-audit.md. Axe can't judge everything (focus order,
 // whether an alt text means anything, reading order): e2e/a11y-keyboard.spec.ts covers what it can't.
 import AxeBuilder from "@axe-core/playwright";
@@ -29,6 +29,15 @@ async function templatePlan(page: Page) {
   await page.getByRole("button", { name: "Add as new plan" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
   await expect(page.getByRole("complementary", { name: "Checks" }).getByText(/clashes with/)).toBeVisible();
+}
+
+const DOWN = `http://localhost:${PORTS.downWeb}`;
+const UNAVAILABLE = "The course catalogue is not available right now";
+
+/** Opens a page and checks it is the intended state (its h1), so a mock change can't make a case scan some other page. */
+async function reach(page: Page, url: string, heading: string | RegExp) {
+  await page.goto(url);
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
 }
 
 const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
@@ -64,6 +73,29 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   },
   { name: "connect", run: (p) => p.goto("/connect") },
   { name: "not found", run: (p) => p.goto("/no-such-page") },
+  { name: "home (da)", run: (p) => p.goto("/da") },
+  { name: "search (da)", run: (p) => p.goto("/da/search?q=algorithms") },
+  {
+    name: "plan (da)",
+    run: async (p) => {
+      await p.goto("/da/plan");
+      await expect(p.getByRole("heading", { name: "Start en plan" })).toBeVisible();
+    },
+  },
+  { name: "about", run: (p) => p.goto("/about") },
+  { name: "faq", run: (p) => p.goto("/faq") },
+  { name: "methodology", run: (p) => p.goto("/methodology") },
+  { name: "data", run: (p) => p.goto("/data") },
+  { name: "privacy", run: (p) => p.goto("/privacy") },
+  { name: "styleguide", run: (p) => p.goto("/styleguide") },
+  { name: "course not found", run: (p) => reach(p, "/course/00199", "No course 00199") },
+  { name: "course not found, year", run: (p) => reach(p, "/course/00105/2019-2020", "00105 wasn’t offered in 2019-2020") },
+  { name: "course not found (da)", run: (p) => reach(p, "/da/course/00199", "Intet kursus 00199") },
+  { name: "unavailable (503), course", run: (p) => reach(p, `${DOWN}/course/00105`, UNAVAILABLE) },
+  { name: "unavailable (503), search", run: (p) => reach(p, `${DOWN}/search?q=algorithms`, UNAVAILABLE) },
+  // The home page has no error boundary: with the API down it renders in a degraded form, not the unavailable state.
+  { name: "home, API down", run: (p) => reach(p, `${DOWN}/`, /./) },
+  { name: "error, wrong API_URL", run: (p) => reach(p, `http://localhost:${PORTS.strayWeb}/course/00105`, UNAVAILABLE) },
 ];
 
 for (const scheme of ["light", "dark"] as const) {
