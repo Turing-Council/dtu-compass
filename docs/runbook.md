@@ -31,6 +31,10 @@ The limit keys on the client address the api resolves, so turn it on only when t
 per visitor; otherwise all of Traefik's or the web's traffic shares one bucket and real users get
 429s.
 
+0. Pass `API_RATE_LIMIT_PER_MINUTE` and `API_RATE_ALLOWLIST_CIDRS` through in the compass-api
+   `environment:` list of `infra/dokploy/docker-compose.yml` (an `infra/` change: needs the
+   maintainer's approval). Until then, setting them in Dokploy does nothing and the startup log
+   says "rate limit off".
 1. `TRUSTED_PROXY_CIDRS` is set and no "outside TRUSTED_PROXY_CIDRS" warning appears in the api log.
 2. `INTERNAL_API_SECRET` is set on both api and web (startup log: "web-forwarded client IPs ... are
    trusted") and the web has `TRUSTED_CLIENT_IP_HEADER=cf-connecting-ip`.
@@ -38,7 +42,8 @@ per visitor; otherwise all of Traefik's or the web's traffic shares one bucket a
    whole campus shares a few NAT addresses.
 4. Start generous, e.g. `API_RATE_LIMIT_PER_MINUTE=600` (about 10 units/s, SEC-03), check the
    startup log says "per-client tool rate limit on", and watch for `rate_limited` responses before
-   tightening. Each api worker counts on its own, so the effective limit is this times the workers.
+   tightening. Each api process counts on its own, so the effective limit is this setting ×
+   `API_WORKERS` (default 2) × api replicas.
    To turn it off again, unset it or set 0 and redeploy.
 
 A malformed CIDR list or limit stops the api at startup with a message naming the variable.
