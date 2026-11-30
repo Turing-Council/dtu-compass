@@ -9,13 +9,19 @@ of ``domain.plan`` keep the draft free of clashes. There are no study regulation
   placed, its mandatory prerequisites are placed earlier, no semester goes over 32.5 ECTS, and,
   for a programme-specific course, its recommended prerequisites are placed too (a course whose
   prerequisites are not in the first year belongs to a later one);
-- foundation courses go first; passes repeat so a course can wait for its prerequisite;
+- foundation courses go first, but at most 20 ECTS of them per semester: the 'Polytechnical
+  foundation' heading is partly a menu (e.g. physics, chemistry and statistics are alternatives
+  in several programmes), so placing all of it would leave no room for the programme's own
+  courses. Foundation courses another candidate names as a prerequisite are tried first, then the
+  rest, most attended first within each group; one over the cap is left out with that reason;
+- passes repeat so a course can wait for its prerequisite;
 - a semester still under 27.5 ECTS is filled with the most attended remaining candidates, marked
   ``suggested`` (electives the student is expected to swap).
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import groupby
 
 from dtuca.domain.plan import CourseInfo, Issue, Plan, PlanItem, Status, validate
 from dtuca.domain.terms import Period, Term, academic_year_terms, parse_term, semester_index
@@ -23,6 +29,10 @@ from dtuca.domain.terms import Period, Term, academic_year_terms, parse_term, se
 TARGET_ECTS = 30.0
 MIN_SEMESTER_ECTS = 27.5
 MAX_SEMESTER_ECTS = 32.5
+FOUNDATION_CAP_ECTS = 20.0  # per semester; leaves at least 10 ECTS for programme-specific courses
+FOUNDATION_CAPPED = (
+    f"foundation cap: {FOUNDATION_CAP_ECTS:g} ECTS of polytechnical foundation per semester"
+)
 _PASSES = 3
 _BLOCKING = frozenset(
     {
@@ -92,10 +102,25 @@ def draft_first_year(
     placed: list[tuple[Candidate, Term, bool]] = []
     reasons: dict[str, str] = {}
     pool = [c for c in candidates if c.code in view]
-    pool.sort(key=lambda c: (not c.foundation, c.code))
+    # Foundation order: first what another candidate builds on (mathematics 1a for 1b, statistics
+    # for a data science course), then the rest; most seats first within each group.
+    wanted = {code for c in pool for group in view[c.code].prereqs for code in group.codes}
+    pool.sort(
+        key=lambda c: (
+            (False, c.code not in wanted, -c.popularity, c.code)
+            if c.foundation
+            else (True, False, 0, c.code)
+        )
+    )
 
-    def plan_of(extra: tuple[Candidate, Term, bool] | None = None) -> Plan:
-        rows = [*placed, *([extra] if extra else [])]
+    def plan_of(
+        extra: tuple[Candidate, Term, bool] | None = None, foundation_only: bool = False
+    ) -> Plan:
+        rows = [
+            r
+            for r in (*placed, *([extra] if extra else []))
+            if r[0].foundation or not foundation_only
+        ]
         return Plan(
             tuple(
                 PlanItem(f"i{n}", c.code, t, c.span_periods, Status.PLANNED)
@@ -116,6 +141,13 @@ def draft_first_year(
             key=lambda t: (sums[min(max(semester_index(t) - semester_index(start), 0), 1)], t)
         )
         for term in terms:
+            # first, so a dropped foundation course says "cap", not what later filled its slot
+            if c.foundation and any(
+                e > FOUNDATION_CAP_ECTS
+                for e in _semester_ects(plan_of((c, term, suggested), True), view, start)
+            ):
+                reasons[c.code] = FOUNDATION_CAPPED
+                continue
             trial = plan_of((c, term, suggested))
             new_id = f"i{len(trial.items)}"
             report = validate(trial, view)
@@ -134,10 +166,16 @@ def draft_first_year(
             return True
         return False
 
-    for _ in range(_PASSES):  # a course may wait for the prerequisite placed in an earlier pass
-        for c in pool:
-            if all(p[0].code != c.code for p in placed):
-                attempt(c, suggested=False)
+    # Group by group (wanted foundation, other foundation, programme), so a course waiting for its
+    # prerequisite does not lose its room under the cap to a later group.
+    for _, group in groupby(
+        pool, key=lambda c: (c.foundation, c.code in wanted or not c.foundation)
+    ):
+        members = list(group)
+        for _ in range(_PASSES):  # a course may wait for the prerequisite placed in a pass before
+            for c in members:
+                if all(p[0].code != c.code for p in placed):
+                    attempt(c, suggested=False)
     fill = sorted(pool, key=lambda c: (-c.popularity, c.code)) + sorted(
         (c for c in electives if c.code in view and all(c.code != p.code for p in pool)),
         key=lambda c: (-c.popularity, c.code),
