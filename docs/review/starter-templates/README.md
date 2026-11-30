@@ -1,5 +1,7 @@
 # Starter templates: review sheets (SHR-05a, issue #72)
 
+**Re-draft on the production release before approving; these sheets come from a local release without v1 history.**
+
 Prepared for the maintainer. Nothing here is approved: approval is a human decision (`needs:maintainer`).
 
 ## What was run
@@ -27,10 +29,10 @@ General Engineering, Human Life Science Engineering and Data Science and Managem
 
 | Programme | Template id | ECTS (sem 1 / sem 2) | Preparer's read | Sheet |
 |---|---|---|---|---|
-| General Engineering | `253a0303-78e2-5759-81d0-e22922090f8c` | 30 / 30 | Usable with a look (unchanged). | [general-engineering.md](general-engineering.md) |
-| Human Life Science Engineering | `65ba8076-ca91-507e-9f7a-4651cfd0b7d3` | 30 / 30 | Usable with a look (unchanged); check that Chemistry for life sciences (26050) is not needed. | [human-life-science-engineering.md](human-life-science-engineering.md) |
+| General Engineering | `253a0303-78e2-5759-81d0-e22922090f8c` | 30 / 30 | Usable with a look, but Physics 10060 is gone. | [general-engineering.md](general-engineering.md) |
+| Human Life Science Engineering | `65ba8076-ca91-507e-9f7a-4651cfd0b7d3` | 30 / 30 | Usable with a look, but Physics 10060 and Chemistry for life sciences 26050 are gone. | [human-life-science-engineering.md](human-life-science-engineering.md) |
 | Data Science and Management | `5479d072-d427-5b39-afc6-a8cbe3dea53b` | 30 / 30 | Needs changes, less than before (Statistics lands in June; chemistry and bioengineering still in). | [data-science-and-management.md](data-science-and-management.md) |
-| Software Technology | `131105e8-c964-5db5-82d1-d2e46e7bcb2a` | 30 / 30 | Usable with a look (was: not ready). | [software-technology.md](software-technology.md) |
+| Software Technology | `131105e8-c964-5db5-82d1-d2e46e7bcb2a` | 30 / 30 | Usable with a look, but 26021 Chemistry looks off (was: not ready). | [software-technology.md](software-technology.md) |
 
 ## Reading the sheets
 
@@ -101,6 +103,8 @@ The four sheets were regenerated from `templates draft --start-year 2027 --dry-r
 Every sheet now has a "Changes since the first draft" section. Open points per programme: General Engineering and Human Life Science Engineering lose Physics (10060), and Human Life Science Engineering also its chemistry (26050); Data Science and Management still has chemistry and bioengineering in and Statistics too late for its data science courses; Software Technology has chemistry 26021 where a software student probably wants something else. All four still need the regulations (CAT-16) for a final subset.
 
 ## Approve commands
+
+**Re-draft on the production release before approving; these sheets come from a local release without v1 history.**
 
 Template ids are deterministic (`uuid5` of programme code and start term), so these ids are the ones a fresh production database gets from `templates draft`. Run the commands in production, in the Dokploy `compass-pipeline` container, and only after production has published a release (it needs one) and `python -m dtuca.pipeline templates draft --start-year 2027` has been run there; until then no template row exists to approve. If a draft already exists there from before ids were deterministic, use the `--programme` form: it finds the draft by programme and start year.
 
