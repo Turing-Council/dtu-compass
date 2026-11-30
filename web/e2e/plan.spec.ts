@@ -168,6 +168,7 @@ test.describe("planner", () => {
 
   test("a corrupt store is backed up, never lost; a bad import link says so", async ({ page }) => {
     // Set before the page's own scripts run: writing it after goto raced the planner's hydration, which saves its own store over it.
+    // (It runs on every load in this test, including the later /plan/import goto, which doesn't read the store.)
     await page.addInitScript(() => localStorage.setItem("plans", "{oops"));
     await page.goto("/plan");
     await expect(page.getByText("We couldn't read the plans saved in this browser.")).toBeVisible();

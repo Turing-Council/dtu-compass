@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 
 type Theme = "system" | "light" | "dark";
@@ -65,7 +65,7 @@ function apply(theme: Theme) {
 export function ThemeToggle({ texts }: { texts: Texts }) {
   const theme = useSyncExternalStore(subscribe, read, () => "system" as Theme);
   // If hydration fails React re-renders the whole document, which drops the attribute the head script set; put it back.
-  useEffect(() => setAttr(read()), []);
+  useLayoutEffect(() => setAttr(read()), []);
   const Icon = ICON[theme];
   const [cur, next] = [texts.names[theme], texts.names[NEXT[theme]]];
   return (
