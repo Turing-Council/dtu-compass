@@ -49,7 +49,8 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "course, pass/fail", run: (p) => p.goto("/course/00700") },
   { name: "compare", run: (p) => reach(p, "/compare?c=00105,00110,00450,00700", "Compare courses") },
   { name: "compare (da)", run: (p) => reach(p, "/da/compare?c=00105,00110", "Sammenlign kurser") },
-  { name: "compare, too few and unknown", run: (p) => reach(p, "/compare?c=00105,00199", "Compare courses") },
+  { name: "compare, one course", run: (p) => reach(p, "/compare?c=00105", "Compare courses") },
+  { name: "compare, unknown code", run: (p) => reach(p, "/compare?c=00105,00199", "Compare courses") },
   { name: "discover", run: (p) => p.goto("/discover") },
   {
     name: "plan, empty",

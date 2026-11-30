@@ -29,7 +29,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
 
   let courses: Course[] = [];
   let missing: string[] = [];
-  if (codes.length >= 2) {
+  if (codes.length >= 1) {
     try {
       const res = await api.getCourses({ codes, detail: "full" });
       courses = codes.flatMap((code) => res.courses.find((c) => c.code === code) ?? []); // the order the visitor asked for
@@ -46,9 +46,8 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
       : [null, new Map<string, string>()];
 
   const notes = [
-    codes.length < 2 && x18.tooFew,
     extra > 0 && x18.tooMany(extra),
-    invalid.length > 0 && x18.invalid(invalid.join(", ")),
+    invalid.length > 0 && x18.invalid(invalid.slice(0, 5).join(", ") + (invalid.length > 5 ? "…" : "")),
     missing.length > 0 && x18.notFound(missing.join(", ")),
   ].filter(Boolean);
 
@@ -65,7 +64,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
         </Button>
       </form>
       <p id="compare-hint" className="mt-2 text-caption font-normal text-muted-foreground">
-        {x18.hint}
+        {codes.length === 1 ? x18.tooFew : x18.hint}
       </p>
       {notes.length > 0 && (
         <div role="status" className="mt-4 max-w-2xl rounded-md border px-4 py-3">
