@@ -225,3 +225,14 @@ def test_independent_alternatives_do_not_conflict() -> None:
     math = info("01001", MATH_1A)
     wed_or_fri = info("62074", WED_OR_FRI)
     assert joint(math, wed_or_fri, simple("X", "E2B"), simple("Y", "E5B")) == []
+
+
+def test_joint_clash_is_not_masked_by_an_unrelated_pair() -> None:  # #98
+    math, x, y = info("01001", MATH_1A), simple("X", "E2B"), simple("Y", "E4B")
+    p, q = simple("P", "E5A"), simple("Q", "E5A")  # clash pairwise, unrelated to the rest
+    view = {c.code: c for c in (math, x, y, p, q)}
+    for order in ((math, x, y, p, q), (p, q, math, x, y), (p, math, x, q, y), (math, p, q, x, y)):
+        found = [set(c) for c in joint(*order)]
+        assert {"01001", "X", "Y"} in found and {"P", "Q"} in found
+        plan = Plan(tuple(PlanItem(c.code, c.code, AUTUMN) for c in order if c is not y))
+        assert not PlanIndex(plan, view).fits(y, AUTUMN)
