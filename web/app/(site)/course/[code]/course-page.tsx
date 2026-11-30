@@ -34,11 +34,11 @@ async function loadCourse(code: string, year?: string): Promise<Course> {
 }
 
 /** The title in the viewer's language, falling back to the other one: Danish shows `title_da` first (UX-04). */
-const pick = (locale: Locale, en?: string | null, da?: string | null) => (locale === "da" ? (da ?? en) : (en ?? da)) ?? null;
-const title = (c: Course, locale: Locale) => pick(locale, c.title_en, c.title_da) ?? c.code;
+export const pick = (locale: Locale, en?: string | null, da?: string | null) => (locale === "da" ? (da ?? en) : (en ?? da)) ?? null;
+export const title = (c: Course, locale: Locale) => pick(locale, c.title_en, c.title_da) ?? c.code;
 
 /** Titles for the codes in prerequisite, unlock and successor chips (one batch call; unknown codes are skipped). */
-async function titlesFor(codes: string[], locale: Locale): Promise<Map<string, string>> {
+export async function titlesFor(codes: string[], locale: Locale): Promise<Map<string, string>> {
   const unique = [...new Set(codes)].slice(0, 100);
   if (unique.length === 0) return new Map();
   try {
@@ -151,6 +151,12 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         <div className="mt-4 min-h-11">
           <PlanIsland code={c.code} periods={c.offered_periods} locale={locale} s={islandStrings(i18n)} />
         </div>
+        {/* CRS-03 / PLAN-11: starts a comparison with this course; /compare has the box for the other codes. Same for every viewer. */}
+        <p className="mt-2">
+          <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className="inline-flex min-h-6 items-center text-link underline">
+            {c18.compare}
+          </Link>
+        </p>
         {c.discontinued && (c.replaced_by?.length ?? 0) > 0 && (
           <p className="mt-4 rounded-md border px-4 py-3">
             {c18.noLongerOffered} <Chips codes={c.replaced_by ?? []} titles={titles} i18n={i18n} inline />.
@@ -399,7 +405,8 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-md border border-dashed px-4 py-6 text-caption font-normal text-muted-foreground">{children}</p>;
 }
 
-function AtAGlance({ c, i18n, thresholds }: { c: Course; i18n: I18n; thresholds: Thresholds }) {
+/** `idPrefix` keeps the info popovers' ids unique when several are on one page (/compare); `className` replaces the default grid. */
+export function AtAGlance({ c, i18n, thresholds, idPrefix = "", className }: { c: Course; i18n: I18n; thresholds: Thresholds; idPrefix?: string; className?: string }) {
   const { t, tag } = i18n;
   const c18 = t.course;
   const g = c.stats?.grade;
@@ -415,11 +422,11 @@ function AtAGlance({ c, i18n, thresholds }: { c: Course; i18n: I18n; thresholds:
   ];
   const asOld = inherited.length ? <span className="text-muted-foreground">{c18.includesTerms(inherited.join(", "))}</span> : undefined;
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Tile id="rating" label={c18.rating} explain={c18.explainRating} i18n={i18n}>
+    <div className={className ?? "grid grid-cols-2 gap-3 lg:grid-cols-4"}>
+      <Tile id={`${idPrefix}rating`} label={c18.rating} explain={c18.explainRating} i18n={i18n}>
         <MetricTile className="h-full" label={c18.rating} value={fixed(ev?.rating.average, 1, tag)} unit="/ 5" sampleSize={ev?.rating.votes ?? null} i18n={i18n} thresholds={thresholds} />
       </Tile>
-      <Tile id="workload" label={c18.workload} explain={c18.explainWorkload} i18n={i18n}>
+      <Tile id={`${idPrefix}workload`} label={c18.workload} explain={c18.explainWorkload} i18n={i18n}>
         <MetricTile
           className="h-full"
           label={c18.workload}
@@ -431,7 +438,7 @@ function AtAGlance({ c, i18n, thresholds }: { c: Course; i18n: I18n; thresholds:
           i18n={i18n}
         />
       </Tile>
-      <Tile id="pass" label={c18.passRate} explain={c18.explainPass} i18n={i18n}>
+      <Tile id={`${idPrefix}pass`} label={c18.passRate} explain={c18.explainPass} i18n={i18n}>
         <MetricTile
           className="h-full"
           label={c18.passRate}
@@ -445,7 +452,7 @@ function AtAGlance({ c, i18n, thresholds }: { c: Course; i18n: I18n; thresholds:
           i18n={i18n}
         />
       </Tile>
-      <Tile id="avg" label={c18.avgGrade} explain={c18.explainAvg} i18n={i18n}>
+      <Tile id={`${idPrefix}avg`} label={c18.avgGrade} explain={c18.explainAvg} i18n={i18n}>
         <MetricTile
           className="h-full"
           label={c18.avgGrade}
@@ -485,7 +492,7 @@ function alternativeTimes(c: Course, season: "E" | "F", t: I18n["t"]): string[] 
 }
 
 /** One line per period, so a two-period course says which days belong to which: "Autumn: Mon 8–12, Thu 13–17". */
-function Week({ c, i18n }: { c: Course; i18n: I18n }) {
+export function Week({ c, i18n }: { c: Course; i18n: I18n }) {
   const { t } = i18n;
   const times: Record<string, string[]> = {
     autumn: alternativeTimes(c, "E", t),
@@ -528,7 +535,7 @@ const KIND_ORDER = ["mandatory", "academic", "recommended"];
  * between groups); DTU's free-text hints of the same kind (often one sentence split at commas) go
  * under the same heading, as a short list when there are several.
  */
-function BeforeYouStart({ c, titles, i18n }: { c: Course; titles: Map<string, string>; i18n: I18n }) {
+export function BeforeYouStart({ c, titles, i18n }: { c: Course; titles: Map<string, string>; i18n: I18n }) {
   const c18 = i18n.t.course;
   const groups = c.prerequisites ?? [];
   const hints = c.prerequisite_hints ?? [];
