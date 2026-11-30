@@ -6,10 +6,15 @@ import { clientOptions } from "@/lib/sentry";
 let capture: typeof SentryNext.captureRouterTransitionStart | undefined;
 const meta = document.querySelector<HTMLMetaElement>('meta[name="sentry"]');
 if (meta) {
-  void import("@/lib/report-error").then((m) => m.loadSentry()).then(({ init, captureRouterTransitionStart }) => {
-    init(clientOptions(JSON.parse(meta.content)));
-    capture = captureRouterTransitionStart;
-  });
+  // init runs inside the promise that reportError waits on (lib/report-error.ts), so it precedes any capture.
+  void import("@/lib/report-error").then((m) =>
+    m.loadSentry(async () => {
+      const s = await import("@sentry/nextjs");
+      s.init(clientOptions(JSON.parse(meta.content)));
+      capture = s.captureRouterTransitionStart;
+      return s;
+    }),
+  );
 }
 
 export const onRouterTransitionStart: typeof SentryNext.captureRouterTransitionStart = (...a) => capture?.(...a);

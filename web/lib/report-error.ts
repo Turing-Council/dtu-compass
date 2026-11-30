@@ -1,11 +1,12 @@
 // Reports errors caught by the error boundaries (error.tsx) to Sentry (OPS-03, ADR-009).
 // The SDK is loaded with import(), so it stays out of first-load JS (PERF-03); with Sentry off nothing is requested.
 const reported = new WeakSet<object>();
-let sdk: Promise<Pick<typeof import("@sentry/nextjs"), "init" | "captureException" | "captureRouterTransitionStart">> | undefined;
+let sdk: Promise<{ captureException: (e: unknown) => unknown }> | undefined;
 
-/** Starts the lazy SDK chunk, once. Called by instrumentation-client.ts only when `<meta name="sentry">` is present;
- * `load` is a seam for tests. Its promise is the "Sentry is on" flag, not the meta, which an error boundary may unmount. */
-export const loadSentry = (load: () => NonNullable<typeof sdk> = () => import("@sentry/nextjs")) => (sdk ??= load());
+/** Starts the lazy SDK, once. Called by instrumentation-client.ts only when `<meta name="sentry">` is present.
+ * `load` must import the SDK and call `init` before it resolves, so a report made while the chunk downloads is captured after init.
+ * The promise is the "Sentry is on" flag, not the meta, which an error boundary may unmount. */
+export const loadSentry = <T extends { captureException: (e: unknown) => unknown }>(load: () => Promise<T>) => (sdk ??= load()) as Promise<T>;
 
 /** Sends a client render error once. The client options (instrumentation-client.ts) scrub it (PRIV-02). */
 export function reportError(error: unknown) {
@@ -15,6 +16,6 @@ export function reportError(error: unknown) {
     if ((error as { digest?: string }).digest || reported.has(error)) return;
     reported.add(error);
   }
-  // init() runs in instrumentation-client.ts, whose .then is registered first; a failed load must not break the error UI.
+  // A failed load must not break the error UI.
   sdk.then((s) => s.captureException(error), () => {});
 }

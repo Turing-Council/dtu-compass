@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadSentry, reportError } from "../lib/report-error.ts";
 
-const flush = () => new Promise((r) => setTimeout(r));
+const flush = () => new Promise((r) => setTimeout(r, 5));
 
 // Module state: the first test runs with Sentry off (loadSentry never called, as instrumentation-client.ts does without the meta).
 test("reportError sends nothing while Sentry is off", async () => {
@@ -10,9 +10,14 @@ test("reportError sends nothing while Sentry is off", async () => {
   await flush();
 });
 
-test("reportError sends a client error once, skips Server Component errors (digest), swallows a failed load", async () => {
-  const sent = [];
-  loadSentry(async () => ({ captureException: (e) => sent.push(e) }));
+test("reportError waits for init, sends a client error once, skips Server Component errors (digest)", async () => {
+  const log = [];
+  // The chunk is still downloading when the first error is reported; load() inits before it resolves.
+  loadSentry(async () => {
+    await flush();
+    log.push("init");
+    return { captureException: (e) => log.push(e) };
+  });
   const err = new Error("boom");
   reportError(err);
   reportError(err);
@@ -20,5 +25,6 @@ test("reportError sends a client error once, skips Server Component errors (dige
   const other = new Error("other");
   reportError(other);
   await flush();
-  assert.deepEqual(sent, [err, other]);
+  await flush();
+  assert.deepEqual(log, ["init", err, other]);
 });
