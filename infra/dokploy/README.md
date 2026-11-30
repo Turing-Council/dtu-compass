@@ -126,6 +126,12 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `FEEDBACK_RATE_PER_HOUR` | no | no | `30` |
 | `OPENDATA_BASE_URL` | no | no | base URL of the latest open-data GitHub release assets (CAT-14) |
 | `DISCOVER_RATE_PER_MINUTE` / `DISCOVER_ALLOWLIST_CIDRS` | no | no | web-side limits; empty means the defaults |
+| `SENTRY_DSN_API` | no | no | Sentry DSN for the api (not secret). Empty means Sentry is off |
+| `SENTRY_DSN_WEB` | no | no | Sentry DSN for the web (not secret). Empty means Sentry is off |
+| `SENTRY_ENVIRONMENT` | no | no | `production` (the compose default) |
+| `SENTRY_TRACES_SAMPLE_RATE` | no | no | empty means the app default `0.01` once a DSN is set; `0` turns tracing off |
+
+Add the Sentry variables in the Environment tab, not with `compose.saveEnvironment`, which replaces the whole env (ADR-008).
 
 The compose file sets these itself, so don't add them in Dokploy:
 

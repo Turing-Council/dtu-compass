@@ -81,6 +81,9 @@ services:
       FEEDBACK_RATE_PER_HOUR: ${FEEDBACK_RATE_PER_HOUR:-30}
       FEEDBACK_DISCORD_WEBHOOK_URL: ${FEEDBACK_DISCORD_WEBHOOK_URL:-}
       OPENDATA_BASE_URL: ${OPENDATA_BASE_URL:-}
+      SENTRY_DSN: ${SENTRY_DSN_API:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-}
     volumes:
       - snapshot-cache:/var/cache/dtuca
     networks:
@@ -118,6 +121,9 @@ services:
       TRUSTED_CLIENT_IP_HEADER: cf-connecting-ip # the origin is reachable through the tunnel only
       DISCOVER_RATE_PER_MINUTE: ${DISCOVER_RATE_PER_MINUTE:-}
       DISCOVER_ALLOWLIST_CIDRS: ${DISCOVER_ALLOWLIST_CIDRS:-}
+      SENTRY_DSN: ${SENTRY_DSN_WEB:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-}
     networks: [internal]
     depends_on:
       # Not service_healthy: on the first deploy there is no release yet, and pages answer 5xx
