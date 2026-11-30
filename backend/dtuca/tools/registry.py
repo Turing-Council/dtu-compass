@@ -11,12 +11,12 @@ left out of the JSON instead.
 Signed-in tools (``auth="user"``) declare ``scopes``; ``invoke`` refuses a caller without a user
 or without them and counts every write against a per-user limit kept in Postgres
 (``WRITES_PER_SECOND``).
-The other rate limits (SEC-03, §7) are not enforced yet; ``cost`` is the weight a limiter will use:
-``search_courses`` 1, or 3 when its input lets it run the embedding model (``cost_of``),
-``recommend_courses`` 3, ``get_courses`` 1 per 10 codes (summary) or per code (full), so the static
-weight is the minimum. A limiter calls ``ToolDef.cost_for(input)`` before running the handler.
-SEC-03's "a call with ``codes[]`` is never treated as a cached read" is
-about that cost accounting, which is not implemented yet. It does not change the §5 REST rule:
+Every call is also charged ``ToolDef.cost_for(input)`` against a per-client limit
+(``dtuca.tools.ratelimit``, SEC-03), off unless ``API_RATE_LIMIT_PER_MINUTE`` is set. ``cost`` is
+the weight: ``search_courses`` 1, or 3 when its input lets it run the embedding model
+(``cost_of``), ``recommend_courses`` 3, ``get_courses`` 1 per 10 codes (summary) or per code
+(full), so the static weight is the minimum. That is what SEC-03's "a call with ``codes[]`` is never
+treated as a cached read" means here; it does not change the §5 REST rule:
 ``GET /api/v1/get_courses`` stays CDN-cacheable like every course-only read.
 """
 
@@ -34,6 +34,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
+from dtuca.tools import ratelimit
 
 
 class CallerKind(StrEnum):
@@ -93,6 +94,7 @@ class ToolError(Exception):
         super().__init__(message)
         self.code, self.message, self.fix, self.status = code, message, fix, status
         self.extra = extra or {}
+        self.headers: dict[str, str] = {}  # extra HTTP response headers (REST only)
 
     def body(self) -> dict[str, Any]:
         return {"code": self.code, "message": self.message, "fix": self.fix, **self.extra}
@@ -253,6 +255,17 @@ def _count_write(ctx: ToolCtx) -> int:
 
 async def invoke(defn: ToolDef, ctx: ToolCtx, inp: BaseModel) -> dict[str, Any]:
     """Run a handler on an already validated input; returns the JSON-ready output."""
+    if wait := ratelimit.retry_after(ctx.client_ip, defn.cost_for(inp)):
+        err = ToolError(
+            "rate_limited",
+            "Too many calls from this address.",
+            f"Wait {wait} seconds and retry; fewer free-text searches and smaller batches go "
+            "further.",
+            status=429,
+            extra={"retry_after_seconds": wait},
+        )
+        err.headers = {"Retry-After": str(wait)}
+        raise err
     if defn.auth == "user":
         if ctx.user_id is None:
             raise ToolError(

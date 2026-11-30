@@ -55,6 +55,7 @@ class DraftResult:
     action: str  # created | replaced | kept_reviewed | dry_run
     draft: Draft
     candidates: int
+    foundation: frozenset[str]  # the programme's polytechnical-foundation codes
 
 
 def categories(session: Session, release: int, year: str) -> dict[str, dict[str, bool]]:
@@ -155,7 +156,8 @@ def draft_all(
             plan = _store(session, existing, code, name, start_year, release, draft)
             action = "created" if existing is None else "replaced"
             template_id = plan.id
-        results.append(DraftResult(code, name, template_id, action, draft, len(pool)))
+        foundation = frozenset(c for c, f in members.items() if f)
+        results.append(DraftResult(code, name, template_id, action, draft, len(pool), foundation))
     session.commit()
     return release, year, results
 
@@ -268,6 +270,9 @@ def format_report(
         for i in d.items:
             lines.append(f"    {i.start_term}  {i.code}{'  (suggested)' if i.suggested else ''}")
         shown = [f"{c} ({why})" for c, why in sorted(d.left_out.items())][:8]
+        dropped = [f"{c} ({why})" for c, why in sorted(d.left_out.items()) if c in r.foundation]
+        if dropped:  # the heading is partly a menu: say which foundation courses were not picked
+            lines.append(f"    foundation not placed: {', '.join(dropped)}")
         lines.append(
             f"    {r.candidates} candidates, left out: {len(d.left_out)}"
             + (f" e.g. {', '.join(shown)}" if shown else "")
