@@ -2,6 +2,7 @@
 
 from dtuca.tools import (  # noqa: F401
     courses,
+    export,
     feedback,
     meta,
     my_plans,

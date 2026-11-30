@@ -126,6 +126,19 @@ async def test_mcp_returns_the_same_as_rest(source: FixedSnapshot) -> None:
         assert t.output_schema
 
 
+async def test_export_plan_is_a_public_post_on_rest_and_mcp(source: FixedSnapshot) -> None:
+    client = TestClient(create_app(source))
+    assert client.get("/api/v1/export_plan").status_code == 405
+    r = client.post("/api/v1/export_plan", json={"plan_json": PLAN})
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    body = r.json()
+    assert body["format"] == "ics" and body["ics"].startswith("BEGIN:VCALENDAR\r\n")
+    assert body["event_count"] + len(body["skipped_terms"]) >= 1
+    async with mcp_client(source) as c:
+        assert "export_plan" in {t.name for t in (await c.list_tools()).tools}
+        assert not (await c.call_tool("export_plan", {"plan_json": PLAN})).is_error
+
+
 async def test_mcp_errors_are_results_with_a_fix(source: FixedSnapshot) -> None:
     async with mcp_client(source) as c:
         r = await c.call_tool("validate_plan", {"plan_link": "v1.!!"})
