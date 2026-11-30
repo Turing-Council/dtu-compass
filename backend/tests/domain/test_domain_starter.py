@@ -155,6 +155,22 @@ def test_under_the_cap_a_foundation_course_the_programme_builds_on_wins_over_sea
     assert terms(d)["P1"] == "2028-spring"
 
 
+def test_a_wanted_foundation_course_waiting_for_its_prerequisite_keeps_its_place() -> None:
+    # M2 (most seats) needs M1, so it fails the first pass; the unwanted U1-U4 must not take
+    # its room under the cap before it gets another try (Mathematics 1b needs 1a).
+    view = {
+        "M1": info("M1", AUTUMN, 5, ("E1A",)),
+        "M2": info("M2", SPRING, 5, ("F1A",), (PrereqGroup(("M1",), PrereqKind.MANDATORY),)),
+    }
+    view |= {f"U{n}": info(f"U{n}", SPRING, 5, (f"F{n + 1}A",)) for n in range(1, 5)}
+    view["P"] = info("P", AUTUMN, 5, ("E7A",), (PrereqGroup(("M2",), PrereqKind.RECOMMENDED),))
+    pool = [Candidate("M1", True, popularity=1), Candidate("M2", True, popularity=50)]
+    pool += [Candidate(f"U{n}", True, popularity=10) for n in range(1, 5)]
+    pool += [Candidate("P", False)]  # makes M2 wanted, so it sorts before M1
+    d = draft(view, pool)
+    assert terms(d)["M2"] == "2028-spring" and "M2" not in d.left_out
+
+
 def test_the_cap_counts_a_two_semester_course_and_holds_for_fillers() -> None:
     view, pool = foundation_heavy()
     view["L"] = CourseInfo("L", 10.0, AUTUMN, slots=("E8A",), duration_weeks=26)

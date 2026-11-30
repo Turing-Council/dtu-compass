@@ -43,7 +43,7 @@ So the remaining gap is no longer false clashes but the generator's rule that ev
 The generator (`dtuca.domain.starter.draft_first_year`) no longer places every foundation course. Without the study regulations (CAT-16) it uses this rule:
 
 1. **At most 20 ECTS of polytechnical foundation per semester** (`FOUNDATION_CAP_ECTS`). A two-semester course counts its share in each semester (Physics 10060: 5 + 5). That leaves at least 10 of the 30 ECTS per semester for the programme's own courses. The cap also holds when a short semester is filled with suggested courses.
-2. **Foundation order:** first the foundation courses that another candidate of the programme names as a prerequisite (Mathematics 1a for 1b, statistics for a data science course), then the rest. Within each group, the most seats per term first (`students_per_term`), then course code. So the result is deterministic.
+2. **Foundation order:** first the foundation courses that another candidate of the programme names as a prerequisite (Mathematics 1a for 1b, statistics for a data science course), then the rest. Within each group, the most seats per term first (`students_per_term`), then course code. So the result is deterministic. Placement runs group by group, so a wanted course that waits for its own prerequisite (Mathematics 1b waits for 1a) keeps its room under the cap.
 3. Programme-specific courses then go in as before. A semester still short of 27.5 ECTS is filled with `suggested` courses.
 4. A foundation course left out because of the cap gets the reason `foundation cap: 20 ECTS of polytechnical foundation per semester`. The `templates draft` report lists every left-out foundation course of a programme on its own line, `foundation not placed: <code> (<reason>), ...`, so a reviewer can swap one in by hand.
 
@@ -63,15 +63,15 @@ Dry run of `templates draft --start-year 2027` on the same local release, first 
 | Civil Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 6 |
 | Computer Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 8 |
 | Cybertechnology | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 6 |
-| Data Science and Management | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 7 |
+| Data Science and Management | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 6 |
 | Design and Innovation | 55 → 40 | 1 (5 ECTS) → 3 (15 ECTS) | 0 → 1 (5 ECTS) | 6 |
 | Earth and Space Physics and Engineering | 45 → 40 | 3 (15 ECTS) → 4 (20 ECTS) | 0 → 0 | 7 |
 | Electrical Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 7 |
 | Engineering Physics | 45 → 40 | 3 (15 ECTS) → 3 (15 ECTS) | 0 → 1 (5 ECTS) | 6 |
 | Environmental Engineering | 50 → 40 | 2 (10 ECTS) → 2 (15 ECTS) | 0 → 1 (5 ECTS) | 4 |
-| General Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 12 |
+| General Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 10 |
 | Human Life Science Engineering | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 4 |
-| Mathematics and Technology | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 7 |
+| Mathematics and Technology | 55 → 40 | 1 (5 ECTS) → 4 (20 ECTS) | 0 → 0 | 6 |
 | Mechanical Engineering | 55 → 40 | 1 (5 ECTS) → 3 (20 ECTS) | 0 → 0 | 8 |
 | Software Technology | 55 → 40 | 0 → 4 (20 ECTS) | 1 (5 ECTS) → 0 | 8 |
 | Sustainable Energy Design | 55 → 40 | 1 (5 ECTS) → 3 (20 ECTS) | 0 → 0 | 7 |

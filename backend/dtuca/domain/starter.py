@@ -21,6 +21,7 @@ of ``domain.plan`` keep the draft free of clashes. There are no study regulation
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import groupby
 
 from dtuca.domain.plan import CourseInfo, Issue, Plan, PlanItem, Status, validate
 from dtuca.domain.terms import Period, Term, academic_year_terms, parse_term, semester_index
@@ -29,7 +30,9 @@ TARGET_ECTS = 30.0
 MIN_SEMESTER_ECTS = 27.5
 MAX_SEMESTER_ECTS = 32.5
 FOUNDATION_CAP_ECTS = 20.0  # per semester; leaves at least 10 ECTS for programme-specific courses
-FOUNDATION_CAPPED = "foundation cap: 20 ECTS of polytechnical foundation per semester"
+FOUNDATION_CAPPED = (
+    f"foundation cap: {FOUNDATION_CAP_ECTS:g} ECTS of polytechnical foundation per semester"
+)
 _PASSES = 3
 _BLOCKING = frozenset(
     {
@@ -163,10 +166,16 @@ def draft_first_year(
             return True
         return False
 
-    for _ in range(_PASSES):  # a course may wait for the prerequisite placed in an earlier pass
-        for c in pool:
-            if all(p[0].code != c.code for p in placed):
-                attempt(c, suggested=False)
+    # Group by group (wanted foundation, other foundation, programme), so a course waiting for its
+    # prerequisite does not lose its room under the cap to a later group.
+    for _, group in groupby(
+        pool, key=lambda c: (c.foundation, c.code in wanted or not c.foundation)
+    ):
+        members = list(group)
+        for _ in range(_PASSES):  # a course may wait for the prerequisite placed in a pass before
+            for c in members:
+                if all(p[0].code != c.code for p in placed):
+                    attempt(c, suggested=False)
     fill = sorted(pool, key=lambda c: (-c.popularity, c.code)) + sorted(
         (c for c in electives if c.code in view and all(c.code != p.code for p in pool)),
         key=lambda c: (-c.popularity, c.code),
