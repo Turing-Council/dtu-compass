@@ -1,0 +1,14 @@
+{
+  "source_url": "https://student.dtu.dk/en/courses-and-teaching/academic-year",
+  "source_file": "https://student.dtu.dk/-/media/websites/student/kurser-og-undervisning/undervisningsaaret/academic_year_autumn2026-spring2029.xlsx",
+  "retrieved": "2026-11-30",
+  "note": "DTU's official academic calendar, autumn 2026 to spring 2029. Only the 13-week teaching periods (autumn, spring) and the breaks inside them are kept: weekly slots exist nowhere else. Breaks: autumn holiday, Easter, Ascension Day (Whit Monday and the Christmas and winter holidays fall outside the periods). DTU's special teaching days (e.g. Tue 11 May 2027 follows the Thursday schedule) are not modelled. Years before autumn 2026 are not on the page and are left out on purpose: terms without an entry are reported as skipped, never guessed.",
+  "terms": {
+    "2026-autumn": {"start": "2026-08-31", "end": "2026-12-04", "breaks": [["2026-10-12", "2026-10-16"]]},
+    "2027-spring": {"start": "2027-02-01", "end": "2027-05-12", "breaks": [["2027-03-22", "2027-03-29"], ["2027-05-06", "2027-05-07"]]},
+    "2027-autumn": {"start": "2027-08-30", "end": "2027-12-03", "breaks": [["2027-10-18", "2027-10-22"]]},
+    "2028-spring": {"start": "2028-01-31", "end": "2028-05-08", "breaks": [["2028-04-10", "2028-04-17"]]},
+    "2028-autumn": {"start": "2028-08-28", "end": "2028-12-01", "breaks": [["2028-10-16", "2028-10-20"]]},
+    "2029-spring": {"start": "2029-01-29", "end": "2029-05-07", "breaks": [["2029-03-26", "2029-04-02"]]}
+  }
+}
