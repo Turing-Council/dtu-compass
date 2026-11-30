@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from dtuca.catalogue.fit import course_info
 from dtuca.catalogue.snapshot import DataAsOf
 from dtuca.domain.ical import TeachingTerm, build_ics
+from dtuca.domain.slots import Weekday
 from dtuca.tools.plan_codec import MAX_LINK_CHARS
 from dtuca.tools.plans import _UNTRUSTED, PlanJsonIn, decode_plan_link, normalise_plan
 from dtuca.tools.registry import ToolCtx, tool
@@ -33,6 +34,10 @@ def teaching_terms() -> dict[str, TeachingTerm]:
             date.fromisoformat(v["start"]),
             date.fromisoformat(v["end"]),
             tuple((date.fromisoformat(a), date.fromisoformat(b)) for a, b in v["breaks"]),
+            tuple(
+                (date.fromisoformat(m["date"]), Weekday(m["schedule_of"]))
+                for m in v.get("moves", [])
+            ),
         )
         for term, v in raw.items()
     }
@@ -99,7 +104,7 @@ class ExportPlanOut(_Model):
     known), 3-week periods (no weekly slots), and courses whose schedule is unknown. When a
     course lists alternative schedules, the slots every alternative shares are normal events and
     the others are marked TENTATIVE and "(alternative schedule)": the student keeps the one they
-    attend. DTU's one-off special teaching days are not modelled. Nothing is stored.
+    attend. Nothing is stored.
     Typical sequence: validate_plan -> export_plan, then give the student the `ics` as a file.
     {_UNTRUSTED}
     """,

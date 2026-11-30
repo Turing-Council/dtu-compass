@@ -83,3 +83,7 @@ def test_cost_matches_validate_plan_and_the_dates_file_loads() -> None:
     assert d.cost_for(reg.validate_input(d, {"plan_json": PLAN})) == v.cost
     t = teaching_terms()["2027-spring"]
     assert (t.start.weekday(), t.end.weekday()) == (0, 2)  # Mon 1 Feb, Wed 12 May
+    assert [(m.isoformat(), w.value) for m, w in t.moves] == [
+        ("2027-05-11", "thu"),
+        ("2027-05-12", "fri"),
+    ]

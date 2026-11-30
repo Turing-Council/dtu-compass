@@ -7,6 +7,7 @@ from icalendar import Calendar
 
 from dtuca.domain.ical import Ics, TeachingTerm, build_ics, escape, fold
 from dtuca.domain.plan import CourseInfo, Plan, PlanItem, Status
+from dtuca.domain.slots import Weekday
 from dtuca.domain.terms import parse_term
 
 NOW = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
@@ -97,6 +98,27 @@ def test_user_text_cannot_add_properties_or_events() -> None:
     assert out.text.count("\r\nBEGIN:VEVENT") == 1 and "\r\nATTENDEE" not in out.text
     cal = Calendar.from_ical(out.text)
     assert str(cal["X-WR-CALNAME"]) == escape(evil)  # one property, no raw newline
+
+
+def test_replacement_days_swap_the_slots_of_that_date() -> None:
+    spring = TeachingTerm(
+        date(2027, 2, 1),
+        date(2027, 5, 12),
+        ((date(2027, 5, 6), date(2027, 5, 7)),),
+        ((date(2027, 5, 11), Weekday.THU), (date(2027, 5, 12), Weekday.FRI)),
+    )
+    info = CourseInfo("01001", slots=("F3A", "F5A", "F2B", "F3B"))
+    plan = Plan((item("01001", "2027-spring"),))
+    text = build_ics(plan, {"01001": info}, {}, {"2027-spring": spring}, NOW).text
+    by_slot: dict[str, list[str]] = {}
+    for ev in events(text):
+        slot = str(ev["UID"]).split("@")[0].rsplit("-", 1)[1]
+        by_slot[slot] = sorted(ln for ln in ev.to_ical().decode().split("\r\n") if "DATE" in ln)
+    tz = "TZID=Europe/Copenhagen:"
+    assert by_slot["F3A"] == [f"EXDATE;{tz}20270511T080000"]  # Tue 11 May is a Thursday
+    assert by_slot["F5A"] == [f"EXDATE;{tz}20270512T080000"]  # Wed 12 May is a Friday
+    assert by_slot["F2B"] == [f"EXDATE;{tz}20270506T080000", f"RDATE;{tz}20270511T080000"]
+    assert by_slot["F3B"] == [f"EXDATE;{tz}20270507T130000", f"RDATE;{tz}20270512T130000"]
 
 
 def test_escape_and_fold() -> None:

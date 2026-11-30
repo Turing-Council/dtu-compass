@@ -10,8 +10,9 @@ enrolled item (passed and failed items are history). Rules:
   normal events; blocks only some alternatives use are exported ``TENTATIVE`` and their SUMMARY
   says "(alternative schedule)", so the student keeps the one they attend.
 - Times are Europe/Copenhagen wall-clock times with a VTIMEZONE; weeks inside a break (autumn
-  holiday, Easter, Ascension) are ``EXDATE``s. shortcut: DTU's one-off "Tuesday follows the
-  Thursday schedule" days are not modelled.
+  holiday, Easter, Ascension) are ``EXDATE``s. A date that follows another weekday's schedule
+  (``TeachingTerm.moves``, e.g. Tue 11 May 2027 = Thursday) drops that date's own slots
+  (``EXDATE``) and adds the slots of the weekday it takes over (``RDATE``).
 - Every text value is escaped and every line folded at 75 octets, so no plan or course text can
   add a property or an event.
 """
@@ -21,8 +22,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from dtuca.domain.plan import CatalogueView, Plan, PlanItem, Status, _alternatives, _terms
-from dtuca.domain.slots import SLOT_TIMES, WEEK
+from dtuca.domain.plan import CatalogueView, Plan, PlanItem, Status, item_terms, slot_alternatives
+from dtuca.domain.slots import SLOT_TIMES, WEEK, Weekday
 from dtuca.domain.terms import Period
 
 TZID = "Europe/Copenhagen"
@@ -54,11 +55,13 @@ _VTIMEZONE = (
 
 @dataclass(frozen=True, slots=True)
 class TeachingTerm:
-    """The 13-week period of a term: first and last day (inclusive) and the breaks inside it."""
+    """The 13-week period of a term: first and last day (inclusive) and the breaks inside it, and
+    the days that follow another weekday's schedule."""
 
     start: date
     end: date
     breaks: tuple[tuple[date, date], ...] = ()
+    moves: tuple[tuple[date, Weekday], ...] = ()  # (date, weekday whose schedule it follows)
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,11 +121,10 @@ def _events(
         if first > dates.end:
             continue
         count = (dates.end - first).days // 7 + 1
-        skip = [
-            _local(first + timedelta(weeks=n), st.start)
-            for n in range(count)
-            if any(a <= first + timedelta(weeks=n) <= b for a, b in dates.breaks)
-        ]
+        week = [first + timedelta(weeks=n) for n in range(count)]
+        gone = {d for d in week if any(a <= d <= b for a, b in dates.breaks)}
+        gone |= {d for d in week if any(m == d for m, _ in dates.moves)}  # follows another day
+        extra = [m for m, day in dates.moves if day is st.day and first <= m <= dates.end]
         lines = [
             "BEGIN:VEVENT",
             f"UID:{item.code}-{term}-{letter}{block}@{UID_DOMAIN}",
@@ -130,7 +132,8 @@ def _events(
             f"DTSTART;TZID={TZID}:{_local(first, st.start)}",
             f"DTEND;TZID={TZID}:{_local(first, st.end)}",
             f"RRULE:FREQ=WEEKLY;COUNT={count}",
-            *(f"EXDATE;TZID={TZID}:{d}" for d in skip),
+            *(f"EXDATE;TZID={TZID}:{_local(d, st.start)}" for d in sorted(gone)),
+            *(f"RDATE;TZID={TZID}:{_local(d, st.start)}" for d in extra),
             f"SUMMARY:{escape(summary + (' (alternative schedule)' if tentative else ''))}",
             f"DESCRIPTION:{escape(f'Slot {letter}{block}, {term}.')}",
             *(["STATUS:TENTATIVE"] if tentative else []),
@@ -161,11 +164,11 @@ def build_ics(
         if info is None:
             skipped.append(Skipped(item.item_id, item.code, str(item.start_term), "unknown_course"))
             continue
-        for term in _terms(item, info):
+        for term in item_terms(item, info):
             if term.period not in (Period.AUTUMN, Period.SPRING):
                 skipped.append(Skipped(item.item_id, item.code, str(term), "no_weekly_slots"))
                 continue
-            alts = _alternatives(info, term)
+            alts = slot_alternatives(info, term)
             if not alts:
                 skipped.append(Skipped(item.item_id, item.code, str(term), "schedule_unknown"))
                 continue
