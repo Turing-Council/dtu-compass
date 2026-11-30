@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { reportError } from "@/lib/report-error";
 
 // Not in lib/i18n.ts: importing the dictionaries would ship every string to the client for one error state.
 const TEXT = {
@@ -21,9 +22,11 @@ const noop = () => () => {};
 // The error boundary is a client component and can't read request headers: take the language from <html lang>.
 const lang = () => (document.documentElement.lang === "da" ? "da" : "en");
 
-/** Calm state when the catalogue isn't available, rendered by the route error boundaries (error.tsx). */
-export function Unavailable() {
-  const t = TEXT[useSyncExternalStore(noop, lang, () => "en" as const)];
+/** Calm state when the catalogue isn't available, rendered by the error boundaries (error.tsx, global-error.tsx). Reports `error` (OPS-03). */
+export function Unavailable({ error }: { error?: unknown }) {
+  const l = useSyncExternalStore(noop, lang, () => "en" as const);
+  const t = TEXT[l];
+  useEffect(() => reportError(error), [error]);
   return (
     <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-14 sm:px-6">
       {/* The error boundary's render carries no route metadata, so name the document here (React hoists it to <head>). */}
