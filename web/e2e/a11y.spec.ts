@@ -1,4 +1,4 @@
-// WCAG 2.2 AA scan of every journey-J1 page in light and dark (UX-01, issue #67). Serious and critical axe
+// WCAG 2.2 AA scan of every journey-J1 page, the info pages, /da, the styleguide and the error states, in light and dark (UX-01, issues #67, #100). Serious and critical axe
 // violations fail CI; lower impacts are listed in docs/a11y/j1-audit.md. Axe can't judge everything (focus order,
 // whether an alt text means anything, reading order): e2e/a11y-keyboard.spec.ts covers what it can't.
 import AxeBuilder from "@axe-core/playwright";
@@ -64,6 +64,28 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   },
   { name: "connect", run: (p) => p.goto("/connect") },
   { name: "not found", run: (p) => p.goto("/no-such-page") },
+  { name: "home (da)", run: (p) => p.goto("/da") },
+  { name: "search (da)", run: (p) => p.goto("/da/search?q=algorithms") },
+  {
+    name: "plan (da)",
+    run: async (p) => {
+      await p.goto("/da/plan");
+      await expect(p.getByRole("heading", { level: 1 })).toBeVisible();
+    },
+  },
+  { name: "about", run: (p) => p.goto("/about") },
+  { name: "faq", run: (p) => p.goto("/faq") },
+  { name: "methodology", run: (p) => p.goto("/methodology") },
+  { name: "data", run: (p) => p.goto("/data") },
+  { name: "privacy", run: (p) => p.goto("/privacy") },
+  { name: "styleguide", run: (p) => p.goto("/styleguide") },
+  { name: "course not found", run: (p) => p.goto("/course/00199") },
+  { name: "course not found, year", run: (p) => p.goto("/course/00105/2019-2020") },
+  { name: "course not found (da)", run: (p) => p.goto("/da/course/00199") },
+  { name: "unavailable (503), course", run: (p) => p.goto(`http://localhost:${PORTS.downWeb}/course/00105`) },
+  { name: "unavailable (503), search", run: (p) => p.goto(`http://localhost:${PORTS.downWeb}/search?q=algorithms`) },
+  { name: "unavailable (503), home", run: (p) => p.goto(`http://localhost:${PORTS.downWeb}/`) },
+  { name: "error, wrong API_URL", run: (p) => p.goto(`http://localhost:${PORTS.strayWeb}/course/00105`) },
 ];
 
 for (const scheme of ["light", "dark"] as const) {

@@ -12,17 +12,20 @@ export function SearchForm({
   size = "default",
   defaultValue,
   className,
+  landmarkLabel,
   i18n = EN,
 }: {
   size?: "default" | "lg";
   defaultValue?: string;
   className?: string;
+  /** Names the search landmark when a page has a second search form besides the header's. */
+  landmarkLabel?: string;
   i18n?: I18n;
 }) {
   const lg = size === "lg";
   const { t, href } = i18n;
   return (
-    <form action={href("/search")} method="get" role="search" className={cn("flex w-full gap-2", className)}>
+    <form action={href("/search")} method="get" role="search" aria-label={landmarkLabel} className={cn("flex w-full gap-2", className)}>
       <label className="relative min-w-0 flex-1">
         <span className="sr-only">{t.search.label}</span>
         <SearchIcon

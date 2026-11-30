@@ -121,7 +121,7 @@ function Components() {
         <Button variant="destructive">Remove</Button>
       </div>
       <div className="flex flex-col gap-3">
-        <SearchForm />
+        <SearchForm landmarkLabel="Example search" />
         <label className="flex flex-col gap-1.5">
           <span className="text-caption">Plan name</span>
           <Input defaultValue="BSc Software Technology, start 2027" />
