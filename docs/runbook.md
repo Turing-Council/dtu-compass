@@ -92,6 +92,10 @@ and deploying; remove it to follow `main` again. Never re-run an old Images run 
 it neither moves `:main` nor deploys once its commit is no longer the head of `main`. A deploy kills a running pipeline job (see
 below). Setup and details: `infra/dokploy/README.md`, "Deploy on merge".
 
+## Load test (PERF-01, PERF-02)
+
+`scripts/load/` has the k6 script and how to run it: [`scripts/load/README.md`](../scripts/load/README.md). Non-production targets only.
+
 ## Refreshing the catalogue (PIPE-08)
 
 The first release is built from v1 only (`infra/dokploy/README.md`, "First release"). Later
