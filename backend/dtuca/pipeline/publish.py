@@ -18,8 +18,8 @@ Each release remembers the one it replaced (``replaced_release_id``, set by ``pu
 ``publish`` refuses a candidate older than the live release unless forced: its validation was
 measured against another live release.
 
-Not done here: waiting for api replicas to report the new release id and purging the CDN tag
-(02-architecture §4.6); there is no api deployment to wait for yet.
+After the commit, both purge the CDN tag ``release`` once the api reports the new release id
+(``dtuca.pipeline.cdn``; inert unless configured, never fails the publish; 02-architecture §4.6).
 """
 
 from collections.abc import Iterator
@@ -31,6 +31,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from dtuca.db import models as m
+from dtuca.pipeline.cdn import purge_release_tag
 from dtuca.pipeline.normalise.rows import ReleaseRows, Row
 from dtuca.pipeline.validate import DIFF_FIELDS, PreviousRelease, ValidationReport
 
@@ -179,6 +180,7 @@ def publish(session: Session, release_id: int, *, force: bool = False) -> None:
     except BaseException:
         session.rollback()
         raise
+    purge_release_tag(release_id)
 
 
 def rollback(session: Session) -> tuple[int, int]:
@@ -204,4 +206,5 @@ def rollback(session: Session) -> tuple[int, int]:
     except BaseException:
         session.rollback()
         raise
+    purge_release_tag(previous)
     return current, previous
