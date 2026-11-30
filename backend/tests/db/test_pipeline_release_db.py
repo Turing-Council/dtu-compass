@@ -1,7 +1,7 @@
 """Fixtures -> normalise -> validate -> publish -> Snapshot; rollback; failed validation."""
 
 from collections.abc import Iterator
-from datetime import date
+from datetime import UTC, datetime
 
 import pytest
 from alembic import command
@@ -56,7 +56,7 @@ def test_published_release_loads_through_the_snapshot(
 
     release = session.get(m.DatasetRelease, rid)
     assert release is not None and release.status == "published"
-    today = date.today()
+    today = datetime.now(UTC).date()  # the raw store dates fetches in UTC
     assert (release.info_as_of, release.grades_as_of, release.evals_as_of) == (today, today, today)
     assert release.validation_report_json is not None and release.validation_report_json["ok"]
     assert release.sources_json["years"] == YEARS
