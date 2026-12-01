@@ -26,8 +26,11 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 | `LLM_BASE_URL` | The built-in assistant's OpenAI-compatible Chat Completions endpoint, the part before `/chat/completions` (e.g. `https://<host>/v1`). Any provider or self-hosted server whose model supports streaming tool calls. **Unset: the assistant is off** and `POST /api/assistant/…` answers 503 `assistant_not_configured`; nothing else changes. |
 | `LLM_MODEL` | Model (or deployment) name sent with every request. Required when `LLM_BASE_URL` is set. |
 | `LLM_API_KEY` | Sent as `Authorization: Bearer …`; leave empty for a server without keys. A secret: never commit it, never logged. |
-| `LLM_PRICE_INPUT_EUR_PER_MTOK` / `LLM_PRICE_OUTPUT_EUR_PER_MTOK` | The endpoint's price in EUR per million input / output tokens (convert from the provider's price list; `0` for a free self-hosted model). **Required when `LLM_BASE_URL` is set**: the api refuses to start without them, so no endpoint runs unpriced. |
-| `LLM_MONTHLY_BUDGET_EUR` | Deployment-wide spend cap per calendar month (UTC), default `40`. Reached: every user gets 429 `assistant_budget_exhausted` until the 1st (COST-02). |
+| `LLM_PRICE_INPUT_EUR_PER_MTOK` / `LLM_PRICE_OUTPUT_EUR_PER_MTOK` | The endpoint's price in EUR per million input / output tokens, 0 to 1000 (convert from the provider's price list; `0` for a free self-hosted model). **Required when `LLM_BASE_URL` is set**: the api refuses to start without them, so no endpoint runs unpriced. |
+| `LLM_MONTHLY_BUDGET_EUR` | Deployment-wide spend cap per calendar month (UTC), default `40`, at most 100000. Deleted accounts' spend stays counted. Reached: every user gets 429 `assistant_budget_exhausted` until the 1st (COST-02). |
+| `LLM_MAX_TOKENS_PARAM` | How the output cap (4,096 tokens a model call) is sent: `max_completion_tokens` (default, current OpenAI spec) or `max_tokens` (older servers). Either way the api also cuts a reply off after ~16k characters and a model call after 120 s. |
+| `LLM_STREAM_USAGE` | `true` (default) asks for token usage in the stream (`stream_options.include_usage`); `false` for a server that refuses it. Without reported usage the api estimates it (3 characters a token), so the quotas still hold. |
+| `LLM_STRICT_TOOLS` | `true` (default) sends tool definitions with `strict: true`; `false` leaves the key out for a server that refuses it. |
 | `LLM_USER_DAILY_TOKENS` | Per-user cap of input + output tokens per UTC day, default `300000`: every model call carries ~15k tokens of tool definitions, so a turn with a few tool calls is ~50–80k (COST-02's 50k would stop most users after one question). Reached: 429 `assistant_quota_exceeded`. Usage is in `llm_usage_daily`. |
 | `INTERNAL_API_SECRET` | Shared secret, **same value on the api and the web**. The web server adds `X-Client-IP` (the visitor's address) and `X-Internal-Auth` (this secret) to its server-side API calls (SSR, server functions); the api believes `X-Client-IP` only when `X-Internal-Auth` matches (constant-time compare). Without it on the api, both headers are ignored; without it on the web, nothing is sent. Never logged. Generate with `openssl rand -hex 32`. The web proxy strips both headers from browser requests. |
 | `INTERNAL_PEER_CIDRS` | Optional: when set, a forwarded `X-Client-IP` is also required to come from a peer inside these CIDRs (the web's Docker network). The api refuses to start if `INTERNAL_API_SECRET` is shorter than 32 characters, and logs once at startup whether forwarding is on. `API_URL` on the web must be the internal URL so the secret never crosses Cloudflare. Rotation and threat model: ADR-006. |
@@ -72,10 +75,13 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
 3. Each model call reserves its estimated input plus 4,096 output tokens before it starts and is
    corrected to the reported usage after, so the daily cap and the monthly budget are exceeded by at
    most one model call, however many requests run at once. Spend so far this month:
-   `SELECT sum(cost_eur) FROM llm_usage_daily WHERE day >= date_trunc('month', now())`.
+   `SELECT sum(cost_eur) FROM llm_usage_daily WHERE day >= date_trunc('month', now() AT TIME ZONE 'UTC')::date`.
 4. Each api process runs at most 50 assistant turns at once (PERF-04's 100 per deployment with
    `API_WORKERS=2` and one replica; change `MAX_STREAMS` in `backend/dtuca/api/assistant.py` with
    either). Over that: 429 `assistant_busy`.
+5. A change the assistant makes to the title, description or other details (`set_meta`) of a plan
+   that is not private is not applied: it becomes a `pending_approval` row with action `edit`
+   (AGT-08), like making a plan public. Item edits and every edit of a private plan apply directly.
 
 ## Sentry (OPS-03, ADR-009)
 
