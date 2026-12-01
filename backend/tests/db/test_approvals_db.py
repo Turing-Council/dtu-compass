@@ -1,0 +1,364 @@
+"""Owner approvals (AGT-08; ``dtuca.tools.approvals``): the signed-in owner approves or rejects
+what an agent asked for, exactly once, within the expiry and after a recent sign-in; no agent,
+token or the assistant can approve anything."""
+
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+import pytest
+from catalogue.course_fixtures import FixedSnapshot
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from mcp.shared.exceptions import MCPError
+from oidc_mock import ISSUER, SUB, WEB_SECRET, MockIssuer
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from db.signin import BOTH, call, ctx_for, make_snapshot, mcp_client
+from dtuca import auth
+from dtuca.api import web_auth
+from dtuca.api.app import create_app
+from dtuca.db import models as m
+from dtuca.tools import ratelimit
+from dtuca.tools import registry as reg
+from dtuca.tools.approvals import DecideApprovalIn, decide_approval
+from dtuca.tools.registry import CallerKind, ToolError
+
+pytestmark = pytest.mark.db
+
+SITE = "https://compass.example"
+SAME = {"Sec-Fetch-Site": "same-origin"}
+SNAP = make_snapshot()
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setattr(reg, "WRITES_PER_SECOND", 10_000)
+    monkeypatch.setenv("AUTH_ENABLED", "true")
+    monkeypatch.setenv("SITE_URL", SITE)
+    monkeypatch.setenv("PUBLIC_API_URL", SITE)
+    monkeypatch.setenv("OIDC_WEB_CLIENT_SECRET", WEB_SECRET)
+    monkeypatch.setenv("SESSION_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    web_auth._discovered.clear()
+    ratelimit.reset()
+    yield
+    web_auth._discovered.clear()
+
+
+@pytest.fixture
+def client(factory: sessionmaker[Session], issuer: MockIssuer) -> Iterator[TestClient]:
+    app = create_app(FixedSnapshot(SNAP), sessions=factory)
+    with TestClient(app, base_url=SITE, follow_redirects=False) as c:
+        yield c
+
+
+def sign_in(c: TestClient, issuer: MockIssuer, reauth: bool = False, **id_claims: Any) -> None:
+    r = c.get("/api/auth/login", params={"return_to": "/approvals", "reauth": reauth})
+    url = r.headers["location"]
+    state = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))["state"]
+    code = issuer.authorize(url, id_claims=id_claims)
+    r = c.get("/api/auth/callback", params={"code": code, "state": state, "iss": ISSUER})
+    assert r.status_code == 303, r.text
+
+
+def owner_token(f: sessionmaker[Session]) -> str:
+    """A personal token of the signed-in user (SUB): the agent acting for them."""
+    with f.begin() as s:
+        uid = s.scalar(select(m.AppUser.id).where(m.AppUser.idp_subject == SUB))
+        assert uid is not None
+        return auth.create_token(s, uid, "agent", list(BOTH))[1]
+
+
+def rest(c: TestClient, name: str, **body: Any) -> Any:
+    return c.post(f"/api/v1/{name}", json=body, headers=SAME)
+
+
+def setup(c: TestClient, issuer: MockIssuer, f: sessionmaker[Session]) -> tuple[str, str]:
+    """Signed in, one private plan, and the agent's token: (plan id, token)."""
+    sign_in(c, issuer)
+    plan = rest(c, "create_plan", title="Mine").json()
+    return plan["plan_id"], owner_token(f)
+
+
+async def assistant_edit(f: sessionmaker[Session], token: str, plan_id: str, title: str) -> Any:
+    """The built-in assistant's set_meta on a shared plan: filed as an ``edit`` request."""
+    ctx = replace(ctx_for(SNAP, f, token), caller=CallerKind.ASSISTANT, actor_kind="assistant")
+    d = reg.REGISTRY.tools["edit_plan"]
+    with f() as s:
+        version = s.get(m.Plan, UUID(plan_id)).version  # type: ignore[union-attr]
+    ops = [{"type": "set_meta", "title": title}]
+    inp = reg.validate_input(d, {"plan_id": plan_id, "ops": ops, "expect_version": version})
+    return await reg.invoke(d, ctx, inp)
+
+
+def approval(f: sessionmaker[Session], aid: str) -> m.PendingApproval:
+    with f() as s:
+        row = s.get(m.PendingApproval, UUID(aid))
+        assert row is not None
+        return row
+
+
+def versions(f: sessionmaker[Session], plan_id: str) -> list[m.PlanVersion]:
+    with f() as s:
+        q = select(m.PlanVersion).where(m.PlanVersion.plan_id == UUID(plan_id))
+        return list(s.scalars(q.order_by(m.PlanVersion.version)))
+
+
+async def test_approving_sharing_applies_exactly_the_request_as_the_owner(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    req = await call(SNAP, factory, tok, "set_sharing", plan_id=pid, visibility="public",
+                     share_grades=True)  # fmt: skip
+    assert req["status"] == "pending_approval"
+    aid = req["approval_id"]
+    [listed] = rest(client, "list_approvals").json()["approvals"]
+    assert listed["approval_id"] == aid and listed["action"] == "publish"
+    assert listed["requested_by"] == "mcp" and listed["client_id_untrusted"].startswith("pat:")
+    assert listed["requested_untrusted"] == ["visibility=public", "share_grades=true"]
+    assert listed["plan_title_untrusted"] == "Mine"
+
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert r.status_code == 200, r.text
+    assert r.json() == {"status": "applied", "approval_id": aid, "plan_id": pid, "plan_version": 2}
+    with factory() as s:
+        plan = s.get(m.Plan, UUID(pid))
+        assert plan and (plan.visibility, plan.share_grades) == ("public", True) and plan.slug
+        uid = plan.owner_id
+    last = versions(factory, pid)[-1]
+    assert (last.actor_kind, last.actor_user_id, last.client_id) == ("web", uid, None)
+    assert last.message == f"approved {aid}: sharing: visibility=public, share_grades=true"
+    row = approval(factory, aid)
+    assert row.decision == "approved" and row.decided_at is not None
+    assert rest(client, "list_approvals").json()["approvals"] == []
+    # once: a second click is refused and changes nothing
+    again = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert (again.status_code, again.json()["code"]) == (409, "approval_closed")
+    assert len(versions(factory, pid)) == 2
+
+
+async def test_approving_a_delete_deletes_the_plan(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid))["approval_id"]
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)) is not None  # the agent's call alone deleted nothing
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve").json()
+    assert (r["status"], r["plan_version"]) == ("deleted", None)
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)) is None
+        assert s.get(m.PendingApproval, UUID(aid)) is None  # cascaded with the plan
+
+
+async def test_approving_an_assistant_edit_applies_its_ops(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    rest(client, "set_sharing", plan_id=pid, visibility="unlisted")  # the owner shares it: v2
+    out = await assistant_edit(factory, tok, pid, "<b>Injected</b>")
+    assert out["status"] == "pending_approval"
+    aid = out["approve_url"].rsplit("/", 1)[1]
+    [listed] = rest(client, "list_approvals").json()["approvals"]
+    assert (listed["action"], listed["requested_by"]) == ("edit", "assistant")
+    assert listed["requested_untrusted"] == ["set_meta title=<b>Injected</b>"]
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve").json()
+    assert (r["status"], r["plan_version"]) == ("applied", 3)
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)).title == "<b>Injected</b>"  # type: ignore[union-attr]
+    last = versions(factory, pid)[-1]
+    assert (last.actor_kind, last.message) == ("web", f"approved {aid}: edit")
+
+
+async def test_an_edit_the_plan_moved_past_is_stale_and_changes_nothing(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    rest(client, "set_sharing", plan_id=pid, visibility="unlisted")
+    aid = (await assistant_edit(factory, tok, pid, "Agent's"))["approve_url"].rsplit("/", 1)[1]
+    ops = [{"type": "set_meta", "title": "Owner's"}]
+    assert rest(client, "edit_plan", plan_id=pid, ops=ops, expect_version=2).status_code == 200
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert r.status_code == 200 and r.json()["status"] == "stale"
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)).title == "Owner's"  # type: ignore[union-attr]
+    assert len(versions(factory, pid)) == 3
+    assert approval(factory, aid).decision == "stale"
+    assert rest(client, "list_approvals").json()["approvals"] == []
+
+
+async def test_rejecting_applies_nothing_and_needs_no_fresh_sign_in(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "set_sharing", plan_id=pid, visibility="unlisted"))[
+        "approval_id"
+    ]
+    with factory.begin() as s:  # signed in long ago
+        s.execute(update(m.WebSession).values(auth_time=datetime.now(UTC) - timedelta(hours=2)))
+    r = rest(client, "decide_approval", approval_id=aid, decision="reject").json()
+    assert (r["status"], r["plan_version"]) == ("rejected", 1)
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)).visibility == "private"  # type: ignore[union-attr]
+    assert approval(factory, aid).decision == "rejected"
+    again = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert again.status_code == 403  # an old sign-in: refused before looking at the request
+
+
+async def test_approving_needs_a_recent_sign_in_and_reauth_asks_keycloak_again(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid))["approval_id"]
+    with factory() as s:  # the ID token's auth_time is on the session
+        at = s.scalars(select(m.WebSession.auth_time)).one()
+        assert at and abs((datetime.now(UTC) - at).total_seconds()) < 60
+    old = datetime.now(UTC) - timedelta(minutes=11)
+    with factory.begin() as s:
+        s.execute(update(m.WebSession).values(auth_time=old))
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert (r.status_code, r.json()["code"]) == (403, "recent_sign_in_required")
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)) is not None
+    # an ID token without auth_time is never recent
+    sign_in(client, issuer, auth_time=None)
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert r.json()["code"] == "recent_sign_in_required"
+
+    login = client.get("/api/auth/login", params={"return_to": "/approvals", "reauth": "true"})
+    assert "prompt=login" in login.headers["location"] and "max_age=0" in login.headers["location"]
+    assert "prompt=" not in client.get("/api/auth/login").headers["location"]
+    sign_in(client, issuer, reauth=True)
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert r.json()["status"] == "deleted"
+
+
+async def test_expired_requests_cannot_be_approved_and_are_not_listed(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid))["approval_id"]
+    with factory.begin() as s:
+        s.execute(update(m.PendingApproval).values(expires_at=datetime.now(UTC)))
+    assert rest(client, "list_approvals").json()["approvals"] == []
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert (r.status_code, r.json()["code"]) == (410, "approval_expired")
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)) is not None
+
+
+async def test_only_the_owner_sees_or_decides_a_request(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid))["approval_id"]
+    with factory.begin() as s:
+        other = auth.create_user(s, "Other").id
+    ctx = web_auth.with_web_user(
+        reg.ToolCtx(CallerKind.ANONYMOUS, frozenset(), SNAP, sessions=factory),
+        other,
+        datetime.now(UTC),
+    )
+    for name, args in (
+        ("decide_approval", {"approval_id": aid, "decision": "approve"}),
+        ("decide_approval", {"approval_id": "not-a-uuid", "decision": "approve"}),
+    ):
+        d = reg.REGISTRY.tools[name]
+        with pytest.raises(ToolError) as e:
+            await reg.invoke(d, ctx, reg.validate_input(d, args))
+        assert (e.value.status, e.value.code) == (404, "approval_not_found")
+    d = reg.REGISTRY.tools["list_approvals"]
+    assert (await reg.invoke(d, ctx, reg.validate_input(d, {})))["approvals"] == []
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)) is not None
+
+
+async def test_no_agent_can_approve_even_its_own_request(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid))["approval_id"]
+    args = {"approval_id": aid, "decision": "approve"}
+    for ctx in (  # a token, and the assistant acting for the signed-in owner
+        ctx_for(SNAP, factory, tok),
+        replace(
+            ctx_for(SNAP, factory, tok),
+            caller=CallerKind.ASSISTANT,
+            actor_kind="assistant",
+            auth_time=datetime.now(UTC),
+        ),
+    ):
+        for name in ("decide_approval", "list_approvals"):
+            d = reg.REGISTRY.tools[name]
+            with pytest.raises(ToolError) as e:
+                await reg.invoke(d, ctx, reg.validate_input(d, args if "decide" in name else {}))
+            assert (e.value.status, e.value.code) == (403, "web_only")
+    async with mcp_client(SNAP, factory, tok) as c:
+        listed = {t.name for t in (await c.list_tools()).tools}
+        assert "edit_plan" in listed and not {"decide_approval", "list_approvals"} & listed
+        with pytest.raises(MCPError, match="No tool named 'decide_approval'"):
+            await c.call_tool("decide_approval", args)
+    # REST with a bearer instead of the session cookie is not signed in
+    bare = TestClient(client.app, base_url=SITE)
+    r = bare.post("/api/v1/decide_approval", json=args, headers={**SAME, **auth_header(tok)})
+    assert r.status_code == 401
+    assert approval(factory, aid).decided_at is None
+
+
+def auth_header(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def test_deciding_needs_a_same_origin_request(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid))["approval_id"]
+    for headers in ({}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "https://evil.example"}):
+        r = client.post("/api/v1/decide_approval", json={"approval_id": aid, "decision": "approve"},
+                        headers=headers)  # fmt: skip
+        assert (r.status_code, r.json()["code"]) == (403, "cross_site_request")
+    assert approval(factory, aid).decided_at is None
+
+
+async def test_two_approvals_at_once_apply_once(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "set_sharing", plan_id=pid, visibility="public"))[
+        "approval_id"
+    ]
+    with factory() as s:
+        uid = s.scalar(select(m.AppUser.id).where(m.AppUser.idp_subject == SUB))
+    assert uid is not None
+    ctx = web_auth.with_web_user(
+        reg.ToolCtx(CallerKind.ANONYMOUS, frozenset(), SNAP, sessions=factory),
+        uid,
+        datetime.now(UTC),
+    )
+
+    def decide(_: int) -> str:
+        try:
+            out = decide_approval(ctx, DecideApprovalIn(approval_id=aid, decision="approve"))
+            return str(out.model_dump()["status"])
+        except ToolError as e:
+            return e.code
+
+    with ThreadPoolExecutor(4) as pool:
+        results = sorted(pool.map(decide, range(4)))
+    assert results == ["applied", "approval_closed", "approval_closed", "approval_closed"]
+    assert len(versions(factory, pid)) == 2  # one sharing version, not four
+
+
+async def test_get_plan_lists_a_pending_edit(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    rest(client, "set_sharing", plan_id=pid, visibility="unlisted")
+    await assistant_edit(factory, tok, pid, "New")
+    [pending] = rest(client, "get_plan", plan_id=pid).json()["pending_approvals"]
+    assert (pending["action"], pending["requested"]) == ("edit", ["set_meta title=New"])
