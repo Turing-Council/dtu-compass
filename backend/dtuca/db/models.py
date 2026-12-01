@@ -525,3 +525,20 @@ class WriteRate(Base):
     )
     bucket: Mapped[int] = mapped_column(BigInteger, primary_key=True)  # epoch seconds
     n: Mapped[int] = mapped_column(Integer)
+
+
+class LlmUsageDaily(Base):
+    """COST-02: assistant tokens and their price per user per (UTC) day. The per-user daily cap
+    reads one row; the global monthly budget sums ``cost_eur`` over the month
+    (``dtuca.api.assistant``)."""
+
+    __tablename__ = "llm_usage_daily"
+    __table_args__ = (Index("ix_llm_usage_daily_day", "day"),)
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    tokens_in: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    tokens_out: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    cost_eur: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
