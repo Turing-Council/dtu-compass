@@ -23,6 +23,7 @@ def new_key() -> rsa.RSAPrivateKey:
 class MockIssuer:
     def __init__(self, router: respx.Router) -> None:
         self.keys = {"k1": new_key()}  # kid -> key published in the JWKS
+        self.extra: list[Any] = []  # more JWKS entries, as a test needs them
         self.discovery = router.get(f"{ISSUER}/.well-known/openid-configuration").respond(
             json={"issuer": ISSUER, "jwks_uri": JWKS_URI}
         )
@@ -34,7 +35,7 @@ class MockIssuer:
             {**RSAAlgorithm.to_jwk(k.public_key(), as_dict=True), "kid": kid, "use": "sig"}
             for kid, k in self.keys.items()
         ]
-        return Response(200, json={"keys": [enc | {"e": "AQAB"}, *sig]})
+        return Response(200, json={"keys": [enc | {"e": "AQAB"}, *self.extra, *sig]})
 
     def token(
         self,

@@ -4,15 +4,19 @@ metadata document and challenge with and without ``OIDC_ISSUER``. No database: t
 
 import base64
 import json
+import threading
 import time
+from collections.abc import Iterator
 from typing import Any
 
 import jwt
 import pytest
+import respx
 from catalogue.course_fixtures import FixedSnapshot
 from catalogue.factories import snapshot
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx import Request, Response
+from jwt.algorithms import RSAAlgorithm
 from oidc_mock import ISSUER, JWKS_URI, MCP_AUDIENCE, MockIssuer, new_key
 from sqlalchemy.orm import Session
 
@@ -73,6 +77,9 @@ def test_audiences_are_split_between_mcp_and_the_web_api(issuer: MockIssuer) -> 
     v, _ = verifier()
     v.verify(issuer.token(aud=auth.WEB_AUDIENCE), auth.WEB_AUDIENCE)
     assert rejected(v, issuer.token(), auth.WEB_AUDIENCE) == "InvalidAudienceError"
+    both = issuer.token(aud=[MCP_AUDIENCE, auth.WEB_AUDIENCE])  # a realm misconfiguration
+    assert rejected(v, both) == "web_audience"  # never accepted at /mcp
+    v.verify(both, auth.WEB_AUDIENCE)  # the web side checks azp on top (web sign-in)
 
 
 def test_only_asymmetric_algorithms_with_a_published_key(issuer: MockIssuer) -> None:
@@ -126,17 +133,112 @@ def test_issuer_failures_are_503_never_an_accept(issuer: MockIssuer) -> None:
         with pytest.raises(ToolError) as e:
             v.verify(issuer.token(), MCP_AUDIENCE)
         assert e.value.status == 503 and e.value.code == "auth_unavailable"
+        assert e.value.headers == {"Retry-After": "30"}
     assert issuer.discovery.call_count == 1  # a down issuer is not hammered either
-    issuer.discovery.respond(json={"issuer": "https://evil.example", "jwks_uri": "x"})
-    clock[0] += 31
-    with pytest.raises(ToolError):
-        v.verify(issuer.token(), MCP_AUDIENCE)
+
+    def fails_without_jwks(discovery: dict[str, str]) -> None:
+        clock[0] += 31
+        issuer.discovery.respond(json=discovery)
+        issuer.jwks.reset()
+        with pytest.raises(ToolError) as e:
+            v.verify(issuer.token(), MCP_AUDIENCE)
+        assert e.value.status == 503 and issuer.jwks.call_count == 0
+
+    fails_without_jwks({"issuer": "https://evil.example/realms/x", "jwks_uri": JWKS_URI})
+    fails_without_jwks({"issuer": ISSUER, "jwks_uri": JWKS_URI.replace("https:", "http:")})
+    fails_without_jwks({"issuer": ISSUER})
+
     issuer.discovery.respond(json={"issuer": ISSUER, "jwks_uri": JWKS_URI})
     issuer.jwks.side_effect = None
-    issuer.jwks.return_value = Response(200, text="<html>")
-    clock[0] += 31
-    with pytest.raises(ToolError):
+    for bad in (Response(200, text="<html>"), Response(200, json={"keys": "k1"})):
+        issuer.jwks.return_value = bad
+        clock[0] += 31
+        with pytest.raises(ToolError):
+            v.verify(issuer.token(), MCP_AUDIENCE)
+
+
+def test_redirects_are_not_followed(issuer: MockIssuer) -> None:
+    v, _ = verifier()
+    moved = "https://elsewhere.example/openid-configuration"
+    target = respx.get(moved).respond(json={"issuer": ISSUER, "jwks_uri": JWKS_URI})
+    issuer.discovery.respond(302, headers={"Location": moved})
+    with pytest.raises(ToolError) as e:
         v.verify(issuer.token(), MCP_AUDIENCE)
+    assert e.value.status == 503 and target.call_count == 0
+
+
+def test_only_signing_keys_and_one_bad_key_does_not_spoil_the_set(issuer: MockIssuer) -> None:
+    v, _ = verifier()
+    enc_key = new_key()
+    enc = RSAAlgorithm.to_jwk(enc_key.public_key(), as_dict=True)
+    issuer.extra = [
+        {**enc, "kid": "enc2", "alg": "RS256", "use": "enc"},  # usable as RS256, but for "enc"
+        {"kty": "RSA", "kid": "broken", "n": "!!", "e": "AQAB"},
+        {"kty": "oct", "kid": "hmac", "k": "c2VjcmV0", "alg": "HS256"},
+        "not a key",
+        {"kid": 7},
+    ]
+    v.verify(issuer.token(), MCP_AUDIENCE)  # k1 still loads
+    assert rejected(v, issuer.token(key=enc_key, kid="enc2")) == "kid"
+    assert rejected(v, issuer.token(kid="hmac")) == "kid"
+
+
+def test_a_slow_fetch_does_not_block_requests_with_cached_keys(issuer: MockIssuer) -> None:
+    v, clock = verifier()
+    v.verify(issuer.token(), MCP_AUDIENCE)
+    release, started = threading.Event(), threading.Event()
+    slow_calls: list[Request] = []
+
+    def slow(request: Request) -> Response:
+        slow_calls.append(request)
+        started.set()
+        release.wait(10)
+        return Response(200, json={"keys": []})
+
+    issuer.jwks.side_effect = slow
+    clock[0] += 31
+    forged = issuer.token(key=new_key(), kid="forged")
+    fetcher = threading.Thread(target=lambda: rejected(v, forged))
+    fetcher.start()
+    try:
+        assert started.wait(5)
+        t0 = time.monotonic()
+        v.verify(issuer.token(), MCP_AUDIENCE)  # cached kid: answered while the fetch hangs
+        assert rejected(v, forged) == "kid"  # unknown kid: refused at once, no second fetch
+        assert time.monotonic() - t0 < 1 and len(slow_calls) == 1
+
+        cold, _ = verifier()  # no keys at all yet: 503 at once, not a wait for the fetch
+        cold._fetching = True
+        with pytest.raises(ToolError) as e:
+            cold.verify(issuer.token(), MCP_AUDIENCE)
+        assert e.value.status == 503
+    finally:
+        release.set()
+        fetcher.join(5)
+    assert not fetcher.is_alive() and len(slow_calls) == 1
+
+
+def test_the_fetch_has_an_overall_deadline(
+    issuer: MockIssuer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    v, _ = verifier()
+    monkeypatch.setattr(auth, "_FETCH_DEADLINE", 0.2)
+
+    def drip(request: Request) -> Response:
+        def chunks() -> Iterator[bytes]:
+            yield b'{"keys": ['
+            for _ in range(50):
+                time.sleep(0.02)  # each read is quick, so no per-phase timeout fires
+                yield b" "
+            yield b"]}"
+
+        return Response(200, content=chunks())
+
+    issuer.jwks.side_effect = drip
+    t0 = time.monotonic()
+    with pytest.raises(ToolError) as e:
+        v.verify(issuer.token(), MCP_AUDIENCE)
+    assert e.value.status == 503 and time.monotonic() - t0 < 0.6
 
 
 def _no_db() -> Session:
@@ -192,7 +294,7 @@ def test_metadata_and_challenge_follow_oidc_issuer(
         assert r.headers["www-authenticate"] == (
             f'Bearer {rm}, scope="compass.plans.read compass.plans.write"'
         )
-        assert "sign-in" in r.json()["message"]
+        assert "sign-in" in r.json()["message"] and "OAuth" in r.json()["fix"]
     else:
         assert "authorization_servers" not in meta
         assert meta["scopes_supported"] == ["plans:read", "plans:write"]

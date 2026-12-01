@@ -105,7 +105,10 @@ async def test_an_unknown_or_deleted_subject_is_told_to_sign_in_on_the_web(
     assert r.status_code == 401
     assert r.json()["code"] == "account_not_found"
     assert "Sign in on the web at https://compass.example first" in r.json()["fix"]
-    assert r.headers["www-authenticate"].startswith('Bearer error="invalid_token"')
+    assert r.headers["www-authenticate"].startswith(
+        'Bearer error="invalid_token", error_description="No DTU Compass account for this '
+        'sign-in: sign in on the web first", resource_metadata="'
+    )
     assert count_users(factory) == before  # never created or brought back from here
 
 

@@ -21,10 +21,13 @@ is the shared Turing Council Keycloak (realm ``turing-council``), never code her
 ``https://id.turingcouncil.com/realms/turing-council``). A bearer without the ``dtuca_pat_``
 prefix is a Keycloak access token, checked by ``OidcVerifier``: signature with a key from the
 issuer's JWKS (found through its discovery document, cached, refetched on an unknown ``kid`` at
-most once per 30 s and at least hourly; RS256/ES256 only), ``iss`` exactly the issuer, ``exp`` and
-``nbf`` with 60 s leeway, ``typ == "Bearer"`` (not an ID or refresh token) and ``aud`` = the
-canonical ``{PUBLIC_API_URL}/mcp`` (RFC 8707), so a web token (``aud`` ``dtu-compass-api``) is
-refused at ``/mcp`` and the reverse. An unreachable or broken issuer is a 503, never an accept.
+most once per 30 s and at least hourly, by one thread at a time with a 5 s overall deadline while
+the others use the cache; RS256/ES256 only), ``iss`` exactly the issuer, ``exp`` and ``nbf`` with
+60 s leeway, ``typ == "Bearer"`` (not an ID or refresh token) and ``aud`` = the canonical
+``{PUBLIC_API_URL}/mcp`` (RFC 8707). A token whose ``aud`` names ``dtu-compass-api`` (the web's)
+is refused at ``/mcp`` even if its ``aud`` list also names ``/mcp``, so the split does not rest on
+Keycloak's configuration alone; an ``/mcp`` token is refused by the web side. An unreachable or
+broken issuer is a 503 with ``Retry-After``, never an accept.
 The token's ``sub`` must be the ``idp_subject`` of an ``app_user`` that is not deleted; an
 unknown one is a 401 telling the student to sign in on the web first: users are created only by
 the web sign-in callback, so an agent's refresh chain can never create or bring back an account.
@@ -50,6 +53,7 @@ issuer and ``scopes_supported`` the OAuth scope names a client asks Keycloak for
 import functools
 import hashlib
 import hmac
+import json
 import logging
 import math
 import os
@@ -92,7 +96,9 @@ LEEWAY_SECONDS = 60
 MAX_JWT_CHARS = 8192
 _JWKS_REFETCH_EVERY = 30.0  # seconds: forged kids cannot cause more fetches than this
 _JWKS_MAX_AGE = 3600.0  # keys removed at the issuer stop working within the hour
-_FETCH_TIMEOUT = 5.0
+_FETCH_DEADLINE = 5.0  # seconds for discovery + JWKS together, however slowly the issuer answers
+_MAX_DOC_BYTES = 1 << 20
+_RETRY_AFTER = str(int(_JWKS_REFETCH_EVERY))
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,8 +159,11 @@ def oidc_issuer() -> str | None:
     return os.environ.get("OIDC_ISSUER", "").strip().rstrip("/") or None
 
 
-def challenge(origin: str, error: str | None = None) -> str:
+def challenge(origin: str, error: str | None = None, description: str | None = None) -> str:
+    """``description`` (RFC 6750 ``error_description``) must not contain ``"`` or ``\\``."""
     named = f'error="{error}", ' if error else ""  # RFC 6750: no error when no token was sent
+    if description:
+        named += f'error_description="{description}", '
     scope = f', scope="{" ".join(OAUTH_SCOPES)}"' if oidc_issuer() else ""
     return f'Bearer {named}resource_metadata="{origin}{METADATA_PATH}"{scope}'
 
@@ -183,63 +192,96 @@ class InvalidToken(Exception):
 
 
 def _unavailable() -> ToolError:
-    return ToolError(
+    err = ToolError(
         "auth_unavailable",
         "The sign-in service could not be reached to check this token.",
         "Retry in a minute; personal access tokens keep working.",
         status=503,
     )
+    err.headers = {"Retry-After": _RETRY_AFTER}
+    return err
 
 
-def _get_json(url: str) -> dict[str, Any]:
-    r = httpx.get(url, timeout=_FETCH_TIMEOUT, follow_redirects=False)
-    r.raise_for_status()
-    body = r.json()
-    if not isinstance(body, dict):
+def _get_json(url: str, deadline: float) -> dict[str, Any]:
+    """GET a JSON object, giving up at ``deadline`` (monotonic): httpx timeouts are per phase,
+    so a slowly dripping issuer is cut off here (within one more read timeout at most)."""
+    if (left := deadline - time.monotonic()) <= 0:
+        raise httpx.TimeoutException("deadline")
+    body = bytearray()
+    with httpx.stream("GET", url, timeout=left, follow_redirects=False) as r:
+        r.raise_for_status()  # a redirect is an error too: the issuer's URLs are exact
+        for chunk in r.iter_bytes():
+            body += chunk
+            if time.monotonic() > deadline or len(body) > _MAX_DOC_BYTES:
+                raise httpx.TimeoutException("deadline or size")
+    doc = json.loads(body)
+    if not isinstance(doc, dict):
         raise ValueError("not a JSON object")
-    return body
+    return doc
 
 
 class OidcVerifier:
     """Access tokens of one OIDC issuer: signature from its JWKS, then the claims. Thread-safe
-    (``authenticate`` runs in the threadpool)."""
+    (``authenticate`` runs in the threadpool). One thread at a time fetches, outside the lock;
+    meanwhile the others answer from the cached keys (an unknown ``kid`` is refused, no keys yet
+    is a 503), so a slow issuer never holds up other requests' threads."""
 
     def __init__(self, issuer: str, clock: Callable[[], float] = time.monotonic) -> None:
         self.issuer, self._clock = issuer, clock
         self._keys: dict[str, jwt.PyJWK] = {}
         self._fetched = self._tried = -math.inf
+        self._fetching = False
         self._lock = threading.Lock()
 
     def _fetch(self) -> dict[str, jwt.PyJWK]:
+        deadline = time.monotonic() + _FETCH_DEADLINE
         try:
-            meta = _get_json(f"{self.issuer}/.well-known/openid-configuration")
-            if meta.get("issuer") != self.issuer or not isinstance(meta.get("jwks_uri"), str):
+            meta = _get_json(f"{self.issuer}/.well-known/openid-configuration", deadline)
+            uri = meta.get("jwks_uri")
+            if meta.get("issuer") != self.issuer or not isinstance(uri, str):
                 raise ValueError("discovery document does not match OIDC_ISSUER")
-            keys = {}
-            for k in _get_json(meta["jwks_uri"]).get("keys", []):
-                if k.get("use", "sig") != "sig" or not isinstance(k.get("kid"), str):
-                    continue
-                try:
-                    jwk = jwt.PyJWK(k)
-                except jwt.PyJWTError:
-                    continue  # a key type or algorithm we never accept
-                if jwk.algorithm_name in ALGORITHMS:
-                    keys[k["kid"]] = jwk
-        except (httpx.HTTPError, ValueError, AttributeError, TypeError) as e:
+            if not uri.startswith("https://") and not self.issuer.startswith("http://"):
+                raise ValueError("jwks_uri is not https")  # http only for a development issuer
+            listed = _get_json(uri, deadline).get("keys")
+            if not isinstance(listed, list):
+                raise ValueError("JWKS has no key list")
+        except (httpx.HTTPError, ValueError) as e:  # JSONDecodeError is a ValueError
             log.warning("OIDC issuer discovery/JWKS failed: %s", type(e).__name__)
             raise _unavailable() from None
+        keys = {}
+        for k in listed:
+            try:
+                if k.get("use", "sig") != "sig" or not isinstance(kid := k.get("kid"), str):
+                    continue
+                jwk = jwt.PyJWK(k)
+            except jwt.PyJWTError, ValueError, TypeError, AttributeError, KeyError:
+                continue  # one malformed or unusable key does not spoil the set
+            if jwk.algorithm_name in ALGORITHMS:
+                keys[kid] = jwk
         return keys
 
     def _key(self, kid: str) -> jwt.PyJWK | None:
         with self._lock:
             now = self._clock()
             stale = now - self._fetched > _JWKS_MAX_AGE
-            if (stale or kid not in self._keys) and now - self._tried >= _JWKS_REFETCH_EVERY:
-                self._tried = now
-                self._keys, self._fetched = self._fetch(), now
-            elif stale:  # never fetched, or the last fetch failed less than 30 s ago
-                raise _unavailable()
-            return self._keys.get(kid)
+            if not stale and kid in self._keys:
+                return self._keys[kid]
+            if self._fetching or now - self._tried < _JWKS_REFETCH_EVERY:
+                # Someone else is fetching, or one was tried < 30 s ago: answer from the cache.
+                # Stale keys are only used while a refresh is in flight.
+                if self._fetched == -math.inf or (stale and not self._fetching):
+                    raise _unavailable()
+                return self._keys.get(kid)
+            self._fetching, self._tried = True, now
+        keys = None
+        try:
+            keys = self._fetch()
+        finally:
+            with self._lock:
+                self._fetching = False
+                if keys is not None:
+                    self._keys, self._fetched = keys, self._clock()
+        return keys.get(kid)
 
     def verify(self, token: str, audience: str) -> dict[str, Any]:
         """The claims of a valid access token for ``audience``, else ``InvalidToken``
@@ -264,6 +306,9 @@ class OidcVerifier:
             raise InvalidToken(type(e).__name__) from None
         if claims.get("typ") != "Bearer":  # Keycloak: "ID" and "Refresh" tokens are not access
             raise InvalidToken("typ")
+        aud = claims["aud"]
+        if audience != WEB_AUDIENCE and WEB_AUDIENCE in ([aud] if isinstance(aud, str) else aud):
+            raise InvalidToken("web_audience")  # a web token never works elsewhere, whatever else
         return claims
 
 
@@ -287,7 +332,8 @@ def authenticate(
             "This needs a DTU Compass sign-in or a personal access token."
             if issuer
             else "This needs a personal access token.",
-            "Send `Authorization: Bearer dtuca_pat_...`; create a token in the web app or with "
+            ("Connect your agent with DTU Compass sign-in (OAuth), or send " if issuer else "Send ")
+            + "`Authorization: Bearer dtuca_pat_...`; create a token in the web app or with "
             "the admin CLI.",
             401,
             challenge(origin),
@@ -341,7 +387,11 @@ def authenticate(
                 "There is no DTU Compass account for this sign-in (or it was deleted).",
                 f"Sign in on the web at {site_url()} first, then connect your agent again.",
                 401,
-                challenge(origin, "invalid_token"),
+                challenge(
+                    origin,
+                    "invalid_token",
+                    "No DTU Compass account for this sign-in: sign in on the web first",
+                ),
             )
         granted = str(claims.get("scope", "")).split()
         return Principal(

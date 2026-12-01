@@ -32,19 +32,23 @@ Constraints:
 - **Tokens next to PATs** in `backend/dtuca/auth.py`: a bearer starting `dtuca_pat_` is a PAT;
   anything else is a council access token. It is verified locally (no introspection):
   JWKS from the issuer's discovery `jwks_uri`, cached, refetched on an unknown `kid` at most once
-  per 30 s and at least hourly; RS256/ES256 only; `iss` exact; `exp`/`nbf` with 60 s leeway;
+  per 30 s and at least hourly, by one thread at a time within a 5 s overall deadline while
+  other requests use the cached keys (a slow issuer never stalls PATs); RS256/ES256 only; `iss` exact; `exp`/`nbf` with 60 s leeway;
   `typ == "Bearer"` (Keycloak's ID and refresh tokens are refused). An unreachable issuer is a
-  503, never an accept. `pyjwt[crypto]` does the JOSE work (already in the lock via `mcp`, now a
+  503 with `Retry-After`, never an accept. `pyjwt[crypto]` does the JOSE work (already in the lock via `mcp`, now a
   direct dependency).
 - **Audience split:** `aud` must be `{PUBLIC_API_URL}/mcp` at `/mcp` (Keycloak's resource
   indicators on the `dtu-compass-mcp` client) and `dtu-compass-api` for the web app's REST calls
-  (audience mapper on `dtu-compass-web`). The verifier takes the audience as a parameter; REST
-  wiring comes with the web sign-in (BFF, plan issue 7).
+  (audience mapper on `dtu-compass-web`). The api does not rely on Keycloak's mappers alone: a
+  token whose `aud` contains `dtu-compass-api` is refused at `/mcp` even when its `aud` list also
+  names `/mcp`, and the web side additionally requires `azp` `dtu-compass-web`. The verifier
+  takes the audience as a parameter; REST wiring comes with the web sign-in (BFF, plan issue 7).
 - **Scopes:** OAuth `compass.plans.read` / `compass.plans.write` map to the internal `plans:read` /
   `plans:write`; PATs keep `plans:*`. The tools see only the internal names.
 - **Unknown-`sub` rule:** the principal is the `app_user` whose `idp_subject` equals the token's
   `sub` and that is not deleted. Anything else is a 401 telling the student to sign in on the web
-  first. Only the web sign-in callback creates users, so an agent's refresh chain can never
+  first (also in the challenge's `error_description`, so clients show it instead of looping
+  through OAuth). Only the web sign-in callback creates users, so an agent's refresh chain can never
   create or recreate an account.
 - **Audit:** calls run as `CallerKind.MCP_OAUTH`; `plan_version.client_id` is `oauth:<azp>`
   (`pat:<token id>` for PATs).
