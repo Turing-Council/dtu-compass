@@ -47,8 +47,10 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
 - **Sign-out** (``POST /api/auth/logout``): deletes the session, then ends the Keycloak session
   server-side (the refresh token and the client's credentials to ``end_session_endpoint``, best
   effort: Keycloak down still signs out here) and answers ``{"redirect_to": "{SITE_URL}/"}``.
-- ``GET /api/auth/me`` is the "who am I" of the header control. ``current_web_user`` is the
-  dependency of every REST route that needs a signed-in browser. ``/mcp`` never reads cookies.
+- ``GET /api/auth/me`` is the "who am I" of the header control, with ``account_url`` (Keycloak's
+  account console, where the council account and agent consents are managed).
+  ``current_web_user`` is the dependency of every REST route that needs a signed-in browser.
+  ``/mcp`` never reads cookies.
 - The refresh token is never used to refresh: a session lives by its own idle and absolute limits.
 """
 
@@ -528,4 +530,6 @@ def logout(request: Request) -> Response:
 def me(request: Request) -> JSONResponse:
     found = _lookup(request, touch=_same_origin(request))
     user = {"display_name": found[1]} if found else None
-    return JSONResponse({"user": user}, headers=NO_STORE)
+    # Keycloak's account console: the council account and agent consents are managed there (ACC-04).
+    console = f"{auth.oidc_issuer()}/account/"
+    return JSONResponse({"user": user, "account_url": console}, headers=NO_STORE)

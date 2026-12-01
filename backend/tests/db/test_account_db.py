@@ -92,6 +92,7 @@ def test_export_has_all_my_data_and_no_secrets_or_other_users(
 ) -> None:
     assert client.get("/api/account/export").status_code == 401
     assert sign_in(client, issuer).status_code == 303
+    assert client.get("/api/auth/me").json()["account_url"] == f"{ISSUER}/account/"
     uid = user_id(factory)
     pid = new_plan(client, "Mine", grade=7)
     with factory.begin() as s:
