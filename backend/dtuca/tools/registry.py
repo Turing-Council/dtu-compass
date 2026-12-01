@@ -10,7 +10,10 @@ left out of the JSON instead.
 
 Signed-in tools (``auth="user"``) declare ``scopes``; ``invoke`` refuses a caller without a user
 or without them and counts every write against a per-user limit kept in Postgres
-(``WRITES_PER_SECOND``).
+(``WRITES_PER_SECOND``). Web-only tools (``auth="web"``, 02-architecture §5.3: approving an
+agent's request is the human check itself) run only for a signed-in browser
+(``CallerKind.WEB_SESSION``): ``invoke`` refuses every other caller, and neither ``/mcp`` nor the
+assistant's tool list (``openai_tools``) offers them.
 Every call is also charged ``ToolDef.cost_for(input)`` against a per-client limit
 (``dtuca.tools.ratelimit``, SEC-03), off unless ``API_RATE_LIMIT_PER_MINUTE`` is set. ``cost`` is
 the weight: ``search_courses`` 1, or 3 when its input lets it run the embedding model
@@ -24,6 +27,7 @@ import inspect
 import typing
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
@@ -64,6 +68,7 @@ class ToolCtx:
     user_id: UUID | None = None
     client_id: str | None = None  # ``pat:<token id>`` or ``oauth:<azp>``
     actor_kind: Literal["web", "assistant", "mcp"] = "mcp"
+    auth_time: datetime | None = None  # web session: when the user last authenticated (AGT-08)
 
     def db(self) -> Session:
         if self.sessions is None:
@@ -155,7 +160,7 @@ Handler = Callable[[ToolCtx, Any], BaseModel]
 class ToolDef:
     name: str
     description: str
-    auth: Literal["public", "user"]
+    auth: Literal["public", "user", "web"]
     annotations: Annotations
     cost: int
     http: Literal["GET", "POST"]
@@ -192,7 +197,7 @@ class Registry:
         name: str,
         description: str,
         *,
-        auth: Literal["public", "user"] = "public",
+        auth: Literal["public", "user", "web"] = "public",
         annotations: Annotations | None = None,
         cost: int = 1,
         cost_of: Callable[[Any], int] | None = None,
@@ -266,7 +271,14 @@ async def invoke(defn: ToolDef, ctx: ToolCtx, inp: BaseModel) -> dict[str, Any]:
         )
         err.headers = {"Retry-After": str(wait)}
         raise err
-    if defn.auth == "user":
+    if defn.auth == "web" and ctx.caller != CallerKind.WEB_SESSION:
+        raise ToolError(
+            "web_only",
+            f"{defn.name} can only be used by the signed-in student in the DTU Compass web app.",
+            "Ask the student to open the web app; an agent or token can never do this.",
+            status=403,
+        )
+    if defn.auth != "public":
         if ctx.user_id is None:
             raise ToolError(
                 "auth_required",
@@ -365,5 +377,6 @@ def openai_tools(
             },
         }
         for t in registry.tools.values()
-        if t.auth == "public" or (scopes is not None and set(t.scopes) <= scopes)
+        if t.auth == "public"
+        or (scopes is not None and t.auth == "user" and set(t.scopes) <= scopes)
     ]

@@ -107,7 +107,8 @@ class McpEndpoint:
         *,
         signed_in: bool = False,
     ) -> None:
-        tools = {d.name: d for d in (registry.tools.values() if signed_in else registry.public())}
+        offered = [d for d in registry.tools.values() if d.auth != "web"]  # web-only: never MCP
+        tools = {d.name: d for d in (offered if signed_in else registry.public())}
 
         def principal_of(ctx: ServerRequestContext[Any]) -> Principal | None:
             req = ctx.request

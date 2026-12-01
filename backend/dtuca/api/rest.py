@@ -5,7 +5,8 @@ arrays as repeated parameters, the fields of a nested model (``filter``) flatten
 level. They are CDN-cacheable (§4.6). Everything else is ``POST /api/v1/{name}`` with the input
 model as JSON body. The sign-in tools (``auth="user"``) run here for a signed-in browser only
 (``web_auth.current_web_user``: the session cookie, CSRF-checked, ``CallerKind.WEB_SESSION``);
-personal and OAuth tokens are ``/mcp`` only (AGT-07), so without a session they answer 401.
+personal and OAuth tokens are ``/mcp`` only (AGT-07), so without a session they answer 401. The
+web-only tools (``auth="web"``: approvals) are served here and nowhere else.
 ``GET /v1/tools`` lists the public tools as OpenAI function definitions.
 """
 
@@ -126,10 +127,11 @@ def _get_route(defn: ToolDef) -> Any:
 
 
 def _post_route(defn: ToolDef) -> Any:
-    if defn.auth == "user":
+    if defn.auth != "public":
         # The session dependency comes before the body, so a 401 comes before validation.
         async def signed_in(request: Request, user_id: UUID, body: BaseModel) -> Response:
-            ctx = with_web_user(_context(request), user_id)
+            auth_time = getattr(request.state, "auth_time", None)
+            ctx = with_web_user(_context(request), user_id, auth_time)
             return JSONResponse(await invoke(defn, ctx, body), headers=NO_STORE)
 
         signed_in.__signature__ = _signature(  # type: ignore[attr-defined]
@@ -164,7 +166,7 @@ def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
                 401: {"model": ErrorBody, "description": "Not signed in on the web (or /mcp)"},
                 403: {"model": ErrorBody, "description": "Cross-site request refused (CSRF)"},
             }
-            if defn.auth == "user"
+            if defn.auth != "public"
             else {}
         )
         app.add_api_route(

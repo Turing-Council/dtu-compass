@@ -91,7 +91,7 @@ class MockIssuer:
         web = {"sub": grant["sub"], "azp": WEB_CLIENT}
         id_token = self.token(
             **(web | {"aud": WEB_CLIENT, "typ": "ID", "nonce": q["nonce"], "scope": None})
-            | {"given_name": "Ada"}
+            | {"given_name": "Ada", "auth_time": int(time.time())}
             | grant.get("id_claims", {})
         )
         access = self.token(

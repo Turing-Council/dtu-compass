@@ -8,13 +8,16 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
 
 - **Off by default.** ``AUTH_ENABLED`` unset (anything but ``true``/``1``/``yes``): none of these
   routes exist, and the REST routes of the sign-in tools answer 401 exactly as before.
-- **Sign-in** (``GET /api/auth/login?return_to=/path``): authorization code + PKCE S256 with
-  ``state`` and ``nonce`` for the confidential client ``OIDC_WEB_CLIENT_ID`` (default
+- **Sign-in** (``GET /api/auth/login?return_to=/path[&reauth=true]``): authorization code +
+  PKCE S256 with ``state`` and ``nonce`` for the confidential client ``OIDC_WEB_CLIENT_ID`` (default
   ``dtu-compass-web``), redirect URI ``{SITE_URL}/api/auth/callback``, endpoints from the
   issuer's discovery document (cached an hour; a failed fetch is retried after 30 s at the
   earliest). State, nonce, verifier and ``return_to`` (a local path of at most 512 characters)
   ride in a Fernet-encrypted, 10-minute ``login`` cookie bound to this browser. ``login`` and
   ``callback`` count against the per-client limit (``API_RATE_LIMIT_PER_MINUTE``, SEC-03).
+  ``reauth=true`` adds ``prompt=login`` and ``max_age=0``: Keycloak asks for the credentials again
+  even inside its own SSO session. The approvals page sends the user here when approving needs a
+  recent sign-in (AGT-08, ``dtuca.tools.approvals``).
 - **Callback**: ``state`` must match the cookie, ``iss`` must be the issuer (RFC 9207, against
   mix-up), and the cookie is cleared on every outcome, so a replayed callback has no state to
   match (and Keycloak refuses a used code). The ID token is checked by ``auth.OidcVerifier``
@@ -22,7 +25,8 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
   the access token must have ``aud`` ``dtu-compass-api``, ``azp`` this client and the same
   ``sub``. This is the only place an ``app_user`` is created (``idp_subject = sub``, display
   name the ``given_name`` or ``name`` claim, else "anonymous"). Of the tokens only the refresh
-  token is kept, encrypted, to end the Keycloak session at sign-out (PRIV-02). A user whose
+  token is kept, encrypted, to end the Keycloak session at sign-out (PRIV-02), and the ID token's
+  ``auth_time`` (when Keycloak last authenticated the user) goes on the session. A user whose
   ``deleted_at`` is set is never reused or revived: sign-in answers 403 ``account_deleted``.
 - **Session**: a new random id (256 bits) on every sign-in, any session the browser had is
   deleted (rotation). The cookie ``__Host-dtuca_session`` (``HttpOnly; Secure; SameSite=Lax;
@@ -58,7 +62,7 @@ import secrets
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
 from uuid import UUID
@@ -245,16 +249,16 @@ def _sweep(s: Session) -> None:
     )
 
 
-def _lookup(request: Request, touch: bool) -> tuple[UUID, str] | None:
-    """(user id, display name) of the request's live session, if any. ``touch``: count the
-    request as activity (only same-origin ones: a sibling site's ``<img>`` must not keep a
+def _lookup(request: Request, touch: bool) -> tuple[UUID, str, datetime | None] | None:
+    """(user id, display name, auth time) of the request's live session, if any. ``touch``: count
+    the request as activity (only same-origin ones: a sibling site's ``<img>`` must not keep a
     session alive)."""
     token = request.cookies.get(cookie_name("session"))
     if not token or len(token) > auth.MAX_TOKEN_CHARS:
         return None
     with _sessions(request)() as s, s.begin():
         row = s.execute(
-            select(WebSession.id, AppUser.id, AppUser.display_name)
+            select(WebSession.id, AppUser.id, AppUser.display_name, WebSession.auth_time)
             .join(AppUser, AppUser.id == WebSession.user_id)
             .where(
                 WebSession.token_hash == auth.hash_token(token),
@@ -272,7 +276,7 @@ def _lookup(request: Request, touch: bool) -> tuple[UUID, str] | None:
                 .where(WebSession.id == row[0], WebSession.last_seen_at < func.now() - _SEEN_EVERY)
                 .values(last_seen_at=func.now())
             )
-        return row[1], row[2]
+        return row[1], row[2], row[3]
 
 
 def _same_origin(request: Request) -> bool:
@@ -296,7 +300,8 @@ def check_same_origin(request: Request) -> None:
 
 def current_web_user(request: Request) -> UUID:
     """FastAPI dependency: the signed-in browser's user id, else 401 (403 for a cross-site
-    write). Without ``AUTH_ENABLED`` nobody is signed in."""
+    write). Without ``AUTH_ENABLED`` nobody is signed in. Leaves the session's ``auth_time`` on
+    ``request.state`` for ``with_web_user``."""
     if not enabled():
         raise auth.AuthError(
             "sign_in_tool_not_on_rest",
@@ -316,10 +321,11 @@ def current_web_user(request: Request) -> UUID:
             401,
             "Bearer",
         )
+    request.state.auth_time = found[2]
     return found[0]
 
 
-def with_web_user(ctx: ToolCtx, user_id: UUID) -> ToolCtx:
+def with_web_user(ctx: ToolCtx, user_id: UUID, auth_time: datetime | None = None) -> ToolCtx:
     """``ctx`` for a call by a signed-in browser: all plan scopes, audited as ``web``."""
     return replace(
         ctx,
@@ -328,6 +334,7 @@ def with_web_user(ctx: ToolCtx, user_id: UUID) -> ToolCtx:
         user_id=user_id,
         client_id=None,
         actor_kind="web",
+        auth_time=auth_time,
     )
 
 
@@ -337,7 +344,7 @@ router = APIRouter(prefix="/api/auth", include_in_schema=False)
 
 
 @router.get("/login")
-def login(request: Request, return_to: str = "/") -> Response:
+def login(request: Request, return_to: str = "/", reauth: bool = False) -> Response:
     _rate_limit(request)
     meta = _discovery()
     state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
@@ -353,6 +360,8 @@ def login(request: Request, return_to: str = "/") -> Response:
             "code_challenge": challenge.decode(),
             "code_challenge_method": "S256",
         }
+        # both: prompt=login asks again, max_age makes auth_time a required ID token claim
+        | ({"prompt": "login", "max_age": "0"} if reauth else {})
     )
     resp = RedirectResponse(f"{meta['authorization_endpoint']}?{query}", 302, headers=NO_STORE)
     pending = {"s": state, "n": nonce, "v": verifier, "r": _local(return_to)}
@@ -410,6 +419,14 @@ def _user_for(s: Session, claims: dict[str, Any]) -> UUID:
     return UUID(str(uid))
 
 
+def _auth_time(claims: dict[str, Any]) -> datetime | None:
+    """The ID token's ``auth_time``; None (never recent) when it is missing or not a number."""
+    at = claims.get("auth_time")
+    if isinstance(at, bool) or not isinstance(at, int | float):
+        return None
+    return datetime.fromtimestamp(at, UTC)
+
+
 def _complete(request: Request, pending: dict[str, str], code: str) -> Response:
     tokens = _exchange(_discovery()["token_endpoint"], code, pending["v"])
     verifier = auth._verifier(str(auth.oidc_issuer()))
@@ -440,6 +457,7 @@ def _complete(request: Request, pending: dict[str, str], code: str) -> Response:
                 token_hash=auth.hash_token(token),
                 refresh_token_enc=f.encrypt(refresh.encode()) if isinstance(refresh, str) else None,
                 expires_at=func.now() + ABSOLUTE,
+                auth_time=_auth_time(idc),
             )
         )
     resp = RedirectResponse(pending["r"], 303, headers=NO_STORE)
