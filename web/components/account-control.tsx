@@ -11,8 +11,8 @@ const LINK = "-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underlin
  * Sign in / sign out in the header (#87). Asks the api who is signed in from the browser, so CDN-cached pages stay
  * the same for everyone (02-architecture §4.6). Renders nothing until it knows, and nothing at all when the api has
  * no web sign-in (AUTH_ENABLED off: /api/auth/me is a 404). Sign-in is a plain link (a full page load through the
- * council sign-in); sign-out is a same-origin POST (CSRF-checked by the api) whose answer is the Keycloak sign-out
- * URL to navigate to: a form post could not follow that redirect under CSP `form-action 'self'`.
+ * council sign-in); sign-out is a same-origin POST (CSRF-checked by the api; it also ends the Keycloak session
+ * server-side) whose answer is the page to load next.
  */
 export function AccountControl({ texts }: { texts: Texts }) {
   const [me, setMe] = useState<Me | undefined>(undefined);

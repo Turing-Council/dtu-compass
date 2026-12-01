@@ -8,7 +8,9 @@ act only on the caller's own plans (``plan_store.load_owned``: anything else is 
 the validation issues that appeared or went away. ``set_sharing`` and ``delete_plan`` never change
 exposure or delete anything when an agent calls them: they file a ``pending_approval`` and the owner
 approves in the web app. Only changes that cannot widen exposure (private, grades off, new link)
-are applied straight away. ``star_plan`` waits for the gallery (M4).
+are applied straight away. Called by the owner's own web session (``CallerKind.WEB_SESSION``, the
+REST routes behind ``current_web_user``) they apply directly: that call is the owner's decision.
+``star_plan`` waits for the gallery (M4).
 
 Text that came from outside (titles, descriptions, tags, a version message, the display name) is in
 ``*_untrusted`` fields: stored plans may have been imported or forked.
@@ -19,7 +21,7 @@ from typing import Any, Literal, Self, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
@@ -49,7 +51,7 @@ from dtuca.tools.plans import (
     issue_out,
     normalise_plan,
 )
-from dtuca.tools.registry import ToolCtx, ToolError, tool
+from dtuca.tools.registry import CallerKind, ToolCtx, ToolError, tool
 from dtuca.tools.templates import GetSharedPlanIn, GetSharedPlanOut, get_shared_plan
 
 HISTORY_LIMIT = 50
@@ -1099,11 +1101,13 @@ class DeletePlanIn(_Model):
 
 
 class DeletePlanOut(_Model):
-    status: Literal["pending_approval"]
+    status: Literal["pending_approval", "deleted"]
     plan_id: str
-    approval_id: str
-    approve_url: str = Field(description="Give this to the student; only they can approve it.")
-    expires_at: datetime
+    approval_id: str | None
+    approve_url: str | None = Field(
+        description="pending_approval: give this to the student; only they can approve it."
+    )
+    expires_at: datetime | None
     next_steps: list[str]
 
 
@@ -1123,7 +1127,8 @@ def _approval_steps(url: str) -> list[str]:
     a request and returns `status: "pending_approval"` with an `approve_url` for the student, who
     must approve it in the web app (24 hours). Changes that only reduce exposure (private, grades
     off, reset_link) are applied at once (`status: "applied"`). A call that mixes both waits for
-    approval as a whole. Needs `plans:write`.
+    approval as a whole. Needs `plans:write`. (Only the student's own signed-in web app applies
+    everything directly.)
     Typical sequence: set_sharing(visibility="unlisted") -> tell the student the approve_url.
     """,
     auth="user",
@@ -1145,7 +1150,7 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
         widens = (
             inp.visibility in ("unlisted", "public") and inp.visibility != plan.visibility
         ) or (inp.share_grades is True and not plan.share_grades)
-        if widens:
+        if widens and ctx.caller != CallerKind.WEB_SESSION:  # the owner in the web decides
             change: dict[str, Any] = {
                 k: v
                 for k, v in (
@@ -1176,13 +1181,15 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
             )
         applied: list[str] = []
         if inp.visibility is not None and inp.visibility != plan.visibility:
-            plan.visibility = inp.visibility  # only ever "private" here (checked above)
+            plan.visibility = inp.visibility  # wider than private only from a web session
             if inp.visibility == "private":
                 plan.slug = None
+            elif plan.slug is None:
+                plan.slug = store.new_slug()
             applied.append(f"visibility={inp.visibility}")
-        if inp.share_grades is False and plan.share_grades:
-            plan.share_grades = False
-            applied.append("share_grades=false")
+        if inp.share_grades is not None and inp.share_grades != plan.share_grades:
+            plan.share_grades = inp.share_grades  # True only from a web session
+            applied.append(f"share_grades={str(inp.share_grades).lower()}")
         if inp.reset_link and plan.slug is not None and plan.visibility != "private":
             plan.slug = store.new_slug()
             applied.append("link reset")
@@ -1207,7 +1214,8 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
     """
     Ask to delete one of your plans. NEVER applied by this tool: it files a request and returns
     `status: "pending_approval"` with an `approve_url`; the student must open it signed in to the
-    web app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`.
+    web app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`. (Only
+    the student's own signed-in web app deletes directly: `status: "deleted"`.)
     Typical sequence: delete_plan(plan_id) -> tell the student the approve_url.
     """,
     auth="user",
@@ -1223,7 +1231,18 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
 )
 def delete_plan(ctx: ToolCtx, inp: DeletePlanIn) -> DeletePlanOut:
     with ctx.db() as s, s.begin():
-        plan = store.load_owned(s, ctx, inp.plan_id)
+        plan = store.load_owned(s, ctx, inp.plan_id, lock=True)
+        if ctx.caller == CallerKind.WEB_SESSION:  # the owner in the web: no request to approve
+            # items, versions, approvals and stars cascade; forks keep a NULL forked_from_id
+            s.execute(delete(m.Plan).where(m.Plan.id == plan.id))
+            return DeletePlanOut(
+                status="deleted",
+                plan_id=str(plan.id),
+                approval_id=None,
+                approve_url=None,
+                expires_at=None,
+                next_steps=["Done."],
+            )
         row = store.request_approval(s, ctx, plan, "delete", {})
         url = store.approve_url(row.id)
         return DeletePlanOut(

@@ -18,7 +18,6 @@ depends_on = None
 
 def upgrade() -> None:
     op.add_column("web_session", sa.Column("token_hash", sa.Text(), nullable=False))
-    op.add_column("web_session", sa.Column("id_token_enc", sa.LargeBinary(), nullable=True))
     for name in ("created_at", "last_seen_at"):
         op.add_column(
             "web_session",
@@ -31,5 +30,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_constraint("uq_web_session_token_hash", "web_session", type_="unique")
-    for name in ("last_seen_at", "created_at", "id_token_enc", "token_hash"):
+    for name in ("last_seen_at", "created_at", "token_hash"):
         op.drop_column("web_session", name)

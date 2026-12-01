@@ -130,7 +130,7 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `AUTH_ENABLED` | no | no | `true` turns on web sign-in (#87). Empty: off (the rollback). Needs the three below and `OIDC_ISSUER` |
 | `OIDC_WEB_CLIENT_ID` | no | no | `dtu-compass-web` (the default) |
 | `OIDC_WEB_CLIENT_SECRET` | yes | with `AUTH_ENABLED` | the `dtu-compass-web` client secret from Keycloak |
-| `SESSION_ENCRYPTION_KEY` | yes | with `AUTH_ENABLED` | a Fernet key (command in docs/runbook.md) |
+| `SESSION_ENCRYPTION_KEY` | yes | with `AUTH_ENABLED` | a Fernet key (command in docs/runbook.md); `new,old` while rotating |
 | `OPENDATA_BASE_URL` | no | no | base URL of the latest open-data GitHub release assets (CAT-14) |
 | `DISCOVER_RATE_PER_MINUTE` / `DISCOVER_ALLOWLIST_CIDRS` | no | no | web-side limits; empty means the defaults |
 | `SENTRY_DSN_API` | no | no | Sentry DSN for the api (not secret). Empty means Sentry is off |

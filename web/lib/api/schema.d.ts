@@ -48,7 +48,8 @@ export interface paths {
          * delete_plan
          * @description Ask to delete one of your plans. NEVER applied by this tool: it files a request and returns
          *     `status: "pending_approval"` with an `approve_url`; the student must open it signed in to the
-         *     web app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`.
+         *     web app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`. (Only
+         *     the student's own signed-in web app deletes directly: `status: "deleted"`.)
          *     Typical sequence: delete_plan(plan_id) -> tell the student the approve_url.
          */
         post: operations["delete_plan"];
@@ -530,7 +531,8 @@ export interface paths {
          *     a request and returns `status: "pending_approval"` with an `approve_url` for the student, who
          *     must approve it in the web app (24 hours). Changes that only reduce exposure (private, grades
          *     off, reset_link) are applied at once (`status: "applied"`). A call that mixes both waits for
-         *     approval as a whole. Needs `plans:write`.
+         *     approval as a whole. Needs `plans:write`. (Only the student's own signed-in web app applies
+         *     everything directly.)
          *     Typical sequence: set_sharing(visibility="unlisted") -> tell the student the approve_url.
          */
         post: operations["set_sharing"];
@@ -1082,26 +1084,23 @@ export interface components {
         /** DeletePlanOut */
         DeletePlanOut: {
             /** Approval Id */
-            approval_id: string;
+            approval_id: string | null;
             /**
              * Approve Url
-             * @description Give this to the student; only they can approve it.
+             * @description pending_approval: give this to the student; only they can approve it.
              */
-            approve_url: string;
-            /**
-             * Expires At
-             * Format: date-time
-             */
-            expires_at: string;
+            approve_url: string | null;
+            /** Expires At */
+            expires_at: string | null;
             /** Next Steps */
             next_steps: string[];
             /** Plan Id */
             plan_id: string;
             /**
              * Status
-             * @constant
+             * @enum {string}
              */
-            status: "pending_approval";
+            status: "pending_approval" | "deleted";
         };
         /** DepartmentOut */
         DepartmentOut: {

@@ -1,7 +1,8 @@
 """A mock council issuer (Keycloak-shaped): discovery + JWKS served through respx, and access
 tokens signed with an RSA key generated per test. For the web sign-in it also plays the
 authorisation endpoint (``authorize``: what the browser would get back), the token endpoint
-(single-use codes, PKCE S256, client secret) and names an end-session endpoint."""
+(single-use codes, PKCE S256, client secret) and the server-side logout of a confidential client
+(refresh token + client secret to the end-session endpoint)."""
 
 import base64
 import hashlib
@@ -48,6 +49,8 @@ class MockIssuer:
         self.jwks = router.get(JWKS_URI).mock(side_effect=self._jwks)
         self.codes: dict[str, dict[str, Any]] = {}  # code -> grant, removed when redeemed
         self.token_endpoint = router.post(TOKEN).mock(side_effect=self._token)
+        self.end_session = router.post(END_SESSION).mock(side_effect=self._logout)
+        self.logged_out: list[str] = []  # refresh tokens whose Keycloak session was ended
 
     def authorize(self, url: str, sub: str = SUB, **claims: dict[str, Any]) -> str:
         """The code for the authorisation request ``url``, as after a successful sign-in.
@@ -60,10 +63,21 @@ class MockIssuer:
         self.codes[code] = {"q": q, "sub": sub, **claims}
         return code
 
+    @staticmethod
+    def _client_ok(req: Request) -> bool:
+        basic = base64.b64encode(f"{WEB_CLIENT}:{WEB_SECRET}".encode()).decode()
+        return bool(req.headers.get("authorization") == f"Basic {basic}")
+
+    def _logout(self, req: Request) -> Response:
+        form = {k: v[0] for k, v in parse_qs(req.content.decode()).items()}
+        if not self._client_ok(req):
+            return Response(401, json={"error": "invalid_client"})
+        self.logged_out.append(form.get("refresh_token", ""))
+        return Response(204)
+
     def _token(self, req: Request) -> Response:
         form = {k: v[0] for k, v in parse_qs(req.content.decode()).items()}
-        basic = base64.b64encode(f"{WEB_CLIENT}:{WEB_SECRET}".encode()).decode()
-        if req.headers.get("authorization") != f"Basic {basic}":
+        if not self._client_ok(req):
             return Response(401, json={"error": "invalid_client"})
         grant = self.codes.pop(form.get("code", ""), None)  # single use
         if grant is None or form.get("grant_type") != "authorization_code":

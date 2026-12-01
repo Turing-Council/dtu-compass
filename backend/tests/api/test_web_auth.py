@@ -18,6 +18,7 @@ GOOD = {
     "SESSION_ENCRYPTION_KEY": Fernet.generate_key().decode(),
     "SITE_URL": "https://compass.example",
     "APP_ENV": "production",
+    "DATABASE_URL": "postgresql+psycopg://u:p@db/dtuca",
 }
 
 
@@ -37,6 +38,8 @@ def test_off_by_default_no_route_exists_and_rest_is_as_before(
 
 def test_check_env_accepts_a_complete_configuration() -> None:
     web_auth.check_env(GOOD)
+    rotating = f"{Fernet.generate_key().decode()}, {GOOD['SESSION_ENCRYPTION_KEY']}"
+    web_auth.check_env(GOOD | {"SESSION_ENCRYPTION_KEY": rotating})
     web_auth.check_env({})  # off: nothing is required
 
 
@@ -46,7 +49,9 @@ def test_check_env_accepts_a_complete_configuration() -> None:
         ({"OIDC_ISSUER": ""}, "OIDC_ISSUER"),
         ({"OIDC_WEB_CLIENT_SECRET": ""}, "OIDC_WEB_CLIENT_SECRET"),
         ({"SESSION_ENCRYPTION_KEY": ""}, "SESSION_ENCRYPTION_KEY"),
-        ({"SESSION_ENCRYPTION_KEY": "too-short"}, "Fernet key"),
+        ({"DATABASE_URL": ""}, "DATABASE_URL"),
+        ({"SESSION_ENCRYPTION_KEY": "too-short"}, "Fernet keys"),
+        ({"SESSION_ENCRYPTION_KEY": f"{Fernet.generate_key().decode()},bad"}, "Fernet keys"),
         ({"SITE_URL": "http://compass.example"}, "https://"),
     ],
 )

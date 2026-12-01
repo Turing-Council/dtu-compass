@@ -11,36 +11,40 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
 - **Sign-in** (``GET /api/auth/login?return_to=/path``): authorization code + PKCE S256 with
   ``state`` and ``nonce`` for the confidential client ``OIDC_WEB_CLIENT_ID`` (default
   ``dtu-compass-web``), redirect URI ``{SITE_URL}/api/auth/callback``, endpoints from the
-  issuer's discovery document. State, nonce, verifier and ``return_to`` (a local path only) ride
-  in a Fernet-encrypted, 10-minute ``login`` cookie bound to this browser.
+  issuer's discovery document (cached an hour; a failed fetch is retried after 30 s at the
+  earliest). State, nonce, verifier and ``return_to`` (a local path of at most 512 characters)
+  ride in a Fernet-encrypted, 10-minute ``login`` cookie bound to this browser. ``login`` and
+  ``callback`` count against the per-client limit (``API_RATE_LIMIT_PER_MINUTE``, SEC-03).
 - **Callback**: ``state`` must match the cookie, ``iss`` must be the issuer (RFC 9207, against
   mix-up), and the cookie is cleared on every outcome, so a replayed callback has no state to
   match (and Keycloak refuses a used code). The ID token is checked by ``auth.OidcVerifier``
   (signature, ``iss``, ``aud`` = the client, ``exp``, ``typ`` ``ID``) plus ``nonce`` and ``azp``;
   the access token must have ``aud`` ``dtu-compass-api``, ``azp`` this client and the same
-  ``sub``. This is the only
-  place an ``app_user`` is created (``idp_subject = sub``, display name the ``given_name`` or
-  ``name`` claim, else "anonymous"; nothing else from the token is kept, PRIV-02). A user whose
+  ``sub``. This is the only place an ``app_user`` is created (``idp_subject = sub``, display
+  name the ``given_name`` or ``name`` claim, else "anonymous"). Of the tokens only the refresh
+  token is kept, encrypted, to end the Keycloak session at sign-out (PRIV-02). A user whose
   ``deleted_at`` is set is never reused or revived: sign-in answers 403 ``account_deleted``.
 - **Session**: a new random id (256 bits) on every sign-in, any session the browser had is
   deleted (rotation). The cookie ``__Host-dtuca_session`` (``HttpOnly; Secure; SameSite=Lax;
-  Path=/``) holds the id; ``web_session`` stores only its SHA-256, and the refresh and ID tokens
+  Path=/``) holds the id; ``web_session`` stores only its SHA-256, and the refresh token
   Fernet-encrypted with ``SESSION_ENCRYPTION_KEY`` (``cryptography``'s Fernet: AES-128-CBC with
   HMAC-SHA256, random IV, authenticated, so a tampered or foreign value fails to decrypt; no
-  nonce handling to get wrong). Idle timeout 30 minutes and absolute 12 hours (ASVS 4.0 3.3.2,
-  level 2, SEC-07). Over plain ``http://`` (development only) the cookie degrades to
-  ``dtuca_session`` without ``Secure``, because browsers refuse ``__Host-`` without it.
+  nonce handling to get wrong). A comma-separated list rotates keys (``MultiFernet``: the first
+  encrypts, all decrypt). Idle timeout 30 minutes and absolute 12 hours (ASVS 4.0 3.3.2, level
+  2, SEC-07); only same-origin requests count as activity, and expired rows are swept at sign-in,
+  sign-out and whenever a stale cookie comes in. Over plain ``http://`` (development only) the
+  cookie degrades to ``dtuca_session`` without ``Secure``, because browsers refuse ``__Host-``
+  without it.
 - **CSRF** on every state-changing request made with the cookie: ``Sec-Fetch-Site`` must be
   ``same-origin``, or, from browsers that do not send it, ``Origin`` must be ``SITE_URL``.
   Neither header: refused. ``SameSite=Lax`` alone is not enough: the other council apps on
   sibling ``*.turingcouncil.com`` hosts are same-site. No token plumbing in the web client.
-- **Sign-out** (``POST /api/auth/logout``): deletes the session and answers with the Keycloak
-  ``end_session_endpoint`` URL (``id_token_hint``, ``post_logout_redirect_uri`` ``{SITE_URL}/``)
-  for the page to navigate to (a form post could not follow it: CSP ``form-action 'self'``).
+- **Sign-out** (``POST /api/auth/logout``): deletes the session, then ends the Keycloak session
+  server-side (the refresh token and the client's credentials to ``end_session_endpoint``, best
+  effort: Keycloak down still signs out here) and answers ``{"redirect_to": "{SITE_URL}/"}``.
 - ``GET /api/auth/me`` is the "who am I" of the header control. ``current_web_user`` is the
   dependency of every REST route that needs a signed-in browser. ``/mcp`` never reads cookies.
-- The refresh token is stored for later use (a fresh access token for calls that need one) and
-  not refreshed yet: a session lives by its own idle and absolute limits.
+- The refresh token is never used to refresh: a session lives by its own idle and absolute limits.
 """
 
 import base64
@@ -48,6 +52,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import secrets
 import time
@@ -59,7 +64,7 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 import httpx
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, MultiFernet
 from cryptography.fernet import InvalidToken as BadCiphertext
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
@@ -68,8 +73,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from dtuca import auth
-from dtuca.api.clientip import ConfigError
+from dtuca.api.clientip import ConfigError, client_ip
 from dtuca.db.models import AppUser, WebSession
+from dtuca.tools import ratelimit
 from dtuca.tools.plans import site_url
 from dtuca.tools.registry import CallerKind, ToolCtx, ToolError
 
@@ -80,6 +86,10 @@ ABSOLUTE = timedelta(hours=12)
 _SEEN_EVERY = timedelta(minutes=1)  # last_seen_at is written at most once a minute
 LOGIN_TTL = 600  # seconds from /login to /callback
 DEFAULT_CLIENT_ID = "dtu-compass-web"
+MAX_RETURN_TO = 512
+_DISCOVERY_TTL = 3600.0  # seconds; endpoints practically never move
+_DISCOVERY_RETRY = 30.0  # after a failed fetch: unauthenticated /login must not hammer Keycloak
+_discovered: dict[str, tuple[float, dict[str, Any] | None]] = {}  # issuer -> (when, doc or None)
 _SAFE = frozenset({"GET", "HEAD", "OPTIONS"})
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -93,15 +103,15 @@ def check_env(env: Mapping[str, str] = os.environ) -> None:
     required (no defaults, SEC-04), and ``SITE_URL`` is https outside development."""
     if not enabled(env):
         return
-    needed = ("OIDC_ISSUER", "OIDC_WEB_CLIENT_SECRET", "SESSION_ENCRYPTION_KEY")
+    needed = ("OIDC_ISSUER", "OIDC_WEB_CLIENT_SECRET", "SESSION_ENCRYPTION_KEY", "DATABASE_URL")
     if missing := [n for n in needed if not env.get(n, "").strip()]:
         raise ConfigError(f"AUTH_ENABLED needs {', '.join(missing)} (docs/runbook.md)")
     try:
-        Fernet(env["SESSION_ENCRYPTION_KEY"].strip())
+        _fernet(env)
     except ValueError:
         raise ConfigError(
-            "SESSION_ENCRYPTION_KEY must be a Fernet key: python -c 'from cryptography.fernet "
-            "import Fernet; print(Fernet.generate_key().decode())'"
+            "SESSION_ENCRYPTION_KEY must be Fernet keys, comma-separated, newest first: python -c "
+            "'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'"
         ) from None
     dev = env.get("APP_ENV", "development") == "development"
     if not dev and not env.get("SITE_URL", "").startswith("https://"):
@@ -113,8 +123,9 @@ def client_id() -> str:
     return os.environ.get("OIDC_WEB_CLIENT_ID", "").strip() or DEFAULT_CLIENT_ID
 
 
-def _fernet() -> Fernet:
-    return Fernet(os.environ["SESSION_ENCRYPTION_KEY"].strip())
+def _fernet(env: Mapping[str, str] = os.environ) -> MultiFernet:
+    """The first key encrypts; every key decrypts, so rotation keeps sign-ins in flight working."""
+    return MultiFernet([Fernet(k.strip()) for k in env["SESSION_ENCRYPTION_KEY"].split(",")])
 
 
 def _redirect_uri() -> str:
@@ -147,13 +158,24 @@ def _clear_cookie(resp: Response, kind: str) -> None:
 
 def _local(path: str) -> str:
     """``path`` if it stays on this site, else ``/`` (no open redirect)."""
-    ok = path.startswith("/") and not path.startswith(("//", "/\\")) and path.isprintable()
+    ok = (
+        len(path) <= MAX_RETURN_TO
+        and path.startswith("/")
+        and not path.startswith(("//", "/\\"))
+        and path.isprintable()  # no CR/LF or other control characters into Location
+    )
     return path if ok else "/"
 
 
 def _discovery() -> dict[str, Any]:
-    """The issuer's endpoints. shortcut: fetched on each sign-in/out (rare), never cached."""
-    issuer = auth.oidc_issuer()
+    """The issuer's endpoints, cached; 503 while the issuer cannot be reached."""
+    issuer = str(auth.oidc_issuer())
+    now = time.monotonic()
+    at, cached = _discovered.get(issuer, (-math.inf, None))
+    if now - at < (_DISCOVERY_TTL if cached else _DISCOVERY_RETRY):
+        if cached is None:
+            raise auth._unavailable()
+        return cached
     try:
         deadline = time.monotonic() + auth._FETCH_DEADLINE
         meta = auth._get_json(f"{issuer}/.well-known/openid-configuration", deadline)
@@ -164,8 +186,29 @@ def _discovery() -> dict[str, Any]:
                 raise ValueError(f"no {k}")
     except (httpx.HTTPError, ValueError) as e:
         log.warning("OIDC discovery for web sign-in failed: %s", type(e).__name__)
+        _discovered[issuer] = (now, None)
         raise auth._unavailable() from None
+    _discovered[issuer] = (now, meta)
     return meta
+
+
+def _rate_limit(request: Request) -> None:
+    """The per-client limit of the tools (SEC-03) on the unauthenticated sign-in routes."""
+    if wait := ratelimit.retry_after(client_ip(request), 1):
+        err = ToolError(
+            "rate_limited",
+            "Too many calls from this address.",
+            f"Wait {wait} seconds and retry.",
+            status=429,
+            extra={"retry_after_seconds": wait},
+        )
+        err.headers = {"Retry-After": str(wait)}
+        raise err
+
+
+def _same(a: str, b: str) -> bool:
+    """Constant-time equality of two strings, whatever characters they hold."""
+    return hmac.compare_digest(a.encode(), b.encode())
 
 
 def _failed(reason: str) -> ToolError:
@@ -193,8 +236,19 @@ def _sessions(request: Request) -> Callable[[], Session]:
 # --- sessions ------------------------------------------------------------------------------
 
 
-def _lookup(request: Request) -> tuple[UUID, str] | None:
-    """(user id, display name) of the request's live session, if any; refreshes its idle time."""
+def _sweep(s: Session) -> None:
+    """Delete expired sessions (no cron needed)."""
+    s.execute(
+        delete(WebSession).where(
+            or_(WebSession.expires_at < func.now(), WebSession.last_seen_at < func.now() - IDLE)
+        )
+    )
+
+
+def _lookup(request: Request, touch: bool) -> tuple[UUID, str] | None:
+    """(user id, display name) of the request's live session, if any. ``touch``: count the
+    request as activity (only same-origin ones: a sibling site's ``<img>`` must not keep a
+    session alive)."""
     token = request.cookies.get(cookie_name("session"))
     if not token or len(token) > auth.MAX_TOKEN_CHARS:
         return None
@@ -210,26 +264,28 @@ def _lookup(request: Request) -> tuple[UUID, str] | None:
             )
         ).first()
         if row is None:
+            _sweep(s)  # a stale cookie: its row (and any other dead one) goes now
             return None
-        s.execute(
-            update(WebSession)
-            .where(WebSession.id == row[0], WebSession.last_seen_at < func.now() - _SEEN_EVERY)
-            .values(last_seen_at=func.now())
-        )
+        if touch:
+            s.execute(
+                update(WebSession)
+                .where(WebSession.id == row[0], WebSession.last_seen_at < func.now() - _SEEN_EVERY)
+                .values(last_seen_at=func.now())
+            )
         return row[1], row[2]
+
+
+def _same_origin(request: Request) -> bool:
+    fetch_site = request.headers.get("sec-fetch-site")
+    if fetch_site is not None:
+        return fetch_site == "same-origin"
+    return request.headers.get("origin") == site_url()  # browsers without Fetch Metadata
 
 
 def check_same_origin(request: Request) -> None:
     """CSRF (SEC-07): a state-changing request must come from a page of this site."""
-    if request.method in _SAFE:
-        return
-    fetch_site = request.headers.get("sec-fetch-site")
-    if fetch_site is not None:
-        ok = fetch_site == "same-origin"
-    else:
-        ok = request.headers.get("origin") == site_url()
-    if not ok:
-        log.info("web request refused: cross-site (Sec-Fetch-Site %s)", fetch_site)
+    if request.method not in _SAFE and not _same_origin(request):
+        log.info("web request refused: cross-site")
         raise ToolError(
             "cross_site_request",
             "This request did not come from a DTU Compass page.",
@@ -250,7 +306,8 @@ def current_web_user(request: Request) -> UUID:
             401,
             "Bearer",  # no resource_metadata: that document describes /mcp, not this API
         )
-    found = _lookup(request)
+    check_same_origin(request)  # before the session is even looked at
+    found = _lookup(request, touch=_same_origin(request))
     if found is None:
         raise auth.AuthError(
             "auth_required",
@@ -259,7 +316,6 @@ def current_web_user(request: Request) -> UUID:
             401,
             "Bearer",
         )
-    check_same_origin(request)
     return found[0]
 
 
@@ -281,7 +337,8 @@ router = APIRouter(prefix="/api/auth", include_in_schema=False)
 
 
 @router.get("/login")
-def login(return_to: str = "/") -> Response:
+def login(request: Request, return_to: str = "/") -> Response:
+    _rate_limit(request)
     meta = _discovery()
     state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=")
@@ -321,7 +378,10 @@ def _exchange(endpoint: str, code: str, verifier: str) -> dict[str, Any]:
             raise httpx.HTTPStatusError("issuer error", request=r.request, response=r)
     except httpx.HTTPError:
         raise auth._unavailable() from None
-    body = r.json() if r.status_code == 200 else None
+    try:
+        body = r.json() if r.status_code == 200 else None
+    except ValueError:  # a 200 that is not JSON
+        body = None
     if not isinstance(body, dict):
         raise _failed(f"token endpoint {r.status_code}")
     return body
@@ -361,7 +421,7 @@ def _complete(request: Request, pending: dict[str, str], code: str) -> Response:
         raise _failed("tokens missing") from None
     except auth.InvalidToken as e:
         raise _failed(f"token {e.reason}") from None
-    if not hmac.compare_digest(str(idc.get("nonce", "")), pending["n"]):
+    if not _same(str(idc.get("nonce", "")), str(pending["n"])):
         raise _failed("nonce")
     # azp of both: an MCP client's token that also lists dtu-compass-api in aud is not ours.
     if client_id() != idc["azp"] or client_id() != acc["azp"] or acc["sub"] != idc["sub"]:
@@ -371,22 +431,14 @@ def _complete(request: Request, pending: dict[str, str], code: str) -> Response:
     f = _fernet()
     with _sessions(request)() as s, s.begin():
         user_id = _user_for(s, idc)
-        old = request.cookies.get(cookie_name("session"))
-        s.execute(
-            delete(WebSession).where(
-                or_(
-                    WebSession.expires_at < func.now(),  # housekeeping: no cron needed
-                    WebSession.last_seen_at < func.now() - IDLE,
-                    WebSession.token_hash == auth.hash_token(old or ""),
-                )
-            )
-        )
+        _sweep(s)
+        if old := request.cookies.get(cookie_name("session")):  # rotation
+            s.execute(delete(WebSession).where(WebSession.token_hash == auth.hash_token(old)))
         s.add(
             WebSession(
                 user_id=user_id,
                 token_hash=auth.hash_token(token),
                 refresh_token_enc=f.encrypt(refresh.encode()) if isinstance(refresh, str) else None,
-                id_token_enc=f.encrypt(id_token.encode()),
                 expires_at=func.now() + ABSOLUTE,
             )
         )
@@ -405,12 +457,13 @@ def callback(
 ) -> Response:
     resp: Response
     try:
+        _rate_limit(request)
         try:
             raw = request.cookies.get(cookie_name("login"), "")
             pending = json.loads(_fernet().decrypt(raw, ttl=LOGIN_TTL)) if raw else None
         except BadCiphertext, ValueError:
             pending = None
-        if not pending or not state or not hmac.compare_digest(state, pending["s"]):
+        if not pending or not state or not _same(state, str(pending["s"])):
             raise _failed("state")
         if iss != auth.oidc_issuer():  # RFC 9207: the response came from our issuer
             raise _failed("iss")
@@ -424,43 +477,48 @@ def callback(
     return resp
 
 
+def _end_keycloak_session(refresh_token: str) -> None:
+    """Keycloak's server-side logout of a confidential client: no token goes to the browser.
+    Best effort within the fetch deadline; a failure only leaves the Keycloak session to expire."""
+    try:
+        r = httpx.post(
+            _discovery()["end_session_endpoint"],
+            data={"refresh_token": refresh_token},
+            auth=(client_id(), os.environ["OIDC_WEB_CLIENT_SECRET"].strip()),
+            timeout=auth._FETCH_DEADLINE,
+            follow_redirects=False,
+        )
+        if r.status_code >= 300:
+            log.info("Keycloak logout answered %s", r.status_code)
+    except (ToolError, httpx.HTTPError) as e:
+        log.info("Keycloak logout failed: %s", type(e).__name__)
+
+
 @router.post("/logout")
 def logout(request: Request) -> Response:
     check_same_origin(request)
     token = request.cookies.get(cookie_name("session"))
-    id_token = None
+    enc = None
     if token:
         with _sessions(request)() as s, s.begin():
             enc = s.scalar(
                 delete(WebSession)
                 .where(WebSession.token_hash == auth.hash_token(token))
-                .returning(WebSession.id_token_enc)
+                .returning(WebSession.refresh_token_enc)
             )
+            _sweep(s)
+    if enc:
         try:
-            id_token = _fernet().decrypt(enc).decode() if enc else None
-        except BadCiphertext:  # the key was changed: the local sign-out still happened
-            id_token = None
-    home = f"{site_url()}/"
-    to = home
-    if id_token:
-        try:
-            end = _discovery()["end_session_endpoint"]
-            to = f"{end}?" + urlencode(
-                {
-                    "id_token_hint": id_token,
-                    "post_logout_redirect_uri": home,
-                    "client_id": client_id(),
-                }
-            )
-        except ToolError:  # Keycloak down: signed out here, its own session ends on its own
-            pass
-    resp = JSONResponse({"redirect_to": to}, headers=NO_STORE)
+            _end_keycloak_session(_fernet().decrypt(enc).decode())
+        except BadCiphertext:  # its key was retired: the local sign-out still happened
+            log.info("Keycloak logout skipped: refresh token undecryptable")
+    resp = JSONResponse({"redirect_to": f"{site_url()}/"}, headers=NO_STORE)
     _clear_cookie(resp, "session")
     return resp
 
 
 @router.get("/me")
 def me(request: Request) -> JSONResponse:
-    found = _lookup(request)
+    found = _lookup(request, touch=_same_origin(request))
     user = {"display_name": found[1]} if found else None
     return JSONResponse({"user": user}, headers=NO_STORE)
