@@ -7,10 +7,11 @@ from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
+import respx
 from catalogue.course_fixtures import FixedSnapshot
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
@@ -290,6 +291,44 @@ def test_writes_with_the_cookie_need_a_same_origin_request(
             assert s.scalar(select(func.count()).select_from(m.Plan)) == 0
     logout = client.post("/api/auth/logout", headers=headers)
     assert logout.status_code == (200 if ok else 403)
+
+
+@pytest.mark.parametrize(
+    ("headers", "ok"),
+    [
+        ({"Sec-Fetch-Site": "same-origin"}, True),
+        ({"Origin": SITE}, True),
+        ({}, False),
+        ({"Sec-Fetch-Site": "same-site", "Origin": "https://study.example"}, False),
+        ({"Sec-Fetch-Site": "cross-site", "Origin": SITE}, False),
+    ],
+)
+def test_the_assistant_takes_the_cookie_only_from_a_same_origin_request(
+    client: TestClient,
+    issuer: MockIssuer,
+    monkeypatch: pytest.MonkeyPatch,
+    headers: dict[str, str],
+    ok: bool,
+) -> None:
+    """A cross-site page must not spend the student's quota or write through their assistant."""
+    for k, v in {
+        "LLM_BASE_URL": "http://llm.test/v1",
+        "LLM_MODEL": "m",
+        "LLM_PRICE_INPUT_EUR_PER_MTOK": "1",
+        "LLM_PRICE_OUTPUT_EUR_PER_MTOK": "1",
+    }.items():
+        monkeypatch.setenv(k, v)
+    sign_in(client, issuer)
+    answer = 'data: {"choices": [{"index": 0, "delta": {"content": "Hi"}}]}\n\ndata: [DONE]\n\n'
+    with respx.mock as llm:
+        route = llm.post("http://llm.test/v1/chat/completions").respond(text=answer)
+        r = client.post(f"/api/assistant/{uuid4()}/messages", json={"content": "hi"},
+                        headers=headers)  # fmt: skip
+        assert route.called == ok
+    if ok:
+        assert r.status_code == 200 and "event: done" in r.text
+    else:
+        assert r.status_code == 403 and r.json()["code"] == "cross_site_request"
 
 
 def test_sign_out_ends_both_sessions_server_side_and_no_token_reaches_the_browser(

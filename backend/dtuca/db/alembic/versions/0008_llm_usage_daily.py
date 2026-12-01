@@ -5,14 +5,14 @@ change to the text of a shared plan, which the owner approves). The CHECK is rec
 longer list; every existing row still satisfies it.
 
 Revision ID: 0008
-Revises: 0006 (0007 once stacked on the web sign-in branch)
+Revises: 0007
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0008"
-down_revision = "0006"  # becomes "0007" (web_session columns) when stacked on web sign-in
+down_revision = "0007"
 branch_labels = None
 depends_on = None
 

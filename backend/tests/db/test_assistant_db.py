@@ -24,7 +24,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from db.signin import add_plan, make_snapshot, make_user
-from dtuca.api import assistant
+from dtuca.api import assistant, web_auth
 from dtuca.api.app import create_app
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.db import models as m
@@ -111,7 +111,7 @@ def ask(
     snap: Snapshot, f: sessionmaker[Session], user: UUID, llm: MockLLM, **body: Any
 ) -> httpx2.Response:
     app = create_app(FixedSnapshot(snap), sessions=f)
-    app.dependency_overrides[assistant.current_web_user] = lambda: user
+    app.dependency_overrides[web_auth.current_web_user] = lambda: user
     with respx.mock(assert_all_called=False) as mock:
         mock.post(f"{BASE}/chat/completions").mock(side_effect=llm)
         with TestClient(app) as client:
@@ -195,7 +195,7 @@ async def test_a_failing_model_is_an_error_event_and_the_reservation_is_settled(
         return httpx.Response(500, text=f"upstream said {KEY}")
 
     app = create_app(FixedSnapshot(snap), sessions=factory)
-    app.dependency_overrides[assistant.current_web_user] = lambda: user
+    app.dependency_overrides[web_auth.current_web_user] = lambda: user
     with respx.mock as mock, TestClient(app) as client:
         mock.post(f"{BASE}/chat/completions").mock(side_effect=broken)
         r = client.post(f"/api/assistant/{uuid4()}/messages", json={"content": "Hello"})
@@ -400,7 +400,7 @@ async def test_a_second_turn_over_the_stream_limit_gets_429(
         return llm(request)
 
     app = create_app(FixedSnapshot(snap), sessions=factory)
-    app.dependency_overrides[assistant.current_web_user] = lambda: user
+    app.dependency_overrides[web_auth.current_web_user] = lambda: user
     url = f"/api/assistant/{uuid4()}/messages"
     with respx.mock(assert_all_called=False) as mock:
         mock.post(f"{BASE}/chat/completions").mock(side_effect=slow)
@@ -457,7 +457,7 @@ async def test_a_model_that_never_finishes_is_cut_off_and_counted(
         return httpx.Response(200, content=trickle())
 
     app = create_app(FixedSnapshot(snap), sessions=factory)
-    app.dependency_overrides[assistant.current_web_user] = lambda: user
+    app.dependency_overrides[web_auth.current_web_user] = lambda: user
     started = time.monotonic()
     with respx.mock as mock, TestClient(app) as client:
         mock.post(f"{BASE}/chat/completions").mock(side_effect=endless)

@@ -5,7 +5,8 @@ COST-02, PERF-04, PRIV-05, SEC-06; 02-architecture §6).
   ``/chat/completions``), ``LLM_MODEL``, ``LLM_API_KEY`` (sent as a bearer token; optional). Plain
   httpx, no provider SDK and nothing provider-specific. Unset ``LLM_BASE_URL``: the assistant is
   off and this endpoint answers 503 ``assistant_not_configured``; nothing else changes.
-- **Signed-in web user only** (``current_web_user``). The assistant gets the registry tools that
+- **Signed-in web user only** (``web_auth.current_web_user``: session cookie, and the same-origin
+  CSRF check before the session is looked up). The assistant gets the registry tools that
   user may call (AGT-05) and runs them through ``registry.invoke`` like REST and MCP do, with
   ``actor_kind="assistant"``: writes land in ``plan_version`` and owner-approval actions become
   ``pending_approval`` rows (AGT-08). At most ``MAX_TOOL_CALLS`` tool calls a turn; then one more
@@ -59,6 +60,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
 from dtuca.api.clientip import ConfigError, client_ip
+from dtuca.api.web_auth import current_web_user  # 401 unless signed in; CSRF check first
 from dtuca.auth import SCOPES
 from dtuca.tools.registry import (
     REGISTRY,
@@ -199,17 +201,6 @@ def _config() -> LlmConfig:
             status=503,
         )
     return cfg
-
-
-def current_web_user() -> UUID:
-    """The signed-in web user: the route's only source of the user (and of its CSRF check)."""
-    # shortcut: web sessions land with the sign-in item (#79); until then nobody is signed in.
-    raise ToolError(
-        "auth_required",
-        "The assistant needs you to be signed in.",
-        "Sign in on the web, then ask again.",
-        status=401,
-    )
 
 
 # --- quotas (COST-02) ----------------------------------------------------------------------
