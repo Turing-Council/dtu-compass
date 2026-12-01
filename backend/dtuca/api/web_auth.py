@@ -26,8 +26,9 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
   ``sub``. This is the only place an ``app_user`` is created (``idp_subject = sub``, display
   name the ``given_name`` or ``name`` claim, else "anonymous"). Of the tokens only the refresh
   token is kept, encrypted, to end the Keycloak session at sign-out (PRIV-02), and the ID token's
-  ``auth_time`` (when Keycloak last authenticated the user) goes on the session. A user whose
-  ``deleted_at`` is set is never reused or revived: sign-in answers 403 ``account_deleted``.
+  ``auth_time`` (when Keycloak last authenticated the user) goes on the session. A deleted account
+  has no row left (``dtuca.api.account``), so signing in again here makes a fresh, empty one;
+  ``/mcp`` never does (ADR-010 and its 02/12/2026 amendment).
 - **Session**: a new random id (256 bits) on every sign-in, any session the browser had is
   deleted (rotation). The cookie ``__Host-dtuca_session`` (``HttpOnly; Secure; SameSite=Lax;
   Path=/``) holds the id; ``web_session`` stores only its SHA-256, and the refresh token
@@ -264,7 +265,6 @@ def _lookup(request: Request, touch: bool) -> tuple[UUID, str, datetime | None] 
                 WebSession.token_hash == auth.hash_token(token),
                 WebSession.expires_at > func.now(),
                 WebSession.last_seen_at > func.now() - IDLE,
-                AppUser.deleted_at.is_(None),
             )
         ).first()
         if row is None:
@@ -397,25 +397,14 @@ def _exchange(endpoint: str, code: str, verifier: str) -> dict[str, Any]:
 
 
 def _user_for(s: Session, claims: dict[str, Any]) -> UUID:
-    """The user of ``sub``, created on first sign-in; a deleted one is refused, never revived."""
+    """The user of ``sub``, created on first sign-in (or after the account was deleted)."""
     name = str(claims.get("given_name") or claims.get("name") or "").strip()[:80] or "anonymous"
     s.execute(
         insert(AppUser)
         .values(idp_subject=claims["sub"], display_name=name)
         .on_conflict_do_nothing(constraint="uq_app_user_idp_subject")
     )
-    uid, deleted_at = s.execute(
-        select(AppUser.id, AppUser.deleted_at).where(AppUser.idp_subject == claims["sub"])
-    ).one()
-    if deleted_at is not None:
-        log.info("web sign-in refused: deleted account")
-        raise ToolError(
-            "account_deleted",
-            "The DTU Compass account of this sign-in was deleted.",
-            "It cannot be restored. Contact Turing Council if you want to use DTU Compass again "
-            "with this sign-in.",
-            status=403,
-        )
+    uid = s.scalar(select(AppUser.id).where(AppUser.idp_subject == claims["sub"]))
     return UUID(str(uid))
 
 

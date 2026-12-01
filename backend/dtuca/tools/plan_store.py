@@ -233,8 +233,11 @@ def create(session: Session, ctx: ToolCtx, doc: Doc, *, forked_from: UUID | None
 
 
 def lock_user(session: Session, ctx: ToolCtx) -> None:
-    """Serialises one user's creates, so two at once cannot both pass the 20-plan cap."""
-    session.execute(select(m.AppUser.id).where(m.AppUser.id == ctx.user_id).with_for_update())
+    """Serialises one user's creates, so two at once cannot both pass the 20-plan cap. 401 when the
+    account was deleted after the caller was authenticated (ACC-04: it waits for the deletion)."""
+    query = select(m.AppUser.id).where(m.AppUser.id == ctx.user_id).with_for_update()
+    if session.scalar(query) is None:
+        raise ToolError("auth_required", "The account no longer exists.", "Sign in.", status=401)
 
 
 def new_slug() -> str:

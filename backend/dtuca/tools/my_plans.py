@@ -377,7 +377,7 @@ def _profile(user: m.AppUser) -> dict[str, Any]:
 
 def _user(session: Session, ctx: ToolCtx) -> m.AppUser:
     user = session.get(m.AppUser, ctx.user_id)
-    if user is None or user.deleted_at is not None:
+    if user is None:  # deleted while this call was on its way
         raise ToolError("auth_required", "The account no longer exists.", "Sign in.", status=401)
     return user
 
@@ -474,6 +474,7 @@ def update_me(ctx: ToolCtx, inp: UpdateMeIn) -> ProfileOut:
             status=422,
         )
     with ctx.db() as s, s.begin():
+        store.lock_user(s, ctx)  # an account deleted meanwhile is a 401, not a failed UPDATE
         user = _user(s, ctx)
         user.programme_code = inp.programme or user.programme_code
         user.start_term = inp.start_term or user.start_term

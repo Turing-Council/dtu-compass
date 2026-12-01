@@ -194,7 +194,7 @@ async def test_bad_tokens_are_401_invalid_token(
                        "AND hash = :h"), {"h": auth.hash_token(other)})  # fmt: skip
     _, gone = make_user(factory, name="Deleted")
     with factory.begin() as s:
-        s.execute(text("UPDATE app_user SET deleted_at = now() WHERE display_name = 'Deleted'"))
+        s.execute(text("DELETE FROM app_user WHERE display_name = 'Deleted'"))
     for header in (
         f"Bearer {tok}x",  # one character off
         f"Bearer {other}",  # revoked

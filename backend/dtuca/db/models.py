@@ -291,9 +291,9 @@ class Plan(Base):
     id: Mapped[UUID] = mapped_column(
         primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
     )
-    # ACC-04: the FK cascades, so account deletion that must keep anonymised public plans has to
-    # set ``owner_id`` to NULL on those plans *before* deleting the ``app_user`` row (NULL is also
-    # what templates use, so give them ``template_kind`` or a marker first). Not built yet.
+    # ACC-04: the FK cascades, so account deletion (``dtuca.api.account``) sets ``owner_id`` NULL
+    # on the plans it anonymises *before* deleting the ``app_user`` row. Templates have no owner
+    # either; ``template_kind`` tells them apart.
     owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
@@ -388,6 +388,8 @@ class AppUser(Base):
     locale: Mapped[str] = mapped_column(Text, server_default="en")
     aggregate_opt_in: Mapped[bool] = mapped_column(Boolean, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Unused: account deletion removes the row (ACC-04, ADR-010 amendment). Kept until a contract
+    # migration, because an api replica still running the old code reads it during a deploy.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

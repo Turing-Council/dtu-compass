@@ -28,9 +28,10 @@ the others use the cache; RS256/ES256 only), ``iss`` exactly the issuer, ``exp``
 is refused at ``/mcp`` even if its ``aud`` list also names ``/mcp``, so the split does not rest on
 Keycloak's configuration alone; an ``/mcp`` token is refused by the web side. An unreachable or
 broken issuer is a 503 with ``Retry-After``, never an accept.
-The token's ``sub`` must be the ``idp_subject`` of an ``app_user`` that is not deleted; an
-unknown one is a 401 telling the student to sign in on the web first: users are created only by
-the web sign-in callback, so an agent's refresh chain can never create or bring back an account.
+The token's ``sub`` must be the ``idp_subject`` of an ``app_user``; an unknown one (never signed
+in on the web, or the account was deleted: its row is gone) is a 401 telling the student to sign in
+on the web first: users are created only by the web sign-in callback, so an agent's refresh chain
+can never create or bring back an account.
 OAuth scopes ``compass.plans.read`` / ``compass.plans.write`` map to ``plans:read`` /
 ``plans:write``; calls run as ``CallerKind.MCP_OAUTH`` and are audited as ``oauth:<azp>``. REST
 takes no bearer: the web sign-in (``dtuca.api.web_auth``) checks the web client's tokens with
@@ -378,11 +379,7 @@ def authenticate(
         except InvalidToken as e:
             raise invalid(e.reason, "Sign in again in your agent to get a new token.") from None
         with sessions() as s:
-            user_id = s.scalar(
-                select(AppUser.id).where(
-                    AppUser.idp_subject == claims["sub"], AppUser.deleted_at.is_(None)
-                )
-            )
+            user_id = s.scalar(select(AppUser.id).where(AppUser.idp_subject == claims["sub"]))
         if user_id is None:  # created only by the web sign-in callback, never from here
             log.info("token rejected: unknown subject")
             raise AuthError(
@@ -405,15 +402,10 @@ def authenticate(
         )
     digest = hash_token(token)
     with sessions() as s, s.begin():
-        row = s.execute(
-            select(PersonalToken, AppUser.deleted_at)
-            .join(AppUser, AppUser.id == PersonalToken.user_id)
-            .where(PersonalToken.hash == digest)
-        ).first()
-        if row is None or not hmac.compare_digest(row[0].hash, digest):
-            raise invalid("unknown")
-        pat, deleted_at = row
-        if pat.revoked_at is not None or deleted_at is not None:
+        pat = s.scalar(select(PersonalToken).where(PersonalToken.hash == digest))
+        if pat is None or not hmac.compare_digest(pat.hash, digest):
+            raise invalid("unknown")  # also every token of a deleted account (the rows cascade)
+        if pat.revoked_at is not None:
             raise invalid("revoked")
         s.execute(
             update(PersonalToken)

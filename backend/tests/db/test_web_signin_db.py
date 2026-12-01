@@ -1,7 +1,7 @@
 """Web sign-in with server-side sessions (#87, ACC-02, SEC-05, SEC-07; ``dtuca.api.web_auth``)
 against the mock council issuer: the code + PKCE flow, every refusal of the callback, users made
-only here (once, never a deleted one), the session cookie, CSRF, sign-out, expiry, and that
-``/mcp`` never takes the cookie."""
+only here (once; signing in after a deletion: ``test_account_db``), the session cookie, CSRF,
+sign-out, expiry, and that ``/mcp`` never takes the cookie."""
 
 from collections.abc import Iterator
 from datetime import timedelta
@@ -119,7 +119,7 @@ def test_sign_in_creates_the_user_and_a_session_and_rest_runs_as_them(
     assert any(h.startswith("__Host-dtuca_login=") and "max-age=0" in h.lower() for h in cookies)
 
     [user] = users(factory)
-    assert (user.idp_subject, user.display_name, user.deleted_at) == (SUB, "Ada", None)
+    assert (user.idp_subject, user.display_name) == (SUB, "Ada")
     [row] = sessions(factory)
     token = client.cookies[COOKIE]
     assert row.token_hash == auth.hash_token(token) and token not in row.token_hash
@@ -245,20 +245,6 @@ def test_a_replayed_callback_is_refused(
     client.cookies.set("__Host-dtuca_login", login_cookie)  # even with it: the code was used
     assert client.get("/api/auth/callback", params=params).status_code == 400
     assert len(sessions(factory)) == 1
-
-
-def test_a_deleted_account_is_never_revived(
-    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
-) -> None:
-    assert sign_in(client, issuer).status_code == 303
-    with factory.begin() as s:
-        s.execute(update(m.AppUser).values(deleted_at=func.now()))
-    assert me(client) is None  # its session stops at once
-    r = sign_in(client, issuer)
-    assert r.status_code == 403 and r.json()["code"] == "account_deleted"
-    [user] = users(factory)
-    assert user.deleted_at is not None
-    assert len(sessions(factory)) == 1  # only the dead one; no new session
 
 
 # --- CSRF, sign-out, expiry ----------------------------------------------------------------------
