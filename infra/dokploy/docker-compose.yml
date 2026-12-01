@@ -56,6 +56,9 @@ services:
       AWS_ENDPOINT: ${WALG_AWS_ENDPOINT:-}
       AWS_REGION: auto
       AWS_S3_FORCE_PATH_STYLE: "true"
+      # A segment re-archived after a crash is checked, not re-uploaded: identical = success.
+      # An overwrite would get 409 from the locked bucket forever and fill pg_wal.
+      WALG_PREVENT_WAL_OVERWRITE: "true"
       PGHOST: /var/run/postgresql # WAL-G's own connection for backup-push
       PGUSER: ${POSTGRES_USER:-dtuca}
     volumes:
@@ -180,6 +183,11 @@ services:
       CLOUDFLARE_PURGE_TOKEN: ${CLOUDFLARE_PURGE_TOKEN:-}
       CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
       API_READYZ_URL: ${API_READYZ_URL:-http://compass-api-internal:8000/readyz}
+      # Hourly `archive-check` (SCAL-04): off while WALG_S3_PREFIX is empty; Sentry cron check-in
+      # when ARCHIVE_MONITOR_SLUG is set (same DSN as the api).
+      WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
+      SENTRY_CRON_DSN: ${SENTRY_DSN_API:-}
+      ARCHIVE_MONITOR_SLUG: ${ARCHIVE_MONITOR_SLUG:-}
     volumes:
       - raw-store:/data/raw-store
     depends_on:

@@ -48,14 +48,16 @@ wait_ready() { # container, seconds
 }
 
 sanity() { # container, label -> one summary row; fails without a release or with too few courses
-  local row release courses
+  local row release courses newest
   row=$(docker exec "$1" psql -U dtuca -d dtuca -AtF ' ' -c \
-    "select r.release_id, (select count(*) from course c where c.release_id = r.release_id) from current_release r") ||
+    "select r.release_id, (select count(*) from course c where c.release_id = r.release_id),
+      (select max(id) from dataset_release) from current_release r") ||
     fail "$2: sanity query failed"
-  read -r release courses <<<"$row"
+  read -r release courses newest <<<"$row"
   [ -n "${release:-}" ] || fail "$2: current_release is empty"
   [ "$courses" -gt "$MIN_COURSES" ] || fail "$2: release $release has $courses courses (want > $MIN_COURSES)"
   echo "| $2 | $release | $courses | $3 |" >> "$SUMMARY"
+  newest_release=$newest
 }
 
 {
@@ -104,5 +106,9 @@ base=$(docker exec -u postgres "$wal_c" wal-g backup-list --json 2>/dev/null |
 read -r base_name base_time <<<"$base"
 base_age=$(age_hours "$base_time")
 replayed=$(docker exec "$wal_c" psql -U dtuca -d dtuca -Atc "select coalesce(pg_last_xact_replay_timestamp()::text, 'none')")
+dump_newest=$newest_release
 sanity "$wal_c" "WAL-G PITR" "\`$base_name\` (${base_age} h old) + WAL to $replayed, restored in $((SECONDS - start)) s"
+# WAL is newer than the nightly dump, so it must know every release the dump knows (ids only grow;
+# compared on the newest release, not the live one, which a rollback may move back).
+[ "$newest_release" -ge "$dump_newest" ] || fail "WAL-G restore's newest release $newest_release is older than the dump's $dump_newest: WAL archiving has stalled"
 [ "$base_age" -le "$MAX_BASE_AGE_HOURS" ] || fail "newest base backup is $base_age h old (max $MAX_BASE_AGE_HOURS): is the weekly walg-backup.sh schedule running?"

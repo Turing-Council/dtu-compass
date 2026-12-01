@@ -28,7 +28,8 @@ wait_pg() { for _ in $(seq 60); do docker exec "$1" pg_isready -q -h localhost -
 run_db() { # name, WALG_S3_PREFIX
   docker run -d --name "$1" --network "$net" -e POSTGRES_USER=dtuca -e POSTGRES_PASSWORD=test -e POSTGRES_DB=dtuca \
     -e WALG_S3_PREFIX="$2" -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION=auto \
-    -e AWS_ENDPOINT="http://$s3:7070" -e AWS_S3_FORCE_PATH_STYLE=true -e PGHOST=/var/run/postgresql -e PGUSER=dtuca \
+    -e AWS_ENDPOINT="http://$s3:7070" -e AWS_S3_FORCE_PATH_STYLE=true -e WALG_PREVENT_WAL_OVERWRITE=true \
+    -e PGHOST=/var/run/postgresql -e PGUSER=dtuca \
     "$DB_IMAGE" postgres -c archive_mode=on -c "archive_command=walg-archive.sh %p" -c archive_timeout=300 >/dev/null
   wait_pg "$1"
 }
@@ -60,6 +61,9 @@ for _ in $(seq 30); do
   sleep 1
 done
 [ "$(psql_ "$db" "select failed_count from pg_stat_archiver")" = 0 ]
+# Archiving the same segment again (as after a crash) succeeds with WALG_PREVENT_WAL_OVERWRITE.
+seg=$(psql_ "$db" "select last_archived_wal from pg_stat_archiver")
+docker exec -u postgres "$db" sh -c "cd \"\$PGDATA\" && walg-archive.sh pg_wal/$seg" 2>/dev/null
 
 echo "3. Drill passes and the WAL-G restore reached release 2"
 out=$(mktemp)
@@ -74,5 +78,16 @@ if GITHUB_STEP_SUMMARY=/dev/null MIN_COURSES=5000 ./restore-drill.sh 2>/dev/null
   echo "drill passed with MIN_COURSES=5000" >&2
   exit 1
 fi
+echo "5. Drill fails when the newest dump knows a release the archived WAL does not"
+psql_ "$db" "insert into dataset_release values (3)" >/dev/null # no pg_switch_wal: not archived yet
+sleep 1 # a later LastModified than x.sql.gz
+docker exec "$db" pg_dump -Fc --no-acl --no-owner -h localhost -U dtuca dtuca | gzip |
+  aws s3 cp --only-show-errors --endpoint-url "$S3_ENDPOINT" - "s3://$S3_BUCKET/dtu-compass-qawrwu_compass-db/y.sql.gz"
+if GITHUB_STEP_SUMMARY=/dev/null CONTAINER_S3_ENDPOINT="http://$s3:7070" DRILL_NETWORK=$net \
+  DRILL_WALG_PREFIX="$prefix" ./restore-drill.sh 2>"$out"; then
+  echo "drill passed with stale WAL" >&2
+  exit 1
+fi
+grep -q "WAL archiving has stalled" "$out"
 rm -f "$out"
 echo "OK"

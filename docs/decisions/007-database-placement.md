@@ -139,10 +139,22 @@ F11 left SCAL-04's 15-minute RPO open. It is now met by WAL archiving to R2, in 
   chain (base backup ≤ 7 days old) while the weekly schedule runs, and works with a bucket lock.
 - **Restore drill** as a monthly GitHub Action (`restore-drill.yml`) with a read-only token: the
   newest Dokploy dump into `postgres:18`, and the newest base backup plus all WAL into the
-  `compass-db` image, each checked for a current release with more than 1,000 courses. It runs
-  on GitHub-hosted runners, so production data (including user plans) is restored on an ephemeral
-  runner VM; the drill prints only counts and ids.
+  `compass-db` image, each checked for a current release with more than 1,000 courses, and the
+  WAL restore must know every release the dump knows. A failed or missed drill checks in to a
+  Sentry cron monitor once configured.
+- **Open: where the drill may run (PRIV-01).** It restores the whole production database,
+  including personal data (`app_user`, `web_session`, plans with grades), and GitHub-hosted runners
+  are outside the EU. A read-only key on `turing-backups-prod` also reads other apps' backups.
+  The maintainer decides between an EU self-hosted runner in a runner group locked to this
+  workflow, and recording GitHub as a processor; a separate `dtu-compass` bucket would scope both
+  keys. **Until then the `R2_DRILL_*` secrets are not added and the workflow is a no-op.**
+- **Overwrites.** `WALG_PREVENT_WAL_OVERWRITE=true`: a segment archived again after a crash is
+  compared and accepted if identical, because the bucket lock refuses overwrites (409) and a
+  segment that can never be archived stops archiving.
+- **Alerting.** `python -m dtuca.pipeline archive-check`, hourly in `compass-pipeline`, fails when
+  `pg_stat_archiver` shows the last attempt failed, and checks in to a Sentry cron monitor. It is
+  set up before archiving is turned on.
 
 Consequences: the first deploy recreates `compass-db` (new image and flags; seconds down, data
-kept). A broken WAL upload makes `pg_wal` grow until the disk fills, so `pg_stat_archiver` is
-part of the routine checks (runbook). Setup and PITR steps: `infra/dokploy/README.md`.
+kept). A broken WAL upload makes `pg_wal` grow until the disk fills; the hourly archive check
+catches that. Setup and PITR steps: `infra/dokploy/README.md`.

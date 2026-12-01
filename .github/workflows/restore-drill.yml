@@ -2,6 +2,8 @@
 # throwaway containers on the runner and fails loudly if they are missing, stale or broken.
 # Monthly during the first term; switch the cron to quarterly ("30 5 2 1,4,7,10 *") after it.
 # Reads R2 with a read-only key only. Setup: infra/dokploy/README.md, "Restore drill".
+# It restores production personal data: the R2_DRILL_* secrets stay unset (so this is a no-op)
+# until the maintainer decides where that may run (PRIV-01, open in the ADR-007 addendum).
 name: Restore drill
 
 on:
@@ -47,3 +49,14 @@ jobs:
       - name: Restore and check
         if: steps.key.outputs.ok == 'true'
         run: infra/db/restore-drill.sh
+      # Sentry cron monitor (its own monthly monitor): alerts on a failed and on a missed drill.
+      - name: Check in to Sentry
+        if: always() && steps.key.outputs.ok == 'true' && vars.SENTRY_CRON_DSN != '' && vars.DRILL_MONITOR_SLUG != ''
+        env:
+          DSN: ${{ vars.SENTRY_CRON_DSN }}
+          SLUG: ${{ vars.DRILL_MONITOR_SLUG }}
+          STATUS: ${{ job.status == 'success' && 'ok' || 'error' }}
+        run: |
+          # DSN https://<key>@<host>/<project> -> Sentry's HTTP cron check-in
+          key=${DSN#*://}; key=${key%%@*}; host=${DSN#*@}; host=${host%%/*}
+          curl -fsS --max-time 10 -o /dev/null "https://$host/api/${DSN##*/}/cron/$SLUG/$key/?status=$STATUS"
