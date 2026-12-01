@@ -333,7 +333,7 @@ Every capability in the UI maps to a tool or is web-only for a stated reason. A 
 **Allow-listed non-tool endpoints:**
 - `/api/plan_version` (polling)
 - `/api/assistant/*`
-- `/auth/*`
+- `/api/auth/*`
 - `/api/approvals/*`
 - `/api/tokens/*`
 - `/api/account/*`
@@ -381,8 +381,8 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
 
 - **Web sign-in:**
   - The broker's OIDC flow, federated to DTU. If the M0 spike rejects both brokers, this is direct OIDC to DTU Entra ID instead (§1 fallback).
-  - `web` keeps a server-side session in `web_session`. The cookie is an httpOnly, SameSite=Lax opaque id, because broker tokens are too large for a cookie.
-  - `web` calls `api` with a short-lived access token whose audience is the api. Writes have CSRF protection (SEC-07).
+  - The api is the backend-for-frontend: `/api/auth/*` on the site's host (Traefik routes `/api/` to the api; `web/proxy.ts` forwards it in development) runs code + PKCE with the confidential client `dtu-compass-web`, checks the ID token and the access token (audience `dtu-compass-api`) once at the callback, and keeps a server-side session in `web_session`. The cookie is an httpOnly, SameSite=Lax, `__Host-` opaque id (only its hash is stored), because broker tokens are too large for a cookie and never reach the browser; refresh and ID tokens are stored encrypted. Behind `AUTH_ENABLED`.
+  - REST calls of a signed-in browser are authenticated by that session (`current_web_user`, `CallerKind.WEB_SESSION`), not by a bearer. Writes have CSRF protection (SEC-07): `Sec-Fetch-Site: same-origin`, or `Origin` = `SITE_URL` where it is missing.
 - **MCP:**
   - `/mcp` returns 401 with `WWW-Authenticate`, pointing to `/.well-known/oauth-protected-resource`, which names the broker as authorisation server.
   - Clients register with a Client ID Metadata Document (preferred), a pre-registered client or dynamic registration, and use PKCE. OAuth scopes: `compass.plans.read`, `compass.plans.write`, mapped to the `plans:read`, `plans:write` of personal tokens.

@@ -10,8 +10,8 @@ is the shared Turing Council Keycloak (realm ``turing-council``), never code her
   (``plans:read``, ``plans:write``), revocable, and record ``last_used_at`` (written at most once
   a minute per token).
 - Presented as ``Authorization: Bearer <token>`` only, and only on ``/mcp`` (AGT-03, AGT-07: the
-  sign-in tools are MCP-only, and a PAT is not a web credential, so the REST routes of those
-  tools answer 401 until web sign-in, #79). Cookies are never looked at.
+  sign-in tools' REST routes take the web session instead, ``dtuca.api.web_auth``). Cookies are
+  never looked at here, so the session cookie never authenticates ``/mcp``.
 - A token is found by the hash of what the caller sent (an indexed unique lookup, so timing says
   nothing an attacker can use: it depends on a SHA-256 they cannot steer), and the stored and
   computed digests are then compared with ``hmac.compare_digest``.
@@ -33,8 +33,10 @@ unknown one is a 401 telling the student to sign in on the web first: users are 
 the web sign-in callback, so an agent's refresh chain can never create or bring back an account.
 OAuth scopes ``compass.plans.read`` / ``compass.plans.write`` map to ``plans:read`` /
 ``plans:write``; calls run as ``CallerKind.MCP_OAUTH`` and are audited as ``oauth:<azp>``. REST
-has no bearer seam yet: web sign-in (BFF) will call ``OidcVerifier.verify`` with
-``WEB_AUDIENCE``. ``OIDC_ISSUER`` unset is exactly the PAT-only behaviour (the rollback switch).
+takes no bearer: the web sign-in (``dtuca.api.web_auth``) checks the web client's tokens with
+``OidcVerifier.verify`` (access token: ``WEB_AUDIENCE``) once, at its callback, and REST then runs
+on the server-side session. ``OIDC_ISSUER`` unset is exactly the PAT-only behaviour (the rollback
+switch).
 
 ``/mcp`` answers a missing or bad token with 401 and ``WWW-Authenticate: Bearer
 resource_metadata="<origin>/.well-known/oauth-protected-resource"`` (RFC 9728, MCP authorisation),
@@ -283,9 +285,10 @@ class OidcVerifier:
                     self._keys, self._fetched = keys, self._clock()
         return keys.get(kid)
 
-    def verify(self, token: str, audience: str) -> dict[str, Any]:
+    def verify(self, token: str, audience: str, typ: str = "Bearer") -> dict[str, Any]:
         """The claims of a valid access token for ``audience``, else ``InvalidToken``
-        (``ToolError`` 503 when the issuer cannot be reached)."""
+        (``ToolError`` 503 when the issuer cannot be reached). ``typ="ID"``: an ID token instead
+        (the web sign-in callback; it checks the nonce itself)."""
         try:
             header = jwt.get_unverified_header(token)
             kid = header.get("kid")
@@ -304,7 +307,7 @@ class OidcVerifier:
             )
         except jwt.PyJWTError as e:
             raise InvalidToken(type(e).__name__) from None
-        if claims.get("typ") != "Bearer":  # Keycloak: "ID" and "Refresh" tokens are not access
+        if claims.get("typ") != typ:  # Keycloak: "Bearer" (access), "ID", "Refresh"
             raise InvalidToken("typ")
         aud = claims["aud"]
         if audience != WEB_AUDIENCE and WEB_AUDIENCE in ([aud] if isinstance(aud, str) else aud):

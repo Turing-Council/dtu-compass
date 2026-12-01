@@ -3003,8 +3003,17 @@ export interface operations {
                     "application/json": components["schemas"]["GetPlanOut"];
                 };
             };
-            /** @description Sign-in tools are /mcp only (see /mcp) */
+            /** @description Not signed in on the web (or /mcp) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3072,8 +3081,17 @@ export interface operations {
                     "application/json": components["schemas"]["DeletePlanOut"];
                 };
             };
-            /** @description Sign-in tools are /mcp only (see /mcp) */
+            /** @description Not signed in on the web (or /mcp) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3141,8 +3159,17 @@ export interface operations {
                     "application/json": components["schemas"]["EditPlanOut"];
                 };
             };
-            /** @description Sign-in tools are /mcp only (see /mcp) */
+            /** @description Not signed in on the web (or /mcp) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3392,8 +3419,17 @@ export interface operations {
                     "application/json": components["schemas"]["GetMeOut"];
                 };
             };
-            /** @description Sign-in tools are /mcp only (see /mcp) */
+            /** @description Not signed in on the web (or /mcp) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3461,8 +3497,17 @@ export interface operations {
                     "application/json": components["schemas"]["GetPlanOut"];
                 };
             };
-            /** @description Sign-in tools are /mcp only (see /mcp) */
+            /** @description Not signed in on the web (or /mcp) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3890,8 +3935,17 @@ export interface operations {
                     "application/json": components["schemas"]["EditPlanOut"];
                 };
             };
-            /** @description Sign-in tools are /mcp only (see /mcp) */
+            /** @description Not signed in on the web (or /mcp) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4155,8 +4209,17 @@ export interface operations {
                     "application/json": components["schemas"]["SetSharingOut"];
                 };
             };
-            /** @description Sign-in tools are /mcp only (see /mcp) */
+            /** @description Not signed in on the web (or /mcp) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4224,8 +4287,17 @@ export interface operations {
                     "application/json": components["schemas"]["ProfileOut"];
                 };
             };
-            /** @description Sign-in tools are /mcp only (see /mcp) */
+            /** @description Not signed in on the web (or /mcp) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

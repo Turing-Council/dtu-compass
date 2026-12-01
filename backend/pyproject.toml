@@ -5,6 +5,7 @@ description = "DTU Compass backend"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "cryptography>=50.0.2",
     "fastapi>=0.165.0",
     "httpx>=0.29.0",
     "mcp>=2.3.0",

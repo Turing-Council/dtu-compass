@@ -6404,7 +6404,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -6486,7 +6496,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -6568,7 +6588,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -6918,7 +6948,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -7000,7 +7040,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -7514,7 +7564,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -8340,7 +8400,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -8422,7 +8492,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {

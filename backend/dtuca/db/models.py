@@ -392,9 +392,12 @@ class AppUser(Base):
 
 
 class WebSession(Base):
-    """Stub for web sign-in (§7); nothing reads or writes it yet."""
+    """A web sign-in (§7, ``dtuca.api.web_auth``). The cookie holds a random id; only its SHA-256
+    is stored. The council tokens are Fernet-encrypted. ``expires_at`` is the absolute end;
+    ``last_seen_at`` drives the idle timeout."""
 
     __tablename__ = "web_session"
+    __table_args__ = (UniqueConstraint("token_hash", name="uq_web_session_token_hash"),)
 
     id: Mapped[UUID] = mapped_column(
         primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
@@ -402,6 +405,12 @@ class WebSession(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
     refresh_token_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    token_hash: Mapped[str] = mapped_column(Text)
+    id_token_enc: Mapped[bytes | None] = mapped_column(LargeBinary)  # id_token_hint at sign-out
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class PersonalToken(Base):
