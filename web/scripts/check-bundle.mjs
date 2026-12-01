@@ -7,9 +7,10 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
-// PERF-03: < 150 KB on the course page, applied to every route. Measured 142 KB on every route in #24
-// (the 180 KB measured in #25 included the ~38 KB nomodule polyfill). Raise only with a reason in the PR.
-const BUDGET_KB = 150;
+// PERF-03: < 150 KB on the course page (it still is, ~148 KB); every route gets 152 KB. Measured 142 KB on every route in #24
+// (the 180 KB measured in #25 included the ~38 KB nomodule polyfill). Raised from 150 on 2026-12-01 (maintainer): app/global-error.tsx
+// costs ~0.8 KB on every route and /discover had 0.7 KB of room (#138). Raise only with a reason in the PR.
+const BUDGET_KB = 152;
 // Internal reference pages: reported, not enforced (the styleguide loads every component).
 const EXEMPT = new Set(["/styleguide"]);
 

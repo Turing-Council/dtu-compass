@@ -12,7 +12,7 @@
 - ADR-006: internal headers (`x-internal-auth`, `x-client-ip`) must never leave the stack.
 - ADR-008: every merge to `main` deploys to production and there is no staging environment.
 - `PRIV-01..03`, `FDB-04`: personal data is minimised, and shared plan links (`#v1.<payload>`, `/s/<slug>`) and feedback webhooks must not reach a third party.
-- `PERF-03`: first-load JS stays within 150 KB.
+- `PERF-03`: first-load JS stays within the budget (152 KB per route; the course page stays under 150 KB).
 - `COST-01`: the budget includes "Sentry Team" and nothing more.
 - ADR-001: no Session Replay.
 
@@ -50,7 +50,7 @@ Sentry org `turing-development-hub` (EU, `https://de.sentry.io`), projects `dtu-
 - `SENTRY_AUTH_TOKEN` is a GitHub repo secret (scope `org:ci`), readable by `workflow_dispatch` and branch pushes (ADR-008). Accepted for this scope; only the `build` job of `images.yml` uses it.
 - Sentry becomes a new processor: add it to the `PRIV-01` processing record. A new secret needs a rotation routine.
 - The web container serves the tunnel. It forwards the visitor IP to Sentry (SDK 11.20 cannot turn this off), and Sentry derives an approximate location (country/city) from it before dropping the IP, so error reports carry that location.
-- Early client errors are missed (lazy load). Client render errors caught by `error.tsx` are reported through the same lazy import (`lib/report-error.ts`, `#138`); only when Sentry is on. `global-error.tsx` is not added: a custom one costs about 0.5 KB of first-load JS on every route (`PERF-03`), left for a maintainer decision.
+- Early client errors are missed (lazy load). Client render errors caught by `error.tsx` are reported through the same lazy import (`lib/report-error.ts`, `#138`); only when Sentry is on. `app/global-error.tsx` (root layout failures) reports the same way and shows a calm en/da page instead of Next's built-in one. It costs about 0.8 KB of first-load JS on every route (`PERF-03`), accepted by a maintainer, who raised the per-route budget from 150 to 152 KB for it (2026-12-01).
 - A release names the running SHA, so an event maps to exact code.
 - No staging: end-to-end checks run locally against CI-built images before a DSN is set in production.
 
