@@ -80,9 +80,10 @@ export async function proxy(request: NextRequest) {
   }
   for (const h of INTERNAL) headers.delete(h);
 
-  // Web sign-in (#87): in production Traefik sends /api/ to the api before the web sees it. Here (development, the
-  // e2e server) the same path is forwarded, so the session cookie is first-party on SITE_URL as in production.
-  if (pathname.startsWith("/api/auth/")) {
+  // Web sign-in (#87) and the signed-in browser's own tool calls (approvals, plan import): in production Traefik sends
+  // /api/ to the api before the web sees it. Here (development, the e2e server) the same paths are forwarded, so the
+  // session cookie is first-party on SITE_URL as in production.
+  if (pathname.startsWith("/api/")) {
     return NextResponse.rewrite(new URL(pathname + request.nextUrl.search, API_URL), { request: { headers } });
   }
 

@@ -10,6 +10,7 @@ import {
   cleanPlan,
   DELETED_KEY,
   commit,
+  gradeOps,
   current,
   defaultStart,
   KEY,
@@ -198,9 +199,21 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
 
   if (mode === "import") return <ImportLink s={s} locale={locale} tn={tn} prefix={prefix} full={store.plans.length >= MAX_PLANS} onAdd={addPlan} notes={notes} />;
 
+  // PLAN-01: a signed-in student chooses, per local plan, to import it into the account or discard it.
+  const account = !flags.frozen && (
+    <AccountImport
+      s={s}
+      plans={store.plans}
+      onRemove={(id) => setStore((st) => (st ? { ...st, plans: st.plans.filter((p) => p.id !== id), active: st.active === id ? (st.plans.find((p) => p.id !== id)?.id ?? null) : st.active } : st))}
+      onDiscard={() => backup(localStorage, JSON.stringify(store), DELETED_KEY)}
+    />
+  );
+
+  // `account` keeps its place in both views, so its message survives importing the last plan.
   if (!active || !plan || starting) {
     return (
       <>
+        {account}
         {notes}
         <Start s={s} locale={locale} tn={tn} prefix={prefix} full={store.plans.length >= MAX_PLANS} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
       </>
@@ -208,14 +221,93 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
   }
 
   return (
-    <div className="mt-6">
-      {notes}
-      <p aria-live="polite" className="sr-only">
-        {said}
+    <>
+      {account}
+      <div className="mt-6">
+        {notes}
+        <p aria-live="polite" className="sr-only">
+          {said}
+        </p>
+        <Toolbar s={s} store={store} active={active} plan={plan} prefix={prefix} claimTitle={claimTitle} setStore={setStore} setActive={setActive} edit={edit} onNew={() => setStarting(true)} />
+        <Board s={s} locale={locale} plan={plan} local={active} info={info} setInfo={setInfo} check={check} edit={edit} say={say} setView={(v) => setActive((p) => ({ ...p, ...v }))} tn={tn} />
+      </div>
+    </>
+  );
+}
+
+/** A same-origin POST with the session cookie; the parsed answer, or null when it failed. */
+async function postJson(path: "/api/v1/create_plan" | "/api/v1/edit_plan", body: object): Promise<Record<string, unknown> | null> {
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Signed in with plans in this browser (PLAN-01): per plan, "Import as new plan" (create_plan from the plan without
+ * grades, then one edit_plan that puts the grades back) or "Discard". Nothing happens without a click; the local copy
+ * is removed only after the account has the whole plan. One action at a time, so a double click can't import twice.
+ */
+function AccountImport({ s, plans, onRemove, onDiscard }: { s: S; plans: LocalPlan[]; onRemove: (id: string) => void; onDiscard: () => void }) {
+  const [signedIn, setSignedIn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { user: unknown } | null) => setSignedIn(!!b?.user))
+      .catch(() => setSignedIn(false));
+  }, []);
+  if (!signedIn || (plans.length === 0 && !msg)) return null;
+
+  async function importPlan(p: LocalPlan) {
+    const plan = current(p);
+    const title = plan.title || s.untitled;
+    setBusy(true);
+    const made = await postJson("/api/v1/create_plan", { title, from_plan_json: stripGrades(plan) });
+    const ops = gradeOps(plan);
+    const ok = !!made && (!ops.length || !!(await postJson("/api/v1/edit_plan", { plan_id: made.plan_id, ops })));
+    setBusy(false);
+    setMsg(fill(ok ? s.imported : s.importFailed, { title }));
+    if (ok) onRemove(p.id);
+  }
+
+  function discard(p: LocalPlan) {
+    const title = current(p).title || s.untitled;
+    if (!confirm(fill(s.discardConfirm, { title }))) return;
+    onDiscard(); // the last discarded plan can still be recovered by hand, like a deleted one
+    onRemove(p.id);
+  }
+
+  return (
+    <section className="mt-6 rounded-lg border bg-card p-4">
+      {plans.length > 0 && (
+        <>
+          <h2 className="text-body font-semibold">
+            {s.accountH}
+          </h2>
+          <p className="mt-1 text-caption font-normal text-muted-foreground">{s.accountLead}</p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {plans.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-2">
+                <span className="mr-auto min-w-0 [overflow-wrap:anywhere]">{current(p).title || s.untitled}</span>
+                <button type="button" className={BTN} disabled={busy} onClick={() => importPlan(p)}>
+                  {s.importToAccount}
+                </button>
+                <button type="button" className={BTN} disabled={busy} onClick={() => discard(p)}>
+                  {s.discard}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p role="status" className="mt-2 text-caption font-normal empty:hidden">
+        {msg}
       </p>
-      <Toolbar s={s} store={store} active={active} plan={plan} prefix={prefix} claimTitle={claimTitle} setStore={setStore} setActive={setActive} edit={edit} onNew={() => setStarting(true)} />
-      <Board s={s} locale={locale} plan={plan} local={active} info={info} setInfo={setInfo} check={check} edit={edit} say={say} setView={(v) => setActive((p) => ({ ...p, ...v }))} tn={tn} />
-    </div>
+    </section>
   );
 }
 

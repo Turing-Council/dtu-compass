@@ -12,6 +12,7 @@ import {
   current,
   decodeLink,
   defaultStart,
+  gradeOps,
   KEY,
   loadStore,
   MAX_PLANS,
@@ -203,4 +204,15 @@ test("links: a make_plan_link payload decodes in the browser; exports never carr
   // Over the 64 KB inflated cap: refused, not inflated without limit.
   const bomb = "v1." + deflateSync(JSON.stringify({ items: [], title: "x".repeat(200_000) })).toString("base64url");
   assert.equal(await decodeLink(bomb), null);
+});
+
+test("account import: the plan goes without grades, then one batch puts exactly the graded items' grades back (PLAN-01)", () => {
+  const local = plan([item("i1", "01001", "2027-autumn", { status: "passed", grade: 10 }), item("i2", "01002", "2028-spring"), item("x9", "02105", "2028-spring", { status: "failed", grade: -3 })]);
+  assert.ok(stripGrades(local).items.every((i) => !("grade" in i)));
+  assert.deepEqual(gradeOps(local), [
+    { type: "update", item_id: "i1", grade: 10 },
+    { type: "update", item_id: "x9", grade: -3 },
+  ]);
+  assert.deepEqual(gradeOps(plan([item("i1", "01001", "2027-autumn", { grade: 0 })])), [{ type: "update", item_id: "i1", grade: 0 }]);
+  assert.deepEqual(gradeOps(plan([item("i1", "01001", "2027-autumn")])), []);
 });

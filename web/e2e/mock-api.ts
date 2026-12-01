@@ -10,6 +10,8 @@
 // `POST /__thresholds` {"MIN_SHARE_N": 2000, ...} changes the published thresholds and starts a new release id, like a
 // release that changed backend/dtuca/domain/metrics.py (an empty body restores the fixture's values).
 // `/api/auth/me` and `POST /api/auth/logout` answer like the api with web sign-in on (cookie `dtuca_session=mock`).
+// Signed in that way, `list_approvals` has one open request (`decide_approval` answers without changing it), and
+// `create_plan` / `edit_plan` accept a local plan's import; signed out they answer 401 like the api.
 // `GET /__calls` returns every API request seen so far and clears the log (`?keep` leaves it), for tests that count calls.
 import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -18,6 +20,17 @@ import { addTerms, ordinal, period, semesterOf, spanTerms } from "../lib/plan.ts
 import { COURSES, DATA_AS_OF, DATASET, TEMPLATE, TOOLS } from "./fixtures.ts";
 
 type S = components["schemas"];
+const APPROVAL: S["ApprovalOut"] = {
+  approval_id: "00000000-0000-4000-8000-0000000000a1",
+  plan_id: "00000000-0000-4000-8000-0000000000b1",
+  plan_title_untrusted: "<b>Shared</b> plan",
+  action: "publish",
+  requested_untrusted: ["visibility=public"],
+  requested_by: "mcp",
+  client_id_untrusted: "oauth:claude-ai",
+  created_at: "2026-12-01T10:00:00Z",
+  expires_at: "2026-12-02T10:00:00Z",
+};
 const port = Number(process.argv[2] ?? 8100);
 const DAYS: Record<string, number> = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4 };
 const SLOT_DAY: Record<string, number> = { "1A": 0, "1B": 3, "2A": 0, "2B": 3, "3A": 1, "3B": 4, "4A": 1, "4B": 4, "5A": 2, "5B": 2, "7": 1 };
@@ -478,6 +491,16 @@ createServer(async (req, res) => {
     if (String(input.note ?? "").includes("[mock:503]")) return send(503, { code: "catalogue_loading", message: "The catalogue is loading.", fix: "Retry in a few seconds." });
     return send(200, { report_id: "00000000-0000-4000-8000-000000000001", status: "received", course_code: input.course_code, dataset_release_id: release, data_as_of: DATA_AS_OF, next_steps: [] });
   }
+  const signedIn = /(?:^|;\s*)dtuca_session=mock(?:;|$)/.test(req.headers.cookie ?? "");
+  const SIGNED_IN_TOOLS = ["/api/v1/list_approvals", "/api/v1/decide_approval", "/api/v1/create_plan", "/api/v1/edit_plan"];
+  if (SIGNED_IN_TOOLS.includes(url.pathname) && !signedIn) return send(401, { code: "auth_required", message: "You are not signed in.", fix: "Sign in." });
+  if (url.pathname === "/api/v1/list_approvals") return send(200, { approvals: [APPROVAL] });
+  if (url.pathname === "/api/v1/decide_approval") {
+    const { approval_id, decision } = JSON.parse(body || "{}");
+    return send(200, { status: decision === "approve" ? "applied" : "rejected", approval_id, plan_id: APPROVAL.plan_id, plan_version: 2 });
+  }
+  if (url.pathname === "/api/v1/create_plan") return send(200, { plan_id: "00000000-0000-4000-8000-0000000000c1", version: 1 });
+  if (url.pathname === "/api/v1/edit_plan") return send(200, { plan_id: "00000000-0000-4000-8000-0000000000c1", version: 2 });
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));
   if (url.pathname === "/api/v1/recommend_courses") return send(...recommend(JSON.parse(body || "{}")));

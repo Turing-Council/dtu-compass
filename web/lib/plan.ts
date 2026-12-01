@@ -163,6 +163,14 @@ export function stripGrades(plan: Plan): Plan {
   };
 }
 
+/**
+ * The edit_plan ops that put a local plan's grades back on its account copy: create_plan(from_plan_json) refuses
+ * grades (a link or an agent's JSON must never carry them), so a signed-in import sends the plan without them and
+ * then this one batch (PLAN-01). Item ids are kept by create_plan, so they still match.
+ */
+export const gradeOps = (plan: Plan) =>
+  plan.items.filter((i) => i.grade != null).map((i) => ({ type: "update" as const, item_id: i.item_id, grade: i.grade as number }));
+
 // --- edits ----------------------------------------------------------------------------------
 
 /**
