@@ -12,6 +12,8 @@ COST-02, PERF-04, PRIV-05, SEC-06; 02-architecture §6).
   model call without tools makes it answer.
 - **Nothing is stored but usage.** The client sends the earlier turns (``history``), so there is
   no conversation to keep or purge (PRIV-05); ``conversation`` only names the thread for the client.
+  ``history`` holds at most ``MAX_HISTORY_CHARS`` characters in all, so a request stays under the
+  64 KB body limit (``BodyLimit``); the client drops the oldest turns to stay under it (422 if not).
 - **Quotas (COST-02)**, in ``llm_usage_daily``: a per-user daily token cap
   (``LLM_USER_DAILY_TOKENS``) and a deployment-wide monthly EUR budget (``LLM_MONTHLY_BUDGET_EUR``)
   priced with ``LLM_PRICE_INPUT_EUR_PER_MTOK`` / ``LLM_PRICE_OUTPUT_EUR_PER_MTOK``; the api refuses
@@ -20,10 +22,14 @@ COST-02, PERF-04, PRIV-05, SEC-06; 02-architecture §6).
   (``MAX_OUTPUT_TOKENS``) are *reserved*, under a transaction-scoped advisory lock, and only while
   the user's day and the month (in-flight reservations included) are under their limit; after the
   call the row is corrected to the reported usage (estimated when the endpoint reports none; a
-  reservation that is never corrected over-counts, never under-counts). So,
-  however many requests run at once, each limit is exceeded by at most one model call's
-  reservation, plus whatever the input estimate (3 characters a token) undercounts. An over-limit
-  check is HTTP 429 before the stream starts and an SSE ``error`` event once it has.
+  reservation that is never corrected over-counts, never under-counts). So, however many requests
+  run at once, each limit is exceeded by at most one model call's reservation, plus whatever the
+  input estimate (3 characters a token) undercounts. The same checks, read-only, run before the
+  stream starts (HTTP 429); a limit reached once it has is an SSE ``error`` event.
+- **Bounded model calls, whatever the server does**: the output is cut off after
+  ``MAX_OUTPUT_CHARS`` characters, an SSE line after ``MAX_LINE_BYTES``, and a call after
+  ``MODEL_CALL_SECONDS``. Endpoint differences are settings, not code: ``LLM_MAX_TOKENS_PARAM``
+  (``max_completion_tokens`` or ``max_tokens``), ``LLM_STREAM_USAGE`` and ``LLM_STRICT_TOOLS``.
 - **PERF-04**: at most ``MAX_STREAMS`` turns at once per api process; over that, 429.
 
 The response is ``text/event-stream`` with the events ``delta`` ``{text}``, ``tool_call``
@@ -37,10 +43,11 @@ import json
 import logging
 import math
 import os
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from typing import Annotated, Any, Literal
+from functools import partial
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 import anyio
@@ -48,7 +55,7 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
 from dtuca.api.clientip import ConfigError, client_ip
@@ -69,7 +76,11 @@ log = logging.getLogger(__name__)
 
 MAX_TOOL_CALLS = 8  # §6; a whole multi-term plan takes 4-6 (§5.4)
 MAX_OUTPUT_TOKENS = 4096  # per model call: bounds what one call can overshoot a limit by
+MAX_OUTPUT_CHARS = MAX_OUTPUT_TOKENS * 4  # the same cap, for a server that ignores it
+MAX_LINE_BYTES = 256 * 1024  # one SSE line of the model's stream
+MODEL_CALL_SECONDS = 120  # one model call, start to end
 MAX_TOOL_RESULT_CHARS = 24_000  # a tool result longer than this is cut before the model sees it
+MAX_HISTORY_CHARS = 10_000  # with a 4,000-character message: < 64 KB even at 4 UTF-8 bytes a char
 # PERF-04: 100 streams per deployment. shortcut: assumes API_WORKERS=2 and one api replica (§9);
 # derive it from both when replicas are added.
 MAX_STREAMS = 50
@@ -95,12 +106,17 @@ class LlmConfig:
     price_out: float  # EUR per million output tokens
     monthly_budget_eur: float
     user_daily_tokens: int
+    max_tokens_param: Literal["max_completion_tokens", "max_tokens"] = "max_completion_tokens"
+    stream_usage: bool = True  # stream_options.include_usage
+    strict_tools: bool = True
 
     def cost(self, tokens_in: int, tokens_out: int) -> float:
         return round((tokens_in * self.price_in + tokens_out * self.price_out) / 1e6, 6)
 
 
-def _number(env: Mapping[str, str], name: str, default: float | None = None) -> float:
+def _number(
+    env: Mapping[str, str], name: str, default: float | None = None, maximum: float = 1_000
+) -> float:
     raw = env.get(name, "").strip()
     if not raw:
         if default is None:
@@ -113,9 +129,16 @@ def _number(env: Mapping[str, str], name: str, default: float | None = None) -> 
         value = float(raw)
     except ValueError:
         value = -1.0
-    if not math.isfinite(value) or value < 0:
-        raise ConfigError(f"{name} must be a number, 0 or more")
+    if not math.isfinite(value) or not 0 <= value <= maximum:  # keeps sums in Numeric(12, 6)
+        raise ConfigError(f"{name} must be a number from 0 to {maximum:g}")
     return value
+
+
+def _switch(env: Mapping[str, str], name: str) -> bool:
+    raw = env.get(name, "").strip().lower()
+    if raw not in ("", "1", "true", "yes", "on", "0", "false", "no", "off"):
+        raise ConfigError(f"{name} must be true or false")
+    return raw not in ("0", "false", "no", "off")  # unset: on
 
 
 def load_config(env: Mapping[str, str] = os.environ) -> LlmConfig | None:
@@ -127,17 +150,25 @@ def load_config(env: Mapping[str, str] = os.environ) -> LlmConfig | None:
         raise ConfigError("LLM_BASE_URL must start with https:// (or http:// for a local model)")
     if not (model := env.get("LLM_MODEL", "").strip()):
         raise ConfigError("LLM_MODEL is required when LLM_BASE_URL is set")
-    daily = _number(env, "LLM_USER_DAILY_TOKENS", DEFAULT_USER_DAILY_TOKENS)
+    daily = _number(env, "LLM_USER_DAILY_TOKENS", DEFAULT_USER_DAILY_TOKENS, 100_000_000)
     if daily < 1 or daily != int(daily):
         raise ConfigError("LLM_USER_DAILY_TOKENS must be a whole number, 1 or more")
+    param = env.get("LLM_MAX_TOKENS_PARAM", "").strip() or "max_completion_tokens"
+    if param not in ("max_completion_tokens", "max_tokens"):
+        raise ConfigError("LLM_MAX_TOKENS_PARAM must be max_completion_tokens or max_tokens")
     return LlmConfig(
         base_url=base,
         model=model,
         api_key=env.get("LLM_API_KEY", "").strip() or None,
         price_in=_number(env, "LLM_PRICE_INPUT_EUR_PER_MTOK"),
         price_out=_number(env, "LLM_PRICE_OUTPUT_EUR_PER_MTOK"),
-        monthly_budget_eur=_number(env, "LLM_MONTHLY_BUDGET_EUR", DEFAULT_MONTHLY_BUDGET_EUR),
+        monthly_budget_eur=_number(
+            env, "LLM_MONTHLY_BUDGET_EUR", DEFAULT_MONTHLY_BUDGET_EUR, 100_000
+        ),
         user_daily_tokens=int(daily),
+        max_tokens_param=param,  # type: ignore[arg-type]  # checked just above
+        stream_usage=_switch(env, "LLM_STREAM_USAGE"),
+        strict_tools=_switch(env, "LLM_STRICT_TOOLS"),
     )
 
 
@@ -195,11 +226,13 @@ def _estimate(body: Mapping[str, Any]) -> int:
     return len(json.dumps(body, ensure_ascii=False)) // _CHARS_PER_TOKEN + 1
 
 
-def _reserve(ctx: ToolCtx, cfg: LlmConfig, tokens_in: int) -> _Reservation:
-    """Count a model call before it is made, or raise 429 when a limit is reached."""
+def _reserve(ctx: ToolCtx, cfg: LlmConfig, tokens_in: int, *, write: bool = True) -> _Reservation:
+    """Count a model call before it is made, or raise 429 when a limit is reached. ``write=False``
+    only checks (before the stream starts; nothing to give back if it never does)."""
     r = _Reservation(datetime.now(UTC).date(), tokens_in, MAX_OUTPUT_TOKENS)
     with ctx.db() as s, s.begin():
-        s.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_KEY})
+        if write:  # every reservation sees all the ones before it
+            s.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_KEY})
         spent = s.execute(
             text("SELECT coalesce(sum(cost_eur), 0) FROM llm_usage_daily WHERE day >= :month"),
             {"month": r.day.replace(day=1)},
@@ -211,31 +244,36 @@ def _reserve(ctx: ToolCtx, cfg: LlmConfig, tokens_in: int) -> _Reservation:
                 "It is back on the 1st of next month; everything else works as usual.",
                 status=429,
             )
-        admitted = s.execute(
+        used = s.execute(
             text(
-                "INSERT INTO llm_usage_daily AS u (user_id, day, tokens_in, tokens_out, cost_eur) "
-                "VALUES (:u, :d, :i, :o, CAST(:c AS numeric)) "
-                "ON CONFLICT (user_id, day) DO UPDATE SET "
-                "tokens_in = u.tokens_in + EXCLUDED.tokens_in, "
-                "tokens_out = u.tokens_out + EXCLUDED.tokens_out, "
-                "cost_eur = u.cost_eur + EXCLUDED.cost_eur "
-                "WHERE u.tokens_in + u.tokens_out < :cap RETURNING 1"
+                "SELECT tokens_in + tokens_out FROM llm_usage_daily WHERE user_id = :u AND day = :d"
             ),
-            {
-                "u": ctx.user_id,
-                "d": r.day,
-                "i": r.tokens_in,
-                "o": r.tokens_out,
-                "c": cfg.cost(r.tokens_in, r.tokens_out),
-                "cap": cfg.user_daily_tokens,
-            },
-        ).first()
-        if admitted is None:
+            {"u": ctx.user_id, "d": r.day},
+        ).scalar()
+        if (used or 0) >= cfg.user_daily_tokens:
             raise ToolError(
                 "assistant_quota_exceeded",
                 f"You have used today's {cfg.user_daily_tokens:,} assistant tokens.",
                 "Ask again after midnight (UTC); everything else works as usual.",
                 status=429,
+            )
+        if write:
+            s.execute(
+                text(
+                    "INSERT INTO llm_usage_daily AS u (user_id, day, tokens_in, tokens_out, "
+                    "cost_eur) VALUES (:u, :d, :i, :o, CAST(:c AS numeric)) "
+                    "ON CONFLICT (user_id, day) DO UPDATE SET "
+                    "tokens_in = u.tokens_in + EXCLUDED.tokens_in, "
+                    "tokens_out = u.tokens_out + EXCLUDED.tokens_out, "
+                    "cost_eur = u.cost_eur + EXCLUDED.cost_eur"
+                ),
+                {
+                    "u": ctx.user_id,
+                    "d": r.day,
+                    "i": r.tokens_in,
+                    "o": r.tokens_out,
+                    "c": cfg.cost(r.tokens_in, r.tokens_out),
+                },
             )
     return r
 
@@ -272,46 +310,83 @@ class _Reply:
     calls: dict[int, dict[str, str]] = field(default_factory=dict)  # stream index -> call
     usage: dict[str, Any] | None = None
 
+    def out_chars(self) -> int:
+        return len(self.text) + sum(
+            len(c["arguments"]) + len(c["name"]) for c in self.calls.values()
+        )
+
+
+async def _lines(r: httpx.Response) -> AsyncIterator[str]:
+    """The response's lines, refusing one longer than ``MAX_LINE_BYTES``."""
+    buf = b""
+    async for chunk in r.aiter_bytes():
+        *lines, buf = (buf + chunk).split(b"\n")
+        if len(buf) > MAX_LINE_BYTES or any(len(x) > MAX_LINE_BYTES for x in lines):
+            raise LlmError("line too long")
+        for line in lines:
+            yield line.decode().rstrip("\r")
+    if buf:
+        yield buf.decode()
+
 
 async def _stream(
     http: httpx.AsyncClient, cfg: LlmConfig, body: dict[str, Any], reply: _Reply
-) -> AsyncIterator[str]:
+) -> AsyncGenerator[str]:
     """One streamed Chat Completions call: yields text as it comes, collects the rest in
-    ``reply``."""
+    ``reply``. Anything wrong with the endpoint or its answer is ``LlmError``."""
     headers = {"Authorization": f"Bearer {cfg.api_key}"} if cfg.api_key else {}
-    async with http.stream(
-        "POST", f"{cfg.base_url}/chat/completions", json=body, headers=headers
-    ) as r:
-        if r.status_code != 200:
-            await r.aread()
-            log.warning("LLM endpoint answered HTTP %s", r.status_code)  # never the body: echoes
-            raise LlmError(r.status_code)
-        async for line in r.aiter_lines():
-            if not line.startswith("data:"):
-                continue
-            data = line.removeprefix("data:").strip()
-            if data == "[DONE]":
-                break
-            chunk = json.loads(data)
-            reply.usage = chunk.get("usage") or reply.usage
-            for choice in chunk.get("choices") or []:
-                delta = choice.get("delta") or {}
-                if piece := delta.get("content"):
-                    reply.text += piece
-                    yield piece
-                for tc in delta.get("tool_calls") or []:
-                    call = reply.calls.setdefault(
-                        tc.get("index", 0), {"id": "", "name": "", "arguments": ""}
-                    )
-                    call["id"] = tc.get("id") or call["id"]
-                    fn = tc.get("function") or {}
-                    call["name"] += fn.get("name") or ""
-                    call["arguments"] += fn.get("arguments") or ""
+    try:
+        async with http.stream(
+            "POST", f"{cfg.base_url}/chat/completions", json=body, headers=headers
+        ) as r:
+            if r.status_code != 200:
+                log.warning("LLM endpoint answered HTTP %s", r.status_code)  # not the body
+                raise LlmError(r.status_code)
+            async for line in _lines(r):
+                if not line.startswith("data:"):
+                    continue
+                data = line.removeprefix("data:").strip()
+                if data == "[DONE]":
+                    break
+                chunk = json.loads(data)
+                reply.usage = chunk.get("usage") or reply.usage
+                for choice in chunk.get("choices") or []:
+                    delta = choice.get("delta") or {}
+                    if piece := delta.get("content"):
+                        reply.text += piece
+                        yield piece
+                    for tc in delta.get("tool_calls") or []:
+                        _add_call_delta(reply, tc)
+                if reply.out_chars() > MAX_OUTPUT_CHARS:
+                    raise LlmError("output too long")
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError) as e:  # bad JSON or shape
+        raise LlmError(type(e).__name__) from e
+
+
+def _add_call_delta(reply: _Reply, tc: dict[str, Any]) -> None:
+    """Merge one streamed tool-call fragment. Servers that send no ``index`` start a new call
+    with a fragment carrying a new ``id``."""
+    index = tc.get("index")
+    if index is None:
+        last = max(reply.calls, default=None)
+        new_id = tc.get("id")
+        fresh = last is None or (new_id and reply.calls[last]["id"] not in ("", new_id))
+        index = 0 if last is None else last + 1 if fresh else last
+    call = reply.calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
+    call["id"] = tc.get("id") or call["id"]
+    fn = tc.get("function") or {}
+    call["name"] += fn.get("name") or ""
+    call["arguments"] += fn.get("arguments") or ""
 
 
 @functools.cache
-def _tools() -> list[dict[str, Any]]:
-    return openai_tools(REGISTRY, frozenset(SCOPES))  # what a signed-in web user may call
+def _tools(strict: bool) -> list[dict[str, Any]]:
+    tools = openai_tools(REGISTRY, frozenset(SCOPES))  # what a signed-in web user may call
+    if strict:
+        return tools
+    return [  # without the key: some servers refuse it
+        {**t, "function": {k: v for k, v in t["function"].items() if k != "strict"}} for t in tools
+    ]
 
 
 def _request(cfg: LlmConfig, messages: list[dict[str, Any]], with_tools: bool) -> dict[str, Any]:
@@ -319,12 +394,21 @@ def _request(cfg: LlmConfig, messages: list[dict[str, Any]], with_tools: bool) -
         "model": cfg.model,
         "messages": messages,
         "stream": True,
-        "stream_options": {"include_usage": True},
-        "max_completion_tokens": MAX_OUTPUT_TOKENS,
+        cfg.max_tokens_param: MAX_OUTPUT_TOKENS,
     }
+    if cfg.stream_usage:
+        body["stream_options"] = {"include_usage": True}
     if with_tools:
-        body["tools"] = _tools()
+        body["tools"] = _tools(cfg.strict_tools)
     return body
+
+
+def _count(value: Any, fallback: int) -> int:
+    """A token count the endpoint reported, or ``fallback`` when it is missing or nonsense."""
+    try:
+        return max(0, int(value)) if value is not None else fallback
+    except TypeError, ValueError:
+        return fallback
 
 
 async def _call_tool(ctx: ToolCtx, name: str, arguments: str) -> tuple[bool, str]:
@@ -354,29 +438,38 @@ def _sse(event: str, data: Any) -> str:
 
 
 async def _turn(
-    ctx: ToolCtx, cfg: LlmConfig, messages: list[dict[str, Any]], first: _Reservation
-) -> AsyncIterator[str]:
-    reserved: _Reservation | None = first
+    ctx: ToolCtx, cfg: LlmConfig, messages: list[dict[str, Any]]
+) -> AsyncGenerator[str]:
     calls = total_in = total_out = 0
     try:
         async with _streams, httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10)) as http:
             for _ in range(MAX_TOOL_CALLS + 1):  # each round but the last makes >= 1 tool call
                 with_tools = calls < MAX_TOOL_CALLS
                 body = _request(cfg, messages, with_tools)
-                if reserved is None:
+                with anyio.CancelScope(shield=True):  # once made, a reservation is settled below
                     reserved = await run_in_threadpool(_reserve, ctx, cfg, _estimate(body))
                 reply = _Reply()
+                pieces = _stream(http, cfg, body, reply)
+                deadline = anyio.current_time() + MODEL_CALL_SECONDS
                 try:
-                    async for piece in _stream(http, cfg, body, reply):
+                    while True:
+                        try:  # the deadline wraps each wait, never a yield to the client
+                            with anyio.fail_after(max(0.0, deadline - anyio.current_time())):
+                                piece = await anext(pieces, None)
+                        except TimeoutError as e:
+                            raise LlmError("deadline") from e
+                        if piece is None:
+                            break
                         yield _sse("delta", {"text": piece})
                 finally:
-                    used = reply.usage or {}
-                    tin = int(used.get("prompt_tokens") or _estimate(body))
-                    out = reply.text + "".join(c["arguments"] for c in reply.calls.values())
-                    tout = int(used.get("completion_tokens") or len(out) // _CHARS_PER_TOKEN)
+                    used = reply.usage if isinstance(reply.usage, dict) else {}
+                    tin = _count(used.get("prompt_tokens"), _estimate(body))
+                    tout = _count(
+                        used.get("completion_tokens"), reply.out_chars() // _CHARS_PER_TOKEN
+                    )
                     with anyio.CancelScope(shield=True):  # a closed tab must still be counted
+                        await pieces.aclose()
                         await run_in_threadpool(_settle, ctx, cfg, reserved, tin, tout)
-                    reserved = None
                 total_in, total_out = total_in + tin, total_out + tout
                 if not (with_tools and reply.calls):
                     break
@@ -418,7 +511,7 @@ async def _turn(
         yield _sse("done", {"tokens_in": total_in, "tokens_out": total_out})
     except ToolError as e:
         yield _sse("error", e.body())
-    except (LlmError, httpx.HTTPError, json.JSONDecodeError) as e:
+    except LlmError as e:
         log.warning("assistant model call failed: %s", type(e).__name__)
         yield _sse(
             "error",
@@ -440,7 +533,9 @@ async def _turn(
 
 
 class Turn(BaseModel):
-    role: Literal["user", "assistant"]
+    model_config = ConfigDict(extra="forbid")  # no tool_calls, name, ...: plain text turns only
+
+    role: Literal["user", "assistant"]  # never system or tool: the client cannot write those
     content: str = Field(max_length=8000)
 
 
@@ -449,12 +544,22 @@ class AssistantMessageIn(BaseModel):
     history: list[Turn] = Field(
         default_factory=list,
         max_length=40,
-        description="Earlier turns of this conversation, oldest first. The server keeps none.",
+        description=f"Earlier turns of this conversation, oldest first, at most "
+        f"{MAX_HISTORY_CHARS} characters in all: drop the oldest to stay under. The server keeps "
+        "none.",
     )
     course_code: str | None = Field(
         default=None, pattern=r"^[0-9A-Z]{5}$", description="The course page the student is on."
     )
     plan_id: UUID | None = Field(default=None, description="The plan open in the planner.")
+
+    @model_validator(mode="after")
+    def _history_fits(self) -> Self:
+        if sum(len(t.content) for t in self.history) > MAX_HISTORY_CHARS:
+            raise ValueError(
+                f"history is over {MAX_HISTORY_CHARS} characters in all: drop the oldest turns"
+            )
+        return self
 
 
 def system_prompt(today: date, data_as_of: str, inp: AssistantMessageIn) -> str:
@@ -530,12 +635,12 @@ async def post_message(
         *(t.model_dump() for t in inp.history),
         {"role": "user", "content": inp.content},
     ]
-    # the first reservation is made here, so a turn over a limit is a plain HTTP 429
-    first = await run_in_threadpool(
-        _reserve, ctx, cfg, _estimate(_request(cfg, messages, with_tools=True))
+    # checked here too, so a turn over a limit is a plain HTTP 429
+    await run_in_threadpool(
+        partial(_reserve, write=False), ctx, cfg, _estimate(_request(cfg, messages, True))
     )
     return StreamingResponse(
-        _turn(ctx, cfg, messages, first),
+        _turn(ctx, cfg, messages),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )

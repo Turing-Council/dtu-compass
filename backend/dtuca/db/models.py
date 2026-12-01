@@ -465,7 +465,7 @@ class PendingApproval(Base):
 
     __tablename__ = "pending_approval"
     __table_args__ = (
-        _check_in("action", ("publish", "unlist", "share_grades", "delete")),
+        _check_in("action", ("publish", "unlist", "share_grades", "delete", "edit")),
         _check_in("requested_by_kind", ("assistant", "mcp")),
         _check_in("decision", ("approved", "rejected")),
         Index("ix_pending_approval_plan", "plan_id"),
@@ -530,15 +530,20 @@ class WriteRate(Base):
 class LlmUsageDaily(Base):
     """COST-02: assistant tokens and their price per user per (UTC) day. The per-user daily cap
     reads one row; the global monthly budget sums ``cost_eur`` over the month
-    (``dtuca.api.assistant``)."""
+    (``dtuca.api.assistant``). Deleting a user keeps their rows (``user_id`` NULL), so the
+    month's spend stays counted."""
 
     __tablename__ = "llm_usage_daily"
-    __table_args__ = (Index("ix_llm_usage_daily_day", "day"),)
-
-    user_id: Mapped[UUID] = mapped_column(
-        ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
+    __table_args__ = (
+        UniqueConstraint("user_id", "day", name="uq_llm_usage_daily_user_day"),
+        Index("ix_llm_usage_daily_day", "day"),
     )
-    day: Mapped[date] = mapped_column(Date, primary_key=True)
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
+    )
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"))
+    day: Mapped[date] = mapped_column(Date)
     tokens_in: Mapped[int] = mapped_column(BigInteger, server_default="0")
     tokens_out: Mapped[int] = mapped_column(BigInteger, server_default="0")
     cost_eur: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
