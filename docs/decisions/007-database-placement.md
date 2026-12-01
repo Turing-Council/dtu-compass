@@ -1,6 +1,6 @@
 # ADR-007: Postgres stays in the compose app, with Dokploy's compose backups to R2
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
 - **Related Issue / Requirement:** `#92`, `SCAL-04`, `SEC-03`, `OPS-05`, `OPS-06`, ADR-006
 
