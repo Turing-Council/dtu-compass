@@ -36,7 +36,12 @@ services:
   # Stays in this app (ADR-007). A normal deploy leaves it running; never "deploy with fresh
   # volumes" or delete the app with volumes. Off-node backup: Dokploy compose backup to R2 (README).
   compass-db:
-    image: postgres:18
+    # postgres:18 + WAL-G (infra/db). No pull_policy: a deploy pulls it only when this reference
+    # changes, so merges don't recreate the database. Upgrade on purpose with DB_IMAGE_TAG=<sha>
+    # (recreates compass-db: seconds of downtime, data kept).
+    image: ghcr.io/turing-council/dtu-compass-db:${DB_IMAGE_TAG:-main}
+    # WAL archiving to R2 for the 15-minute RPO (SCAL-04); a no-op while WALG_S3_PREFIX is empty.
+    command: ["postgres", "-c", "archive_mode=on", "-c", "archive_command=walg-archive.sh %p", "-c", "archive_timeout=300"]
     restart: unless-stopped
     mem_limit: 1g
     stop_grace_period: 1m # Docker's 10 s default can SIGKILL Postgres mid-checkpoint
@@ -44,6 +49,15 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-dtuca}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-dtuca}
+      # WAL-G (archive_command and the weekly walg-backup.sh schedule): README "WAL archiving".
+      WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
+      AWS_ACCESS_KEY_ID: ${WALG_AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${WALG_AWS_SECRET_ACCESS_KEY:-}
+      AWS_ENDPOINT: ${WALG_AWS_ENDPOINT:-}
+      AWS_REGION: auto
+      AWS_S3_FORCE_PATH_STYLE: "true"
+      PGHOST: /var/run/postgresql # WAL-G's own connection for backup-push
+      PGUSER: ${POSTGRES_USER:-dtuca}
     volumes:
       - db-data:/var/lib/postgresql
       - db-backups:/backups # scratch space for manual dumps before risky changes (README.md)

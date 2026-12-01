@@ -115,3 +115,34 @@ Why this option:
 - We move to managed Postgres or a second app node.
 - Dokploy stops supporting compose backups, or makes database services private by default.
 - An incident in which a stack-level action took the database down or wiped its data.
+
+## Addendum (2026-12-01): WAL archiving with WAL-G and the restore drill (#92)
+
+F11 left SCAL-04's 15-minute RPO open. It is now met by WAL archiving to R2, in the same placement.
+
+- **WAL-G, not pgBackRest.** WAL-G is one static binary configured by environment variables, with
+  S3-compatible storage (R2) built in: `archive_command` is `wal-g wal-push %p` and a base backup is
+  `wal-g backup-push $PGDATA`. pgBackRest needs a config file, a stanza and a repository host or
+  path set up before the first archive, and its own lock and spool directories in the container.
+  Both give PITR; WAL-G is less to set up and to explain at handover. WAL-G v3.0.10 tests
+  Postgres 14 to 18.
+- **New image** `ghcr.io/turing-council/dtu-compass-db`: the official `postgres:18` plus the WAL-G
+  release binary, pinned by version and sha256 (`infra/db/Dockerfile`), built in the Images
+  workflow like api and web. Compose pulls it only when its reference changes (`DB_IMAGE_TAG`), so
+  merges still don't recreate the database (F8).
+- **Off by default.** `archive_mode=on`, `archive_timeout=300` and `archive_command=walg-archive.sh %p`
+  are always set; the script succeeds without uploading while `WALG_S3_PREFIX` is empty. Turning it
+  on is an env change in Dokploy and nothing else.
+- **Layout and retention.** Same bucket, own prefix `dtu-compass/wal-g/`, own Object Read & Write
+  token. A weekly base backup (a Dokploy schedule runs `walg-backup.sh` in `compass-db`). No
+  `wal-g delete`: the bucket's 30-day lifecycle expires old objects, which never touches the newest
+  chain (base backup ≤ 7 days old) while the weekly schedule runs, and works with a bucket lock.
+- **Restore drill** as a monthly GitHub Action (`restore-drill.yml`) with a read-only token: the
+  newest Dokploy dump into `postgres:18`, and the newest base backup plus all WAL into the
+  `compass-db` image, each checked for a current release with more than 1,000 courses. It runs
+  on GitHub-hosted runners, so production data (including user plans) is restored on an ephemeral
+  runner VM; the drill prints only counts and ids.
+
+Consequences: the first deploy recreates `compass-db` (new image and flags; seconds down, data
+kept). A broken WAL upload makes `pg_wal` grow until the disk fills, so `pg_stat_archiver` is
+part of the routine checks (runbook). Setup and PITR steps: `infra/dokploy/README.md`.
