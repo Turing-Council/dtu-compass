@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AccountControl } from "@/components/account-control";
 import { CompassMark } from "@/components/compass-mark";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { SearchForm } from "@/components/search-form";
@@ -7,7 +8,7 @@ import { getI18n } from "@/lib/i18n-server";
 
 /**
  * Global header: always navy (`scheme-dark`), with the mark, course search, "Connect your AI", the language
- * switch and the theme switch. `search={false}` hides the search box (the home page has its own).
+ * switch, the theme switch and sign-in (only when the api offers it). `search={false}` hides the search box (the home page has its own).
  */
 export async function SiteHeader({ search = true }: { search?: boolean }) {
   const i18n = await getI18n();
@@ -34,6 +35,7 @@ export async function SiteHeader({ search = true }: { search?: boolean }) {
           </a>
           <LocaleSwitch to={locale === "da" ? "en" : "da"} text={t.header.switchText} label={t.header.switchLabel} />
           <ThemeToggle texts={{ names: t.header.theme, label: t.header.themeLabel, title: t.header.themeTitle }} />
+          <AccountControl texts={{ signIn: t.header.signIn, signOut: t.header.signOut, signedInAs: t.header.signedInAs }} />
         </div>
       </div>
     </header>

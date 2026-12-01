@@ -9,6 +9,7 @@
 // real per-IP limit (429 rate_limited with retry_after_seconds), `[mock:503]` like an API that is down.
 // `POST /__thresholds` {"MIN_SHARE_N": 2000, ...} changes the published thresholds and starts a new release id, like a
 // release that changed backend/dtuca/domain/metrics.py (an empty body restores the fixture's values).
+// `/api/auth/me` and `POST /api/auth/logout` answer like the api with web sign-in on (cookie `dtuca_session=mock`).
 // `GET /__calls` returns every API request seen so far and clears the log (`?keep` leaves it), for tests that count calls.
 import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -436,6 +437,15 @@ createServer(async (req, res) => {
     release += 1;
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify({ release }));
+  }
+  // Web sign-in (#87), kept out of the call log: signed in when the browser sends `dtuca_session=mock`.
+  if (url.pathname.startsWith("/api/auth/") && !process.env.MOCK_GENERIC_404) {
+    const signedIn = /(?:^|;\s*)dtuca_session=mock(?:;|$)/.test(req.headers.cookie ?? "");
+    res.writeHead(url.pathname === "/api/auth/me" || url.pathname === "/api/auth/logout" ? 200 : 404, {
+      "content-type": "application/json",
+      ...(url.pathname === "/api/auth/logout" ? { "set-cookie": "dtuca_session=; Path=/; Max-Age=0" } : {}),
+    });
+    return res.end(JSON.stringify(url.pathname === "/api/auth/me" ? { user: signedIn ? { display_name: "Ada" } : null } : { redirect_to: "/" }));
   }
   calls.push(url.pathname + url.search + (body ? ` ${body}` : ""));
   const send = (status: number, body: unknown) => {
