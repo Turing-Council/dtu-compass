@@ -201,8 +201,8 @@ def _config() -> LlmConfig:
     return cfg
 
 
-async def current_web_user() -> UUID:
-    """The signed-in web user."""
+def current_web_user() -> UUID:
+    """The signed-in web user: the route's only source of the user (and of its CSRF check)."""
     # shortcut: web sessions land with the sign-in item (#79); until then nobody is signed in.
     raise ToolError(
         "auth_required",

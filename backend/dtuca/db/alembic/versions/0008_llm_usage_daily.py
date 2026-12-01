@@ -4,15 +4,15 @@ Expand only: one new table, and ``pending_approval.action`` also allows ``edit``
 change to the text of a shared plan, which the owner approves). The CHECK is recreated with the
 longer list; every existing row still satisfies it.
 
-Revision ID: 0007
-Revises: 0006
+Revision ID: 0008
+Revises: 0006 (0007 once stacked on the web sign-in branch)
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0007"
-down_revision = "0006"
+revision = "0008"
+down_revision = "0006"  # becomes "0007" (web_session columns) when stacked on web sign-in
 branch_labels = None
 depends_on = None
 
