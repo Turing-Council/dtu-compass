@@ -156,14 +156,14 @@ class PlanReport:
 # --- helpers -------------------------------------------------------------------------------
 
 
-def _terms(item: PlanItem, info: CourseInfo) -> list[Term]:
+def item_terms(item: PlanItem, info: CourseInfo) -> list[Term]:
     weeks = info.duration_weeks
     long = weeks is not None and weeks >= 26 and weeks % 13 == 0  # 13-week periods only
     return span_terms(item.start_term, max(item.span_periods, 1), main_only=long)
 
 
 def _end(item: PlanItem, info: CourseInfo) -> Term:
-    return _terms(item, info)[-1]
+    return item_terms(item, info)[-1]
 
 
 def _offered(info: CourseInfo, term: Term) -> bool | None:
@@ -176,7 +176,7 @@ def _can_run(info: CourseInfo, term: Term) -> bool:
     return term.period in _MAIN if offered is None else offered
 
 
-def _alternatives(info: CourseInfo, term: Term) -> list[frozenset[str]]:
+def slot_alternatives(info: CourseInfo, term: Term) -> list[frozenset[str]]:
     """The alternative sets of weekly blocks (`2A`) the course may use in an autumn or spring term;
     empty = unknown. A schedule with no slot of the term's season keeps its alternatives."""
     letter = "E" if term.period is Period.AUTUMN else "F"
@@ -224,12 +224,19 @@ def _feasible(groups: list[list[frozenset[str]]]) -> bool:
 
 def _blockers(groups: list[list[frozenset[str]]]) -> list[int]:
     """Indices of an irreducible set of courses that cannot be scheduled together (drop each one in
-    order while the rest still cannot); empty when they can. ``validate`` and ``PlanIndex.fits``
-    both use this, with the same order, so they name the same courses."""
+    order while the rest still cannot); empty when they can. Courses in a pairwise clash are tried
+    first, so an unrelated pair (reported on its own) falls out while one the joint clash needs
+    stays. ``validate`` and ``PlanIndex.fits`` both use this, with the same order, so they name
+    the same courses."""
     if _feasible(groups):
         return []
     keep = list(range(len(groups)))
-    for i in list(keep):
+    paired = [
+        k
+        for k, g in enumerate(groups)
+        if any(_overlap(g, h) for j, h in enumerate(groups) if j != k)
+    ]
+    for i in paired + [k for k in keep if k not in paired]:
         rest = [j for j in keep if j != i]
         if not _feasible([groups[j] for j in rest]):
             keep = rest
@@ -240,10 +247,10 @@ def _schedule_clash(
     a: PlanItem, ia: CourseInfo, b: PlanItem, ib: CourseInfo
 ) -> tuple[Term, str | None] | None:
     """The first shared term and the shared slot (`E2A`; None in a 3-week period), if any."""
-    for term in sorted(set(_terms(a, ia)) & set(_terms(b, ib))):
+    for term in sorted(set(item_terms(a, ia)) & set(item_terms(b, ib))):
         if term.period not in _MAIN:
             return term, None
-        if common := _overlap(_alternatives(ia, term), _alternatives(ib, term)):
+        if common := _overlap(slot_alternatives(ia, term), slot_alternatives(ib, term)):
             return term, f"{'E' if term.period is Period.AUTUMN else 'F'}{min(common)}"
     return None
 
@@ -273,11 +280,13 @@ def _joint_issues(active: list[PlanItem], view: CatalogueView) -> list[Issue]:
     """Courses that clash only together (each pair has a free combination, all of them do not): one
     ``schedule_clash`` per term, on a course with alternatives, naming the others."""
     found: list[Issue] = []
-    for term in sorted({t for i in active for t in _terms(i, view[i.code]) if t.period in _MAIN}):
+    for term in sorted(
+        {t for i in active for t in item_terms(i, view[i.code]) if t.period in _MAIN}
+    ):
         here: dict[str, tuple[PlanItem, list[frozenset[str]]]] = {}
         for i in active:
-            alts = _alternatives(view[i.code], term)
-            if alts and term in _terms(i, view[i.code]):
+            alts = slot_alternatives(view[i.code], term)
+            if alts and term in item_terms(i, view[i.code]):
                 here.setdefault(i.code, (i, alts))
         items = list(here.values())
         blocked = [items[k] for k in _blockers([alts for _, alts in items])]
@@ -331,7 +340,7 @@ def _shares(item: PlanItem, info: CourseInfo) -> dict[Term, float]:
     """ECTS per spanned term, split by duration (13 weeks, or 3 for the short periods)."""
     if info.ects is None:
         return {}
-    terms = _terms(item, info)
+    terms = item_terms(item, info)
     weeks = [13 if t.period in _MAIN else 3 for t in terms]
     return {t: info.ects * w / sum(weeks) for t, w in zip(terms, weeks, strict=True)}
 
@@ -453,7 +462,7 @@ def _item_issues(
                 offered_periods=tuple(p.value for p in info.offered_periods),
             )
         )
-    if x.start_term.period in _MAIN and not _alternatives(info, x.start_term):
+    if x.start_term.period in _MAIN and not slot_alternatives(info, x.start_term):
         found.append(
             Issue(
                 "schedule_unknown",
@@ -601,10 +610,10 @@ class PlanIndex:
         self._exams: dict[Term, set[str]] = defaultdict(set)
         for i in self._active:
             info = view[i.code]
-            terms = _terms(i, info)
+            terms = item_terms(i, info)
             for t in terms:
                 if t.period in _MAIN:
-                    if alts := _alternatives(info, t):
+                    if alts := slot_alternatives(info, t):
                         self._blocks[t].setdefault(i.code, alts)
                 else:
                     self._short.add(t)
@@ -622,7 +631,7 @@ class PlanIndex:
             for i in self._active
         ):
             return False
-        terms = _terms(PlanItem("", info.code, start, info.span_periods), info)
+        terms = item_terms(PlanItem("", info.code, start, info.span_periods), info)
         for t in terms:
             if t in self._short or (t.period in _MAIN and self._clashes(info, t)):
                 return False
@@ -630,7 +639,7 @@ class PlanIndex:
 
     def _clashes(self, info: CourseInfo, t: Term) -> bool:
         """Pairwise with a course of the plan, or jointly (see ``_joint_issues``) with several."""
-        mine = _alternatives(info, t)
+        mine = slot_alternatives(info, t)
         if not mine:
             return False
         others = list(self._blocks[t].values())

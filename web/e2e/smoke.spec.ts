@@ -278,11 +278,13 @@ test("every page sends a Content-Security-Policy", async ({ request }) => {
   expect(await nonce()).not.toBe(await nonce()); // fresh per request
 });
 
-test("pages run with zero CSP violations", async ({ page }) => {
+test("pages hydrate and run with zero CSP violations", async ({ page }) => {
   const violations: string[] = [];
   page.on("console", (m) => {
-    if (/Content Security Policy/i.test(m.text())) violations.push(m.text());
+    if (/Content Security Policy|Minified React error|hydrat/i.test(m.text())) violations.push(`${page.url()}: ${m.text()}`);
   });
+  // React reports a failed hydration (#418, then the whole page re-renders on the client) through window.reportError: a page error.
+  page.on("pageerror", (e) => violations.push(`${page.url()}: ${e.message}`));
   await page.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (e) => console.error(`Content Security Policy: ${e.violatedDirective} ${e.blockedURI}`));
     localStorage.setItem("theme", "dark");

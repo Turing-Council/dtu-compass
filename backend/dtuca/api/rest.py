@@ -161,6 +161,7 @@ def mount_rest(app: FastAPI, registry: Registry = REGISTRY) -> None:
         for s, d in {
             404: "Not found",
             422: "Invalid input",
+            429: "Too many calls from this address (see Retry-After)",
             503: "Catalogue not loaded yet",
         }.items()
     }

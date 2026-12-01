@@ -1,7 +1,7 @@
 """Fixtures -> normalise -> validate -> publish -> Snapshot; rollback; failed validation."""
 
 from collections.abc import Iterator
-from datetime import date
+from datetime import UTC, datetime
 
 import pytest
 from alembic import command
@@ -56,7 +56,7 @@ def test_published_release_loads_through_the_snapshot(
 
     release = session.get(m.DatasetRelease, rid)
     assert release is not None and release.status == "published"
-    today = date.today()
+    today = datetime.now(UTC).date()  # the raw store dates fetches in UTC
     assert (release.info_as_of, release.grades_as_of, release.evals_as_of) == (today, today, today)
     assert release.validation_report_json is not None and release.validation_report_json["ok"]
     assert release.sources_json["years"] == YEARS
@@ -130,6 +130,18 @@ def test_second_publish_and_rollback(session: Session, pipeline_store: RawStore)
         rollback(session)
     with pytest.raises(PublishError, match="not a candidate"):
         publish(session, second.release_id)
+
+
+def test_publish_and_rollback_purge_the_cdn_tag_for_the_live_release(
+    session: Session, pipeline_store: RawStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    purged: list[int] = []
+    monkeypatch.setattr("dtuca.pipeline.publish.purge_release_tag", purged.append)
+    first = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
+    second = normalise_and_store(session, pipeline_store, YEARS, publish_if_valid=True)
+    assert purged == [first.release_id, second.release_id]
+    rollback(session)
+    assert purged[-1] == first.release_id  # the id the api must now report, not the rolled-back one
 
 
 def test_failed_validation_leaves_a_candidate_and_nothing_published(
