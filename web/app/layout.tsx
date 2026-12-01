@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Poppins } from "next/font/google";
 import { headers } from "next/headers";
-import { THEME_SCRIPT } from "@/components/theme-toggle";
+import { THEME_SCRIPT } from "@/components/theme-script";
 import { getI18n } from "@/lib/i18n-server";
 import { OG_LOCALE } from "@/lib/seo";
 import { browserConfig } from "@/lib/sentry";
