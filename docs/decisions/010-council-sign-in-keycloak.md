@@ -73,6 +73,40 @@ Constraints:
   stops working within the hour (sooner on a restart).
 - The api now makes outbound HTTPS calls to the issuer (discovery and JWKS only).
 
+## Amendment (02/12/2026): a deleted account does not block the council login
+
+Maintainer decision for #88 (ACC-04): deleting the DTU Compass account must not lock that council
+login out of Compass for good. A later **deliberate web sign-in** creates a fresh, empty account;
+`/mcp` and refresh chains still never create or bring back an account (the unknown-`sub` rule
+above is unchanged).
+
+- **Mechanism: the `app_user` row is deleted**, not marked. Shared plans the student keeps are
+  anonymised first (`owner_id` NULL, grades removed from the items and the version history, open
+  approvals dropped); everything else that references the user cascades (plans, web sessions,
+  personal tokens, stars, reports) or keeps its row with the reference set to NULL
+  (`plan_version.actor_user_id`, `llm_usage_daily.user_id`). No row keeps the council `sub`, so
+  the next web sign-in simply finds no user and creates one; the callback's 403 `account_deleted`
+  is gone. `app_user.deleted_at` is no longer read or written; it stays in the schema until a
+  contract migration, because an api replica still running the previous code reads it during a
+  deploy.
+- **Why not a tombstone** (`deleted_at` set, `idp_subject` cleared) **or a partial unique index**
+  (`WHERE deleted_at IS NULL`): the index variant keeps the `sub` forever, which is retention of an
+  identifier after an erasure request (GDPR Art. 17). A tombstone without the `sub` would hold
+  only an id and two timestamps, and nothing joins to it once the references are NULL. SEC-05's
+  audit trail ("every write records who made it") lives in `plan_version`: actor kind, client
+  (`pat:<token id>` or `oauth:<azp>`) and time survive for the plans that stay online, without a
+  person behind them.
+- **Recent sign-in.** Deletion needs a sign-in from the last 10 minutes: the callback stores the ID
+  token's `auth_time` on the session (`web_session.auth_time`), and
+  `/api/auth/login?reauth=1` sends `prompt=login` and `max_age=0`.
+- **Consents and refresh chains.** Compass has no admin rights in the council realm, so it cannot
+  revoke the consents a student gave to agents, nor their refresh tokens. After deletion those
+  agents get 401 `account_not_found`; if the student later signs in on the web again, an old agent
+  whose refresh chain is still alive reaches the new, empty account. The account section of the
+  privacy page therefore links to Keycloak's account console (`{OIDC_ISSUER}/account/`), where
+  the student disconnects agents ("Applications") and can delete the council account itself.
+  Revisit if Compass gets a realm-management service account.
+
 ## Revisit Trigger
 
 - Council Keycloak moves to more than one replica or a different host (update `OIDC_ISSUER`).
