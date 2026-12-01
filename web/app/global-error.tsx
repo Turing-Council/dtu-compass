@@ -26,12 +26,12 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           <title>{`${h1} · DTU Compass`}</title>
           <h1 className="text-h1">{h1}</h1>
           <p className="mt-3 text-muted-foreground">{body}</p>
-          <p className="mt-6 flex gap-6 text-link underline">
-            <button onClick={reset} className="underline">
+          <div className="mt-6 flex gap-6 text-link underline">
+            <button onClick={reset} className="cursor-pointer underline">
               {retry}
             </button>
             <a href={l === "da" ? "/da" : "/"}>{home}</a>
-          </p>
+          </div>
         </main>
       </body>
     </html>
