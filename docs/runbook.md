@@ -31,7 +31,7 @@ The limit keys on the client address the api resolves, so turn it on only when t
 per visitor; otherwise all of Traefik's or the web's traffic shares one bucket and real users get
 429s.
 
-0. Pass `API_RATE_LIMIT_PER_MINUTE` and `API_RATE_ALLOWLIST_CIDRS` through in the compass-api
+0. (Done 01/12/2026.) Pass `API_RATE_LIMIT_PER_MINUTE` and `API_RATE_ALLOWLIST_CIDRS` through in the compass-api
    `environment:` list of `infra/dokploy/docker-compose.yml` (an `infra/` change: needs the
    maintainer's approval). Until then, setting them in Dokploy does nothing and the startup log
    says "rate limit off".
