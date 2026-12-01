@@ -83,6 +83,27 @@ just feedback-purge        # or: python -m dtuca.pipeline feedback purge [--days
 
 with `DATABASE_URL` set (in production: in the `compass-pipeline` container).
 
+## Database backups and restore (SCAL-04, ADR-007)
+
+Production Postgres is `compass-db` inside the Dokploy compose app (ADR-007). It is backed up
+nightly to R2 by Dokploy's compose backup (the app's Backups tab). Setup, restore and the drill are
+in [`infra/dokploy/README.md`](../infra/dokploy/README.md#database-backups-and-restore-scal-04-adr-007).
+In short:
+
+- **Restore:** take a pre-restore dump to `/backups` first. Then use the compose app → Backups →
+  Restore (service `compass-db`, PostgreSQL, db and user `dtuca`), or
+  stop `compass-api` and `compass-pipeline`, run
+  `gunzip -c <file>.sql.gz | docker exec -i <compass-db container> pg_restore -U dtuca -d dtuca -O --clean --if-exists --single-transaction`,
+  then start them again. Restoring over prod needs the maintainer's OK and an Infra
+  Change Log row.
+- **Never** use "deploy with fresh volumes" or "delete volumes" on the compose app: both delete the
+  database. Stop/Start of the app stops the database too. A normal deploy does not touch it.
+- **Drill:** quarterly (monthly in the first term), restore the latest R2 file into a throwaway
+  `postgres:18` and compare `current_release` and row counts with prod. Log each one here:
+
+| Date | Backup file | Restore time | Result |
+|---|---|---|---|
+
 ## Deploys and rollback (ADR-008)
 
 A merge to `main` deploys itself: the Images workflow builds both images, moves `:main`, then

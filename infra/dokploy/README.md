@@ -208,7 +208,7 @@ the field names against `/swagger`.
      approve them (runbook).
 9. **Smoke test.** Run `just smoke https://compass.turingcouncil.com`. Add `EXPECT_RELEASE=<id>`
    to also check the release id.
-10. **Schedules, backups, Cloudflare.** See the sections below.
+10. **Schedules, database backups, Cloudflare.** See the sections below.
 
 ## Deploy on merge (ADR-008)
 
@@ -276,7 +276,6 @@ dataset, run `python -m dtuca.pipeline rollback` in `compass-pipeline`.
 |---|---|---|---|
 | feedback-purge (FDB-04) | `compass-pipeline` | `30 3 * * *` | `python -m dtuca.pipeline feedback purge` |
 | catalogue-info (PIPE-08) | `compass-pipeline` | `0 4 * * 1` | `{ python -m dtuca.pipeline fetch --sources info --years 2026-2027 --max-age 6d && python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; } > /data/raw-store/refresh-info.log 2>&1` |
-| pg-dump (SCAL-04) | `compass-db` | `0 2 * * *` | `pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > /backups/dtuca-$(date +%F).dump && find /backups -name '*.dump' -mtime +30 -delete` |
 
 - **catalogue-info.** Weekly during registration periods; outside them, change the cron to
   monthly (`0 4 15 * *`, PIPE-08). `--max-age 6d` keeps a weekly run from skipping pages fetched
@@ -292,11 +291,94 @@ dataset, run `python -m dtuca.pipeline rollback` in `compass-pipeline`.
     after an exam period or an evaluation release). Keep the jobs apart: `fetch` takes no run lock,
     so overlapping jobs double the requests and the second `run` exits 3. See "Refreshing the catalogue" in the
     [runbook](../../docs/runbook.md) for the commands, when to run them and how to run them detached.
-- **Backups are incomplete: #92 tracks the gap (P0:launch).** The dump lands on the `db-backups`
-  volume on the same node, so losing the node loses both the database and its dumps. #92 covers
-  the R2 (EU) off-node copy, WAL archiving for the 15-minute RPO, and the restore drill.
-  - To restore, run `pg_restore -U dtuca -d dtuca --clean /backups/<file>.dump` in `compass-db`,
-    then restart `compass-api`.
+- Database backups are not a schedule: they use the compose app's **Backups** tab (next section).
+  If an older `pg-dump` schedule exists, delete it once the first R2 backup has succeeded.
+
+## Database backups and restore (SCAL-04, ADR-007)
+
+`compass-db` stays inside this compose app (ADR-007). Dokploy's native **compose backup** runs
+`pg_dump -Fc` in the running `compass-db` container and streams it, gzipped, to R2. It is the same
+mechanism Dokploy uses for its own database services. Only an admin can set it up: the `dokploy-tc`
+MCP has no backup tools.
+
+### Set up (admin, Dokploy UI, once)
+
+1. **R2 destination** (skip if the council one exists). Settings → S3 Destinations → Add:
+   - provider Cloudflare R2
+   - bucket `turing-backups-prod` (EU jurisdiction, bucket lock, 30-day lifecycle; council plan on
+     the Notion Dokploy page)
+   - endpoint `https://<account-id>.eu.r2.cloudflarestorage.com`, region `auto`
+   - a bucket-scoped access key and secret, kept in the vault and never in the repo
+   - Test → Create.
+2. **Compose backup.** Project dtu-compass → the compose app → **Backups** → Create backup:
+   - Destination: the R2 destination
+   - Service name: `compass-db`; database type: **PostgreSQL**
+   - Database name `dtuca`, database user `dtuca` (or the values of `POSTGRES_DB` /
+     `POSTGRES_USER`). No password: the dump connects over localhost, which the image trusts.
+   - Schedule `0 3 * * *` (03:00 UTC: backups run on the server clock, there is no timezone
+     field); prefix empty; keep latest **30**; enabled.
+3. Press **Run manually** and check that the run says "Backup done" and a file appears in R2 under
+   `dtu-compass-qawrwu_compass-db/`. Files are `.sql.gz`, but the content is a gzipped `pg_dump -Fc`
+   archive, not SQL.
+4. Log the setup in the Notion Infra Change Log.
+
+A normal deploy (new `IMAGE_TAG`, env change of another service) leaves `compass-db` and its volume
+alone: compose recreates only containers whose own definition changed. What does stop or wipe it:
+
+- **Stop/Start of the compose app** stops and starts the whole stack, database included.
+- A change to `compass-db`'s definition or to `POSTGRES_*` recreates it. The data stays on the
+  `db-data` volume. Changing `POSTGRES_PASSWORD` does **not** change the password inside an
+  existing database.
+- **Advanced → "deploy with fresh volumes"** runs `docker compose down --volumes`: it **deletes the
+  database**. Never use it on this app.
+- **Deleting the compose app with "delete volumes"** deletes the database too. Deleting it
+  without "delete volumes" still removes the container and leaves the `db-data` volume orphaned.
+- **Renaming the project, environment or compose app** changes Dokploy's labels, so the next deploy
+  recreates the container (data kept).
+- **The nightly Docker cleanup** removes the container of a stopped stack (the volume survives;
+  the next deploy recreates the container).
+
+### Restore
+
+Before restoring over live data, take a fresh dump to the scratch volume (in the `compass-db`
+terminal): `pg_dump -U dtuca -Fc dtuca > /backups/pre-restore-$(date +%F-%H%M).dump`. Restoring over
+prod needs the maintainer's OK and a Change Log row.
+
+- **From the UI.** The compose app → Backups → Restore. Pick the destination and the file, service
+  `compass-db`, type PostgreSQL, database `dtuca`, user `dtuca`. Dokploy streams the file into
+  `pg_restore -U dtuca -d dtuca -O --clean --if-exists`.
+- **By hand** (a file you downloaded from R2, or one in `/backups`), from the server terminal.
+  Stop the database's clients first, and restore in one transaction so a failure leaves the old
+  data in place:
+  ```
+  P=dtu-compass-qawrwu
+  docker stop $P-compass-api-1 $P-compass-pipeline-1
+  CID=$(docker ps -q -f label=com.docker.compose.project=$P -f label=com.docker.compose.service=compass-db)
+  gunzip -c <file>.sql.gz | docker exec -i "$CID" pg_restore -U dtuca -d dtuca -O --clean --if-exists --single-transaction
+  # a plain .dump from /backups: docker exec "$CID" pg_restore -U dtuca -d dtuca -O --clean --if-exists --single-transaction /backups/<file>.dump
+  docker start $P-compass-pipeline-1 $P-compass-api-1
+  ```
+- Then check `/readyz` (after a UI restore, restart `compass-api` first). `--clean` drops and
+  recreates only the objects in the dump; tables that exist only in the target stay.
+
+### Restore drill (until #92 automates it)
+
+Restore the latest R2 file into a throwaway Postgres 18 and compare it with production. Run it
+on your machine or any host, never into `compass-db`:
+
+```
+docker run -d --name drill -e POSTGRES_USER=dtuca -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=dtuca postgres:18
+until docker exec drill pg_isready -U dtuca -h localhost; do sleep 1; done
+gunzip -c <latest>.sql.gz | docker exec -i drill pg_restore -U dtuca -d dtuca -O --clean --if-exists
+docker exec drill psql -U dtuca -d dtuca -c "select (select release_id from current_release) as live_release, (select count(*) from course) as courses, (select count(*) from plan) as plans"   # compare with prod
+docker rm -f drill
+```
+
+These exact backup and restore commands were replayed against `postgres:18` when ADR-007 was
+written (the checksums matched). Write the date, file and duration of each drill in the runbook.
+
+**Still open (#92):** WAL archiving to R2 for the 15-minute RPO (a nightly dump gives a 24-hour
+RPO), and the scheduled restore drill in GitHub Actions.
 
 ## Cloudflare (zone turingcouncil.com)
 

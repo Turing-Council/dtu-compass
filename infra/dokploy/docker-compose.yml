@@ -33,17 +33,20 @@ x-api: &api
   networks: [internal]
 
 services:
+  # Stays in this app (ADR-007). A normal deploy leaves it running; never "deploy with fresh
+  # volumes" or delete the app with volumes. Off-node backup: Dokploy compose backup to R2 (README).
   compass-db:
     image: postgres:18
     restart: unless-stopped
     mem_limit: 1g
+    stop_grace_period: 1m # Docker's 10 s default can SIGKILL Postgres mid-checkpoint
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-dtuca}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-dtuca}
     volumes:
       - db-data:/var/lib/postgresql
-      - db-backups:/backups # nightly pg_dump, 30-day retention (Dokploy schedule, README.md)
+      - db-backups:/backups # scratch space for manual dumps before risky changes (README.md)
     networks:
       internal:
         aliases: [compass-db-internal]
@@ -155,6 +158,7 @@ services:
     environment:
       <<: *api-env
       RAW_STORE_DIR: /data/raw-store
+      PYTHONUNBUFFERED: "1" # pipeline runs log progress in real time
     volumes:
       - raw-store:/data/raw-store
     depends_on:
