@@ -123,6 +123,8 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `API_WORKERS` | no | no | `2`. Raise the api's `mem_limit` along with it |
 | `FEEDBACK_DISCORD_WEBHOOK_URL` | **yes** | no | the private Turing Council channel webhook |
 | `FEEDBACK_ALLOWLIST_CIDRS` | no | no | DTU egress ranges |
+| `API_RATE_LIMIT_PER_MINUTE` | no | no | per-client tool limit in cost units a minute (SEC-03). Empty or `0`: off. Turn on as in the runbook |
+| `API_RATE_ALLOWLIST_CIDRS` | no | no | DTU egress ranges never limited by the above. Empty: `FEEDBACK_ALLOWLIST_CIDRS` is used |
 | `FEEDBACK_RATE_PER_HOUR` | no | no | `30` |
 | `OPENDATA_BASE_URL` | no | no | base URL of the latest open-data GitHub release assets (CAT-14) |
 | `DISCOVER_RATE_PER_MINUTE` / `DISCOVER_ALLOWLIST_CIDRS` | no | no | web-side limits; empty means the defaults |
@@ -130,6 +132,9 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `SENTRY_DSN_WEB` | no | no | Sentry DSN for the web (not secret). Empty means Sentry is off |
 | `SENTRY_ENVIRONMENT` | no | no | `production` (the compose default) |
 | `SENTRY_TRACES_SAMPLE_RATE` | no | no | empty means the app default `0.01` once a DSN is set; `0` turns tracing off |
+| `CLOUDFLARE_PURGE_TOKEN` | yes | no | Cloudflare API token with only `Zone > Cache Purge` on the zone; pipeline container only. Empty means no CDN purge after publish/rollback |
+| `CLOUDFLARE_ZONE_ID` | no | no | Zone id of the compass domain; the purge needs it and the token |
+| `API_READYZ_URL` | no | no | readiness URL the pipeline polls before purging (default `http://compass-api-internal:8000/readyz`) |
 
 Add the Sentry variables in the Environment tab, not with `compose.saveEnvironment`, which replaces the whole env (ADR-008).
 
@@ -384,20 +389,19 @@ RPO), and the scheduled restore drill in GitHub Actions.
 
 DNS and the tunnel need no change (wildcard CNAME, catch-all ingress).
 
-The cache rules below go under **Caching → Cache Rules**, in this order. They are security
+The cache rules below go under **Caching → Cache Rules**, in this order. Every rule also matches
+`http.host eq "compass.turingcouncil.com"`, because the zone is shared with other council apps. They are security
 boundaries (02-architecture §4.6, §9.1), so they also belong in OpenTofu (`infra/cloudflare/`,
-not written yet).
+not written yet). Live since 01/12/2026 as `compass-api-cache`, `compass-page-cache` and
+`compass-bypass` (Infra Change Log). When several cache rules match, the **last** one wins, so the
+bypass rule comes last.
 
-1. **Bypass cache.**
-   - The URI path starts with `/s/`, `/plan`, `/da/plan`, `/mcp` or `/.well-known/`, or is
-     `/readyz`, or
-   - the method is not `GET`/`HEAD` (every POST, including the `/api/v1/*` POST tools).
-2. **Cache catalogue API GETs.**
+1. **Cache catalogue API GETs.**
    - `GET` on `/api/v1/search_courses`, `/api/v1/get_courses` and `/api/v1/get_dataset_info`.
    - Eligible for cache; edge TTL and browser TTL **respect origin**. The api sends
      `public, s-maxage=300, stale-while-revalidate=86400`, an ETag and `Cache-Tag: release` (§4.6).
-3. **Cache course, template and plan-link pages.**
-   - The path starts with `/course/`, `/da/course/`, `/templates`, `/da/templates`, `/p/` or
+2. **Cache course, template and plan-link pages.**
+   - `GET`/`HEAD`, and the path starts with `/course/`, `/da/course/`, `/templates`, `/da/templates`, `/p/` or
      `/da/p/`.
    - Eligible for cache. Edge TTL: ignore the origin and use **5 minutes** for 200 and 404 (by
      status code). Don't cache 5xx. Browser TTL: respect origin.
@@ -406,6 +410,10 @@ not written yet).
      publish and rollback) ships.
    - Caching 404 is safe because `web/proxy.ts` returns 404 only for a real `course_not_found`.
      These pages carry no per-request nonce (`CDN_CACHED`).
+3. **Bypass cache** (last, so it wins).
+   - The URI path starts with `/s/`, `/plan`, `/da/plan`, `/mcp` or `/.well-known/`, or is
+     `/readyz`, or
+   - the method is not `GET`/`HEAD` (every POST, including the `/api/v1/*` POST tools).
 
 Other GET `/api/v1/*` and `/v1/*` paths fall through uncached (Cloudflare's default for
 extension-less paths).
