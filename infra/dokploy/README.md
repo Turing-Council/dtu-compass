@@ -132,6 +132,9 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `SENTRY_DSN_WEB` | no | no | Sentry DSN for the web (not secret). Empty means Sentry is off |
 | `SENTRY_ENVIRONMENT` | no | no | `production` (the compose default) |
 | `SENTRY_TRACES_SAMPLE_RATE` | no | no | empty means the app default `0.01` once a DSN is set; `0` turns tracing off |
+| `CLOUDFLARE_PURGE_TOKEN` | yes | no | Cloudflare API token with only `Zone > Cache Purge` on the zone; pipeline container only. Empty means no CDN purge after publish/rollback |
+| `CLOUDFLARE_ZONE_ID` | no | no | Zone id of the compass domain; the purge needs it and the token |
+| `API_READYZ_URL` | no | no | readiness URL the pipeline polls before purging (default `http://compass-api-internal:8000/readyz`) |
 
 Add the Sentry variables in the Environment tab, not with `compose.saveEnvironment`, which replaces the whole env (ADR-008).
 

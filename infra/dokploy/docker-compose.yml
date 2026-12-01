@@ -162,6 +162,10 @@ services:
       <<: *api-env
       RAW_STORE_DIR: /data/raw-store
       PYTHONUNBUFFERED: "1" # pipeline runs log progress in real time
+      # CDN purge after publish/rollback (PERF-03, §4.6). Off unless all three are set.
+      CLOUDFLARE_PURGE_TOKEN: ${CLOUDFLARE_PURGE_TOKEN:-}
+      CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
+      API_READYZ_URL: ${API_READYZ_URL:-http://compass-api-internal:8000/readyz}
     volumes:
       - raw-store:/data/raw-store
     depends_on:
