@@ -141,8 +141,9 @@ def create_app(
     @app.get("/.well-known/oauth-protected-resource", include_in_schema=False)
     @app.get("/.well-known/oauth-protected-resource/mcp", include_in_schema=False)
     async def protected_resource() -> JSONResponse:
-        """RFC 9728 metadata for ``/mcp``; names no authorisation server yet (dtuca.auth). Cached
-        only when ``PUBLIC_API_URL`` is configured: the development fallback is not canonical."""
+        """RFC 9728 metadata for ``/mcp``; names the council issuer when ``OIDC_ISSUER`` is set
+        (dtuca.auth). Cached only when ``PUBLIC_API_URL`` is configured: the development fallback
+        is not canonical."""
         cache = {"Cache-Control": "public, max-age=300"} if auth.configured_origin() else NO_STORE
         return JSONResponse(auth.resource_metadata(auth.public_origin()), headers=cache)
 

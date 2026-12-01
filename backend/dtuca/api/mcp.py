@@ -6,8 +6,9 @@ flat input one level down). Transport is stateless streamable HTTP: nothing is k
 requests, so any replica can answer any call.
 
 ``/mcp/public`` lists the public tools and needs no token. ``/mcp`` lists the public tools and the
-sign-in tools the caller's scopes allow; ``dtuca.auth.BearerAuth`` has already checked the personal
-access token (401 with ``WWW-Authenticate`` otherwise) and left the ``Principal`` in the ASGI scope.
+sign-in tools the caller's scopes allow; ``dtuca.auth.BearerAuth`` has already checked the bearer
+(a personal access token, or a council access token when ``OIDC_ISSUER`` is set; 401 with
+``WWW-Authenticate`` otherwise) and left the ``Principal`` in the ASGI scope.
 A call needing a scope the token lacks is a tool result with ``insufficient_scope`` (HTTP 200), not
 the HTTP 403 challenge of the MCP authorisation spec; see ``dtuca.auth`` for why that is enough
 for personal tokens.
