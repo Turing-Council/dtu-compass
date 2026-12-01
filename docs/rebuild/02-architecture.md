@@ -371,6 +371,7 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
   - The change happens only when the signed-in owner clicks Approve in the web app. A pending approval expires after 24 h, and the planner shows pending approvals in a banner.
   - Where an MCP client supports elicitation under the target revision, the server may instead ask the user directly through a round-trip with a server-signed (HMAC) request state.
   - A token or value returned to an agent never counts as approval.
+  - The built-in assistant's `edit_plan` with `set_meta` on a plan that is not private files the same kind of request (action `edit`): text it writes there would be published, possibly copied from the student's private data by an injected instruction (SEC-06). Item edits, and any edit of a private plan, apply directly.
   - Called by the owner's own web session (REST with the session cookie, CSRF-checked, §7) these actions apply directly: that call is the owner's decision, not an agent's.
 - **Authorisation is the real control.** A caller can write only to plans it owns. Marking untrusted fields reduces the risk of prompt injection, but it is not what enforces safety.
 - **Live updates:**

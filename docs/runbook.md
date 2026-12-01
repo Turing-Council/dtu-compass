@@ -69,7 +69,8 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
 1. Pass `LLM_*` through in the compass-api `environment:` list of `infra/dokploy/docker-compose.yml`
    (an `infra/` change: needs the maintainer's approval). Until then, setting them in Dokploy does
    nothing and the startup log says "assistant off".
-2. Set `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` and both prices; check the startup log says
+2. Web sign-in must be on (`AUTH_ENABLED`): the assistant answers only signed-in browsers,
+   same-origin requests only. Set `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` and both prices; check the startup log says
    "assistant on". Set the provider's own data retention to 30 days or less and opt out of training
    (PRIV-05): the api stores no conversation, only per-user token counts.
 3. Each model call reserves its estimated input plus 4,096 output tokens before it starts and is
