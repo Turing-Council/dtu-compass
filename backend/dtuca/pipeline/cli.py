@@ -117,6 +117,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     pa.add_argument("--write-fixture", type=Path, help="also write the CI fixture to this folder")
     admin.add_commands(sub)
+    sub.add_parser("archive-check", help="exit 1 if compass-db's WAL archiving is failing")
     return p
 
 
@@ -410,4 +411,8 @@ def main(argv: list[str] | None = None) -> int:
         return _parity(args)
     if args.command in admin.COMMANDS:
         return admin.run(args)
+    if args.command == "archive-check":
+        from dtuca.pipeline import archivecheck
+
+        return archivecheck.run()
     return _parse(args)

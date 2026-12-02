@@ -78,3 +78,5 @@ jobs:
           INTERNAL_API_SECRET: ci-only-0000000000000000000000000000
           PUBLIC_API_URL: https://compass.example
           EDGE_NETWORK: ci
+      # compass-db image (WAL-G) and the restore drill against a local S3 (SCAL-04).
+      - run: infra/db/test-restore-drill.sh

@@ -56,6 +56,10 @@ opendata-release release="current":
 seed-demo-build:
     infra/seed/build-demo.sh
 
+# Build the compass-db image (WAL-G) and test it and the restore drill against a local S3 (SCAL-04). Needs docker, aws, python3.
+test-db-drill:
+    infra/db/test-restore-drill.sh
+
 lint: lint-backend lint-web
 typecheck: typecheck-backend typecheck-web
 test: test-backend test-domain-cov test-web check-openapi
