@@ -9,7 +9,7 @@ import re
 import time
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -18,6 +18,7 @@ import httpx
 import httpx2
 import pytest
 import respx
+import sentry_sdk
 from catalogue.course_fixtures import FixedSnapshot
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
@@ -386,6 +387,94 @@ def test_concurrent_reservations_of_different_users_respect_the_monthly_budget(
     with ThreadPoolExecutor(16) as pool:
         admitted = sum(pool.map(one, users))
     assert admitted == math.ceil(0.1 / per_call) == 3  # the 3rd starts at 0.0855, under 0.1
+
+
+@pytest.fixture
+def alerts(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    sent: list[int] = []
+    monkeypatch.setattr(assistant, "_alert", lambda t, spent, budget: sent.append(t))
+    return sent
+
+
+def settle(snap: Snapshot, f: sessionmaker[Session], user: UUID, eur: float) -> None:
+    """Settle a call that cost ``eur`` at the test prices (EUR 2 per million input tokens)."""
+    cfg = assistant.load_config()
+    assert cfg is not None
+    ctx = reg.ToolCtx(reg.CallerKind.ASSISTANT, frozenset(), snap, sessions=f, user_id=user)
+    assistant._settle(ctx, cfg, assistant._Reservation(datetime.now(UTC).date(), 0, 0),
+                      int(eur / 2 * 1_000_000), 0)  # fmt: skip
+
+
+def usage_row(f: sessionmaker[Session], user: UUID) -> None:
+    with f.begin() as s:
+        s.add(m.LlmUsageDaily(user_id=user, day=datetime.now(UTC).date()))
+
+
+def test_budget_alerts_once_per_threshold(
+    snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch,
+    alerts: list[int],
+) -> None:  # fmt: skip
+    monkeypatch.setenv("LLM_MONTHLY_BUDGET_EUR", "10")
+    user, _ = make_user(factory)
+    usage_row(factory, user)
+    for _ in range(6):  # EUR 2 more each time: 2 4 6 8 10 12
+        settle(snap, factory, user, 2)
+    assert alerts == [50, 80, 100]  # 6 -> 50, 8 -> 80, 10 -> 100; nothing repeated
+    settle(snap, factory, user, 5)
+    assert alerts == [50, 80, 100]
+
+
+def test_a_big_jump_alerts_every_threshold_it_crossed(
+    snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch,
+    alerts: list[int],
+) -> None:  # fmt: skip
+    monkeypatch.setenv("LLM_MONTHLY_BUDGET_EUR", "10")
+    user, _ = make_user(factory)
+    usage_row(factory, user)
+    settle(snap, factory, user, 8.5)
+    assert alerts == [50, 80]
+
+
+def test_a_new_month_alerts_again(
+    snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch,
+    alerts: list[int],
+) -> None:  # fmt: skip
+    monkeypatch.setenv("LLM_MONTHLY_BUDGET_EUR", "10")
+    user, _ = make_user(factory)
+    usage_row(factory, user)
+    last_month = (datetime.now(UTC).date().replace(day=1) - timedelta(days=1)).replace(day=1)
+    with factory.begin() as s:
+        s.add_all(m.LlmBudgetAlert(month=last_month, threshold=t) for t in (50, 80, 100))
+    settle(snap, factory, user, 10)
+    assert alerts == [50, 80, 100]
+
+
+def test_concurrent_settlements_crossing_a_threshold_alert_once(
+    snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch,
+    alerts: list[int],
+) -> None:  # fmt: skip
+    monkeypatch.setenv("LLM_MONTHLY_BUDGET_EUR", "10")
+    users = [make_user(factory, name=f"U{n}")[0] for n in range(16)]
+    for u in users:
+        usage_row(factory, u)
+    with ThreadPoolExecutor(16) as pool:  # each EUR 0.4: together EUR 6.4, past 50 % only
+        list(pool.map(lambda u: settle(snap, factory, u, 0.4), users))
+    assert alerts == [50]
+
+
+def test_the_alert_goes_to_the_log_and_sentry_with_a_stable_fingerprint(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[Any] = []
+    sentry_sdk.init(dsn="http://k@sentry.test/1", before_send=lambda e, h: seen.append(e))
+    monkeypatch.setattr(sentry_sdk, "flush", lambda *a, **k: None)
+    with caplog.at_level("WARNING"):
+        assistant._alert(80, 32.0, 40.0)
+    sentry_sdk.get_client().close()
+    (event,) = seen
+    assert event["message"] == "Assistant budget at 80%: EUR 32.00 of 40.00 this month"
+    assert event["level"] == "warning" and event["fingerprint"] == ["assistant-budget-alert", "80"]
+    assert "Assistant budget at 80%" in caplog.text
 
 
 async def test_a_second_turn_over_the_stream_limit_gets_429(

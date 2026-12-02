@@ -84,6 +84,18 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
    (AGT-08), like making a plan public; the owner approves it on `/approvals`. Item edits and every
    edit of a private plan apply directly.
 
+6. Budget alerts (COST-02): after each model call the month's spend is compared with
+   `LLM_MONTHLY_BUDGET_EUR`, and the first call to reach 50, 80 and 100 % sends one warning each
+   per UTC month (log line plus a Sentry message when `SENTRY_DSN` is set; fingerprint
+   `assistant-budget-alert` + the percentage, so each level is one Sentry issue). Sent rows live in
+   `llm_budget_alert`; a new month starts afresh.
+   - 50 %: informational; check the spend is on pace (query in step 3), nothing to do.
+   - 80 %: decide now whether to raise the budget or let the assistant stop for the rest of the month.
+   - 100 %: every user gets 429 `assistant_budget_exhausted` until the 1st (UTC).
+   - Raise or lower the budget: change `LLM_MONTHLY_BUDGET_EUR` in Dokploy and redeploy; it applies
+     at once. Raising it mid-month does not resend a level already sent; lowering it below the spend
+     sends the not-yet-sent levels on the next model call, and the assistant stops.
+
 ## Sentry (OPS-03, ADR-009)
 
 - Where: Sentry org `turing-development-hub` (EU, `https://de.sentry.io`), projects `dtu-compass-api` and `dtu-compass-web`.
