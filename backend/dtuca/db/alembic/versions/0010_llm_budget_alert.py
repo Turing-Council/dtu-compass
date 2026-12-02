@@ -1,16 +1,16 @@
 """llm_budget_alert (COST-02): one row per month and threshold once its alert was sent
 
-Expand only: one new table. Renumber when stacked after the approvals branch (it also uses 0009).
+Expand only: one new table.
 
-Revision ID: 0009
-Revises: 0008
+Revision ID: 0010
+Revises: 0009
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0009"
-down_revision = "0008"
+revision = "0010"
+down_revision = "0009"
 branch_labels = None
 depends_on = None
 
