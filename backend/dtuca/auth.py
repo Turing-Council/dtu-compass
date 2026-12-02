@@ -314,7 +314,7 @@ class OidcVerifier:
         # Access tokens only: an ID token is never a bearer credential (only the web callback
         # verifies one, for its own client), and Keycloak's audience mapper may list the api in it.
         web = WEB_AUDIENCE in ([aud] if isinstance(aud, str) else aud)
-        if typ != "ID" and audience != WEB_AUDIENCE and web:
+        if typ == "Bearer" and audience != WEB_AUDIENCE and web:
             raise InvalidToken("web_audience")  # a web token never works elsewhere, whatever else
         return claims
 

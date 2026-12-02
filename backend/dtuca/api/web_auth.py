@@ -260,7 +260,12 @@ _PAGE_CSP = (
 
 def _failed_page(e: ToolError) -> HTMLResponse:
     """What a browser sees when sign-in fails: no codes or tokens, and a way to try again."""
-    headers = {**NO_STORE, "Content-Security-Policy": _PAGE_CSP, **e.headers}
+    headers = {
+        **NO_STORE,
+        "Content-Security-Policy": _PAGE_CSP,
+        "X-Content-Type-Options": "nosniff",
+        **e.headers,
+    }
     return HTMLResponse(_FAILED_PAGE, e.status, headers=headers)
 
 
@@ -518,7 +523,8 @@ def callback(
         if not pending or not state or not _same(state, str(pending["s"])):
             if (state or "").endswith(_RETRY):  # restarted once already: cookies blocked?
                 raise _failed("state")
-            log.warning("web sign-in restarted: state")  # the code is never redeemed
+            why = "no cookie" if not raw else "expired" if not pending else "mismatch"
+            log.warning("web sign-in restarted: %s", why)  # the code is never redeemed
             again = urlencode({"return_to": pending["r"] if pending else "/", "retry": 1})
             resp = RedirectResponse(f"/api/auth/login?{again}", 303, headers=NO_STORE)
         elif iss != auth.oidc_issuer():  # RFC 9207: the response came from our issuer
