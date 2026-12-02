@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import {
+  accountOps,
   applyOps,
   BACKUP_KEY,
   canRedo,
@@ -12,6 +13,7 @@ import {
   current,
   decodeLink,
   defaultStart,
+  fromAccount,
   gradeOps,
   importToAccount,
   KEY,
@@ -21,10 +23,12 @@ import {
   migrate,
   newLocal,
   parseStore,
+  planChoices,
   readImport,
   redo,
   restore,
   saveStore,
+  saveToAccount,
   spanTerms,
   STORE_VERSION,
   stripGrades,
@@ -238,4 +242,95 @@ test("account import: a failed grades call keeps the account plan's id, and the 
   assert.deepEqual(store.plans.map((p) => p.account_id), ["00000000-0000-4000-8000-0000000000c1", undefined]);
   // create_plan failing: nothing exists yet, nothing to keep
   assert.deepEqual(await importToAccount(local, "Mine", async () => null), { accountId: null, done: false });
+});
+
+const ACCT = "00000000-0000-4000-8000-0000000000c1";
+const getPlan = (extra = {}) => ({
+  plan_id: ACCT,
+  version: 4,
+  title_untrusted: "Thesis track",
+  programme_untrusted: null,
+  start_term: "2027-autumn",
+  ects_target: 30,
+  items: [{ item_id: "i1", code: "01001", start_term: "2027-autumn", span_periods: 1, status: "passed", grade: 12, suggested: false }],
+  pending_approvals: [{ approval_id: "00000000-0000-4000-8000-0000000000a1", action: "publish" }],
+  history: [{ version: 4, actor_kind: "mcp" }, { version: 3, actor_kind: "web" }],
+  ...extra,
+});
+
+test("account plans: the switcher lists local plans, then the account's, each marked by where it lives (PLAN-01)", () => {
+  const local = newLocal(plan(), "l1", "new", 0);
+  assert.deepEqual(planChoices([local], [{ plan_id: ACCT, title_untrusted: "Thesis track" }]), [
+    { key: "l1", title: "Mine", account: false },
+    { key: `acct:${ACCT}`, title: "Thesis track", account: true },
+  ]);
+  assert.deepEqual(planChoices([], []), []);
+});
+
+test("account plans: get_plan as the planner's plan, with the owner's grades, open requests and who changed it last (AGT-08)", () => {
+  const a = fromAccount(getPlan(), new Date(2026, 11, 2));
+  assert.equal(a.id, ACCT);
+  assert.equal(a.version, 4);
+  assert.equal(a.plan.title, "Thesis track");
+  assert.equal(a.plan.items[0].grade, 12); // private, but the owner's own: kept in the planner
+  assert.deepEqual(a.pending, ["00000000-0000-4000-8000-0000000000a1"]);
+  assert.equal(a.by, "mcp");
+  assert.equal(fromAccount(getPlan({ history: [{ actor_kind: "web" }] }), new Date()).by, null);
+  assert.equal(fromAccount(getPlan({ history: [{ actor_kind: "assistant" }] }), new Date()).by, "assistant");
+  // no start term: the earliest item's, or the coming term for an empty plan
+  assert.equal(fromAccount(getPlan({ start_term: null }), new Date()).plan.start_term, "2027-autumn");
+  assert.equal(fromAccount(getPlan({ start_term: null, items: [] }), new Date(2026, 11, 2)).plan.start_term, "2027-spring");
+  assert.deepEqual(fromAccount(getPlan({ pending_approvals: [{ approval_id: "../x" }] }), new Date()).pending, []);
+  assert.equal(fromAccount({ code: "auth_required" }, new Date()), null);
+});
+
+test("account plans: a change is one edit_plan against the shown version; nothing unchanged is sent (PLAN-10)", () => {
+  const saved = plan([item("i1", "01001", "2027-autumn")]);
+  assert.deepEqual(accountOps(saved, saved), []);
+  assert.deepEqual(accountOps(saved, { ...saved, title: "Renamed" }), [{ type: "set_meta", title: "Renamed" }]);
+  assert.deepEqual(accountOps(saved, { ...saved, title: "" }), []); // the api refuses an empty title: never sent
+  // a span over the api's 6 is left out (the course's own is used); an item id as long as the api allows is kept
+  const long = { ...saved, items: [item("i1", "01001", "2027-autumn", { span_periods: 8 }), item("x".repeat(32), "01002", "2027-autumn", { span_periods: 2 })] };
+  assert.deepEqual(accountOps(saved, long)[0].items, [item("i1", "01001", "2027-autumn"), item("x".repeat(32), "01002", "2027-autumn", { span_periods: 2 })]);
+  const moved = { ...saved, ects_target: 25, items: [item("i1", "01001", "2028-spring", { grade: 7 })] };
+  assert.deepEqual(accountOps(saved, moved), [
+    { type: "set_meta", ects_target: 25 },
+    { type: "replace_items", items: moved.items },
+  ]);
+});
+
+test("account plans: saving answers with the new version, a conflict (an agent changed it) or a failure", async () => {
+  const a = fromAccount(getPlan(), new Date());
+  const next = { ...a.plan, items: [] };
+  const sent = [];
+  const answer = (status, body) => async (path, b) => (sent.push([path, b]), { status, body });
+  assert.deepEqual(await saveToAccount(a, next, "− 01001", answer(200, { version: 5 })), { version: 5 });
+  assert.deepEqual(sent[0], ["/api/v1/edit_plan", { plan_id: ACCT, ops: [{ type: "replace_items", items: [] }], expect_version: 4, message: "− 01001" }]);
+  assert.equal(await saveToAccount(a, next, "x", answer(409, { code: "version_conflict", current_version: 6 })), "conflict");
+  assert.equal(await saveToAccount(a, next, "x", answer(409, { code: "something_else" })), "refused"); // only version_conflict reloads
+  assert.equal(await saveToAccount(a, next, "x", answer(422, { code: "invalid_ops" })), "refused");
+  assert.equal(await saveToAccount(a, next, "x", answer(401, { code: "auth_required" })), "signedOut");
+  assert.equal(await saveToAccount(a, next, "x", answer(404, { code: "plan_not_found" })), "gone");
+  // too many calls, a server error, no network: try again later, after Retry-After or 1 s doubling
+  const later = (status, extra = {}, tries) => saveToAccount(a, next, "x", async () => ({ status, body: null, ...extra }), tries);
+  assert.deepEqual(await later(429, { retryAfter: 3 }), { retry: 3000 });
+  assert.deepEqual(await saveToAccount(a, next, "x", answer(429, { retry_after_seconds: 2 })), { retry: 2000 });
+  assert.deepEqual(await later(503, {}, 0), { retry: 1000 });
+  assert.deepEqual(await later(0, {}, 2), { retry: 4000 });
+  assert.deepEqual(await later(500, {}, 10), { retry: 30000 });
+  assert.deepEqual(await saveToAccount(a, a.plan, "x", answer(500, null)), { version: 4 }); // nothing to send
+  // the history message is cut to the api's 200 characters
+  await saveToAccount(a, next, "m".repeat(300), answer(200, { version: 5 }));
+  assert.equal(sent.at(-1)[1].message, "m".repeat(200));
+  assert.equal(sent.length, 8);
+});
+
+test("limits as the api's: spans up to 6, targets up to 100, item ids up to 32; an account import's target is whole", async () => {
+  const p = cleanPlan({ start_term: "2027-autumn", ects_target: 80, items: [item("x".repeat(32), "01001", "2027-autumn", { span_periods: 7 }), item("i2", "01002", "2027-autumn", { span_periods: 6 })] });
+  assert.equal(p.ects_target, 80); // an agent's target shows as it is
+  assert.deepEqual(p.items.map((i) => [i.item_id, i.span_periods]), [["x".repeat(32), undefined], ["i2", 6]]);
+  assert.equal(cleanPlan({ ...p, ects_target: 101 }).ects_target, 30);
+  const sent = [];
+  await importToAccount(newLocal({ ...plan(), ects_target: 22.5 }, "a", "new", 0), "Mine", async (path, body) => (sent.push(body), { plan_id: ACCT }));
+  assert.equal(sent[0].from_plan_json.ects_target, 23);
 });

@@ -11,7 +11,8 @@
 // release that changed backend/dtuca/domain/metrics.py (an empty body restores the fixture's values).
 // `/api/auth/me` and `POST /api/auth/logout` answer like the api with web sign-in on (cookie `dtuca_session=mock`).
 // Signed in that way, `list_approvals` has one open request (`decide_approval` answers without changing it), and
-// `create_plan` / `edit_plan` accept a local plan's import; signed out they answer 401 like the api.
+// `create_plan` / `edit_plan` accept a local plan's import; `get_me` lists one account plan, which `get_plan` shows as
+// last changed by a connected agent with an open request; `delete_plan` answers "deleted" (nothing changes); signed out they answer 401 like the api.
 // `GET /__calls` returns every API request seen so far and clears the log (`?keep` leaves it), for tests that count calls.
 import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -30,6 +31,17 @@ const APPROVAL: S["ApprovalOut"] = {
   client_id_untrusted: "oauth:claude-ai",
   created_at: "2026-12-01T10:00:00Z",
   expires_at: "2026-12-02T10:00:00Z",
+};
+const ACCOUNT_PLAN = {
+  plan_id: "00000000-0000-4000-8000-0000000000c1",
+  version: 1,
+  title_untrusted: "Thesis track",
+  programme_untrusted: null,
+  start_term: "2027-autumn",
+  ects_target: 30,
+  items: [{ item_id: "i1", code: "00105", start_term: "2027-autumn", span_periods: 1, status: "passed", grade: 10, suggested: false }],
+  pending_approvals: [{ approval_id: APPROVAL.approval_id, action: "publish", requested: ["visibility=public"], expires_at: APPROVAL.expires_at, approve_url: `/approvals/${APPROVAL.approval_id}` }],
+  history: [{ version: 1, created_at: APPROVAL.created_at, actor_kind: "mcp", client_id: "oauth:claude-ai", message_untrusted: null, item_count: 1 }],
 };
 const port = Number(process.argv[2] ?? 8100);
 const DAYS: Record<string, number> = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4 };
@@ -492,7 +504,7 @@ createServer(async (req, res) => {
     return send(200, { report_id: "00000000-0000-4000-8000-000000000001", status: "received", course_code: input.course_code, dataset_release_id: release, data_as_of: DATA_AS_OF, next_steps: [] });
   }
   const signedIn = /(?:^|;\s*)dtuca_session=mock(?:;|$)/.test(req.headers.cookie ?? "");
-  const SIGNED_IN_TOOLS = ["/api/v1/list_approvals", "/api/v1/decide_approval", "/api/v1/create_plan", "/api/v1/edit_plan"];
+  const SIGNED_IN_TOOLS = ["/api/v1/list_approvals", "/api/v1/decide_approval", "/api/v1/create_plan", "/api/v1/edit_plan", "/api/v1/get_me", "/api/v1/get_plan", "/api/v1/delete_plan"];
   if (SIGNED_IN_TOOLS.includes(url.pathname) && !signedIn) return send(401, { code: "auth_required", message: "You are not signed in.", fix: "Sign in." });
   if (url.pathname === "/api/v1/list_approvals") return send(200, { approvals: [APPROVAL] });
   if (url.pathname === "/api/v1/decide_approval") {
@@ -500,7 +512,10 @@ createServer(async (req, res) => {
     return send(200, { status: decision === "approve" ? "applied" : "rejected", approval_id, plan_id: APPROVAL.plan_id, plan_version: 2 });
   }
   if (url.pathname === "/api/v1/create_plan") return send(200, { plan_id: "00000000-0000-4000-8000-0000000000c1", version: 1 });
-  if (url.pathname === "/api/v1/edit_plan") return send(200, { plan_id: "00000000-0000-4000-8000-0000000000c1", version: 2 });
+  if (url.pathname === "/api/v1/edit_plan") return send(200, { plan_id: ACCOUNT_PLAN.plan_id, version: 2 });
+  if (url.pathname === "/api/v1/get_me") return send(200, { plans: [{ plan_id: ACCOUNT_PLAN.plan_id, title_untrusted: ACCOUNT_PLAN.title_untrusted, version: 1, visibility: "private", item_count: 1, updated_at: APPROVAL.created_at }], max_plans: 20 });
+  if (url.pathname === "/api/v1/get_plan") return send(200, ACCOUNT_PLAN);
+  if (url.pathname === "/api/v1/delete_plan") return send(200, { status: "deleted", plan_id: ACCOUNT_PLAN.plan_id });
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));
   if (url.pathname === "/api/v1/recommend_courses") return send(...recommend(JSON.parse(body || "{}")));

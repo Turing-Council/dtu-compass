@@ -44,6 +44,7 @@ from dtuca.tools.plans import (
     IssueOut,
     PlanItemIn,
     PlanJsonIn,
+    SevenStep,
     TermEctsOut,
     check_plan,
     decode_plan_link,
@@ -812,8 +813,8 @@ class OpIn(_Model):
     status: Literal["planned", "enrolled", "passed", "failed"] | None = Field(
         default=None, description="add (default planned), update."
     )
-    grade: int | None = Field(
-        default=None, ge=-3, le=12, description="add, update: Danish 7-step grade (private)."
+    grade: SevenStep | None = Field(
+        default=None, description="add, update: Danish 7-step grade (private)."
     )
     clear_grade: bool | None = Field(default=None, description="update: true removes the grade.")
     suggested: bool | None = Field(

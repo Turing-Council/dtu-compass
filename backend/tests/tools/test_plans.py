@@ -194,6 +194,7 @@ async def test_a_legacy_prerequisite_counts_as_recommended(snap: Snapshot) -> No
         },
         {"plan_json": {"items": [{"code": "01001", "start_term": "2027-autumn", "colour": "red"}]}},
         {"plan_json": {"items": [{"code": "01001", "start_term": "2027-autumn", "grade": 13}]}},
+        {"plan_json": {"items": [{"code": "01001", "start_term": "2027-autumn", "grade": 5}]}},
         {"plan_json": {"items": [], "ects_target": 0}},
         {"plan_link": "x" * 9000},
     ],

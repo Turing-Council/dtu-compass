@@ -327,8 +327,8 @@ async def test_edit_plan_is_one_version_and_reports_new_and_resolved_issues(
     assert len(versions(factory, p)) == 3  # one per write, with the actor
     assert [v.message for v in versions(factory, p)][1] == "start"
     full = await call(snap, factory, tok, "edit_plan", plan_id=p, return_plan=True, ops=[
-        {"type": "update", "item_id": "i1", "grade": 11, "status": "passed"}])  # fmt: skip
-    assert full["plan"]["items"][0]["grade"] == 11 and full["version"] == 4
+        {"type": "update", "item_id": "i1", "grade": 10, "status": "passed"}])  # fmt: skip
+    assert full["plan"]["items"][0]["grade"] == 10 and full["version"] == 4
     cleared = await call(snap, factory, tok, "edit_plan", plan_id=p, ops=[
         {"type": "update", "item_id": "i1", "clear_grade": True}], return_plan=True)  # fmt: skip
     assert cleared["plan"]["items"][0]["grade"] is None
@@ -409,8 +409,8 @@ async def test_a_strict_mode_client_sending_nulls_for_unused_fields_works(
         {**blank, "type": "add", "code": "01001", "start_term": "2027-autumn"}])  # fmt: skip
     assert out["new_item_ids"] == ["i1"]
     out = await call(snap, factory, tok, "edit_plan", plan_id=p, ops=[
-        {**blank, "type": "update", "item_id": "i1", "grade": 9}], return_plan=True)  # fmt: skip
-    assert out["plan"]["items"][0]["grade"] == 9 and out["plan"]["items"][0]["status"] == "planned"
+        {**blank, "type": "update", "item_id": "i1", "grade": 7}], return_plan=True)  # fmt: skip
+    assert out["plan"]["items"][0]["grade"] == 7 and out["plan"]["items"][0]["status"] == "planned"
 
 
 @pytest.mark.parametrize(
@@ -421,6 +421,12 @@ async def test_a_strict_mode_client_sending_nulls_for_unused_fields_works(
         {"type": "update", "item_id": "i1"},  # changes nothing
         {"type": "set_meta"},
         {"type": "update", "item_id": "i1", "grade": 5, "clear_grade": True},
+        {"type": "update", "item_id": "i1", "grade": 11},  # not on the 7-step scale
+        {"type": "add", "code": "01001", "start_term": "2027-autumn", "grade": 1},
+        {
+            "type": "replace_items",
+            "items": [{"code": "01001", "start_term": "2027-spring", "grade": 9}],
+        },
         {"type": "set_meta", "visibility": "public"},  # edit_plan never touches visibility
         {"type": "set_meta", "share_grades": True},
         {"type": "delete"},
