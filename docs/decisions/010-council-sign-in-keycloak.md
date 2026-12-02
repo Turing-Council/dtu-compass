@@ -1,0 +1,80 @@
+# ADR-010: Council Keycloak as the authorisation server; its access tokens next to PATs
+
+- **Status:** Accepted
+- **Date:** 2026-12-01
+- **Related Issue / Requirement:** `#87`, `#79`, `AGT-07`, `SEC-05`, `ACC-02`, `02-architecture.md` §1, §7
+
+## Context
+
+#79 chose Keycloak, and #87 (maintainer, 29/11/2026) made it **one shared instance for all
+Turing Council apps** (Compass, Study, Careers) instead of a Compass-only broker. Compass gets its
+own clients and scopes there. Until now `/mcp` accepted personal access tokens (PATs) only, and
+its protected-resource metadata named no authorisation server.
+
+Constraints:
+
+- The council runs Keycloak as **one replica on one VM** (`id.turingcouncil.com`), so it can be
+  down; PATs and `/mcp/public` must not depend on it.
+- MCP clients (Claude, ChatGPT) refresh tokens on their own for months. A Compass account deleted
+  under GDPR (#88) must not come back because an agent refreshed its token.
+- AGT-07: tokens are bound to the canonical `/mcp` URL (RFC 8707); web tokens must not work at
+  `/mcp` and the reverse.
+
+## Decision
+
+- **Authorisation server:** the shared council Keycloak, realm **`turing-council`**, issuer
+  `https://id.turingcouncil.com/realms/turing-council` (test realm `turing-council-test`). Realm
+  and client configuration live in `Turing-Council/identity`, not in this repo.
+- **Configuration switch:** `OIDC_ISSUER` on the api. Set, `/.well-known/oauth-protected-resource`
+  lists it in `authorization_servers` and advertises `compass.plans.read` /
+  `compass.plans.write` in `scopes_supported` and in the `WWW-Authenticate` `scope`. **Unset is
+  exactly the PAT-only behaviour: it is the rollback.**
+- **Tokens next to PATs** in `backend/dtuca/auth.py`: a bearer starting `dtuca_pat_` is a PAT;
+  anything else is a council access token. It is verified locally (no introspection):
+  JWKS from the issuer's discovery `jwks_uri`, cached, refetched on an unknown `kid` at most once
+  per 30 s and at least hourly, by one thread at a time within a 5 s overall deadline while
+  other requests use the cached keys (a slow issuer never stalls PATs); RS256/ES256 only; `iss` exact; `exp`/`nbf` with 60 s leeway;
+  `typ == "Bearer"` (Keycloak's ID and refresh tokens are refused). An unreachable issuer is a
+  503 with `Retry-After`, never an accept. `pyjwt[crypto]` does the JOSE work (already in the lock via `mcp`, now a
+  direct dependency).
+- **Audience split:** `aud` must be `{PUBLIC_API_URL}/mcp` at `/mcp` (Keycloak's resource
+  indicators on the `dtu-compass-mcp` client) and `dtu-compass-api` for the web app's REST calls
+  (audience mapper on `dtu-compass-web`). The api does not rely on Keycloak's mappers alone: a
+  token whose `aud` contains `dtu-compass-api` is refused at `/mcp` even when its `aud` list also
+  names `/mcp`, and the web side additionally requires `azp` `dtu-compass-web`. The verifier
+  takes the audience as a parameter; REST wiring comes with the web sign-in (BFF, plan issue 7).
+- **Scopes:** OAuth `compass.plans.read` / `compass.plans.write` map to the internal `plans:read` /
+  `plans:write`; PATs keep `plans:*`. The tools see only the internal names.
+- **Unknown-`sub` rule:** the principal is the `app_user` whose `idp_subject` equals the token's
+  `sub` and that is not deleted. Anything else is a 401 telling the student to sign in on the web
+  first (also in the challenge's `error_description`, so clients show it instead of looping
+  through OAuth). Only the web sign-in callback creates users, so an agent's refresh chain can never
+  create or recreate an account.
+- **Audit:** calls run as `CallerKind.MCP_OAUTH`; `plan_version.client_id` is `oauth:<azp>`
+  (`pat:<token id>` for PATs).
+
+## Alternatives Considered
+
+- **A Compass-only Keycloak (2 replicas, as `02-architecture` §1 assumed):** more availability,
+  but another instance to run and patch for one app; rejected in #87.
+- **Token introspection instead of local JWT checks:** revocation is immediate, but every `/mcp`
+  call would depend on Keycloak being up and add a round trip. With access tokens of at most
+  5 minutes, local checks are enough.
+- **Create `app_user` on first sight of a new `sub` at `/mcp`:** simpler onboarding from an
+  agent, but a deleted account would come back on the agent's next refresh (GDPR, #88).
+- **Advertise `plans:*` to OAuth clients too:** clients would ask Keycloak for scopes it does not
+  have; the council realm namespaces scopes per app.
+
+## Consequences
+
+- Keycloak being down stops new OAuth calls (503) but not PATs, `/mcp/public` or the public site.
+- A student must sign in on the web once before an agent can connect with OAuth.
+- Rotating a realm key is picked up within 30 s of the first token signed with it; a removed key
+  stops working within the hour (sooner on a restart).
+- The api now makes outbound HTTPS calls to the issuer (discovery and JWKS only).
+
+## Revisit Trigger
+
+- Council Keycloak moves to more than one replica or a different host (update `OIDC_ISSUER`).
+- Clients need step-up (`insufficient_scope` 403) instead of tool-result scope errors.
+- Access tokens become long-lived (over 5 minutes): then consider introspection or a deny list.

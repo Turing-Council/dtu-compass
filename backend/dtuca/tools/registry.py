@@ -62,7 +62,7 @@ class ToolCtx:
     source: Literal["web", "mcp"] = "mcp"  # which entry point (feedback.source)
     # Signed-in calls (``dtuca.auth.with_principal``): who, and what is recorded in plan_version.
     user_id: UUID | None = None
-    client_id: str | None = None  # ``pat:<token id>``
+    client_id: str | None = None  # ``pat:<token id>`` or ``oauth:<azp>``
     actor_kind: Literal["web", "assistant", "mcp"] = "mcp"
 
     def db(self) -> Session:

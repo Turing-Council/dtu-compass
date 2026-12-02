@@ -14,3 +14,4 @@ Short, immutable records of significant technical choices made during DTU Compas
 | [007](007-database-placement.md) | Postgres stays in the compose app, backed up by Dokploy to R2 | Accepted | 2026-11-29 |
 | [008](008-deploy-on-merge.md) | Deploy to production on every merge to `main` | Accepted | 2026-11-29 |
 | [009](009-sentry-error-tracking.md) | Sentry for errors and tracing | Accepted | 2026-11-29 |
+| [010](010-council-sign-in-keycloak.md) | Council Keycloak as the authorisation server; its access tokens next to PATs | Accepted | 2026-12-01 |
