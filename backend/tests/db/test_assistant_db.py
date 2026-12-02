@@ -9,6 +9,7 @@ import re
 import time
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -21,7 +22,7 @@ import respx
 import sentry_sdk
 from catalogue.course_fixtures import FixedSnapshot
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from db.signin import add_plan, make_snapshot, make_user
@@ -449,6 +450,25 @@ def test_a_new_month_alerts_again(
     assert alerts == [50, 80, 100]
 
 
+def test_a_settlement_waits_for_the_reservation_lock(
+    snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch,
+    alerts: list[int],
+) -> None:  # fmt: skip
+    """Settlements are serialised: else two at once could each miss the threshold they cross."""
+    monkeypatch.setenv("LLM_MONTHLY_BUDGET_EUR", "10")
+    user, _ = make_user(factory)
+    usage_row(factory, user)
+    pool = ThreadPoolExecutor(1)
+    with factory() as other, other.begin():
+        other.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": assistant._LOCK_KEY})
+        done = pool.submit(settle, snap, factory, user, 6)
+        with pytest.raises(FutureTimeout):
+            done.result(timeout=0.5)  # blocked behind the lock held by the other connection
+    done.result(timeout=5)  # the lock is released: it goes through
+    pool.shutdown()
+    assert alerts == [50]
+
+
 def test_concurrent_settlements_crossing_a_threshold_alert_once(
     snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch,
     alerts: list[int],
@@ -460,6 +480,24 @@ def test_concurrent_settlements_crossing_a_threshold_alert_once(
     with ThreadPoolExecutor(16) as pool:  # each EUR 0.4: together EUR 6.4, past 50 % only
         list(pool.map(lambda u: settle(snap, factory, u, 0.4), users))
     assert alerts == [50]
+
+
+def test_a_settlement_after_midnight_counts_only_the_new_month(
+    snap: Snapshot, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch,
+    alerts: list[int],
+) -> None:  # fmt: skip
+    monkeypatch.setenv("LLM_MONTHLY_BUDGET_EUR", "10")
+    cfg = assistant.load_config()
+    assert cfg is not None
+    user, _ = make_user(factory)
+    first = datetime.now(UTC).date().replace(day=1)
+    last_day = first - timedelta(days=1)  # reserved on the last day of last month
+    with factory.begin() as s:
+        s.add(m.LlmUsageDaily(user_id=user, day=last_day, cost_eur=Decimal("9")))
+    ctx = reg.ToolCtx(reg.CallerKind.ASSISTANT, frozenset(), snap, sessions=factory, user_id=user)
+    assistant._settle(ctx, cfg, assistant._Reservation(last_day, 0, 0), 1_000_000, 0)  # EUR 2
+    assert alerts == []  # last month's EUR 11 is not this month's spend
+    assert rows(factory, m.LlmBudgetAlert) == []
 
 
 def test_the_alert_goes_to_the_log_and_sentry_with_a_stable_fingerprint(

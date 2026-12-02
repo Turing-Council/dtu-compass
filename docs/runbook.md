@@ -88,7 +88,8 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
    `LLM_MONTHLY_BUDGET_EUR`, and the first call to reach 50, 80 and 100 % sends one warning each
    per UTC month (log line plus a Sentry message when `SENTRY_DSN` is set; fingerprint
    `assistant-budget-alert` + the percentage, so each level is one Sentry issue). Sent rows live in
-   `llm_budget_alert`; a new month starts afresh.
+   `llm_budget_alert`; a new month starts afresh. Alerts are at most once: the row is committed
+   before the message is sent, so a crash in between loses that one alert (check the spend query).
    - 50 %: informational; check the spend is on pace (query in step 3), nothing to do.
    - 80 %: decide now whether to raise the budget or let the assistant stop for the rest of the month.
    - 100 %: every user gets 429 `assistant_budget_exhausted` until the 1st (UTC).

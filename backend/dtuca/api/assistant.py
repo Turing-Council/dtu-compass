@@ -280,6 +280,7 @@ def _reserve(ctx: ToolCtx, cfg: LlmConfig, tokens_in: int, *, write: bool = True
 
 def _settle(ctx: ToolCtx, cfg: LlmConfig, r: _Reservation, tokens_in: int, tokens_out: int) -> None:
     """Replace a reservation by what the call used, and send any budget alert it triggers."""
+    budget = cfg.monthly_budget_eur if cfg.monthly_budget_eur > 0 else math.inf
     with ctx.db() as s, s.begin():
         # Serialised like reservations: each settlement then sees the others' spend, so the one
         # that crosses a threshold always notices (else two at once could each miss it).
@@ -298,21 +299,21 @@ def _settle(ctx: ToolCtx, cfg: LlmConfig, r: _Reservation, tokens_in: int, token
                 "c": cfg.cost(tokens_in, tokens_out) - cfg.cost(r.tokens_in, r.tokens_out),
             },
         )
-        month = r.day.replace(day=1)
+        # The month being spent now (not the reservation's: it may have crossed midnight).
+        month = datetime.now(UTC).date().replace(day=1)
         spent = s.execute(
-            text("SELECT coalesce(sum(cost_eur), 0) FROM llm_usage_daily WHERE day >= :month"),
+            text(
+                "SELECT coalesce(sum(cost_eur), 0) FROM llm_usage_daily "
+                "WHERE day >= :month AND day < CAST(:month AS date) + interval '1 month'"
+            ),
             {"month": month},
         ).scalar_one()
-        crossed = [
-            t
-            for t in BUDGET_ALERTS
-            if cfg.monthly_budget_eur > 0 and spent * 100 >= cfg.monthly_budget_eur * t
-        ]
         # The insert that wins sends the alert; a concurrent loser waits for it, then skips.
         sent = [
             t
-            for t in crossed
-            if s.execute(
+            for t in BUDGET_ALERTS
+            if spent * 100 >= budget * t
+            and s.execute(
                 text(
                     "INSERT INTO llm_budget_alert (month, threshold) VALUES (:m, :t) "
                     "ON CONFLICT DO NOTHING RETURNING threshold"
@@ -320,8 +321,11 @@ def _settle(ctx: ToolCtx, cfg: LlmConfig, r: _Reservation, tokens_in: int, token
                 {"m": month, "t": t},
             ).first()
         ]
-    for t in sent:  # after the commit, so a failed commit never sends and a retry still can
-        _alert(t, float(spent), cfg.monthly_budget_eur)
+    for t in sent:  # after the commit; at most once: a crash right here loses the alert
+        try:
+            _alert(t, float(spent), budget)
+        except Exception:  # an alert must never break the turn that was already settled
+            log.exception("assistant budget alert failed")
 
 
 def _alert(threshold: int, spent: float, budget: float) -> None:
