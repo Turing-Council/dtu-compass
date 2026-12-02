@@ -66,9 +66,8 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
 
 ### Turning on the assistant (AGT-06, COST-02)
 
-1. Pass `LLM_*` through in the compass-api `environment:` list of `infra/dokploy/docker-compose.yml`
-   (an `infra/` change: needs the maintainer's approval). Until then, setting them in Dokploy does
-   nothing and the startup log says "assistant off".
+1. `LLM_*` are passed through in the compass-api `environment:` list of
+   `infra/dokploy/docker-compose.yml` (since #155); set them in Dokploy → dtu-compass → Environment.
 2. Web sign-in must be on (`AUTH_ENABLED`): the assistant answers only signed-in browsers,
    same-origin requests only. Set `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` and both prices; check the startup log says
    "assistant on". Set the provider's own data retention to 30 days or less and opt out of training
@@ -293,7 +292,7 @@ Do this once the council Keycloak is running. One step at a time: each step has 
 - `id.turingcouncil.com` deployed, realm `turing-council` applied from `Turing-Council/identity`, and its Access policy in place (the admin paths only; the discovery and JWKS URLs stay public).
 - The `dtu-compass-web` client exists and you have its secret (from the identity repo's bootstrap output, not from an agent). `dtu-compass-mcp` exists too.
 - The S5 spike (shared MCP OAuth with Claude and ChatGPT against the test realm) passed.
-- `AUTH_ENABLED` and `OIDC_*` are in the compass-api `environment:` list of `infra/dokploy/docker-compose.yml` (they are; `LLM_*` needs the step in "Turning on the assistant").
+- `AUTH_ENABLED` and `OIDC_*` are in the compass-api `environment:` list of `infra/dokploy/docker-compose.yml` (they are, and so are `LLM_*`).
 
 **Env lines** (Dokploy → dtu-compass → Environment; names only, values in `infra/dokploy/README.md`)
 
