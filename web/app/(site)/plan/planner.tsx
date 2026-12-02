@@ -10,7 +10,7 @@ import {
   cleanPlan,
   DELETED_KEY,
   commit,
-  gradeOps,
+  importToAccount,
   current,
   defaultStart,
   KEY,
@@ -21,6 +21,7 @@ import {
   ordinal,
   parseStore,
   type Plan,
+  type PostTool,
   readImport,
   redo,
   restore,
@@ -204,6 +205,7 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     <AccountImport
       s={s}
       plans={store.plans}
+      onLink={(id, accountId) => setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === id ? { ...p, account_id: accountId } : p)) } : st))}
       onRemove={(id) => setStore((st) => (st ? { ...st, plans: st.plans.filter((p) => p.id !== id), active: st.active === id ? (st.plans.find((p) => p.id !== id)?.id ?? null) : st.active } : st))}
       onDiscard={() => backup(localStorage, JSON.stringify(store), DELETED_KEY)}
     />
@@ -236,21 +238,34 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
 }
 
 /** A same-origin POST with the session cookie; the parsed answer, or null when it failed. */
-async function postJson(path: "/api/v1/create_plan" | "/api/v1/edit_plan", body: object): Promise<Record<string, unknown> | null> {
+const postJson: PostTool = async (path, body) => {
   try {
     const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return r.ok ? await r.json() : null;
   } catch {
     return null;
   }
-}
+};
 
 /**
  * Signed in with plans in this browser (PLAN-01): per plan, "Import as new plan" (create_plan from the plan without
- * grades, then one edit_plan that puts the grades back) or "Discard". Nothing happens without a click; the local copy
- * is removed only after the account has the whole plan. One action at a time, so a double click can't import twice.
+ * grades, then one edit_plan that puts the grades back: lib/plan.ts importToAccount) or "Discard". Nothing happens
+ * without a click; the local copy is removed only after the account has the whole plan. Once the account plan exists
+ * its id stays on the local plan, so a retry never creates a second one. One action at a time (no double import).
  */
-function AccountImport({ s, plans, onRemove, onDiscard }: { s: S; plans: LocalPlan[]; onRemove: (id: string) => void; onDiscard: () => void }) {
+function AccountImport({
+  s,
+  plans,
+  onLink,
+  onRemove,
+  onDiscard,
+}: {
+  s: S;
+  plans: LocalPlan[];
+  onLink: (id: string, accountId: string) => void;
+  onRemove: (id: string) => void;
+  onDiscard: () => void;
+}) {
   const [signedIn, setSignedIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -263,15 +278,14 @@ function AccountImport({ s, plans, onRemove, onDiscard }: { s: S; plans: LocalPl
   if (!signedIn || (plans.length === 0 && !msg)) return null;
 
   async function importPlan(p: LocalPlan) {
-    const plan = current(p);
-    const title = plan.title || s.untitled;
+    const title = current(p).title || s.untitled;
     setBusy(true);
-    const made = await postJson("/api/v1/create_plan", { title, from_plan_json: stripGrades(plan) });
-    const ops = gradeOps(plan);
-    const ok = !!made && (!ops.length || !!(await postJson("/api/v1/edit_plan", { plan_id: made.plan_id, ops })));
+    const { accountId, done } = await importToAccount(p, title, postJson);
     setBusy(false);
-    setMsg(fill(ok ? s.imported : s.importFailed, { title }));
-    if (ok) onRemove(p.id);
+    setMsg(fill(done ? s.imported : s.importFailed, { title }));
+    if (done) onRemove(p.id);
+    else if (accountId) onLink(p.id, accountId); // a retry only sends the grades again
+
   }
 
   function discard(p: LocalPlan) {

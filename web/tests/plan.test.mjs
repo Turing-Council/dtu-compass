@@ -13,6 +13,7 @@ import {
   decodeLink,
   defaultStart,
   gradeOps,
+  importToAccount,
   KEY,
   loadStore,
   MAX_PLANS,
@@ -215,4 +216,26 @@ test("account import: the plan goes without grades, then one batch puts exactly 
   ]);
   assert.deepEqual(gradeOps(plan([item("i1", "01001", "2027-autumn", { grade: 0 })])), [{ type: "update", item_id: "i1", grade: 0 }]);
   assert.deepEqual(gradeOps(plan([item("i1", "01001", "2027-autumn")])), []);
+});
+
+test("account import: a failed grades call keeps the account plan's id, and the retry sends only the grades (PLAN-01)", async () => {
+  const local = newLocal(plan([item("i1", "01001", "2027-autumn", { status: "passed", grade: 7 })]), "a", "new", 0);
+  const sent = [];
+  let editOk = false;
+  const post = async (path, body) => {
+    sent.push([path, body]);
+    if (path === "/api/v1/create_plan") return { plan_id: "00000000-0000-4000-8000-0000000000c1" };
+    return editOk ? { version: 2 } : null;
+  };
+  assert.deepEqual(await importToAccount(local, "Mine", post), { accountId: "00000000-0000-4000-8000-0000000000c1", done: false });
+  assert.ok(!JSON.stringify(sent[0][1]).includes("grade"));
+  editOk = true;
+  const linked = { ...local, account_id: "00000000-0000-4000-8000-0000000000c1" };
+  assert.deepEqual(await importToAccount(linked, "Mine", post), { accountId: "00000000-0000-4000-8000-0000000000c1", done: true });
+  assert.deepEqual(sent.map(([p]) => p), ["/api/v1/create_plan", "/api/v1/edit_plan", "/api/v1/edit_plan"]); // one plan, never two
+  // the id survives a reload (or another tab saving the store back); junk in its place is dropped
+  const { store } = parseStore(JSON.stringify({ v: 1, active: "a", plans: [linked, { ...local, id: "b", account_id: "x'); drop" }] }));
+  assert.deepEqual(store.plans.map((p) => p.account_id), ["00000000-0000-4000-8000-0000000000c1", undefined]);
+  // create_plan failing: nothing exists yet, nothing to keep
+  assert.deepEqual(await importToAccount(local, "Mine", async () => null), { accountId: null, done: false });
 });
