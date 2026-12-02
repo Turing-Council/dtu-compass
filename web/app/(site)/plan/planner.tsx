@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
+  type AccountPlan,
+  type AccountSummary,
+  accountOps,
   addTerms,
   backup,
   canRedo,
@@ -21,13 +24,17 @@ import {
   ordinal,
   parseStore,
   type Plan,
+  planChoices,
   type PostTool,
+  fromAccount,
   readImport,
   redo,
   restore,
   saveStore,
+  saveToAccount,
   type Store,
   stripGrades,
+  type ToolCall,
   undo,
 } from "@/lib/plan";
 import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink, type Template, templatePlan, templates } from "./actions";
@@ -58,6 +65,13 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
   const [check, setCheck] = useState<Check>({ result: null, state: "idle" });
   const [online, setOnline] = useState(0); // bumps when the browser comes back online: run the checks again
   const [said, say] = useState(""); // the live region: what an action just did (moves, removals, fixes)
+  // Signed in (PLAN-01): the account's plans (undefined until known; null signed out or without web sign-in) and the
+  // open one, edited in memory like a local plan (its undo steps) and saved through edit_plan after every change.
+  const [acct, setAcct] = useState<{ plans: AccountSummary[]; max: number } | null>();
+  const [open, setOpen] = useState<{ a: AccountPlan; local: LocalPlan } | null>(null);
+  const [sync, setSync] = useState<"" | "saving" | "failed" | "conflict" | "unavailable">("");
+  const saving = useRef(false);
+  const creating = useRef(false);
   const fetched = useRef(new Set<string>());
   const focusTitle = useRef(false);
   const claimTitle = () => {
@@ -75,7 +89,6 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     setStore(loaded); // eslint-disable-line react-hooks/set-state-in-effect
     // Saved by a newer planner: read-only here (no saves at all), so that version's data survives this one.
     setFlags((f) => ({ ...f, unreadable: unreadable && !newer, frozen: newer, newer }));
-    onReady?.();
     try {
       setInfo(JSON.parse(localStorage.getItem(INFO_KEY) ?? "{}") ?? {});
     } catch {
@@ -96,13 +109,60 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
       removeEventListener("storage", onStorage);
       removeEventListener("online", onOnline);
     };
-  }, [onReady]);
+  }, []);
 
   useEffect(() => {
     if (store && !flags.frozen) setFlags((f) => ({ ...f, saveFailed: !saveStore(localStorage, store) })); // eslint-disable-line react-hooks/set-state-in-effect
   }, [store, flags.frozen]);
 
-  const active = store?.plans.find((p) => p.id === store.active) ?? null;
+  async function loadAccount() {
+    const me = await readMe();
+    setAcct(me);
+    return me?.plans ?? null;
+  }
+  /** Opens an account plan as the account has it now; `note` says why it was (re)loaded. */
+  const openAccount = useCallback(
+    async (id: string, note: "" | "conflict" = "") => {
+      const r = await call("/api/v1/get_plan", { plan_id: id, history: true });
+      const a = r.status === 200 ? fromAccount(r.body, new Date()) : null;
+      if (!a) return setSync("unavailable");
+      setOpen({ a, local: newLocal(a.plan, a.id, s.fromAccount, Date.now()) });
+      setSync(note);
+      setStarting(false);
+    },
+    [s.fromAccount],
+  );
+  // Signed in, the newest-changed account plan opens first. Nothing is drawn until this is known, so the view never jumps.
+  useEffect(() => {
+    void readMe().then(async (me) => {
+      if (mode === "plan" && me?.plans[0]) await openAccount(me.plans[0].plan_id);
+      setAcct(me);
+    });
+  }, [mode, openAccount]);
+  useEffect(() => {
+    if (store && acct !== undefined) onReady?.();
+  }, [store, acct, onReady]);
+
+  // Every change to the open account plan (edits, undo, restore) goes to edit_plan against the version shown; one at a
+  // time, and changes made meanwhile follow in the next call. A conflict reloads the plan and says so.
+  useEffect(() => {
+    if (!open || saving.current) return;
+    const { a, local } = open;
+    const next = current(local);
+    if (!accountOps(a.plan, next).length) return;
+    saving.current = true;
+    setSync("saving"); // eslint-disable-line react-hooks/set-state-in-effect
+    void saveToAccount(a, next, local.versions[local.cursor].label, call).then((res) => {
+      saving.current = false;
+      if (res === "conflict") return void openAccount(a.id, "conflict");
+      if (res === "failed") return setSync("failed"); // sent again with the next change, or when back online
+      setSync("");
+      setOpen((o) => o && (o.a.id === a.id ? { ...o, a: { ...o.a, version: res.version, plan: next, by: null } } : { ...o }));
+    });
+  }, [open, online, openAccount]);
+
+  const inBrowser = store?.plans.find((p) => p.id === store.active) ?? null;
+  const active = open?.local ?? inBrowser;
   const plan = active ? current(active) : null;
   // Grades stay in this browser: everything posted to the server is the plan without them (PLAN-01, PLAN-03).
   const shared = useMemo(() => (plan ? stripGrades(plan) : null), [plan]);
@@ -149,13 +209,53 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     return () => clearTimeout(timer);
   }, [sharedKey, online]);
 
-  const setActive = useCallback((fn: (p: LocalPlan) => LocalPlan) => {
-    setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === st.active ? fn(p) : p)) } : st));
-  }, []);
+  const isOpen = !!open;
+  const setActive = useCallback(
+    (fn: (p: LocalPlan) => LocalPlan) => {
+      if (isOpen) setOpen((o) => o && { ...o, local: fn(o.local) });
+      else setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === st.active ? fn(p) : p)) } : st));
+    },
+    [isOpen],
+  );
   const edit = useCallback((fn: (p: Plan) => Plan, label: string) => setActive((p) => commit(p, fn(current(p)), label, Date.now())), [setActive]);
 
+  /** The switcher: a key from planChoices. */
+  function pick(key: string) {
+    if (key.startsWith("acct:")) return void openAccount(key.slice(5));
+    setOpen(null);
+    setSync("");
+    setStore((st) => st && { ...st, active: key });
+  }
+
+  /** Deletes the open account plan (delete_plan: the owner's own web call applies at once) and opens the next one. */
+  async function deleteAccount(id: string) {
+    const r = await call("/api/v1/delete_plan", { plan_id: id });
+    if (r.status !== 200) return setSync("unavailable");
+    setOpen(null);
+    setSync("");
+    const plans = await loadAccount();
+    if (plans?.[0]) await openAccount(plans[0].plan_id);
+  }
+
+  /** Signed in, a new plan goes to the account (create_plan, then any grades, as an import does) and opens. */
+  async function addToAccount(p: Plan, label: string): Promise<boolean> {
+    if (creating.current) return false; // a second click while the first is on its way
+    creating.current = true;
+    const { accountId } = await importToAccount(newLocal(p, "new", label, Date.now()), p.title || s.untitled, postJson);
+    creating.current = false;
+    if (!accountId) {
+      setSync("unavailable");
+      return false;
+    }
+    focusTitle.current = true;
+    await loadAccount();
+    await openAccount(accountId);
+    return true;
+  }
+
   /** Adds a plan and saves it at once. False (and an error on screen) when the browser won't store it. */
-  function addPlan(p: Plan, label: string): boolean {
+  function addPlan(p: Plan, label: string): boolean | Promise<boolean> {
+    if (acct) return addToAccount(p, label);
     if (!store || store.plans.length >= MAX_PLANS) return false;
     if (flags.frozen) {
       setFlags((f) => ({ ...f, addFailed: true }));
@@ -186,7 +286,8 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     return () => removeEventListener("keydown", onKey);
   }, [setActive]);
 
-  if (!store) return null; // the loader's placeholder stays until here
+  if (!store || acct === undefined) return null; // the loader's placeholder stays until here
+  const full = acct ? acct.plans.length >= acct.max : store.plans.length >= MAX_PLANS;
 
   const note = (text: string) => <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{text}</p>;
   const notes = (
@@ -195,16 +296,22 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
       {flags.newer ? note(s.newerStore) : flags.frozen && note(s.otherTab)}
       {flags.saveFailed && note(s.saveFailed)}
       {flags.addFailed && !flags.frozen && note(s.saveError)}
+      {sync && sync !== "saving" && note(s[{ failed: "acctFailed", conflict: "acctConflict", unavailable: "acctUnavailable" }[sync]])}
     </div>
   );
 
-  if (mode === "import") return <ImportLink s={s} locale={locale} tn={tn} prefix={prefix} full={store.plans.length >= MAX_PLANS} onAdd={addPlan} notes={notes} />;
+  if (mode === "import") return <ImportLink s={s} locale={locale} tn={tn} prefix={prefix} full={full} onAdd={addPlan} notes={notes} />;
 
   // PLAN-01: a signed-in student chooses, per local plan, to import it into the account or discard it.
   const account = !flags.frozen && (
     <AccountImport
       s={s}
+      signedIn={!!acct}
       plans={store.plans}
+      onImported={async (id) => {
+        await loadAccount();
+        await openAccount(id);
+      }}
       onLink={(id, accountId) => setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === id ? { ...p, account_id: accountId } : p)) } : st))}
       onRemove={(id) => setStore((st) => (st ? { ...st, plans: st.plans.filter((p) => p.id !== id), active: st.active === id ? (st.plans.find((p) => p.id !== id)?.id ?? null) : st.active } : st))}
       onDiscard={() => backup(localStorage, JSON.stringify(store), DELETED_KEY)}
@@ -217,7 +324,7 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
       <>
         {account}
         {notes}
-        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={store.plans.length >= MAX_PLANS} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
+        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
       </>
     );
   }
@@ -230,21 +337,59 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
         <p aria-live="polite" className="sr-only">
           {said}
         </p>
-        <Toolbar s={s} store={store} active={active} plan={plan} prefix={prefix} claimTitle={claimTitle} setStore={setStore} setActive={setActive} edit={edit} onNew={() => setStarting(true)} />
+        {open && (open.a.by || open.a.pending.length > 0) && (
+          <div role="status" className="mb-4 flex flex-col gap-1 rounded-md border border-dashed px-4 py-3 text-caption font-normal">
+            {open.a.by && <p>{open.a.by === "assistant" ? s.byAssistant : s.byAgent}</p>}
+            {open.a.pending.length > 0 && (
+              <p>
+                {plural(s, "pending", open.a.pending.length)}{" "}
+                <a href={`${prefix}/approvals/${open.a.pending[0]}`} className="text-link underline">
+                  {s.review}
+                </a>
+              </p>
+            )}
+          </div>
+        )}
+        <Toolbar
+          s={s}
+          store={store}
+          active={active}
+          plan={plan}
+          prefix={prefix}
+          claimTitle={claimTitle}
+          setStore={setStore}
+          setActive={setActive}
+          edit={edit}
+          onNew={() => setStarting(true)}
+          full={full}
+          choices={planChoices(store.plans, acct?.plans ?? [])}
+          pick={pick}
+          account={open && { saving: sync === "saving", onDelete: () => deleteAccount(open.a.id) }}
+        />
         <Board s={s} locale={locale} plan={plan} local={active} info={info} setInfo={setInfo} check={check} edit={edit} say={say} setView={(v) => setActive((p) => ({ ...p, ...v }))} tn={tn} />
       </div>
     </>
   );
 }
 
-/** A same-origin POST with the session cookie; the parsed answer, or null when it failed. */
-const postJson: PostTool = async (path, body) => {
+/** A same-origin POST with the session cookie (CSRF: the api checks Sec-Fetch-Site / Origin). */
+const call: ToolCall = async (path, body) => {
   try {
-    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    return r.ok ? await r.json() : null;
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+    return { status: r.status, body: await r.json().catch(() => null) };
   } catch {
-    return null;
+    return { status: 0, body: null };
   }
+};
+/** The signed-in student's plans (get_me); null when signed out or the api has no web sign-in (AUTH_ENABLED off). */
+async function readMe(): Promise<{ plans: AccountSummary[]; max: number } | null> {
+  const r = await call("/api/v1/get_me", {});
+  return r.status === 200 && Array.isArray(r.body?.plans) ? { plans: r.body.plans as AccountSummary[], max: Number(r.body.max_plans) || 20 } : null;
+}
+/** The parsed answer, or null when it failed. */
+const postJson: PostTool = async (path, body) => {
+  const r = await call(path, body);
+  return r.status === 200 ? r.body : null;
 };
 
 /**
@@ -255,26 +400,23 @@ const postJson: PostTool = async (path, body) => {
  */
 function AccountImport({
   s,
+  signedIn,
   plans,
+  onImported,
   onLink,
   onRemove,
   onDiscard,
 }: {
   s: S;
+  signedIn: boolean;
   plans: LocalPlan[];
+  onImported: (accountId: string) => void;
   onLink: (id: string, accountId: string) => void;
   onRemove: (id: string) => void;
   onDiscard: () => void;
 }) {
-  const [signedIn, setSignedIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  useEffect(() => {
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b: { user: unknown } | null) => setSignedIn(!!b?.user))
-      .catch(() => setSignedIn(false));
-  }, []);
   if (!signedIn || (plans.length === 0 && !msg)) return null;
 
   async function importPlan(p: LocalPlan) {
@@ -285,7 +427,7 @@ function AccountImport({
     setMsg(fill(done ? s.imported : s.importFailed, { title }));
     if (done) onRemove(p.id);
     else if (accountId) onLink(p.id, accountId); // a retry only sends the grades again
-
+    if (done && accountId) onImported(accountId); // it shows up in the planner from the account at once
   }
 
   function discard(p: LocalPlan) {
@@ -337,6 +479,10 @@ function Toolbar({
   setActive,
   edit,
   onNew,
+  full,
+  choices,
+  pick,
+  account,
 }: {
   s: S;
   store: Store;
@@ -348,6 +494,11 @@ function Toolbar({
   setActive: (fn: (p: LocalPlan) => LocalPlan) => void;
   edit: (fn: (p: Plan) => Plan, label: string) => void;
   onNew: () => void;
+  full: boolean;
+  choices: ReturnType<typeof planChoices>;
+  pick: (key: string) => void;
+  /** The open plan is an account plan (not saved in this browser). */
+  account: { saving: boolean; onDelete: () => void } | null;
 }) {
   const [title, setTitle] = useState(plan.title);
   const [link, setLink] = useState<{ url: string; msg: string } | null>(null);
@@ -394,13 +545,15 @@ function Toolbar({
   }
 
   function remove() {
-    if (!confirm(fill(s.deleteConfirm, { title: plan.title || s.untitled }))) return;
+    if (!confirm(fill(account ? s.deleteAccountConfirm : s.deleteConfirm, { title: plan.title || s.untitled }))) return;
+    if (account) return account.onDelete();
     backup(localStorage, JSON.stringify(store), DELETED_KEY); // the last deletion can still be recovered by hand
     const plans = store.plans.filter((p) => p.id !== active.id);
     setStore({ ...store, plans, active: plans[0]?.id ?? null });
   }
 
   const versions = active.versions;
+  const picked = account ? `acct:${active.id}` : active.id;
   return (
     <div className="flex flex-col gap-4 border-b pb-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -448,15 +601,27 @@ function Toolbar({
       </div>
       <div id={`${id}-options`} className={`${options ? "flex" : "hidden"} flex-col gap-4 lg:flex`}>
         <div className="flex flex-wrap items-end gap-3">
-          {store.plans.length > 1 && (
+          {choices.length > 1 && (
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label-mono text-muted-foreground">{s.plans}</span>
-              <select className={`${SELECT} h-11 max-w-64`} value={active.id} title={plan.title || s.untitled} onChange={(e) => setStore({ ...store, active: e.target.value })}>
-                {store.plans.map((p) => (
-                  <option key={p.id} value={p.id} title={current(p).title || s.untitled}>
-                    {current(p).title || s.untitled}
-                  </option>
-                ))}
+              <select className={`${SELECT} h-11 max-w-64`} value={picked} title={plan.title || s.untitled} onChange={(e) => pick(e.target.value)}>
+                {[false, true].map((acct) => {
+                  const group = choices.filter((c) => c.account === acct);
+                  return (
+                    group.length > 0 && (
+                      <optgroup key={String(acct)} label={acct ? s.inAccount : s.inBrowser}>
+                        {group.map((c) => {
+                          const title = (c.key === picked ? plan.title : c.title) || s.untitled; // a rename shows before the list is read again
+                          return (
+                            <option key={c.key} value={c.key} title={title}>
+                              {title}
+                            </option>
+                          );
+                        })}
+                      </optgroup>
+                    )
+                  );
+                })}
               </select>
             </label>
           )}
@@ -476,6 +641,7 @@ function Toolbar({
             <span className="label-mono text-muted-foreground">{s.target}</span>
             <select className={`${SELECT} h-11`} value={plan.ects_target} onChange={(e) => edit((p) => ({ ...p, ects_target: Number(e.target.value) }), `ECTS ${e.target.value}`)}>
               {[...new Set([20, 22.5, 25, 27.5, 30, 32.5, 35, plan.ects_target])]
+                .filter((n) => !account || Number.isInteger(n)) // an account plan's target is whole ECTS (edit_plan)
                 .sort((a, b) => a - b)
                 .map((n) => (
                   <option key={n} value={n}>
@@ -493,7 +659,7 @@ function Toolbar({
             {s.download}
           </button>
           <span className="flex-1" />
-          <button type="button" className={BTN} onClick={onNew} disabled={store.plans.length >= MAX_PLANS} title={store.plans.length >= MAX_PLANS ? s.full : undefined}>
+          <button type="button" className={BTN} onClick={onNew} disabled={full} title={full ? s.full : undefined}>
             + {s.newPlan}
           </button>
           <button type="button" className={BTN} onClick={remove}>
@@ -517,15 +683,15 @@ function Toolbar({
       </div>
       {/* PLAN-01: said once a plan exists, every visit. */}
       <p className="flex gap-2 text-caption font-normal text-muted-foreground">
-        <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
-        {s.saved}
+        <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${account ? "bg-success" : "bg-warning"}`} />
+        {account ? (account.saving ? s.acctSaving : s.savedAccount) : s.saved}
       </p>
     </div>
   );
 }
 
 /** First visit and "New plan": from a programme template, blank, or an import (ACC-01: always a new plan). */
-function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; onCreate: (p: Plan, label: string) => boolean; onCancel?: () => void }) {
+function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; onCreate: (p: Plan, label: string) => boolean | Promise<boolean>; onCancel?: () => void }) {
   const options = useMemo(() => starts(new Date()), []);
   const [list, setList] = useState<Template[] | "failed" | null>(null);
   const [tpl, setTpl] = useState("");
@@ -829,7 +995,7 @@ function Preview({
 }
 
 /** /plan/import#v1.…: the fragment is read here only (it never reaches a server), previewed, then added as a new plan. */
-function ImportLink({ s, locale, tn, prefix, full, onAdd, notes }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; onAdd: (p: Plan, label: string) => boolean; notes: React.ReactNode }) {
+function ImportLink({ s, locale, tn, prefix, full, onAdd, notes }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; onAdd: (p: Plan, label: string) => boolean | Promise<boolean>; notes: React.ReactNode }) {
   const [plan, setPlan] = useState<Plan | null | "none">(null);
   const router = useRouter();
   useEffect(() => {
@@ -861,9 +1027,9 @@ function ImportLink({ s, locale, tn, prefix, full, onAdd, notes }: { s: S; local
         warnings={[]}
         fromLink
         full={full}
-        onAdd={() => {
+        onAdd={async () => {
           // Only once it is really saved: on a failure the error above says so and the page stays.
-          if (onAdd(plan, s.importH)) router.push(`${prefix}/plan`);
+          if (await onAdd(plan, s.importH)) router.push(`${prefix}/plan`);
         }}
       />
       <a href={`${prefix}/plan`} className="mt-4 inline-flex min-h-11 items-center text-caption text-link underline">

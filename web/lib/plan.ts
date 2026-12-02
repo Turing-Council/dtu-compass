@@ -196,6 +196,61 @@ export async function importToAccount(local: LocalPlan, title: string, post: Pos
   return { accountId, done };
 }
 
+// --- account plans in the planner (signed in; 02-architecture §3.2, §6) ------------------------
+
+/** A plan in get_me's list. */
+export type AccountSummary = { plan_id: string; title_untrusted: string };
+/** An open account plan: the plan as the account has it (`version`), open requests and who changed it last. */
+export type AccountPlan = { id: string; version: number; plan: Plan; pending: string[]; by: "assistant" | "mcp" | null };
+
+/** One entry of the plan switcher: local plans first, then the account's (`key` "acct:<id>"), each labelled by where it lives. */
+export const planChoices = (local: LocalPlan[], account: AccountSummary[]) => [
+  ...local.map((p) => ({ key: p.id, title: current(p).title, account: false })),
+  ...account.map((p) => ({ key: `acct:${p.plan_id}`, title: p.title_untrusted, account: true })),
+];
+
+/**
+ * get_plan(history=true)'s answer as the planner's plan (grades included: the owner's own, PLAN-03); null when it
+ * isn't one. `pending`: open approval ids (AGT-08). `by`: who made the newest version, when not the student in the web.
+ */
+export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown> & { history?: { actor_kind?: unknown }[]; pending_approvals?: { approval_id?: unknown }[] };
+  const items = Array.isArray(r.items) ? r.items : [];
+  // An account plan may have no start term: the earliest item's, or the coming one for an empty plan.
+  const plan = cleanPlan({ title: r.title_untrusted, programme: r.programme_untrusted, start_term: r.start_term ?? (items.length ? null : defaultStart(now)), ects_target: r.ects_target, items });
+  if (typeof r.plan_id !== "string" || !Number.isInteger(r.version) || !plan) return null;
+  const by = r.history?.[0]?.actor_kind;
+  return {
+    id: r.plan_id,
+    version: r.version as number,
+    plan,
+    pending: (r.pending_approvals ?? []).map((a) => a.approval_id).filter((a): a is string => typeof a === "string" && UUID.test(a)),
+    by: by === "assistant" || by === "mcp" ? by : null,
+  };
+}
+
+/** The edit_plan ops that turn the account's `saved` plan into `next`: changed title or target, then the whole item list (item ids kept). */
+export function accountOps(saved: Plan, next: Plan): object[] {
+  const meta = { ...(next.title && next.title !== saved.title ? { title: next.title } : {}), ...(next.ects_target !== saved.ects_target ? { ects_target: next.ects_target } : {}) };
+  return [...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []), ...(JSON.stringify(next.items) !== JSON.stringify(saved.items) ? [{ type: "replace_items", items: next.items }] : [])];
+}
+
+/** A same-origin POST of a signed-in tool: the status (0 when offline) and the JSON answer. */
+export type ToolCall = (path: string, body: object) => Promise<{ status: number; body: Record<string, unknown> | null }>;
+
+/**
+ * Saves the planner's change to an account plan: one edit_plan against the version the planner shows. "conflict":
+ * the plan changed since (an agent, the assistant, another tab): the caller reloads it and says so.
+ */
+export async function saveToAccount(a: AccountPlan, next: Plan, message: string, call: ToolCall): Promise<{ version: number } | "conflict" | "failed"> {
+  const ops = accountOps(a.plan, next);
+  if (!ops.length) return { version: a.version };
+  const r = await call("/api/v1/edit_plan", { plan_id: a.id, ops, expect_version: a.version, message: message.slice(0, 200) || null });
+  if (r.status === 200 && Number.isInteger(r.body?.version)) return { version: r.body!.version as number };
+  return r.status === 409 && r.body?.code === "version_conflict" ? "conflict" : "failed";
+}
+
 // --- edits ----------------------------------------------------------------------------------
 
 /**

@@ -4,7 +4,7 @@ import { PORTS } from "../playwright.config";
 // Owner approvals (AGT-08) and the signed-in import of local plans (PLAN-01) against the mock API, signed in with the
 // mock's session cookie. The browser calls the api's tools itself (same origin, proxied as Traefik does in production).
 // The main mock's call log is shared by parallel specs: read with `?keep`, never cleared; only these tests call
-// decide_approval, create_plan and edit_plan.
+// decide_approval, create_plan and edit_plan, one after another (tests in a file run in order).
 const API = `http://localhost:${PORTS.api}`;
 const signIn = (page: Page) => page.context().addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
 const calls = async (page: Page): Promise<string[]> => (await page.request.get(`${API}/__calls?keep`)).json();
@@ -45,5 +45,28 @@ test("signed in with a local plan: import it without grades, then the grades in 
   const edit = sent.find((c) => c.startsWith("/api/v1/edit_plan "))!;
   expect(JSON.parse(edit.slice(edit.indexOf(" ") + 1)).ops).toEqual([{ type: "update", item_id: "i1", grade: 10 }]);
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem("plans"))) ?? "{}").plans).toEqual([]);
-  await expect(page.getByRole("heading", { name: "Start a plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Thesis track" })).toBeVisible(); // the account's plan opens in its place
+});
+
+test("signed in: the account's plan opens in the planner with the agent's change and its open request; edits go to edit_plan", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/plan");
+  await expect(page.getByRole("heading", { name: "Thesis track" })).toBeVisible();
+  await expect(page.getByText("Saved in your account.")).toBeVisible();
+  await expect(page.getByText("Last changed by a connected agent.")).toBeVisible();
+  await expect(page.getByText("1 change an agent asked for is waiting for your approval.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Review" })).toHaveAttribute("href", "/approvals/00000000-0000-4000-8000-0000000000a1");
+  const seen = (await calls(page)).length;
+  const title = page.getByRole("textbox", { name: "Plan name" });
+  await title.fill("Thesis");
+  await title.press("Enter");
+  await expect
+    .poll(async () => (await calls(page)).slice(seen).filter((c) => c.startsWith("/api/v1/edit_plan ")).map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1))))
+    .toEqual([{ plan_id: "00000000-0000-4000-8000-0000000000c1", ops: [{ type: "set_meta", title: "Thesis" }], expect_version: 1, message: "“Thesis”" }]);
+  // An agent changed the plan meanwhile: the next save is refused, and the plan is reloaded as the account has it.
+  await page.route("**/api/v1/edit_plan", (r) => r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "version_conflict" }) }));
+  await title.fill("Other");
+  await title.press("Enter");
+  await expect(page.getByText(/^This plan was changed somewhere else/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Thesis track" })).toBeVisible();
 });
