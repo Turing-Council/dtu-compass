@@ -1503,6 +1503,18 @@
             "title": "Approval Id",
             "type": "string"
           },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "stale only: why it no longer applies.",
+            "title": "Message"
+          },
           "plan_id": {
             "title": "Plan Id",
             "type": "string"

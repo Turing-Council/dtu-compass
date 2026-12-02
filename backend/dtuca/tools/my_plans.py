@@ -237,12 +237,24 @@ def _detail(plan: m.Plan, doc: Doc) -> dict[str, Any]:
     }
 
 
+def _shown(value: Any) -> str:
+    """An op field as a reader wants it: a list (``replace_items``' items, ``tags``) as codes or
+    words, at most 10."""
+    if not isinstance(value, list):
+        return str(value)
+    words = [str(x.get("code")) if isinstance(x, dict) else str(x) for x in value]
+    more = f" (+{len(words) - 10} more)" if len(words) > 10 else ""
+    return ", ".join(words[:10]) + more if words else "none"
+
+
 def _requested(change: dict[str, Any]) -> list[str]:
     """What a request asks for, one line per change (an ``edit``: per op, with the text it
     would write, so the lines are untrusted)."""
     if "ops" in change:
         return [
-            " ".join([op["type"], *(f"{k}={v}" for k, v in op.items() if k != "type")])
+            " ".join(
+                [str(op.get("type")), *(f"{k}={_shown(v)}" for k, v in op.items() if k != "type")]
+            )
             for op in change["ops"]
         ]
     out = [f"{k}={str(v).lower()}" for k, v in change.items() if v not in (None, False)]
@@ -995,6 +1007,13 @@ def _outcome(
     http="POST",
 )
 def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
+    with ctx.db() as s, s.begin():
+        return edit_locked(ctx, s, store.load_owned(s, ctx, inp.plan_id, lock=True), inp)
+
+
+def edit_locked(ctx: ToolCtx, s: Session, plan: m.Plan, inp: EditPlanIn) -> EditPlanOut:
+    """``edit_plan`` on a row-locked plan. Fails (``expect_version_required``,
+    ``version_conflict``, ``invalid_ops``) before writing anything."""
     needs_version = sorted({o.type for o in inp.ops} & {"set_meta", "replace_items"})
     if needs_version and inp.expect_version is None:
         raise ToolError(
@@ -1003,13 +1022,6 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
             "Call get_plan, then pass its `version` as expect_version.",
             status=422,
         )
-    with ctx.db() as s, s.begin():
-        return edit_locked(ctx, s, store.load_owned(s, ctx, inp.plan_id, lock=True), inp)
-
-
-def edit_locked(ctx: ToolCtx, s: Session, plan: m.Plan, inp: EditPlanIn) -> EditPlanOut:
-    """``edit_plan`` on a row-locked plan. Fails (``version_conflict``, ``invalid_ops``) before
-    writing anything."""
     if inp.expect_version is not None and inp.expect_version != plan.version:
         raise _version_conflict(plan.version, inp.expect_version)
     before = store.read_doc(s, plan)

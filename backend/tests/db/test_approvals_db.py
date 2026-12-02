@@ -186,6 +186,7 @@ async def test_an_edit_the_plan_moved_past_is_stale_and_changes_nothing(
     assert rest(client, "edit_plan", plan_id=pid, ops=ops, expect_version=2).status_code == 200
     r = rest(client, "decide_approval", approval_id=aid, decision="approve")
     assert r.status_code == 200 and r.json()["status"] == "stale"
+    assert "version 3, not 2" in r.json()["message"]
     with factory() as s:
         assert s.get(m.Plan, UUID(pid)).title == "Owner's"  # type: ignore[union-attr]
     assert len(versions(factory, pid)) == 3
@@ -226,6 +227,17 @@ async def test_approving_needs_a_recent_sign_in_and_reauth_asks_keycloak_again(
     assert (r.status_code, r.json()["code"]) == (403, "recent_sign_in_required")
     with factory() as s:
         assert s.get(m.Plan, UUID(pid)) is not None
+    # a sign-in "in the future" (clock skew beyond the token leeway) is not trusted as recent
+    with factory.begin() as s:
+        s.execute(update(m.WebSession).values(auth_time=datetime.now(UTC) + timedelta(minutes=2)))
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert r.json()["code"] == "recent_sign_in_required"
+    with factory.begin() as s:  # within the leeway it is
+        s.execute(update(m.WebSession).values(auth_time=datetime.now(UTC) + timedelta(seconds=30)))
+    pid2 = rest(client, "create_plan", title="Other").json()["plan_id"]
+    aid2 = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid2))["approval_id"]
+    r = rest(client, "decide_approval", approval_id=aid2, decision="approve")
+    assert r.json()["status"] == "deleted"
     # an ID token without auth_time is never recent
     sign_in(client, issuer, auth_time=None)
     r = rest(client, "decide_approval", approval_id=aid, decision="approve")
@@ -364,3 +376,70 @@ async def test_get_plan_lists_a_pending_edit(
     await assistant_edit(factory, tok, pid, "New")
     [pending] = rest(client, "get_plan", plan_id=pid).json()["pending_approvals"]
     assert (pending["action"], pending["requested"]) == ("edit", ["set_meta title=New"])
+
+
+@pytest.mark.parametrize(
+    ("action", "change"),
+    [
+        ("edit", {"ops": [{"type": "no_such_op"}], "expect_version": 1}),  # unreadable now
+        ("edit", {"ops": [{"type": "set_meta", "title": "X"}]}),  # no expect_version: never skip it
+        (
+            "edit",
+            {
+                "ops": [{"type": "add", "code": "99999", "start_term": "2027-autumn"}],
+                "expect_version": 1,
+            },
+        ),
+        ("publish", {"visibility": "everyone"}),
+    ],
+)
+async def test_a_request_that_no_longer_applies_is_stale_never_a_500_or_stuck(
+    client: TestClient,
+    factory: sessionmaker[Session],
+    issuer: MockIssuer,
+    action: str,
+    change: dict[str, Any],
+) -> None:
+    pid, _ = setup(client, issuer, factory)
+    with factory.begin() as s:
+        row = m.PendingApproval(
+            plan_id=UUID(pid),
+            action=action,
+            change_json=change,
+            requested_by_kind="assistant",
+            expires_at=datetime.now(UTC) + timedelta(hours=1),
+        )
+        s.add(row)
+        s.flush()
+        aid = str(row.id)
+    assert len(rest(client, "list_approvals").json()["approvals"]) == 1  # listing never breaks
+    r = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "stale" and r.json()["message"]
+    assert approval(factory, aid).decision == "stale"
+    assert rest(client, "list_approvals").json()["approvals"] == []
+    assert len(versions(factory, pid)) == 1
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)).visibility == "private"  # type: ignore[union-attr]
+
+
+def test_requested_lines_read_like_the_change() -> None:
+    from dtuca.tools.my_plans import _requested
+
+    items = [{"code": f"0{n:04d}", "start_term": "2027-autumn"} for n in range(12)]
+    ops = [
+        {"type": "replace_items", "items": items},
+        {"type": "set_meta", "title": "T", "tags": ["a", "b"]},
+        {"type": "remove", "item_id": "i3"},
+    ]
+    assert _requested({"ops": ops, "expect_version": 2}) == [
+        "replace_items items=00000, 00001, 00002, 00003, 00004, 00005, 00006, 00007, 00008, "
+        "00009 (+2 more)",
+        "set_meta title=T tags=a, b",
+        "remove item_id=i3",
+    ]
+    assert _requested({"visibility": "public", "reset_link": True}) == [
+        "visibility=public",
+        "reset_link=true",
+    ]
+    assert _requested({}) == ["delete the plan"]

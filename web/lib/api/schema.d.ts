@@ -1217,6 +1217,11 @@ export interface components {
         DecideApprovalOut: {
             /** Approval Id */
             approval_id: string;
+            /**
+             * Message
+             * @description stale only: why it no longer applies.
+             */
+            message?: string | null;
             /** Plan Id */
             plan_id: string;
             /**

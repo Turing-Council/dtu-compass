@@ -11,21 +11,23 @@ and no agent or token can approve a request, its own or another's.
   while the plan's row lock is held, so two clicks, two tabs or two replicas decide it once; the
   second gets ``approval_closed``. The plan is locked first, the same order as every other
   write, so this never deadlocks with ``delete_plan``.
-- **Stale.** An ``edit`` that no longer applies (the plan moved past ``expect_version``, or an op
-  no longer fits) is marked ``stale`` and nothing changes.
+- **Stale.** A request that no longer applies (the plan moved past an ``edit``'s
+  ``expect_version``, an op no longer fits, a stored change this version no longer reads) is
+  marked ``stale`` and nothing changes: the change runs in a savepoint that is rolled back.
 - **Expiry.** 24 hours (``plan_store.APPROVAL_TTL``, §6): what the agent told the student, short
   enough that an old request is not approved out of context.
 - **Recent sign-in.** Approving needs the council to have authenticated the user within
   ``RECENT_SIGN_IN`` (10 minutes, ASVS 3.7.1 re-authentication before a sensitive change): a
-  browser left signed in (12 h sessions) cannot be used to publish or delete. Rejecting only
-  keeps things as they are, so it needs no fresh sign-in.
+  browser left signed in (12 h sessions) cannot be used to publish or delete. An ``auth_time``
+  more than ``CLOCK_SKEW`` in the future is not trusted as recent. Rejecting only keeps things as
+  they are, so it needs no fresh sign-in.
 """
 
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 from sqlalchemy import delete, select, update
 
 from dtuca.db import models as m
@@ -38,9 +40,10 @@ from dtuca.tools.my_plans import (
     apply_sharing,
     edit_locked,
 )
-from dtuca.tools.registry import ToolCtx, ToolError, tool
+from dtuca.tools.registry import ToolCtx, ToolError, section, tool
 
 RECENT_SIGN_IN = timedelta(minutes=10)
+CLOCK_SKEW = timedelta(seconds=60)  # the leeway the token checks allow (ADR-010)
 
 
 class ApprovalOut(_Model):
@@ -79,6 +82,7 @@ class DecideApprovalOut(_Model):
     approval_id: str
     plan_id: str
     plan_version: int | None = Field(description="The plan's version now (null once deleted).")
+    message: str | None = section("stale only: why it no longer applies.")
 
 
 def _not_found(approval_id: str) -> ToolError:
@@ -148,7 +152,8 @@ def list_approvals(ctx: ToolCtx, inp: ListApprovalsIn) -> ListApprovalsOut:
 )
 def decide_approval(ctx: ToolCtx, inp: DecideApprovalIn) -> DecideApprovalOut:
     approve = inp.decision == "approve"
-    if approve and (ctx.auth_time is None or datetime.now(UTC) - ctx.auth_time > RECENT_SIGN_IN):
+    age = datetime.now(UTC) - ctx.auth_time if ctx.auth_time else None
+    if approve and (age is None or not -CLOCK_SKEW <= age <= RECENT_SIGN_IN):
         raise ToolError(
             "recent_sign_in_required",
             "Approving needs a sign-in within the last 10 minutes.",
@@ -197,24 +202,26 @@ def decide_approval(ctx: ToolCtx, inp: DecideApprovalIn) -> DecideApprovalOut:
         if row.action == "delete":  # items, versions and every approval of it cascade
             s.execute(delete(m.Plan).where(m.Plan.id == plan.id))
             return out.model_copy(update={"status": "deleted"})
-        if row.action == "edit":
-            edit = EditPlanIn.model_validate(
-                {
-                    "plan_id": str(plan.id),
-                    "ops": change["ops"],
-                    "expect_version": change.get("expect_version"),
-                }
-            )
-            msg = (note + (change.get("message") or "edit")).strip()
-            try:
-                edit_locked(ctx, s, plan, edit.model_copy(update={"message": msg}))
-            except ToolError as e:
-                if e.code not in ("version_conflict", "invalid_ops"):
-                    raise
-                row.decision = "stale"  # nothing was written before the error
-                return out.model_copy(update={"status": "stale", "plan_version": plan.version})
-        else:
-            apply_sharing(
-                s, ctx, plan, SetSharingIn.model_validate({"plan_id": str(plan.id), **change}), note
+        try:
+            with s.begin_nested():  # a request that no longer applies leaves no trace
+                if row.action == "edit":
+                    edit = EditPlanIn.model_validate(
+                        {
+                            "plan_id": str(plan.id),
+                            "ops": change.get("ops"),
+                            "expect_version": change.get("expect_version"),
+                            "message": None,
+                        }
+                    )
+                    msg = note + (change.get("message") or "edit")
+                    edit_locked(ctx, s, plan, edit.model_copy(update={"message": msg}))
+                else:
+                    sharing = SetSharingIn.model_validate({"plan_id": str(plan.id), **change})
+                    apply_sharing(s, ctx, plan, sharing, note)
+        except (ToolError, ValidationError) as e:
+            row.decision = "stale"
+            why = e.message if isinstance(e, ToolError) else "The stored request is not valid now."
+            return out.model_copy(
+                update={"status": "stale", "plan_version": plan.version, "message": why}
             )
         return out.model_copy(update={"status": "applied", "plan_version": plan.version})
