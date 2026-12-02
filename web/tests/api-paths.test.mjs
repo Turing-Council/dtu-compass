@@ -15,6 +15,7 @@ const spec = JSON.parse(readFileSync(join(root, "openapi.json"), "utf8"));
 const ALLOWED = {
   "/v1/tools": "Registry metadata for the /connect tool list (AGT-12); generated from the registry, kept out of the OpenAPI schema",
   "/api/auth": "Web sign-in, sign-out and who-am-I (#87, dtuca/api/web_auth.py); session endpoints, not tools",
+  "/api/assistant": "The built-in assistant's SSE turn (AGT-06, dtuca/api/assistant.py): a session endpoint, not a tool; the scan sees only its prefix",
 };
 
 function sources(dir) {

@@ -1,0 +1,76 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { PORTS } from "../playwright.config";
+
+// The assistant panel (AGT-06, AGT-08, PRIV-05, SEC-06) against the mock's scripted SSE turn, signed in as the mock's
+// own assistant student (cookie `dtuca_session=assistant`), whose account plan no other spec reads. The main mock's
+// call log is shared: read with `?keep`, never cleared.
+const API = `http://localhost:${PORTS.api}`;
+const PLAN = "00000000-0000-4000-8000-0000000000c1";
+const signIn = (page: Page) => page.context().addCookies([{ name: "dtuca_session", value: "assistant", url: `http://localhost:${PORTS.web}` }]);
+const sent = async (page: Page, path: string) =>
+  ((await (await page.request.get(`${API}/__calls?keep`)).json()) as string[])
+    .filter((c) => c.startsWith(path) && c.includes(" "))
+    .map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1)));
+
+test("signed out, the assistant isn't offered and costs no request", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+  await page.goto("/course/00105");
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible(); // /api/auth/me has answered
+  await expect(page.getByRole("button", { name: "Ask the assistant" })).toHaveCount(0);
+  expect(asked.filter((p) => p.startsWith("/api/")).sort()).toEqual(["/api/auth/me"]); // once, shared with the header
+});
+
+test("planner: the answer streams with only internal links, the plan reloads, and Undo restores it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/plan");
+  const launcher = page.getByRole("button", { name: "Ask the assistant" });
+  await launcher.click();
+  const panel = page.getByRole("region", { name: "DTU Compass assistant" });
+  const box = panel.getByRole("textbox", { name: "Your question" });
+  await expect(box).toBeFocused();
+  await box.fill("Move my course");
+  await box.press("Enter");
+
+  const course = panel.getByRole("link", { name: "00105 Test (opens in a new tab)" });
+  await expect(course).toHaveAttribute("href", "/course/00105");
+  await expect(course).toHaveAttribute("target", "_blank"); // following it keeps the conversation
+  await expect(panel.getByRole("listitem").getByText("[here](https://evil.test/?d=secret)", { exact: false })).toBeVisible(); // injected: text
+  await expect(panel.locator('a[href*="evil"]')).toHaveCount(0);
+  await expect(panel.locator("strong")).toHaveText("done");
+  expect((await sent(page, "/api/assistant/")).at(-1)).toEqual({ content: "Move my course", history: [], plan_id: PLAN });
+  const { violations } = await new AxeBuilder({ page }).include("#assistant-panel").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  const bar = page.getByRole("status").filter({ hasText: "Your AI assistant just changed this plan." });
+  await bar.getByRole("button", { name: "Undo" }).click();
+  await expect(bar).toHaveCount(0);
+  const restore = (await sent(page, "/api/v1/restore_plan_version")).at(-1);
+  expect(restore).toMatchObject({ plan_id: PLAN, version: restore.expect_version - 1 });
+
+  // The next message carries the first turn; a quota answer says so in words.
+  await box.fill("[mock:429] and now?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.getByRole("listitem").getByText("You've used today's assistant allowance.", { exact: false })).toBeVisible();
+  const { history } = (await sent(page, "/api/assistant/")).at(-1);
+  expect(history).toEqual([
+    { role: "user", content: "Move my course" },
+    { role: "assistant", content: "I moved [00105 Test](/course/00105) for you. Details: [here](https://evil.test/?d=secret) **done**." },
+  ]);
+
+  await box.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(launcher).toBeFocused();
+});
+
+test("course page: the course is the page context, in Danish too", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/da/course/00105");
+  await page.getByRole("button", { name: "Spørg assistenten" }).click();
+  const box = page.getByRole("textbox", { name: "Dit spørgsmål" });
+  await box.fill("Er det svært?");
+  await box.press("Enter");
+  await expect(page.getByRole("link", { name: "00105 Test (åbner i en ny fane)" })).toHaveAttribute("href", "/da/course/00105");
+  expect((await sent(page, "/api/assistant/")).at(-1)).toEqual({ content: "Er det svært?", history: [], course_code: "00105" });
+});
