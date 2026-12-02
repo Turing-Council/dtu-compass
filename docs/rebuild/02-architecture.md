@@ -110,7 +110,7 @@ vocabulary_map(kind[study_line|person_slug|...], raw_value, canonical_value)   -
 
 ```
 app_user(id uuid, idp_subject unique, display_name, programme_code, start_term, locale,
-         aggregate_opt_in bool default false, created_at, deleted_at)
+         aggregate_opt_in bool default false, created_at, deleted_at)  -- deleted_at unused (ADR-010 amendment)
 web_session(id, user_id, refresh_token_enc, expires_at, auth_time)  -- cookie holds only the opaque id
 plan(id uuid, owner_id, title, description, programme_code, start_term, visibility[private|unlisted|public],
      slug unique (random ≥96 bits, base62, resettable), share_grades bool, forked_from_id, template_kind[null|starter|curated],
@@ -147,6 +147,7 @@ How the requirements map onto these tables:
   - A browser holds up to 5 local plans. Opening an import link shows a preview and adds the plan alongside the others; nothing is overwritten.
   - Signed in, the planner offers each local plan "Import as new plan" or "Discard"; nothing is imported without that click. An import is `create_plan(from_plan_json)` without grades (which `create_plan` refuses from JSON) followed by one `edit_plan` that puts them back; the local copy is removed only after both succeeded.
 - **`pending_approval`:** holds owner-approval actions requested by agents or the assistant (AGT-08, §6).
+- **Account deletion (ACC-04):** deletes the `app_user` row. Public or link-only plans the student keeps lose their owner (`owner_id` NULL, `template_kind` NULL), their grades and their open approvals; their `plan_version` rows stay with `actor_user_id` NULL as the audit trail (SEC-05). Every other plan, the sessions and the tokens cascade; `llm_usage_daily` keeps its rows with `user_id` NULL. A later web sign-in creates a fresh account (ADR-010 amendment).
 - **`feedback` (FDB-01–FDB-04):** stores data-issue reports, UI feedback, assistant/recommender votes and in-session micro-survey responses. `source`, `course_code`, `dataset_release_id` and `sentry_event_id` are real indexed columns for triage and grouping; `context` holds scrubbed `route` (`#v1…` plan hashes stripped and `/s/{slug}` link-only share URLs redacted to `/s/[redacted]`), `app_version`, `viewport`, `theme`, `locale` and `is_signed_in` (boolean). New rows fire an async webhook to a private Turing Council Discord channel (never auto-creating public GitHub issues); 3+ reports on the same `(course_code, dataset_release_id)` are surfaced as a triage hint, not an alarm. Entire rows (including free-text `message`) are purged or redacted after 90 days or upon resolution.
 
 ## 4. Catalogue serving (the hot path)

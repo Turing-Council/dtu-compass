@@ -9,7 +9,7 @@ import httpx2
 import pytest
 from catalogue.course_fixtures import FixedSnapshot
 from oidc_mock import SUB, MockIssuer
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from db.signin import ORIGIN, bearer, make_snapshot, make_user, mcp_client
@@ -99,7 +99,7 @@ async def test_an_unknown_or_deleted_subject_is_told_to_sign_in_on_the_web(
     if deleted:
         council_user(factory)
         with factory.begin() as s:
-            s.execute(update(m.AppUser).values(deleted_at=func.now()))
+            s.execute(delete(m.AppUser))  # account deletion leaves no row (ACC-04)
     before = count_users(factory)
     r = await post_mcp(snap, factory, issuer.token())
     assert r.status_code == 401

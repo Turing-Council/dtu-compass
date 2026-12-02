@@ -244,16 +244,23 @@ WRITES_PER_SECOND = 5  # SEC-03, per user; a batch of 100 ops is one call
 
 def _count_write(ctx: ToolCtx) -> int:
     """Calls by this user in the current second (this one included), counted in Postgres so
-    replicas agree. shortcut: fixed one-second windows, so up to 2x the limit across a boundary."""
+    replicas agree. shortcut: fixed one-second windows, so up to 2x the limit across a boundary.
+    An account deleted since the caller was authenticated is a 401 (the KEY SHARE lock waits for
+    the deletion, then finds no row, instead of failing the foreign key)."""
     with ctx.db() as s, s.begin():
         bucket = "floor(extract(epoch FROM clock_timestamp()))::bigint"
         n = s.execute(
             text(
-                f"INSERT INTO write_rate (user_id, bucket, n) VALUES (:u, {bucket}, 1) "  # noqa: S608
+                f"INSERT INTO write_rate (user_id, bucket, n) SELECT id, {bucket}, 1 "  # noqa: S608
+                "FROM app_user WHERE id = :u FOR KEY SHARE "
                 "ON CONFLICT (user_id, bucket) DO UPDATE SET n = write_rate.n + 1 RETURNING n"
             ),
             {"u": ctx.user_id},
-        ).scalar_one()
+        ).scalar()
+        if n is None:
+            raise ToolError(
+                "auth_required", "The account no longer exists.", "Sign in.", status=401
+            )
         s.execute(text(f"DELETE FROM write_rate WHERE bucket < {bucket} - 60"))  # noqa: S608
     return int(n)
 

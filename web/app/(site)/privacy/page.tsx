@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { InfoPage, SeeAlso, Sections } from "@/components/info-page";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
+import { AccountIsland } from "./account-island";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getI18n();
@@ -15,6 +16,7 @@ export default async function PrivacyPage() {
   return (
     <InfoPage eyebrow={i18n.t.info.updated} title={p.h1} lead={p.lead}>
       <Sections sections={p.sections} />
+      <AccountIsland s={p.account} />
       <SeeAlso current="privacy" i18n={i18n} />
     </InfoPage>
   );

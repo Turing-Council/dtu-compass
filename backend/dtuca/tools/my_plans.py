@@ -377,7 +377,7 @@ def _profile(user: m.AppUser) -> dict[str, Any]:
 
 def _user(session: Session, ctx: ToolCtx) -> m.AppUser:
     user = session.get(m.AppUser, ctx.user_id)
-    if user is None or user.deleted_at is not None:
+    if user is None:  # deleted while this call was on its way
         raise ToolError("auth_required", "The account no longer exists.", "Sign in.", status=401)
     return user
 
@@ -474,6 +474,7 @@ def update_me(ctx: ToolCtx, inp: UpdateMeIn) -> ProfileOut:
             status=422,
         )
     with ctx.db() as s, s.begin():
+        store.lock_user(s, ctx)  # an account deleted meanwhile is a 401, not a failed UPDATE
         user = _user(s, ctx)
         user.programme_code = inp.programme or user.programme_code
         user.start_term = inp.start_term or user.start_term
@@ -716,7 +717,8 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
         raw = inp.from_plan_json or decode_plan_link(inp.from_plan_link or "")
         doc = _from_json(snap, inp, raw)
     with ctx.db() as s, s.begin():
-        store.lock_user(s, ctx)
+        # The source plan is locked before the user (lock_user below), the order account deletion
+        # takes them in, so forking one's own shared plan during a deletion cannot deadlock.
         if inp.from_plan_id is not None:
             source = store.load_owned(s, ctx, inp.from_plan_id)
             old = store.read_doc(s, source)
@@ -733,12 +735,14 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
             )
         elif inp.from_shared_slug is not None:
             src = s.scalar(
-                select(m.Plan).where(
+                select(m.Plan)
+                .where(
                     m.Plan.slug == inp.from_shared_slug,
                     m.Plan.visibility.in_(("unlisted", "public")),
                     m.Plan.hidden_at.is_(None),
                     m.Plan.template_kind.is_(None),
                 )
+                .with_for_update()  # its fork_count is bumped below
             )
             if src is None:
                 raise ToolError(
@@ -760,6 +764,7 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
                 _copied(list(old.items)),
             )
             forked = src.id
+        store.lock_user(s, ctx)
         plan = store.create(s, ctx, doc, forked_from=forked)
         if forked:
             store.bump_fork_count(s, forked)

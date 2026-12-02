@@ -48,7 +48,7 @@ def test_a_valid_access_token_is_accepted(issuer: MockIssuer) -> None:
     claims = v.verify(issuer.token(), MCP_AUDIENCE)
     assert claims["azp"] == "claude-ai" and claims["typ"] == "Bearer"
     v.verify(issuer.token(aud=["account", MCP_AUDIENCE]), MCP_AUDIENCE)  # Keycloak's list form
-    v.verify(issuer.token(exp=NOW - 30), MCP_AUDIENCE)  # inside the 60 s leeway
+    v.verify(issuer.token(exp=int(time.time()) - 30), MCP_AUDIENCE)  # inside the 60 s leeway
     assert (issuer.discovery.call_count, issuer.jwks.call_count) == (1, 1)  # cached
 
 
@@ -58,7 +58,7 @@ def test_a_valid_access_token_is_accepted(issuer: MockIssuer) -> None:
         ({"iss": "https://id.example/realms/other"}, "InvalidIssuerError"),
         ({"iss": ISSUER + "/"}, "InvalidIssuerError"),  # exact, not a prefix
         ({"exp": NOW - 120}, "ExpiredSignatureError"),
-        ({"nbf": NOW + 120}, "ImmatureSignatureError"),
+        ({"nbf": NOW + 3600}, "ImmatureSignatureError"),  # NOW is collection time: far ahead
         ({"aud": auth.WEB_AUDIENCE}, "InvalidAudienceError"),  # a web token at /mcp
         ({"aud": None}, "MissingRequiredClaimError"),
         ({"sub": None}, "MissingRequiredClaimError"),

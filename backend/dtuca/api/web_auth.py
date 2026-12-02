@@ -26,8 +26,9 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
   ``sub``. This is the only place an ``app_user`` is created (``idp_subject = sub``, display
   name the ``given_name`` or ``name`` claim, else "anonymous"). Of the tokens only the refresh
   token is kept, encrypted, to end the Keycloak session at sign-out (PRIV-02), and the ID token's
-  ``auth_time`` (when Keycloak last authenticated the user) goes on the session. A user whose
-  ``deleted_at`` is set is never reused or revived: sign-in answers 403 ``account_deleted``.
+  ``auth_time`` (when Keycloak last authenticated the user) goes on the session. A deleted account
+  has no row left (``dtuca.api.account``), so signing in again here makes a fresh, empty one;
+  ``/mcp`` never does (ADR-010 and its 02/12/2026 amendment).
 - **Session**: a new random id (256 bits) on every sign-in, any session the browser had is
   deleted (rotation). The cookie ``__Host-dtuca_session`` (``HttpOnly; Secure; SameSite=Lax;
   Path=/``) holds the id; ``web_session`` stores only its SHA-256, and the refresh token
@@ -46,8 +47,10 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
 - **Sign-out** (``POST /api/auth/logout``): deletes the session, then ends the Keycloak session
   server-side (the refresh token and the client's credentials to ``end_session_endpoint``, best
   effort: Keycloak down still signs out here) and answers ``{"redirect_to": "{SITE_URL}/"}``.
-- ``GET /api/auth/me`` is the "who am I" of the header control. ``current_web_user`` is the
-  dependency of every REST route that needs a signed-in browser. ``/mcp`` never reads cookies.
+- ``GET /api/auth/me`` is the "who am I" of the header control, with ``account_url`` (Keycloak's
+  account console, where the council account and agent consents are managed).
+  ``current_web_user`` is the dependency of every REST route that needs a signed-in browser.
+  ``/mcp`` never reads cookies.
 - The refresh token is never used to refresh: a session lives by its own idle and absolute limits.
 """
 
@@ -264,7 +267,6 @@ def _lookup(request: Request, touch: bool) -> tuple[UUID, str, datetime | None] 
                 WebSession.token_hash == auth.hash_token(token),
                 WebSession.expires_at > func.now(),
                 WebSession.last_seen_at > func.now() - IDLE,
-                AppUser.deleted_at.is_(None),
             )
         ).first()
         if row is None:
@@ -397,25 +399,14 @@ def _exchange(endpoint: str, code: str, verifier: str) -> dict[str, Any]:
 
 
 def _user_for(s: Session, claims: dict[str, Any]) -> UUID:
-    """The user of ``sub``, created on first sign-in; a deleted one is refused, never revived."""
+    """The user of ``sub``, created on first sign-in (or after the account was deleted)."""
     name = str(claims.get("given_name") or claims.get("name") or "").strip()[:80] or "anonymous"
     s.execute(
         insert(AppUser)
         .values(idp_subject=claims["sub"], display_name=name)
         .on_conflict_do_nothing(constraint="uq_app_user_idp_subject")
     )
-    uid, deleted_at = s.execute(
-        select(AppUser.id, AppUser.deleted_at).where(AppUser.idp_subject == claims["sub"])
-    ).one()
-    if deleted_at is not None:
-        log.info("web sign-in refused: deleted account")
-        raise ToolError(
-            "account_deleted",
-            "The DTU Compass account of this sign-in was deleted.",
-            "It cannot be restored. Contact Turing Council if you want to use DTU Compass again "
-            "with this sign-in.",
-            status=403,
-        )
+    uid = s.scalar(select(AppUser.id).where(AppUser.idp_subject == claims["sub"]))
     return UUID(str(uid))
 
 
@@ -495,9 +486,15 @@ def callback(
     return resp
 
 
-def _end_keycloak_session(refresh_token: str) -> None:
-    """Keycloak's server-side logout of a confidential client: no token goes to the browser.
-    Best effort within the fetch deadline; a failure only leaves the Keycloak session to expire."""
+def end_keycloak_session(enc: bytes) -> None:
+    """Keycloak's server-side logout of a confidential client, with a stored (encrypted) refresh
+    token: no token goes to the browser. Best effort within the fetch deadline; a failure only
+    leaves the Keycloak session to expire. Used by sign-out and by account deletion."""
+    try:
+        refresh_token = _fernet().decrypt(enc).decode()
+    except BadCiphertext:  # its key was retired: the local sign-out still happened
+        log.info("Keycloak logout skipped: refresh token undecryptable")
+        return
     try:
         r = httpx.post(
             _discovery()["end_session_endpoint"],
@@ -526,10 +523,7 @@ def logout(request: Request) -> Response:
             )
             _sweep(s)
     if enc:
-        try:
-            _end_keycloak_session(_fernet().decrypt(enc).decode())
-        except BadCiphertext:  # its key was retired: the local sign-out still happened
-            log.info("Keycloak logout skipped: refresh token undecryptable")
+        end_keycloak_session(enc)
     resp = JSONResponse({"redirect_to": f"{site_url()}/"}, headers=NO_STORE)
     _clear_cookie(resp, "session")
     return resp
@@ -539,4 +533,6 @@ def logout(request: Request) -> Response:
 def me(request: Request) -> JSONResponse:
     found = _lookup(request, touch=_same_origin(request))
     user = {"display_name": found[1]} if found else None
-    return JSONResponse({"user": user}, headers=NO_STORE)
+    # Keycloak's account console: the council account and agent consents are managed there (ACC-04).
+    console = f"{auth.oidc_issuer()}/account/"
+    return JSONResponse({"user": user, "account_url": console}, headers=NO_STORE)

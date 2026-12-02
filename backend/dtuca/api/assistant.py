@@ -222,6 +222,13 @@ def _reserve(ctx: ToolCtx, cfg: LlmConfig, tokens_in: int, *, write: bool = True
     only checks (before the stream starts; nothing to give back if it never does)."""
     r = _Reservation(datetime.now(UTC).date(), tokens_in, MAX_OUTPUT_TOKENS)
     with ctx.db() as s, s.begin():
+        # KEY SHARE waits for an account deletion in flight, then finds no row: a 401, not a
+        # foreign-key failure of the INSERT below (ACC-04).
+        alive = text("SELECT 1 FROM app_user WHERE id = :u FOR KEY SHARE")
+        if s.scalar(alive, {"u": ctx.user_id}) is None:
+            raise ToolError(
+                "auth_required", "The account no longer exists.", "Sign in.", status=401
+            )
         if write:  # every reservation sees all the ones before it
             s.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_KEY})
         spent = s.execute(

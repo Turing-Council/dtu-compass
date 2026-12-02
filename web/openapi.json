@@ -1552,6 +1552,46 @@
         "title": "DecideApprovalOut",
         "type": "object"
       },
+      "DeleteAccountIn": {
+        "additionalProperties": false,
+        "properties": {
+          "anonymise_plan_ids": {
+            "description": "Your public or link-only plans to keep online without your name; every other plan is deleted.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Anonymise Plan Ids",
+            "type": "array"
+          }
+        },
+        "title": "DeleteAccountIn",
+        "type": "object"
+      },
+      "DeleteAccountOut": {
+        "properties": {
+          "anonymised_plans": {
+            "title": "Anonymised Plans",
+            "type": "integer"
+          },
+          "deleted_plans": {
+            "title": "Deleted Plans",
+            "type": "integer"
+          },
+          "redirect_to": {
+            "title": "Redirect To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted_plans",
+          "anonymised_plans",
+          "redirect_to"
+        ],
+        "title": "DeleteAccountOut",
+        "type": "object"
+      },
       "DeletePlanIn": {
         "additionalProperties": false,
         "properties": {
@@ -6731,6 +6771,108 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/delete": {
+      "post": {
+        "description": "Delete your DTU Compass account and its data (ACC-04); your council account stays.",
+        "operationId": "delete_my_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Sign-in too old (reauth_required), or CSRF"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete My Account",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/export": {
+      "get": {
+        "description": "Everything DTU Compass keeps about you, as one JSON file (ACC-04).",
+        "operationId": "export_my_data",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "All your data, as a download"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not started from this site (Sec-Fetch-Site)"
+          }
+        },
+        "summary": "Export My Data",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/assistant/{conversation}/messages": {
       "post": {
         "description": "Ask the assistant; the answer streams as server-sent events.",
