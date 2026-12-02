@@ -57,7 +57,9 @@ def client(factory: sessionmaker[Session], issuer: MockIssuer) -> Iterator[TestC
 
 
 def sign_in(c: TestClient, issuer: MockIssuer, reauth: bool = False, **id_claims: Any) -> None:
-    r = c.get("/api/auth/login", params={"return_to": "/approvals", "reauth": reauth})
+    r = c.get(
+        "/api/auth/login", params={"return_to": "/approvals", **({"reauth": "1"} if reauth else {})}
+    )
     url = r.headers["location"]
     state = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))["state"]
     code = issuer.authorize(url, id_claims=id_claims)
@@ -229,7 +231,7 @@ async def test_approving_needs_a_recent_sign_in_and_reauth_asks_keycloak_again(
     r = rest(client, "decide_approval", approval_id=aid, decision="approve")
     assert r.json()["code"] == "recent_sign_in_required"
 
-    login = client.get("/api/auth/login", params={"return_to": "/approvals", "reauth": "true"})
+    login = client.get("/api/auth/login", params={"return_to": "/approvals", "reauth": "1"})
     assert "prompt=login" in login.headers["location"] and "max_age=0" in login.headers["location"]
     assert "prompt=" not in client.get("/api/auth/login").headers["location"]
     sign_in(client, issuer, reauth=True)

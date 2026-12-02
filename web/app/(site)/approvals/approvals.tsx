@@ -29,7 +29,7 @@ const code = (a: Answer<unknown>) => (a.body && typeof a.body === "object" && "c
 
 /**
  * The owner's open requests (AGT-08). Approve applies exactly what the agent asked for; the api asks for a sign-in
- * within the last 10 minutes first, so an old session is sent through the council sign-in again (`reauth=true`) and
+ * within the last 10 minutes first, so an old session is sent through the council sign-in again (`reauth=1`) and
  * comes back here to click Approve once more. Agent-written text (plan title, requested changes) is shown as text.
  */
 export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; focus: string | null }) {
@@ -54,7 +54,7 @@ export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; foc
     if (code(r) === "recent_sign_in_required") {
       setNote(s.reauth);
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the api's sign-in, not a Next page
-      location.assign(`/api/auth/login?reauth=true&return_to=${encodeURIComponent(location.pathname)}`);
+      location.assign(`/api/auth/login?reauth=1&return_to=${encodeURIComponent(location.pathname)}`);
       return;
     }
     setBusy(false);

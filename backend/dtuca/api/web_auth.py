@@ -8,14 +8,14 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
 
 - **Off by default.** ``AUTH_ENABLED`` unset (anything but ``true``/``1``/``yes``): none of these
   routes exist, and the REST routes of the sign-in tools answer 401 exactly as before.
-- **Sign-in** (``GET /api/auth/login?return_to=/path[&reauth=true]``): authorization code +
+- **Sign-in** (``GET /api/auth/login?return_to=/path[&reauth=1]``): authorization code +
   PKCE S256 with ``state`` and ``nonce`` for the confidential client ``OIDC_WEB_CLIENT_ID`` (default
   ``dtu-compass-web``), redirect URI ``{SITE_URL}/api/auth/callback``, endpoints from the
   issuer's discovery document (cached an hour; a failed fetch is retried after 30 s at the
   earliest). State, nonce, verifier and ``return_to`` (a local path of at most 512 characters)
   ride in a Fernet-encrypted, 10-minute ``login`` cookie bound to this browser. ``login`` and
   ``callback`` count against the per-client limit (``API_RATE_LIMIT_PER_MINUTE``, SEC-03).
-  ``reauth=true`` adds ``prompt=login`` and ``max_age=0``: Keycloak asks for the credentials again
+  ``reauth=1`` adds ``prompt=login`` and ``max_age=0``: Keycloak asks for the credentials again
   even inside its own SSO session. The approvals page sends the user here when approving needs a
   recent sign-in (AGT-08, ``dtuca.tools.approvals``).
 - **Callback**: ``state`` must match the cookie, ``iss`` must be the issuer (RFC 9207, against
