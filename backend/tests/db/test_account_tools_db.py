@@ -1,8 +1,12 @@
 """The account page's web-only tools (ACC-03, ACC-05, SEC-05, SEC-07; ``dtuca.tools.account``):
-personal tokens shown once and stored hashed, listed without secrets, revoked, capped, created only
-after a recent sign-in, and never by a token, an agent or the assistant; the display name."""
+personal tokens shown once and stored hashed, listed without secrets, revoked, capped (also under
+concurrent creates, and per day), created only after a recent sign-in, and never by a token, an
+agent or the assistant; plain-text names; the display name."""
 
+import threading
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -26,10 +30,12 @@ from db.test_web_signin_db import (  # noqa: F401  (the autouse fixtures: env, c
     sign_in,
 )
 from dtuca import auth
+from dtuca.api import web_auth
 from dtuca.api.app import create_app
 from dtuca.db import models as m
 from dtuca.tools import account
 from dtuca.tools import registry as reg
+from dtuca.tools.account import CreatePersonalTokenIn, create_personal_token
 from dtuca.tools.registry import CallerKind, ToolError
 
 pytestmark = pytest.mark.db
@@ -202,3 +208,69 @@ def test_display_name_is_changed_in_the_web_app_and_kept_on_sign_in(
     r = rest(client, "update_display_name", display_name=" ")
     assert r.json()["display_name_untrusted"] == "anonymous"
     assert rest(client, "update_display_name", display_name="x" * 81).status_code == 422
+
+
+def test_two_creates_at_once_cannot_pass_the_cap(
+    factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = auth.create_token
+
+    def slow(*args: Any) -> Any:  # widens the gap between the count and the insert
+        time.sleep(0.2)
+        return real(*args)
+
+    uid, _ = make_user(factory)  # one live token; fill up to one below the cap
+    with factory.begin() as s:
+        for n in range(account.MAX_TOKENS - 2):
+            auth.create_token(s, uid, f"t{n}", ["plans:read"])
+    monkeypatch.setattr(auth, "create_token", slow)
+    ctx = web_auth.with_web_user(
+        reg.ToolCtx(CallerKind.ANONYMOUS, frozenset(), SNAP, sessions=factory),
+        uid,
+        datetime.now(UTC),
+    )
+    inp = CreatePersonalTokenIn(name="race", scopes=["plans:read"])
+    start = threading.Barrier(8)
+
+    def create_one(_: int) -> str:
+        start.wait()
+        try:
+            create_personal_token(ctx, inp)
+        except ToolError as e:
+            return e.code
+        return "created"
+
+    with ThreadPoolExecutor(8) as pool:
+        results = sorted(pool.map(create_one, range(8)))
+    assert results == ["created"] + ["too_many_tokens"] * 7
+    with factory() as s:
+        assert len(s.scalars(select(m.PersonalToken)).all()) == account.MAX_TOKENS
+
+
+def test_creations_per_day_are_capped_even_when_revoked(
+    client: TestClient, factory: sessionmaker[Session]
+) -> None:
+    for n in range(account.MAX_CREATED_PER_DAY):
+        tid = create(client, f"t{n}").json()["token_id"]
+        assert rest(client, "revoke_personal_token", token_id=tid).status_code == 200
+    r = create(client)
+    assert (r.status_code, r.json()["code"]) == (429, "token_rate_limited")
+    with factory.begin() as s:  # a day later they no longer count
+        s.execute(
+            update(m.PersonalToken).values(created_at=datetime.now(UTC) - timedelta(hours=25))
+        )
+    assert create(client).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["two\nlines", "tab\there", "\u202eevil", "\u2066iso\u2069", "zero\u200bwidth", "a\u2028b"],
+)
+def test_names_refuse_control_and_format_characters(client: TestClient, bad: str) -> None:
+    for r in (
+        create(client, bad),
+        rest(client, "update_display_name", display_name=bad),
+    ):
+        assert (r.status_code, r.json()["code"]) == (422, "invalid_input"), bad
+    assert rest(client, "list_personal_tokens").json()["tokens"] == []
+    assert create(client, "Zoë's laptop, Ærø").status_code == 200  # letters are fine

@@ -399,7 +399,7 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
 - **Personal access tokens:**
   - Issued by `api` (`dtuca_pat_…`), stored as SHA-256 hashes, limited by scope, revocable.
   - The fallback for clients that can't run OAuth, and the only way to use `/mcp` if the deployment runs without a broker (§1 fallback).
-  - The student makes, lists and revokes them on the web account page (`/account`) through web-only tools (§5.3). The plain token is in the create answer only (`no-store`). Creating one needs a sign-in within 10 minutes, as approving does. At most 10 unrevoked tokens per user: one per agent client or device with room to spare, while bounding the live credentials of one account. Revoked rows stay so `plan_version.client_id` (`pat:<id>`) still names a token. The admin CLI keeps working for accounts without web sign-in.
+  - The student makes, lists and revokes them on the web account page (`/account`) through web-only tools (§5.3). The plain token is in the create answer only (`no-store`). Creating one needs a sign-in within 10 minutes, as approving does. At most 10 unrevoked tokens per user: one per agent client or device with room to spare, while bounding the live credentials of one account. At most 20 created in any 24 hours, so create-and-revoke loops can't pile up rows. Token names and the display name refuse control and format characters (newlines, bidi overrides, zero-width). Revoked rows stay so `plan_version.client_id` (`pat:<id>`) still names a token. The admin CLI keeps working for accounts without web sign-in.
 - **Authorisation rules:**
   - Plans belong to their owner.
   - Unlisted and public plans can be read by anyone.

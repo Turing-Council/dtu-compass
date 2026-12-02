@@ -12,18 +12,22 @@ credentials; identity).
 - **Recent sign-in.** Creating one needs a council sign-in within ``approvals.RECENT_SIGN_IN``, as
   approving does: a browser left signed in cannot be used to mint a lasting credential. Listing and
   revoking (which only takes access away) do not.
-- **Cap.** ``MAX_TOKENS`` live (unrevoked) tokens per user, checked under the user's row lock
+- **Caps.** ``MAX_TOKENS`` live (unrevoked) tokens per user, checked under the user's row lock
   (``plan_store.lock_user``), so two creates at once cannot both pass it. 10: one per agent client
   or device with room to spare, while bounding how many lasting credentials one account can have
   out at a time. Revoked tokens do not count; their rows stay so ``plan_version.client_id``
-  (``pat:<id>``) still names a token.
+  (``pat:<id>``) still names a token, and ``MAX_CREATED_PER_DAY`` creations in any 24 hours keep
+  a create-revoke loop from piling them up.
+- **Plain names.** The display name and a token name are shown to people: control and format
+  characters (newlines, bidi overrides, zero-width) are refused, so neither can disguise itself.
 """
 
-from datetime import datetime
-from typing import Literal, cast
+import unicodedata
+from datetime import datetime, timedelta
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import AfterValidator, Field
 from sqlalchemy import ColumnElement, and_, func, select
 
 from dtuca import auth
@@ -34,10 +38,21 @@ from dtuca.tools.my_plans import ProfileOut, _Model, _profile, _user
 from dtuca.tools.registry import ToolCtx, ToolError, tool
 
 MAX_TOKENS = 10
+MAX_CREATED_PER_DAY = 20
+_HIDDEN = {"Cc", "Cf", "Zl", "Zp"}  # controls, format (bidi, zero-width), line/paragraph separators
+
+
+def _plain(v: str) -> str:
+    if any(unicodedata.category(c) in _HIDDEN for c in v):
+        raise ValueError("must not contain control, format or line-break characters")
+    return v
+
+
+PlainText = Annotated[str, AfterValidator(_plain)]
 
 
 class UpdateDisplayNameIn(_Model):
-    display_name: str = Field(
+    display_name: PlainText = Field(
         max_length=80, description="Shown on your shared plans; empty means anonymous."
     )
 
@@ -86,7 +101,9 @@ class ListPersonalTokensOut(_Model):
 
 
 class CreatePersonalTokenIn(_Model):
-    name: str = Field(min_length=1, max_length=80, description="What it is for, e.g. the client.")
+    name: PlainText = Field(
+        min_length=1, max_length=80, description="What it is for, e.g. the client."
+    )
     scopes: list[Scope] = Field(
         min_length=1, max_length=2, description="What it may do: plans:read, plans:write or both."
     )
@@ -172,6 +189,17 @@ def create_personal_token(ctx: ToolCtx, inp: CreatePersonalTokenIn) -> CreatePer
                 "Revoke one you no longer use, then create a new one.",
                 status=409,
             )
+        recent = select(func.count()).where(
+            m.PersonalToken.user_id == user_id,
+            m.PersonalToken.created_at > func.now() - timedelta(days=1),
+        )
+        if (s.scalar(recent) or 0) >= MAX_CREATED_PER_DAY:
+            raise ToolError(
+                "token_rate_limited",
+                f"You created {MAX_CREATED_PER_DAY} tokens in the last 24 hours.",
+                "Reuse a token you have, or try again tomorrow.",
+                status=429,
+            )
         row, token = auth.create_token(s, user_id, inp.name, sorted(set(inp.scopes)))
         s.refresh(row)  # created_at is the server's
         return CreatePersonalTokenOut(**_out(row).model_dump(), token=token)
@@ -187,7 +215,7 @@ def create_personal_token(ctx: ToolCtx, inp: CreatePersonalTokenIn) -> CreatePer
     annotations={
         "readOnlyHint": False,
         "destructiveHint": True,
-        "idempotentHint": True,
+        "idempotentHint": False,  # a second revoke is a 404
         "openWorldHint": False,
     },
     http="POST",
