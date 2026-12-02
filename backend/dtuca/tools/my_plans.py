@@ -99,7 +99,7 @@ class PlanDetailOut(_Model):
 
 class PendingOut(_Model):
     approval_id: str
-    action: Literal["publish", "unlist", "share_grades", "delete"]
+    action: Literal["publish", "unlist", "share_grades", "delete", "edit"]
     requested: list[str]
     expires_at: datetime
     approve_url: str = Field(description="Only the signed-in owner can approve it there.")
@@ -237,7 +237,26 @@ def _detail(plan: m.Plan, doc: Doc) -> dict[str, Any]:
     }
 
 
+def _shown(value: Any) -> str:
+    """An op field as a reader wants it: a list (``replace_items``' items, ``tags``) as codes or
+    words, at most 10."""
+    if not isinstance(value, list):
+        return str(value)
+    words = [str(x.get("code")) if isinstance(x, dict) else str(x) for x in value]
+    more = f" (+{len(words) - 10} more)" if len(words) > 10 else ""
+    return ", ".join(words[:10]) + more if words else "none"
+
+
 def _requested(change: dict[str, Any]) -> list[str]:
+    """What a request asks for, one line per change (an ``edit``: per op, with the text it
+    would write, so the lines are untrusted)."""
+    if "ops" in change:
+        return [
+            " ".join(
+                [str(op.get("type")), *(f"{k}={_shown(v)}" for k, v in op.items() if k != "type")]
+            )
+            for op in change["ops"]
+        ]
     out = [f"{k}={str(v).lower()}" for k, v in change.items() if v not in (None, False)]
     return out or ["delete the plan"]
 
@@ -988,6 +1007,13 @@ def _outcome(
     http="POST",
 )
 def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
+    with ctx.db() as s, s.begin():
+        return edit_locked(ctx, s, store.load_owned(s, ctx, inp.plan_id, lock=True), inp)
+
+
+def edit_locked(ctx: ToolCtx, s: Session, plan: m.Plan, inp: EditPlanIn) -> EditPlanOut:
+    """``edit_plan`` on a row-locked plan. Fails (``expect_version_required``,
+    ``version_conflict``, ``invalid_ops``) before writing anything."""
     needs_version = sorted({o.type for o in inp.ops} & {"set_meta", "replace_items"})
     if needs_version and inp.expect_version is None:
         raise ToolError(
@@ -996,43 +1022,41 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
             "Call get_plan, then pass its `version` as expect_version.",
             status=422,
         )
-    with ctx.db() as s, s.begin():
-        plan = store.load_owned(s, ctx, inp.plan_id, lock=True)
-        if inp.expect_version is not None and inp.expect_version != plan.version:
-            raise _version_conflict(plan.version, inp.expect_version)
-        before = store.read_doc(s, plan)
-        applied = _apply(ctx.snapshot, before, [o.to_op() for o in inp.ops])
-        if (
-            ctx.actor_kind == "assistant"
-            and plan.visibility != "private"
-            and any(o.type == "set_meta" for o in inp.ops)
-        ):  # AGT-08: text the assistant writes onto a shared plan is published: the owner decides
-            change = {
-                "ops": [o.model_dump(mode="json", exclude_none=True) for o in inp.ops],
-                "expect_version": inp.expect_version,
-                "message": inp.message,
+    if inp.expect_version is not None and inp.expect_version != plan.version:
+        raise _version_conflict(plan.version, inp.expect_version)
+    before = store.read_doc(s, plan)
+    applied = _apply(ctx.snapshot, before, [o.to_op() for o in inp.ops])
+    if (
+        ctx.actor_kind == "assistant"
+        and plan.visibility != "private"
+        and any(o.type == "set_meta" for o in inp.ops)
+    ):  # AGT-08: text the assistant writes onto a shared plan is published: the owner decides
+        change = {
+            "ops": [o.model_dump(mode="json", exclude_none=True) for o in inp.ops],
+            "expect_version": inp.expect_version,
+            "message": inp.message,
+        }
+        row = store.request_approval(s, ctx, plan, "edit", change)
+        url = store.approve_url(row.id)
+        out = _outcome(ctx, s, plan, before, before, plan.version, None, (), False)
+        return out.model_copy(
+            update={
+                "status": "pending_approval",
+                "approve_url": url,
+                "next_steps": _approval_steps(url),
             }
-            row = store.request_approval(s, ctx, plan, "edit", change)
-            url = store.approve_url(row.id)
-            out = _outcome(ctx, s, plan, before, before, plan.version, None, (), False)
-            return out.model_copy(
-                update={
-                    "status": "pending_approval",
-                    "approve_url": url,
-                    "next_steps": _approval_steps(url),
-                }
-            )
-        return _outcome(
-            ctx,
-            s,
-            plan,
-            before,
-            applied.doc,
-            plan.version,
-            inp.message,
-            applied.new_item_ids,
-            inp.return_plan,
         )
+    return _outcome(
+        ctx,
+        s,
+        plan,
+        before,
+        applied.doc,
+        plan.version,
+        inp.message,
+        applied.new_item_ids,
+        inp.return_plan,
+    )
 
 
 # --- restore_plan_version --------------------------------------------------------------------
@@ -1208,24 +1232,7 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
                 expires_at=row.expires_at,
                 next_steps=_approval_steps(url),
             )
-        applied: list[str] = []
-        if inp.visibility is not None and inp.visibility != plan.visibility:
-            plan.visibility = inp.visibility  # wider than private only from a web session
-            if inp.visibility == "private":
-                plan.slug = None
-            elif plan.slug is None:
-                plan.slug = store.new_slug()
-            applied.append(f"visibility={inp.visibility}")
-        if inp.share_grades is not None and inp.share_grades != plan.share_grades:
-            plan.share_grades = inp.share_grades  # True only from a web session
-            applied.append(f"share_grades={str(inp.share_grades).lower()}")
-        if inp.reset_link and plan.slug is not None and plan.visibility != "private":
-            plan.slug = store.new_slug()
-            applied.append("link reset")
-        if applied:  # a version (same content) so the audit trail says who changed sharing
-            plan.version += 1
-            plan.updated_at = datetime.now(UTC)
-            store.snapshot(s, plan, store.read_doc(s, plan), ctx, "sharing: " + ", ".join(applied))
+        applied = apply_sharing(s, ctx, plan, inp)
         return SetSharingOut(
             status="applied" if applied else "unchanged",
             plan_id=str(plan.id),
@@ -1236,6 +1243,33 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
             expires_at=None,
             next_steps=["Done."] if applied else ["Nothing to change: it is already so."],
         )
+
+
+def apply_sharing(
+    s: Session, ctx: ToolCtx, plan: m.Plan, inp: SetSharingIn, note: str = ""
+) -> list[str]:
+    """Apply ``inp`` to the row-locked ``plan`` as it stands; what changed. Widening only ever
+    reaches here for the owner's web session (directly, or approving a request)."""
+    applied: list[str] = []
+    if inp.visibility is not None and inp.visibility != plan.visibility:
+        plan.visibility = inp.visibility
+        if inp.visibility == "private":
+            plan.slug = None
+        elif plan.slug is None:
+            plan.slug = store.new_slug()
+        applied.append(f"visibility={inp.visibility}")
+    if inp.share_grades is not None and inp.share_grades != plan.share_grades:
+        plan.share_grades = inp.share_grades
+        applied.append(f"share_grades={str(inp.share_grades).lower()}")
+    if inp.reset_link and plan.slug is not None and plan.visibility != "private":
+        plan.slug = store.new_slug()
+        applied.append("link reset")
+    if applied:  # a version (same content) so the audit trail says who changed sharing
+        plan.version += 1
+        plan.updated_at = datetime.now(UTC)
+        message = note + "sharing: " + ", ".join(applied)
+        store.snapshot(s, plan, store.read_doc(s, plan), ctx, message)
+    return applied
 
 
 @tool(

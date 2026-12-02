@@ -25,7 +25,7 @@ export type Plan = {
 export type FixOp = { type: "add" | "remove" | "update"; code?: string | null; item_id?: string | null; start_term?: string | null };
 export type Version = { plan: Plan; label: string; at: number };
 /** One local plan: its snapshots, the one shown (`cursor`), and view settings that are not part of the plan. */
-export type LocalPlan = { id: string; versions: Version[]; cursor: number; until?: string | null; summer?: boolean };
+export type LocalPlan = { id: string; versions: Version[]; cursor: number; until?: string | null; summer?: boolean; account_id?: string };
 export type Store = { v: 1; active: string | null; plans: LocalPlan[] };
 
 export const KEY = "plans";
@@ -163,6 +163,39 @@ export function stripGrades(plan: Plan): Plan {
   };
 }
 
+/**
+ * The edit_plan ops that put a local plan's grades back on its account copy: create_plan(from_plan_json) refuses
+ * grades (a link or an agent's JSON must never carry them), so a signed-in import sends the plan without them and
+ * then this one batch (PLAN-01). Item ids are kept by create_plan, so they still match.
+ */
+export const gradeOps = (plan: Plan) =>
+  plan.items.filter((i) => i.grade != null).map((i) => ({ type: "update" as const, item_id: i.item_id, grade: i.grade as number }));
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** A same-origin POST of a signed-in tool: its JSON answer, or null when it failed. */
+export type PostTool = (path: "/api/v1/create_plan" | "/api/v1/edit_plan", body: object) => Promise<Record<string, unknown> | null>;
+
+/**
+ * Imports a local plan into the signed-in account (PLAN-01): create_plan without grades, then the grades in one
+ * edit_plan. `accountId` is the account plan once it exists: the caller stores it on the local plan, so a retry (after
+ * a failed grades call, or a copy another tab saved back) sends only the grades again and never a second plan.
+ * `done`: the account has the whole plan and the local copy may go.
+ * shortcut: a create_plan whose answer is lost still leaves the local plan without `account_id`, so a retry makes a
+ * second account plan; an idempotency key on create_plan would close that.
+ */
+export async function importToAccount(local: LocalPlan, title: string, post: PostTool): Promise<{ accountId: string | null; done: boolean }> {
+  const plan = current(local);
+  let accountId = local.account_id ?? null;
+  if (!accountId) {
+    const made = await post("/api/v1/create_plan", { title, from_plan_json: stripGrades(plan) });
+    if (typeof made?.plan_id !== "string") return { accountId: null, done: false };
+    accountId = made.plan_id;
+  }
+  const ops = gradeOps(plan);
+  const done = !ops.length || !!(await post("/api/v1/edit_plan", { plan_id: accountId, ops }));
+  return { accountId, done };
+}
+
 // --- edits ----------------------------------------------------------------------------------
 
 /**
@@ -258,7 +291,8 @@ export function parseStore(raw: string | null): { store: Store; unreadable: bool
     }
     if (!versions.length) continue;
     const cursor = Number.isInteger(p.cursor) ? Math.min(Math.max(p.cursor, 0), versions.length - 1) : versions.length - 1;
-    plans.push({ id: p.id.slice(0, 40), versions, cursor, until: typeof p.until === "string" && TERM.test(p.until) ? p.until : null, summer: p.summer === true });
+    const account = typeof p.account_id === "string" && UUID.test(p.account_id) ? { account_id: p.account_id } : {};
+    plans.push({ id: p.id.slice(0, 40), versions, cursor, until: typeof p.until === "string" && TERM.test(p.until) ? p.until : null, summer: p.summer === true, ...account });
     if (plans.length === MAX_PLANS) break;
   }
   const active = plans.some((p) => p.id === d.active) ? d.active! : (plans[0]?.id ?? null);

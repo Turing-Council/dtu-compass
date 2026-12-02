@@ -82,7 +82,8 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
    either). Over that: 429 `assistant_busy`.
 5. A change the assistant makes to the title, description or other details (`set_meta`) of a plan
    that is not private is not applied: it becomes a `pending_approval` row with action `edit`
-   (AGT-08), like making a plan public. Item edits and every edit of a private plan apply directly.
+   (AGT-08), like making a plan public; the owner approves it on `/approvals`. Item edits and every
+   edit of a private plan apply directly.
 
 ## Sentry (OPS-03, ADR-009)
 
@@ -279,4 +280,4 @@ Connect an agent: `claude mcp add --transport http dtu-compass https://<api host
 - Only the SHA-256 of a token is stored; a lost token cannot be recovered, create another. `last_used_at` is written at most once a minute per token. Tokens never appear in logs.
 - Without a token, `/mcp` answers 401 with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`. That document names **no authorisation server** until the broker decision (#79); clients that cannot run OAuth use a token. A call needing a scope the token lacks is a tool result `insufficient_scope` (HTTP 200), not the 403 challenge of the MCP authorisation spec: write tools are hidden from `tools/list` for read-only tokens and a token's scopes never change; revisit with OAuth step-up (#79).
 - Write calls are limited to 5 a second per user, counted in Postgres (`write_rate`; rows older than a minute are removed by the next write). A batch of up to 100 `edit_plan` ops is one call.
-- Called by an agent (MCP or the assistant), `set_sharing` (to unlisted or public, or grades on) and `delete_plan` only file a `pending_approval` row and return `approve_url` (`<SITE_URL>/approvals/<id>`). The page that approves them is built with web sign-in; until then these rows only expire after 24 hours and nothing applies them. The owner's own web session (REST with the session cookie) applies both directly, without a row.
+- Called by an agent (MCP or the assistant), `set_sharing` (to unlisted or public, or grades on) and `delete_plan` only file a `pending_approval` row and return `approve_url` (`<SITE_URL>/approvals/<id>`). With web sign-in on (`AUTH_ENABLED`), the owner opens that page signed in and approves or rejects (`list_approvals`, `decide_approval`: web-only tools, never on `/mcp` or for the assistant). Approving needs a council sign-in within the last 10 minutes (`web_session.auth_time`, migration 0009); an older one is sent through `/api/auth/login?reauth=1` (Keycloak `prompt=login`) and back. A request expires after 24 hours; an approved `edit` that no longer fits the plan is marked `stale` and changes nothing. Without web sign-in nothing applies them and they just expire. The owner's own web session (REST with the session cookie) applies both directly, without a row. Open requests: `SELECT action, requested_by_kind, client_id, created_at FROM pending_approval WHERE decided_at IS NULL AND expires_at > now();`.

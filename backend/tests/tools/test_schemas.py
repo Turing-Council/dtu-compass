@@ -135,6 +135,7 @@ def test_annotations_say_read_only(d: reg.ToolDef) -> None:
         "restore_plan_version": True,
         "set_sharing": False,  # cannot widen exposure by itself (AGT-08)
         "delete_plan": True,
+        "decide_approval": True,  # applies or deletes what an agent asked for (web only)
     }
     assert d.annotations["readOnlyHint"] is (d.name not in writes)
     assert d.annotations["openWorldHint"] is False

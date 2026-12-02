@@ -1,6 +1,85 @@
 {
   "components": {
     "schemas": {
+      "ApprovalOut": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "publish",
+              "unlist",
+              "share_grades",
+              "delete",
+              "edit"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "approval_id": {
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "client_id_untrusted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent: `oauth:<client>` or `pat:<id>`.",
+            "title": "Client Id Untrusted"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "plan_title_untrusted": {
+            "title": "Plan Title Untrusted",
+            "type": "string"
+          },
+          "requested_by": {
+            "enum": [
+              "assistant",
+              "mcp"
+            ],
+            "title": "Requested By",
+            "type": "string"
+          },
+          "requested_untrusted": {
+            "description": "What approving would change, one line each (an edit's text is the agent's).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Requested Untrusted",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approval_id",
+          "plan_id",
+          "plan_title_untrusted",
+          "action",
+          "requested_untrusted",
+          "requested_by",
+          "client_id_untrusted",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "ApprovalOut",
+        "type": "object"
+      },
       "AssistantMessageIn": {
         "properties": {
           "content": {
@@ -1389,6 +1468,88 @@
           "readme"
         ],
         "title": "DatasetDownloads",
+        "type": "object"
+      },
+      "DecideApprovalIn": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_id": {
+            "description": "From list_approvals.",
+            "maxLength": 36,
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "decision": {
+            "description": "Apply it, or drop it.",
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval_id",
+          "decision"
+        ],
+        "title": "DecideApprovalIn",
+        "type": "object"
+      },
+      "DecideApprovalOut": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_id": {
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "stale only: why it no longer applies.",
+            "title": "Message"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "plan_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan's version now (null once deleted).",
+            "title": "Plan Version"
+          },
+          "status": {
+            "description": "stale: the plan changed since the request; nothing was applied.",
+            "enum": [
+              "applied",
+              "deleted",
+              "rejected",
+              "stale"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "approval_id",
+          "plan_id",
+          "plan_version"
+        ],
+        "title": "DecideApprovalOut",
         "type": "object"
       },
       "DeletePlanIn": {
@@ -3484,6 +3645,30 @@
         "title": "Links",
         "type": "object"
       },
+      "ListApprovalsIn": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "ListApprovalsIn",
+        "type": "object"
+      },
+      "ListApprovalsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "approvals": {
+            "description": "Open requests on your plans, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalOut"
+            },
+            "title": "Approvals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approvals"
+        ],
+        "title": "ListApprovalsOut",
+        "type": "object"
+      },
       "ListTemplatesIn": {
         "additionalProperties": false,
         "properties": {
@@ -4012,7 +4197,8 @@
               "publish",
               "unlist",
               "share_grades",
-              "delete"
+              "delete",
+              "edit"
             ],
             "title": "Action",
             "type": "string"
@@ -6717,6 +6903,98 @@
         ]
       }
     },
+    "/api/v1/decide_approval": {
+      "post": {
+        "description": "Web app only. Approve or reject one open request. Approving applies exactly the requested\nchange as you, and needs a sign-in within the last 10 minutes.",
+        "operationId": "decide_approval",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideApprovalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecideApprovalOut"
+                }
+              }
+            },
+            "description": "Tool output"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too many calls from this address (see Retry-After)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Catalogue not loaded yet"
+          }
+        },
+        "summary": "decide_approval",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
     "/api/v1/delete_plan": {
       "post": {
         "description": "Ask to delete one of your plans. NEVER applied by this tool: it files a request and returns\n`status: \"pending_approval\"` with an `approve_url`; the student must open it signed in to the\nweb app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`. (Only\nthe student's own signed-in web app deletes directly: `status: \"deleted\"`.)\nTypical sequence: delete_plan(plan_id) -> tell the student the approve_url.",
@@ -7420,6 +7698,98 @@
           }
         },
         "summary": "get_shared_plan",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/api/v1/list_approvals": {
+      "post": {
+        "description": "Web app only. The open requests (sharing, delete, or an assistant's edit of a shared plan's\ntext) that agents filed on your plans, waiting for you to approve or reject.",
+        "operationId": "list_approvals",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListApprovalsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListApprovalsOut"
+                }
+              }
+            },
+            "description": "Tool output"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too many calls from this address (see Retry-After)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Catalogue not loaded yet"
+          }
+        },
+        "summary": "list_approvals",
         "tags": [
           "tools"
         ]

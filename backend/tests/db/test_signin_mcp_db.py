@@ -336,7 +336,7 @@ def test_rest_routes_of_sign_in_tools_exist_but_refuse_personal_tokens(
     assert "securitySchemes" not in spec.get("components", {})
     for name, d in reg.REGISTRY.tools.items():
         op = spec["paths"][f"/api/v1/{name}"][d.http.lower()]  # still generated (parity)
-        assert ("401" in op["responses"]) is (d.auth == "user"), name
+        assert ("401" in op["responses"]) is (d.auth != "public"), name
         assert not op.get("security")
     for header in ({}, bearer(tok), bearer("dtuca_pat_x")):  # a valid token changes nothing
         for name in ("get_me", "create_plan", "edit_plan"):
@@ -352,10 +352,17 @@ def test_rest_routes_of_sign_in_tools_exist_but_refuse_personal_tokens(
                        headers=bearer("garbage")).status_code == 200  # fmt: skip
 
 
-def test_no_tool_or_route_can_approve_anything() -> None:
-    assert not [n for n in reg.REGISTRY.tools if "approv" in n]
+def test_only_web_only_tools_can_approve_anything() -> None:
+    approving = [d for n, d in reg.REGISTRY.tools.items() if "approv" in n]
+    assert {d.name for d in approving} == {"list_approvals", "decide_approval"}
+    assert all(d.auth == "web" for d in approving)  # never /mcp, never the assistant
+    offered = {t["function"]["name"] for t in reg.openai_tools(reg.REGISTRY, frozenset(BOTH))}
+    assert not [n for n in offered if "approv" in n]
     spec_paths = create_app().openapi()["paths"]
-    assert not [p for p in spec_paths if "approv" in p]
+    assert [p for p in spec_paths if "approv" in p] == [
+        "/api/v1/list_approvals",
+        "/api/v1/decide_approval",
+    ]
 
 
 # --- tokens: format, storage, timing, logging, last_used_at ------------------------------------

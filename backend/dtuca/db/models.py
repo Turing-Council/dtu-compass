@@ -410,6 +410,9 @@ class WebSession(Base):
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # When the council last authenticated the user (ID token ``auth_time``): approving needs a
+    # recent one (AGT-08). NULL: unknown, never recent.
+    auth_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PersonalToken(Base):
@@ -461,13 +464,15 @@ class PlanVersion(Base):
 
 class PendingApproval(Base):
     """AGT-08: an owner-approval action an agent asked for. ``change_json`` is the whole requested
-    change (visibility / share_grades / reset_link). Nothing here is applied by a token."""
+    change (visibility / share_grades / reset_link, or an ``edit``'s ops). Nothing here is applied
+    by a token: only the owner's ``decide_approval`` in the web app. ``decision`` ``stale``: an
+    approved ``edit`` that no longer applied to the plan, so nothing changed."""
 
     __tablename__ = "pending_approval"
     __table_args__ = (
         _check_in("action", ("publish", "unlist", "share_grades", "delete", "edit")),
         _check_in("requested_by_kind", ("assistant", "mcp")),
-        _check_in("decision", ("approved", "rejected")),
+        _check_in("decision", ("approved", "rejected", "stale")),
         Index("ix_pending_approval_plan", "plan_id"),
     )
 

@@ -179,9 +179,11 @@ async def test_streams_an_answer_with_page_context_and_rules(
                  datetime.now(UTC).date().isoformat(), "\"info\""):  # fmt: skip
         assert rule in system["content"], rule
     assert rest == [*history, {"role": "user", "content": "Is it hard?"}]
-    # the assistant is offered what a signed-in web user may call, as strict function definitions
+    # the assistant is offered what a signed-in web user may call, as strict function definitions,
+    # except the web-only ones (approvals: AGT-08)
     names = {t["function"]["name"] for t in req["tools"]}
-    assert names == set(reg.REGISTRY.tools) and all(t["function"]["strict"] for t in req["tools"])
+    assert names == {n for n, d in reg.REGISTRY.tools.items() if d.auth != "web"}
+    assert all(t["function"]["strict"] for t in req["tools"])
     assert llm.headers[0]["authorization"] == f"Bearer {KEY}"
     assert KEY not in json.dumps(llm.requests)
 
