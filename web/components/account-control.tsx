@@ -41,11 +41,11 @@ export function AccountControl({ texts, accountHref }: { texts: Texts; accountHr
   };
   return (
     <>
-      <a href={accountHref} title={texts.signedInAs.replace("{name}", me.display_name)} className={LINK}>
+      <a href={accountHref} className={LINK}>
         {texts.account}
       </a>
       {/* A plain button styled like the other header links (the ui/Button's client code would cost every route ~20 KB). */}
-      <button type="button" onClick={signOut} className={LINK}>
+      <button type="button" onClick={signOut} title={texts.signedInAs.replace("{name}", me.display_name)} className={LINK}>
         {texts.signOut}
       </button>
     </>
