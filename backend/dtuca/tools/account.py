@@ -1,0 +1,210 @@
+"""The account page's web-only tools (ACC-03, ACC-05, AGT-07, SEC-05; 02-architecture §5.3, §7):
+the display name, and personal access tokens.
+
+``auth="web"`` like the approvals: ``invoke`` runs them only for the signed-in browser
+(``CallerKind.WEB_SESSION``); ``/mcp``, personal and OAuth tokens and the assistant never see them,
+so a token can never mint, list or revoke tokens, and no agent can rename the student (§5.3:
+credentials; identity).
+
+- **Shown once.** ``create_personal_token`` returns the plain ``dtuca_pat_...`` in its answer and
+  nowhere else (``Cache-Control: no-store``); only its SHA-256 is stored (``dtuca.auth``). Listing
+  never returns a hash.
+- **Recent sign-in.** Creating one needs a council sign-in within ``approvals.RECENT_SIGN_IN``, as
+  approving does: a browser left signed in cannot be used to mint a lasting credential. Listing and
+  revoking (which only takes access away) do not.
+- **Cap.** ``MAX_TOKENS`` live (unrevoked) tokens per user, checked under the user's row lock
+  (``plan_store.lock_user``), so two creates at once cannot both pass it. 10: one per agent client
+  or device with room to spare, while bounding how many lasting credentials one account can have
+  out at a time. Revoked tokens do not count; their rows stay so ``plan_version.client_id``
+  (``pat:<id>``) still names a token.
+"""
+
+from datetime import datetime
+from typing import Literal, cast
+from uuid import UUID
+
+from pydantic import Field
+from sqlalchemy import ColumnElement, and_, func, select
+
+from dtuca import auth
+from dtuca.db import models as m
+from dtuca.tools import plan_store as store
+from dtuca.tools.approvals import signed_in_recently
+from dtuca.tools.my_plans import ProfileOut, _Model, _profile, _user
+from dtuca.tools.registry import ToolCtx, ToolError, tool
+
+MAX_TOKENS = 10
+
+
+class UpdateDisplayNameIn(_Model):
+    display_name: str = Field(
+        max_length=80, description="Shown on your shared plans; empty means anonymous."
+    )
+
+
+@tool(
+    "update_display_name",
+    """
+    Web app only. The name shown on your shared plans; empty means "anonymous".
+    Returns the profile.
+    """,
+    auth="web",
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    },
+    http="POST",
+)
+def update_display_name(ctx: ToolCtx, inp: UpdateDisplayNameIn) -> ProfileOut:
+    with ctx.db() as s, s.begin():
+        store.lock_user(s, ctx)
+        user = _user(s, ctx)
+        user.display_name = inp.display_name.strip() or "anonymous"
+        return ProfileOut(**_profile(user))
+
+
+Scope = Literal["plans:read", "plans:write"]
+
+
+class TokenOut(_Model):
+    token_id: str
+    name_untrusted: str
+    scopes: list[Scope]
+    created_at: datetime
+    last_used_at: datetime | None = Field(description="Updated at most once a minute.")
+
+
+class ListPersonalTokensIn(_Model):
+    pass
+
+
+class ListPersonalTokensOut(_Model):
+    tokens: list[TokenOut] = Field(description="Your live (unrevoked) tokens, newest first.")
+    max_tokens: int
+
+
+class CreatePersonalTokenIn(_Model):
+    name: str = Field(min_length=1, max_length=80, description="What it is for, e.g. the client.")
+    scopes: list[Scope] = Field(
+        min_length=1, max_length=2, description="What it may do: plans:read, plans:write or both."
+    )
+
+
+class CreatePersonalTokenOut(TokenOut):
+    token: str = Field(description="The token itself. Shown only now: it is stored hashed.")
+
+
+class RevokePersonalTokenIn(_Model):
+    token_id: str = Field(max_length=36, description="From list_personal_tokens.")
+
+
+class RevokePersonalTokenOut(_Model):
+    token_id: str
+    revoked: Literal[True]
+
+
+def _out(t: m.PersonalToken) -> TokenOut:
+    return TokenOut(
+        token_id=str(t.id),
+        name_untrusted=t.name,
+        scopes=t.scopes,
+        created_at=t.created_at,
+        last_used_at=t.last_used_at,
+    )
+
+
+def _live(user_id: UUID | None) -> ColumnElement[bool]:
+    return and_(m.PersonalToken.user_id == user_id, m.PersonalToken.revoked_at.is_(None))
+
+
+@tool(
+    "list_personal_tokens",
+    """
+    Web app only. Your personal access tokens for agents without OAuth: name, scopes, when made
+    and last used. Never the token itself.
+    """,
+    auth="web",
+    http="POST",
+)
+def list_personal_tokens(ctx: ToolCtx, inp: ListPersonalTokensIn) -> ListPersonalTokensOut:
+    with ctx.db() as s:
+        rows = s.scalars(
+            select(m.PersonalToken)
+            .where(_live(ctx.user_id))
+            .order_by(m.PersonalToken.created_at.desc())
+        )
+        return ListPersonalTokensOut(tokens=[_out(t) for t in rows], max_tokens=MAX_TOKENS)
+
+
+@tool(
+    "create_personal_token",
+    """
+    Web app only. A new personal access token for an agent (`Authorization: Bearer dtuca_pat_...`
+    on /mcp). The token is in this answer only. Needs a sign-in within the last 10 minutes.
+    """,
+    auth="web",
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": False,
+    },
+    http="POST",
+)
+def create_personal_token(ctx: ToolCtx, inp: CreatePersonalTokenIn) -> CreatePersonalTokenOut:
+    if not signed_in_recently(ctx.auth_time):
+        raise ToolError(
+            "recent_sign_in_required",
+            "Creating a token needs a sign-in within the last 10 minutes.",
+            "Sign in again, then create the token.",
+            status=403,
+        )
+    user_id = cast(UUID, ctx.user_id)  # invoke: a web tool always has a user
+    with ctx.db() as s, s.begin():
+        store.lock_user(s, ctx)  # serialises this user's creates: the cap holds under races
+        live = s.scalar(select(func.count()).where(_live(ctx.user_id)))
+        if (live or 0) >= MAX_TOKENS:
+            raise ToolError(
+                "too_many_tokens",
+                f"You already have {MAX_TOKENS} tokens.",
+                "Revoke one you no longer use, then create a new one.",
+                status=409,
+            )
+        row, token = auth.create_token(s, user_id, inp.name, sorted(set(inp.scopes)))
+        s.refresh(row)  # created_at is the server's
+        return CreatePersonalTokenOut(**_out(row).model_dump(), token=token)
+
+
+@tool(
+    "revoke_personal_token",
+    """
+    Web app only. Revoke one of your personal access tokens: agents using it lose access at
+    once.
+    """,
+    auth="web",
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": True,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    },
+    http="POST",
+)
+def revoke_personal_token(ctx: ToolCtx, inp: RevokePersonalTokenIn) -> RevokePersonalTokenOut:
+    not_found = ToolError(
+        "token_not_found",
+        "You have no such token, or it is already revoked.",
+        "Reload the account page to see your tokens.",
+        status=404,
+    )
+    try:
+        tid = UUID(inp.token_id)
+    except ValueError:
+        raise not_found from None
+    user_id = cast(UUID, ctx.user_id)  # invoke: a web tool always has a user
+    with ctx.db() as s, s.begin():
+        if not auth.revoke_token(s, tid, user_id):
+            raise not_found
+    return RevokePersonalTokenOut(token_id=str(tid), revoked=True)

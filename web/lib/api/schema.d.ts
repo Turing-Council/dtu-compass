@@ -64,6 +64,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/create_personal_token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * create_personal_token
+         * @description Web app only. A new personal access token for an agent (`Authorization: Bearer dtuca_pat_...`
+         *     on /mcp). The token is in this answer only. Needs a sign-in within the last 10 minutes.
+         */
+        post: operations["create_personal_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/create_plan": {
         parameters: {
             query?: never;
@@ -373,6 +394,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/list_personal_tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * list_personal_tokens
+         * @description Web app only. Your personal access tokens for agents without OAuth: name, scopes, when made
+         *     and last used. Never the token itself.
+         */
+        post: operations["list_personal_tokens"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/list_templates": {
         parameters: {
             query?: never;
@@ -550,6 +592,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revoke_personal_token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * revoke_personal_token
+         * @description Web app only. Revoke one of your personal access tokens: agents using it lose access at
+         *     once.
+         */
+        post: operations["revoke_personal_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search_courses": {
         parameters: {
             query?: never;
@@ -640,6 +703,27 @@ export interface paths {
          *     Typical sequence: set_sharing(visibility="unlisted") -> tell the student the approve_url.
          */
         post: operations["set_sharing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/update_display_name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * update_display_name
+         * @description Web app only. The name shown on your shared plans; empty means "anonymous".
+         *     Returns the profile.
+         */
+        post: operations["update_display_name"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1147,6 +1231,43 @@ export interface components {
             remarks_untrusted: string | null;
             /** Scope And Form Untrusted */
             scope_and_form_untrusted: string | null;
+        };
+        /** CreatePersonalTokenIn */
+        CreatePersonalTokenIn: {
+            /**
+             * Name
+             * @description What it is for, e.g. the client.
+             */
+            name: string;
+            /**
+             * Scopes
+             * @description What it may do: plans:read, plans:write or both.
+             */
+            scopes: ("plans:read" | "plans:write")[];
+        };
+        /** CreatePersonalTokenOut */
+        CreatePersonalTokenOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Used At
+             * @description Updated at most once a minute.
+             */
+            last_used_at: string | null;
+            /** Name Untrusted */
+            name_untrusted: string;
+            /** Scopes */
+            scopes: ("plans:read" | "plans:write")[];
+            /**
+             * Token
+             * @description The token itself. Shown only now: it is stored hashed.
+             */
+            token: string;
+            /** Token Id */
+            token_id: string;
         };
         /** CreatePlanIn */
         CreatePlanIn: {
@@ -2111,6 +2232,18 @@ export interface components {
              */
             approvals: components["schemas"]["ApprovalOut"][];
         };
+        /** ListPersonalTokensIn */
+        ListPersonalTokensIn: Record<string, never>;
+        /** ListPersonalTokensOut */
+        ListPersonalTokensOut: {
+            /** Max Tokens */
+            max_tokens: number;
+            /**
+             * Tokens
+             * @description Your live (unrevoked) tokens, newest first.
+             */
+            tokens: components["schemas"]["TokenOut"][];
+        };
         /** ListTemplatesIn */
         ListTemplatesIn: {
             /**
@@ -2765,6 +2898,24 @@ export interface components {
              */
             version: number;
         };
+        /** RevokePersonalTokenIn */
+        RevokePersonalTokenIn: {
+            /**
+             * Token Id
+             * @description From list_personal_tokens.
+             */
+            token_id: string;
+        };
+        /** RevokePersonalTokenOut */
+        RevokePersonalTokenOut: {
+            /**
+             * Revoked
+             * @constant
+             */
+            revoked: true;
+            /** Token Id */
+            token_id: string;
+        };
         /** SearchCoursesIn */
         SearchCoursesIn: {
             /**
@@ -3107,6 +3258,25 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** TokenOut */
+        TokenOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Used At
+             * @description Updated at most once a minute.
+             */
+            last_used_at: string | null;
+            /** Name Untrusted */
+            name_untrusted: string;
+            /** Scopes */
+            scopes: ("plans:read" | "plans:write")[];
+            /** Token Id */
+            token_id: string;
+        };
         /** Turn */
         Turn: {
             /** Content */
@@ -3140,6 +3310,14 @@ export interface components {
              * @description Basket courses it lists as a prerequisite.
              */
             via: string[];
+        };
+        /** UpdateDisplayNameIn */
+        UpdateDisplayNameIn: {
+            /**
+             * Display Name
+             * @description Shown on your shared plans; empty means anonymous.
+             */
+            display_name: string;
         };
         /** UpdateMeIn */
         UpdateMeIn: {
@@ -3391,6 +3569,84 @@ export interface operations {
                 };
             };
             /** @description Assistant not configured, or no catalogue */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_personal_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePersonalTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Tool output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatePersonalTokenOut"];
+                };
+            };
+            /** @description Not signed in on the web (or /mcp) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many calls from this address (see Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Catalogue not loaded yet */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4189,6 +4445,84 @@ export interface operations {
             };
         };
     };
+    list_personal_tokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListPersonalTokensIn"];
+            };
+        };
+        responses: {
+            /** @description Tool output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPersonalTokensOut"];
+                };
+            };
+            /** @description Not signed in on the web (or /mcp) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many calls from this address (see Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Catalogue not loaded yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_templates: {
         parameters: {
             query?: never;
@@ -4567,6 +4901,84 @@ export interface operations {
             };
         };
     };
+    revoke_personal_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokePersonalTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Tool output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokePersonalTokenOut"];
+                };
+            };
+            /** @description Not signed in on the web (or /mcp) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many calls from this address (see Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Catalogue not loaded yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     search_courses: {
         parameters: {
             query?: {
@@ -4783,6 +5195,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetSharingOut"];
+                };
+            };
+            /** @description Not signed in on the web (or /mcp) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Cross-site request refused (CSRF) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many calls from this address (see Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Catalogue not loaded yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_display_name: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDisplayNameIn"];
+            };
+        };
+        responses: {
+            /** @description Tool output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
                 };
             };
             /** @description Not signed in on the web (or /mcp) */

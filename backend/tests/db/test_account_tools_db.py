@@ -1,0 +1,204 @@
+"""The account page's web-only tools (ACC-03, ACC-05, SEC-05, SEC-07; ``dtuca.tools.account``):
+personal tokens shown once and stored hashed, listed without secrets, revoked, capped, created only
+after a recent sign-in, and never by a token, an agent or the assistant; the display name."""
+
+from collections.abc import Iterator
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from catalogue.course_fixtures import FixedSnapshot
+from fastapi.testclient import TestClient
+from mcp.shared.exceptions import MCPError
+from oidc_mock import SUB, MockIssuer
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from db.signin import ORIGIN, ctx_for, make_snapshot, make_user, mcp_client
+from db.test_web_signin_db import (  # noqa: F401  (the autouse fixtures: env, caches)
+    SAME,
+    SITE,
+    _env,
+    _fresh_caches,
+    me,
+    sign_in,
+)
+from dtuca import auth
+from dtuca.api.app import create_app
+from dtuca.db import models as m
+from dtuca.tools import account
+from dtuca.tools import registry as reg
+from dtuca.tools.registry import CallerKind, ToolError
+
+pytestmark = pytest.mark.db
+
+SNAP = make_snapshot()
+WEB_TOOLS = (
+    ("create_personal_token", {"name": "x", "scopes": ["plans:read"]}),
+    ("list_personal_tokens", {}),
+    ("revoke_personal_token", {"token_id": str(uuid4())}),
+    ("update_display_name", {"display_name": "Agent was here"}),
+)
+
+
+@pytest.fixture
+def client(factory: sessionmaker[Session], issuer: MockIssuer) -> Iterator[TestClient]:
+    app = create_app(FixedSnapshot(SNAP), sessions=factory)
+    with TestClient(app, base_url=SITE, follow_redirects=False) as c:
+        r = sign_in(c, issuer)
+        assert r.status_code == 303, r.text
+        yield c
+
+
+def rest(c: TestClient, tool: str, **body: Any) -> Any:
+    return c.post(f"/api/v1/{tool}", json=body, headers=SAME)
+
+
+def create(c: TestClient, name: str = "laptop", scopes: tuple[str, ...] = ("plans:read",)) -> Any:
+    return rest(c, "create_personal_token", name=name, scopes=list(scopes))
+
+
+def age_sign_in(f: sessionmaker[Session], by: timedelta) -> None:
+    with f.begin() as s:
+        s.execute(update(m.WebSession).values(auth_time=datetime.now(UTC) - by))
+
+
+def test_a_token_is_shown_once_stored_hashed_and_works_on_mcp(
+    client: TestClient, factory: sessionmaker[Session]
+) -> None:
+    r = create(client, "Claude Desktop", ("plans:write", "plans:read"))
+    assert r.status_code == 200, r.text
+    assert r.headers["cache-control"] == "no-store"
+    out = r.json()
+    token = out.pop("token")
+    assert token.startswith(auth.PREFIX)
+    assert out["name_untrusted"] == "Claude Desktop" and out["last_used_at"] is None
+    assert out["scopes"] == ["plans:read", "plans:write"]  # sorted
+    with factory() as s:
+        row = s.scalars(select(m.PersonalToken)).one()
+        assert row.hash == auth.hash_token(token) and token not in (row.hash, row.name)
+        uid = s.scalar(select(m.AppUser.id).where(m.AppUser.idp_subject == SUB))
+    p = auth.authenticate(factory, f"Bearer {token}", ORIGIN)
+    assert (p.user_id, p.scopes) == (uid, frozenset({"plans:read", "plans:write"}))
+
+    listed = rest(client, "list_personal_tokens").json()
+    assert listed["max_tokens"] == account.MAX_TOKENS
+    [t] = listed["tokens"]
+    assert t["token_id"] == out["token_id"] and t["last_used_at"] is not None  # used just now
+    assert "token" not in t and "hash" not in t and token not in str(listed)
+
+
+def test_scopes_must_be_a_non_empty_subset(client: TestClient) -> None:
+    for scopes in ((), ("plans:admin",), ("plans:read", "admin")):
+        r = create(client, scopes=scopes)
+        assert (r.status_code, r.json()["code"]) == (422, "invalid_input"), scopes
+    assert (create(client, name="").status_code, create(client, name="x" * 81).status_code) == (
+        422,
+        422,
+    )
+    assert rest(client, "list_personal_tokens").json()["tokens"] == []
+
+
+def test_revoking_ends_access_and_only_for_your_own_tokens(
+    client: TestClient, factory: sessionmaker[Session]
+) -> None:
+    out = create(client).json()
+    _, others = make_user(factory)
+    with factory() as s:
+        other_id = s.scalar(
+            select(m.PersonalToken.id).where(m.PersonalToken.hash == auth.hash_token(others))
+        )
+    for tid in (str(other_id), "not-a-uuid", str(uuid4())):
+        r = rest(client, "revoke_personal_token", token_id=tid)
+        assert (r.status_code, r.json()["code"]) == (404, "token_not_found")
+    auth.authenticate(factory, f"Bearer {others}", ORIGIN)  # someone else's still works
+
+    r = rest(client, "revoke_personal_token", token_id=out["token_id"])
+    assert r.json() == {"token_id": out["token_id"], "revoked": True}
+    with pytest.raises(auth.AuthError):
+        auth.authenticate(factory, f"Bearer {out['token']}", ORIGIN)
+    assert rest(client, "list_personal_tokens").json()["tokens"] == []
+    again = rest(client, "revoke_personal_token", token_id=out["token_id"])
+    assert again.status_code == 404
+
+
+def test_live_tokens_are_capped_and_revoking_frees_a_place(client: TestClient) -> None:
+    made = [create(client, f"t{n}").json() for n in range(account.MAX_TOKENS)]
+    r = create(client)
+    assert (r.status_code, r.json()["code"]) == (409, "too_many_tokens")
+    rest(client, "revoke_personal_token", token_id=made[0]["token_id"])
+    assert create(client).status_code == 200
+    assert len(rest(client, "list_personal_tokens").json()["tokens"]) == account.MAX_TOKENS
+
+
+def test_creating_needs_a_recent_sign_in_listing_and_revoking_do_not(
+    client: TestClient, factory: sessionmaker[Session]
+) -> None:
+    tid = create(client).json()["token_id"]
+    for by in (timedelta(minutes=11), timedelta(minutes=-2)):  # too old, or "in the future"
+        age_sign_in(factory, by)
+        r = create(client)
+        assert (r.status_code, r.json()["code"]) == (403, "recent_sign_in_required")
+    assert len(rest(client, "list_personal_tokens").json()["tokens"]) == 1
+    assert rest(client, "revoke_personal_token", token_id=tid).status_code == 200
+    age_sign_in(factory, timedelta(minutes=9))
+    assert create(client).status_code == 200
+
+
+async def test_no_token_agent_or_assistant_can_reach_the_account_tools(
+    client: TestClient, factory: sessionmaker[Session]
+) -> None:
+    _, tok = make_user(factory)
+    pat = ctx_for(SNAP, factory, tok)
+    for ctx in (  # a PAT (minting a PAT with a PAT), an OAuth agent, the assistant
+        pat,
+        replace(pat, caller=CallerKind.MCP_OAUTH, client_id="oauth:agent"),
+        replace(
+            pat, caller=CallerKind.ASSISTANT, actor_kind="assistant", auth_time=datetime.now(UTC)
+        ),
+    ):
+        for name, args in WEB_TOOLS:
+            d = reg.REGISTRY.tools[name]
+            with pytest.raises(ToolError) as e:
+                await reg.invoke(d, ctx, reg.validate_input(d, args))
+            assert (e.value.status, e.value.code) == (403, "web_only")
+    names = {n for n, _ in WEB_TOOLS}
+    assert not names & {t["function"]["name"] for t in reg.openai_tools(scopes=pat.scopes)}
+    async with mcp_client(SNAP, factory, tok) as c:
+        assert not names & {t.name for t in (await c.list_tools()).tools}
+        with pytest.raises(MCPError, match="No tool named 'create_personal_token'"):
+            await c.call_tool("create_personal_token", WEB_TOOLS[0][1])
+    bare = TestClient(client.app, base_url=SITE)  # REST with a bearer, no session cookie
+    r = bare.post(
+        "/api/v1/create_personal_token",
+        json=WEB_TOOLS[0][1],
+        headers={**SAME, "Authorization": f"Bearer {tok}"},
+    )
+    assert r.status_code == 401
+    with factory() as s:
+        assert len(s.scalars(select(m.PersonalToken)).all()) == 1  # only make_user's
+
+
+def test_account_writes_need_a_same_origin_request(
+    client: TestClient, factory: sessionmaker[Session]
+) -> None:
+    for headers in ({}, {"Sec-Fetch-Site": "cross-site"}, {"Origin": "https://evil.example"}):
+        for name, args in WEB_TOOLS:
+            r = client.post(f"/api/v1/{name}", json=args, headers=headers)
+            assert (r.status_code, r.json()["code"]) == (403, "cross_site_request"), name
+    with factory() as s:
+        assert s.scalars(select(m.PersonalToken)).all() == []
+
+
+def test_display_name_is_changed_in_the_web_app_and_kept_on_sign_in(
+    client: TestClient, issuer: MockIssuer
+) -> None:
+    r = rest(client, "update_display_name", display_name="  Ada L.  ")
+    assert r.status_code == 200 and r.json()["display_name_untrusted"] == "Ada L."
+    assert sign_in(client, issuer).status_code == 303  # the council's name does not overwrite it
+    assert me(client)["display_name"] == "Ada L."
+    r = rest(client, "update_display_name", display_name=" ")
+    assert r.json()["display_name_untrusted"] == "anonymous"
+    assert rest(client, "update_display_name", display_name="x" * 81).status_code == 422
