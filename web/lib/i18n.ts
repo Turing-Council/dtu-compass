@@ -711,7 +711,7 @@ const en = {
       council: "Your Turing Council account and the AI assistants you connected",
     },
   },
-  // The assistant panel (AGT-06; components/assistant-*.tsx): plain text; `{name}` is filled in by the panel.
+  // The assistant panel (AGT-06; components/assistant-*.tsx): plain text. `steps`: what a tool step shows (lib/assistant.ts toolStep).
   assistant: {
     open: "Ask the assistant",
     title: "DTU Compass assistant",
@@ -723,7 +723,16 @@ const en = {
     send: "Send",
     stop: "Stop",
     thinking: "Thinking…",
-    tool: "Looking it up ({name})…",
+    steps: {
+      search: "Searching courses…",
+      courses: "Reading course details…",
+      readPlan: "Reading your plans…",
+      check: "Checking the plan…",
+      write: "Changing your plan…",
+      approval: "Asking for your approval…",
+      other: "Working…",
+    },
+    newTab: "opens in a new tab",
     stopped: "Stopped.",
     quota: "You've used today's assistant allowance. Ask again tomorrow; everything else works as usual.",
     budget: "The assistant has used this month's budget. It's back on the 1st; everything else works as usual.",
@@ -731,6 +740,7 @@ const en = {
     signedOut: "You were signed out. Sign in again to use the assistant.",
     signIn: "Sign in",
     off: "The assistant isn't available right now.",
+    tooLong: "That message is too long to send. Shorten it and try again.",
     failed: "The assistant couldn't answer. Try again.",
   },
   connect: {
@@ -1668,7 +1678,16 @@ const da: Dict = {
     send: "Send",
     stop: "Stop",
     thinking: "Tænker …",
-    tool: "Slår op ({name}) …",
+    steps: {
+      search: "Søger i kurser …",
+      courses: "Læser kursusoplysninger …",
+      readPlan: "Læser dine planer …",
+      check: "Tjekker planen …",
+      write: "Ændrer din plan …",
+      approval: "Beder om din godkendelse …",
+      other: "Arbejder …",
+    },
+    newTab: "åbner i en ny fane",
     stopped: "Stoppet.",
     quota: "Du har brugt dagens kvote hos assistenten. Spørg igen i morgen; alt andet virker som normalt.",
     budget: "Assistenten har brugt denne måneds budget. Den er tilbage den 1.; alt andet virker som normalt.",
@@ -1676,6 +1695,7 @@ const da: Dict = {
     signedOut: "Du er blevet logget ud. Log ind igen for at bruge assistenten.",
     signIn: "Log ind",
     off: "Assistenten er ikke tilgængelig lige nu.",
+    tooLong: "Beskeden er for lang til at blive sendt. Gør den kortere, og prøv igen.",
     failed: "Assistenten kunne ikke svare. Prøv igen.",
   },
   connect: {

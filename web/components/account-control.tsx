@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getMe } from "@/lib/me";
 
 type Texts = { signIn: string; signOut: string; signedInAs: string; account: string };
 type Me = { display_name: string } | null;
@@ -8,8 +9,9 @@ type Me = { display_name: string } | null;
 const LINK = "-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline";
 
 /**
- * Sign in, or the account page link and sign out, in the header (#87, ACC-03). Asks the api who is signed in from the browser, so CDN-cached pages stay
- * the same for everyone (02-architecture §4.6). Renders nothing until it knows, and nothing at all when the api has
+ * Sign in, or the account page link and sign out, in the header (#87, ACC-03). Asks the api who is signed in from the
+ * browser (lib/me.ts: one request, shared with the assistant), so CDN-cached pages stay the same for everyone
+ * (02-architecture §4.6). Renders nothing until it knows, and nothing at all when the api has
  * no web sign-in (AUTH_ENABLED off: /api/auth/me is a 404). Sign-in is a plain link (a full page load through the
  * council sign-in); sign-out is a same-origin POST (CSRF-checked by the api; it also ends the Keycloak session
  * server-side) whose answer is the page to load next.
@@ -17,10 +19,7 @@ const LINK = "-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underlin
 export function AccountControl({ texts, accountHref }: { texts: Texts; accountHref: string }) {
   const [me, setMe] = useState<Me | undefined>(undefined);
   useEffect(() => {
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : undefined))
-      .then((body: { user: Me } | undefined) => setMe(body ? body.user : undefined))
-      .catch(() => setMe(undefined));
+    void getMe().then((body) => setMe(body?.user));
   }, []);
 
   if (me === undefined) return null;

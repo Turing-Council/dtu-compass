@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { Dict } from "@/lib/i18n";
+import { getMe } from "@/lib/me";
 
 export type AssistantStrings = Dict["assistant"];
 /** What the panel tells the page: a turn started, or a tool that writes to an account plan succeeded. */
@@ -19,9 +20,8 @@ export type AssistantProps = {
 const Panel = dynamic(() => import("./assistant-panel"), { ssr: false, loading: () => null });
 
 /**
- * The built-in assistant (AGT-06) for a signed-in student, when the api has it on. It asks the api once, with an
- * empty message the api turns away before anything else runs (no model call, no quota): 422 means the assistant is
- * there for this student; 401 (signed out, or no web sign-in), 503 (not configured) or no answer hides it entirely.
+ * The built-in assistant (AGT-06) for a signed-in student, when the api has it on: `/api/auth/me` says both, and that
+ * answer is shared with the header (lib/me.ts), so this costs no request of its own. Otherwise it renders nothing.
  * The panel's code loads when it is first opened, so no route's first-load JS grows (PERF-03); it then stays mounted,
  * hidden when closed, so the conversation lasts as long as the page and is never stored (PRIV-05).
  */
@@ -31,10 +31,7 @@ export function AssistantLauncher(props: AssistantProps) {
   const [loaded, setLoaded] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    fetch(`/api/assistant/${crypto.randomUUID()}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(
-      (r) => setOn(r.status === 422),
-      () => setOn(false),
-    );
+    void getMe().then((me) => setOn(!!me?.user && me.assistant === true));
   }, []);
   if (!on) return null;
   const close = () => {

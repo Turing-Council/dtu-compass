@@ -9,12 +9,13 @@
 // real per-IP limit (429 rate_limited with retry_after_seconds), `[mock:503]` like an API that is down.
 // `POST /__thresholds` {"MIN_SHARE_N": 2000, ...} changes the published thresholds and starts a new release id, like a
 // release that changed backend/dtuca/domain/metrics.py (an empty body restores the fixture's values).
-// `/api/auth/me` and `POST /api/auth/logout` answer like the api with web sign-in on (cookie `dtuca_session=mock`, or `assistant` below).
+// `/api/auth/me` and `POST /api/auth/logout` answer like the api with web sign-in and the assistant on (cookie
+// `dtuca_session=mock`, or `assistant` below).
 // Signed in that way, `list_approvals` has one open request (`decide_approval` answers without changing it), and
 // `create_plan` / `edit_plan` accept a local plan's import; `get_me` lists one account plan, which `get_plan` shows as
 // last changed by a connected agent with an open request; `delete_plan` answers "deleted" (nothing changes); signed out they answer 401 like the api.
 // `POST /api/assistant/{id}/messages` (cookie `dtuca_session=assistant`, its own signed-in student so parallel specs
-// never see its changes): `{}` is a 422 (the panel's probe), a message containing `[mock:429]` the daily quota; any
+// never see its changes): a message containing `[mock:429]` is over the daily quota; any
 // other streams a scripted turn: edit_plan on the account plan (which `get_plan` then shows as a new version made by
 // the assistant), then an answer with a course link and an injected external link. `restore_plan_version` adds one.
 // `GET /__calls` returns every API request seen so far and clears the log (`?keep` leaves it), for tests that count calls.
@@ -477,7 +478,7 @@ createServer(async (req, res) => {
       "content-type": "application/json",
       ...(url.pathname === "/api/auth/logout" ? { "set-cookie": "dtuca_session=; Path=/; Max-Age=0" } : {}),
     });
-    return res.end(JSON.stringify(url.pathname === "/api/auth/me" ? { user: signedIn ? { display_name: "Ada" } : null } : { redirect_to: "/" }));
+    return res.end(JSON.stringify(url.pathname === "/api/auth/me" ? { user: signedIn ? { display_name: "Ada" } : null, assistant: true } : { redirect_to: "/" }));
   }
   calls.push(url.pathname + url.search + (body ? ` ${body}` : ""));
   const send = (status: number, body: unknown) => {

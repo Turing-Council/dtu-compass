@@ -71,12 +71,11 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
   // like a local plan (its undo steps) and saved through edit_plan after every change. `sync`: how the last save or
   // load went, for one plan (`id`) or for none in particular (null); its note shows only next to that plan.
   const [acct, setAcct] = useState<{ plans: AccountSummary[]; max: number } | null>(null);
-  const [open, setOpen] = useState<{ a: AccountPlan; local: LocalPlan } | null>(null);
+  // `undo`: "Assistant changed… · Undo" (AGT-08): what Undo restores (`to`), offered while the plan is at version `at`.
+  const [open, setOpen] = useState<{ a: AccountPlan; local: LocalPlan; undo?: { to: number; at: number } } | null>(null);
   const [sync, setSync] = useState<{ id: string | null; state: SyncState; tries?: number; wait?: number } | null>(null);
   const [kick, setKick] = useState(0); // a save ended: look again for changes made meanwhile
-  // "Assistant changed… · Undo" (AGT-08): the open plan's version when the assistant's turn began, and what Undo restores.
-  const turnBase = useRef<{ id: string; version: number } | null>(null);
-  const [undoBar, setUndoBar] = useState<{ id: string; to: number; at: number } | null>(null);
+  const turnBase = useRef<{ id: string; version: number } | null>(null); // the open plan when the assistant's turn began
   const area = useRef<HTMLDivElement>(null);
   const inflight = useRef(false);
   const creating = useRef(false);
@@ -126,22 +125,23 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
 
   async function loadAccount() {
     const me = await readMe();
-    setAcct(me);
+    // Only a good answer replaces the list: a blip must not sign the planner out (and unmount the assistant mid-turn).
+    if (me) setAcct(me);
     return me?.plans ?? null;
   }
   /**
-   * Opens an account plan as the account has it now. With a `note` it is a reload (after a conflict or a refusal): it
-   * replaces the plan only while that plan is still the open one, and says why.
+   * Opens an account plan as the account has it now. With a `note`, or `reload`, it is a reload (after a conflict, a
+   * refusal, an Undo): it replaces the plan only while that plan is still the open one, and the note says why.
    */
   const load = useCallback(
-    async (id: string, note?: SyncState) => {
+    async (id: string, note?: SyncState, reload = !!note) => {
       const r = await call("/api/v1/get_plan", { plan_id: id, history: true });
       const a = r.status === 200 ? fromAccount(r.body, new Date()) : null;
       if (!a) return setSync({ id: null, state: "unavailable" });
       const fresh = { a, local: newLocal(a.plan, a.id, s.fromAccount, Date.now()) };
-      setOpen((o) => (note && o?.a.id !== id ? o : fresh));
+      setOpen((o) => (reload && o?.a.id !== id ? o : fresh));
       setSync(note ? { id, state: note } : null);
-      if (!note) setStarting(false);
+      if (!reload) setStarting(false);
     },
     [s.fromAccount],
   );
@@ -195,8 +195,8 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
   /**
    * The assistant's turn: at its start, note the open plan's version; after each of its plan writes, reload the open
    * plan and offer Undo back to before the assistant's changes. A request it filed for approval changes no version:
-   * the banner's approval link shows instead. With an unsaved edit nothing is reloaded here: that edit's save meets the
-   * conflict and says so (acctConflict).
+   * the banner's approval link shows instead. The reload is dropped when the plan has an unsaved edit (its save meets
+   * the conflict and says so: acctConflict), is no longer open, or already shows a newer version (an older reply).
    */
   async function onAssistant(e: AssistantEvent) {
     if (e.type === "start") {
@@ -205,20 +205,24 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
     }
     void loadAccount(); // a plan it created or renamed shows in the switcher
     const base = turnBase.current;
-    if (!base || open?.a.id !== base.id || dirty) return;
+    if (!base || open?.a.id !== base.id) return;
     const r = await call("/api/v1/get_plan", { plan_id: base.id, history: true });
     const a = r.status === 200 ? fromAccount(r.body, new Date()) : null;
     if (!a) return;
-    setOpen((o) => (o?.a.id === a.id ? { a, local: newLocal(a.plan, a.id, s.fromAccount, Date.now()) } : o));
     const to = undoTarget(base.version, r.body?.history);
-    setUndoBar(to === null ? null : { id: a.id, to, at: a.version });
+    // The Undo offer goes in with the reload, in one update: there is no Undo for a reload that wasn't applied.
+    setOpen((o) =>
+      o?.a.id !== a.id || o.a.version > a.version || accountOps(o.a.plan, current(o.local)).length > 0
+        ? o
+        : { a, local: newLocal(a.plan, a.id, s.fromAccount, Date.now()), undo: to === null ? undefined : { to, at: a.version } },
+    );
   }
   /** Undo: restore_plan_version back to before the assistant's changes, against the version it made (expect_version). */
-  async function undoAssistant(u: { id: string; to: number; at: number }) {
-    setUndoBar(null);
+  async function undoAssistant(id: string, u: { to: number; at: number }) {
+    setOpen((o) => o && { ...o, undo: undefined });
     area.current?.focus(); // the bar goes away: focus stays in the plan
-    const r = await call("/api/v1/restore_plan_version", { plan_id: u.id, version: u.to, expect_version: u.at });
-    await load(u.id, r.status === 200 ? undefined : "refused");
+    const r = await call("/api/v1/restore_plan_version", { plan_id: id, version: u.to, expect_version: u.at });
+    await load(id, r.status === 200 ? undefined : "refused", true); // a reload: never reopens a plan left meanwhile
     if (r.status === 200) say(s.assistantUndone);
   }
 
@@ -424,17 +428,17 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
         {open && (open.a.by || open.a.pending.length > 0) && (
           <div role="status" className="mb-4 flex flex-col gap-1 rounded-md border border-dashed px-4 py-3 text-caption font-normal">
             {/* Undo only while the plan is still as the assistant left it: an edit since moves the version on. */}
-            {undoBar?.id === open.a.id && undoBar.at === open.a.version && !dirty ? (
+            {open.undo && open.undo.at === open.a.version && !dirty ? (
               <p className="flex flex-wrap items-center gap-2">
                 {s.assistantChanged}
-                <button type="button" className={BTN} onClick={() => undoAssistant(undoBar)}>
+                <button type="button" className={BTN} onClick={() => open.undo && undoAssistant(open.a.id, open.undo)}>
                   {s.undoAssistant}
                 </button>
                 <button
                   type="button"
                   className={BTN}
                   onClick={() => {
-                    setUndoBar(null);
+                    setOpen((o) => o && { ...o, undo: undefined });
                     area.current?.focus();
                   }}
                 >

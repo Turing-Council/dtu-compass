@@ -11,14 +11,15 @@ const signIn = (page: Page) => page.context().addCookies([{ name: "dtuca_session
 const sent = async (page: Page, path: string) =>
   ((await (await page.request.get(`${API}/__calls?keep`)).json()) as string[])
     .filter((c) => c.startsWith(path) && c.includes(" "))
-    .map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1)))
-    .filter((b) => Object.keys(b).length); // not the `{}` probes other specs' pages send
+    .map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1)));
 
-test("signed out, the assistant isn't offered", async ({ page }) => {
-  const probe = page.waitForResponse((r) => r.url().includes("/api/assistant/"));
+test("signed out, the assistant isn't offered and costs no request", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(new URL(r.url()).pathname));
   await page.goto("/course/00105");
-  expect((await probe).status()).toBe(401);
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible(); // /api/auth/me has answered
   await expect(page.getByRole("button", { name: "Ask the assistant" })).toHaveCount(0);
+  expect(asked.filter((p) => p.startsWith("/api/")).sort()).toEqual(["/api/auth/me"]); // once, shared with the header
 });
 
 test("planner: the answer streams with only internal links, the plan reloads, and Undo restores it", async ({ page }) => {
@@ -32,7 +33,9 @@ test("planner: the answer streams with only internal links, the plan reloads, an
   await box.fill("Move my course");
   await box.press("Enter");
 
-  await expect(panel.getByRole("link", { name: "00105 Test" })).toHaveAttribute("href", "/course/00105");
+  const course = panel.getByRole("link", { name: "00105 Test (opens in a new tab)" });
+  await expect(course).toHaveAttribute("href", "/course/00105");
+  await expect(course).toHaveAttribute("target", "_blank"); // following it keeps the conversation
   await expect(panel.getByRole("listitem").getByText("[here](https://evil.test/?d=secret)", { exact: false })).toBeVisible(); // injected: text
   await expect(panel.locator('a[href*="evil"]')).toHaveCount(0);
   await expect(panel.locator("strong")).toHaveText("done");
@@ -68,6 +71,6 @@ test("course page: the course is the page context, in Danish too", async ({ page
   const box = page.getByRole("textbox", { name: "Dit spørgsmål" });
   await box.fill("Er det svært?");
   await box.press("Enter");
-  await expect(page.getByRole("link", { name: "00105 Test" })).toHaveAttribute("href", "/da/course/00105");
+  await expect(page.getByRole("link", { name: "00105 Test (åbner i en ny fane)" })).toHaveAttribute("href", "/da/course/00105");
   expect((await sent(page, "/api/assistant/")).at(-1)).toEqual({ content: "Er det svært?", history: [], course_code: "00105" });
 });

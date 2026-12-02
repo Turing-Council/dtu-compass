@@ -1,7 +1,7 @@
 // The assistant panel's logic (AGT-06, AGT-08, PRIV-05, SEC-06; lib/assistant.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { problem, segments, sseParser, trimHistory, undoTarget } from "../lib/assistant.ts";
+import { MAX_BODY_BYTES, newId, problem, requestBody, segments, sseParser, toolStep, trimHistory, undoTarget } from "../lib/assistant.ts";
 
 test("sseParser reassembles events split anywhere, including inside a line break", () => {
   const feed = sseParser();
@@ -13,6 +13,16 @@ test("sseParser reassembles events split anywhere, including inside a line break
   ];
   assert.deepEqual([...wire].flatMap(feed), want); // one character at a time: every possible split
   assert.deepEqual(sseParser()(wire), want);
+  const cr = wire.replace(/\r?\n/g, "\r"); // bare CR line ends, also split anywhere
+  assert.deepEqual([...cr].flatMap(sseParser()), want);
+  assert.deepEqual(sseParser()(cr), want);
+});
+
+test("sseParser: a CR ending one chunk and the LF starting the next are one line break", () => {
+  const feed = sseParser();
+  assert.deepEqual(feed('event: delta\r\ndata: {"text":"a"}\r'), []);
+  assert.deepEqual(feed('\ndata: {"more":1}\r\n\r\n'), []); // two data lines: not JSON together, dropped, not split
+  assert.deepEqual(feed('data: {"text":"b"}\n\n'), [{ event: "message", data: { text: "b" } }]);
 });
 
 test("sseParser keeps an unfinished event and drops data that isn't JSON", () => {
@@ -32,6 +42,41 @@ test("trimHistory drops the oldest turns to stay within 10,000 characters and 40
   assert.equal(trimHistory(turns).reduce((n, t) => n + t.content.length, 0), 9000);
   assert.equal(trimHistory(Array.from({ length: 50 }, () => ({ role: "user", content: "hi" }))).length, 40);
   assert.equal(trimHistory([{ role: "assistant", content: "y".repeat(9000) }])[0].content.length, 8000); // one turn's cap
+  // it stops at the first turn that doesn't fit: never skips it to send older ones (they'd read out of context)
+  const gap = [{ role: "user", content: "old" }, { role: "assistant", content: "z".repeat(8000) }, { role: "user", content: "w".repeat(3000) }];
+  assert.deepEqual(trimHistory(gap).map((t) => t.content[0]), ["w"]);
+});
+
+test("requestBody stays under the api's body limit in bytes, dropping the oldest turns first", () => {
+  // JSON escapes count: "\u0001" is one character but six bytes on the wire
+  const c = (n) => "\u0001".repeat(n);
+  const turns = Array.from({ length: 6 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `${i}${c(1599)}` }));
+  const body = requestBody(c(4000), turns, { plan_id: "p" });
+  assert.ok(new TextEncoder().encode(JSON.stringify(body)).length <= MAX_BODY_BYTES);
+  assert.deepEqual(Object.keys(body), ["content", "history", "plan_id"]);
+  assert.deepEqual(body.history.map((t) => t.content[0]), ["3", "4", "5"]); // the newest kept, in order
+  assert.equal(requestBody("q", turns, {}).history.length, 6); // plain text: only the character limit applies
+});
+
+test("newId is a v4 UUID, also without crypto.randomUUID", () => {
+  const v4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  assert.match(newId(), v4);
+  const real = crypto.randomUUID;
+  try {
+    Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+    assert.match(newId(), v4);
+  } finally {
+    Object.defineProperty(crypto, "randomUUID", { value: real, configurable: true });
+  }
+});
+
+test("toolStep words tool calls by what they do; unknown names get the generic step", () => {
+  assert.equal(toolStep("get_plan"), "readPlan");
+  assert.equal(toolStep("edit_plan"), "write");
+  assert.equal(toolStep("set_sharing"), "approval");
+  assert.equal(toolStep("search_courses"), "search");
+  assert.equal(toolStep("constructor"), "other");
+  assert.equal(toolStep("<img src=x>"), "other");
 });
 
 test("segments: only internal course links and bold; injected links stay literal text", () => {
@@ -70,6 +115,7 @@ test("problem: quota, budget, busy, signed out and not configured each get their
   assert.equal(problem(503, "assistant_not_configured"), "off");
   assert.equal(problem(200, "assistant_unavailable"), "failed");
   assert.equal(problem(0, undefined), "failed");
+  assert.equal(problem(413, "payload_too_large"), "tooLong");
 });
 
 test("undoTarget: back past the assistant's newest run since the turn began, never past someone else's edit", () => {

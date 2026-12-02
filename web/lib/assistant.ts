@@ -5,30 +5,41 @@
 export type SseEvent = { event: string; data: unknown };
 
 /**
- * An incremental SSE parser: feed it decoded text as it arrives, it returns the events completed so far and keeps
- * the rest. An event whose data isn't JSON is dropped (the api only sends JSON).
+ * An incremental SSE parser: feed it decoded text as it arrives, it returns the events completed so far. Each chunk is
+ * scanned once (lines end in LF, CRLF or a bare CR, as the SSE spec allows). An event whose data isn't JSON is dropped
+ * (the api only sends JSON).
  */
 export function sseParser(): (chunk: string) => SseEvent[] {
-  let buf = "";
+  let line = "";
+  let event = "";
+  let data: string[] = [];
+  let afterCR = false; // a CR ended the last chunk: an LF starting the next one belongs to it
   return (chunk) => {
-    buf += chunk;
     const out: SseEvent[] = [];
-    for (let end = buf.search(/\r?\n\r?\n/); end >= 0; end = buf.search(/\r?\n\r?\n/)) {
-      const block = buf.slice(0, end);
-      buf = buf.slice(end).replace(/^\r?\n\r?\n/, "");
-      let event = "message";
-      const data: string[] = [];
-      for (const line of block.split(/\r?\n/)) {
-        if (line.startsWith("event:")) event = line.slice(6).trim();
-        else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
-      }
-      if (!data.length) continue;
-      try {
-        out.push({ event, data: JSON.parse(data.join("\n")) });
-      } catch {
-        // not JSON: not one of ours
-      }
+    let start = afterCR && chunk.startsWith("\n") ? 1 : 0;
+    afterCR = false;
+    for (let i = start; i < chunk.length; i++) {
+      const c = chunk[i];
+      if (c !== "\n" && c !== "\r") continue;
+      line += chunk.slice(start, i);
+      if (line === "") {
+        if (data.length) {
+          try {
+            out.push({ event: event || "message", data: JSON.parse(data.join("\n")) });
+          } catch {
+            // not JSON: not one of ours
+          }
+        }
+        event = "";
+        data = [];
+      } else if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+      line = "";
+      if (c === "\r" && chunk[i + 1] === "\n") i++;
+      else if (c === "\r" && i === chunk.length - 1) afterCR = true;
+      start = i + 1;
     }
+    line += chunk.slice(start);
     return out;
   };
 }
@@ -54,6 +65,29 @@ export function trimHistory(turns: Turn[], max = MAX_HISTORY_CHARS): Turn[] {
   return out;
 }
 
+/** The request's JSON stays under this many bytes: the api's body limit is 64 KB (BodyLimit). */
+export const MAX_BODY_BYTES = 60_000;
+
+/**
+ * The message's request body: the page context, and the newest earlier turns that fit both the history limit and the
+ * byte limit (trimHistory, then the oldest dropped until the encoded JSON fits), so a 413 can't come back every time.
+ */
+export function requestBody(content: string, turns: Turn[], context: { course_code?: string; plan_id?: string }) {
+  const body = { content, history: trimHistory(turns), ...context };
+  while (body.history.length && new TextEncoder().encode(JSON.stringify(body)).length > MAX_BODY_BYTES) body.history.shift();
+  return body;
+}
+
+/** A conversation id: crypto.randomUUID where there is one (secure contexts), else a v4 UUID from getRandomValues. */
+export function newId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 /** A piece of an answer: plain text, bold text, or a link to one of our course pages. */
 export type Segment = { text: string } | { bold: string } | { code: string; label: string };
 
@@ -75,8 +109,9 @@ export function segments(text: string): Segment[] {
 }
 
 /** Which message a failure shows: an HTTP error before the stream (status and `code`), or an SSE `error` event's `code`. */
-export type Problem = "quota" | "budget" | "busy" | "signedOut" | "off" | "failed";
+export type Problem = "quota" | "budget" | "busy" | "signedOut" | "off" | "tooLong" | "failed";
 export function problem(status: number, code: unknown): Problem {
+  if (status === 413) return "tooLong";
   if (code === "assistant_quota_exceeded") return "quota";
   if (code === "assistant_budget_exhausted") return "budget";
   if (code === "assistant_busy" || status === 429) return "busy";
@@ -84,6 +119,31 @@ export function problem(status: number, code: unknown): Problem {
   if (code === "assistant_not_configured" || code === "assistant_misconfigured") return "off";
   return "failed";
 }
+
+/** What a tool step shows ("Reading your plan"…): the tool's group, worded by the panel in the page's language. */
+export type Step = "search" | "courses" | "readPlan" | "check" | "write" | "approval" | "other";
+const STEPS: Record<string, Step> = {
+  search_courses: "search",
+  recommend_courses: "search",
+  get_courses: "courses",
+  get_dataset_info: "courses",
+  get_me: "readPlan",
+  get_plan: "readPlan",
+  export_plan: "readPlan",
+  list_templates: "readPlan",
+  get_shared_plan: "readPlan",
+  list_approvals: "readPlan",
+  validate_plan: "check",
+  make_plan_link: "check",
+  parse_study_planner_text: "check",
+  create_plan: "write",
+  edit_plan: "write",
+  restore_plan_version: "write",
+  update_me: "write",
+  set_sharing: "approval",
+  delete_plan: "approval",
+};
+export const toolStep = (name: string): Step => (Object.hasOwn(STEPS, name) ? STEPS[name] : "other");
 
 /** Tools that change an account plan the planner may have open: after one succeeds, the planner reloads it. */
 export const PLAN_WRITES = new Set(["edit_plan", "restore_plan_version", "set_sharing", "delete_plan", "create_plan", "update_me"]);
