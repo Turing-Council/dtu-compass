@@ -65,12 +65,14 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
   const [check, setCheck] = useState<Check>({ result: null, state: "idle" });
   const [online, setOnline] = useState(0); // bumps when the browser comes back online: run the checks again
   const [said, say] = useState(""); // the live region: what an action just did (moves, removals, fixes)
-  // Signed in (PLAN-01): the account's plans (undefined until known; null signed out or without web sign-in) and the
-  // open one, edited in memory like a local plan (its undo steps) and saved through edit_plan after every change.
-  const [acct, setAcct] = useState<{ plans: AccountSummary[]; max: number } | null>();
+  // Signed in (PLAN-01): the account's plans (null signed out or without web sign-in) and the open one, edited in memory
+  // like a local plan (its undo steps) and saved through edit_plan after every change. `sync`: how the last save or
+  // load went, for one plan (`id`) or for none in particular (null); its note shows only next to that plan.
+  const [acct, setAcct] = useState<{ plans: AccountSummary[]; max: number } | null>(null);
   const [open, setOpen] = useState<{ a: AccountPlan; local: LocalPlan } | null>(null);
-  const [sync, setSync] = useState<"" | "saving" | "failed" | "conflict" | "unavailable">("");
-  const saving = useRef(false);
+  const [sync, setSync] = useState<{ id: string | null; state: SyncState; tries?: number; wait?: number } | null>(null);
+  const [kick, setKick] = useState(0); // a save ended: look again for changes made meanwhile
+  const inflight = useRef(false);
   const creating = useRef(false);
   const fetched = useRef(new Set<string>());
   const focusTitle = useRef(false);
@@ -89,6 +91,7 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     setStore(loaded); // eslint-disable-line react-hooks/set-state-in-effect
     // Saved by a newer planner: read-only here (no saves at all), so that version's data survives this one.
     setFlags((f) => ({ ...f, unreadable: unreadable && !newer, frozen: newer, newer }));
+    onReady?.();
     try {
       setInfo(JSON.parse(localStorage.getItem(INFO_KEY) ?? "{}") ?? {});
     } catch {
@@ -109,7 +112,7 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
       removeEventListener("storage", onStorage);
       removeEventListener("online", onOnline);
     };
-  }, []);
+  }, [onReady]);
 
   useEffect(() => {
     if (store && !flags.frozen) setFlags((f) => ({ ...f, saveFailed: !saveStore(localStorage, store) })); // eslint-disable-line react-hooks/set-state-in-effect
@@ -120,46 +123,71 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     setAcct(me);
     return me?.plans ?? null;
   }
-  /** Opens an account plan as the account has it now; `note` says why it was (re)loaded. */
-  const openAccount = useCallback(
-    async (id: string, note: "" | "conflict" = "") => {
+  /**
+   * Opens an account plan as the account has it now. With a `note` it is a reload (after a conflict or a refusal): it
+   * replaces the plan only while that plan is still the open one, and says why.
+   */
+  const load = useCallback(
+    async (id: string, note?: SyncState) => {
       const r = await call("/api/v1/get_plan", { plan_id: id, history: true });
       const a = r.status === 200 ? fromAccount(r.body, new Date()) : null;
-      if (!a) return setSync("unavailable");
-      setOpen({ a, local: newLocal(a.plan, a.id, s.fromAccount, Date.now()) });
-      setSync(note);
-      setStarting(false);
+      if (!a) return setSync({ id: null, state: "unavailable" });
+      const fresh = { a, local: newLocal(a.plan, a.id, s.fromAccount, Date.now()) };
+      setOpen((o) => (note && o?.a.id !== id ? o : fresh));
+      setSync(note ? { id, state: note } : null);
+      if (!note) setStarting(false);
     },
     [s.fromAccount],
   );
-  // Signed in, the newest-changed account plan opens first. Nothing is drawn until this is known, so the view never jumps.
+  // Local plans draw at once; signed in, the newest-changed account plan opens when the account answers.
   useEffect(() => {
     void readMe().then(async (me) => {
-      if (mode === "plan" && me?.plans[0]) await openAccount(me.plans[0].plan_id);
       setAcct(me);
+      if (mode === "plan" && me?.plans[0]) await load(me.plans[0].plan_id);
     });
-  }, [mode, openAccount]);
-  useEffect(() => {
-    if (store && acct !== undefined) onReady?.();
-  }, [store, acct, onReady]);
+  }, [mode, load]);
 
-  // Every change to the open account plan (edits, undo, restore) goes to edit_plan against the version shown; one at a
-  // time, and changes made meanwhile follow in the next call. A conflict reloads the plan and says so.
+  const dirty = !!open && accountOps(open.a.plan, current(open.local)).length > 0;
+  // Every change to the open account plan (edits, undo, restore) goes to edit_plan against the version shown, 400 ms
+  // after the last one (the api allows 5 writes a second, shared with the assistant and agents), one call at a time.
   useEffect(() => {
-    if (!open || saving.current) return;
+    if (!open || !dirty || inflight.current) return;
+    const mine = sync?.id === open.a.id ? sync : null;
+    if (mine?.state === "signedOut") return; // nothing can be saved until the student signs in again
     const { a, local } = open;
     const next = current(local);
-    if (!accountOps(a.plan, next).length) return;
-    saving.current = true;
-    setSync("saving"); // eslint-disable-line react-hooks/set-state-in-effect
-    void saveToAccount(a, next, local.versions[local.cursor].label, call).then((res) => {
-      saving.current = false;
-      if (res === "conflict") return void openAccount(a.id, "conflict");
-      if (res === "failed") return setSync("failed"); // sent again with the next change, or when back online
-      setSync("");
-      setOpen((o) => o && (o.a.id === a.id ? { ...o, a: { ...o.a, version: res.version, plan: next, by: null } } : { ...o }));
-    });
-  }, [open, online, openAccount]);
+    const timer = setTimeout(async () => {
+      inflight.current = true;
+      if (mine?.state !== "retry") setSync({ id: a.id, state: "saving" });
+      const res = await saveToAccount(a, next, local.versions[local.cursor].label, call, mine?.tries ?? 0);
+      inflight.current = false;
+      setKick((k) => k + 1);
+      if (typeof res === "object" && "version" in res) {
+        setSync((st) => (st?.id === a.id ? null : st));
+        // Changes made meanwhile stay on top: only the saved state and its version move.
+        return setOpen((o) => (o?.a.id === a.id ? { ...o, a: { ...o.a, version: res.version, plan: next, by: null } } : o));
+      }
+      if (typeof res === "object") return setSync({ id: a.id, state: "retry", tries: (mine?.tries ?? 0) + 1, wait: res.retry });
+      if (res === "conflict" || res === "refused") return load(a.id, res);
+      if (res === "signedOut") return setSync({ id: a.id, state: "signedOut" });
+      // "gone": deleted elsewhere; the account's newest plan opens instead
+      setOpen((o) => (o?.a.id === a.id ? null : o));
+      const plans = await loadAccount();
+      if (plans?.[0]) await load(plans[0].plan_id);
+      setSync({ id: null, state: "gone" });
+    }, mine?.state === "retry" ? (mine.wait ?? 1000) : 400);
+    return () => clearTimeout(timer);
+  }, [open, dirty, sync, kick, online, load]);
+
+  // Leaving with a change not yet in the account: the browser asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  /** Before the open account plan is replaced by another: true when nothing is unsaved, or the student lets it go. */
+  const leave = () => !dirty || confirm(s.unsavedLeave);
 
   const inBrowser = store?.plans.find((p) => p.id === store.active) ?? null;
   const active = open?.local ?? inBrowser;
@@ -221,36 +249,40 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
 
   /** The switcher: a key from planChoices. */
   function pick(key: string) {
-    if (key.startsWith("acct:")) return void openAccount(key.slice(5));
+    if (!leave()) return;
+    if (key.startsWith("acct:")) return void load(key.slice(5));
     setOpen(null);
-    setSync("");
     setStore((st) => st && { ...st, active: key });
   }
 
   /** Deletes the open account plan (delete_plan: the owner's own web call applies at once) and opens the next one. */
   async function deleteAccount(id: string) {
     const r = await call("/api/v1/delete_plan", { plan_id: id });
-    if (r.status !== 200) return setSync("unavailable");
+    if (r.status !== 200 && r.status !== 404) return setSync({ id: null, state: "unavailable" });
     setOpen(null);
-    setSync("");
     const plans = await loadAccount();
-    if (plans?.[0]) await openAccount(plans[0].plan_id);
+    if (plans?.[0]) await load(plans[0].plan_id);
   }
 
   /** Signed in, a new plan goes to the account (create_plan, then any grades, as an import does) and opens. */
   async function addToAccount(p: Plan, label: string): Promise<boolean> {
-    if (creating.current) return false; // a second click while the first is on its way
+    if (creating.current || !leave()) return false; // a second click while the first is on its way
     creating.current = true;
-    const { accountId } = await importToAccount(newLocal(p, "new", label, Date.now()), p.title || s.untitled, postJson);
-    creating.current = false;
-    if (!accountId) {
-      setSync("unavailable");
-      return false;
+    try {
+      const { accountId, done } = await importToAccount(newLocal(p, "new", label, Date.now()), p.title || s.untitled, postJson);
+      if (!accountId) {
+        setSync({ id: null, state: "unavailable" });
+        return false;
+      }
+      focusTitle.current = true;
+      await loadAccount();
+      await load(accountId);
+      // The grades didn't make it: they wait on the open plan as an unsaved change and go with the next save.
+      if (!done) setOpen((o) => (o?.a.id === accountId ? { ...o, local: commit(o.local, withGrades(current(o.local), p), label, Date.now()) } : o));
+      return true;
+    } finally {
+      creating.current = false;
     }
-    focusTitle.current = true;
-    await loadAccount();
-    await openAccount(accountId);
-    return true;
   }
 
   /** Adds a plan and saves it at once. False (and an error on screen) when the browser won't store it. */
@@ -296,7 +328,19 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
       {flags.newer ? note(s.newerStore) : flags.frozen && note(s.otherTab)}
       {flags.saveFailed && note(s.saveFailed)}
       {flags.addFailed && !flags.frozen && note(s.saveError)}
-      {sync && sync !== "saving" && note(s[{ failed: "acctFailed", conflict: "acctConflict", unavailable: "acctUnavailable" }[sync]])}
+      {sync && NOTES[sync.state] && (sync.id === null || sync.id === open?.a.id) && (
+        <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">
+          {s[NOTES[sync.state]!]}
+          {sync.state === "signedOut" && (
+            <>
+              {" "}
+              <a href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`} className="text-link underline">
+                {s.signInAgain}
+              </a>
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 
@@ -310,7 +354,7 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
       plans={store.plans}
       onImported={async (id) => {
         await loadAccount();
-        await openAccount(id);
+        if (leave()) await load(id);
       }}
       onLink={(id, accountId) => setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === id ? { ...p, account_id: accountId } : p)) } : st))}
       onRemove={(id) => setStore((st) => (st ? { ...st, plans: st.plans.filter((p) => p.id !== id), active: st.active === id ? (st.plans.find((p) => p.id !== id)?.id ?? null) : st.active } : st))}
@@ -343,7 +387,7 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
             {open.a.pending.length > 0 && (
               <p>
                 {plural(s, "pending", open.a.pending.length)}{" "}
-                <a href={`${prefix}/approvals/${open.a.pending[0]}`} className="text-link underline">
+                <a href={`${prefix}/approvals${open.a.pending.length === 1 ? `/${open.a.pending[0]}` : ""}`} className="text-link underline">
                   {s.review}
                 </a>
               </p>
@@ -364,7 +408,7 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
           full={full}
           choices={planChoices(store.plans, acct?.plans ?? [])}
           pick={pick}
-          account={open && { saving: sync === "saving", onDelete: () => deleteAccount(open.a.id) }}
+          account={open && { saving: dirty, onDelete: () => deleteAccount(open.a.id) }}
         />
         <Board s={s} locale={locale} plan={plan} local={active} info={info} setInfo={setInfo} check={check} edit={edit} say={say} setView={(v) => setActive((p) => ({ ...p, ...v }))} tn={tn} />
       </div>
@@ -372,11 +416,32 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
   );
 }
 
+type SyncState = "saving" | "retry" | "signedOut" | "gone" | "refused" | "conflict" | "unavailable";
+/** The note each state shows (saving: the toolbar's status line says it). */
+const NOTES: Partial<Record<SyncState, string>> = {
+  retry: "acctRetry",
+  signedOut: "acctSignedOut",
+  gone: "acctGone",
+  refused: "acctRefused",
+  conflict: "acctConflict",
+  unavailable: "acctUnavailable",
+};
+
+/** `plan` with the grades `from` has for the same items (an account plan created from `from`, whose grades call failed). */
+const withGrades = (plan: Plan, from: Plan): Plan => ({
+  ...plan,
+  items: plan.items.map((i) => {
+    const grade = from.items.find((x) => x.item_id === i.item_id)?.grade;
+    return grade != null ? { ...i, grade } : i;
+  }),
+});
+
 /** A same-origin POST with the session cookie (CSRF: the api checks Sec-Fetch-Site / Origin). */
 const call: ToolCall = async (path, body) => {
   try {
     const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
-    return { status: r.status, body: await r.json().catch(() => null) };
+    const retryAfter = Number(r.headers.get("retry-after")) || undefined;
+    return { status: r.status, body: await r.json().catch(() => null), retryAfter };
   } catch {
     return { status: 0, body: null };
   }
@@ -605,19 +670,23 @@ function Toolbar({
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label-mono text-muted-foreground">{s.plans}</span>
               <select className={`${SELECT} h-11 max-w-64`} value={picked} title={plan.title || s.untitled} onChange={(e) => pick(e.target.value)}>
-                {[false, true].map((acct) => {
-                  const group = choices.filter((c) => c.account === acct);
+                {(choices.some((c) => c.account) ? [false, true] : [null]).map((acct) => {
+                  const options = choices
+                    .filter((c) => acct === null || c.account === acct)
+                    .map((c) => {
+                      const title = (c.key === picked ? plan.title : c.title) || s.untitled; // a rename shows before the list is read again
+                      return (
+                        <option key={c.key} value={c.key} title={title}>
+                          {title}
+                        </option>
+                      );
+                    });
+                  // Grouped by where the plans live only once the account has some.
+                  if (acct === null) return options;
                   return (
-                    group.length > 0 && (
+                    options.length > 0 && (
                       <optgroup key={String(acct)} label={acct ? s.inAccount : s.inBrowser}>
-                        {group.map((c) => {
-                          const title = (c.key === picked ? plan.title : c.title) || s.untitled; // a rename shows before the list is read again
-                          return (
-                            <option key={c.key} value={c.key} title={title}>
-                              {title}
-                            </option>
-                          );
-                        })}
+                        {options}
                       </optgroup>
                     )
                   );
@@ -682,7 +751,7 @@ function Toolbar({
         <p className="text-caption font-normal text-muted-foreground">{s.noGrades}</p>
       </div>
       {/* PLAN-01: said once a plan exists, every visit. */}
-      <p className="flex gap-2 text-caption font-normal text-muted-foreground">
+      <p aria-live="polite" className="flex gap-2 text-caption font-normal text-muted-foreground">
         <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${account ? "bg-success" : "bg-warning"}`} />
         {account ? (account.saving ? s.acctSaving : s.savedAccount) : s.saved}
       </p>

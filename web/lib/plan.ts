@@ -39,7 +39,8 @@ export const GRADES: readonly number[] = [12, 10, 7, 4, 2, 0, -3];
 export const PERIODS = ["autumn", "jan", "spring", "jun", "jul", "aug"] as const;
 export const TERM = /^(\d{4})-(autumn|jan|spring|jun|jul|aug)$/;
 const CODE = /^[A-Z0-9]{1,10}$/;
-const ITEM_ID = /^[\w-]{1,24}$/;
+const ITEM_ID = /^[\w-]{1,32}$/; // as the api's item ids (an agent's may be longer than ours)
+const MAX_SPAN = 6; // the api's limit: a longer span is left out, so the course's own is used
 
 // --- terms ----------------------------------------------------------------------------------
 
@@ -120,7 +121,7 @@ export function cleanPlan(raw: unknown): Plan | null {
     if (!id) id = nextId(ids);
     ids.add(id);
     const item: Item = { item_id: id, code, start_term: start, status: STATUSES.includes(i.status as Status) ? (i.status as Status) : "planned" };
-    if (Number.isInteger(i.span_periods) && (i.span_periods as number) >= 1 && (i.span_periods as number) <= 12) item.span_periods = i.span_periods as number;
+    if (Number.isInteger(i.span_periods) && (i.span_periods as number) >= 1 && (i.span_periods as number) <= MAX_SPAN) item.span_periods = i.span_periods as number;
     if (GRADES.includes(i.grade as number)) item.grade = i.grade as number;
     if (i.suggested === true) item.suggested = true;
     items.push(item);
@@ -134,7 +135,7 @@ export function cleanPlan(raw: unknown): Plan | null {
     title: text(r.title, 120),
     programme: text(r.programme, 80) || null,
     start_term: start,
-    ects_target: Number.isFinite(target) && target >= 1 && target <= 60 ? Math.round(target * 2) / 2 : 30,
+    ects_target: Number.isFinite(target) && target >= 1 && target <= 100 ? Math.round(target * 2) / 2 : 30, // the api's range
     items,
   };
 }
@@ -187,7 +188,8 @@ export async function importToAccount(local: LocalPlan, title: string, post: Pos
   const plan = current(local);
   let accountId = local.account_id ?? null;
   if (!accountId) {
-    const made = await post("/api/v1/create_plan", { title, from_plan_json: stripGrades(plan) });
+    // An account plan's target is whole ECTS (create_plan refuses 22.5).
+    const made = await post("/api/v1/create_plan", { title, from_plan_json: { ...stripGrades(plan), ects_target: Math.round(plan.ects_target) } });
     if (typeof made?.plan_id !== "string") return { accountId: null, done: false };
     accountId = made.plan_id;
   }
@@ -230,25 +232,40 @@ export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
   };
 }
 
-/** The edit_plan ops that turn the account's `saved` plan into `next`: changed title or target, then the whole item list (item ids kept). */
+/**
+ * The edit_plan ops that turn the account's `saved` plan into `next`: changed title or target, then the whole item list
+ * (item ids kept; a span over the api's limit left out). An empty title is never sent (the api refuses it).
+ */
 export function accountOps(saved: Plan, next: Plan): object[] {
-  const meta = { ...(next.title && next.title !== saved.title ? { title: next.title } : {}), ...(next.ects_target !== saved.ects_target ? { ects_target: next.ects_target } : {}) };
-  return [...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []), ...(JSON.stringify(next.items) !== JSON.stringify(saved.items) ? [{ type: "replace_items", items: next.items }] : [])];
+  const meta = { ...(next.title && next.title !== saved.title ? { title: next.title } : {}), ...(next.ects_target !== saved.ects_target ? { ects_target: Math.round(next.ects_target) } : {}) };
+  const items = JSON.stringify(next.items) === JSON.stringify(saved.items) ? null : next.items.map(({ span_periods, ...i }) => (span_periods != null && span_periods <= MAX_SPAN ? { ...i, span_periods } : i));
+  return [...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []), ...(items ? [{ type: "replace_items", items }] : [])];
 }
 
-/** A same-origin POST of a signed-in tool: the status (0 when offline) and the JSON answer. */
-export type ToolCall = (path: string, body: object) => Promise<{ status: number; body: Record<string, unknown> | null }>;
+/** A same-origin POST of a signed-in tool: the status (0 when offline), the JSON answer and any Retry-After (seconds). */
+export type ToolCall = (path: string, body: object) => Promise<{ status: number; body: Record<string, unknown> | null; retryAfter?: number }>;
+
+/** How a save ended: the new version, or why not. `retry`: wait that many ms, then send the latest state again. */
+export type Saved = { version: number } | { retry: number } | "conflict" | "signedOut" | "gone" | "refused";
 
 /**
- * Saves the planner's change to an account plan: one edit_plan against the version the planner shows. "conflict":
- * the plan changed since (an agent, the assistant, another tab): the caller reloads it and says so.
+ * Saves the planner's change to an account plan: one edit_plan against the version the planner shows. "conflict": the
+ * plan changed since (an agent, the assistant, another tab); "gone": deleted elsewhere; "refused": the api won't take
+ * the change. Too many calls, a server error or no network: `retry` after Retry-After, else 1 s doubling per `tries`.
  */
-export async function saveToAccount(a: AccountPlan, next: Plan, message: string, call: ToolCall): Promise<{ version: number } | "conflict" | "failed"> {
+export async function saveToAccount(a: AccountPlan, next: Plan, message: string, call: ToolCall, tries = 0): Promise<Saved> {
   const ops = accountOps(a.plan, next);
   if (!ops.length) return { version: a.version };
   const r = await call("/api/v1/edit_plan", { plan_id: a.id, ops, expect_version: a.version, message: message.slice(0, 200) || null });
   if (r.status === 200 && Number.isInteger(r.body?.version)) return { version: r.body!.version as number };
-  return r.status === 409 && r.body?.code === "version_conflict" ? "conflict" : "failed";
+  if (r.status === 409 && r.body?.code === "version_conflict") return "conflict";
+  if (r.status === 401) return "signedOut";
+  if (r.status === 404) return "gone";
+  if (r.status === 0 || r.status === 429 || r.status >= 500) {
+    const after = r.retryAfter ?? Number(r.body?.retry_after_seconds);
+    return { retry: after > 0 ? after * 1000 : Math.min(1000 * 2 ** tries, 30_000) };
+  }
+  return "refused";
 }
 
 // --- edits ----------------------------------------------------------------------------------
