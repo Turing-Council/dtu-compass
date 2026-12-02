@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { formOf, profileChanges, type ProfileForm, startTerms } from "@/lib/account";
 import type { components } from "@/lib/api/schema";
@@ -8,6 +8,8 @@ import type { components } from "@/lib/api/schema";
 type S = Record<string, string>;
 type Me = components["schemas"]["GetMeOut"];
 type Token = components["schemas"]["TokenOut"];
+type Created = components["schemas"]["CreatePersonalTokenOut"];
+type Profile = components["schemas"]["ProfileOut"];
 type Scope = Token["scopes"][number];
 type Tool =
   | "/api/v1/get_me"
@@ -43,7 +45,8 @@ async function post(tool: Tool, body: object = {}): Promise<Answer> {
  * The account page (ACC-03, ACC-05): profile (display name, programme, start term, language) and personal access
  * tokens. The token tools are web-only (`auth="web"`): no agent, token or the assistant can reach them. A new token is
  * shown once, here; creating one needs a sign-in within the last 10 minutes, otherwise it offers a fresh sign-in back
- * to the tokens section. Token names are text people wrote and are shown as text (SEC-06).
+ * to the tokens section. Token names are text people wrote and are shown as text (SEC-06). After the first load the
+ * page changes its state from the tools' answers, never by reloading, so a failed refresh can't hide a new token.
  */
 export function Account({
   s,
@@ -66,6 +69,9 @@ export function Account({
   const [profileNote, setProfileNote] = useState("");
   const [tokenNote, setTokenNote] = useState<string | "reauth">("");
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null); // the token whose Revoke was clicked once
+  const freshRef = useRef<HTMLDivElement>(null);
+  useEffect(() => freshRef.current?.focus(), [fresh]); // screen readers land on the once-only token
 
   const load = useCallback(async () => {
     const r = await fetch("/api/auth/me", { cache: "no-store" }).catch(() => null);
@@ -95,20 +101,31 @@ export function Account({
       </p>
     );
   }
-  const { me, tokens, max } = state;
+  const loaded = state;
+  const { me, tokens, max } = loaded;
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setProfileNote("");
     const change = profileChanges(me, form);
-    const calls: Promise<Answer>[] = [];
-    if (change.display_name !== null) calls.push(post("/api/v1/update_display_name", { display_name: change.display_name }));
-    if (change.me) calls.push(post("/api/v1/update_me", change.me));
-    const ok = (await Promise.all(calls)).every((a) => a.status === 200);
+    let next: Me = me;
+    let ok = true;
+    // One after the other: each answer is the whole profile, so the last one has both changes.
+    if (change.display_name !== null) {
+      const a = await post("/api/v1/update_display_name", { display_name: change.display_name });
+      ok = a.status === 200;
+      if (ok) next = { ...next, ...(a.body as Profile) };
+    }
+    if (ok && change.me) {
+      const a = await post("/api/v1/update_me", change.me);
+      ok = a.status === 200;
+      if (ok) next = { ...next, ...(a.body as Profile) };
+    }
     setBusy(false);
     setProfileNote(ok ? s.saved : s.saveFailed);
-    if (ok) await load();
+    setState({ ...loaded, me: next });
+    if (ok) setForm(formOf(next));
   }
 
   async function create(e: React.FormEvent) {
@@ -120,19 +137,22 @@ export function Account({
     setBusy(false);
     const code = r.body?.code;
     if (r.status === 200) {
-      setFresh({ name: String(r.body?.name_untrusted), token: String(r.body?.token) });
+      const { token, ...row } = r.body as Created;
+      setFresh({ name: row.name_untrusted, token });
       setTokenName("");
-      await load();
-    } else setTokenNote(code === "recent_sign_in_required" ? "reauth" : code === "too_many_tokens" ? fill(s.max, { max }) : s.failed);
+      setState({ ...loaded, tokens: [row, ...tokens] });
+    } else setTokenNote(code === "recent_sign_in_required" ? "reauth" : code === "too_many_tokens" ? fill(s.max, { max }) : code === "token_rate_limited" ? s.perDay : s.failed);
   }
 
   async function revoke(t: Token) {
+    if (confirming !== t.token_id) return setConfirming(t.token_id); // first click only asks
+    setConfirming(null);
     setBusy(true);
     setTokenNote("");
     const r = await post("/api/v1/revoke_personal_token", { token_id: t.token_id });
     setBusy(false);
     setTokenNote(r.status === 200 ? s.revoked : s.failed);
-    await load();
+    if (r.status === 200) setState({ ...loaded, tokens: tokens.filter((x) => x.token_id !== t.token_id) });
   }
 
   const when = (iso: string) => new Date(iso).toLocaleString(locale === "da" ? "da-DK" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -147,7 +167,7 @@ export function Account({
         <form onSubmit={saveProfile} className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className={`${field} sm:col-span-2`}>
             {s.displayName}
-            <input className={FIELD} value={form.name} maxLength={80} placeholder="anonymous" onChange={(e) => setForm({ ...form, name: e.target.value })} aria-describedby="name-hint" />
+            <input className={FIELD} value={form.name} maxLength={80} placeholder={s.anonymous} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-describedby="name-hint" />
             <span id="name-hint" className="font-normal text-muted-foreground">
               {s.displayNameHint}
             </span>
@@ -199,11 +219,16 @@ export function Account({
         </h2>
         <p className="mt-2 text-muted-foreground">{s.tokensText}</p>
         {fresh && (
-          <div className="mt-4 rounded-md border border-ring p-4">
-            <p className="text-caption font-medium">{fill(s.newToken, { name: fresh.name })}</p>
+          <div ref={freshRef} tabIndex={-1} aria-labelledby="fresh-h" role="group" className="mt-4 rounded-md border border-ring p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <p id="fresh-h" className="text-caption font-medium">
+              {fill(s.newToken, { name: fresh.name })}
+            </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <code className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-caption [overflow-wrap:anywhere]">{fresh.token}</code>
-              <CopyButton text={fresh.token} label={s.copy} done={s.copied} />
+              <CopyButton text={fresh.token} label={s.copyToken} done={s.copied} />
+              <button type="button" className={BTN} onClick={() => setFresh(null)}>
+                {s.stored}
+              </button>
             </div>
           </div>
         )}
@@ -233,7 +258,7 @@ export function Account({
                   </p>
                 </div>
                 <button type="button" className={BTN} disabled={busy} onClick={() => revoke(t)}>
-                  {s.revoke}
+                  {confirming === t.token_id ? s.revokeConfirm : s.revoke}
                 </button>
               </li>
             ))}
@@ -243,7 +268,7 @@ export function Account({
           <h3 className="text-body font-medium">{s.createTitle}</h3>
           <label className={field}>
             {s.tokenName}
-            <input className={FIELD} value={tokenName} required maxLength={80} placeholder="Claude Desktop" onChange={(e) => setTokenName(e.target.value)} />
+            <input className={FIELD} value={tokenName} required maxLength={80} placeholder={s.tokenPlaceholder} onChange={(e) => setTokenName(e.target.value)} />
           </label>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-caption font-medium">{s.tokenScopes}</legend>
@@ -289,7 +314,7 @@ export function Account({
             </a>
           </li>
           <li>
-            <a href={state.accountUrl} className={LINK} rel="noopener">
+            <a href={state.accountUrl} className={LINK}>
               {s.council}
             </a>
           </li>
