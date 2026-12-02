@@ -35,7 +35,7 @@ export async function SiteHeader({ search = true }: { search?: boolean }) {
           </a>
           <LocaleSwitch to={locale === "da" ? "en" : "da"} text={t.header.switchText} label={t.header.switchLabel} />
           <ThemeToggle texts={{ names: t.header.theme, label: t.header.themeLabel, title: t.header.themeTitle }} />
-          <AccountControl texts={{ signIn: t.header.signIn, signOut: t.header.signOut, signedInAs: t.header.signedInAs }} />
+          <AccountControl texts={{ signIn: t.header.signIn, signOut: t.header.signOut, signedInAs: t.header.signedInAs, account: t.header.account }} accountHref={href("/account")} />
         </div>
       </div>
     </header>
