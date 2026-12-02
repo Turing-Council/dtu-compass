@@ -99,6 +99,9 @@ above is unchanged).
 - **Recent sign-in.** Deletion needs a sign-in from the last 10 minutes: the callback stores the ID
   token's `auth_time` on the session (`web_session.auth_time`), and
   `/api/auth/login?reauth=1` sends `prompt=login` and `max_age=0`.
+- **Keycloak sessions.** After the deletion commits, every Keycloak session Compass holds a
+  refresh token for is ended, as sign-out does (best effort), so on a shared computer the next
+  "Sign in" asks for the credentials instead of silently creating a fresh account.
 - **Consents and refresh chains.** Compass has no admin rights in the council realm, so it cannot
   revoke the consents a student gave to agents, nor their refresh tokens. After deletion those
   agents get 401 `account_not_found`; if the student later signs in on the web again, an old agent
