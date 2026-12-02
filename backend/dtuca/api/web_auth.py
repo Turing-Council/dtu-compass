@@ -486,9 +486,15 @@ def callback(
     return resp
 
 
-def _end_keycloak_session(refresh_token: str) -> None:
-    """Keycloak's server-side logout of a confidential client: no token goes to the browser.
-    Best effort within the fetch deadline; a failure only leaves the Keycloak session to expire."""
+def end_keycloak_session(enc: bytes) -> None:
+    """Keycloak's server-side logout of a confidential client, with a stored (encrypted) refresh
+    token: no token goes to the browser. Best effort within the fetch deadline; a failure only
+    leaves the Keycloak session to expire. Used by sign-out and by account deletion."""
+    try:
+        refresh_token = _fernet().decrypt(enc).decode()
+    except BadCiphertext:  # its key was retired: the local sign-out still happened
+        log.info("Keycloak logout skipped: refresh token undecryptable")
+        return
     try:
         r = httpx.post(
             _discovery()["end_session_endpoint"],
@@ -517,10 +523,7 @@ def logout(request: Request) -> Response:
             )
             _sweep(s)
     if enc:
-        try:
-            _end_keycloak_session(_fernet().decrypt(enc).decode())
-        except BadCiphertext:  # its key was retired: the local sign-out still happened
-            log.info("Keycloak logout skipped: refresh token undecryptable")
+        end_keycloak_session(enc)
     resp = JSONResponse({"redirect_to": f"{site_url()}/"}, headers=NO_STORE)
     _clear_cookie(resp, "session")
     return resp

@@ -7,6 +7,7 @@ import asyncio
 import threading
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 from typing import Any
 from uuid import UUID
@@ -18,7 +19,7 @@ from oidc_mock import ISSUER, SUB, MockIssuer
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from db.signin import add_plan, call, make_snapshot
+from db.signin import add_plan, ctx_for, make_snapshot
 from db.test_web_signin_db import (  # noqa: F401  (the autouse fixtures: env, caches)
     COOKIE,
     SAME,
@@ -31,8 +32,10 @@ from db.test_web_signin_db import (  # noqa: F401  (the autouse fixtures: env, c
     start,
 )
 from dtuca import auth
+from dtuca.api import assistant
 from dtuca.api.app import create_app
 from dtuca.db import models as m
+from dtuca.tools import registry as reg
 from dtuca.tools.registry import ToolError
 
 pytestmark = pytest.mark.db
@@ -103,7 +106,11 @@ def test_export_has_all_my_data_and_no_secrets_or_other_users(
         _, foreign_pat = auth.create_token(s, stranger.id, "theirs", ["plans:read"])
     add_plan(factory, stranger.id, [("01002", "2028-spring")], title="Not yours", grades=True)
 
-    r = client.get("/api/account/export")
+    for site in (None, "cross-site", "same-site"):  # no download a sibling site could start
+        r = client.get("/api/account/export", headers={"Sec-Fetch-Site": site} if site else {})
+        assert r.status_code == 403 and r.json()["code"] == "cross_site_request", site
+    assert client.get("/api/account/export", headers={"Sec-Fetch-Site": "none"}).status_code == 200
+    r = client.get("/api/account/export", headers={"Sec-Fetch-Site": "same-origin"})
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     assert r.headers["content-disposition"].startswith("attachment;")
     data = r.json()
@@ -157,10 +164,10 @@ def test_delete_anonymises_the_chosen_shared_plans_and_deletes_everything_else(
         items = s.scalars(select(m.PlanItem).where(m.PlanItem.plan_id == plan.id)).all()
         assert [(i.course_code, i.grade) for i in items] == [("01001", None)]
         versions = s.scalars(select(m.PlanVersion).where(m.PlanVersion.plan_id == plan.id)).all()
-        assert [(v.version, v.actor_user_id, v.actor_kind) for v in versions] == [
-            (1, None, "web"),
-            (2, None, "web"),
-        ]  # the audit trail, without the person
+        assert [(v.version, v.actor_user_id, v.actor_kind, v.message) for v in versions] == [
+            (1, None, "web", None),
+            (2, None, "web", None),
+        ]  # the audit trail, without the person or the free text written with it
         assert versions[1].items_json[0] | {"grade": None} == versions[1].items_json[0]
         assert versions[1].items_json[0]["code"] == "01001"
         assert not s.scalars(select(m.PendingApproval)).all()
@@ -189,7 +196,10 @@ def test_after_deletion_old_tokens_are_401_at_mcp_and_a_web_sign_in_starts_afres
     assert auth.authenticate(factory, f"Bearer {oauth}", SITE).user_id == old
     stale_cookie = client.cookies[COOKIE]
 
+    assert issuer.logged_out == []
     assert delete_account(client).status_code == 200
+    # the Keycloak session ended too: on a shared computer the next "Sign in" asks who you are
+    assert issuer.logged_out == ["opaque-refresh"]
     for bearer, code in ((pat, "invalid_token"), (oauth, "account_not_found")):
         r = client.post("/mcp", headers={"Authorization": f"Bearer {bearer}"}, json={})
         assert r.status_code == 401 and r.json()["code"] == code
@@ -259,29 +269,69 @@ def _in_thread(fn: Any) -> tuple[threading.Thread, list[Any]]:
     return t, out
 
 
-def test_a_token_call_and_a_second_deletion_racing_a_deletion(
-    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+def _during_a_deletion(factory: sessionmaker[Session], fn: Any) -> Any:
+    """Runs ``fn`` while a deletion is in flight (the user row locked and deleted, uncommitted),
+    checks it waits for it, commits the deletion and returns what ``fn`` returned or raised."""
+    with factory() as first, first.begin():
+        first.execute(text("SELECT id FROM app_user FOR UPDATE"))
+        first.execute(delete(m.AppUser))
+        thread, out = _in_thread(fn)
+        time.sleep(0.5)
+        assert thread.is_alive()  # it waits for the deletion
+    thread.join(10)
+    [result] = out
+    return result
+
+
+def _cfg() -> assistant.LlmConfig:
+    return assistant.LlmConfig("http://llm.invalid", "m", None, 1.0, 1.0, 100.0, 300_000)
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "via"),
+    [
+        ("create_plan", {"title": "x"}, "invoke"),  # registry._count_write: FOR KEY SHARE
+        ("update_me", {"locale": "da"}, "invoke"),
+        ("create_plan", {"title": "x"}, "handler"),  # plan_store.lock_user: no row is a 401
+        ("update_me", {"locale": "da"}, "handler"),  # update_me takes lock_user first
+        ("assistant", {}, "reserve"),  # assistant._reserve: FOR KEY SHARE
+    ],
+)
+def test_a_call_authenticated_before_a_deletion_gets_401_not_a_500(
+    client: TestClient,
+    factory: sessionmaker[Session],
+    issuer: MockIssuer,
+    name: str,
+    args: dict[str, Any],
+    via: str,
 ) -> None:
     assert sign_in(client, issuer).status_code == 303
     uid = user_id(factory)
+    assert uid is not None
     with factory.begin() as s:
-        _, pat = auth.create_token(s, uid, "agent", ["plans:read", "plans:write"])  # type: ignore[arg-type]
-    snap = make_snapshot()
-
-    with factory() as first, first.begin():  # a deletion in flight: the user row is locked and gone
-        first.execute(text("SELECT id FROM app_user FOR UPDATE"))
-        first.execute(delete(m.AppUser))
-        create, made = _in_thread(
-            lambda: asyncio.run(call(snap, factory, pat, "create_plan", title="x"))
+        _, pat = auth.create_token(s, uid, "agent", ["plans:read", "plans:write"])
+    ctx = ctx_for(make_snapshot(), factory, pat)  # authenticated before the deletion locks
+    if via == "reserve":
+        ctx = replace(ctx, actor_kind="assistant")
+        err = _during_a_deletion(factory, lambda: assistant._reserve(ctx, _cfg(), 10))
+    else:
+        d = reg.REGISTRY.tools[name]
+        inp = reg.validate_input(d, args)
+        run = (
+            (lambda: asyncio.run(reg.invoke(d, ctx, inp)))
+            if via == "invoke"
+            else (lambda: d.handler(ctx, inp))
         )
-        second, answer = _in_thread(lambda: delete_account(client))
-        time.sleep(0.5)
-        assert create.is_alive() and second.is_alive()  # both wait for the first one
-    create.join(10)
-    second.join(10)
-    [err] = made
-    assert isinstance(err, ToolError) and err.status == 401  # not a 500 from the foreign key
-    [r] = answer
-    assert r.status_code == 200 and r.json()["deleted_plans"] == 0  # idempotent
+        err = _during_a_deletion(factory, run)
+    assert isinstance(err, ToolError) and err.status == 401, repr(err)  # no IntegrityError
     with factory() as s:
         assert not s.scalars(select(m.Plan)).all() and not s.scalars(select(m.WriteRate)).all()
+        assert not s.scalars(select(m.LlmUsageDaily)).all()
+
+
+def test_a_second_deletion_racing_the_first_answers_like_it(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    assert sign_in(client, issuer).status_code == 303
+    r = _during_a_deletion(factory, lambda: delete_account(client))
+    assert r.status_code == 200 and r.json()["deleted_plans"] == 0  # idempotent

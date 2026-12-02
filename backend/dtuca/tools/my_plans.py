@@ -717,7 +717,8 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
         raw = inp.from_plan_json or decode_plan_link(inp.from_plan_link or "")
         doc = _from_json(snap, inp, raw)
     with ctx.db() as s, s.begin():
-        store.lock_user(s, ctx)
+        # The source plan is locked before the user (lock_user below), the order account deletion
+        # takes them in, so forking one's own shared plan during a deletion cannot deadlock.
         if inp.from_plan_id is not None:
             source = store.load_owned(s, ctx, inp.from_plan_id)
             old = store.read_doc(s, source)
@@ -734,12 +735,14 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
             )
         elif inp.from_shared_slug is not None:
             src = s.scalar(
-                select(m.Plan).where(
+                select(m.Plan)
+                .where(
                     m.Plan.slug == inp.from_shared_slug,
                     m.Plan.visibility.in_(("unlisted", "public")),
                     m.Plan.hidden_at.is_(None),
                     m.Plan.template_kind.is_(None),
                 )
+                .with_for_update()  # its fork_count is bumped below
             )
             if src is None:
                 raise ToolError(
@@ -761,6 +764,7 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
                 _copied(list(old.items)),
             )
             forked = src.id
+        store.lock_user(s, ctx)
         plan = store.create(s, ctx, doc, forked_from=forked)
         if forked:
             store.bump_fork_count(s, forked)
