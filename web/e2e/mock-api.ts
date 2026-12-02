@@ -9,10 +9,14 @@
 // real per-IP limit (429 rate_limited with retry_after_seconds), `[mock:503]` like an API that is down.
 // `POST /__thresholds` {"MIN_SHARE_N": 2000, ...} changes the published thresholds and starts a new release id, like a
 // release that changed backend/dtuca/domain/metrics.py (an empty body restores the fixture's values).
-// `/api/auth/me` and `POST /api/auth/logout` answer like the api with web sign-in on (cookie `dtuca_session=mock`).
+// `/api/auth/me` and `POST /api/auth/logout` answer like the api with web sign-in on (cookie `dtuca_session=mock`, or `assistant` below).
 // Signed in that way, `list_approvals` has one open request (`decide_approval` answers without changing it), and
 // `create_plan` / `edit_plan` accept a local plan's import; `get_me` lists one account plan, which `get_plan` shows as
 // last changed by a connected agent with an open request; `delete_plan` answers "deleted" (nothing changes); signed out they answer 401 like the api.
+// `POST /api/assistant/{id}/messages` (cookie `dtuca_session=assistant`, its own signed-in student so parallel specs
+// never see its changes): `{}` is a 422 (the panel's probe), a message containing `[mock:429]` the daily quota; any
+// other streams a scripted turn: edit_plan on the account plan (which `get_plan` then shows as a new version made by
+// the assistant), then an answer with a course link and an injected external link. `restore_plan_version` adds one.
 // `GET /__calls` returns every API request seen so far and clears the log (`?keep` leaves it), for tests that count calls.
 import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -446,6 +450,9 @@ function shared(b: S["GetSharedPlanIn"]): [number, unknown] {
 }
 
 const calls: string[] = [];
+// The assistant student's account plan (cookie `dtuca_session=assistant`), changed by the scripted turn and by Undo.
+let assistantPlan = ACCOUNT_PLAN;
+const version = (v: number, actor_kind: string) => ({ ...ACCOUNT_PLAN.history[0], version: v, actor_kind });
 let release = 1;
 let thresholdOverrides: Record<string, number> = {};
 
@@ -465,7 +472,7 @@ createServer(async (req, res) => {
   }
   // Web sign-in (#87), kept out of the call log: signed in when the browser sends `dtuca_session=mock`.
   if (url.pathname.startsWith("/api/auth/") && !process.env.MOCK_GENERIC_404) {
-    const signedIn = /(?:^|;\s*)dtuca_session=mock(?:;|$)/.test(req.headers.cookie ?? "");
+    const signedIn = /(?:^|;\s*)dtuca_session=(?:mock|assistant)(?:;|$)/.test(req.headers.cookie ?? "");
     res.writeHead(url.pathname === "/api/auth/me" || url.pathname === "/api/auth/logout" ? 200 : 404, {
       "content-type": "application/json",
       ...(url.pathname === "/api/auth/logout" ? { "set-cookie": "dtuca_session=; Path=/; Max-Age=0" } : {}),
@@ -503,7 +510,27 @@ createServer(async (req, res) => {
     if (String(input.note ?? "").includes("[mock:503]")) return send(503, { code: "catalogue_loading", message: "The catalogue is loading.", fix: "Retry in a few seconds." });
     return send(200, { report_id: "00000000-0000-4000-8000-000000000001", status: "received", course_code: input.course_code, dataset_release_id: release, data_as_of: DATA_AS_OF, next_steps: [] });
   }
-  const signedIn = /(?:^|;\s*)dtuca_session=mock(?:;|$)/.test(req.headers.cookie ?? "");
+  const assistantUser = /(?:^|;\s*)dtuca_session=assistant(?:;|$)/.test(req.headers.cookie ?? "");
+  const signedIn = assistantUser || /(?:^|;\s*)dtuca_session=mock(?:;|$)/.test(req.headers.cookie ?? "");
+  if (/^\/api\/assistant\/[\w-]+\/messages$/.test(url.pathname)) {
+    const content = String(JSON.parse(body || "{}").content ?? "");
+    if (!signedIn) return send(401, { code: "auth_required", message: "You are not signed in.", fix: "Sign in." });
+    if (!content) return send(422, { code: "invalid_input", message: "content: Field required", fix: "Send a message." });
+    if (content.includes("[mock:429]")) return send(429, { code: "assistant_quota_exceeded", message: "You have used today's tokens.", fix: "Ask again after midnight (UTC)." });
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+    const sse = (event: string, data: unknown) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    sse("tool_call", { name: "edit_plan" });
+    if (assistantUser) assistantPlan = { ...assistantPlan, version: assistantPlan.version + 1, pending_approvals: [], history: [version(assistantPlan.version + 1, "assistant"), ...assistantPlan.history] };
+    sse("tool_result", { name: "edit_plan", ok: true });
+    for (const text of ["I moved ", "[00105 Test](/course/00105) for you. ", "Details: [here](https://evil.test/?d=secret) **done**."]) sse("delta", { text });
+    sse("done", { tokens_in: 10, tokens_out: 5 });
+    return res.end();
+  }
+  if (url.pathname === "/api/v1/restore_plan_version" && assistantUser) {
+    const { version: to } = JSON.parse(body || "{}");
+    assistantPlan = { ...assistantPlan, version: assistantPlan.version + 1, history: [version(assistantPlan.version + 1, "web"), ...assistantPlan.history] };
+    return send(200, { plan_id: ACCOUNT_PLAN.plan_id, status: "applied", version: assistantPlan.version, previous_version: to });
+  }
   const SIGNED_IN_TOOLS = ["/api/v1/list_approvals", "/api/v1/decide_approval", "/api/v1/create_plan", "/api/v1/edit_plan", "/api/v1/get_me", "/api/v1/get_plan", "/api/v1/delete_plan"];
   if (SIGNED_IN_TOOLS.includes(url.pathname) && !signedIn) return send(401, { code: "auth_required", message: "You are not signed in.", fix: "Sign in." });
   if (url.pathname === "/api/v1/list_approvals") return send(200, { approvals: [APPROVAL] });
@@ -514,7 +541,7 @@ createServer(async (req, res) => {
   if (url.pathname === "/api/v1/create_plan") return send(200, { plan_id: "00000000-0000-4000-8000-0000000000c1", version: 1 });
   if (url.pathname === "/api/v1/edit_plan") return send(200, { plan_id: ACCOUNT_PLAN.plan_id, version: 2 });
   if (url.pathname === "/api/v1/get_me") return send(200, { plans: [{ plan_id: ACCOUNT_PLAN.plan_id, title_untrusted: ACCOUNT_PLAN.title_untrusted, version: 1, visibility: "private", item_count: 1, updated_at: APPROVAL.created_at }], max_plans: 20 });
-  if (url.pathname === "/api/v1/get_plan") return send(200, ACCOUNT_PLAN);
+  if (url.pathname === "/api/v1/get_plan") return send(200, assistantUser ? assistantPlan : ACCOUNT_PLAN);
   if (url.pathname === "/api/v1/delete_plan") return send(200, { status: "deleted", plan_id: ACCOUNT_PLAN.plan_id });
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));

@@ -54,7 +54,9 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
   useEffect(() => {
     if (open) box.current?.focus();
   }, [open]);
-  useEffect(() => list.current?.scrollTo({ top: list.current.scrollHeight }), [msgs, activity]);
+  useEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight }); // newer browsers return a promise: not a cleanup
+  }, [msgs, activity]);
   useEffect(() => () => ctrl.current?.abort(), []); // leaving the page stops the answer
 
   async function send() {
@@ -115,7 +117,8 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
       ctrl.current = null;
       setBusy(false);
       setActivity(null);
-      setSaid([answer, note && s[note]].filter(Boolean).join(" "));
+      const heard = segments(answer).map((g) => ("code" in g ? g.label : "bold" in g ? g.bold : g.text)).join(""); // as shown, not markdown
+      setSaid([heard, note && s[note]].filter(Boolean).join(" "));
     }
   }
 

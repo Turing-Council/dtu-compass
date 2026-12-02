@@ -363,6 +363,7 @@ A full multi-term plan takes 4–6 calls, which fits within the assistant's cap 
 The assistant uses any OpenAI-compatible Chat Completions endpoint, configured with `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`. Candidates include a DTU-hosted model, Azure OpenAI in an EU region, Mistral, vLLM or Ollama. The model must support tool calling.
 
 - **Endpoint:** `POST /api/assistant/{conversation}/messages` streams the response over SSE.
+- **Panel (web):** a signed-in student gets it on the planner (page context: the open account plan) and on course pages (the course). It asks once with an empty message, which the api turns away before any model call: 422 shows the panel, 401 or 503 hides it. Its code loads on first open (PERF-03). The conversation stays in the page's memory; each message sends the newest earlier turns within the 10,000-character `history` limit (PRIV-05). Model text renders as plain text with only `[label](/course/CODE)` links and bold: any other link or markup stays literal (SEC-06).
 - **Loop:**
   - Runs on the server inside api, with at most 8 tool calls per turn. Thanks to batch tools, a full multi-term plan fits in that (§5.4).
   - Each step checks the user's quota (`llm_usage_daily`) and the deployment-wide stream limit: one async semaphore per worker, sized so the replicas add up to PERF-04.
