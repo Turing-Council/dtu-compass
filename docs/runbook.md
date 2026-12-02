@@ -275,6 +275,8 @@ python -m dtuca.pipeline tokens list --user <user-id>                      # ids
 python -m dtuca.pipeline tokens revoke --id <token-id>                     # takes effect on the next request
 ```
 
+With web sign-in on (`AUTH_ENABLED`), students make, list and revoke their own tokens on `/account` (`create_personal_token`, `list_personal_tokens`, `revoke_personal_token`: web-only tools, never on `/mcp`, for a token or the assistant). Creating one needs a council sign-in within the last 10 minutes (else `/api/auth/login?reauth=1`), and a user can have at most 10 unrevoked tokens (409 `too_many_tokens`; the admin CLI is not capped). The CLI above stays for accounts without web sign-in and for revoking on a student's behalf (`tokens list --user` finds the id).
+
 Connect an agent: `claude mcp add --transport http dtu-compass https://<api host>/mcp --header "Authorization: Bearer dtuca_pat_..."`. The sign-in tools are `/mcp` only: their REST routes (`POST /api/v1/get_me`, ...) exist for registry parity but answer 401 `sign_in_tool_not_on_rest` (a personal token is not a web credential) until web sign-in (#79). Cookies are never accepted.
 
 - Only the SHA-256 of a token is stored; a lost token cannot be recovered, create another. `last_used_at` is written at most once a minute per token. Tokens never appear in logs.
