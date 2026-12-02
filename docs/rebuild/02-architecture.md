@@ -111,13 +111,14 @@ vocabulary_map(kind[study_line|person_slug|...], raw_value, canonical_value)   -
 ```
 app_user(id uuid, idp_subject unique, display_name, programme_code, start_term, locale,
          aggregate_opt_in bool default false, created_at, deleted_at)
-web_session(id, user_id, refresh_token_enc, expires_at)            -- cookie holds only the opaque id
+web_session(id, user_id, refresh_token_enc, expires_at, auth_time)  -- cookie holds only the opaque id
 plan(id uuid, owner_id, title, description, programme_code, start_term, visibility[private|unlisted|public],
      slug unique (random ≥96 bits, base62, resettable), share_grades bool, forked_from_id, template_kind[null|starter|curated],
      tags text[], ects_target smallint default 30, star_count, fork_count, hidden_at, version int, created_at, updated_at)
 plan_item(plan_id, item_id, course_code, start_term, span_periods, status[planned|enrolled|passed|failed], grade smallint null, suggested bool, position)
 plan_version(plan_id, version, items_json, meta_json, actor_user_id, actor_kind[web|assistant|mcp], client_id, created_at)
-pending_approval(id, plan_id, action[publish|unlist|share_grades|delete], requested_by_kind, client_id, expires_at, decided_at, decision)
+pending_approval(id, plan_id, action[publish|unlist|share_grades|delete|edit], change_json, requested_by_kind, client_id, expires_at,
+                 decided_at, decision[approved|rejected|stale])
 plan_star(plan_id, user_id)  ·  plan_report(plan_id, reporter_id, reason, created_at, resolved_at)
 personal_token(id, user_id, name, hash, scopes[], last_used_at, revoked_at)
 assistant_conversation(id, user_id, context jsonb, created_at)  ·  assistant_message(conv_id, role, content jsonb, tokens_in, tokens_out, created_at)
@@ -144,7 +145,7 @@ How the requirements map onto these tables:
   - They live in localStorage in the same JSON shape.
   - They can be exported as a URL-encoded link or JSON (Safari may evict localStorage after 7 days; PLAN-01).
   - A browser holds up to 5 local plans. Opening an import link shows a preview and adds the plan alongside the others; nothing is overwritten.
-  - On login the student chooses which local plans to import; each becomes `create_plan(from_plan_json)`.
+  - Signed in, the planner offers each local plan "Import as new plan" or "Discard"; nothing is imported without that click. An import is `create_plan(from_plan_json)` without grades (which `create_plan` refuses from JSON) followed by one `edit_plan` that puts them back; the local copy is removed only after both succeeded.
 - **`pending_approval`:** holds owner-approval actions requested by agents or the assistant (AGT-08, §6).
 - **`feedback` (FDB-01–FDB-04):** stores data-issue reports, UI feedback, assistant/recommender votes and in-session micro-survey responses. `source`, `course_code`, `dataset_release_id` and `sentry_event_id` are real indexed columns for triage and grouping; `context` holds scrubbed `route` (`#v1…` plan hashes stripped and `/s/{slug}` link-only share URLs redacted to `/s/[redacted]`), `app_version`, `viewport`, `theme`, `locale` and `is_signed_in` (boolean). New rows fire an async webhook to a private Turing Council Discord channel (never auto-creating public GitHub issues); 3+ reports on the same `(course_code, dataset_release_id)` are surfaced as a triage hint, not an alarm. Entire rows (including free-text `message`) are purged or redacted after 90 days or upon resolution.
 
@@ -318,9 +319,10 @@ Every capability in the UI maps to a tool or is web-only for a stated reason. A 
 | Profile: programme, start term, language | `get_me`, `update_me` |
 | iCal export | `export_plan` |
 | Report a data issue on a course (FDB-01) | `report_data_issue` |
+| Approve or reject an agent's request (AGT-08) | `list_approvals`, `decide_approval` (web-only tools, below) |
 
 **Web-only, with reasons:**
-- **Approving pending actions:** this is the human check itself.
+- **Approving pending actions:** this is the human check itself. They are registry tools all the same (`list_approvals`, `decide_approval`, `auth="web"`): REST for the signed-in browser only, never listed on `/mcp` or offered to the assistant, and `invoke` refuses any caller but a web session.
 - **Account deletion and data export (ACC-04):** irreversible, or exposes all of a user's data.
 - **Personal tokens and connected-agent grants (ACC-05):** credentials.
 - **Display name and aggregate opt-in:** consent and identity.
@@ -334,7 +336,6 @@ Every capability in the UI maps to a tool or is web-only for a stated reason. A 
 - `/api/plan_version` (polling)
 - `/api/assistant/*`
 - `/api/auth/*`
-- `/api/approvals/*`
 - `/api/tokens/*`
 - `/api/account/*`
 - `/api/reports`
@@ -368,7 +369,7 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
 - **Ordinary writes:** go through the normal tool path and create a `plan_version` with `actor_kind=assistant`. The planner shows a dismissible "Assistant changed…" bar with Undo.
 - **Owner-approval actions** (`set_sharing` to public or unlisted, `set_sharing(share_grades=true)`, `delete_plan`) never run directly from any agent: the built-in assistant, MCP clients, or tokens.
   - The call creates a `pending_approval` row and returns `{status: "pending_approval", approve_url}`.
-  - The change happens only when the signed-in owner clicks Approve in the web app. A pending approval expires after 24 h, and the planner shows pending approvals in a banner.
+  - The change happens only when the signed-in owner clicks Approve on `/approvals` (`approve_url` is `/approvals/{id}`). Approving applies exactly the stored change as the owner (`actor_kind=web`, the version message names the request), once: the decision is a conditional update under the plan's row lock, so a second click or tab gets "already decided". An approved `edit` whose `expect_version` the plan has moved past (or whose ops no longer apply) is marked `stale` and changes nothing. Approving needs a council sign-in within the last 10 minutes (the ID token's `auth_time` on the session, §7); rejecting does not. A pending approval expires after 24 h, and the planner shows pending approvals in a banner.
   - Where an MCP client supports elicitation under the target revision, the server may instead ask the user directly through a round-trip with a server-signed (HMAC) request state.
   - A token or value returned to an agent never counts as approval.
   - The built-in assistant's `edit_plan` with `set_meta` on a plan that is not private files the same kind of request (action `edit`): text it writes there would be published, possibly copied from the student's private data by an injected instruction (SEC-06). Item edits, and any edit of a private plan, apply directly.
@@ -384,6 +385,7 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
 - **Web sign-in:**
   - The broker's OIDC flow, federated to DTU. If the M0 spike rejects both brokers, this is direct OIDC to DTU Entra ID instead (§1 fallback).
   - The api is the backend-for-frontend: `/api/auth/*` on the site's host (Traefik routes `/api/` to the api; `web/proxy.ts` forwards it in development) runs code + PKCE with the confidential client `dtu-compass-web`, checks the ID token and the access token (audience `dtu-compass-api`) once at the callback, and keeps a server-side session in `web_session`. The cookie is an httpOnly, SameSite=Lax, `__Host-` opaque id (only its hash is stored), because broker tokens are too large for a cookie and never reach the browser; only the refresh token is kept, encrypted, so sign-out can end the Keycloak session server-side. Behind `AUTH_ENABLED`.
+  - The session keeps the ID token's `auth_time`. Approving an agent's request (§6) needs one within 10 minutes; otherwise the web sends the user through `/api/auth/login?reauth=true`, which adds `prompt=login` and `max_age=0`, so Keycloak asks for the credentials again even inside its SSO session.
   - REST calls of a signed-in browser are authenticated by that session (`current_web_user`, `CallerKind.WEB_SESSION`), not by a bearer. Writes have CSRF protection (SEC-07): `Sec-Fetch-Site: same-origin`, or `Origin` = `SITE_URL` where it is missing.
 - **MCP:**
   - `/mcp` returns 401 with `WWW-Authenticate`, pointing to `/.well-known/oauth-protected-resource`, which names the broker as authorisation server.
