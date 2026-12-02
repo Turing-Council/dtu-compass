@@ -35,7 +35,7 @@ from dtuca.tools.registry import CallerKind, ToolError
 pytestmark = pytest.mark.db
 
 SNAP = make_snapshot()
-WEB_TOOLS = (
+WEB_TOOLS: tuple[tuple[str, dict[str, Any]], ...] = (
     ("create_personal_token", {"name": "x", "scopes": ["plans:read"]}),
     ("list_personal_tokens", {}),
     ("revoke_personal_token", {"token_id": str(uuid4())}),
