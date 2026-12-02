@@ -269,8 +269,8 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 | `edit_plan(plan_id, ops[1..100], expect_version?, message?, return_plan=false)` | Atomic batch of changes | **Ops:** <br>• `add {code, start_term, status?, grade?, suggested?}` returns new `item_id`s <br>• `remove {item_id}` <br>• `update {item_id, start_term?, status?, grade?, suggested?}` <br>• `set_meta {title?, description?, programme?, start_term?, tags?, ects_target?}` <br>• `replace_items {items[]}` <br>**Semantics:** see §5.2. |
 | `restore_plan_version(plan_id, version, expect_version)` | Undo or redo for agents | |
 | `star_plan(slug, starred)` | Star or unstar a plan | |
-| `set_sharing(plan_id, visibility?, share_grades?, reset_link?)` | All sharing changes in one tool | **Owner approval:** making a plan public or unlisted, or turning on `share_grades`, creates one `pending_approval` for the whole call. <br>**Applied directly:** making a plan private, turning grades off and resetting the link, because they only reduce exposure. A call mixing both waits for approval as a whole. <br>**Replaces:** `set_plan_visibility`. |
-| `delete_plan(plan_id)` | Delete a plan | Always requires owner approval. |
+| `set_sharing(plan_id, visibility?, share_grades?, reset_link?)` | All sharing changes in one tool | **Owner approval:** from an agent, making a plan public or unlisted, or turning on `share_grades`, creates one `pending_approval` for the whole call; the owner's own web session applies it directly. <br>**Applied directly:** making a plan private, turning grades off and resetting the link, because they only reduce exposure. A call mixing both waits for approval as a whole. <br>**Replaces:** `set_plan_visibility`. |
+| `delete_plan(plan_id)` | Delete a plan | Requires owner approval when an agent calls it; the owner's own web session deletes directly. |
 
 **Admin** (REST only, never MCP): `publish_release`, `rollback_release`, `hide_plan`.
 
@@ -333,7 +333,7 @@ Every capability in the UI maps to a tool or is web-only for a stated reason. A 
 **Allow-listed non-tool endpoints:**
 - `/api/plan_version` (polling)
 - `/api/assistant/*`
-- `/auth/*`
+- `/api/auth/*`
 - `/api/approvals/*`
 - `/api/tokens/*`
 - `/api/account/*`
@@ -371,6 +371,7 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
   - The change happens only when the signed-in owner clicks Approve in the web app. A pending approval expires after 24 h, and the planner shows pending approvals in a banner.
   - Where an MCP client supports elicitation under the target revision, the server may instead ask the user directly through a round-trip with a server-signed (HMAC) request state.
   - A token or value returned to an agent never counts as approval.
+  - Called by the owner's own web session (REST with the session cookie, CSRF-checked, §7) these actions apply directly: that call is the owner's decision, not an agent's.
 - **Authorisation is the real control.** A caller can write only to plans it owns. Marking untrusted fields reduces the risk of prompt injection, but it is not what enforces safety.
 - **Live updates:**
   - While the planner tab is visible (`document.visibilityState`), it polls `GET /api/v1/plan_version?id=…`. That call reads one indexed integer; the full plan is fetched only when the version changed.
@@ -381,8 +382,8 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
 
 - **Web sign-in:**
   - The broker's OIDC flow, federated to DTU. If the M0 spike rejects both brokers, this is direct OIDC to DTU Entra ID instead (§1 fallback).
-  - `web` keeps a server-side session in `web_session`. The cookie is an httpOnly, SameSite=Lax opaque id, because broker tokens are too large for a cookie.
-  - `web` calls `api` with a short-lived access token whose audience is the api. Writes have CSRF protection (SEC-07).
+  - The api is the backend-for-frontend: `/api/auth/*` on the site's host (Traefik routes `/api/` to the api; `web/proxy.ts` forwards it in development) runs code + PKCE with the confidential client `dtu-compass-web`, checks the ID token and the access token (audience `dtu-compass-api`) once at the callback, and keeps a server-side session in `web_session`. The cookie is an httpOnly, SameSite=Lax, `__Host-` opaque id (only its hash is stored), because broker tokens are too large for a cookie and never reach the browser; only the refresh token is kept, encrypted, so sign-out can end the Keycloak session server-side. Behind `AUTH_ENABLED`.
+  - REST calls of a signed-in browser are authenticated by that session (`current_web_user`, `CallerKind.WEB_SESSION`), not by a bearer. Writes have CSRF protection (SEC-07): `Sec-Fetch-Site: same-origin`, or `Origin` = `SITE_URL` where it is missing.
 - **MCP:**
   - `/mcp` returns 401 with `WWW-Authenticate`, pointing to `/.well-known/oauth-protected-resource`, which names the broker as authorisation server.
   - Clients register with a Client ID Metadata Document (preferred), a pre-registered client or dynamic registration, and use PKCE. OAuth scopes: `compass.plans.read`, `compass.plans.write`, mapped to the `plans:read`, `plans:write` of personal tokens.

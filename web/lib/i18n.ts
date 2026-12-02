@@ -24,6 +24,9 @@ const en = {
     theme: { system: "System", light: "Light", dark: "Dark" },
     themeLabel: "Theme: {cur}. Switch to {next}.",
     themeTitle: "Theme: {cur}. Click for {next}.",
+    signIn: "Sign in",
+    signOut: "Sign out",
+    signedInAs: "Signed in as {name}",
   },
   footer: {
     madeBy: "DTU Compass is made by",
@@ -815,6 +818,9 @@ const da: Dict = {
     theme: { system: "System", light: "Lyst", dark: "Mørkt" },
     themeLabel: "Tema: {cur}. Skift til {next}.",
     themeTitle: "Tema: {cur}. Klik for {next}.",
+    signIn: "Log ind",
+    signOut: "Log ud",
+    signedInAs: "Logget ind som {name}",
   },
   footer: {
     madeBy: "DTU Compass er lavet af",

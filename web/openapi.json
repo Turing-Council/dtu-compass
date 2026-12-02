@@ -1360,18 +1360,39 @@
         "additionalProperties": false,
         "properties": {
           "approval_id": {
-            "title": "Approval Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
           },
           "approve_url": {
-            "description": "Give this to the student; only they can approve it.",
-            "title": "Approve Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "pending_approval: give this to the student; only they can approve it.",
+            "title": "Approve Url"
           },
           "expires_at": {
-            "format": "date-time",
-            "title": "Expires At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
           },
           "next_steps": {
             "items": {
@@ -1385,7 +1406,10 @@
             "type": "string"
           },
           "status": {
-            "const": "pending_approval",
+            "enum": [
+              "pending_approval",
+              "deleted"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -6404,7 +6428,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -6455,7 +6489,7 @@
     },
     "/api/v1/delete_plan": {
       "post": {
-        "description": "Ask to delete one of your plans. NEVER applied by this tool: it files a request and returns\n`status: \"pending_approval\"` with an `approve_url`; the student must open it signed in to the\nweb app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`.\nTypical sequence: delete_plan(plan_id) -> tell the student the approve_url.",
+        "description": "Ask to delete one of your plans. NEVER applied by this tool: it files a request and returns\n`status: \"pending_approval\"` with an `approve_url`; the student must open it signed in to the\nweb app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`. (Only\nthe student's own signed-in web app deletes directly: `status: \"deleted\"`.)\nTypical sequence: delete_plan(plan_id) -> tell the student the approve_url.",
         "operationId": "delete_plan",
         "requestBody": {
           "content": {
@@ -6486,7 +6520,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -6568,7 +6612,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -6918,7 +6972,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -7000,7 +7064,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -7514,7 +7588,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -8309,7 +8393,7 @@
     },
     "/api/v1/set_sharing": {
       "post": {
-        "description": "Change who can see a plan. `visibility` private | unlisted (anyone with the link) | public\n(listed); `share_grades` (show grades to viewers); `reset_link` (replace the share link). Making\na plan unlisted or public, or turning on share_grades, is NEVER applied by this tool: it files\na request and returns `status: \"pending_approval\"` with an `approve_url` for the student, who\nmust approve it in the web app (24 hours). Changes that only reduce exposure (private, grades\noff, reset_link) are applied at once (`status: \"applied\"`). A call that mixes both waits for\napproval as a whole. Needs `plans:write`.\nTypical sequence: set_sharing(visibility=\"unlisted\") -> tell the student the approve_url.",
+        "description": "Change who can see a plan. `visibility` private | unlisted (anyone with the link) | public\n(listed); `share_grades` (show grades to viewers); `reset_link` (replace the share link). Making\na plan unlisted or public, or turning on share_grades, is NEVER applied by this tool: it files\na request and returns `status: \"pending_approval\"` with an `approve_url` for the student, who\nmust approve it in the web app (24 hours). Changes that only reduce exposure (private, grades\noff, reset_link) are applied at once (`status: \"applied\"`). A call that mixes both waits for\napproval as a whole. Needs `plans:write`. (Only the student's own signed-in web app applies\neverything directly.)\nTypical sequence: set_sharing(visibility=\"unlisted\") -> tell the student the approve_url.",
         "operationId": "set_sharing",
         "requestBody": {
           "content": {
@@ -8340,7 +8424,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
@@ -8422,7 +8516,17 @@
                 }
               }
             },
-            "description": "Sign-in tools are /mcp only (see /mcp)"
+            "description": "Not signed in on the web (or /mcp)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Cross-site request refused (CSRF)"
           },
           "404": {
             "content": {
