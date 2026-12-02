@@ -48,7 +48,8 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
   server-side (the refresh token and the client's credentials to ``end_session_endpoint``, best
   effort: Keycloak down still signs out here) and answers ``{"redirect_to": "{SITE_URL}/"}``.
 - ``GET /api/auth/me`` is the "who am I" of the header control, with ``account_url`` (Keycloak's
-  account console, where the council account and agent consents are managed).
+  account console, where the council account and agent consents are managed) and ``assistant``
+  (whether the built-in assistant is configured: the web shows its panel to a signed-in user).
   ``current_web_user`` is the dependency of every REST route that needs a signed-in browser.
   ``/mcp`` never reads cookies.
 - The refresh token is never used to refresh: a session lives by its own idle and absolute limits.
@@ -535,4 +536,16 @@ def me(request: Request) -> JSONResponse:
     user = {"display_name": found[1]} if found else None
     # Keycloak's account console: the council account and agent consents are managed there (ACC-04).
     console = f"{auth.oidc_issuer()}/account/"
-    return JSONResponse({"user": user, "account_url": console}, headers=NO_STORE)
+    return JSONResponse(
+        {"user": user, "account_url": console, "assistant": _assistant_on()}, headers=NO_STORE
+    )
+
+
+def _assistant_on() -> bool:
+    """The assistant is configured (an env read, no I/O); misconfigured counts as off."""
+    from dtuca.api import assistant  # here: assistant imports this module (current_web_user)
+
+    try:
+        return assistant.load_config() is not None
+    except ConfigError:
+        return False

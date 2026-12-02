@@ -83,18 +83,22 @@ def test_needs_a_signed_in_web_user(monkeypatch: pytest.MonkeyPatch, source: Fix
     assert r.status_code == 401 and r.json()["code"] == "sign_in_tool_not_on_rest"
 
 
-def test_an_empty_message_tells_the_web_whether_to_show_the_assistant(
+def test_auth_me_tells_the_web_whether_to_offer_the_assistant(
     monkeypatch: pytest.MonkeyPatch, source: FixedSnapshot
 ) -> None:
-    """web/components/assistant-launcher.tsx probes with ``{}``: off and signed out are answered
-    before the body is read (503, 401), so 422 means "on, for this user", without a model call."""
-    assert TestClient(create_app(source)).post(URL, json={}).status_code == 503
+    """web/components/assistant-launcher.tsx reads ``assistant`` from ``/api/auth/me``."""
+    for k, v in {"AUTH_ENABLED": "true", "OIDC_ISSUER": "https://id.example/realms/tc"}.items():
+        monkeypatch.setenv(k, v)
+
+    def me() -> Any:
+        return TestClient(create_app(source)).get("/api/auth/me").json()
+
+    assert me() == {"user": None, "account_url": "https://id.example/realms/tc/account/",
+                    "assistant": False}  # fmt: skip
     _on(monkeypatch)
-    monkeypatch.delenv("AUTH_ENABLED", raising=False)
-    assert TestClient(create_app(source)).post(URL, json={}).status_code == 401
-    app = create_app(source)
-    app.dependency_overrides[web_auth.current_web_user] = lambda: UUID(int=1)
-    assert TestClient(app).post(URL, json={}).status_code == 422
+    assert me()["assistant"] is True
+    monkeypatch.setenv("LLM_PRICE_INPUT_EUR_PER_MTOK", "")  # misconfigured: off
+    assert me()["assistant"] is False
 
 
 def test_over_the_stream_limit_is_a_friendly_429(
