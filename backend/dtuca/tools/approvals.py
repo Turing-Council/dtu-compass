@@ -46,6 +46,11 @@ RECENT_SIGN_IN = timedelta(minutes=10)
 CLOCK_SKEW = timedelta(seconds=60)  # the leeway the token checks allow (ADR-010)
 
 
+def signed_in_recently(auth_time: datetime | None) -> bool:
+    """The council authenticated the user within ``RECENT_SIGN_IN`` (and not in the future)."""
+    return auth_time is not None and -CLOCK_SKEW <= datetime.now(UTC) - auth_time <= RECENT_SIGN_IN
+
+
 class ApprovalOut(_Model):
     approval_id: str
     plan_id: str
@@ -152,8 +157,7 @@ def list_approvals(ctx: ToolCtx, inp: ListApprovalsIn) -> ListApprovalsOut:
 )
 def decide_approval(ctx: ToolCtx, inp: DecideApprovalIn) -> DecideApprovalOut:
     approve = inp.decision == "approve"
-    age = datetime.now(UTC) - ctx.auth_time if ctx.auth_time else None
-    if approve and (age is None or not -CLOCK_SKEW <= age <= RECENT_SIGN_IN):
+    if approve and not signed_in_recently(ctx.auth_time):
         raise ToolError(
             "recent_sign_in_required",
             "Approving needs a sign-in within the last 10 minutes.",

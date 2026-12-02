@@ -321,12 +321,14 @@ Every capability in the UI maps to a tool or is web-only for a stated reason. A 
 | iCal export | `export_plan` |
 | Report a data issue on a course (FDB-01) | `report_data_issue` |
 | Approve or reject an agent's request (AGT-08) | `list_approvals`, `decide_approval` (web-only tools, below) |
+| Display name (ACC-03) | `update_display_name` (web-only tool, below) |
+| Personal access tokens: create, list, revoke (ACC-05) | `create_personal_token`, `list_personal_tokens`, `revoke_personal_token` (web-only tools, below) |
 
 **Web-only, with reasons:**
 - **Approving pending actions:** this is the human check itself. They are registry tools all the same (`list_approvals`, `decide_approval`, `auth="web"`): REST for the signed-in browser only, never listed on `/mcp` or offered to the assistant, and `invoke` refuses any caller but a web session.
 - **Account deletion and data export (ACC-04):** irreversible, or exposes all of a user's data.
-- **Personal tokens and connected-agent grants (ACC-05):** credentials.
-- **Display name and aggregate opt-in:** consent and identity.
+- **Personal tokens and connected-agent grants (ACC-05):** credentials; a token must never mint tokens. The token tools are `auth="web"` registry tools like the approvals. Connected-agent grants are OAuth consents in the council Keycloak; the account page links to its account console (ADR-010).
+- **Display name and aggregate opt-in:** consent and identity. The display name is the `auth="web"` tool `update_display_name`.
 - **Reporting plans (SHR-07):** abuse would scale with automation.
 - **Global feedback popover, assistant ratings and micro-survey (FDB-02, FDB-03):** UI-specific feedback surfaces.
 - **Admin (ADM-02).**
@@ -337,7 +339,6 @@ Every capability in the UI maps to a tool or is web-only for a stated reason. A 
 - `/api/plan_version` (polling)
 - `/api/assistant/*`
 - `/api/auth/*`
-- `/api/tokens/*`
 - `/api/account/*`
 - `/api/reports`
 - `/api/feedback`
@@ -398,6 +399,7 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
 - **Personal access tokens:**
   - Issued by `api` (`dtuca_pat_…`), stored as SHA-256 hashes, limited by scope, revocable.
   - The fallback for clients that can't run OAuth, and the only way to use `/mcp` if the deployment runs without a broker (§1 fallback).
+  - The student makes, lists and revokes them on the web account page (`/account`) through web-only tools (§5.3). The plain token is in the create answer only (`no-store`). Creating one needs a sign-in within 10 minutes, as approving does. At most 10 unrevoked tokens per user: one per agent client or device with room to spare, while bounding the live credentials of one account. At most 20 created in any 24 hours, so create-and-revoke loops can't pile up rows. Token names and the display name refuse control and format characters (newlines, bidi overrides, zero-width). Revoked rows stay so `plan_version.client_id` (`pat:<id>`) still names a token. The admin CLI keeps working for accounts without web sign-in.
 - **Authorisation rules:**
   - Plans belong to their owner.
   - Unlisted and public plans can be read by anyone.

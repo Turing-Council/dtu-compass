@@ -12,6 +12,7 @@ test("signed out: a sign-in link back to this page; signed in: sign out ends it"
   await page.goto("/da");
   const signOut = page.getByRole("button", { name: "Log ud" });
   await expect(signOut).toHaveAttribute("title", "Logget ind som Ada");
+  await expect(page.getByRole("link", { name: "Konto" })).toHaveAttribute("href", "/da/account");
   await signOut.click();
   await expect(page).toHaveURL(`http://localhost:${PORTS.web}/`);
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();

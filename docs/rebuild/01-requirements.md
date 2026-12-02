@@ -176,7 +176,7 @@ Browse, home and recommend requests re-parse JSON files on disk every time, whic
 | ACC-02 | Sign in with DTU (OIDC with DTU's identity provider). The only data kept is a stable subject id, a display name and an optional programme. The student number is not stored | N | P1 |
 | ACC-03 | Settings: display name (or "anonymous") for shared plans, programme, start term, language (en/da), theme | N | P1 |
 | ACC-04 | GDPR self-service: export all my data (JSON) and delete my account. On deletion, public plans are either deleted or anonymised, as the user chooses | N | P1 |
-| ACC-05 | Create, list and revoke connected-agent grants and personal access tokens (AGT-07) | N | P1 |
+| ACC-05 | Create, list and revoke connected-agent grants and personal access tokens (AGT-07). Tokens: the web account page (web-only tools, at most 10 per user, created after a recent sign-in); grants: the council account console (ADR-010) | N | P1 |
 
 ### 3.9 Agentic interface (AGT): MCP first, AI built in
 

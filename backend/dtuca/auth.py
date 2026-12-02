@@ -483,12 +483,11 @@ def create_token(
     return row, token
 
 
-def revoke_token(session: Session, token_id: UUID) -> bool:
-    """True when this call revoked it (False: unknown, or already revoked)."""
-    return bool(
-        session.execute(
-            update(PersonalToken)
-            .where(PersonalToken.id == token_id, PersonalToken.revoked_at.is_(None))
-            .values(revoked_at=func.now())
-        ).rowcount  # type: ignore[attr-defined]
+def revoke_token(session: Session, token_id: UUID, user_id: UUID | None = None) -> bool:
+    """True when this call revoked it (False: unknown, already revoked, or not ``user_id``'s)."""
+    q = update(PersonalToken).where(
+        PersonalToken.id == token_id, PersonalToken.revoked_at.is_(None)
     )
+    if user_id is not None:
+        q = q.where(PersonalToken.user_id == user_id)
+    return bool(session.execute(q.values(revoked_at=func.now())).rowcount)  # type: ignore[attr-defined]
