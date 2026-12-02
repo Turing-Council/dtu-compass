@@ -314,7 +314,7 @@ Do this once the council Keycloak is running. One step at a time: each step has 
 4. Same command with `AUTH_ENABLED=true` added: check (e) `/api/auth/login` redirects to the issuer's authorization endpoint with `code_challenge_method=S256`, `state`, `nonce`, the `dtu-compass-web` client id and `https://compass.turingcouncil.com/api/auth/callback`; `/api/auth/me` signed out answers `{"user": null}` (a 200, not a 401).
 5. Manual journey with a **test account** (a DTU-address council login you can delete), in a fresh browser profile:
    - [ ] Sign in from the header; land back on the page you left; the header shows your name.
-   - [ ] Reload: still signed in. Open `/account`: the account page and Keycloak account link load.
+   - [ ] Reload: still signed in. Open the account page (ACC-03, work item 8; not on this branch's stack, so this and the token, export and delete steps below need it merged) and the Keycloak account link.
    - [ ] Local plan import into the account; the plan opens in `/plan`.
    - [ ] Create a personal token, add it to an agent with `claude mcp add`, call `get_me`; revoke it and see the next call fail.
    - [ ] Connect an agent by OAuth (Claude): consent screen, then `get_me` works. A second, never-signed-in-on-the-web login gets the "sign in on the web first" 401.
