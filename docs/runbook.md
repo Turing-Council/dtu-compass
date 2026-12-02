@@ -66,9 +66,8 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
 
 ### Turning on the assistant (AGT-06, COST-02)
 
-1. Pass `LLM_*` through in the compass-api `environment:` list of `infra/dokploy/docker-compose.yml`
-   (an `infra/` change: needs the maintainer's approval). Until then, setting them in Dokploy does
-   nothing and the startup log says "assistant off".
+1. `LLM_*` are passed through in the compass-api `environment:` list of
+   `infra/dokploy/docker-compose.yml` (since #155); set them in Dokploy → dtu-compass → Environment.
 2. Web sign-in must be on (`AUTH_ENABLED`): the assistant answers only signed-in browsers,
    same-origin requests only. Set `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` and both prices; check the startup log says
    "assistant on". Set the provider's own data retention to 30 days or less and opt out of training
@@ -283,3 +282,51 @@ Connect an agent: `claude mcp add --transport http dtu-compass https://<api host
 - Without a token, `/mcp` answers 401 with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`. That document names **no authorisation server** until the broker decision (#79); clients that cannot run OAuth use a token. A call needing a scope the token lacks is a tool result `insufficient_scope` (HTTP 200), not the 403 challenge of the MCP authorisation spec: write tools are hidden from `tools/list` for read-only tokens and a token's scopes never change; revisit with OAuth step-up (#79).
 - Write calls are limited to 5 a second per user, counted in Postgres (`write_rate`; rows older than a minute are removed by the next write). A batch of up to 100 `edit_plan` ops is one call.
 - Called by an agent (MCP or the assistant), `set_sharing` (to unlisted or public, or grades on) and `delete_plan` only file a `pending_approval` row and return `approve_url` (`<SITE_URL>/approvals/<id>`). With web sign-in on (`AUTH_ENABLED`), the owner opens that page signed in and approves or rejects (`list_approvals`, `decide_approval`: web-only tools, never on `/mcp` or for the assistant). Approving needs a council sign-in within the last 10 minutes (`web_session.auth_time`, migration 0009); an older one is sent through `/api/auth/login?reauth=1` (Keycloak `prompt=login`) and back. A request expires after 24 hours; an approved `edit` that no longer fits the plan is marked `stale` and changes nothing. Without web sign-in nothing applies them and they just expire. The owner's own web session (REST with the session cookie) applies both directly, without a row. Open requests: `SELECT action, requested_by_kind, client_id, created_at FROM pending_approval WHERE decided_at IS NULL AND expires_at > now();`.
+
+## Go live with council sign-in (ADR-010, #87; AGT-07, ACC-02, ACC-04, AGT-08)
+
+Do this once the council Keycloak is running. One step at a time: each step has a check and an undo.
+
+**Before you start**
+
+- `id.turingcouncil.com` deployed, realm `turing-council` applied from `Turing-Council/identity`, and its Access policy in place (the admin paths only; the discovery and JWKS URLs stay public).
+- The `dtu-compass-web` client exists and you have its secret (from the identity repo's bootstrap output, not from an agent). `dtu-compass-mcp` exists too.
+- The S5 spike (shared MCP OAuth with Claude and ChatGPT against the test realm) passed.
+- `AUTH_ENABLED` and `OIDC_*` are in the compass-api `environment:` list of `infra/dokploy/docker-compose.yml` (they are, and so are `LLM_*`).
+
+**Env lines** (Dokploy → dtu-compass → Environment; names only, values in `infra/dokploy/README.md`)
+
+| Name | Value comes from |
+|---|---|
+| `OIDC_ISSUER` | `https://id.turingcouncil.com/realms/turing-council` (the realm's discovery `issuer`, no trailing slash) |
+| `AUTH_ENABLED` | `true` |
+| `OIDC_WEB_CLIENT_ID` | leave unset (default `dtu-compass-web`) |
+| `OIDC_WEB_CLIENT_SECRET` | the `dtu-compass-web` secret |
+| `SESSION_ENCRYPTION_KEY` | a new Fernet key: `python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'` (keep it in the council password manager) |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PRICE_INPUT_EUR_PER_MTOK`, `LLM_PRICE_OUTPUT_EUR_PER_MTOK` | the chosen provider (S6) |
+
+**Order**
+
+1. Set `OIDC_ISSUER` only. Redeploy.
+2. `OIDC_ISSUER=… PUBLIC_API_URL=https://compass.turingcouncil.com scripts/smoke-auth.sh` (needs curl and jq; reads nothing secret). Checks (a) the realm's discovery document and its `issuer`, (b) `/.well-known/oauth-protected-resource` names it and `compass.plans.read/write`, (c) `/mcp` without a token is a 401 whose challenge has `resource_metadata` and the scopes, (d) a bogus JWT is a 401 `invalid_token`, not a 503. All `ok` before going on. Check `smoke.sh` still passes and a PAT still works on `/mcp`.
+3. Set `OIDC_WEB_CLIENT_SECRET`, `SESSION_ENCRYPTION_KEY`, then `AUTH_ENABLED=true`. Redeploy; the api refuses to start with a message naming what is missing (`AUTH_ENABLED needs …`).
+4. Same command with `AUTH_ENABLED=true` added: check (e) `/api/auth/login` redirects to the issuer's authorization endpoint with `code_challenge_method=S256`, `state`, `nonce`, the `dtu-compass-web` client id and `https://compass.turingcouncil.com/api/auth/callback`; `/api/auth/me` signed out answers `{"user": null}` (a 200, not a 401).
+5. Manual journey with a **test account** (a DTU-address council login you can delete), in a fresh browser profile:
+   - [ ] Sign in from the header; land back on the page you left; the header shows your name.
+   - [ ] Reload: still signed in. Open the account page (ACC-03, work item 8; not on this branch's stack, so this and the token, export and delete steps below need it merged) and the Keycloak account link.
+   - [ ] Local plan import into the account; the plan opens in `/plan`.
+   - [ ] Create a personal token, add it to an agent with `claude mcp add`, call `get_me`; revoke it and see the next call fail.
+   - [ ] Connect an agent by OAuth (Claude): consent screen, then `get_me` works. A second, never-signed-in-on-the-web login gets the "sign in on the web first" 401.
+   - [ ] Ask the agent to make a plan public: a pending approval appears on `/approvals`. After 10 minutes signed in, approving redirects through a fresh Keycloak password prompt (`reauth=1`) and back, then the plan is public. Reject one too.
+   - [ ] Export the account data, then delete the account: PATs, sessions and OAuth consents stop working, local plans are untouched; signing in again gives an empty account.
+   - [ ] Sign out: back on `/`, `/api/auth/me` is `{"user": null}`, the back button does not show account data.
+6. Only then set the `LLM_*` lines (assistant needs `AUTH_ENABLED`) and redeploy; the startup log says "assistant on". Signed in, ask the panel one question; check `llm_usage_daily` got a row.
+
+**Rollback** (each is an env change plus redeploy, nothing to migrate; ADR-010)
+
+- Step 6: unset `LLM_BASE_URL`: assistant off.
+- Steps 3–5: unset `AUTH_ENABLED` (or set `false`): the `/api/auth/*` routes disappear, sessions stop being honoured, local plans are unaffected. Sessions in `web_session` simply expire.
+- Steps 1–2: unset `OIDC_ISSUER`: `/mcp` takes personal tokens only and the metadata names no authorisation server. Unset `AUTH_ENABLED` first, since it needs the issuer.
+- Keycloak itself down: nothing to do here. The public site, `/mcp/public` and PATs keep working; new sign-ins and OAuth calls answer 503 until it is back.
+
+**Afterwards:** add a Sentry uptime monitor (OPS-03) on `https://id.turingcouncil.com/realms/turing-council/.well-known/openid-configuration` (every minute, expect 200), alerting the council channel. It is the one URL both web sign-in and `/mcp` depend on. Re-run `scripts/smoke-auth.sh` after any change to the realm, the clients or these env lines.
