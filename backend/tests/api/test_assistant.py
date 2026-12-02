@@ -83,6 +83,20 @@ def test_needs_a_signed_in_web_user(monkeypatch: pytest.MonkeyPatch, source: Fix
     assert r.status_code == 401 and r.json()["code"] == "sign_in_tool_not_on_rest"
 
 
+def test_an_empty_message_tells_the_web_whether_to_show_the_assistant(
+    monkeypatch: pytest.MonkeyPatch, source: FixedSnapshot
+) -> None:
+    """web/components/assistant-launcher.tsx probes with ``{}``: off and signed out are answered
+    before the body is read (503, 401), so 422 means "on, for this user", without a model call."""
+    assert TestClient(create_app(source)).post(URL, json={}).status_code == 503
+    _on(monkeypatch)
+    monkeypatch.delenv("AUTH_ENABLED", raising=False)
+    assert TestClient(create_app(source)).post(URL, json={}).status_code == 401
+    app = create_app(source)
+    app.dependency_overrides[web_auth.current_web_user] = lambda: UUID(int=1)
+    assert TestClient(app).post(URL, json={}).status_code == 422
+
+
 def test_over_the_stream_limit_is_a_friendly_429(
     monkeypatch: pytest.MonkeyPatch, source: FixedSnapshot
 ) -> None:

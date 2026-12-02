@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { type AssistantEvent, AssistantLauncher, type AssistantStrings } from "@/components/assistant-launcher";
+import { undoTarget } from "@/lib/assistant";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   type AccountPlan,
@@ -57,7 +59,7 @@ function starts(now: Date): string[] {
 }
 
 /** The planner (PLAN-01…12): plan store, undo/redo, checks, start options and export. `mode="import"`: /plan/import. */
-export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "en" | "da"; mode: "plan" | "import"; onReady?: () => void }) {
+export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; onReady?: () => void }) {
   const [store, setStore] = useState<Store | null>(null);
   const [flags, setFlags] = useState({ unreadable: false, saveFailed: false, frozen: false, newer: false, addFailed: false });
   const [info, setInfo] = useState<Info>({});
@@ -72,6 +74,10 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
   const [open, setOpen] = useState<{ a: AccountPlan; local: LocalPlan } | null>(null);
   const [sync, setSync] = useState<{ id: string | null; state: SyncState; tries?: number; wait?: number } | null>(null);
   const [kick, setKick] = useState(0); // a save ended: look again for changes made meanwhile
+  // "Assistant changed… · Undo" (AGT-08): the open plan's version when the assistant's turn began, and what Undo restores.
+  const turnBase = useRef<{ id: string; version: number } | null>(null);
+  const [undoBar, setUndoBar] = useState<{ id: string; to: number; at: number } | null>(null);
+  const area = useRef<HTMLDivElement>(null);
   const inflight = useRef(false);
   const creating = useRef(false);
   const fetched = useRef(new Set<string>());
@@ -186,6 +192,36 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     addEventListener("beforeunload", warn);
     return () => removeEventListener("beforeunload", warn);
   }, [dirty]);
+  /**
+   * The assistant's turn: at its start, note the open plan's version; after each of its plan writes, reload the open
+   * plan and offer Undo back to before the assistant's changes. A request it filed for approval changes no version:
+   * the banner's approval link shows instead. With an unsaved edit nothing is reloaded here: that edit's save meets the
+   * conflict and says so (acctConflict).
+   */
+  async function onAssistant(e: AssistantEvent) {
+    if (e.type === "start") {
+      turnBase.current = open ? { id: open.a.id, version: open.a.version } : null;
+      return;
+    }
+    void loadAccount(); // a plan it created or renamed shows in the switcher
+    const base = turnBase.current;
+    if (!base || open?.a.id !== base.id || dirty) return;
+    const r = await call("/api/v1/get_plan", { plan_id: base.id, history: true });
+    const a = r.status === 200 ? fromAccount(r.body, new Date()) : null;
+    if (!a) return;
+    setOpen((o) => (o?.a.id === a.id ? { a, local: newLocal(a.plan, a.id, s.fromAccount, Date.now()) } : o));
+    const to = undoTarget(base.version, r.body?.history);
+    setUndoBar(to === null ? null : { id: a.id, to, at: a.version });
+  }
+  /** Undo: restore_plan_version back to before the assistant's changes, against the version it made (expect_version). */
+  async function undoAssistant(u: { id: string; to: number; at: number }) {
+    setUndoBar(null);
+    area.current?.focus(); // the bar goes away: focus stays in the plan
+    const r = await call("/api/v1/restore_plan_version", { plan_id: u.id, version: u.to, expect_version: u.at });
+    await load(u.id, r.status === 200 ? undefined : "refused");
+    if (r.status === 200) say(s.assistantUndone);
+  }
+
   /** Before the open account plan is replaced by another: true when nothing is unsaved, or the student lets it go. */
   const leave = () => !dirty || confirm(s.unsavedLeave);
 
@@ -362,10 +398,13 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
     />
   );
 
-  // `account` keeps its place in both views, so its message survives importing the last plan.
+  // Signed in, the assistant (AGT-06) with the open account plan as its page context.
+  const assistant = as && acct && <AssistantLauncher s={as} locale={locale} planId={open?.a.id} onEvent={onAssistant} />;
+  // `assistant` and `account` keep their places in both views: the conversation and the import message survive a switch.
   if (!active || !plan || starting) {
     return (
       <>
+        {assistant}
         {account}
         {notes}
         <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
@@ -375,15 +414,36 @@ export default function Planner({ s, locale, mode, onReady }: { s: S; locale: "e
 
   return (
     <>
+      {assistant}
       {account}
-      <div className="mt-6">
+      <div className="mt-6 outline-none" ref={area} tabIndex={-1}>
         {notes}
         <p aria-live="polite" className="sr-only">
           {said}
         </p>
         {open && (open.a.by || open.a.pending.length > 0) && (
           <div role="status" className="mb-4 flex flex-col gap-1 rounded-md border border-dashed px-4 py-3 text-caption font-normal">
-            {open.a.by && <p>{open.a.by === "assistant" ? s.byAssistant : s.byAgent}</p>}
+            {/* Undo only while the plan is still as the assistant left it: an edit since moves the version on. */}
+            {undoBar?.id === open.a.id && undoBar.at === open.a.version && !dirty ? (
+              <p className="flex flex-wrap items-center gap-2">
+                {s.assistantChanged}
+                <button type="button" className={BTN} onClick={() => undoAssistant(undoBar)}>
+                  {s.undoAssistant}
+                </button>
+                <button
+                  type="button"
+                  className={BTN}
+                  onClick={() => {
+                    setUndoBar(null);
+                    area.current?.focus();
+                  }}
+                >
+                  {s.dismiss}
+                </button>
+              </p>
+            ) : (
+              open.a.by && <p>{open.a.by === "assistant" ? s.byAssistant : s.byAgent}</p>
+            )}
             {open.a.pending.length > 0 && (
               <p>
                 {plural(s, "pending", open.a.pending.length)}{" "}

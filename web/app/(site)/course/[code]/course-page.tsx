@@ -10,6 +10,7 @@ import { SafeHtml } from "@/components/safe-html";
 import { SampleSize } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
 import { WeekGrid } from "@/components/week-grid";
+import { AssistantIsland } from "./assistant-island";
 import { PlanIsland } from "./plan-island";
 import { ReportIsland } from "./report-island";
 import { api, ApiError, type Course, getThresholds, lookupCourse, type Recommendation, type Schemas } from "@/lib/api/client";
@@ -363,6 +364,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         </ul>
         {/* FDB-01: loads after the page, like the plan island: the cached HTML is the same for every viewer. */}
         <ReportIsland code={c.code} s={c18.report} />
+        <AssistantIsland s={t.assistant} locale={locale} courseCode={c.code} />
       </Section>
     </article>
   );
