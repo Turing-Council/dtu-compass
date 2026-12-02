@@ -23,6 +23,15 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 | `OIDC_WEB_CLIENT_SECRET` | That client's secret. A secret: never commit it. |
 | `SESSION_ENCRYPTION_KEY` | Fernet key that encrypts the council refresh token in `web_session` (kept only to end the Keycloak session at sign-out) and the 10-minute sign-in cookie: `python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`. A secret. **Rotation:** set `new,old` (comma-separated; the first encrypts, all decrypt), and drop the old key after 12 hours (the longest session). Dropping a key early signs nobody out (sessions are looked up by the hash of the cookie), but sign-ins in progress fail once and sign-out then skips Keycloak's logout. Session cookie: `__Host-dtuca_session` (`HttpOnly; Secure; SameSite=Lax; Path=/`); with an `http://` `SITE_URL` (development only) it is `dtuca_session` without `Secure`. In development the web forwards `/api/auth/*` to `API_URL` (`web/proxy.ts`), so sign-in works on `http://localhost:3000`. |
 | `APP_ENV` | `development` (default) or anything else (`production`, `staging`): outside development `PUBLIC_API_URL` is mandatory. Production sets `production` (`infra/dokploy/docker-compose.yml`). |
+| `LLM_BASE_URL` | The built-in assistant's OpenAI-compatible Chat Completions endpoint, the part before `/chat/completions` (e.g. `https://<host>/v1`). Any provider or self-hosted server whose model supports streaming tool calls. **Unset: the assistant is off** and `POST /api/assistant/…` answers 503 `assistant_not_configured`; nothing else changes. |
+| `LLM_MODEL` | Model (or deployment) name sent with every request. Required when `LLM_BASE_URL` is set. |
+| `LLM_API_KEY` | Sent as `Authorization: Bearer …`; leave empty for a server without keys. A secret: never commit it, never logged. |
+| `LLM_PRICE_INPUT_EUR_PER_MTOK` / `LLM_PRICE_OUTPUT_EUR_PER_MTOK` | The endpoint's price in EUR per million input / output tokens, 0 to 1000 (convert from the provider's price list; `0` for a free self-hosted model). **Required when `LLM_BASE_URL` is set**: the api refuses to start without them, so no endpoint runs unpriced. |
+| `LLM_MONTHLY_BUDGET_EUR` | Deployment-wide spend cap per calendar month (UTC), default `40`, at most 100000. Deleted accounts' spend stays counted. Reached: every user gets 429 `assistant_budget_exhausted` until the 1st (COST-02). |
+| `LLM_MAX_TOKENS_PARAM` | How the output cap (4,096 tokens a model call) is sent: `max_completion_tokens` (default, current OpenAI spec) or `max_tokens` (older servers). Either way the api also cuts a reply off after ~16k characters and a model call after 120 s. |
+| `LLM_STREAM_USAGE` | `true` (default) asks for token usage in the stream (`stream_options.include_usage`); `false` for a server that refuses it. Without reported usage the api estimates it (3 characters a token), so the quotas still hold. |
+| `LLM_STRICT_TOOLS` | `true` (default) sends tool definitions with `strict: true`; `false` leaves the key out for a server that refuses it. |
+| `LLM_USER_DAILY_TOKENS` | Per-user cap of input + output tokens per UTC day, default `300000`: every model call carries ~15k tokens of tool definitions, so a turn with a few tool calls is ~50–80k (COST-02's 50k would stop most users after one question). Reached: 429 `assistant_quota_exceeded`. Usage is in `llm_usage_daily`. |
 | `INTERNAL_API_SECRET` | Shared secret, **same value on the api and the web**. The web server adds `X-Client-IP` (the visitor's address) and `X-Internal-Auth` (this secret) to its server-side API calls (SSR, server functions); the api believes `X-Client-IP` only when `X-Internal-Auth` matches (constant-time compare). Without it on the api, both headers are ignored; without it on the web, nothing is sent. Never logged. Generate with `openssl rand -hex 32`. The web proxy strips both headers from browser requests. |
 | `INTERNAL_PEER_CIDRS` | Optional: when set, a forwarded `X-Client-IP` is also required to come from a peer inside these CIDRs (the web's Docker network). The api refuses to start if `INTERNAL_API_SECRET` is shorter than 32 characters, and logs once at startup whether forwarding is on. `API_URL` on the web must be the internal URL so the secret never crosses Cloudflare. Rotation and threat model: ADR-006. |
 | `SENTRY_DSN` | Turns on Sentry errors and tracing (OPS-03); unset or blank, Sentry is off. No request bodies, cookies or client IPs are sent; plan-link, share-slug and webhook-token strings are redacted. A secret: never commit it. |
@@ -54,6 +63,26 @@ per visitor; otherwise all of Traefik's or the web's traffic shares one bucket a
 A malformed CIDR list or limit stops the api at startup with a message naming the variable.
 Production passes them in `infra/dokploy/docker-compose.yml`; the full list and the deployment
 steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
+
+### Turning on the assistant (AGT-06, COST-02)
+
+1. Pass `LLM_*` through in the compass-api `environment:` list of `infra/dokploy/docker-compose.yml`
+   (an `infra/` change: needs the maintainer's approval). Until then, setting them in Dokploy does
+   nothing and the startup log says "assistant off".
+2. Web sign-in must be on (`AUTH_ENABLED`): the assistant answers only signed-in browsers,
+   same-origin requests only. Set `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` and both prices; check the startup log says
+   "assistant on". Set the provider's own data retention to 30 days or less and opt out of training
+   (PRIV-05): the api stores no conversation, only per-user token counts.
+3. Each model call reserves its estimated input plus 4,096 output tokens before it starts and is
+   corrected to the reported usage after, so the daily cap and the monthly budget are exceeded by at
+   most one model call, however many requests run at once. Spend so far this month:
+   `SELECT sum(cost_eur) FROM llm_usage_daily WHERE day >= date_trunc('month', now() AT TIME ZONE 'UTC')::date`.
+4. Each api process runs at most 50 assistant turns at once (PERF-04's 100 per deployment with
+   `API_WORKERS=2` and one replica; change `MAX_STREAMS` in `backend/dtuca/api/assistant.py` with
+   either). Over that: 429 `assistant_busy`.
+5. A change the assistant makes to the title, description or other details (`set_meta`) of a plan
+   that is not private is not applied: it becomes a `pending_approval` row with action `edit`
+   (AGT-08), like making a plan public. Item edits and every edit of a private plan apply directly.
 
 ## Sentry (OPS-03, ADR-009)
 

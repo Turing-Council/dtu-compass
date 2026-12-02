@@ -865,6 +865,13 @@ class EditPlanIn(_Model):
 
 
 class EditPlanOut(_Model):
+    status: Literal["applied", "pending_approval"] = Field(
+        default="applied",
+        description="pending_approval: nothing changed yet; the student approves at approve_url.",
+    )
+    approve_url: str | None = Field(
+        default=None, exclude_if=lambda v: v is None, description="pending_approval only."
+    )
     plan_id: str
     version: int = Field(description="The new version (unchanged when nothing changed).")
     previous_version: int
@@ -962,7 +969,9 @@ def _outcome(
     caused or fixed, each issue with `fix_ops` (the same op shapes). `expect_version` (from
     get_plan) is optional for add, remove and update and required for set_meta and replace_items;
     a mismatch fails with `version_conflict`: re-read and retry. This tool cannot change
-    visibility, sharing or deletion (set_sharing, delete_plan). Needs `plans:write`; at most 5
+    visibility, sharing or deletion (set_sharing, delete_plan). From the built-in assistant, a batch
+    with set_meta on a plan that is not private is not applied: it returns `status:
+    "pending_approval"` and an `approve_url` for the student. Needs `plans:write`; at most 5
     write calls a second, so batch.
     Typical sequence: get_plan -> edit_plan(ops from fix_ops, expect_version) -> read new_issues.
     {_UNTRUSTED}
@@ -993,6 +1002,26 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
             raise _version_conflict(plan.version, inp.expect_version)
         before = store.read_doc(s, plan)
         applied = _apply(ctx.snapshot, before, [o.to_op() for o in inp.ops])
+        if (
+            ctx.actor_kind == "assistant"
+            and plan.visibility != "private"
+            and any(o.type == "set_meta" for o in inp.ops)
+        ):  # AGT-08: text the assistant writes onto a shared plan is published: the owner decides
+            change = {
+                "ops": [o.model_dump(mode="json", exclude_none=True) for o in inp.ops],
+                "expect_version": inp.expect_version,
+                "message": inp.message,
+            }
+            row = store.request_approval(s, ctx, plan, "edit", change)
+            url = store.approve_url(row.id)
+            out = _outcome(ctx, s, plan, before, before, plan.version, None, (), False)
+            return out.model_copy(
+                update={
+                    "status": "pending_approval",
+                    "approve_url": url,
+                    "next_steps": _approval_steps(url),
+                }
+            )
         return _outcome(
             ctx,
             s,

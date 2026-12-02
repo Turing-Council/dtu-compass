@@ -346,10 +346,13 @@ def strictify(schema: dict[str, Any]) -> dict[str, Any]:
     return node({k: v for k, v in schema.items() if k != "$defs"})
 
 
-def openai_tools(registry: Registry = REGISTRY) -> list[dict[str, Any]]:
+def openai_tools(
+    registry: Registry = REGISTRY, scopes: frozenset[str] | None = None
+) -> list[dict[str, Any]]:
     """``GET /v1/tools``: OpenAI definitions of the public tools (as on ``/mcp/public``).
 
-    Calls go to ``/api/v1/{name}``.
+    Calls go to ``/api/v1/{name}``. With ``scopes`` (the assistant, for a signed-in user), also the
+    sign-in tools those scopes allow, as ``/mcp`` lists them.
     """
     return [
         {
@@ -361,5 +364,6 @@ def openai_tools(registry: Registry = REGISTRY) -> list[dict[str, Any]]:
                 "strict": True,
             },
         }
-        for t in registry.public()
+        for t in registry.tools.values()
+        if t.auth == "public" or (scopes is not None and set(t.scopes) <= scopes)
     ]

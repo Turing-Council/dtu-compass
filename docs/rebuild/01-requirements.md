@@ -288,7 +288,7 @@ Browse, home and recommend requests re-parse JSON files on disk every time, whic
 | ID | Requirement |
 |---|---|
 | COST-01 | Infrastructure for non-LLM traffic ≤ about €200/month at design load including VAT, Sentry Team, staging, load balancer and CDN, or DTU-hosted resources where available. Start with 2× 4 vCPU nodes and resize from the M1 load test. |
-| COST-02 | LLM spend is capped: per-user daily token quota (default 50k tokens/day), a global monthly budget with alerts at 50/80/100%, and a cheaper model for simple turns where the provider supports routing. |
+| COST-02 | LLM spend is capped: per-user daily token quota (default 300k tokens/day: every model call carries about 15k tokens of tool definitions, so 50k is about one question; maintainer, 02/12/2026), a global monthly budget with alerts at 50/80/100%, and a cheaper model for simple turns where the provider supports routing. |
 | COST-03 | Embedding inference runs locally (small ONNX model, CPU). Using it costs no API fees. |
 
 ### 4.8 Data quality (DQ)

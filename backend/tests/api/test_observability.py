@@ -6,6 +6,7 @@ import sentry_sdk
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sentry_sdk.transport import Transport
+from sentry_sdk.utils import match_regex_list
 
 from dtuca.api import observability
 from dtuca.api.app import create_app
@@ -138,3 +139,25 @@ def test_error_event_is_private(recorder: _Recorder) -> None:
     assert "[Filtered]" in sent
     assert "ip_address" not in sent
     assert "/healthz" not in sent
+
+
+def test_trace_headers_go_to_internal_services_only() -> None:
+    opts = observability.options({"SENTRY_DSN": DSN})
+    assert opts is not None
+    (target,) = opts["trace_propagation_targets"]
+    internal = [
+        "http://localhost:8000/x",
+        "http://127.0.0.1/",
+        "http://compass-api-internal:8000/readyz",
+        "http://ollama:11434/v1",
+    ]
+    external = [
+        "https://llm.example.com/v1/chat/completions",
+        "https://discord.com/api/webhooks/x",
+        "https://api.cloudflare.com/client/v4",
+        "https://evil.test/?u=http://localhost/",
+    ]
+    for url in internal:
+        assert match_regex_list(url, [target], substring_matching=True), url
+    for url in external:
+        assert not match_regex_list(url, [target], substring_matching=True), url

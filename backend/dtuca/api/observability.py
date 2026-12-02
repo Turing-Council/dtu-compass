@@ -20,6 +20,7 @@ _IP = ["forwarded", "-ip", "remote-", "via", "-user"]
 _SECRETS = re.compile(r"((?:#|%23)v1\.)[\w-]+|(/s/)(?!\[)[^/?#\"\s]+|(/api/webhooks/)[^?#\"\s]+")
 # Query values (names stay) can hold free text; matches a bare query string or a URL's.
 _QUERY = re.compile(r"(^|[?&])([^=&?#\s]+=)[^&#\s]*")
+INTERNAL_ORIGINS = r"^https?://(?:localhost|127\.0\.0\.1|\[::1\]|[^./:?#]+)(?::\d+)?(?:[/?#]|$)"
 _QUERY_KEYS = {"query_string", "http.query", "url.full", "url", "http.url"}
 
 
@@ -61,6 +62,9 @@ def options(env: Mapping[str, str] = os.environ) -> dict[str, Any] | None:
         release=env.get("SENTRY_RELEASE") or None,
         traces_sample_rate=rate,
         ignore_spans=[re.compile(r".*/(?:healthz|readyz)$")],  # end-anchored: a plain string fails
+        # Trace headers only to our own services (loopback, Docker names without a dot), never to
+        # the LLM provider, Discord or Cloudflare.
+        trace_propagation_targets=[INTERNAL_ORIGINS],
         data_collection={
             "user_info": False,
             "cookies": {"mode": "off"},
