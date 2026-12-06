@@ -49,7 +49,7 @@ export function WeekGrid({
             <tbody>
               {rows.map((half) => (
                 <tr key={half}>
-                  <th scope="row" className="pr-1 text-right font-mono text-label font-normal text-muted-foreground tabular-nums">
+                  <th scope="row" className="pr-1 text-right font-mono text-label font-normal whitespace-nowrap text-muted-foreground tabular-nums">
                     {half === 2 ? "18–22" : HALVES[half]}
                   </th>
                   {days.map((d, day) => {

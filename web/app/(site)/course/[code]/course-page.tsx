@@ -289,7 +289,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         </Panel>
       </div>
 
-      <Suspense fallback={<SimilarSkeleton i18n={i18n} />}>
+      <Suspense fallback={<SimilarSkeleton />}>
         <Similar call={similarCall} code={c.code} i18n={i18n} thresholds={thresholds} />
       </Suspense>
 
@@ -413,17 +413,21 @@ async function Similar({ call, code, i18n, thresholds }: { call: Promise<Recomme
   );
 }
 
-/** Same heading and about the same height as Similar, so the sections below barely move when it arrives. */
-function SimilarSkeleton({ i18n }: { i18n: I18n }) {
+/**
+ * About the height of Similar, so the sections below barely move when it arrives. The heading is a placeholder bar too:
+ * a failed call hides the section (CRS-09), and a real "Similar courses" heading would flash and vanish.
+ */
+function SimilarSkeleton() {
   return (
-    <Section id="similar" title={i18n.t.course.similar}>
+    <div aria-hidden className="mt-12 border-t pt-6">
+      <div className="skeleton mb-5 h-8 w-56 max-w-full" />
       <div className="skeleton h-4 w-72 max-w-full" />
-      <div aria-hidden className="mt-4 flex flex-col gap-2">
+      <div className="mt-4 flex flex-col gap-2">
         {Array.from({ length: 5 }, (_, k) => (
           <div key={k} className="skeleton h-14" />
         ))}
       </div>
-    </Section>
+    </div>
   );
 }
 
@@ -457,6 +461,9 @@ function Panel({ id, title, meta, i, className, children }: { id: string; title:
  * Ring from 12 o'clock filled to `value` (0..1; null: the empty track) on the hi→lo gradient, with optional inner ticks.
  * Decorative: the children (centred) and the text around it carry the number.
  */
+/** "78%", or "78 %" in Danish (as the rest of the Danish page writes it). */
+const percent = (value: string | null, i18n: I18n) => `${value}${i18n.locale === "da" ? " " : ""}%`;
+
 function Ring({ value, ticks, className, children }: { value: number | null; ticks?: boolean; className?: string; children: ReactNode }) {
   const id = useId();
   const r = 42;
@@ -502,7 +509,11 @@ function ScoreDial({ c, i18n, thresholds }: { c: Course; i18n: I18n; thresholds:
       <Ring value={avg != null ? Math.max(0, avg) / 12 : null} ticks className="size-44">
         <span className="label-mono max-w-24 text-muted-foreground">{t.course.avgGrade}</span>
         {avg != null ? (
-          <span className="mt-1 text-h1 font-bold tabular-nums">{fixed(avg, 1, tag)}</span>
+          // The ring is the average's share of the top grade, so the scale is named next to it.
+          <span className="mt-1 flex items-baseline gap-1 text-h1 font-bold tabular-nums">
+            {fixed(avg, 1, tag)}
+            <span className="text-body font-medium text-muted-foreground">/ 12</span>
+          </span>
         ) : (
           <span className="mt-1 text-xl font-semibold text-muted-foreground">{t.sample.missing[missing][0]}</span>
         )}
@@ -513,7 +524,7 @@ function ScoreDial({ c, i18n, thresholds }: { c: Course; i18n: I18n; thresholds:
       {pass != null && (
         <p className="flex items-baseline gap-2">
           <span className="label-mono text-muted-foreground">{t.course.passRate}</span>
-          <span className="text-xl font-semibold tabular-nums">{fixed(pass, 0, tag)}%</span>
+          <span className="text-xl font-semibold tabular-nums">{percent(fixed(pass, 0, tag), i18n)}</span>
         </p>
       )}
     </div>
@@ -977,23 +988,28 @@ function Evaluations({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: 
     <>
       {arcs.length > 0 && (
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-          {arcs.map(({ key, label, m }) => (
-            <li key={key} className="flex min-w-0 flex-col items-center gap-1 rounded-lg border bg-glass p-4 text-center">
-              <Ring value={m.share_4_5_pct != null ? m.share_4_5_pct / 100 : null} className="size-24">
-                <span className="text-xl font-semibold tabular-nums">{m.share_4_5_pct != null ? `${fixed(m.share_4_5_pct, 0, tag)}%` : fixed(m.average, 1, tag)}</span>
-              </Ring>
-              <p className="mt-1 font-medium">{label}</p>
-              <p className="text-caption font-normal text-muted-foreground">
-                {m.share_4_5_pct != null && <span className="block">{t.course.agree}</span>}
-                <span className="block tabular-nums">{fixed(m.average, 1, tag)} / 5</span>
-              </p>
-              <SampleSize n={m.votes} small={m.votes < thresholds.fewResponses} i18n={i18n} thresholds={thresholds} one={t.units.response[0]} other={t.units.response[1]} className="justify-center" />
-            </li>
-          ))}
+          {arcs.map(({ key, label, m }) => {
+            // Shares only from `minShareN` responses, as in Answers; below it the ring stays empty and shows the average.
+            const share = m.votes >= thresholds.minShareN ? m.share_4_5_pct : null;
+            return (
+              <li key={key} className="flex min-w-0 flex-col items-center gap-1 rounded-lg border bg-glass p-4 text-center">
+                <Ring value={share != null ? share / 100 : null} className="size-24">
+                  <span className="text-xl font-semibold tabular-nums">{share != null ? percent(fixed(share, 0, tag), i18n) : fixed(m.average, 1, tag)}</span>
+                </Ring>
+                <p className="mt-1 font-medium">{label}</p>
+                <p className="text-caption font-normal text-muted-foreground">
+                  {share != null && <span className="block">{t.course.agree}</span>}
+                  <span className="block tabular-nums">{fixed(m.average, 1, tag)} / 5</span>
+                </p>
+                <SampleSize n={m.votes} small={m.votes < thresholds.fewResponses} i18n={i18n} thresholds={thresholds} one={t.units.response[0]} other={t.units.response[1]} className="justify-center" />
+              </li>
+            );
+          })}
         </ul>
       )}
       {totalVotes < thresholds.fewResponses && <p className="mt-3 text-caption font-normal text-muted-foreground">{t.course.fewVotes(thresholds.fewResponses)}</p>}
-      <details className="mt-5 border-t pt-4">
+      {/* CRS-05: the distributions themselves, open by default; the disclosure only lets a reader fold them away. */}
+      <details open className="mt-5 border-t pt-4">
         <summary className="min-h-6 cursor-pointer py-1 font-medium">{t.course.allAnswers}</summary>
         <ul className="mt-4 grid gap-y-8">
           {rows.map(({ key, label, question, ends, m, counts }) => (

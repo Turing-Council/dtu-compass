@@ -72,7 +72,9 @@ export function GradeDistribution({
   const cols = grades ? GRADE_STEPS.length : 2;
   const ghostCounts = previous ? GRADE_STEPS.map((g) => previous.grades[g] ?? 0) : [];
   const ghostN = ghostCounts.reduce((s, c) => s + c, 0);
-  const ghost = ghostN > 0 && groups[0]?.name === t.scale ? ghostCounts.map((c) => (c / ghostN) * 100) : null;
+  const scaleN = groups[0]?.name === t.scale ? groups[0].bars.reduce((s, b) => s + b.count, 0) : 0;
+  // Shares only from `minShareN` students, in both terms, as everywhere else on the page.
+  const ghost = ghostN >= thresholds.minShareN && scaleN >= thresholds.minShareN ? ghostCounts.map((c) => (c / ghostN) * 100) : null;
 
   let body;
   if (hidden) {
@@ -162,7 +164,7 @@ export function GradeDistribution({
                 {t.previous(previous.label)}
               </span>
             )}
-            <span>{t.scaled}</span>
+            <span>{ghost ? t.scaledShares : t.scaled}</span>
           </span>
         )}
       </figcaption>
