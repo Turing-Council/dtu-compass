@@ -12,7 +12,25 @@ import type { Thresholds } from "@/lib/thresholds";
  * and pass rate (students per term), rating and workload (responses). Same states as CourseRow: withheld,
  * too few, pass/fail and missing numbers say so in words, never 0; a small sample gets a text marker.
  */
-export function CourseCard({ c, i18n, thresholds }: { c: CourseHit; i18n: I18n; thresholds: Thresholds }) {
+export function CourseCard({
+  c,
+  i18n,
+  thresholds,
+  rank,
+  plainLink,
+  children,
+}: {
+  c: CourseHit;
+  i18n: I18n;
+  thresholds: Thresholds;
+  /** Position in a ranked list (/discover). */
+  rank?: number;
+  /** A plain <a>: for markup a server function hands straight to the HTML renderer (/discover without JS), where Next's Link can't run. */
+  plainLink?: boolean;
+  /** Extra lines under the title (/discover: why it was suggested). */
+  children?: ReactNode;
+}) {
+  const A = plainLink ? "a" : Link;
   const { t, tag, href } = i18n;
   const r = t.searchPage.row;
   const hidden = c.grade_state === "hidden";
@@ -25,13 +43,15 @@ export function CourseCard({ c, i18n, thresholds }: { c: CourseHit; i18n: I18n; 
   return (
     <li className="glass relative flex flex-col gap-3 rounded-lg border p-5 transition-colors hover:border-border-hover hover:bg-glass-hover has-[a:focus-visible]:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
       <div className="flex flex-wrap items-center gap-2">
+        {rank !== undefined && <span className="label-mono tabular-nums">{rank}.</span>}
         <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
         {c.ects != null ? <Badge variant="neutral">{ects(c.ects, tag)} ECTS</Badge> : <span className="text-caption text-muted-foreground">{t.common.noData}</span>}
         {c.discontinued && <span className="label-mono text-muted-foreground">{t.course.discontinued}</span>}
       </div>
-      <Link href={href(`/course/${c.code}`)} className="rounded-sm text-lg leading-snug font-semibold tracking-[-0.01em] text-pretty [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg hover:underline">
+      <A href={href(`/course/${c.code}`)} className="rounded-sm text-lg leading-snug font-semibold tracking-[-0.01em] text-pretty [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg hover:underline">
         {title.replace(/ (\S{1,3})$/, " $1") /* a short last word ("1", "II") stays with the word before it */}
-      </Link>
+      </A>
+      {children}
       <p className="text-caption text-muted-foreground">
         {c.offered_periods.length || times.length ? (
           <>
