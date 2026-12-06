@@ -2,19 +2,20 @@ import { cva } from "class-variance-authority"
 
 // Split from button.tsx so client code that only needs the classes (e.g. /discover) doesn't pull in Base UI or `cn` (tailwind-merge, ~27 KB gzip).
 // Use it without `cn` and add extra classes by concatenation only when they don't conflict with the variant's border or bg.
+// The base has no border colour: every variant sets its own, so the variant wins without `cn` (a base `border-transparent` would beat `border-border-strong` in the generated CSS).
 export const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-caption font-medium whitespace-nowrap transition-[transform,background-color,color,border-color,box-shadow] duration-150 ease-out select-none active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-full border bg-clip-padding text-caption font-medium whitespace-nowrap transition-[transform,background-color,color,border-color,box-shadow] duration-150 ease-out select-none active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "border-transparent bg-primary text-primary-foreground hover:bg-primary/90",
         outline: "border-input bg-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",
         secondary: "glass border-border-strong text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover",
-        ghost: "hover:bg-glass-hover aria-expanded:bg-glass-hover",
+        ghost: "border-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",
         // Glass pill with an indigo glow; pair it with a sparkle icon (the assistant's entry points).
         assistant: "glass border-glow/40 text-foreground shadow-[0_0_24px_-6px_var(--glow)] hover:border-glow/70 hover:bg-glass-hover",
         destructive: "border-destructive bg-transparent text-foreground hover:bg-glass-hover",
-        link: "text-link underline underline-offset-4 hover:no-underline",
+        link: "border-transparent text-link underline underline-offset-4 hover:no-underline",
       },
       size: {
         default: "h-10 gap-2 px-4",

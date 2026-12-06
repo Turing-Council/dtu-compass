@@ -13,7 +13,7 @@
 // `dtuca_session=mock`, or `assistant` below).
 // Signed in that way, `list_approvals` has one open request (`decide_approval` answers without changing it), and
 // `create_plan` / `edit_plan` accept a local plan's import; `get_me` lists one account plan, which `get_plan` shows as
-// last changed by a connected agent with an open request; `delete_plan` answers "deleted" (nothing changes); signed out they answer 401 like the api.
+// last changed by a connected agent with an open request; `list_personal_tokens` has one token and `create_personal_token` answers with a fake one (/account); `delete_plan` answers "deleted" (nothing changes); signed out they answer 401 like the api.
 // `POST /api/assistant/{id}/messages` (cookie `dtuca_session=assistant`, its own signed-in student so parallel specs
 // never see its changes): a message containing `[mock:429]` is over the daily quota; any
 // other streams a scripted turn: edit_plan on the account plan (which `get_plan` then shows as a new version made by
@@ -451,6 +451,9 @@ function shared(b: S["GetSharedPlanIn"]): [number, unknown] {
 }
 
 const calls: string[] = [];
+// The signed-in student's one personal access token (/account).
+const TOKEN = { token_id: "t1", name_untrusted: "Claude Code on my laptop", scopes: ["plans:read", "plans:write"], created_at: "2026-12-01T10:00:00Z", last_used_at: "2026-12-02T09:30:00Z" };
+
 // The assistant student's account plan (cookie `dtuca_session=assistant`), changed by the scripted turn and by Undo.
 let assistantPlan = ACCOUNT_PLAN;
 const version = (v: number, actor_kind: string) => ({ ...ACCOUNT_PLAN.history[0], version: v, actor_kind });
@@ -532,7 +535,7 @@ createServer(async (req, res) => {
     assistantPlan = { ...assistantPlan, version: assistantPlan.version + 1, history: [version(assistantPlan.version + 1, "web"), ...assistantPlan.history] };
     return send(200, { plan_id: ACCOUNT_PLAN.plan_id, status: "applied", version: assistantPlan.version, previous_version: to });
   }
-  const SIGNED_IN_TOOLS = ["/api/v1/list_approvals", "/api/v1/decide_approval", "/api/v1/create_plan", "/api/v1/edit_plan", "/api/v1/get_me", "/api/v1/get_plan", "/api/v1/delete_plan"];
+  const SIGNED_IN_TOOLS = ["/api/v1/list_approvals", "/api/v1/decide_approval", "/api/v1/create_plan", "/api/v1/edit_plan", "/api/v1/get_me", "/api/v1/list_personal_tokens", "/api/v1/create_personal_token", "/api/v1/get_plan", "/api/v1/delete_plan"];
   if (SIGNED_IN_TOOLS.includes(url.pathname) && !signedIn) return send(401, { code: "auth_required", message: "You are not signed in.", fix: "Sign in." });
   if (url.pathname === "/api/v1/list_approvals") return send(200, { approvals: [APPROVAL] });
   if (url.pathname === "/api/v1/decide_approval") {
@@ -541,7 +544,9 @@ createServer(async (req, res) => {
   }
   if (url.pathname === "/api/v1/create_plan") return send(200, { plan_id: "00000000-0000-4000-8000-0000000000c1", version: 1 });
   if (url.pathname === "/api/v1/edit_plan") return send(200, { plan_id: ACCOUNT_PLAN.plan_id, version: 2 });
-  if (url.pathname === "/api/v1/get_me") return send(200, { plans: [{ plan_id: ACCOUNT_PLAN.plan_id, title_untrusted: ACCOUNT_PLAN.title_untrusted, version: 1, visibility: "private", item_count: 1, updated_at: APPROVAL.created_at }], max_plans: 20 });
+  if (url.pathname === "/api/v1/list_personal_tokens") return send(200, { max_tokens: 5, tokens: [TOKEN] });
+  if (url.pathname === "/api/v1/create_personal_token") return send(200, { ...TOKEN, token_id: "t2", name_untrusted: JSON.parse(body || "{}").name, last_used_at: null, token: "dtuca_pat_mock0123456789abcdefghijklmnopqrstuvwxyz" });
+  if (url.pathname === "/api/v1/get_me") return send(200, { display_name_untrusted: "Ada", programme: "cse", start_term: "2024-autumn", locale: "en", plans: [{ plan_id: ACCOUNT_PLAN.plan_id, title_untrusted: ACCOUNT_PLAN.title_untrusted, version: 1, visibility: "private", item_count: 1, updated_at: APPROVAL.created_at }], max_plans: 20 });
   if (url.pathname === "/api/v1/get_plan") return send(200, assistantUser ? assistantPlan : ACCOUNT_PLAN);
   if (url.pathname === "/api/v1/delete_plan") return send(200, { status: "deleted", plan_id: ACCOUNT_PLAN.plan_id });
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
