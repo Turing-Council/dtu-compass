@@ -5,7 +5,7 @@ import type { Thresholds } from "@/lib/thresholds";
 import { cn } from "@/lib/utils";
 
 /**
- * One headline number on glass: mono label with its sample size top right, big value, caption (UX-05: every
+ * One headline number on glass: mono label with its sample size under it, big value, caption (UX-05: every
  * metric shows its n).
  * `value={null}` renders a missing state that keeps the tile's height: `missing="none"` (default)
  * or `"hidden"` (results withheld for 3 or fewer students, CAT-11).
@@ -44,7 +44,7 @@ export function MetricTile({
   const absent = value === null;
   const MISSING = i18n.t.sample.missing;
   const [one, other] = i18n.t.units.response;
-  // Visual order: mono label with its n top right, the big value, then a caption. DOM order stays label, value, n.
+  // Visual order: mono label, its n, the big value, then a caption. DOM order stays label, value, n.
   return (
     <dl className={cn("glass flex min-w-0 flex-wrap content-start items-baseline gap-x-3 gap-y-1 rounded-lg border p-4 text-card-foreground", className)}>
       <dt className="label-mono order-first max-w-full shrink-0 grow text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
@@ -64,8 +64,9 @@ export function MetricTile({
           {absent ? MISSING[missing][1].replace("{n}", String(thresholds.minShareN)) : i18n.t.sample.unknown}
         </dd>
       ) : (
-        <dd className="ml-auto text-right">
-          <SampleSize n={sampleSize} one={sampleUnit?.one ?? one} other={sampleUnit?.other ?? other} small={smallSample} i18n={i18n} thresholds={thresholds} className="justify-end" />
+        // Own row under the label, so a row of tiles lines up whatever the label and unit lengths (top-right wrapped unevenly).
+        <dd className="order-first basis-full">
+          <SampleSize n={sampleSize} one={sampleUnit?.one ?? one} other={sampleUnit?.other ?? other} small={smallSample} i18n={i18n} thresholds={thresholds} />
         </dd>
       )}
     </dl>
