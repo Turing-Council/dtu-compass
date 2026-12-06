@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { PILL, PILL_PRIMARY } from "@/components/pill";
+import { buttonVariants } from "@/components/ui/button-variants";
 import type { components } from "@/lib/api/schema";
 
 type S = Record<string, string>;
@@ -73,7 +73,7 @@ export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; foc
     return (
       <div className={`${CARD} flex flex-wrap items-center gap-4`}>
         <p>{s.signedOut}</p>
-        <a className={PILL_PRIMARY} href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`}>
+        <a className={buttonVariants({ size: "lg" })} href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`}>
           {s.signIn}
         </a>
       </div>
@@ -104,10 +104,10 @@ export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; foc
               {fill(s.asked, { when: when(a.created_at) })} · {fill(s.expires, { when: when(a.expires_at) })}
             </p>
             <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
-              <button type="button" className={PILL_PRIMARY} disabled={busy} onClick={() => decide(a, "approve")}>
+              <button type="button" className={buttonVariants({ size: "lg" })} disabled={busy} onClick={() => decide(a, "approve")}>
                 {s.approve}
               </button>
-              <button type="button" className={PILL} disabled={busy} onClick={() => decide(a, "reject")}>
+              <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} disabled={busy} onClick={() => decide(a, "reject")}>
                 {s.reject}
               </button>
             </div>

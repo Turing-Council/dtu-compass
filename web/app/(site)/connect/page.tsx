@@ -112,7 +112,7 @@ export default async function ConnectPage() {
 
 function Client({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <section className="glass mt-6 rounded-lg border p-5 sm:p-6">
+    <section className="mt-6 rounded-lg border bg-card p-5 sm:p-6">
       <h2 className="text-lg font-semibold tracking-[-0.01em]">{name}</h2>
       <div className="mt-2 flex flex-col gap-3 text-muted-foreground [&_b]:font-medium [&_b]:text-foreground">{children}</div>
     </section>
@@ -121,7 +121,7 @@ function Client({ name, children }: { name: string; children: ReactNode }) {
 
 function Code({ children, copy }: { children: string; copy: { label: string; done: string } }) {
   return (
-    <div className="flex items-start gap-2 rounded-md border bg-card p-3">
+    <div className="flex items-start gap-2 rounded-md border bg-muted p-3">
       <pre className="min-w-0 flex-1 font-mono text-caption whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
         <code className="select-all">{children}</code>
       </pre>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
-import { PILL, PILL_PRIMARY } from "@/components/pill";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { dataAsOf } from "@/lib/api/client";
@@ -17,10 +17,10 @@ export default async function NotFound() {
           title={t.notFound.h1Generic}
           actions={
             <>
-              <Link href={href("/")} className={PILL_PRIMARY}>
+              <Link href={href("/")} className={buttonVariants({ size: "lg" })}>
                 {t.notFound.home}
               </Link>
-              <Link href={href("/search")} className={PILL}>
+              <Link href={href("/search")} className={buttonVariants({ variant: "secondary", size: "lg" })}>
                 {t.notFound.searchCatalogue}
               </Link>
             </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { buttonVariants } from "@/components/ui/button-variants";
 
 const noop = () => () => {};
 
@@ -18,7 +19,7 @@ export function CopyButton({ text, label = "Copy", done = "Copied" }: { text: st
     <button
       type="button"
       onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}
-      className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-border-strong bg-glass px-4 text-caption font-medium transition-[transform,background-color] duration-150 ease-out hover:bg-glass-hover active:scale-[0.97]"
+      className={buttonVariants({ variant: "secondary", size: "lg" })}
     >
       <span aria-live="polite">{copied ? done : label}</span>
     </button>

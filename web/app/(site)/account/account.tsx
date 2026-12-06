@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { FIELD, PILL, PILL_PRIMARY } from "@/components/pill";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { formOf, profileChanges, type ProfileForm, startTerms } from "@/lib/account";
 import type { components } from "@/lib/api/schema";
 
@@ -22,7 +22,8 @@ type Tool =
 type Answer = { status: number; body: Record<string, unknown> | null };
 type Loaded = { me: Me; tokens: Token[]; max: number; accountUrl: string };
 
-// Class strings only (components/pill.ts): ui/Input's and ui/Button's `cn` would add their client code to this route.
+// Classes only, no `cn` (~27 KB): buttons come from ui/button-variants, the field is spelled out like ui/Input.
+const FIELD = "h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring";
 const SECTION = "glass mt-8 rounded-lg border p-5 sm:p-6";
 const H2 = "text-lg font-semibold tracking-[-0.01em]";
 const LINK = "underline underline-offset-4";
@@ -92,7 +93,7 @@ export function Account({
     return (
       <div className={`${SECTION} flex flex-wrap items-center gap-4`}>
         <p>{s.signedOut}</p>
-        <a className={PILL_PRIMARY} href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`}>
+        <a className={buttonVariants({ size: "lg" })} href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`}>
           {s.signIn}
         </a>
       </div>
@@ -200,7 +201,7 @@ export function Account({
             </select>
           </label>
           <div className="flex items-center gap-4 sm:col-span-2">
-            <button type="submit" className={PILL_PRIMARY} disabled={busy}>
+            <button type="submit" className={buttonVariants({ size: "lg" })} disabled={busy}>
               {s.save}
             </button>
             <p role="status" className="text-caption">
@@ -223,7 +224,7 @@ export function Account({
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <code className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-caption [overflow-wrap:anywhere]">{fresh.token}</code>
               <CopyButton text={fresh.token} label={s.copyToken} done={s.copied} />
-              <button type="button" className={PILL} onClick={() => setFresh(null)}>
+              <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} onClick={() => setFresh(null)}>
                 {s.stored}
               </button>
             </div>
@@ -250,11 +251,11 @@ export function Account({
                 <div className="min-w-0 flex-1">
                   <p className="font-medium [overflow-wrap:anywhere]">{t.name_untrusted}</p>
                   <p className="text-caption font-normal text-muted-foreground">
-                    <span className="label-mono text-foreground">{t.scopes.map((sc) => (sc === "plans:read" ? s.read : s.write)).join(", ")}</span> · {fill(s.created, { when: when(t.created_at) })} ·{" "}
+                    {t.scopes.map((sc) => (sc === "plans:read" ? s.read : s.write)).join(", ")} · {fill(s.created, { when: when(t.created_at) })} ·{" "}
                     {t.last_used_at ? fill(s.lastUsed, { when: when(t.last_used_at) }) : s.neverUsed}
                   </p>
                 </div>
-                <button type="button" className={PILL} disabled={busy} onClick={() => revoke(t)}>
+                <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} disabled={busy} onClick={() => revoke(t)}>
                   {confirming === t.token_id ? s.revokeConfirm : s.revoke}
                 </button>
               </li>
@@ -287,7 +288,7 @@ export function Account({
             ))}
           </fieldset>
           <div>
-            <button type="submit" className={PILL_PRIMARY} disabled={busy || scopes.size === 0 || tokens.length >= max}>
+            <button type="submit" className={buttonVariants({ size: "lg" })} disabled={busy || scopes.size === 0 || tokens.length >= max}>
               {s.create}
             </button>
           </div>

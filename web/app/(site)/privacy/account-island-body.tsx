@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { BTN, BTN_PRIMARY } from "@/app/(site)/plan/shared";
+import { buttonVariants } from "@/components/ui/button-variants";
 import type { components } from "@/lib/api/schema";
 import type { Dict } from "@/lib/i18n";
 
@@ -68,7 +68,7 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
         <h3 className="text-body font-medium text-foreground">{s.exportTitle}</h3>
         <p>{s.exportText}</p>
         <div>
-          <a href="/api/account/export" download className={BTN}>
+          <a href="/api/account/export" download className={buttonVariants({ variant: "secondary", size: "lg" })}>
             {s.exportButton}
           </a>
         </div>
@@ -86,13 +86,13 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
             {s.plansFailed}
           </p>
         ) : (
-          <form onSubmit={remove} className="flex max-w-2xl flex-col gap-4 rounded-md border p-4">
+          <form onSubmit={remove} className="flex max-w-2xl flex-col gap-4 rounded-lg border p-5">
             {shared.length > 0 && (
               <fieldset className="flex flex-col gap-2">
                 <legend className="label-mono mb-1">{s.sharedTitle}</legend>
                 <p className="text-caption">{s.sharedText}</p>
                 {shared.map((p) => (
-                  <label key={p.plan_id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-input px-3 py-2 text-caption font-medium text-foreground has-checked:border-primary has-checked:bg-accent">
+                  <label key={p.plan_id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full border border-border-strong px-4 py-2 text-caption font-medium text-foreground has-checked:border-primary has-checked:bg-glass-hover">
                     <input
                       type="checkbox"
                       checked={keep.has(p.plan_id)}
@@ -131,7 +131,7 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
               </p>
             )}
             <div>
-              <button type="submit" className={BTN_PRIMARY} disabled={!sure || pending}>
+              <button type="submit" className={buttonVariants({ variant: "destructive", size: "lg" })} disabled={!sure || pending}>
                 {pending ? s.deleting : s.deleteButton}
               </button>
             </div>

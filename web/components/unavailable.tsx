@@ -2,7 +2,8 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { EmptyState } from "@/components/empty-state";
-import { PILL, PILL_PRIMARY } from "@/components/pill";
+// Spelled out, not `buttonVariants`: this boundary loads on every route and `cva` in it costs every route ~1 KB gzip (PERF-03). Same look as the lg pills.
+const P = "inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-5 text-body font-medium transition-[transform,background-color] duration-150 ease-out active:scale-[0.97]";
 
 // Not in lib/i18n.ts: importing the dictionaries would ship every string to the client for one error state.
 const TEXT = {
@@ -38,10 +39,10 @@ export function Unavailable({ error }: { error: unknown }) {
       actions={
         <>
           {/* A plain reload: retries the server render without any client router code. */}
-          <a href="" className={PILL_PRIMARY}>
+          <a href="" className={`${P} border-transparent bg-primary text-primary-foreground hover:bg-primary/90`}>
             {t.retry}
           </a>
-          <a href={l === "da" ? "/da" : "/"} className={PILL}>
+          <a href={l === "da" ? "/da" : "/"} className={`${P} glass border-border-strong text-foreground hover:bg-glass-hover`}>
             {t.home}
           </a>
         </>

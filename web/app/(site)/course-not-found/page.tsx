@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
-import { PILL, PILL_PRIMARY } from "@/components/pill";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { getI18n } from "@/lib/i18n-server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -45,10 +45,10 @@ export default async function CourseNotFound() {
       title={years.length > 0 && year ? c.notOffered(code, year) : code ? c.noCourse(code) : c.courseTitle}
       actions={
         <>
-          <Link href={href(code ? `/search?q=${encodeURIComponent(code.slice(0, 3))}` : "/search")} className={PILL_PRIMARY}>
+          <Link href={href(code ? `/search?q=${encodeURIComponent(code.slice(0, 3))}` : "/search")} className={buttonVariants({ size: "lg" })}>
             {c.searchCatalogue}
           </Link>
-          <Link href={href("/")} className={PILL}>
+          <Link href={href("/")} className={buttonVariants({ variant: "secondary", size: "lg" })}>
             {c.home}
           </Link>
         </>

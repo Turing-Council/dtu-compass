@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /**
  * Centred card for a page that has nothing to show (404, unavailable, error): the compass mark, a mono eyebrow, one
- * heading, a short line and the actions (a primary and a secondary pill from `components/pill.ts`). Plain markup, no
+ * heading, a short line and the actions (a primary and a secondary pill from `ui/button-variants`). Plain markup, no
  * hooks: the error boundaries use it too.
  */
 export function EmptyState({ eyebrow, title, actions, children }: { eyebrow: string; title: ReactNode; actions: ReactNode; children?: ReactNode }) {
