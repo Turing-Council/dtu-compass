@@ -387,3 +387,12 @@
     }
   }
 }
+
+/* Course page (frontier 2b): the luminous grade bars, score dial and evaluation arcs run from `hi` (top) to `lo` (bottom).
+   Light: indigo → navy on white; dark: white → glow indigo on navy. Chart marks, so 3:1 (tests/tokens.test.mjs). */
+:root,
+.scheme-light,
+.scheme-dark {
+  --chart-bar-hi: light-dark(#2f3eea, #ffffff);
+  --chart-bar-lo: light-dark(#030f4f, #6f7bff);
+}

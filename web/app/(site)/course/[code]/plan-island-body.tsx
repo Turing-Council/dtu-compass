@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { BTN, BTN_PRIMARY, fill, SELECT, termName } from "@/app/(site)/plan/shared";
+import { BTN, fill, SELECT, termName } from "@/app/(site)/plan/shared";
+import { buttonVariants } from "@/components/ui/button";
 import { addTerms, commit, current, defaultStart, KEY, loadStore, MAX_PLANS, newItemId, newLocal, parseStore, period, saveStore, type Store } from "@/lib/plan";
 
 const CODE = /^[A-Z0-9]{1,10}$/;
@@ -79,7 +80,7 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
       {css && <style>{css}</style>}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={BTN_PRIMARY} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          <button type="button" className={buttonVariants({ size: "lg" })} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
             + {s.addToPlan}
           </button>
           <span aria-live="polite" className="text-caption font-normal empty:hidden">
@@ -95,7 +96,7 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
         </div>
         {done?.created && <p className="text-caption font-normal text-muted-foreground">{s.saved}</p>}
         {open && (
-          <div id={id} className="flex flex-wrap items-end gap-3 rounded-md border p-3">
+          <div id={id} className="flex flex-wrap items-end gap-3 rounded-lg border bg-glass p-3">
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label-mono text-muted-foreground">{s.choosePlan}</span>
               <select className={`${SELECT} h-11 max-w-60`} value={planId} onChange={(e) => setPlanId(e.target.value)}>
