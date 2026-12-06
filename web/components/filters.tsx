@@ -92,17 +92,19 @@ function Facet({
   return (
     <fieldset className="border-t py-4">
       <legend className="label-mono float-left mb-3 w-full text-muted-foreground">{title}</legend>
-      <ul
-        className={`clear-left flex flex-col gap-1 ${scroll ? "max-h-64 overflow-y-auto pr-1" : ""} ${columns ? "grid grid-cols-4" : ""}`}
-      >
+      {/* Each value is a pill. The checkbox is an empty ring laid over it (so it keeps its native role, keyboard and
+          focus ring); a checked pill gets a tick as well as a tint (a glyph, not an icon component: /discover renders these fields straight to HTML), so colour is never the only signal. The padding
+          cancelled by a negative margin leaves room for the focus ring inside a scrolling list. */}
+      <ul className={`clear-left -m-1.5 flex flex-wrap gap-2 p-1.5 ${scroll ? "max-h-64 overflow-y-auto" : ""}`}>
         {values.map((v) => {
           const n = known ? (known[v] ?? 0) : null;
           const on = chosen.includes(v);
           return (
-            <li key={v}>
-              <label className={`flex min-h-9 items-center gap-2 text-caption ${n === 0 && !on ? "text-muted-foreground opacity-60" : "cursor-pointer"}`}>
-                <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className="size-4 accent-primary" />
-                <span className={`min-w-0 flex-1 ${columns ? "font-mono" : ""}`}>{label(v)}</span>
+            <li key={v} className="max-w-full">
+              <label className={`group/pill relative inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3 text-caption transition-colors has-checked:border-glow/70 has-checked:bg-glow/20 ${n === 0 && !on ? "border-border text-muted-foreground opacity-60" : "cursor-pointer border-border-strong hover:bg-glass-hover"}`}>
+                <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className="absolute inset-0 size-full cursor-[inherit] appearance-none rounded-full" />
+                <span aria-hidden className="hidden shrink-0 group-has-checked/pill:inline">✓</span>
+                <span className={`min-w-0 ${columns ? "font-mono" : ""}`}>{label(v)}</span>
                 {n !== null && !columns && <span className="font-mono text-label text-muted-foreground tabular-nums">{n}</span>}
               </label>
             </li>
@@ -117,7 +119,7 @@ function NumberInput({ name, label, value, placeholder }: { name: string; label:
   return (
     <label className="min-w-0 flex-1">
       <span className="sr-only">{label}</span>
-      <Input type="number" name={name} min={0} step={0.5} inputMode="decimal" defaultValue={value} placeholder={placeholder} className="h-9" />
+      <Input type="number" name={name} min={0} step={0.5} inputMode="decimal" defaultValue={value} placeholder={placeholder} className="h-9 rounded-full px-4" />
     </label>
   );
 }

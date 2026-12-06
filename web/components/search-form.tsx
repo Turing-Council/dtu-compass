@@ -1,4 +1,5 @@
 import { SearchIcon } from "lucide-react";
+import { KeyHint } from "@/components/header-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EN, type I18n } from "@/lib/i18n";
@@ -28,8 +29,8 @@ export function SearchForm({
         <SearchIcon
           aria-hidden
           className={cn(
-            "pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-muted-foreground", // z-10: the glass input (backdrop-filter) would paint over it
-            lg ? "size-5" : "size-4",
+            "pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 text-muted-foreground", // z-10: the glass input (backdrop-filter) would paint over it
+            lg ? "left-4 size-5" : "left-3 size-4",
           )}
         />
         <Input
@@ -39,11 +40,12 @@ export function SearchForm({
           placeholder={lg ? t.search.lgPlaceholder : t.search.label}
           autoComplete="off"
           enterKeyHint="search"
-          className={cn(lg ? "h-12 pl-10 text-body" : "h-9 pl-9")}
+          className={cn(lg ? "h-14 rounded-lg pl-12 text-body sm:pr-20" : "h-9 pl-9")}
         />
+        {lg && <KeyHint className="pointer-events-none absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 rounded-md border px-2 py-0.5 font-mono text-label text-muted-foreground sm:block" />}
       </label>
       {lg && (
-        <Button type="submit" size="lg" className="h-12 px-5">
+        <Button type="submit" size="lg" className="h-14 px-6">
           {t.search.button}
         </Button>
       )}
