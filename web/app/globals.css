@@ -396,3 +396,11 @@
   --chart-bar-hi: light-dark(#2f3eea, #ffffff);
   --chart-bar-lo: light-dark(#030f4f, #6f7bff);
 }
+
+/* The assistant dock (components/assistant-launcher.tsx) floats at the bottom of the viewport: a page that shows it
+   keeps the dock's height free at its end, so the closed dock never covers anything: in the footer's last row,
+   above the study-line strip (its last child), so the strip stays on the bottom edge.
+   Depends on components/site-footer.tsx keeping the strip as the footer's last child: move this if that changes. */
+body:has(#assistant-dock) footer > :nth-last-child(2) {
+  padding-bottom: 5.5rem;
+}
