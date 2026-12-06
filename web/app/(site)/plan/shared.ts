@@ -49,7 +49,8 @@ export function summary(plan: Plan, local: LocalPlan, info: Info, checked: Check
   if (checked) for (const r of checked.ects) ects.set(r.term, r.ects);
   else for (const i of plan.items) for (const [t, n] of itemShares(i, info)) ects.set(t, (ects.get(t) ?? 0) + n);
   const total = [...ects.values()].reduce((a, b) => a + b, 0);
-  return { terms, ects, total, goal: plan.ects_target * terms.filter(isMain).length };
+  const semesters = terms.filter(isMain).length;
+  return { terms, ects, total, semesters, goal: plan.ects_target * semesters };
 }
 
 // Pills (DESIGN.md): a glass secondary pill (fill only, no blur: there are many) and the white primary pill.

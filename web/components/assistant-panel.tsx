@@ -141,7 +141,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
         onKeyDown={(e) => {
           if (e.key === "Escape" && !e.nativeEvent.isComposing) onClose(); // not while an IME is composing
         }}
-        className={`${DOCK} flex max-h-[min(36rem,75vh)] max-w-3xl flex-col`}
+        className={`${DOCK} flex max-h-[60vh] max-w-3xl flex-col sm:max-h-[min(36rem,75vh)]`}
       >
         <header className="flex items-start gap-3 border-b px-4 py-3">
           <Orb />

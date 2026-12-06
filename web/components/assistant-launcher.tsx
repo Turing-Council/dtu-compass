@@ -49,36 +49,38 @@ export function AssistantLauncher(props: AssistantProps) {
     void getMe().then((me) => setOn(!!me?.user && me.assistant === true));
   }, []);
   if (!on) return null;
-  const load = () => void import("./assistant-panel").then((m) => setPanel(() => m.default));
+  // A failed download (offline, a new deploy) closes the dock again; the next hover, focus or click retries.
+  const load = () => void import("./assistant-panel").then((m) => setPanel(() => m.default), () => setOpen(false));
   const close = () => {
     flushSync(() => setOpen(false)); // the dock's button is back: focus returns to it
     button.current?.focus();
   };
+  const warming = open && !Panel;
   return createPortal(
     <div id="assistant-dock" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center px-4 pb-4">
-      {Panel && <Panel {...props} open={open} onClose={close} />}
-      {open && !Panel && (
-        <p role="status" className={`${DOCK} flex h-12 max-w-md items-center gap-3 rounded-full px-5 text-caption`}>
-          <Orb pulse />
-          {props.s.warming}
-        </p>
-      )}
+      {/* Until its code is here the panel is an empty placeholder, so aria-controls always names an element. */}
+      {Panel ? <Panel {...props} open={open} onClose={close} /> : <div id="assistant-panel" hidden />}
+      {/* While warming up the button stays, focused and busy; Escape cancels. It hides once the panel shows. */}
       <button
         ref={button}
         type="button"
-        hidden={open}
+        hidden={open && !!Panel}
         aria-expanded={open}
         aria-controls="assistant-panel"
+        aria-busy={warming}
         onPointerEnter={load}
         onFocus={load}
         onClick={() => {
           load();
           setOpen(true);
         }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && warming) setOpen(false);
+        }}
         className={`${DOCK} flex h-12 max-w-md items-center gap-3 rounded-full px-5 text-body transition-[transform,border-color] duration-150 ease-out hover:border-glow/70 active:scale-[0.98]`}
       >
-        <Orb />
-        {props.s.open}
+        <Orb pulse={warming} />
+        {warming ? props.s.warming : props.s.open}
       </button>
     </div>,
     document.body,

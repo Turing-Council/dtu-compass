@@ -692,14 +692,15 @@ function Toolbar({
 
   const versions = active.versions;
   const picked = account ? `acct:${active.id}` : active.id;
-  const { total, goal } = summary(plan, active, info, check.result);
+  const { total, goal, semesters } = summary(plan, active, info, check.result);
   const issues = check.result?.issues ?? [];
-  const clashes = issues.filter((i) => i.code === "schedule_clash" || i.code === "exam_clash").length;
+  // Courses that clash, counted once per pair (a pair can clash weekly and at the exam).
+  const clashes = new Set(issues.filter((i) => i.code === "schedule_clash" || i.code === "exam_clash").map((i) => [i.item_id, ...i.related].sort().join())).size;
   const prereqs = issues.filter((i) => i.code.endsWith("_prereq_missing")).length;
   return (
     <div className="glass flex flex-col gap-5 rounded-lg border p-5 md:p-8">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-        <Dial total={total} goal={goal} locale={locale} />
+        <Dial s={s} total={total} goal={goal} per={plan.ects_target} semesters={semesters} locale={locale} />
         <div className="mr-auto min-w-0 flex-1 basis-60">
           <p className="label-mono text-muted-foreground">{s.timeline}</p>
           <h2 ref={heading} tabIndex={-1} className="mt-2 min-w-0 text-h2 outline-none [overflow-wrap:anywhere] md:text-h1">
@@ -849,12 +850,16 @@ function Toolbar({
 
 const LINK_BTN = "inline-flex min-h-9 items-center px-1 text-caption text-link underline underline-offset-4 hover:no-underline";
 
-/** The plan's ECTS against the semesters shown times the per-semester target: a ring that glows, the numbers in words. */
-function Dial({ total, goal, locale }: { total: number; goal: number; locale: "en" | "da" }) {
+/**
+ * The plan's ECTS against a target: the per-semester target times the semesters shown (not a degree total, which we
+ * don't have), labelled as such. A ring that glows; the whole sentence for screen readers and on hover.
+ */
+function Dial({ s, total, goal, per, semesters, locale }: { s: S; total: number; goal: number; per: number; semesters: number; locale: "en" | "da" }) {
   const c = 2 * Math.PI * 52;
   const f = goal ? Math.min(total / goal, 1) : 0;
+  const said = fill(s.dialSr, { n: ectsText(total, locale), target: goal, per, semesters });
   return (
-    <div className="relative grid size-32 shrink-0 place-items-center">
+    <div className="relative grid size-32 shrink-0 place-items-center" title={said}>
       <svg aria-hidden viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
         <defs>
           <linearGradient id="plan-dial" x1="0" y1="0" x2="1" y2="1">
@@ -866,8 +871,10 @@ function Dial({ total, goal, locale }: { total: number; goal: number; locale: "e
         <circle cx="60" cy="60" r="52" fill="none" stroke="url(#plan-dial)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} className="drop-shadow-[0_0_6px_var(--glow)]" />
       </svg>
       <p className="relative flex flex-col items-center">
-        <span className="text-h2 font-bold tabular-nums">{ectsText(total, locale)}</span>
-        <span className="label-mono tabular-nums text-muted-foreground">/ {goal} ECTS</span>
+        <span className="sr-only">{said}</span>
+        <span aria-hidden className="text-h2 font-bold tabular-nums">{ectsText(total, locale)}</span>
+        <span aria-hidden className="label-mono text-muted-foreground">{s.dialTarget}</span>
+        <span aria-hidden className="label-mono tabular-nums text-muted-foreground">{goal} ECTS</span>
       </p>
     </div>
   );

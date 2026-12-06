@@ -459,13 +459,14 @@ const CLASHES = new Set(["schedule_clash", "exam_clash"]);
 function ClashLinks({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
   const svg = useRef<SVGSVGElement>(null);
   const [paths, setPaths] = useState<string[]>([]);
+  // One curve per pair, however many clash issues (weekly, exam; one per side) name it.
   const pairs = ids.flatMap((id) =>
     ctx
       .issuesFor(id)
       .filter((x) => CLASHES.has(x.code) && x.item_id === id)
-      .flatMap((x) => x.related.filter((r) => ids.includes(r)).map((r) => [id, r] as const)),
+      .flatMap((x) => x.related.filter((r) => ids.includes(r)).map((r) => [id, r].sort().join(">"))),
   );
-  const key = pairs.map((p) => p.join(">")).join(" ");
+  const key = [...new Set(pairs)].join(" ");
   useLayoutEffect(() => {
     const list = svg.current?.parentElement;
     if (!list || !key) return setPaths([]);
