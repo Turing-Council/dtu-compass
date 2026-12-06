@@ -1,7 +1,7 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentType, useEffect, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import type { Dict } from "@/lib/i18n";
 import { getMe } from "@/lib/me";
 
@@ -16,44 +16,71 @@ export type AssistantProps = {
   planId?: string;
   onEvent?: (e: AssistantEvent) => void;
 };
+type PanelType = ComponentType<AssistantProps & { open: boolean; onClose: () => void }>;
 
-const Panel = dynamic(() => import("./assistant-panel"), { ssr: false, loading: () => null });
+/** The dock's surface: navy glass, opaque enough for text over any page (DESIGN.md), with an indigo glow. */
+export const DOCK = "pointer-events-auto w-full rounded-lg border border-glow/40 bg-popover/90 text-popover-foreground shadow-[0_0_32px_-8px_var(--glow)] backdrop-blur-xl";
+
+/** The assistant's orb; it pulses only while the panel's code is on its way (never under reduced motion). */
+export function Orb({ pulse = false }: { pulse?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`size-5 shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_35%,#fff,var(--glow)_45%,var(--accent-cse))] shadow-[0_0_14px_var(--glow)] ${pulse ? "animate-pulse motion-reduce:animate-none" : ""}`}
+    />
+  );
+}
 
 /**
  * The built-in assistant (AGT-06) for a signed-in student, when the api has it on: `/api/auth/me` says both, and that
  * answer is shared with the header (lib/me.ts), so this costs no request of its own. Otherwise it renders nothing.
- * The panel's code loads when it is first opened, so no route's first-load JS grows (PERF-03); it then stays mounted,
- * hidden when closed, so the conversation lasts as long as the page and is never stored (PRIV-05).
+ * It is a dock centred at the bottom of the viewport (DESIGN.md), put in <body> so no glass ancestor (backdrop-filter
+ * makes a containing block) can pin it; the page keeps its height free (globals.css, #assistant-dock). The panel's
+ * code loads on the dock's first hover, focus or click, so no route's first-load JS grows (PERF-03); until it is
+ * there the dock says it is warming up. The panel then stays mounted, hidden when closed, so the conversation lasts
+ * as long as the page and is never stored (PRIV-05).
  */
 export function AssistantLauncher(props: AssistantProps) {
   const [on, setOn] = useState(false);
   const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [Panel, setPanel] = useState<PanelType | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     void getMe().then((me) => setOn(!!me?.user && me.assistant === true));
   }, []);
   if (!on) return null;
+  const load = () => void import("./assistant-panel").then((m) => setPanel(() => m.default));
   const close = () => {
-    setOpen(false);
+    flushSync(() => setOpen(false)); // the dock's button is back: focus returns to it
     button.current?.focus();
   };
-  return (
-    <>
+  return createPortal(
+    <div id="assistant-dock" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center px-4 pb-4">
+      {Panel && <Panel {...props} open={open} onClose={close} />}
+      {open && !Panel && (
+        <p role="status" className={`${DOCK} flex h-12 max-w-md items-center gap-3 rounded-full px-5 text-caption`}>
+          <Orb pulse />
+          {props.s.warming}
+        </p>
+      )}
       <button
         ref={button}
         type="button"
+        hidden={open}
         aria-expanded={open}
         aria-controls="assistant-panel"
+        onPointerEnter={load}
+        onFocus={load}
         onClick={() => {
-          setLoaded(true);
-          setOpen((o) => !o);
+          load();
+          setOpen(true);
         }}
-        className="fixed right-4 bottom-4 z-40 inline-flex h-11 items-center rounded-full bg-primary px-5 text-body font-medium text-primary-foreground shadow-lg transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97]"
+        className={`${DOCK} flex h-12 max-w-md items-center gap-3 rounded-full px-5 text-body transition-[transform,border-color] duration-150 ease-out hover:border-glow/70 active:scale-[0.98]`}
       >
+        <Orb />
         {props.s.open}
       </button>
-      {loaded && <Panel {...props} open={open} onClose={close} />}
-    </>
+    </div>,
+    document.body,
   );
 }

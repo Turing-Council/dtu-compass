@@ -1,6 +1,6 @@
 // Small helpers shared by the planner's client components (no React, no framework imports).
-import { type Item, period, spanTerms } from "@/lib/plan";
-import type { CourseInfo, Issue } from "./actions";
+import { isMain, type Item, type LocalPlan, period, type Plan, spanTerms, timeline } from "@/lib/plan";
+import type { Checked, CourseInfo, Issue } from "./actions";
 
 export type S = Record<string, string>;
 export type Info = Record<string, CourseInfo>;
@@ -39,10 +39,24 @@ export function itemShares(i: Item, info: Info): Map<string, number> {
   return out;
 }
 
+/**
+ * The timeline's terms and ECTS per term: the check's numbers when we have them, otherwise our own sum from the cached
+ * course details. `goal`: the per-semester target times the main terms shown (the header's dial).
+ */
+export function summary(plan: Plan, local: LocalPlan, info: Info, checked: Checked | null) {
+  const terms = timeline(plan, plan.items.flatMap((i) => itemTerms(i, info)), local.until, local.summer);
+  const ects = new Map<string, number>();
+  if (checked) for (const r of checked.ects) ects.set(r.term, r.ects);
+  else for (const i of plan.items) for (const [t, n] of itemShares(i, info)) ects.set(t, (ects.get(t) ?? 0) + n);
+  const total = [...ects.values()].reduce((a, b) => a + b, 0);
+  return { terms, ects, total, goal: plan.ects_target * terms.filter(isMain).length };
+}
+
+// Pills (DESIGN.md): a glass secondary pill (fill only, no blur: there are many) and the white primary pill.
 export const BTN =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-input px-3 text-caption font-medium transition-transform duration-150 ease-out hover:bg-accent active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-strong bg-glass px-3.5 text-caption font-medium text-foreground transition-[transform,background-color] duration-150 ease-out hover:bg-glass-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
 export const BTN_PRIMARY =
-  "inline-flex h-11 shrink-0 items-center justify-center rounded-md bg-primary px-5 text-body font-medium text-primary-foreground transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-5 text-body font-medium text-primary-foreground transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
 export const FIELD = "h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-body text-card-foreground focus-visible:border-ring";
 export const SELECT = "h-9 min-w-0 rounded-md border border-input bg-card px-2 text-caption text-card-foreground focus-visible:border-ring";
 /** Hatched background: clashes are never colour alone (UX-01); the text "Clash" goes with it. */

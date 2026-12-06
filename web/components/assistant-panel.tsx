@@ -2,14 +2,15 @@
 
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { newId, PLAN_WRITES, type Problem, problem, requestBody, segments, sseParser, toolStep, type Turn } from "@/lib/assistant";
-import type { AssistantProps } from "./assistant-launcher";
+import { type AssistantProps, DOCK, Orb } from "./assistant-launcher";
 
 type Note = Problem | "stopped";
-type Msg = Turn & { note?: Note };
+/** `tools`: the tools the assistant called for this answer, shown as a mono trace line (DESIGN.md). */
+type Msg = Turn & { note?: Note; tools?: string[] };
 
 const CODE = /^[0-9A-Z]{5}$/; // the api's course_code pattern
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const BTN = "inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-input px-3 text-caption font-medium hover:bg-accent disabled:pointer-events-none disabled:opacity-50";
+const BTN = "inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-border-strong bg-glass px-3.5 text-caption font-medium hover:bg-glass-hover disabled:pointer-events-none disabled:opacity-50";
 
 /**
  * The model's text as React text: only internal course links and bold (lib/assistant.ts segments), never HTML. Course
@@ -84,7 +85,8 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
     ctrl.current = c;
     let answer = "";
     let note: Note | undefined;
-    const show = () => setMsgs((m) => [...m.slice(0, -1), { role: "assistant", content: answer, note }]);
+    const tools: string[] = [];
+    const show = () => setMsgs((m) => [...m.slice(0, -1), { role: "assistant", content: answer, note, tools: [...tools] }]);
     try {
       conversation.current ??= newId();
       const r = await fetch(`/api/assistant/${conversation.current}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: c.signal });
@@ -104,6 +106,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
             setActivity(null);
             show();
           } else if (e.event === "tool_call") {
+            if (name && !tools.includes(name)) tools.push(name);
             const step = s.steps[toolStep(name)];
             setActivity(step);
             announce(step);
@@ -138,9 +141,10 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
         onKeyDown={(e) => {
           if (e.key === "Escape" && !e.nativeEvent.isComposing) onClose(); // not while an IME is composing
         }}
-        className="fixed inset-x-4 bottom-18 z-40 flex max-h-[min(36rem,75vh)] flex-col rounded-lg border bg-card text-card-foreground shadow-xl sm:left-auto sm:w-[26rem]"
+        className={`${DOCK} flex max-h-[min(36rem,75vh)] max-w-3xl flex-col`}
       >
         <header className="flex items-start gap-3 border-b px-4 py-3">
+          <Orb />
           <div className="min-w-0 flex-1">
             <h2 id={title} className="text-body font-semibold">
               {s.title}
@@ -153,7 +157,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
         </header>
         <ol ref={list} aria-busy={busy} className="flex min-h-24 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
           {msgs.map((m, i) => (
-            <li key={i} className={m.role === "user" ? "self-end rounded-lg bg-accent px-3 py-2" : ""}>
+            <li key={i} className={m.role === "user" ? "max-w-[85%] self-end rounded-lg rounded-br-sm bg-accent-cse px-3 py-2 text-white" : "max-w-[92%] self-start rounded-lg rounded-bl-sm border bg-glass px-3 py-2"}>
               <span className="sr-only">{m.role === "user" ? s.you : s.bot}: </span>
               <p className="whitespace-pre-wrap break-words">{m.role === "user" ? m.content : <Answer text={m.content} prefix={prefix} newTab={s.newTab} />}</p>
               {m.note && (
@@ -164,6 +168,11 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
                       {s.signIn}
                     </a>
                   )}
+                </p>
+              )}
+              {!!m.tools?.length && (
+                <p className="mt-2 border-t pt-2 font-mono text-label break-all text-muted-foreground">
+                  <span className="label-mono">{s.tool}:</span> {m.tools.join(" · ")}
                 </p>
               )}
             </li>
@@ -193,7 +202,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
                 void send();
               }
             }}
-            className="min-h-11 w-full min-w-0 flex-1 resize-none rounded-md border border-input bg-card px-3 py-2 text-body focus-visible:border-ring"
+            className="min-h-11 w-full min-w-0 flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-body focus-visible:border-ring"
           />
           {busy ? (
             <button type="button" className={`${BTN} h-11`} onClick={() => ctrl.current?.abort()}>

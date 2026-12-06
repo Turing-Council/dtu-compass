@@ -41,7 +41,7 @@ import {
 } from "@/lib/plan";
 import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink, type Template, templatePlan, templates } from "./actions";
 import { Board } from "./board";
-import { BTN, BTN_PRIMARY, FIELD, fill, type Info, issueText, plural, type S, SELECT, termName } from "./shared";
+import { BTN, BTN_PRIMARY, ectsText, FIELD, fill, type Info, issueText, plural, type S, SELECT, summary, termName } from "./shared";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
 const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
@@ -426,12 +426,12 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
           {said}
         </p>
         {open && (open.a.by || open.a.pending.length > 0) && (
-          <div role="status" className="mb-4 flex flex-col gap-1 rounded-md border border-dashed px-4 py-3 text-caption font-normal">
+          <div role="status" className="mb-4 flex flex-col gap-1 rounded-lg border border-glow/40 bg-glass px-4 py-3 text-caption font-normal shadow-[0_0_24px_-10px_var(--glow)]">
             {/* Undo only while the plan is still as the assistant left it: an edit since moves the version on. */}
             {open.undo && open.undo.at === open.a.version && !dirty ? (
               <p className="flex flex-wrap items-center gap-2">
                 {s.assistantChanged}
-                <button type="button" className={BTN} onClick={() => open.undo && undoAssistant(open.a.id, open.undo)}>
+                <button type="button" className={LINK_BTN} onClick={() => open.undo && undoAssistant(open.a.id, open.undo)}>
                   {s.undoAssistant}
                 </button>
                 <button
@@ -473,6 +473,9 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
           choices={planChoices(store.plans, acct?.plans ?? [])}
           pick={pick}
           account={open && { saving: dirty, onDelete: () => deleteAccount(open.a.id) }}
+          info={info}
+          check={check}
+          locale={locale}
         />
         <Board s={s} locale={locale} plan={plan} local={active} info={info} setInfo={setInfo} check={check} edit={edit} say={say} setView={(v) => setActive((p) => ({ ...p, ...v }))} tn={tn} />
       </div>
@@ -567,7 +570,7 @@ function AccountImport({
   }
 
   return (
-    <section className="mt-6 rounded-lg border bg-card p-4">
+    <section className="glass mt-6 rounded-lg border p-4">
       {plans.length > 0 && (
         <>
           <h2 className="text-body font-semibold">
@@ -612,6 +615,9 @@ function Toolbar({
   choices,
   pick,
   account,
+  info,
+  check,
+  locale,
 }: {
   s: S;
   store: Store;
@@ -628,6 +634,9 @@ function Toolbar({
   pick: (key: string) => void;
   /** The open plan is an account plan (not saved in this browser). */
   account: { saving: boolean; onDelete: () => void } | null;
+  info: Info;
+  check: Check;
+  locale: "en" | "da";
 }) {
   const [title, setTitle] = useState(plan.title);
   const [link, setLink] = useState<{ url: string; msg: string } | null>(null);
@@ -683,12 +692,27 @@ function Toolbar({
 
   const versions = active.versions;
   const picked = account ? `acct:${active.id}` : active.id;
+  const { total, goal } = summary(plan, active, info, check.result);
+  const issues = check.result?.issues ?? [];
+  const clashes = issues.filter((i) => i.code === "schedule_clash" || i.code === "exam_clash").length;
+  const prereqs = issues.filter((i) => i.code.endsWith("_prereq_missing")).length;
   return (
-    <div className="flex flex-col gap-4 border-b pb-5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 ref={heading} tabIndex={-1} className="mr-auto min-w-0 text-h2 outline-none [overflow-wrap:anywhere]">
-          {plan.title || s.untitled}
-        </h2>
+    <div className="glass flex flex-col gap-5 rounded-lg border p-5 md:p-8">
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+        <Dial total={total} goal={goal} locale={locale} />
+        <div className="mr-auto min-w-0 flex-1 basis-60">
+          <p className="label-mono text-muted-foreground">{s.timeline}</p>
+          <h2 ref={heading} tabIndex={-1} className="mt-2 min-w-0 text-h2 outline-none [overflow-wrap:anywhere] md:text-h1">
+            {plan.title || s.untitled}
+          </h2>
+          {/* The check's verdict in words, a marker shape beside it (never colour alone). */}
+          {check.result && (
+            <p className="mt-3 flex flex-wrap gap-2">
+              <Pill warn={prereqs > 0}>{prereqs ? plural(s, "prereqs", prereqs) : s.prereqsOk}</Pill>
+              <Pill warn={clashes > 0}>{clashes ? plural(s, "clashes", clashes) : s.noClashes}</Pill>
+            </p>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={BTN} onClick={() => setActive(undo)} disabled={!canUndo(active)} aria-keyshortcuts="Control+Z Meta+Z">
             <span aria-hidden>↶</span> {s.undo}
@@ -823,6 +847,41 @@ function Toolbar({
   );
 }
 
+const LINK_BTN = "inline-flex min-h-9 items-center px-1 text-caption text-link underline underline-offset-4 hover:no-underline";
+
+/** The plan's ECTS against the semesters shown times the per-semester target: a ring that glows, the numbers in words. */
+function Dial({ total, goal, locale }: { total: number; goal: number; locale: "en" | "da" }) {
+  const c = 2 * Math.PI * 52;
+  const f = goal ? Math.min(total / goal, 1) : 0;
+  return (
+    <div className="relative grid size-32 shrink-0 place-items-center">
+      <svg aria-hidden viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
+        <defs>
+          <linearGradient id="plan-dial" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="var(--accent-cse)" />
+            <stop offset="1" stopColor="var(--link)" />
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--border-hover)" strokeWidth="7" />
+        <circle cx="60" cy="60" r="52" fill="none" stroke="url(#plan-dial)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} className="drop-shadow-[0_0_6px_var(--glow)]" />
+      </svg>
+      <p className="relative flex flex-col items-center">
+        <span className="text-h2 font-bold tabular-nums">{ectsText(total, locale)}</span>
+        <span className="label-mono tabular-nums text-muted-foreground">/ {goal} ECTS</span>
+      </p>
+    </div>
+  );
+}
+
+function Pill({ warn, children }: { warn: boolean; children: React.ReactNode }) {
+  return (
+    <span className={`label-mono inline-flex items-center gap-2 rounded-full border px-3 py-1 ${warn ? "border-warning" : "border-success"}`}>
+      {warn ? <span aria-hidden className="size-2.5 bg-warning [clip-path:polygon(50%_0,100%_100%,0_100%)]" /> : <span aria-hidden className="size-2 rounded-full bg-success" />}
+      {children}
+    </span>
+  );
+}
+
 /** First visit and "New plan": from a programme template, blank, or an import (ACC-01: always a new plan). */
 function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; onCreate: (p: Plan, label: string) => boolean | Promise<boolean>; onCancel?: () => void }) {
   const options = useMemo(() => starts(new Date()), []);
@@ -893,7 +952,7 @@ function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; loca
     );
   }
 
-  const card = "flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-5 text-card-foreground";
+  const card = "glass flex min-w-0 flex-col gap-3 rounded-lg border p-5";
   const picked = list && list !== "failed" ? list.find((x) => x.id === tpl) : undefined;
   // The card appears only when there is something to show (templates, or the paused message): never while loading, so the empty case (production until a human approves one) does not move.
   const showCard = list === "failed" || (Array.isArray(list) && list.length > 0);
@@ -1054,7 +1113,7 @@ function Preview({
   const found = checked && checked !== "failed" ? checked.issues.filter((i) => i.severity !== "info") : [];
   const errors = found.filter((i) => i.severity === "error").length;
   return (
-    <section aria-labelledby="preview-h" className="mt-8 rounded-lg border bg-card p-5 text-card-foreground">
+    <section aria-labelledby="preview-h" className="glass mt-8 rounded-lg border p-5">
       <p className="label-mono text-muted-foreground">{s.previewH}</p>
       {fromLink && (
         <p className="mt-3 flex gap-2 rounded-md border border-dashed px-3 py-2 text-caption font-normal">

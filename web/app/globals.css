@@ -387,3 +387,10 @@
     }
   }
 }
+
+/* The assistant dock (components/assistant-launcher.tsx) floats at the bottom of the viewport: a page that shows it
+   keeps the dock's height free at its end, so the closed dock never covers anything: in the footer's last row,
+   above the study-line strip (its last child), so the strip stays on the bottom edge. */
+body:has(#assistant-dock) footer > :nth-last-child(2) {
+  padding-bottom: 5.5rem;
+}
