@@ -244,7 +244,7 @@ export function Account({
         {tokens.length === 0 ? (
           <p className="mt-4 text-muted-foreground">{s.tokensEmpty}</p>
         ) : (
-          <ul className="mt-4 flex flex-col divide-y border-y">
+          <ul className="mt-4 flex flex-col divide-y border-t">
             {tokens.map((t) => (
               <li key={t.token_id} className="flex flex-wrap items-center gap-3 py-4">
                 <div className="min-w-0 flex-1">
