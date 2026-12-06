@@ -9,7 +9,7 @@ import { getI18n } from "@/lib/i18n-server";
 /**
  * Global header, part of the canvas (translucent, hairline bottom border; follows the theme): the mark and
  * wordmark, the nav (Search, Discover, Planner, Compare) with the current one underlined, a "Command ⌘K" pill
- * that focuses the page's search or opens /search, the language switch, the theme switch and sign-in (only when
+ * that opens the search palette, the language switch, the theme switch and sign-in (only when
  * the api offers it).
  */
 export async function SiteHeader() {
@@ -30,7 +30,7 @@ export async function SiteHeader() {
         </Link>
         <HeaderNav label={t.header.nav} items={nav} />
         <div className="ml-auto flex items-center gap-2.5 whitespace-nowrap sm:gap-4">
-          <CommandPill href={href("/search")} text={t.header.command} label={t.header.commandLabel} />
+          <CommandPill href={href("/search")} text={t.header.command} label={t.header.commandLabel} palette={t.header.palette} />
           <LocaleSwitch to={locale === "da" ? "en" : "da"} text={t.header.switchText} label={t.header.switchLabel} />
           <ThemeToggle texts={{ names: t.header.theme, label: t.header.themeLabel, title: t.header.themeTitle }} />
           <AccountControl texts={{ signIn: t.header.signIn, signOut: t.header.signOut, signedInAs: t.header.signedInAs, account: t.header.account }} accountHref={href("/account")} />
