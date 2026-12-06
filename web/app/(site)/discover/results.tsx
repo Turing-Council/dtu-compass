@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CourseCard } from "@/components/course-card";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { api, ApiError, getThresholds, type RecommendIn, type Schemas } from "@/lib/api/client";
 import { isWeak, rankBand, reasons, TOP_FEW } from "@/lib/discover";
 import { plural } from "@/lib/grades";
@@ -7,7 +8,6 @@ import type { I18n, Locale } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { readState, toFilter } from "@/lib/search-params";
 import type { Thresholds } from "@/lib/thresholds";
-import { GLASS_LG, GLASS_SM } from "./pill";
 
 const PAGE_SIZE = 20; // REC-08: paginated, never more than 50
 const VIA_SHOWN = 3;
@@ -132,12 +132,12 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <input type="hidden" name="offset" value={String(offset + res.items.length)} />
           {cursor && (
-            <button type="submit" name="cursor" value="" className={GLASS_LG}>
+            <button type="submit" name="cursor" value="" className={buttonVariants({ variant: "secondary", size: "lg" })}>
               {d.first}
             </button>
           )}
           {res.next_cursor && (
-            <button type="submit" name="cursor" value={res.next_cursor} className={GLASS_LG}>
+            <button type="submit" name="cursor" value={res.next_cursor} className={buttonVariants({ variant: "secondary", size: "lg" })}>
               {d.next(PAGE_SIZE)}
             </button>
           )}
@@ -172,7 +172,7 @@ function Failure({ error, i18n }: { error: unknown; i18n: I18n }) {
     <Box>
       <p className="text-foreground">{code === "embeddings_unavailable" ? d.noEmbeddings : d.unavailable}</p>
       <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <button type="submit" className={GLASS_SM}>
+        <button type="submit" className={buttonVariants({ variant: "secondary", size: "sm" })}>
           {d.retry}
         </button>
         <span>

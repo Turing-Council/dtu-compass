@@ -78,6 +78,8 @@ test.describe("discover", () => {
     await expect(firstRow(page)).toContainText("1.");
     await page.getByRole("button", { name: "Next 20 courses" }).click();
     await expect(firstRow(page)).toContainText("21.");
+    // Paging keeps the old list until the new one arrives (no skeleton), so focus isn't dropped to <body>.
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
     await page.getByRole("button", { name: "First page" }).click();
     await expect(firstRow(page)).toContainText("Top match in this list");
     await page.reload();

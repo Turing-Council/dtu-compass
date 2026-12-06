@@ -1,8 +1,8 @@
 "use client";
 
 import { type FormEvent, type KeyboardEvent, type ReactElement, type ReactNode, startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { type DiscoverState, importPaste, type Picked, recommend, suggest } from "./actions";
-import { GLASS_LG, GLASS_SM, PRIMARY } from "./pill";
 
 const KEY = "discover"; // localStorage: { basket: Picked[], interests: string } (REC-07)
 const MAX = 20;
@@ -268,7 +268,7 @@ export function DiscoverForm({
             <button
               ref={submitButton}
               type="submit"
-              className={PRIMARY}
+              className={buttonVariants({ size: "lg" })}
             >
               {s.submit}
             </button>
@@ -279,14 +279,15 @@ export function DiscoverForm({
         </div>
         {/* See the IntersectionObserver above: only while both the results and the Find courses button are off-screen. */}
         {ran && !seen.results && !seen.button && (
-          <a href="#results" className={`${GLASS_LG} sticky bottom-3 z-10 lg:hidden`}>
+          <a href="#results" className={`${buttonVariants({ variant: "secondary", size: "lg" })} sticky bottom-3 z-10 lg:hidden`}>
             {pending ? s.busy : s.toResults} <span aria-hidden className="ml-1.5">↓</span>
           </a>
         )}
       </div>
 
-      <section ref={resultsBox} id="results" aria-labelledby="results-heading" aria-busy={pending} className="min-w-0 scroll-mt-4">
-        {pending && ran ? pendingView : state.results}
+      <section ref={resultsBox} id="results" aria-labelledby="results-heading" aria-busy={pending} className={`min-w-0 scroll-mt-4 transition-opacity duration-150 ${pending ? "opacity-60" : ""}`}>
+        {/* The skeleton only stands in for the first run; later ones keep the old list (focus, scroll position, the section's name). */}
+        {pending && ran && state.results === children ? pendingView : state.results}
       </section>
     </form>
   );
@@ -437,7 +438,7 @@ function Paste({ s, onImport }: { s: Record<string, string>; onImport: (items: P
           type="button"
           onClick={go}
           disabled={busy}
-          className={GLASS_SM}
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
         >
           {s.pasteButton}
         </button>
