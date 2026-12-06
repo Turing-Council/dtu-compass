@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { FIELD, PILL, PILL_PRIMARY } from "@/components/pill";
 import { formOf, profileChanges, type ProfileForm, startTerms } from "@/lib/account";
 import type { components } from "@/lib/api/schema";
 
@@ -21,13 +22,9 @@ type Tool =
 type Answer = { status: number; body: Record<string, unknown> | null };
 type Loaded = { me: Me; tokens: Token[]; max: number; accountUrl: string };
 
-// Class strings of the house components, inlined like approvals.tsx does: ui/Input's `cn` and the planner's helpers
-// (app/(site)/plan/shared.ts) would add their client code to this route.
-const FIELD = "h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring";
-const BTN =
-  "inline-flex h-11 shrink-0 items-center justify-center rounded-md border border-input px-5 text-body font-medium transition-transform duration-150 ease-out hover:bg-accent active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
-const BTN_PRIMARY =
-  "inline-flex h-11 shrink-0 items-center justify-center rounded-md bg-primary px-5 text-body font-medium text-primary-foreground transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
+// Class strings only (components/pill.ts): ui/Input's and ui/Button's `cn` would add their client code to this route.
+const SECTION = "glass mt-8 rounded-lg border p-5 sm:p-6";
+const H2 = "text-lg font-semibold tracking-[-0.01em]";
 const LINK = "underline underline-offset-4";
 const fill = (t: string, vars: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 
@@ -89,16 +86,16 @@ export function Account({
     void load(); // eslint-disable-line react-hooks/set-state-in-effect
   }, [load]);
 
-  if (state === "loading") return <p className="mt-6 text-muted-foreground">{s.loading}</p>;
-  if (state === "unavailable") return <p className="mt-6">{s.unavailable}</p>;
+  if (state === "loading") return <p className={`${SECTION} text-muted-foreground`}>{s.loading}</p>;
+  if (state === "unavailable") return <p className={SECTION}>{s.unavailable}</p>;
   if (state === "signedOut") {
     return (
-      <p className="mt-6">
-        {s.signedOut}{" "}
-        <a className={LINK} href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`}>
+      <div className={`${SECTION} flex flex-wrap items-center gap-4`}>
+        <p>{s.signedOut}</p>
+        <a className={PILL_PRIMARY} href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`}>
           {s.signIn}
         </a>
-      </p>
+      </div>
     );
   }
   const loaded = state;
@@ -160,8 +157,8 @@ export function Account({
   const field = "flex flex-col gap-1.5 text-caption font-medium";
   return (
     <>
-      <section aria-labelledby="profile-h" className="mt-8">
-        <h2 id="profile-h" className="text-body font-semibold">
+      <section aria-labelledby="profile-h" className={SECTION}>
+        <h2 id="profile-h" className={H2}>
           {s.profileTitle}
         </h2>
         <form onSubmit={saveProfile} className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -203,7 +200,7 @@ export function Account({
             </select>
           </label>
           <div className="flex items-center gap-4 sm:col-span-2">
-            <button type="submit" className={BTN_PRIMARY} disabled={busy}>
+            <button type="submit" className={PILL_PRIMARY} disabled={busy}>
               {s.save}
             </button>
             <p role="status" className="text-caption">
@@ -213,8 +210,8 @@ export function Account({
         </form>
       </section>
 
-      <section id="tokens" aria-labelledby="tokens-h" className="mt-10 scroll-mt-4 border-t pt-6">
-        <h2 id="tokens-h" className="text-body font-semibold">
+      <section id="tokens" aria-labelledby="tokens-h" className={`${SECTION} scroll-mt-4`}>
+        <h2 id="tokens-h" className={H2}>
           {s.tokensTitle}
         </h2>
         <p className="mt-2 text-muted-foreground">{s.tokensText}</p>
@@ -226,7 +223,7 @@ export function Account({
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <code className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-caption [overflow-wrap:anywhere]">{fresh.token}</code>
               <CopyButton text={fresh.token} label={s.copyToken} done={s.copied} />
-              <button type="button" className={BTN} onClick={() => setFresh(null)}>
+              <button type="button" className={PILL} onClick={() => setFresh(null)}>
                 {s.stored}
               </button>
             </div>
@@ -247,33 +244,33 @@ export function Account({
         {tokens.length === 0 ? (
           <p className="mt-4 text-muted-foreground">{s.tokensEmpty}</p>
         ) : (
-          <ul className="mt-4 flex flex-col gap-3">
+          <ul className="mt-4 flex flex-col divide-y border-y">
             {tokens.map((t) => (
-              <li key={t.token_id} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+              <li key={t.token_id} className="flex flex-wrap items-center gap-3 py-4">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium [overflow-wrap:anywhere]">{t.name_untrusted}</p>
                   <p className="text-caption font-normal text-muted-foreground">
-                    {t.scopes.map((sc) => (sc === "plans:read" ? s.read : s.write)).join(", ")} · {fill(s.created, { when: when(t.created_at) })} ·{" "}
+                    <span className="label-mono text-foreground">{t.scopes.map((sc) => (sc === "plans:read" ? s.read : s.write)).join(", ")}</span> · {fill(s.created, { when: when(t.created_at) })} ·{" "}
                     {t.last_used_at ? fill(s.lastUsed, { when: when(t.last_used_at) }) : s.neverUsed}
                   </p>
                 </div>
-                <button type="button" className={BTN} disabled={busy} onClick={() => revoke(t)}>
+                <button type="button" className={PILL} disabled={busy} onClick={() => revoke(t)}>
                   {confirming === t.token_id ? s.revokeConfirm : s.revoke}
                 </button>
               </li>
             ))}
           </ul>
         )}
-        <form onSubmit={create} className="mt-6 flex flex-col gap-4 rounded-md border p-4">
+        <form onSubmit={create} className="mt-6 flex flex-col gap-4 border-t pt-6">
           <h3 className="text-body font-medium">{s.createTitle}</h3>
           <label className={field}>
             {s.tokenName}
             <input className={FIELD} value={tokenName} required maxLength={80} placeholder={s.tokenPlaceholder} onChange={(e) => setTokenName(e.target.value)} />
           </label>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-caption font-medium">{s.tokenScopes}</legend>
+          <fieldset className="flex flex-wrap gap-2">
+            <legend className="mb-2 text-caption font-medium">{s.tokenScopes}</legend>
             {(["plans:read", "plans:write"] as const).map((sc) => (
-              <label key={sc} className="flex min-h-11 cursor-pointer items-center gap-3 text-caption">
+              <label key={sc} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full border border-border-strong px-4 text-caption has-checked:border-primary has-checked:bg-glass-hover">
                 <input
                   type="checkbox"
                   checked={scopes.has(sc)}
@@ -290,7 +287,7 @@ export function Account({
             ))}
           </fieldset>
           <div>
-            <button type="submit" className={BTN_PRIMARY} disabled={busy || scopes.size === 0 || tokens.length >= max}>
+            <button type="submit" className={PILL_PRIMARY} disabled={busy || scopes.size === 0 || tokens.length >= max}>
               {s.create}
             </button>
           </div>
@@ -298,8 +295,8 @@ export function Account({
         </form>
       </section>
 
-      <section aria-labelledby="more-h" className="mt-10 border-t pt-6">
-        <h2 id="more-h" className="text-body font-semibold">
+      <section aria-labelledby="more-h" className={SECTION}>
+        <h2 id="more-h" className={H2}>
           {s.moreTitle}
         </h2>
         <ul className="mt-3 flex flex-col gap-2">

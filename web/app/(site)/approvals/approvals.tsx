@@ -1,15 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { PILL, PILL_PRIMARY } from "@/components/pill";
 import type { components } from "@/lib/api/schema";
 
 type S = Record<string, string>;
 const fill = (t: string, vars: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
-// The planner's button classes (app/(site)/plan/shared.ts), kept here so this route doesn't load the planner's helpers.
-const BTN =
-  "inline-flex h-11 shrink-0 items-center justify-center rounded-md border border-input px-5 text-body font-medium transition-transform duration-150 ease-out hover:bg-accent active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
-const BTN_PRIMARY =
-  "inline-flex h-11 shrink-0 items-center justify-center rounded-md bg-primary px-5 text-body font-medium text-primary-foreground transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
+const CARD = "glass mt-6 rounded-lg border p-5 sm:p-6";
 
 type Approval = components["schemas"]["ApprovalOut"];
 type Decided = components["schemas"]["DecideApprovalOut"];
@@ -70,16 +67,16 @@ export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; foc
       {note}
     </p>
   );
-  if (list === "loading") return <p className="mt-6 text-muted-foreground">{s.loading}</p>;
-  if (list === "unavailable") return <p className="mt-6">{s.unavailable}</p>;
+  if (list === "loading") return <p className={`${CARD} text-muted-foreground`}>{s.loading}</p>;
+  if (list === "unavailable") return <p className={CARD}>{s.unavailable}</p>;
   if (list === "signedOut") {
     return (
-      <p className="mt-6">
-        {s.signedOut}{" "}
-        <a className="underline underline-offset-4" href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`}>
+      <div className={`${CARD} flex flex-wrap items-center gap-4`}>
+        <p>{s.signedOut}</p>
+        <a className={PILL_PRIMARY} href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`}>
           {s.signIn}
         </a>
-      </p>
+      </div>
     );
   }
   // The request the agent linked to comes first.
@@ -87,15 +84,15 @@ export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; foc
   return (
     <>
       {status}
-      {focus && !list.some((a) => a.approval_id === focus) && <p className="mt-6 rounded-md border border-dashed px-4 py-3">{s.notOpen}</p>}
-      {list.length === 0 && <p className="mt-6 text-muted-foreground">{s.empty}</p>}
+      {focus && !list.some((a) => a.approval_id === focus) && <p className="glass mt-6 rounded-lg border border-dashed px-5 py-4">{s.notOpen}</p>}
+      {list.length === 0 && <p className={`${CARD} text-muted-foreground`}>{s.empty}</p>}
       <ul className="mt-6 flex flex-col gap-4">
         {shown.map((a) => (
-          <li key={a.approval_id} className={`rounded-lg border bg-card p-4 ${a.approval_id === focus ? "border-ring" : ""}`}>
+          <li key={a.approval_id} className={`glass rounded-lg border p-5 sm:p-6 ${a.approval_id === focus ? "border-ring" : ""}`}>
             <p className="label-mono text-muted-foreground [overflow-wrap:anywhere]">{a.plan_title_untrusted}</p>
             <h2 className="mt-1 text-body font-semibold">{s[`action_${a.action}`]}</h2>
             <p className="mt-2 text-caption font-normal">{s.requested}</p>
-            <ul className="mt-1 font-mono text-caption [overflow-wrap:anywhere]">
+            <ul className="mt-2 rounded-md border bg-card px-3 py-2 font-mono text-caption [overflow-wrap:anywhere]">
               {a.requested_untrusted.map((line, i) => (
                 <li key={i}>{line}</li>
               ))}
@@ -106,11 +103,11 @@ export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; foc
               {" · "}
               {fill(s.asked, { when: when(a.created_at) })} · {fill(s.expires, { when: when(a.expires_at) })}
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => decide(a, "approve")}>
+            <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+              <button type="button" className={PILL_PRIMARY} disabled={busy} onClick={() => decide(a, "approve")}>
                 {s.approve}
               </button>
-              <button type="button" className={BTN} disabled={busy} onClick={() => decide(a, "reject")}>
+              <button type="button" className={PILL} disabled={busy} onClick={() => decide(a, "reject")}>
                 {s.reject}
               </button>
             </div>

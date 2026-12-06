@@ -16,8 +16,8 @@ export default async function ApprovalsPage(props: PageProps<"/approvals/[[...id
   const { id } = await props.params;
   const { t, locale } = await getI18n();
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 md:py-10">
-      <h1 className="text-h2">{t.approvals.title}</h1>
+    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 md:py-14">
+      <h1 className="text-h1 text-balance">{t.approvals.title}</h1>
       <p className="mt-2 text-muted-foreground">{t.approvals.client.lead}</p>
       <Approvals s={t.approvals.client} locale={locale} focus={id?.[0] ?? null} />
     </div>

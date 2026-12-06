@@ -268,8 +268,8 @@ const en = {
   },
   notFound: {
     h1Generic: "Page not found",
-    body: "This page doesn't exist (yet). Try the search above, or go to the",
-    home: "home page",
+    body: "This page doesn't exist (yet). It may have moved, or the address may be mistyped.",
+    home: "Go to the front page",
     courseTitle: "Course not found",
     noCourse: (code: string) => `No course ${code}`,
     notOffered: (code: string, year: string) => `${code} wasn’t offered in ${year}`,
@@ -1262,8 +1262,8 @@ const da: Dict = {
   },
   notFound: {
     h1Generic: "Siden findes ikke",
-    body: "Den side findes ikke (endnu). Prøv søgningen ovenfor, eller gå til",
-    home: "forsiden",
+    body: "Den side findes ikke (endnu). Den kan være flyttet, eller adressen er tastet forkert.",
+    home: "Gå til forsiden",
     courseTitle: "Kurset findes ikke",
     noCourse: (code) => `Intet kursus ${code}`,
     notOffered: (code, year) => `${code} blev ikke udbudt i ${year}`,

@@ -26,7 +26,7 @@ export default async function ConnectPage() {
       <h1 className="mt-3 text-h1 text-balance">{c.title}</h1>
       <p className="mt-4 text-muted-foreground">{c.lead}</p>
 
-      <div className="mt-8 flex items-center gap-3 rounded-lg border bg-card p-4">
+      <div className="glass mt-8 flex items-center gap-3 rounded-lg border p-5">
         <div className="min-w-0 flex-1">
           <p className="label-mono text-muted-foreground">{c.serverUrl}</p>
           <code className="mt-2 block font-mono text-body break-all select-all">{url}</code>
@@ -75,7 +75,7 @@ export default async function ConnectPage() {
         <Code copy={copy}>{JSON.stringify({ servers: { "dtu-compass": { type: "http", url } } }, null, 2)}</Code>
       </Client>
 
-      <section aria-labelledby="tools-h" className="mt-12 border-t pt-6">
+      <section aria-labelledby="tools-h" className="glass mt-8 rounded-lg border p-5 sm:p-6">
         <h2 id="tools-h" className="text-h2">
           {c.tools}
         </h2>
@@ -83,7 +83,7 @@ export default async function ConnectPage() {
           <dl className="mt-4 border-t">
             {tools.map((t) => (
               <div key={t.name} className="grid gap-1 border-b py-4 sm:grid-cols-[11rem_1fr] sm:gap-6">
-                <dt className="font-mono text-caption">{t.name}</dt>
+                <dt className="label-mono self-start pt-0.5 normal-case [overflow-wrap:anywhere]">{t.name}</dt>
                 <dd className="text-caption font-normal text-muted-foreground">{t.description.split("\n\n")[0].replace(/\n/g, " ")}</dd>
               </div>
             ))}
@@ -93,13 +93,13 @@ export default async function ConnectPage() {
         )}
       </section>
 
-      <section aria-labelledby="try-h" className="mt-12 border-t pt-6">
+      <section aria-labelledby="try-h" className="mt-12">
         <h2 id="try-h" className="text-h2">
           {c.ask}
         </h2>
         <ul className="mt-4 flex flex-col gap-3">
           {c.examples.map((e) => (
-            <li key={e} className="border-l-2 pl-4 text-muted-foreground">
+            <li key={e} className="glass rounded-lg border px-4 py-3 text-muted-foreground">
               {e}
             </li>
           ))}
@@ -112,8 +112,8 @@ export default async function ConnectPage() {
 
 function Client({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <section className="mt-8 border-t pt-6">
-      <h2 className="font-semibold">{name}</h2>
+    <section className="glass mt-6 rounded-lg border p-5 sm:p-6">
+      <h2 className="text-lg font-semibold tracking-[-0.01em]">{name}</h2>
       <div className="mt-2 flex flex-col gap-3 text-muted-foreground [&_b]:font-medium [&_b]:text-foreground">{children}</div>
     </section>
   );
