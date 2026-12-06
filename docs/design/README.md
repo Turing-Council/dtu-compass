@@ -6,8 +6,8 @@ DTU Compass is a Turing Council product, so the authority is the TC brand book v
 
 ## Principles
 
-- **Navy carries the layout, white carries the words, colour is a rare accent.** The header, footer and home hero are always navy (`scheme-dark`), in both themes.
-- **Calm and dense, like a good timetable.** Left-aligned, hairline rules, mono labels, numbers in tabular figures. No gradients, glass, drop shadows, emoji labels or decorative icons.
+- **Navy carries the layout, white carries the words, colour is a rare accent.** The footer and home hero are always navy (`scheme-dark`), in both themes; the header follows the theme. The look itself (canvas, glass, motion) is specified in [`DESIGN.md`](../../DESIGN.md) (ADR-011).
+- **Calm and dense, like a good timetable.** Left-aligned, hairline rules, mono labels, numbers in tabular figures. No emoji labels or decorative icons; depth only as DESIGN.md allows (glass, hairlines, the canvas aurora).
 - **Honest numbers (UX-05).** Every metric shows its sample size; small samples are marked in text, not only colour.
 - **Colour is never the only signal (UX-01).** Failing grades are hatched, labelled and explained in a legend; status is text with a coloured dot.
 - **Sample data is fictional.** Anything illustrative uses the made-up course `00000 Example course` and says "Sample data" in the visible heading and the screen-reader caption, never a real course code.
@@ -40,15 +40,16 @@ Defined once in `web/app/globals.css` as `light-dark(<light>, <dark>)` and expos
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `background` | Paper `#F4F4F8` | Navy `#030F4F` | Page |
-| `card` / `popover` | White | Navy 900 / Navy 700 | Surfaces |
+| `background` | Paper `#F4F4F8` | Navy 900 `#02092F` | Page (canvas: aurora and dot grid on `body`) |
+| `card` / `popover` | White | Navy / Navy 700 | Solid surfaces |
+| `glass` / `glass-hover` / `surface-raised` | White | White 5% / 8% / Navy 700 | Glass surfaces (`glass` utility, blur 16 px; `surface-raised` without blur) |
 | `foreground` | Navy | White | Text |
 | `muted-foreground` | Navy 500 `#2E386D` | Lilac `#C3C6EC` | Secondary text |
 | `primary` | Navy | White | Primary button |
-| `border` / `input` | Navy 100 / Navy 300 | Navy 500 / Navy 300 | Hairlines / field borders (3:1) |
-| `ring` | CSE blue `#2F3EEA` | Lilac | Focus outline |
+| `border` / `input` | Navy 10% / Navy 300 | White 10% / Navy 300 | Hairlines (18% on hover) / field borders (3:1) |
+| `ring` | CSE blue `#2F3EEA` | Focus `#6F7BFF` | Focus outline, plus a soft halo and shadow |
 | `link` | CSE blue | Lilac | Links |
-| `success` / `warning` / `destructive` | AS 2 `#12796B` / HCAI 2 `#8C4840` | AS green / HCAI orange | Status **markers** only (dots, borders), never text |
+| `success` / `warning` / `destructive` (= `error`) | AS 2 `#12796B` / HCAI 2 `#8C4840` / HCAI 2 | AS green / HCAI orange / Error `#FF8A7A` | Status **markers** only (dots, borders), never text |
 | `chart-bar` / `chart-pass` / `chart-fail` | Navy / AS 2 / HCAI 2 | Lilac / AS green / HCAI orange | Grade bars: 7-step solid, Pass of a pass/fail group dotted, failing grades hatched (never the same tone, §5 #18) |
 
 Brand rules the tokens obey: blue and purple are never text on navy; orange, green and lilac are never text on white. Status text is always `foreground`, and the colour goes on a marker next to it. The palette has no red; `destructive` uses the HCAI ramp until a dedicated error colour is approved. Study-line colours are accents only, and one line's content uses only that line's colour.
@@ -72,9 +73,9 @@ Merge classes with `cn` from `@/lib/utils` (it knows these size names; the bare 
 
 ## Components
 
-shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input` (native, no client JS), `badge`, `card`, `popover`, `tooltip`, `tabs`. Radius 6 px, hairline borders, no shadows; badges are mono caps. Use **Popover** for explanations (it works on tap and with screen readers). Use **Tooltip** only to repeat a name the control already has. Domain pieces in `web/components/`:
+shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input` (native, no client JS), `badge`, `card`, `popover`, `tooltip`, `tabs`. Glass surfaces and hairlines (DESIGN.md); cards 16 px, inputs and tags 8 px, buttons pills; badges are mono caps with a study-line variant each. Use **Popover** for explanations (it works on tap and with screen readers). Use **Tooltip** only to repeat a name the control already has. Domain pieces in `web/components/`:
 
-- `SampleSize` / `SmallSampleMarker`: the one style for sample sizes, always with the unit in mono caps (`812 RESPONSES`, `1,712 GRADED IN TOTAL`, `285 STUDENTS PER TERM`), never a bare "n =", with the marker below 30. Below 5 students or responses, show counts instead of percentages.
+- `SampleSize` / `SmallSampleMarker`: the one style for sample sizes, mono `n = 812 RESPONSES` (DESIGN.md), always with the unit (`n = 1,712 GRADED IN TOTAL`), never a bare "n = 812", with the marker below 30. Below 5 students or responses, show counts instead of percentages.
 - `MetricTile`: value, unit, mono label and `SampleSize`. Missing states `none`, `hidden` (3 or fewer students, CAT-11), `few` (under 5) and `passfail` (no average on a pass/fail course) keep the tile height.
 - `GradeDistribution`: server-rendered SVG (PERF-03).
   - The 7-step scale and pass/fail are separate groups, each with its own n.

@@ -19,7 +19,7 @@ export function CourseRowHeader({ i18n = EN }: { i18n?: I18n }) {
     { full: r.studentsFull, short: r.studentsShort },
   ];
   return (
-    <div aria-hidden className={`label-mono hidden border-b pb-2 text-muted-foreground ${ROW_GRID}`}>
+    <div aria-hidden className={`label-mono hidden px-4 pb-2 text-muted-foreground ${ROW_GRID}`}>
       <span>{r.course}</span>
       <span className="text-right">{r.ects}</span>
       <span>{r.when}</span>
@@ -41,7 +41,7 @@ function HeaderCell({ label, unit, i18n }: { label: string; unit: Units; i18n: I
 }
 
 /**
- * One search result as a dense, timetable-like row with a single link. Slots are decoded into days and
+ * One search result as a glass row card (mono code chip, title, ECTS tag, numbers with `n = …`) with a single link. Slots are decoded into days and
  * times. Missing numbers say "No data" (never 0), pass/fail courses say so, a course with no numbers at
  * all says it once, and every number carries its sample size (unit in the header on wide screens, in
  * the cell on small ones and for screen readers) with a text marker below `thresholds.smallSample` (UX-05).
@@ -77,11 +77,11 @@ export function CourseRow({
   const times = slotTimes(c.slots, t.days);
   const noNumbers = !hidden && [c.rating, c.workload, c.pass_pct, c.avg_grade].every((v) => v == null);
   return (
-    <li className={`border-b py-3 ${ROW_GRID}`}>
+    <li className={`glass mb-2 rounded-lg border px-4 py-3 transition-colors hover:border-border-hover hover:bg-glass-hover ${ROW_GRID}`}>
       <div className="min-w-0">
         <A href={href(`/course/${c.code}`)} className="group block min-w-0 rounded-sm text-pretty">
           {rank !== undefined && <span className="label-mono mr-2 tabular-nums">{rank}.</span>}
-          <span className="label-mono mr-2 text-muted-foreground">{c.code}</span>
+          <span className="label-mono mr-2 inline-block rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
           <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">
             {/* Keep a short last word ("1", "II") with the word before it: no orphaned digit on its own line. */}
             {((i18n.locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code).replace(/ (\S{1,3})$/, " $1")}
@@ -92,7 +92,7 @@ export function CourseRow({
       </div>
       <dl className="contents">
         <Cell label={r.ects} className="lg:text-right">
-          {ects(c.ects, tag) ?? <Missing text={t.common.noData} />}
+          {c.ects != null ? <span className="label-mono rounded-md border px-1.5 py-0.5">{ects(c.ects, tag)}</span> : <Missing text={t.common.noData} />}
         </Cell>
         <Cell label={r.when} className="text-caption">
           {c.offered_periods.length || times.length ? (
@@ -184,6 +184,7 @@ function Metric({
       </dd>
       {value !== null && n !== null && (
         <dd className="label-mono text-muted-foreground lg:text-right">
+          <span className="normal-case">n = </span>
           {n.toLocaleString(i18n.tag)}
           <span className="sr-only"> {nUnit.full}</span>
           <span aria-hidden className="lg:hidden"> {nUnit.short}</span>

@@ -7,6 +7,8 @@ type Texts = { signIn: string; signOut: string; signedInAs: string; account: str
 type Me = { display_name: string } | null;
 
 const LINK = "-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline";
+// Sign in: the primary pill (white on navy, navy on paper), written out for the same bundle reason as below.
+const PILL = "inline-flex h-9 items-center rounded-full bg-primary px-4 text-caption font-medium text-primary-foreground transition-colors hover:bg-primary/90";
 
 /**
  * Sign in, or the account page link and sign out, in the header (#87, ACC-03). Asks the api who is signed in from the
@@ -26,7 +28,7 @@ export function AccountControl({ texts, accountHref }: { texts: Texts; accountHr
   if (me === null) {
     return (
       // Rendered only after the fetch, so in the browser: `location` is this page.
-      <a href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname + location.search)}`} className={LINK}>
+      <a href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname + location.search)}`} className={PILL}>
         {texts.signIn}
       </a>
     );

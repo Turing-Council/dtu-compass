@@ -173,11 +173,12 @@ test.describe("discover without JavaScript", () => {
   });
 });
 
-test("the header's mark and nav share one row on a 320 px phone, in both languages", async ({ page }) => {
+test("the header's mark and controls share one row on a 320 px phone, and the nav fits on the row below, in both languages", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   for (const path of ["/discover", "/da/discover"]) {
     await page.goto(path);
-    const [mark, nav] = await page.evaluate(() => [...document.querySelectorAll("header > div > :not(form)")].map((e) => e.getBoundingClientRect().top));
-    expect(Math.abs(mark - nav), path).toBeLessThan(12);
+    const [mark, controls] = await page.evaluate(() => [...document.querySelectorAll("header > div > :not(nav)")].map((e) => e.getBoundingClientRect().top));
+    expect(Math.abs(mark - controls), path).toBeLessThan(12);
+    expect(await page.locator("header nav").evaluate((n) => n.scrollWidth <= n.clientWidth), path).toBe(true);
   }
 });

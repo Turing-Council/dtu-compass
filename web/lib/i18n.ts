@@ -16,8 +16,13 @@ const en = {
   skip: "Skip to content",
   siteDescription: "Grades, course evaluations and prerequisites for DTU courses. By Turing Council.",
   header: {
+    nav: "Main",
+    search: "Search",
     discover: "Discover",
     plan: "Planner",
+    compare: "Compare",
+    command: "Command",
+    commandLabel: "Search courses",
     connect: "Connect your AI",
     switchText: "Dansk",
     switchLabel: "Dansk: dette site på dansk",
@@ -30,6 +35,7 @@ const en = {
     account: "Account",
   },
   footer: {
+    tagline: "The voice of DTU Compute.",
     madeBy: "DTU Compass is made by",
     blurb: "Course information comes from kurser.dtu.dk. Grades and evaluations show their sample size and date.",
     nav: "Footer",
@@ -980,8 +986,13 @@ const da: Dict = {
   skip: "Gå til indhold",
   siteDescription: "Karakterer, kursusevalueringer og forudsætninger for DTU-kurser. Fra Turing Council.",
   header: {
+    nav: "Hovedmenu",
+    search: "Søg",
     discover: "Find kurser",
     plan: "Planlæg",
+    compare: "Sammenlign",
+    command: "Kommando",
+    commandLabel: "Søg i kurser",
     connect: "Forbind din AI",
     switchText: "English",
     switchLabel: "English: this site in English",
@@ -994,6 +1005,7 @@ const da: Dict = {
     account: "Konto",
   },
   footer: {
+    tagline: "Stemmen fra DTU Compute.",
     madeBy: "DTU Compass er lavet af",
     blurb: "Kursusinformation kommer fra kurser.dtu.dk. Karakterer og evalueringer viser deres stikprøvestørrelse og dato.",
     nav: "Sidefod",
