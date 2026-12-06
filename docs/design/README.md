@@ -2,12 +2,14 @@
 
 DTU Compass is a Turing Council product, so the authority is the TC brand book v1.0 (`Turing-Council/brand-kit`). This page is the short version for people building the web app. The live reference is `/styleguide` (not indexed).
 
+![Home, dark theme, 1440 px](img/home-1440-dark.png)
+
 ![Home, light theme, 1440 px](img/home-1440-light.png)
 
 ## Principles
 
-- **Navy carries the layout, white carries the words, colour is a rare accent.** The header, footer and home hero are always navy (`scheme-dark`), in both themes.
-- **Calm and dense, like a good timetable.** Left-aligned, hairline rules, mono labels, numbers in tabular figures. No gradients, glass, drop shadows, emoji labels or decorative icons.
+- **Look and feel: see [`DESIGN.md`](../../DESIGN.md).** The canvas, glass surfaces, colour use, type, layout, depth and motion are specified there (ADR-011) and win over anything on this page. This page keeps the brand and mark rules, the token and component reference, and how each page behaves. Both themes stay: dark is the reference, light is paper and white cards (UX-03).
+- **Brand first.** TC navy, white and lilac carry the interface; the four study-line colours are small accents, one per element, never text on the wrong background (contrast rules below). The real TC logo files only, never redrawn. Calm and dense: left-aligned, mono labels, tabular figures, no emoji labels.
 - **Honest numbers (UX-05).** Every metric shows its sample size; small samples are marked in text, not only colour.
 - **Colour is never the only signal (UX-01).** Failing grades are hatched, labelled and explained in a legend; status is text with a coloured dot.
 - **Sample data is fictional.** Anything illustrative uses the made-up course `00000 Example course` and says "Sample data" in the visible heading and the screen-reader caption, never a real course code.
@@ -40,15 +42,16 @@ Defined once in `web/app/globals.css` as `light-dark(<light>, <dark>)` and expos
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `background` | Paper `#F4F4F8` | Navy `#030F4F` | Page |
-| `card` / `popover` | White | Navy 900 / Navy 700 | Surfaces |
+| `background` | Paper `#F4F4F8` | Navy 900 `#02092F` | Page (canvas: aurora and dot grid on `body`) |
+| `card` / `popover` | White | Navy / Navy 700 | Solid surfaces |
+| `glass` / `glass-hover` / `surface-raised` | White | White 5% / 8% / Navy 700 | Glass surfaces (`glass` utility, blur 16 px; `surface-raised` without blur) |
 | `foreground` | Navy | White | Text |
 | `muted-foreground` | Navy 500 `#2E386D` | Lilac `#C3C6EC` | Secondary text |
 | `primary` | Navy | White | Primary button |
-| `border` / `input` | Navy 100 / Navy 300 | Navy 500 / Navy 300 | Hairlines / field borders (3:1) |
-| `ring` | CSE blue `#2F3EEA` | Lilac | Focus outline |
+| `border` / `input` | Navy 10% / Navy 300 | White 10% / Navy 300 | Hairlines (18% on hover) / field borders (3:1) |
+| `ring` | CSE blue `#2F3EEA` | Focus `#6F7BFF` | Focus outline, plus a soft halo and shadow |
 | `link` | CSE blue | Lilac | Links |
-| `success` / `warning` / `destructive` | AS 2 `#12796B` / HCAI 2 `#8C4840` | AS green / HCAI orange | Status **markers** only (dots, borders), never text |
+| `success` / `warning` / `destructive` (= `error`) | AS 2 `#12796B` / HCAI 2 `#8C4840` / HCAI 2 | AS green / HCAI orange / Error `#FF8A7A` | Status **markers** only (dots, borders), never text |
 | `chart-bar` / `chart-pass` / `chart-fail` | Navy / AS 2 / HCAI 2 | Lilac / AS green / HCAI orange | Grade bars: 7-step solid, Pass of a pass/fail group dotted, failing grades hatched (never the same tone, §5 #18) |
 
 Brand rules the tokens obey: blue and purple are never text on navy; orange, green and lilac are never text on white. Status text is always `foreground`, and the colour goes on a marker next to it. The palette has no red; `destructive` uses the HCAI ramp until a dedicated error colour is approved. Study-line colours are accents only, and one line's content uses only that line's colour.
@@ -72,9 +75,9 @@ Merge classes with `cn` from `@/lib/utils` (it knows these size names; the bare 
 
 ## Components
 
-shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input` (native, no client JS), `badge`, `card`, `popover`, `tooltip`, `tabs`. Radius 6 px, hairline borders, no shadows; badges are mono caps. Use **Popover** for explanations (it works on tap and with screen readers). Use **Tooltip** only to repeat a name the control already has. Domain pieces in `web/components/`:
+shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input` (native, no client JS), `badge`, `card`, `popover`, `tooltip`, `tabs`. Glass surfaces and hairlines (DESIGN.md); cards 16 px, inputs and tags 8 px, buttons pills; badges are mono caps with a study-line variant each. Use **Popover** for explanations (it works on tap and with screen readers). Use **Tooltip** only to repeat a name the control already has. Domain pieces in `web/components/`:
 
-- `SampleSize` / `SmallSampleMarker`: the one style for sample sizes, always with the unit in mono caps (`812 RESPONSES`, `1,712 GRADED IN TOTAL`, `285 STUDENTS PER TERM`), never a bare "n =", with the marker below 30. Below 5 students or responses, show counts instead of percentages.
+- `SampleSize` / `SmallSampleMarker`: the one style for sample sizes, mono `n = 812 RESPONSES` (DESIGN.md), always with the unit (`n = 1,712 GRADED IN TOTAL`), never a bare "n = 812", with the marker below 30. Below 5 students or responses, show counts instead of percentages.
 - `MetricTile`: value, unit, mono label and `SampleSize`. Missing states `none`, `hidden` (3 or fewer students, CAT-11), `few` (under 5) and `passfail` (no average on a pass/fail course) keep the tile height.
 - `GradeDistribution`: server-rendered SVG (PERF-03).
   - The 7-step scale and pass/fail are separate groups, each with its own n.
@@ -91,7 +94,9 @@ shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input`
 
 ## Pages
 
-![Course page, light theme, 1440 px (mock API, fictional 00xxx courses)](img/course-1440-light.png)
+![Course page, dark theme, 1440 px (mock API, fictional 00xxx courses)](img/course-1440-dark.png)
+
+![Course page, light theme, 1440 px](img/course-1440-light.png)
 
 - `/search`: one GET form holds the query, facets (level, language, period, ECTS, department; exam form, grading scale, slots and days under "More filters") and sort, so every state is a URL. It has one submit button. With JS, `AutoSubmit` applies changes immediately and drops empty fields from the URL. Filters come before results in the DOM: a disclosure at the top on phones, an open rail on wide screens. Zero-count options are disabled. Zero results list "Remove X → N courses".
 - `/course/[code]`: the first screen answers the three questions: at-a-glance tiles, then "Fits your week" (one line per period, e.g. "Autumn: Mon 8–12, Thu 13–17", plus the week grid) and "Before you start" (one heading per kind: prerequisite groups, "or" inside a group, "and" between groups, then DTU's free-text hints as a short list). Empty grade and evaluation sections are left out; the tiles say what is missing, once. Below: per-term grade distributions with a term switcher (`?term=`, plain links), the all-terms table (a focusable horizontal scroller), answer distributions per evaluation question, leads-to, "Similar courses" (CRS-09: `recommend_courses` with the course as the basket, top 5 as search rows, the same for every viewer so the page stays cacheable; started alongside the course lookup and cancelled after 400 ms, and left out when it fails or times out, e.g. 503 `embeddings_unavailable`), teachers, details, official text and sources. Server-rendered; its only client code is two lazy islands. The report island (`report-island.tsx`, FDB-01) is a "Report a data issue" disclosure at the end of Sources: what is wrong (schedule, prerequisites, grades or evaluations, other), an optional note with a byte counter (4 KB, UTF-8) and a honeypot field people never reach. It posts through a server function (`report-actions.ts`) that calls `report_data_issue` with the course code, kind and note only (FDB-04: never the page URL, a plan or anything from localStorage), after the same per-client limit as the other server functions (`REPORT_RATE_PER_MINUTE`, default 5; DTU egress ranges skip it) and with the visitor's address forwarded to the API's own limit (ADR-006). It says thanks, "too many reports, try again in about N min" (the API's `retry_after_seconds`) or "couldn't send" and keeps the text. The plan island (`plan-island.tsx`, CRS-03/07): "Add to plan" (pick a local plan and a term, default the next term the course is offered in) and "✓ in your plan" / "✓ passed" on prerequisite and unlock chips. The island loads after the page (`next/dynamic`, `ssr: false`) and marks chips with a CSS `::after` rule on their static `data-plan-chip` attribute, so the cached HTML is the same for every viewer (02-architecture §4.6) and the server-rendered chips are never touched.
@@ -109,7 +114,7 @@ shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input`
 - `/plan`: the local study planner (PLAN-01…12, ACC-01). Up to 5 plans live in localStorage (`lib/plan.ts`: the same JSON shape as `validate_plan`'s `plan_json`, schema-versioned with a `migrate` step per version). Anything unreadable, from a newer version, or partly dropped is copied to `plans-backup` before anything is written; the store before a deletion goes to `plans-deleted`; data saved by a newer version (a higher `v`) makes the planner read-only and the course page refuse to add, so nothing here ever writes over it; a storage event from another tab that this version can't read stops saving in this tab (with a note) instead of overwriting it; a save that fails is said on screen and never followed by a navigation. Every change is a version snapshot (50 kept): undo, redo (also ⌘/Ctrl+Z, ⇧⌘/Ctrl+Shift+Z) and "restore version N" in History (a native `popover`: Escape and a click outside close it). The plan's name, undo/redo and History are always visible; its settings and export fold into "Plan options" below `lg`. The timeline is one row per semester (main term wide, its 3-week periods narrow) with one ECTS total against the per-semester target; past the target the bar runs on, hatched, and says "over by N". Multi-period courses appear in every term they occupy, labelled "5 of 10 ECTS" (ADR-003). Every course card opens to "Move to…" (pick a term, then Move: no dragging needed, WCAG 2.5.7), status, private grade (passed only) and remove; focus follows the moved card (or the term heading after a removal) and a live region says what happened. "Add course" and "Fill this term" open at full width under the semester row. "Week" shows the semester's DTU slots with clashes hatched and labelled; phones get a per-day list (UX-02). Checks: `validate_plan` after every change (debounced), grouped by term with counts (groups of more than 4 start folded), problems a filled diamond, warnings a triangle, each with its word; each issue links to its card, and "Apply fix" applies its `fix_ops` as one undo step, only on fresh results. API down or offline: the plan stays editable and the results are marked as possibly out of date. **Grades never leave the browser**: every server function gets the plan without them (and strips them again), links and "Download JSON" never carry them (PLAN-01), and an imported link's are dropped. The studieplan paste is the one exception: its text goes to `parse_study_planner_text` as pasted, which the import card says ("sent to be read, not stored"). "Fill this term" ranks `recommend_courses` with the plan as basket, limited to the term's period and free slots, and leaves out courses that would take the semester more than 5 ECTS over target (prerequisites and fit come with #84). The planner's code loads after the shell (`loader.tsx`), about 14 KB gzip.
 - `/plan/import#v1.…`: the fragment never reaches a server; the page decodes it in the browser (`DecompressionStream`, capped at 4 KB compressed / 64 KB inflated), cleans it like any untrusted plan, previews and checks it, and adds it as a new plan (ACC-01). `noindex`.
 
-![Planner, light theme, 1440 px (mock API)](img/plan-1440-light.png) ![Planner, dark theme, 375 px](img/plan-375-dark.png)
+![Planner, dark theme, 1440 px (mock API)](img/plan-1440-dark.png) ![Planner, light theme, 1440 px](img/plan-1440-light.png) ![Planner, dark theme, 375 px](img/plan-375-dark.png)
 
 New-plan chooser (SHR-05a): with an approved template (left) and with none, where the template card is left out and Blank and Import lead (right):
 
@@ -117,12 +122,21 @@ New-plan chooser (SHR-05a): with an approved template (left) and with none, wher
 
 ![New-plan chooser with a template, light theme, 1440 px](img/plan-start-templates-1440-light.png) ![New-plan chooser without templates, light theme, 1440 px](img/plan-start-none-1440-light.png)
 
-- `/connect`: the public MCP URL, per-client setup and the live tool list.
-- `/about`, `/faq`, `/methodology`, `/data`, `/privacy` (ADM-01): one reading column (`InfoPage`), linked from the footer. They are plain server-rendered text. `/methodology` is the text in `web/lib/methodology.ts`, each section tied to the backend function it describes (`backend/dtuca/domain/metrics.py`, `catalogue/search.py`: average grade, pass and fail rate, rating, workload, overworked, students per term, best value) The thresholds the components apply (`MIN_SHARE_N`, `SMALL_SAMPLE`, `FEW_RESPONSES`) are not in the web: `getThresholds()` (`lib/api/client.ts`) reads them from `get_dataset_info(include=["formulas"])` once per published release (kept in the process, keyed by the release id the footer's `get_dataset_info` already returns) and the components take them as a `thresholds` prop, so changing `backend/dtuca/domain/metrics.py` changes the text and the behaviour together. Without published values the built-in fallbacks (5, 30, 10) apply. `HIDDEN_MAX_STUDENTS` is documentation only: DTU hides those grades. `/data` shows the freshness dates from `get_dataset_info`, the CC BY 4.0 licence and the credit to DTU. `/about` credits DTU Course Analyzer and Jonatan Rasmussen.
+- `/connect`: the public MCP URL, per-client setup and the live tool list, as glass cards with copy pills and mono tool names.
+- `/account` and `/approvals`: the signed-in student's profile, personal access tokens and open agent requests. Glass cards with pill actions; mono labels for scopes. Everything is fetched by the browser, so the shells are the same for everyone. Buttons come from `components/ui/button-variants.ts` (the Button classes without `cn` or Base UI, so these routes stay light).
+- `/about`, `/faq`, `/methodology`, `/data`, `/privacy` (ADM-01): a header on the canvas, then one reading column (`InfoPage`) on an opaque card (never long text on glass, DESIGN.md), at most 70ch per line, with the other pages as pills under "See also". Linked from the footer. They are plain server-rendered text. `/methodology` is the text in `web/lib/methodology.ts`, each section tied to the backend function it describes (`backend/dtuca/domain/metrics.py`, `catalogue/search.py`: average grade, pass and fail rate, rating, workload, overworked, students per term, best value) The thresholds the components apply (`MIN_SHARE_N`, `SMALL_SAMPLE`, `FEW_RESPONSES`) are not in the web: `getThresholds()` (`lib/api/client.ts`) reads them from `get_dataset_info(include=["formulas"])` once per published release (kept in the process, keyed by the release id the footer's `get_dataset_info` already returns) and the components take them as a `thresholds` prop, so changing `backend/dtuca/domain/metrics.py` changes the text and the behaviour together. Without published values the built-in fallbacks (5, 30, 10) apply. `HIDDEN_MAX_STUDENTS` is documentation only: DTU hides those grades. `/data` shows the freshness dates from `get_dataset_info`, the CC BY 4.0 licence and the credit to DTU. `/about` credits DTU Course Analyzer and Jonatan Rasmussen.
 
-Screenshots in `img/` come from `web/e2e/mock-api.ts` (fictional courses whose codes start with 00, so no invented number sits next to a real course). Refresh them with `node web/e2e/screenshots.mjs <base-url> <dir>`.
+Screenshots in `img/` come from `web/e2e/mock-api.ts` (fictional courses whose codes start with 00, so no invented number sits next to a real course). Refresh them with `node web/e2e/screenshots.mjs <base-url> <dir> [routes]`; prefix `SESSION=1` for the signed-in pages (`/account`, `/approvals`), which makes the mock API answer as the signed-in student Ada, with one personal access token.
 
-![Search, dark theme, 375 px](img/search-375-dark.png) ![Connect your AI, dark theme, 1440 px](img/connect-1440-dark.png)
+![Search, dark theme, 375 px](img/search-375-dark.png) ![Search, light theme, 1440 px](img/search-1440-light.png)
+
+![Connect your AI, dark theme, 1440 px](img/connect-1440-dark.png)
+
+![Account, dark theme, 1440 px](img/account-1440-dark.png) ![Account, light theme, 375 px](img/account-375-light.png)
+
+Not found, unavailable and error states (`components/empty-state.tsx`): the compass mark in a centred glass card with a primary and a secondary pill. The mark is the brand master file (`web/public/brand/dtu-compass-mark.svg`), not the inline `CompassMark`, so the error boundaries add no client code to every route.
+
+![Course not found, dark theme, 375 px](img/course-404-375-dark.png) ![Course not found, light theme, 375 px](img/course-404-375-light.png)
 
 ![Styleguide, dark theme](img/styleguide-1440-dark.png)
 
@@ -138,7 +152,7 @@ English is the default; Danish lives under a `/da` URL prefix (`/da/course/02105
 
 ## Motion and accessibility
 
-Restraint: buttons scale to 0.97 on press (150 ms ease-out), popovers scale in from their trigger, colour transitions only otherwise. `prefers-reduced-motion` turns transitions off. One focus style everywhere (2 px `ring` outline, 2 px offset): lilac in navy regions, blue on paper. There is a skip link and a labelled search. Theme follows the system by default. The toggle shows its state ("System", "Light", "Dark") and cycles through them; changes sync across tabs, and an inline script applies a saved choice before first paint.
+Motion is opacity and transform only (DESIGN.md): buttons scale to 0.97 on press (150 ms ease-out), popovers scale in from their trigger, loading skeletons shimmer and tiles reveal in a short stagger. `prefers-reduced-motion` turns all of it off, with no shimmer, stagger or marquee movement. One focus style everywhere (2 px `ring` outline, 2 px offset, plus a soft halo): lilac on navy, blue on paper. There is a skip link and a labelled search. Theme follows the system by default. The toggle shows its state ("System", "Light", "Dark") and cycles through them; changes sync across tabs, and an inline script applies a saved choice before first paint.
 
 ## Engineering notes
 

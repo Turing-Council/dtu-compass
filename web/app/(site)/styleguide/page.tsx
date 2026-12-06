@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { ArrowRightIcon, InfoIcon, LinkIcon, PlusIcon } from "lucide-react";
+import { ArrowRightIcon, InfoIcon, LinkIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { BitGridStrip } from "@/components/bit-grid-strip";
 import { CompassMark } from "@/components/compass-mark";
+import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution } from "@/components/grade-distribution";
 import { MetricTile } from "@/components/metric-tile";
+import type { CourseHit } from "@/lib/api/client";
 import { FALLBACK_THRESHOLDS } from "@/lib/thresholds";
 import { SearchForm } from "@/components/search-form";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +47,9 @@ const LINES = [
 
 const SEMANTIC = [
   ["background", "bg-background"],
+  ["glass", "glass"],
+  ["glass-hover", "bg-glass-hover"],
+  ["surface-raised", "bg-surface-raised"],
   ["card", "bg-card"],
   ["muted", "bg-muted"],
   ["primary", "bg-primary"],
@@ -52,7 +57,45 @@ const SEMANTIC = [
   ["ring", "bg-ring"],
   ["chart-bar", "bg-chart-bar"],
   ["chart-fail", "bg-chart-fail"],
+  ["error", "bg-error"],
 ];
+
+const RADII = [
+  ["Card · 16 px", "rounded-lg"],
+  ["Input, tag · 8 px", "rounded-md"],
+  ["Button, chip · pill", "rounded-full"],
+];
+
+/** A fictional search hit (the made-up 00000 course), so the row specimen never shows a real course's numbers. */
+const SAMPLE_HIT: CourseHit = {
+  academic_year: "2026/2027",
+  avg_grade: 6.9,
+  best_value: null,
+  campus: null,
+  code: SAMPLE_COURSE.code,
+  department_code: null,
+  discontinued: false,
+  ects: SAMPLE_COURSE.ects,
+  exam_form: [],
+  fail_pct: 10,
+  feedback: null,
+  grade_state: "ok",
+  grading_scale: "7-step scale",
+  language: ["English"],
+  learning: null,
+  level: ["BSc"],
+  motivation: null,
+  offered_periods: ["autumn"],
+  pass_pct: 90,
+  rating: 4.1,
+  schedule_groups: [],
+  slots: [],
+  students_per_term: 294,
+  title_da: null,
+  title_en: SAMPLE_COURSE.title,
+  votes: 812,
+  workload: 3.2,
+};
 
 const TYPE = [
   ["Display", "text-display", "Poppins Bold 64/64 −3%", "Know the course"],
@@ -74,10 +117,10 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-/** Renders the same content in the light and the dark theme, side by side. */
-function ThemePair({ children, className }: { children: ReactNode; className?: string }) {
+/** Renders the same content in the light and the dark theme, side by side (`stacked`: one above the other, for wide specimens). */
+function ThemePair({ children, className, stacked }: { children: ReactNode; className?: string; stacked?: boolean }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={cn("grid gap-4", !stacked && "lg:grid-cols-2")}>
       {(["light", "dark"] as const).map((scheme) => (
         <div
           key={scheme}
@@ -119,6 +162,9 @@ function Components() {
           Methodology <ArrowRightIcon aria-hidden />
         </Button>
         <Button variant="destructive">Remove</Button>
+        <Button variant="assistant">
+          <SparklesIcon aria-hidden /> Ask the assistant
+        </Button>
       </div>
       <div className="flex flex-col gap-3">
         {/* A specimen, shown once per theme: hidden from AT and inert, so the page keeps one search landmark (the header's). */}
@@ -138,6 +184,13 @@ function Components() {
         <Badge variant="warning">Clash · Mon 8–12</Badge>
         <Badge variant="destructive">Missing 01005</Badge>
       </div>
+      <div className="flex flex-wrap gap-2">
+        <Badge variant="neutral">7.5 ECTS</Badge>
+        <Badge variant="hcai">HCAI</Badge>
+        <Badge variant="mmc">MMC</Badge>
+        <Badge variant="as">AS</Badge>
+        <Badge variant="cse">CSE</Badge>
+      </div>
       <Card>
         <CardHeader>
           <p className="label-mono text-muted-foreground">
@@ -151,7 +204,7 @@ function Components() {
           <MetricTile label="Avg grade" value="6.9" sampleSize={294} sampleUnit={GRADED} thresholds={FALLBACK_THRESHOLDS} />
         </CardContent>
         <CardFooter className="justify-between gap-2">
-          <span className="text-caption text-muted-foreground">Sample data</span>
+          <span className="text-caption text-muted-foreground">Sample data · sections split by 1px dividers</span>
           <Button size="sm">
             <PlusIcon aria-hidden /> Add to plan
           </Button>
@@ -203,8 +256,9 @@ export default function StyleguidePage() {
       <p className="label-mono text-muted-foreground">Design system · not indexed</p>
       <h1 className="mt-3 text-h1">Styleguide</h1>
       <p className="mt-3 max-w-2xl text-muted-foreground">
-        Tokens, type and components for DTU Compass, following the Turing Council brand book. Rules in{" "}
-        <code className="font-mono text-caption">docs/design/README.md</code>. All course numbers here are sample data.
+        Tokens, type and components for DTU Compass: the look in <code className="font-mono text-caption">DESIGN.md</code>,
+        brand rules in <code className="font-mono text-caption">docs/design/README.md</code>. All course numbers here are
+        sample data.
       </p>
 
       <Section id="mark" title="Mark">
@@ -226,8 +280,9 @@ export default function StyleguidePage() {
 
       <Section id="colour" title="Colour">
         <p className="max-w-2xl text-muted-foreground">
-          Navy carries the layout, white carries the words, colour is a rare accent. Blue and purple are never text on
-          navy; orange, green and lilac are never text on white.
+          A navy 900 canvas with a soft aurora and a faint dot grid, glass surfaces, white and lilac text. Study-line
+          colours are small accents. Blue and purple are never text on navy; orange, green and lilac are never text on
+          white.
         </p>
         <div className="mt-6 grid grid-cols-3 gap-4 sm:grid-cols-5 lg:grid-cols-9">
           {PALETTE.map(([n, h]) => (
@@ -260,7 +315,20 @@ export default function StyleguidePage() {
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden className="size-2 rounded-full bg-warning" /> Warning
             </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="size-2 rounded-full bg-error" /> Error
+            </span>
           </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {RADII.map(([n, cls]) => (
+              <div key={n} className={cn("glass border px-4 py-3 text-caption", cls)}>
+                {n}
+              </div>
+            ))}
+            <a href="#colour" className="glass rounded-lg border px-4 py-3 text-caption transition-colors hover:border-border-hover hover:bg-glass-hover">
+              Hover or focus me
+            </a>
+          </div>
         </ThemePair>
       </Section>
 
@@ -284,7 +352,34 @@ export default function StyleguidePage() {
         </ThemePair>
       </Section>
 
+      <Section id="motion" title="Loading and motion">
+        <p className="max-w-2xl text-muted-foreground">
+          Skeletons (<code className="font-mono text-caption">skeleton</code>) keep the final size and label and shimmer
+          slowly; tiles reveal (<code className="font-mono text-caption">reveal</code> with{" "}
+          <code className="font-mono text-caption">--i</code>) 60 ms apart. Both are off under reduced motion.
+        </p>
+        <div className="mt-6">
+          <ThemePair>
+            <div aria-hidden className="glass flex flex-col gap-3 rounded-lg border p-4">
+              <p className="label-mono text-muted-foreground">Grade distribution</p>
+              <div className="flex h-24 items-end gap-2">
+                {[20, 35, 55, 80, 95, 70, 45].map((h) => (
+                  <div key={h} className="skeleton flex-1" style={{ height: `${h}%` }} />
+                ))}
+              </div>
+              <div className="skeleton h-4 w-1/3" />
+            </div>
+          </ThemePair>
+        </div>
+      </Section>
+
       <Section id="primitives" title="Data primitives">
+        <ThemePair stacked className="mb-4">
+          <CourseRowHeader />
+          <ol>
+            <CourseRow c={SAMPLE_HIT} thresholds={FALLBACK_THRESHOLDS} plainLink />
+          </ol>
+        </ThemePair>
         <ThemePair>
           <div className="grid grid-cols-2 gap-2">
             <MetricTile label="Rating" value="4.1" unit="/ 5" sampleSize={812} detail="Top 20% in department" thresholds={FALLBACK_THRESHOLDS} />

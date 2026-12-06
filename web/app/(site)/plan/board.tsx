@@ -1,11 +1,11 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { alternatives, assignAlternatives, HALVES, slotCell, slotTimes } from "@/lib/format";
-import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades, timeline } from "@/lib/plan";
+import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades } from "@/lib/plan";
 import { type CourseInfo, type Failed, fillTerm, findCourses, type Issue } from "./actions";
 import type { Check } from "./planner";
-import { BTN, ectsText, fill, HATCH, type Info, issueText, itemShares, itemTerms, type S, SELECT } from "./shared";
+import { BTN, ectsText, fill, HATCH, type Info, issueText, itemShares, itemTerms, type S, SELECT, summary } from "./shared";
 
 type Edit = (fn: (p: Plan) => Plan, label: string) => void;
 /** Where keyboard focus goes after the next render: a moved card, or the term a card was removed from. */
@@ -22,6 +22,7 @@ type Ctx = {
   claim: (t: Target) => boolean;
   issuesFor: (id: string) => Issue[];
   terms: string[];
+  ects: Map<string, number>;
 };
 const DOT: Record<Status, string> = { planned: "border border-foreground", enrolled: "bg-ring", passed: "bg-success", failed: "bg-destructive" };
 const DAYS = { en: ["Mon", "Tue", "Wed", "Thu", "Fri"], da: ["Man", "Tir", "Ons", "Tor", "Fre"] };
@@ -75,25 +76,18 @@ export function Board({
     if (hit) focus.current = null;
     return hit;
   };
-  const occupied = plan.items.flatMap((i) => itemTerms(i, info));
-  const terms = timeline(plan, occupied, local.until, local.summer);
+  const { terms, ects } = summary(plan, local, info, check.result);
   const issues = check.result?.issues ?? [];
   const issuesFor = (id: string) => issues.filter((x) => x.item_id === id || x.related.includes(id));
-  // ECTS per term: the check's numbers when we have them, otherwise our own sum from the cached course details.
-  const ects = new Map<string, number>();
-  if (check.result) for (const r of check.result.ects) ects.set(r.term, r.ects);
-  else for (const i of plan.items) for (const [t, n] of itemShares(i, info)) ects.set(t, (ects.get(t) ?? 0) + n);
-  const total = [...ects.values()].reduce((a, b) => a + b, 0);
   const semesters = [...new Set(terms.map(semesterOf))].map((sem) => terms.filter((t) => semesterOf(t) === sem));
   const later = [1, 2, 3, 4, 5, 6].map((n) => addTerms(terms.at(-1)!, n)).filter((t) => !/(jul|aug)$/.test(t) || local.summer);
-  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later] };
+  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects };
   const addInfo = (c: CourseInfo) => setInfo((old) => (old[c.code] ? old : { ...old, [c.code]: c }));
   const semesterEcts = (term: string) => [...ects].filter(([t]) => semesterOf(t) === semesterOf(term)).reduce((a, [, n]) => a + n, 0);
 
   return (
     <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-6">
-        <p className="label-mono text-muted-foreground">{fill(s.total, { n: ectsText(total, locale) })}</p>
+      <div className="flex min-w-0 flex-col gap-10">
         {semesters.map((group) => (
           <Semester key={group[0]} ctx={ctx} group={group} sum={semesterEcts(group[0])} addInfo={addInfo} />
         ))}
@@ -168,8 +162,8 @@ function Semester({ ctx, group, sum, addInfo }: { ctx: Ctx; group: string[]; sum
 
   return (
     <section aria-labelledby={headId} className="min-w-0">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-2">
-        <h2 id={headId} className="font-semibold">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 id={headId} className="text-[1.25rem] leading-7 font-semibold tracking-[-0.01em]">
           {fill(s.semester, { term: tn(group[0]) })}
         </h2>
         <EctsBar ctx={ctx} sum={sum} />
@@ -179,13 +173,14 @@ function Semester({ ctx, group, sum, addInfo }: { ctx: Ctx; group: string[]; sum
           </button>
         )}
       </div>
-      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 md:[grid-template-columns:var(--cols)]" style={{ "--cols": group.map((t) => (isMain(t) ? "minmax(0,2.4fr)" : "minmax(0,1fr)")).join(" ") } as React.CSSProperties}>
+      {/* The rail: a light line through the terms' nodes (wide screens; on phones the terms stack). */}
+      <div className="relative mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-6 before:absolute before:inset-x-0 before:top-[1.125rem] before:hidden before:h-px before:bg-gradient-to-r before:from-glow/70 before:via-glow/30 before:to-transparent md:before:block md:[grid-template-columns:var(--cols)]" style={{ "--cols": group.map((t) => (isMain(t) ? "minmax(0,2.4fr)" : "minmax(0,1fr)")).join(" ") } as React.CSSProperties}>
         {group.map((t) => (
           <Term key={t} ctx={ctx} term={t} panel={panel?.term === t ? panel.kind : null} onOpen={(kind) => open(kind, t)} />
         ))}
       </div>
       {panel && (
-        <div className="mt-3 rounded-lg border bg-card p-3 text-card-foreground">
+        <div className="mt-4 rounded-lg border bg-popover p-3 text-popover-foreground">
           {panel.kind === "add" ? (
             <AddCourse s={s} label={fill(s.addLabel, { term: tn(panel.term) })} onPick={(c) => add(c, panel.term)} onClose={() => setPanel(null)} />
           ) : (
@@ -235,26 +230,35 @@ function Semester({ ctx, group, sum, addInfo }: { ctx: Ctx; group: string[]; sum
 
 /** A term's card: its courses (including the parts of multi-period courses), "Add course" and "Fill this term". */
 function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "add" | "fill" | null; onOpen: (kind: "add" | "fill") => void }) {
-  const { s, plan, info, tn, claim } = ctx;
+  const { s, plan, info, tn, claim, locale, ects } = ctx;
   const heading = useRef<HTMLHeadingElement>(null);
   const here = plan.items.filter((i) => itemTerms(i, info).includes(term));
+  const sum = ects.get(term);
   useEffect(() => {
     if (claim({ term })) heading.current?.focus();
   });
   return (
-    <div className="flex min-w-0 flex-col rounded-lg border bg-card p-3 text-card-foreground" data-term={term}>
-      <h3 ref={heading} tabIndex={-1} className="label-mono outline-none focus-visible:outline-2 focus-visible:outline-ring">
-        {tn(term)}
-      </h3>
+    <div className="relative flex min-w-0 flex-col" data-term={term}>
+      {/* The term's node on the rail: a glowing dot and a pill with its name and ECTS. */}
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="size-3.5 shrink-0 rounded-full border-2 border-background bg-lilac shadow-[0_0_0_3px_color-mix(in_srgb,var(--glow)_45%,transparent),0_0_16px_var(--glow)]" />
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-[1.25rem] border border-border-strong bg-background px-4 py-1.5">
+          <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none focus-visible:outline-2 focus-visible:outline-ring">
+            {tn(term)}
+          </h3>
+          {sum != null && sum > 0 && <span className="label-mono tabular-nums text-muted-foreground">{fill(s.ects, { n: ectsText(sum, locale) })}</span>}
+        </div>
+      </div>
       {here.length === 0 ? (
-        <p className="mt-2 text-caption font-normal text-muted-foreground">{s.emptyTerm}</p>
+        <p className="mt-4 rounded-lg border border-dashed px-3 py-4 text-caption font-normal text-muted-foreground">{s.emptyTerm}</p>
       ) : (
-        <ul className="mt-2 flex flex-col gap-2">
+        <ul className="relative mt-4 flex flex-col gap-3">
           {here.map((i) => (
             <ItemCard key={i.item_id} ctx={ctx} item={i} term={term} />
           ))}
         </ul>
       )}
+      {here.length > 1 && <ClashLinks ctx={ctx} ids={here.map((i) => i.item_id)} />}
       <div className="mt-auto flex flex-wrap gap-2 pt-3">
         <button type="button" className={`${BTN} h-8`} onClick={() => onOpen("add")} aria-expanded={panel === "add"} aria-label={fill(s.addLabel, { term: tn(term) })}>
           + {s.addCourse}
@@ -286,7 +290,12 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   const share = shares.get(term);
   const whole = [...shares.values()].reduce((a, b) => a + b, 0);
   const problems = issuesFor(item.item_id).filter((x) => x.severity !== "info");
-  const clash = problems.some((x) => x.code === "schedule_clash" || x.code === "exam_clash");
+  const clashIssue = problems.find((x) => CLASHES.has(x.code));
+  const clash = !!clashIssue;
+  const clashSlot = clashIssue?.slot ?? clashIssue?.exam_slot;
+  // The slots this course is taught in, in this term's season (autumn E…, spring F…); none in the 3-week periods.
+  const season = period(term) === "autumn" ? "E" : period(term) === "spring" ? "F" : null;
+  const slots = season ? [...new Set(c?.slots.filter((x) => x[0] === season))] : [];
   const worst = problems.some((x) => x.severity === "error") ? "error" : problems.length ? "warning" : null;
   const offered = (t: string) => !c?.periods.length || c.periods.includes(period(t));
   useEffect(() => {
@@ -301,9 +310,11 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   }
 
   return (
-    <li className={`relative rounded-md border py-2 pr-2.5 ${clash ? "pl-5" : "pl-2.5"} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}>
-      {/* A clash: a hatched edge plus the word "Clash" below, never colour alone (UX-01). */}
-      {clash && <span aria-hidden className="absolute inset-y-0 left-0 w-2.5 rounded-l-md border-r border-destructive" style={HATCH} />}
+    <li
+      data-card={item.item_id}
+      className={`relative rounded-lg border bg-glass p-3 transition-colors duration-150 hover:bg-glass-hover ${clash ? "border-warning shadow-[0_0_24px_-8px_var(--warning)]" : worst === "error" ? "border-destructive" : ""} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}
+    >
+      {/* A clash: an orange edge plus "Clash · slot" in words, never colour alone (UX-01). */}
       <button
         ref={button}
         type="button"
@@ -317,20 +328,25 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
         className="flex w-full min-w-0 items-start gap-2 rounded-sm text-left"
       >
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-baseline gap-x-2">
+          <span className="flex flex-wrap items-center gap-x-2">
             {/* The name is the visible text, led by the verb (WCAG 2.5.3: a voice user says what they see). */}
             <span className="sr-only">{s.edit} </span>
+            <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[item.status]}`} />
             <span className="label-mono">{item.code}</span>
-            {share != null && (
-              <span className="label-mono tabular-nums text-muted-foreground">
-                {spanned.length > 1 ? fill(s.shareOf, { n: ectsText(share, locale), total: ectsText(whole, locale) }) : fill(s.ects, { n: ectsText(share, locale) })}
-              </span>
-            )}
           </span>
-          {c?.title && <span className="mt-0.5 line-clamp-2 block text-caption font-normal [overflow-wrap:anywhere]">{c.title}</span>}
-          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption font-normal text-muted-foreground">
+          {c?.title && <span className="mt-1.5 line-clamp-2 block font-medium leading-snug [overflow-wrap:anywhere]">{c.title}</span>}
+          {(share != null || slots.length > 0) && (
+            <span className="mt-2 flex flex-wrap items-center gap-1.5">
+              {share != null && (
+                <span className="label-mono rounded-md bg-secondary px-2 py-0.5 tabular-nums text-secondary-foreground">
+                  {spanned.length > 1 ? fill(s.shareOf, { n: ectsText(share, locale), total: ectsText(whole, locale) }) : fill(s.ects, { n: ectsText(share, locale) })}
+                </span>
+              )}
+              {slots.length > 0 && <span className="label-mono ml-auto rounded-md border px-2 py-0.5">{slots.slice(0, 3).join(" ")}</span>}
+            </span>
+          )}
+          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption font-normal text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className={`size-2 rounded-full ${DOT[item.status]}`} />
               {s[item.status]}
               {item.status === "passed" && item.grade != null && ` · ${item.grade}`}
             </span>
@@ -338,9 +354,9 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
             {spanned.length > 1 && k > 0 && <span>{fill(s.continuesFrom, { term: tn(spanned[0]) })}</span>}
             {spanned.length > 1 && k < spanned.length - 1 && <span>{fill(s.continuesIn, { term: tn(spanned[k + 1]) })}</span>}
             {worst && (
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                <Marker severity={worst} />
-                {clash ? s.clash : s[worst]}
+              <span className={`inline-flex items-center gap-1.5 font-medium text-foreground ${clash ? "w-full border-t pt-2" : ""}`}>
+                <Marker severity={clash ? "warning" : worst} />
+                {clash ? `${s.clash}${clashSlot ? ` · ${clashSlot}` : ""}` : s[worst]}
               </span>
             )}
           </span>
@@ -431,6 +447,54 @@ function patch(p: Plan, id: string, change: Partial<Item>): Plan {
       return next;
     }),
   };
+}
+
+const CLASHES = new Set(["schedule_clash", "exam_clash"]);
+
+/**
+ * Progressive enhancement: a dashed orange curve on the right of a term between two of its courses that clash. The
+ * cards' "Clash · slot" line carries the meaning; this is decoration (aria-hidden), measured from the DOM after each
+ * render and on resize, and left out on phones.
+ */
+function ClashLinks({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [paths, setPaths] = useState<string[]>([]);
+  // One curve per pair, however many clash issues (weekly, exam; one per side) name it.
+  const pairs = ids.flatMap((id) =>
+    ctx
+      .issuesFor(id)
+      .filter((x) => CLASHES.has(x.code) && x.item_id === id)
+      .flatMap((x) => x.related.filter((r) => ids.includes(r)).map((r) => [id, r].sort().join(">"))),
+  );
+  const key = [...new Set(pairs)].join(" ");
+  useLayoutEffect(() => {
+    const list = svg.current?.parentElement;
+    if (!list || !key) return setPaths([]);
+    const draw = () => {
+      const box = list.getBoundingClientRect();
+      const mid = (id: string) => {
+        const r = list.querySelector(`[data-card="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+        return r ? r.top + r.height / 2 - box.top : null;
+      };
+      const x = box.width;
+      const next = key.split(" ").flatMap((p) => {
+        const [a, b] = p.split(">").map(mid);
+        return a == null || b == null ? [] : [`M ${x} ${a} C ${x + 14} ${a}, ${x + 14} ${b}, ${x} ${b}`];
+      });
+      setPaths((old) => (old.join() === next.join() ? old : next));
+    };
+    draw();
+    const ro = new ResizeObserver(draw);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [key]);
+  return (
+    <svg ref={svg} aria-hidden className="pointer-events-none absolute inset-0 hidden size-full overflow-visible md:block">
+      {paths.map((d) => (
+        <path key={d} d={d} fill="none" stroke="var(--warning)" strokeWidth="1.5" strokeDasharray="4 4" />
+      ))}
+    </svg>
+  );
 }
 
 /** Search-to-add (search_courses `auto`): the same combobox behaviour as /discover's. */
@@ -738,7 +802,7 @@ function Checks({ ctx, check }: { ctx: Ctx; check: Check }) {
         {order.map((term) => (
           <Group key={term || "plan"} title={term ? tn(term) : s.wholePlan} count={groups.get(term)!.length}>
             {groups.get(term)!.map((i, n) => (
-              <li key={`${i.code}-${i.item_id}-${n}`} className="rounded-md border bg-card px-3 py-2 text-card-foreground">
+              <li key={`${i.code}-${i.item_id}-${n}`} className="rounded-lg border bg-glass px-3 py-2">
                 <p className="flex items-start gap-2 text-caption">
                   <Marker severity={i.severity} />
                   <span className="min-w-0">

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { CourseRow, CourseRowHeader } from "@/components/course-row";
+import { CourseCard } from "@/components/course-card";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { api, ApiError, getThresholds, type RecommendIn, type Schemas } from "@/lib/api/client";
 import { isWeak, rankBand, reasons, TOP_FEW } from "@/lib/discover";
 import { plural } from "@/lib/grades";
@@ -57,7 +58,7 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
   return (
     <div>
       <div className="border-b pb-3">
-        <h2 id="results-heading" className="font-medium">
+        <h2 id="results-heading" className="text-h2">
           {plural(res.total, t.units.course[0], t.units.course[1], tag)}
         </h2>
         <p className="mt-1 text-caption font-normal text-muted-foreground">{d.resultsHint}</p>
@@ -72,7 +73,7 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
       {res.basket_ignored.length > 0 && <Box>{d.ignored(res.basket_ignored.map((b) => b.code).join(", "))}</Box>}
 
       {!cursor && res.prereqs_unlocked.count > 0 && (
-        <details className="mt-4 rounded-lg border bg-card px-4 py-3">
+        <details className="glass mt-4 rounded-lg border px-4 py-3">
           <summary className="flex min-h-9 cursor-pointer items-center font-medium">{d.unlocked(met.length)}</summary>
           {met.length > 0 && (
             <ul className="mt-2 flex flex-col gap-1.5">
@@ -102,44 +103,41 @@ export async function DiscoverResults({ basket, params }: { basket: string[]; pa
       {res.items.length === 0 ? (
         <Box>{d.zero}</Box>
       ) : (
-        <div className="mt-4">
-          <CourseRowHeader i18n={i18n} />
-          <ol>
-            {res.items.map((c, i) => {
-              const rank = offset + i + 1;
-              const band = rankBand(rank);
-              const why = reasons(c.breakdown, c.score);
-              return (
-                <CourseRow key={c.code} c={c} rank={rank} i18n={i18n} thresholds={thresholds} plainLink>
-                  {band !== 2 && <span className="label-mono mt-1 block text-muted-foreground">{d.bands[band]}</span>}
-                  {inputs > 1 && rank <= TOP_FEW && (
-                    <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-caption font-normal">
-                      {why.top.map((r) => (
-                        <li key={r.code ?? "text"}>
-                          {d.basedOn(r.code ? named(r.code) : d.yourInterests)}{" "}
-                          <span className="font-mono text-label text-muted-foreground tabular-nums">{r.pct}%</span>
-                        </li>
-                      ))}
-                      {why.more > 0 && <li className="text-muted-foreground">{d.more(why.more)}</li>}
-                    </ul>
-                  )}
-                </CourseRow>
-              );
-            })}
-          </ol>
-        </div>
+        <ol className="mt-4 grid gap-3 xl:grid-cols-2">
+          {res.items.map((c, i) => {
+            const rank = offset + i + 1;
+            const band = rankBand(rank);
+            const why = reasons(c.breakdown, c.score);
+            return (
+              <CourseCard key={c.code} c={c} rank={rank} i18n={i18n} thresholds={thresholds} plainLink>
+                {band !== 2 && <span className="label-mono mt-1 block text-muted-foreground">{d.bands[band]}</span>}
+                {inputs > 1 && rank <= TOP_FEW && (
+                  <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-caption font-normal">
+                    {why.top.map((r) => (
+                      <li key={r.code ?? "text"}>
+                        {d.basedOn(r.code ? named(r.code) : d.yourInterests)}{" "}
+                        <span className="font-mono text-label text-muted-foreground tabular-nums">{r.pct}%</span>
+                      </li>
+                    ))}
+                    {why.more > 0 && <li className="text-muted-foreground">{d.more(why.more)}</li>}
+                  </ul>
+                )}
+              </CourseCard>
+            );
+          })}
+        </ol>
       )}
 
       {(res.next_cursor || cursor) && (
-        <div className="mt-6 flex flex-wrap items-center gap-6 text-caption">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           <input type="hidden" name="offset" value={String(offset + res.items.length)} />
           {cursor && (
-            <button type="submit" name="cursor" value="" className="inline-flex min-h-11 items-center text-link underline">
+            <button type="submit" name="cursor" value="" className={buttonVariants({ variant: "secondary", size: "lg" })}>
               {d.first}
             </button>
           )}
           {res.next_cursor && (
-            <button type="submit" name="cursor" value={res.next_cursor} className="inline-flex min-h-11 items-center text-link underline">
+            <button type="submit" name="cursor" value={res.next_cursor} className={buttonVariants({ variant: "secondary", size: "lg" })}>
               {d.next(PAGE_SIZE)}
             </button>
           )}
@@ -174,7 +172,7 @@ function Failure({ error, i18n }: { error: unknown; i18n: I18n }) {
     <Box>
       <p className="text-foreground">{code === "embeddings_unavailable" ? d.noEmbeddings : d.unavailable}</p>
       <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <button type="submit" className="inline-flex h-9 items-center rounded-md border border-input px-3 text-caption font-medium text-foreground hover:bg-accent">
+        <button type="submit" className={buttonVariants({ variant: "secondary", size: "sm" })}>
           {d.retry}
         </button>
         <span>
@@ -189,5 +187,27 @@ function Failure({ error, i18n }: { error: unknown; i18n: I18n }) {
 }
 
 function Box({ children }: { children: ReactNode }) {
-  return <div className="mt-4 rounded-md border border-dashed px-4 py-6 text-muted-foreground">{children}</div>;
+  return <div className="glass mt-4 rounded-lg border border-dashed px-4 py-6 text-muted-foreground">{children}</div>;
+}
+
+/** Stands in for the results while a re-rank is in flight: same grid and card size as DiscoverResults, so nothing jumps. */
+export function ResultsSkeleton() {
+  return (
+    <div aria-hidden>
+      <div className="skeleton mt-1 h-6 w-40" />
+      <ol className="mt-4 grid gap-3 xl:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
+          <li key={i} className="glass flex min-h-56 flex-col gap-3 rounded-lg border p-5">
+            <div className="skeleton h-5 w-28" />
+            <div className="skeleton h-6 w-4/5" />
+            <div className="skeleton h-4 w-2/5" />
+            <div className="mt-auto grid grid-cols-2 gap-6 border-t pt-3">
+              <div className="skeleton h-12" />
+              <div className="skeleton h-12" />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }

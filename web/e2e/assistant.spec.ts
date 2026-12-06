@@ -67,10 +67,45 @@ test("planner: the answer streams with only internal links, the plan reloads, an
 test("course page: the course is the page context, in Danish too", async ({ page }) => {
   await signIn(page);
   await page.goto("/da/course/00105");
-  await page.getByRole("button", { name: "Spørg assistenten" }).click();
+  await page.getByRole("button", { name: "Spørg om dette kursus" }).click(); // the hero pill opens the launcher's panel
+  await expect(page.locator("#assistant-panel")).toBeVisible();
   const box = page.getByRole("textbox", { name: "Dit spørgsmål" });
   await box.fill("Er det svært?");
   await box.press("Enter");
   await expect(page.getByRole("link", { name: "00105 Test (åbner i en ny fane)" })).toHaveAttribute("href", "/da/course/00105");
   expect((await sent(page, "/api/assistant/")).at(-1)).toEqual({ content: "Er det svært?", history: [], course_code: "00105" });
+});
+
+test("the dock: a failed download can be retried; while warming up it keeps focus and Escape cancels", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/course/00105");
+  const dock = page.locator('button[aria-controls="assistant-panel"]'); // the hook the home and search pages use
+  await expect(dock).toHaveText("Ask the assistant");
+  const chunks = "**/_next/static/chunks/**";
+
+  // The panel's code fails to arrive: the dock closes again instead of hanging.
+  await page.route(chunks, (route) => route.abort());
+  await dock.click();
+  await expect(dock).toHaveAttribute("aria-expanded", "false");
+  await expect(dock).toHaveText("Ask the assistant");
+  await page.unroute(chunks);
+
+  // It is on its way: the button stays, busy and focused, until Escape.
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(chunks, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await dock.click();
+  await expect(dock).toHaveText("Compass AI warming up…");
+  await expect(dock).toHaveAttribute("aria-busy", "true");
+  await expect(dock).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dock).toHaveText("Ask the assistant");
+  await expect(dock).toBeFocused();
+  release(); // the route stays: from now on it lets every chunk through
+
+  await dock.click(); // the retry works: the panel opens with its question box focused
+  await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
 });

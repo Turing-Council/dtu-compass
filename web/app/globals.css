@@ -3,13 +3,15 @@
 @import "shadcn/tailwind.css";
 
 /*
- * DTU Compass design tokens (Turing Council brand book v1.0). Rules: docs/design/README.md.
+ * DTU Compass design tokens: DESIGN.md (the "frontier" spec, ADR-011), brand rules in docs/design/README.md.
+ * Dark is the reference theme: navy 900 canvas, glass surfaces, white and lilac text. Light: paper, white cards, navy text.
  *
  * Every semantic colour is `light-dark(<light>, <dark>)`, so the theme follows `color-scheme`:
  * - system default: `color-scheme: light dark` on :root, no JS needed;
  * - manual choice: the inline script in layout.tsx sets html[data-theme];
  * - always-navy regions (header, footer, bit grid) set `scheme-dark` locally.
- * tests/tokens.test.mjs parses these lines and checks WCAG AA for every text/background pair.
+ * tests/tokens.test.mjs parses these lines and checks WCAG AA for every text/background pair; translucent
+ * values (#rrggbbaa) are composited over the canvas first.
  */
 
 /* Light and dark follow the scheme; `dark:` utilities match it too. */
@@ -44,9 +46,9 @@
 .scheme-light,
 .scheme-dark {
   /* Surfaces and text */
-  --background: light-dark(#f4f4f8, #030f4f);
+  --background: light-dark(#f4f4f8, #02092f);
   --foreground: light-dark(#030f4f, #ffffff);
-  --card: light-dark(#ffffff, #02092f);
+  --card: light-dark(#ffffff, #030f4f);
   --card-foreground: light-dark(#030f4f, #ffffff);
   --popover: light-dark(#ffffff, #17225d);
   --popover-foreground: light-dark(#030f4f, #ffffff);
@@ -59,10 +61,21 @@
   --accent: light-dark(#dcdde6, #17225d);
   --accent-foreground: light-dark(#030f4f, #ffffff);
 
-  /* Lines and focus (non-text: need 3:1) */
-  --border: light-dark(#dcdde6, #2e386d);
+  /* Glass (DESIGN.md "Elevation"): white 5% over the canvas with a 10% hairline, 8% / 18% on hover.
+     Light theme: white cards with a navy-10% hairline. `surface-raised` is the solid fallback without blur. */
+  --glass: light-dark(#ffffff, #ffffff0d);
+  --glass-hover: light-dark(#ffffff, #ffffff14);
+  --surface-raised: light-dark(#ffffff, #17225d);
+  --skeleton: light-dark(#dcdde6, #ffffff14);
+
+  /* Lines and focus (non-text: need 3:1). Border is the hairline; border-strong the pill edge (secondary button,
+     ⌘K pill, neutral tag), 3:1 in light where the glass fill is white like the card. */
+  --border: light-dark(#030f4f1a, #ffffff1a);
+  --border-hover: light-dark(#030f4f2e, #ffffff2e);
+  --border-strong: light-dark(#8187a7, #ffffff26);
   --input: light-dark(#8187a7, #8187a7);
-  --ring: light-dark(#2f3eea, #c3c6ec);
+  --ring: light-dark(#2f3eea, #6f7bff);
+  --focus-shadow: light-dark(#030f4f1f, #02092f99);
 
   /* Links. Brand contrast rules: blue/purple never as text on navy, orange/green/lilac never as
      text on white. */
@@ -71,8 +84,9 @@
      foreground, so no green/orange text ever lands on white. */
   --success: light-dark(#12796b, #1fd082);
   --warning: light-dark(#8c4840, #fc7634);
-  /* No red in the palette; a dedicated error colour needs brand approval. */
-  --destructive: light-dark(#8c4840, #fc7634);
+  /* Error (DESIGN.md) for destructive or failed states; light keeps HCAI 2, the dark-only error fails on white. */
+  --error: light-dark(#8c4840, #ff8a7a);
+  --destructive: light-dark(#8c4840, #ff8a7a);
 
   /* Data: grade bars (pass), pass in pass/fail (also dotted), failing grades (also hatched), bar track */
   --chart-bar: light-dark(#030f4f, #c3c6ec);
@@ -89,7 +103,20 @@
   /* Bit grid: navy home, so these never flip */
   --bit-0: #17225d;
 
-  --radius: 0.375rem;
+  /* Study-line accents: tags, dots, bars, the footer strip. Fills only, never text (brand contrast rules). */
+  --accent-hcai: #fc7634;
+  --accent-mmc: #79238e;
+  --accent-as: #1fd082;
+  --accent-cse: #2f3eea;
+  --glow: #6f7bff;
+
+  /* Page aurora (accent-cse + lilac at the top) and the faint dot grid */
+  --aurora-a: light-dark(#2f3eea0f, #2f3eea26);
+  --aurora-b: light-dark(#c3c6ec33, #c3c6ec14);
+  --dot: light-dark(#030f4f0a, #ffffff0a);
+
+  /* Cards, panels and modals 16 px; inputs and tags 8 px (rounded-md here = DESIGN.md rounded.DEFAULT); buttons and chips are pills. */
+  --radius: 1rem;
 
   --sidebar: var(--card);
   --sidebar-foreground: var(--card-foreground);
@@ -128,6 +155,17 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-error: var(--error);
+  --color-glass: var(--glass);
+  --color-glass-hover: var(--glass-hover);
+  --color-surface-raised: var(--surface-raised);
+  --color-border-hover: var(--border-hover);
+  --color-border-strong: var(--border-strong);
+  --color-glow: var(--glow);
+  --color-accent-hcai: var(--accent-hcai);
+  --color-accent-mmc: var(--accent-mmc);
+  --color-accent-as: var(--accent-as);
+  --color-accent-cse: var(--accent-cse);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-link: var(--link);
@@ -162,13 +200,13 @@
   --color-paper: var(--tc-paper);
   --color-lilac: var(--tc-lilac);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+  --radius-4xl: 2.5rem;
 }
 
 /* Type scale (08-type): text-display, text-h1, text-h2, text-body, text-caption, text-label */
@@ -219,11 +257,21 @@
   }
   body {
     @apply bg-background text-body text-foreground;
+    /* Canvas: aurora at the top over a faint dot grid. Static gradients only (ADR-011: no WebGL). */
+    background-image:
+      radial-gradient(60rem 28rem at 15% -6rem, var(--aurora-a), transparent 70%),
+      radial-gradient(50rem 24rem at 85% -4rem, var(--aurora-b), transparent 70%),
+      radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 0);
+    background-size: 100% 40rem, 100% 40rem, 24px 24px;
+    background-repeat: no-repeat, no-repeat, repeat;
   }
-  /* One visible focus style everywhere (UX-01) */
+  /* One visible focus style everywhere (UX-01): 2px ring plus a soft halo and navy shadow (DESIGN.md). */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--ring) 40%, transparent),
+      0 8px 24px var(--focus-shadow);
   }
   a {
     text-underline-offset: 0.2em;
@@ -239,6 +287,58 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Glass surface: cards, inputs, secondary buttons (add `border` for the hairline). Solid `surface-raised` where blur is missing. */
+@utility glass {
+  background-color: var(--glass);
+  backdrop-filter: blur(16px);
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--surface-raised);
+  }
+}
+
+/* Loading placeholder: keeps the final size; a slow diagonal lilac shimmer (transform only). */
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background-color: var(--skeleton);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--tc-lilac) 22%, transparent) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: skeleton-shimmer 2.4s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Stagger reveal: add `reveal` and set `--i` (0, 1, 2 …) per item; 60 ms apart. */
+@utility reveal {
+  animation: reveal 400ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Reduced motion: no shimmer, no stagger (content shows at once). */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    display: none;
+  }
+  .reveal {
+    animation: none !important;
   }
 }
 
@@ -286,4 +386,21 @@
       position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     }
   }
+}
+
+/* Course page (frontier 2b): the luminous grade bars, score dial and evaluation arcs run from `hi` (top) to `lo` (bottom).
+   Light: indigo → navy on white; dark: white → glow indigo on navy. Chart marks, so 3:1 (tests/tokens.test.mjs). */
+:root,
+.scheme-light,
+.scheme-dark {
+  --chart-bar-hi: light-dark(#2f3eea, #ffffff);
+  --chart-bar-lo: light-dark(#030f4f, #6f7bff);
+}
+
+/* The assistant dock (components/assistant-launcher.tsx) floats at the bottom of the viewport: a page that shows it
+   keeps the dock's height free at its end, so the closed dock never covers anything: in the footer's last row,
+   above the study-line strip (its last child), so the strip stays on the bottom edge.
+   Depends on components/site-footer.tsx keeping the strip as the footer's last child: move this if that changes. */
+body:has(#assistant-dock) footer > :nth-last-child(2) {
+  padding-bottom: 5.5rem;
 }

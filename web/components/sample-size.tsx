@@ -14,8 +14,8 @@ export function SmallSampleMarker({ i18n = EN }: { i18n?: I18n }) {
 }
 
 /**
- * The one style for sample sizes, always with its unit ("294 students", "1,712 graded in total",
- * "18 responses"; never a bare "n ="), in mono caps, plus the small-sample marker below
+ * The one style for sample sizes: mono `n = 294 STUDENTS` (DESIGN.md), always with its unit ("1,712 graded in total",
+ * "18 responses"; never a bare "n = 18"), plus the small-sample marker below
  * `thresholds.smallSample` (override with `small`). `one`/`other` are the singular and plural unit words.
  */
 export function SampleSize({
@@ -38,7 +38,10 @@ export function SampleSize({
 }) {
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-3 gap-y-1", className)}>
-      <span className="label-mono text-muted-foreground tabular-nums">{plural(n, one, other, i18n.tag)}</span>
+      <span className="label-mono text-muted-foreground tabular-nums">
+        <span className="normal-case">n = </span>
+        {plural(n, one, other, i18n.tag)}
+      </span>
       {(small ?? n < thresholds.smallSample) && <SmallSampleMarker i18n={i18n} />}
     </span>
   );

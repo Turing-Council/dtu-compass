@@ -78,6 +78,8 @@ test.describe("discover", () => {
     await expect(firstRow(page)).toContainText("1.");
     await page.getByRole("button", { name: "Next 20 courses" }).click();
     await expect(firstRow(page)).toContainText("21.");
+    // Paging keeps the old list until the new one arrives (no skeleton), so focus isn't dropped to <body>.
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
     await page.getByRole("button", { name: "First page" }).click();
     await expect(firstRow(page)).toContainText("Top match in this list");
     await page.reload();
@@ -173,11 +175,12 @@ test.describe("discover without JavaScript", () => {
   });
 });
 
-test("the header's mark and nav share one row on a 320 px phone, in both languages", async ({ page }) => {
+test("the header's mark and controls share one row on a 320 px phone, and the nav fits on the row below, in both languages", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   for (const path of ["/discover", "/da/discover"]) {
     await page.goto(path);
-    const [mark, nav] = await page.evaluate(() => [...document.querySelectorAll("header > div > :not(form)")].map((e) => e.getBoundingClientRect().top));
-    expect(Math.abs(mark - nav), path).toBeLessThan(12);
+    const [mark, controls] = await page.evaluate(() => [...document.querySelectorAll("header > div > :not(nav)")].map((e) => e.getBoundingClientRect().top));
+    expect(Math.abs(mark - controls), path).toBeLessThan(12);
+    expect(await page.locator("header nav").evaluate((n) => n.scrollWidth <= n.clientWidth), path).toBe(true);
   }
 });

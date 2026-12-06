@@ -15,3 +15,4 @@ Short, immutable records of significant technical choices made during DTU Compas
 | [008](008-deploy-on-merge.md) | Deploy to production on every merge to `main` | Accepted | 2026-11-29 |
 | [009](009-sentry-error-tracking.md) | Sentry for errors and tracing | Accepted | 2026-11-29 |
 | [010](010-council-sign-in-keycloak.md) | Council Keycloak as the authorisation server; its access tokens next to PATs | Accepted | 2026-12-01 |
+| [011](011-frontier-redesign.md) | "Frontier" visual redesign replaces the calm timetable look | Proposed | 2026-12-06 |
