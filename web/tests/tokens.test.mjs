@@ -67,6 +67,10 @@ const pairs = [
   ["chart-fail", "background", UI],
   ["chart-pass", "card", UI],
   ["chart-pass", "background", UI],
+  ...["chart-bar-hi", "chart-bar-lo"].flatMap((fg) => [
+    [fg, "card", UI],
+    [fg, "background", UI],
+  ]),
 ];
 
 test("all tokens in the pair list are defined with light-dark()", () => {
