@@ -53,6 +53,7 @@ from uuid import UUID
 
 import anyio
 import httpx
+import sentry_sdk
 from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
@@ -87,6 +88,7 @@ MAX_HISTORY_CHARS = 10_000  # with a 4,000-character message: < 64 KB even at 4 
 # derive it from both when replicas are added.
 MAX_STREAMS = 50
 DEFAULT_MONTHLY_BUDGET_EUR = 40.0
+BUDGET_ALERTS = (50, 80, 100)  # percent of the monthly budget, one alert each per month (COST-02)
 # One model call carries the ~15k tokens of tool definitions, so a turn with 4 tool calls is about
 # 80k tokens: 300k is a few real questions a day. COST-02's 50k would stop most users after one.
 DEFAULT_USER_DAILY_TOKENS = 300_000
@@ -277,8 +279,12 @@ def _reserve(ctx: ToolCtx, cfg: LlmConfig, tokens_in: int, *, write: bool = True
 
 
 def _settle(ctx: ToolCtx, cfg: LlmConfig, r: _Reservation, tokens_in: int, tokens_out: int) -> None:
-    """Replace a reservation by what the call used."""
+    """Replace a reservation by what the call used, and send any budget alert it triggers."""
+    budget = cfg.monthly_budget_eur if cfg.monthly_budget_eur > 0 else math.inf
     with ctx.db() as s, s.begin():
+        # Serialised like reservations: each settlement then sees the others' spend, so the one
+        # that crosses a threshold always notices (else two at once could each miss it).
+        s.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_KEY})
         s.execute(
             text(
                 "UPDATE llm_usage_daily SET tokens_in = tokens_in + :i, "
@@ -293,6 +299,42 @@ def _settle(ctx: ToolCtx, cfg: LlmConfig, r: _Reservation, tokens_in: int, token
                 "c": cfg.cost(tokens_in, tokens_out) - cfg.cost(r.tokens_in, r.tokens_out),
             },
         )
+        # The month being spent now (not the reservation's: it may have crossed midnight).
+        month = datetime.now(UTC).date().replace(day=1)
+        spent = s.execute(
+            text(
+                "SELECT coalesce(sum(cost_eur), 0) FROM llm_usage_daily "
+                "WHERE day >= :month AND day < CAST(:month AS date) + interval '1 month'"
+            ),
+            {"month": month},
+        ).scalar_one()
+        # The insert that wins sends the alert; a concurrent loser waits for it, then skips.
+        sent = [
+            t
+            for t in BUDGET_ALERTS
+            if spent * 100 >= budget * t
+            and s.execute(
+                text(
+                    "INSERT INTO llm_budget_alert (month, threshold) VALUES (:m, :t) "
+                    "ON CONFLICT DO NOTHING RETURNING threshold"
+                ),
+                {"m": month, "t": t},
+            ).first()
+        ]
+    for t in sent:  # after the commit; at most once: a crash right here loses the alert
+        try:
+            _alert(t, float(spent), budget)
+        except Exception:  # an alert must never break the turn that was already settled
+            log.exception("assistant budget alert failed")
+
+
+def _alert(threshold: int, spent: float, budget: float) -> None:
+    """Warn ops that the month's spend reached ``threshold`` % (Sentry, if on; always the log)."""
+    msg = f"Assistant budget at {threshold}%: EUR {spent:.2f} of {budget:.2f} this month"
+    log.warning(msg)
+    with sentry_sdk.new_scope() as scope:
+        scope.fingerprint = ["assistant-budget-alert", str(threshold)]
+        sentry_sdk.capture_message(msg, level="warning")
 
 
 # --- the model -----------------------------------------------------------------------------

@@ -554,3 +554,14 @@ class LlmUsageDaily(Base):
     tokens_in: Mapped[int] = mapped_column(BigInteger, server_default="0")
     tokens_out: Mapped[int] = mapped_column(BigInteger, server_default="0")
     cost_eur: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
+
+
+class LlmBudgetAlert(Base):
+    """COST-02: one row per (UTC month, threshold %) once its alert went out. The insert that wins
+    ``ON CONFLICT DO NOTHING`` sends the alert, so it is sent once even under concurrency."""
+
+    __tablename__ = "llm_budget_alert"
+
+    month: Mapped[date] = mapped_column(Date, primary_key=True)
+    threshold: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

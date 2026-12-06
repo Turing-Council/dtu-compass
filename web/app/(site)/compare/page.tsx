@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, ApiError, type Course, getThresholds } from "@/lib/api/client";
@@ -53,13 +54,13 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-12">
-      <h1 className="text-h1">{x18.title}</h1>
-      <form action={href("/compare")} method="get" className="mt-4 flex max-w-2xl gap-2">
+      <h1 className="text-h2">{x18.title}</h1>
+      <form action={href("/compare")} method="get" className="mt-4 flex max-w-3xl gap-2">
         <label className="min-w-0 flex-1">
           <span className="sr-only">{x18.label}</span>
-          <Input type="text" name="c" defaultValue={codes.join(", ")} placeholder={x18.placeholder} autoComplete="off" spellCheck={false} aria-describedby="compare-hint" className="h-11 text-body" />
+          <Input type="text" name="c" defaultValue={codes.join(", ")} placeholder={x18.placeholder} autoComplete="off" spellCheck={false} aria-describedby="compare-hint" className="h-14 rounded-lg text-body" />
         </label>
-        <Button type="submit" size="lg" className="h-11 px-5">
+        <Button type="submit" size="lg" className="h-14 px-6">
           {x18.button}
         </Button>
       </form>
@@ -67,7 +68,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
         {codes.length === 1 ? x18.tooFew : x18.hint}
       </p>
       {notes.length > 0 && (
-        <div role="status" className="mt-4 max-w-2xl rounded-md border px-4 py-3">
+        <div role="status" className="glass mt-4 max-w-2xl rounded-lg border px-4 py-3">
           {notes.map((n) => (
             <p key={String(n)}>{n}</p>
           ))}
@@ -80,17 +81,19 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
         <ul className={`mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 ${LARGE[courses.length]}`}>
           {courses.map((c) => (
             <li key={c.code} aria-label={x18.column(c.code)} className="flex min-w-0 flex-col gap-4">
-              <header>
-                <p className="label-mono">
-                  {c.code} <span className="text-muted-foreground">{c.academic_year}</span>
+              <header className="glass rounded-lg border p-5">
+                <p className="flex flex-wrap items-center gap-2">
+                  <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
+                  <span className="label-mono text-muted-foreground">{c.academic_year}</span>
                 </p>
-                <h2 className="mt-1 text-h2 text-balance [overflow-wrap:anywhere]">
+                <h2 className="mt-3 text-h2 text-balance [overflow-wrap:anywhere]">
                   <Link href={href(`/course/${c.code}`)} className="hover:underline">
                     {title(c, locale)}
                   </Link>
                 </h2>
-                <p className="mt-1 text-muted-foreground">
-                  {[c.ects != null && `${ects(c.ects, tag)} ECTS`, c.languages.map(label).join(", ")].filter(Boolean).join(" · ")}
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-muted-foreground">
+                  {c.ects != null && <Badge variant="neutral">{ects(c.ects, tag)} ECTS</Badge>}
+                  {c.languages.map(label).join(", ")}
                 </p>
               </header>
               <AtAGlance c={c} i18n={i18n} thresholds={thresholds} idPrefix={`${c.code}-`} className={courses.length > 2 ? "grid grid-cols-2 gap-3 lg:grid-cols-1" : "grid grid-cols-2 gap-3"} />
@@ -110,7 +113,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-lg border bg-card p-4">
+    <section className="glass min-w-0 rounded-lg border p-5">
       <h3 className="label-mono mb-3 text-muted-foreground">{title}</h3>
       {children}
     </section>

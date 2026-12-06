@@ -13,14 +13,21 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
   ``dtu-compass-web``), redirect URI ``{SITE_URL}/api/auth/callback``, endpoints from the
   issuer's discovery document (cached an hour; a failed fetch is retried after 30 s at the
   earliest). State, nonce, verifier and ``return_to`` (a local path of at most 512 characters)
-  ride in a Fernet-encrypted, 10-minute ``login`` cookie bound to this browser. ``login`` and
+  ride in a Fernet-encrypted, 30-minute ``login`` cookie bound to this browser (registering at
+  Keycloak includes verifying the email, which takes a while). ``login`` and
   ``callback`` count against the per-client limit (``API_RATE_LIMIT_PER_MINUTE``, SEC-03).
   ``reauth=1`` adds ``prompt=login`` and ``max_age=0``: Keycloak asks for the credentials again
   even inside its own SSO session. The approvals page sends the user here when approving needs a
   recent sign-in (AGT-08, ``dtuca.tools.approvals``).
 - **Callback**: ``state`` must match the cookie, ``iss`` must be the issuer (RFC 9207, against
   mix-up), and the cookie is cleared on every outcome, so a replayed callback has no state to
-  match (and Keycloak refuses a used code). The ID token is checked by ``auth.OidcVerifier``
+  match (and Keycloak refuses a used code). A missing, expired or foreign ``login`` cookie (the
+  link took too long, or the email verification link opened in another browser) restarts the
+  sign-in once instead (303 to ``/login?retry=1``; Keycloak's session usually finishes it at
+  once), without redeeming the code. The restarted attempt's ``state`` ends in ``.retry``, so a
+  second failure (cookies blocked) shows the error page instead of looping. A browser sees every
+  failure of ``login`` and ``callback`` as a small HTML page (English and Danish, a "Try again"
+  link), never JSON. The ID token is checked by ``auth.OidcVerifier``
   (signature, ``iss``, ``aud`` = the client, ``exp``, ``typ`` ``ID``) plus ``nonce`` and ``azp``;
   the access token must have ``aud`` ``dtu-compass-api``, ``azp`` this client and the same
   ``sub``. This is the only place an ``app_user`` is created (``idp_subject = sub``, display
@@ -48,7 +55,8 @@ api's database and Traefik already routes ``/api/`` on the site's host to the ap
   server-side (the refresh token and the client's credentials to ``end_session_endpoint``, best
   effort: Keycloak down still signs out here) and answers ``{"redirect_to": "{SITE_URL}/"}``.
 - ``GET /api/auth/me`` is the "who am I" of the header control, with ``account_url`` (Keycloak's
-  account console, where the council account and agent consents are managed).
+  account console, where the council account and agent consents are managed) and ``assistant``
+  (whether the built-in assistant is configured: the web shows its panel to a signed-in user).
   ``current_web_user`` is the dependency of every REST route that needs a signed-in browser.
   ``/mcp`` never reads cookies.
 - The refresh token is never used to refresh: a session lives by its own idle and absolute limits.
@@ -74,7 +82,7 @@ import httpx
 from cryptography.fernet import Fernet, MultiFernet
 from cryptography.fernet import InvalidToken as BadCiphertext
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -91,7 +99,8 @@ log = logging.getLogger(__name__)
 IDLE = timedelta(minutes=30)  # ASVS 4.0 3.3.2 level 2
 ABSOLUTE = timedelta(hours=12)
 _SEEN_EVERY = timedelta(minutes=1)  # last_seen_at is written at most once a minute
-LOGIN_TTL = 600  # seconds from /login to /callback
+LOGIN_TTL = 1800  # seconds from /login to /callback: registration includes verifying the email
+_RETRY = ".retry"  # state suffix of a restarted sign-in (token_urlsafe never contains a ".")
 DEFAULT_CLIENT_ID = "dtu-compass-web"
 MAX_RETURN_TO = 512
 _DISCOVERY_TTL = 3600.0  # seconds; endpoints practically never move
@@ -219,13 +228,45 @@ def _same(a: str, b: str) -> bool:
 
 
 def _failed(reason: str) -> ToolError:
-    log.info("web sign-in refused: %s", reason)
+    log.warning("web sign-in refused: %s", reason)  # a reason keyword, never a token
     return ToolError(
         "sign_in_failed",
         "The sign-in could not be completed.",
-        "Start again from the Sign in link; it expires after 10 minutes.",
+        "Start again from the Sign in link; it expires after 30 minutes.",
         status=400,
     )
+
+
+_FAILED_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign-in failed - DTU Compass</title>
+<style>body{background:#030F4F;color:#fff;font:1.05rem/1.5 system-ui,sans-serif;
+max-width:34rem;margin:12vh auto;padding:0 1rem}a{color:#fff;font-weight:600}</style>
+</head><body>
+<h1>The sign-in could not be completed</h1>
+<p>Please try again. If it keeps failing, check that your browser allows cookies for this site.</p>
+<div lang="da"><h2>Log ind kunne ikke gennemføres</h2>
+<p>Prøv igen. Hvis det bliver ved med at fejle, så tjek at din browser tillader cookies for
+dette websted.</p></div>
+<p><a href="/api/auth/login">Try again</a> · <a href="/api/auth/login" lang="da">Prøv igen</a></p>
+</body></html>
+"""
+_PAGE_CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'"
+)
+
+
+def _failed_page(e: ToolError) -> HTMLResponse:
+    """What a browser sees when sign-in fails: no codes or tokens, and a way to try again."""
+    headers = {
+        **NO_STORE,
+        "Content-Security-Policy": _PAGE_CSP,
+        "X-Content-Type-Options": "nosniff",
+        **e.headers,
+    }
+    return HTMLResponse(_FAILED_PAGE, e.status, headers=headers)
 
 
 def _sessions(request: Request) -> Callable[[], Session]:
@@ -346,10 +387,17 @@ router = APIRouter(prefix="/api/auth", include_in_schema=False)
 
 
 @router.get("/login")
-def login(request: Request, return_to: str = "/", reauth: bool = False) -> Response:
-    _rate_limit(request)
-    meta = _discovery()
+def login(
+    request: Request, return_to: str = "/", reauth: bool = False, retry: bool = False
+) -> Response:
+    try:
+        _rate_limit(request)
+        meta = _discovery()
+    except ToolError as e:
+        return _failed_page(e)
     state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
+    if retry:  # Keycloak echoes the state: the callback knows this attempt was a restart
+        state += _RETRY
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=")
     query = urlencode(
         {
@@ -473,15 +521,20 @@ def callback(
         except BadCiphertext, ValueError:
             pending = None
         if not pending or not state or not _same(state, str(pending["s"])):
-            raise _failed("state")
-        if iss != auth.oidc_issuer():  # RFC 9207: the response came from our issuer
+            if (state or "").endswith(_RETRY):  # restarted once already: cookies blocked?
+                raise _failed("state")
+            why = "no cookie" if not raw else "expired" if not pending else "mismatch"
+            log.warning("web sign-in restarted: %s", why)  # the code is never redeemed
+            again = urlencode({"return_to": pending["r"] if pending else "/", "retry": 1})
+            resp = RedirectResponse(f"/api/auth/login?{again}", 303, headers=NO_STORE)
+        elif iss != auth.oidc_issuer():  # RFC 9207: the response came from our issuer
             raise _failed("iss")
-        if error or not code:  # e.g. cancelled at Keycloak: back where they were, signed out
+        elif error or not code:  # e.g. cancelled at Keycloak: back where they were, signed out
             resp = RedirectResponse(pending["r"], 303, headers=NO_STORE)
         else:
             resp = _complete(request, pending, code)
     except ToolError as e:
-        resp = JSONResponse(e.body(), e.status, headers={**NO_STORE, **e.headers})
+        resp = _failed_page(e)
     _clear_cookie(resp, "login")  # every outcome: a replayed callback finds no state
     return resp
 
@@ -535,4 +588,16 @@ def me(request: Request) -> JSONResponse:
     user = {"display_name": found[1]} if found else None
     # Keycloak's account console: the council account and agent consents are managed there (ACC-04).
     console = f"{auth.oidc_issuer()}/account/"
-    return JSONResponse({"user": user, "account_url": console}, headers=NO_STORE)
+    return JSONResponse(
+        {"user": user, "account_url": console, "assistant": _assistant_on()}, headers=NO_STORE
+    )
+
+
+def _assistant_on() -> bool:
+    """The assistant is configured (an env read, no I/O); misconfigured counts as off."""
+    from dtuca.api import assistant  # here: assistant imports this module (current_web_user)
+
+    try:
+        return assistant.load_config() is not None
+    except ConfigError:
+        return False

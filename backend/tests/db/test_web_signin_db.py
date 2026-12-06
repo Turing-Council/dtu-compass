@@ -3,6 +3,7 @@ against the mock council issuer: the code + PKCE flow, every refusal of the call
 only here (once; signing in after a deletion: ``test_account_db``), the session cookie, CSRF,
 sign-out, expiry, and that ``/mcp`` never takes the cookie."""
 
+import time
 from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
@@ -16,7 +17,7 @@ from catalogue.course_fixtures import FixedSnapshot
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from oidc_mock import ISSUER, SUB, WEB_SECRET, MockIssuer
+from oidc_mock import ISSUER, SUB, WEB_CLIENT, WEB_SECRET, MockIssuer
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -78,6 +79,17 @@ def sign_in(c: TestClient, issuer: MockIssuer, **grant: Any) -> Response:
     url, q = start(c)
     code = issuer.authorize(url, **grant)
     return c.get("/api/auth/callback", params={"code": code, "state": q["state"], "iss": ISSUER})
+
+
+def failed(r: Response) -> bool:
+    """The browser got the readable error page: no JSON, no codes, a way to try again."""
+    assert r.status_code == 400 and r.headers["content-type"].startswith("text/html")
+    assert r.headers["cache-control"] == "no-store" and "location" not in r.headers
+    assert 'href="/api/auth/login"' in r.text and "Prøv igen" in r.text
+    return "sign_in_failed" not in r.text
+
+
+RESTART = "/api/auth/login?return_to=%2F&retry=1"
 
 
 def me(c: TestClient) -> Any:
@@ -185,22 +197,31 @@ def test_a_cancelled_sign_in_goes_back_signed_out(
 
 
 @pytest.mark.parametrize(
-    "change",
+    ("change", "restarted"),
     [
-        {"state": "not-the-state"},
-        {"state": "ståte-é"},  # non-ASCII: a refusal, not a 500
-        {"state": None},
-        {"iss": None},
-        {"iss": "https://id.example/realms/other"},
+        ({"state": "not-the-state"}, True),
+        ({"state": "ståte-é"}, True),  # non-ASCII: no 500
+        ({"state": None}, True),
+        ({"state": "not-the-state.retry"}, False),  # a restart that failed again
+        ({"iss": None}, False),
+        ({"iss": "https://id.example/realms/other"}, False),
     ],
 )
 def test_state_and_iss_must_match(
-    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer, change: dict[str, Any]
+    client: TestClient,
+    factory: sessionmaker[Session],
+    issuer: MockIssuer,
+    change: dict[str, Any],
+    restarted: bool,
 ) -> None:
     url, q = start(client)
     params = {"code": issuer.authorize(url), "state": q["state"], "iss": ISSUER} | change
     r = client.get("/api/auth/callback", params={k: v for k, v in params.items() if v})
-    assert r.status_code == 400 and r.json()["code"] == "sign_in_failed"
+    if restarted:  # once, back to where the sign-in started
+        assert r.status_code == 303
+        assert r.headers["location"] == "/api/auth/login?return_to=%2Fplan&retry=1"
+    else:
+        assert failed(r)
     assert any(  # the state is spent whatever went wrong
         h.startswith("__Host-dtuca_login=") and "max-age=0" in h.lower()
         for h in r.headers.get_list("set-cookie")
@@ -228,9 +249,19 @@ def test_tokens_that_fail_a_check_create_nothing(
     client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer, grant: dict[str, Any]
 ) -> None:
     r = sign_in(client, issuer, **grant)
-    assert r.status_code == 400 and r.json()["code"] == "sign_in_failed"
+    assert failed(r)
     assert COOKIE not in client.cookies
     assert users(factory) == [] and sessions(factory) == []
+
+
+def test_an_id_token_that_also_lists_the_api_still_signs_in(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    """Production 02/12/2026: Keycloak's audience mapper added dtu-compass-api to the ID token.
+    (An access token listing it stays refused at /mcp: test_signin_oauth_db, test_oauth_tokens.)"""
+    r = sign_in(client, issuer, id_claims={"aud": [WEB_CLIENT, auth.WEB_AUDIENCE]})
+    assert r.status_code == 303 and r.headers["location"] == "/plan"
+    assert me(client) == {"display_name": "Ada"} and len(sessions(factory)) == 1
 
 
 def test_a_replayed_callback_is_refused(
@@ -241,10 +272,63 @@ def test_a_replayed_callback_is_refused(
     params = {"code": issuer.authorize(url), "state": q["state"], "iss": ISSUER}
     assert client.get("/api/auth/callback", params=params).status_code == 303
     again = client.get("/api/auth/callback", params=params)  # the state cookie is gone
-    assert again.status_code == 400
+    assert again.status_code == 303 and again.headers["location"] == RESTART  # not redeemed
     client.cookies.set("__Host-dtuca_login", login_cookie)  # even with it: the code was used
     assert client.get("/api/auth/callback", params=params).status_code == 400
     assert len(sessions(factory)) == 1
+
+
+def test_a_lost_login_cookie_restarts_the_sign_in_once(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    """Production 02/12/2026: registered, verified the email (in another browser, or after the
+    cookie expired) and came back without the login cookie. Keycloak's session is already there,
+    so a fresh sign-in finishes at once."""
+    url, q = start(client)
+    code = issuer.authorize(url)
+    client.cookies.clear()  # another browser, or the cookie expired
+    r = client.get("/api/auth/callback", params={"code": code, "state": q["state"], "iss": ISSUER})
+    assert r.status_code == 303 and r.headers["location"] == RESTART
+    assert r.headers["cache-control"] == "no-store"
+    assert not issuer.token_endpoint.called  # a code whose state was not checked is never used
+
+    again = client.get(r.headers["location"])
+    assert again.status_code == 302 and query(again.headers["location"])["state"].endswith(".retry")
+    url, q = again.headers["location"], query(again.headers["location"])
+    params = {"code": issuer.authorize(url), "state": q["state"], "iss": ISSUER}
+    done = client.get("/api/auth/callback", params=params)
+    assert done.status_code == 303 and done.headers["location"] == "/"
+    assert me(client) == {"display_name": "Ada"} and len(sessions(factory)) == 1
+
+
+def test_a_restarted_sign_in_that_fails_again_stops_at_the_error_page(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    """Cookies blocked: the restart loses its cookie too, and the second failure must not loop."""
+    url = client.get(RESTART).headers["location"]
+    client.cookies.clear()
+    params = {"code": issuer.authorize(url), "state": query(url)["state"], "iss": ISSUER}
+    assert failed(client.get("/api/auth/callback", params=params))
+    assert not issuer.token_endpoint.called and sessions(factory) == []
+
+
+@pytest.mark.parametrize(("age", "ok"), [(1790, True), (1810, False)])
+def test_the_login_cookie_lasts_30_minutes(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer, age: int, ok: bool
+) -> None:
+    r = client.get("/api/auth/login", params={"return_to": "/plan"})
+    # registering includes verifying the email, which easily takes more than 10 minutes
+    assert any("max-age=1800" in h.lower() for h in r.headers.get_list("set-cookie"))
+    url, q = r.headers["location"], query(r.headers["location"])
+    pending = Fernet(KEY).decrypt(client.cookies["__Host-dtuca_login"])
+    old = Fernet(KEY).encrypt_at_time(pending, int(time.time()) - age)
+    client.cookies.clear()  # else the jar keeps the fresh one too
+    client.cookies.set("__Host-dtuca_login", old.decode())
+    params = {"code": issuer.authorize(url), "state": q["state"], "iss": ISSUER}
+    r = client.get("/api/auth/callback", params=params)
+    assert r.status_code == 303
+    assert r.headers["location"] == ("/plan" if ok else RESTART)
+    assert len(sessions(factory)) == int(ok) and issuer.token_endpoint.called == ok
 
 
 # --- CSRF, sign-out, expiry ----------------------------------------------------------------------
@@ -418,7 +502,7 @@ def test_a_token_endpoint_answer_that_is_not_json_is_a_refusal(
     issuer.token_endpoint.side_effect = None
     issuer.token_endpoint.return_value = httpx.Response(200, text="<html>proxy error</html>")
     r = sign_in(client, issuer)
-    assert r.status_code == 400 and r.json()["code"] == "sign_in_failed"
+    assert failed(r)
     assert users(factory) == []
 
 
@@ -431,7 +515,8 @@ def test_discovery_is_cached_and_a_failure_is_not_retried_at_once(
     web_auth._discovered.clear()
     issuer.discovery.side_effect = httpx.ConnectError("down")
     for _ in range(3):
-        assert client.get("/api/auth/login").status_code == 503
+        r = client.get("/api/auth/login")
+        assert r.status_code == 503 and r.headers["content-type"].startswith("text/html")
     assert issuer.discovery.call_count == 2  # one failed fetch, then 30 s of answering 503
 
 

@@ -17,7 +17,7 @@ from catalogue.factories import snapshot
 from fastapi.testclient import TestClient
 from httpx import Request, Response
 from jwt.algorithms import RSAAlgorithm
-from oidc_mock import ISSUER, JWKS_URI, MCP_AUDIENCE, MockIssuer, new_key
+from oidc_mock import ISSUER, JWKS_URI, MCP_AUDIENCE, WEB_CLIENT, MockIssuer, new_key
 from sqlalchemy.orm import Session
 
 from dtuca import auth
@@ -80,6 +80,9 @@ def test_audiences_are_split_between_mcp_and_the_web_api(issuer: MockIssuer) -> 
     both = issuer.token(aud=[MCP_AUDIENCE, auth.WEB_AUDIENCE])  # a realm misconfiguration
     assert rejected(v, both) == "web_audience"  # never accepted at /mcp
     v.verify(both, auth.WEB_AUDIENCE)  # the web side checks azp on top (web sign-in)
+    # Production 02/12/2026: Keycloak's audience mapper also put the api into the ID token
+    id_token = issuer.token(aud=[WEB_CLIENT, auth.WEB_AUDIENCE], typ="ID")
+    assert v.verify(id_token, WEB_CLIENT, typ="ID")["typ"] == "ID"
 
 
 def test_only_asymmetric_algorithms_with_a_published_key(issuer: MockIssuer) -> None:

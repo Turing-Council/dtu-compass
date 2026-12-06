@@ -14,11 +14,12 @@ import os
 from dataclasses import replace
 from typing import Annotated, Literal, Self, cast
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from dtuca.catalogue.fit import course_info
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
 from dtuca.domain.codes import normalise_code
+from dtuca.domain.metrics import NUMERIC_GRADES
 from dtuca.domain.plan import (
     DEFAULT_ECTS_TARGET,
     MAX_ITEMS,
@@ -43,6 +44,16 @@ _UNTRUSTED = (
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+def _seven_step(grade: int) -> int:
+    if grade not in NUMERIC_GRADES:
+        raise ValueError("a grade is one of 12, 10, 7, 4, 2, 0, -3 (pass/fail is the status)")
+    return grade
+
+
+# A Danish 7-step grade; -3..12 in the schema, the values in between are refused here.
+SevenStep = Annotated[int, Field(ge=-3, le=12), AfterValidator(_seven_step)]
 
 
 # --- plan JSON -----------------------------------------------------------------------------
@@ -74,10 +85,8 @@ class PlanItemIn(_Model):
         description="An elective the student is expected to swap for their own pick (shown with "
         "a dashed outline). Does not change any check.",
     )
-    grade: int | None = Field(
+    grade: SevenStep | None = Field(
         default=None,
-        ge=-3,
-        le=12,
         description="Private. Accepted so local plans can be validated as they are; never "
         "returned and never part of a link.",
     )

@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, type KeyboardEvent, type ReactElement, type ReactNode, startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { type DiscoverState, importPaste, type Picked, recommend, suggest } from "./actions";
 
 const KEY = "discover"; // localStorage: { basket: Picked[], interests: string } (REC-07)
@@ -45,12 +46,15 @@ export function DiscoverForm({
   filtersTitle,
   filters,
   noscript,
+  pending: pendingView,
   children,
 }: {
   s: Record<string, string>;
   filtersTitle: string;
   filters: ReactNode;
   noscript: string;
+  /** Shown in place of the results while a re-rank is in flight (server-rendered: keeps it out of the client bundle). */
+  pending: ReactNode;
   children: ReactElement;
 }) {
   const form = useRef<HTMLFormElement>(null);
@@ -180,7 +184,7 @@ export function DiscoverForm({
       className="mt-6 flex flex-col gap-8"
     >
       <div className="grid min-w-0 gap-6 lg:grid-cols-2 lg:items-start lg:gap-x-10">
-        <section aria-labelledby="basket-h">
+        <section aria-labelledby="basket-h" className="glass min-w-0 rounded-lg border p-5">
           <h2 id="basket-h" className="label-mono text-muted-foreground">
             {s.basket}
           </h2>
@@ -199,7 +203,7 @@ export function DiscoverForm({
                   {shown!.map((c) => (
                     <li key={c.code} className="flex min-h-11 items-center gap-3 border-b last:border-b-0">
                       <input type="hidden" name="basket" value={c.code} />
-                      <span className="label-mono shrink-0">{c.code}</span>
+                      <span className="label-mono shrink-0 rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
                       <span className="line-clamp-2 min-w-0 flex-1 text-caption font-normal" title={c.title ?? undefined}>
                         {c.title}
                       </span>
@@ -210,7 +214,7 @@ export function DiscoverForm({
                           setBasket(basket.filter((b) => b.code !== c.code));
                         }}
                         aria-label={fill(s.remove, "code", c.code)}
-                        className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                        className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-glass-hover hover:text-foreground"
                       >
                         <span aria-hidden className="text-body">×</span>
                       </button>
@@ -233,8 +237,8 @@ export function DiscoverForm({
         </section>
 
         <div className="flex min-w-0 flex-col gap-6">
-          <label className="flex flex-col gap-1">
-            <span className="font-medium">{s.interests}</span>
+          <label className="glass flex flex-col gap-1 rounded-lg border p-5">
+            <span className="label-mono text-muted-foreground">{s.interests}</span>
             <span className="text-caption font-normal text-muted-foreground">{s.interestsHint}</span>
             <textarea
               name="interests"
@@ -243,7 +247,7 @@ export function DiscoverForm({
               rows={3}
               placeholder={s.interestsPlaceholder}
               aria-describedby={long ? "interests-long" : undefined}
-              className="mt-1 min-h-24 w-full rounded-md border border-input bg-card px-3 py-2 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring"
+              className="glass mt-1 min-h-24 w-full rounded-md border border-input px-3 py-2 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring"
             />
             {long && (
               <span id="interests-long" className="text-caption font-normal">
@@ -252,7 +256,7 @@ export function DiscoverForm({
             )}
           </label>
 
-          <details className="min-w-0 rounded-lg border px-4">
+          <details className="glass min-w-0 rounded-lg border px-4">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between font-medium">
               {filtersTitle}
               <span aria-hidden className="text-muted-foreground">+</span>
@@ -264,7 +268,7 @@ export function DiscoverForm({
             <button
               ref={submitButton}
               type="submit"
-              className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 text-body font-medium text-primary-foreground transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97]"
+              className={buttonVariants({ size: "lg" })}
             >
               {s.submit}
             </button>
@@ -275,14 +279,15 @@ export function DiscoverForm({
         </div>
         {/* See the IntersectionObserver above: only while both the results and the Find courses button are off-screen. */}
         {ran && !seen.results && !seen.button && (
-          <a href="#results" className="sticky bottom-3 z-10 inline-flex h-11 items-center justify-center rounded-md border bg-card text-caption font-medium shadow-none lg:hidden">
+          <a href="#results" className={`${buttonVariants({ variant: "secondary", size: "lg" })} sticky bottom-3 z-10 lg:hidden`}>
             {pending ? s.busy : s.toResults} <span aria-hidden className="ml-1.5">↓</span>
           </a>
         )}
       </div>
 
       <section ref={resultsBox} id="results" aria-labelledby="results-heading" aria-busy={pending} className={`min-w-0 scroll-mt-4 transition-opacity duration-150 ${pending ? "opacity-60" : ""}`}>
-        {state.results}
+        {/* The skeleton only stands in for the first run; later ones keep the old list (focus, scroll position, the section's name). */}
+        {pending && ran && state.results === children ? pendingView : state.results}
       </section>
     </form>
   );
@@ -363,10 +368,10 @@ function AddCourse({ s, full, onPick }: { s: Record<string, string>; full: boole
         onKeyDown={onKey}
         onBlur={() => setOptions(null)}
         placeholder={s.addPlaceholder}
-        className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring disabled:opacity-60 [&::-webkit-search-cancel-button]:hidden"
+        className="glass h-11 w-full min-w-0 rounded-full border border-input px-4 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring disabled:opacity-60 [&::-webkit-search-cancel-button]:hidden"
       />
       {open && (
-        <ul id={`${id}-list`} role="listbox" aria-label={s.addLabel} className="absolute inset-x-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-md border bg-popover py-1 text-popover-foreground">
+        <ul id={`${id}-list`} role="listbox" aria-label={s.addLabel} className="absolute inset-x-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-lg border bg-popover py-1 text-popover-foreground">
           {options.length === 0 ? (
             <li role="option" aria-selected={false} aria-disabled className="px-3 py-2 text-caption font-normal text-muted-foreground">
               {s.noMatch}
@@ -415,7 +420,7 @@ function Paste({ s, onImport }: { s: Record<string, string>; onImport: (items: P
     }
   }
   return (
-    <details className="mt-3 rounded-md border px-3">
+    <details className="mt-3 rounded-lg border px-3">
       <summary className="flex min-h-11 cursor-pointer items-center text-caption">{s.paste}</summary>
       <label htmlFor={`${id}-paste`} className="block text-caption font-normal text-muted-foreground">
         {s.pasteHint}
@@ -426,14 +431,14 @@ function Paste({ s, onImport }: { s: Record<string, string>; onImport: (items: P
         rows={4}
         maxLength={20000}
         aria-label={s.pasteLabel}
-        className="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 text-caption text-card-foreground focus-visible:border-ring"
+        className="glass mt-2 w-full rounded-md border border-input px-3 py-2 text-caption text-card-foreground focus-visible:border-ring"
       />
       <div className="mb-3 mt-2 flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={go}
           disabled={busy}
-          className="inline-flex h-9 items-center rounded-md border border-input px-3 text-caption font-medium transition-transform duration-150 ease-out hover:bg-accent active:scale-[0.97] disabled:opacity-60"
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
         >
           {s.pasteButton}
         </button>

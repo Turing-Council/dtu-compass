@@ -9,8 +9,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * /plan, the local study planner (PLAN-01…12, ACC-01). Plans live in this browser's localStorage only: the page
- * itself is the same for everyone and carries no plan state (02-architecture §4.6). Not CDN-cached, so it gets the
+ * /plan, the study planner (PLAN-01…12, ACC-01). Local plans live in this browser's localStorage; a signed-in student's
+ * account plans are fetched by the browser with the session cookie. The page itself is the same for everyone and carries
+ * no plan state (02-architecture §4.6). Not CDN-cached, so it gets the
  * nonce CSP (ADR-002). The planner's code loads after the shell (loader.tsx) to keep first-load JS in budget.
  */
 export default async function PlanPage() {
@@ -19,7 +20,7 @@ export default async function PlanPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-10">
       <h1 className="text-h2">{t.plan.title}</h1>
       <p className="mt-2 max-w-2xl text-muted-foreground">{t.plan.client.lead}</p>
-      <PlanLoader s={t.plan.client} locale={locale} mode="plan" />
+      <PlanLoader s={t.plan.client} a={t.assistant} locale={locale} mode="plan" />
     </div>
   );
 }
