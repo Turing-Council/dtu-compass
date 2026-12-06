@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SearchIcon, SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AutoSubmit } from "@/components/auto-submit";
-import { CourseRow, CourseRowHeader } from "@/components/course-row";
+import { AskAssistant } from "@/components/ask-assistant";
+import { CourseCard } from "@/components/course-card";
 import { deptName, FilterFields } from "@/components/filters";
+import { KeyHint } from "@/components/header-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, ApiError, type CourseHit, type DatasetInfo, getThresholds, type SearchQuery } from "@/lib/api/client";
@@ -12,6 +15,7 @@ import { plural } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
+import { AssistantIsland } from "./assistant-island";
 import {
   activeFilters,
   FILTERS,
@@ -60,9 +64,10 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   return (
     <form id="search-form" action={href("/search")} method="get" role="search" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-10">
       <h1 className="text-h2">{s18.title}</h1>
-      <div className="mt-4 flex max-w-2xl gap-2">
-        <label className="min-w-0 flex-1">
+      <div className="mt-4 flex max-w-3xl gap-2">
+        <label className="relative min-w-0 flex-1">
           <span className="sr-only">{s18.queryLabel}</span>
+          <SearchIcon aria-hidden className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             name="q"
@@ -70,10 +75,11 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             placeholder={s18.queryPlaceholder}
             autoComplete="off"
             enterKeyHint="search"
-            className="h-11 text-body"
+            className="h-14 rounded-lg pl-12 text-body sm:pr-20"
           />
+          <KeyHint className="pointer-events-none absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 rounded-md border px-2 py-0.5 font-mono text-label text-muted-foreground sm:block" />
         </label>
-        <Button type="submit" size="lg" className="h-11 px-5">
+        <Button type="submit" size="lg" className="h-14 px-6">
           {t.search.button}
         </Button>
       </div>
@@ -86,7 +92,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             <li key={`${key}=${value}`}>
               <Link
                 href={href(searchHref(key === "teacher" ? { ...without(state, key), tname: [] } : without(state, key, value)))}
-                className="inline-flex h-8 items-center gap-1.5 rounded-sm border px-2.5 text-caption hover:bg-accent"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border-strong px-3 text-caption hover:bg-glass-hover"
               >
                 {chipLabel(key, value, info, tname, i18n)}
                 <span aria-hidden className="text-muted-foreground">×</span>
@@ -105,7 +111,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       <div className="mt-6 flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
         {/* Filters come first in the DOM and tab order. Phones get a disclosure at the top; wide screens
             show it open as a rail (globals.css, .filters-disclosure). */}
-        <details className="filters-disclosure min-w-0 rounded-lg border px-4 lg:rounded-none lg:border-0 lg:px-0">
+        <details className="filters-disclosure glass min-w-0 self-start rounded-lg border px-4">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between font-medium">
             {s18.filters}
             {active.length ? s18.active(active.length) : ""}
@@ -120,6 +126,18 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         </details>
 
         <section aria-labelledby="results-heading" className="min-w-0">
+          <AssistantIsland s={t.assistant} locale={i18n.locale} />
+          <AskAssistant
+            href={href("/connect")}
+            studentHref={href("/plan")}
+            className="glass group mb-6 flex items-start gap-4 rounded-lg border border-glow/40 p-4 shadow-[0_0_32px_-12px_var(--glow)] transition-colors hover:border-glow/70 hover:bg-glass-hover"
+          >
+            <SparklesIcon aria-hidden className="mt-0.5 size-5 shrink-0" />
+            <span className="min-w-0">
+              <span className="block font-semibold">{s18.ask.title}</span>
+              <span className="mt-0.5 block text-caption font-normal text-muted-foreground">{s18.ask.text}</span>
+            </span>
+          </AskAssistant>
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b pb-3">
             <h2 id="results-heading" className="font-medium" aria-live="polite">
               {result instanceof ApiError ? s18.noResults : plural(result.total, t.units.course[0], t.units.course[1], tag)}
@@ -158,14 +176,11 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             <ZeroResults state={state} info={info} i18n={i18n} />
           ) : (
             <>
-              <div className="mt-4">
-                <CourseRowHeader i18n={i18n} />
-                <ol>
-                  {result.items.map((c) => (
-                    <CourseRow key={c.code} c={c} i18n={i18n} thresholds={thresholds} />
-                  ))}
-                </ol>
-              </div>
+              <ol className="mt-4 grid gap-3 xl:grid-cols-2">
+                {result.items.map((c) => (
+                  <CourseCard key={c.code} c={c} i18n={i18n} thresholds={thresholds} />
+                ))}
+              </ol>
               <nav aria-label={s18.pages} className="mt-6 flex flex-wrap items-center gap-6 text-caption">
                 <span className="text-muted-foreground">
                   {s18.showing(result.items.length.toLocaleString(tag), result.total.toLocaleString(tag))}
@@ -287,7 +302,7 @@ function Select({
         name={name}
         defaultValue={value ?? fallback}
         data-default={fallback}
-        className="h-9 rounded-md border border-input bg-background px-2 text-caption text-foreground"
+        className="glass h-9 rounded-full border border-border-strong px-3 text-caption text-foreground"
       >
         {options.map(([v, text]) => (
           <option key={v} value={v}>
