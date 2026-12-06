@@ -67,7 +67,8 @@ test("planner: the answer streams with only internal links, the plan reloads, an
 test("course page: the course is the page context, in Danish too", async ({ page }) => {
   await signIn(page);
   await page.goto("/da/course/00105");
-  await page.getByRole("button", { name: "Spørg assistenten" }).click();
+  await page.getByRole("button", { name: "Spørg om dette kursus" }).click(); // the hero pill opens the launcher's panel
+  await expect(page.locator("#assistant-panel")).toBeVisible();
   const box = page.getByRole("textbox", { name: "Dit spørgsmål" });
   await box.fill("Er det svært?");
   await box.press("Enter");
