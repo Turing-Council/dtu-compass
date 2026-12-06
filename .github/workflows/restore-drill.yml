@@ -1,0 +1,62 @@
+# Scheduled restore drill (SCAL-04, 02-architecture §9.1): restores the newest R2 backups into
+# throwaway containers on the runner and fails loudly if they are missing, stale or broken.
+# Monthly during the first term; switch the cron to quarterly ("30 5 2 1,4,7,10 *") after it.
+# Reads R2 with a read-only key only. Setup: infra/dokploy/README.md, "Restore drill".
+# It restores production personal data: the R2_DRILL_* secrets stay unset (so this is a no-op)
+# until the maintainer decides where that may run (PRIV-01, open in the ADR-007 addendum).
+name: Restore drill
+
+on:
+  schedule:
+    - cron: "30 5 2 * *" # 05:30 UTC on the 2nd, after the 03:00 nightly dump
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_DRILL_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_DRILL_SECRET_ACCESS_KEY }}
+      S3_ENDPOINT: https://6df506a69ce2f7af8da339ee27ac7e1c.eu.r2.cloudflarestorage.com
+      S3_BUCKET: turing-backups-prod
+      # Set once WAL archiving is on (s3://turing-backups-prod/dtu-compass/wal-g); then a missing
+      # base backup fails the drill instead of being skipped.
+      DRILL_WALG_PREFIX: ${{ vars.DRILL_WALG_PREFIX }}
+    steps:
+      - name: Check the drill key
+        id: key
+        run: |
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "::notice::R2_DRILL_ACCESS_KEY_ID / R2_DRILL_SECRET_ACCESS_KEY are not set; skipping the restore drill."
+            echo "Skipped: the R2 drill key is not configured." >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.ok == 'true'
+      - name: Build the compass-db image (WAL-G)
+        if: steps.key.outputs.ok == 'true' && env.DRILL_WALG_PREFIX != ''
+        run: docker build -q -t compass-db-drill infra/db
+      - name: Restore and check
+        if: steps.key.outputs.ok == 'true'
+        run: infra/db/restore-drill.sh
+      # Sentry cron monitor (its own monthly monitor): alerts on a failed and on a missed drill.
+      - name: Check in to Sentry
+        if: always() && steps.key.outputs.ok == 'true' && vars.SENTRY_CRON_DSN != '' && vars.DRILL_MONITOR_SLUG != ''
+        env:
+          DSN: ${{ vars.SENTRY_CRON_DSN }}
+          SLUG: ${{ vars.DRILL_MONITOR_SLUG }}
+          STATUS: ${{ job.status == 'success' && 'ok' || 'error' }}
+        run: |
+          # DSN https://<key>@<host>/<project> -> Sentry's HTTP cron check-in
+          key=${DSN#*://}; key=${key%%@*}; host=${DSN#*@}; host=${host%%/*}
+          curl -fsS --max-time 10 -o /dev/null "https://$host/api/${DSN##*/}/cron/$SLUG/$key/?status=$STATUS"

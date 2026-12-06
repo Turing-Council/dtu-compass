@@ -145,6 +145,11 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `CLOUDFLARE_PURGE_TOKEN` | yes | no | Cloudflare API token with only `Zone > Cache Purge` on the zone; pipeline container only. Empty means no CDN purge after publish/rollback |
 | `CLOUDFLARE_ZONE_ID` | no | no | Zone id of the compass domain; the purge needs it and the token |
 | `API_READYZ_URL` | no | no | readiness URL the pipeline polls before purging (default `http://compass-api-internal:8000/readyz`) |
+| `DB_IMAGE_TAG` | no | no | unset (`main`). The `compass-db` image is pulled only when this reference changes; set it to a full commit SHA to upgrade the database image on purpose (recreates `compass-db`) |
+| `WALG_S3_PREFIX` | no | no | `s3://turing-backups-prod/dtu-compass/wal-g`. **Empty means WAL archiving is off** (the archive command is a no-op) |
+| `WALG_AWS_ACCESS_KEY_ID` / `WALG_AWS_SECRET_ACCESS_KEY` | yes | no | R2 token for WAL-G: Object Read & Write on `turing-backups-prod` only; `compass-db` only |
+| `WALG_AWS_ENDPOINT` | no | no | `https://<account-id>.eu.r2.cloudflarestorage.com` |
+| `ARCHIVE_MONITOR_SLUG` | no | no | Sentry cron monitor slug the hourly `archive-check` reports to (with `SENTRY_DSN_API`). Set it before `WALG_S3_PREFIX` |
 
 Add the Sentry variables in the Environment tab, not with `compose.saveEnvironment`, which replaces the whole env (ADR-008).
 
@@ -166,8 +171,10 @@ The web image bakes in `SITE_URL` at build time from the repo variable `SITE_URL
 
 ## Images
 
-- Every push to `main`, and every manual run, pushes `dtu-compass-{api,web}:<sha>`. Both images
-  are built in one job.
+- Every push to `main`, and every manual run, pushes `dtu-compass-{api,web,db}:<sha>`. All three
+  images are built in one job. `db` is `postgres:18` plus a pinned, checksum-verified WAL-G
+  ([`infra/db`](../db/Dockerfile)). Unlike api and web, production pulls it only when its
+  reference changes (`DB_IMAGE_TAG`), so a merge never restarts the database.
 - `:main` moves only on `main`, only after both images of that commit exist, and only while that
   commit is still the head of `main` (a re-run of an old run doesn't move it back).
 - Deploys pull `:main` (or `IMAGE_TAG` when it is set), with `pull_policy: always`.
@@ -290,6 +297,8 @@ dataset, run `python -m dtuca.pipeline rollback` in `compass-pipeline`.
 | Name | Service | Cron | Command |
 |---|---|---|---|
 | feedback-purge (FDB-04) | `compass-pipeline` | `30 3 * * *` | `python -m dtuca.pipeline feedback purge` |
+| archive-check (SCAL-04) | `compass-pipeline` | `0 * * * *` | `python -m dtuca.pipeline archive-check` (fails and alerts Sentry when WAL archiving fails; a no-op while `WALG_S3_PREFIX` is empty) |
+| walg-backup (SCAL-04) | `compass-db` | `0 2 * * 0` | `walg-backup.sh` (weekly WAL-G base backup; skips while `WALG_S3_PREFIX` is empty) |
 | catalogue-info (PIPE-08) | `compass-pipeline` | `0 4 * * 1` | `{ python -m dtuca.pipeline fetch --sources info --years 2026-2027 --max-age 6d && python -m dtuca.pipeline run --no-fetch --sources v1,info,grades,evals --years 2020-2021..2026-2027 --publish; } > /data/raw-store/refresh-info.log 2>&1` |
 
 - **catalogue-info.** Weekly during registration periods; outside them, change the cron to
@@ -306,7 +315,8 @@ dataset, run `python -m dtuca.pipeline rollback` in `compass-pipeline`.
     after an exam period or an evaluation release). Keep the jobs apart: `fetch` takes no run lock,
     so overlapping jobs double the requests and the second `run` exits 3. See "Refreshing the catalogue" in the
     [runbook](../../docs/runbook.md) for the commands, when to run them and how to run them detached.
-- Database backups are not a schedule: they use the compose app's **Backups** tab (next section).
+- The nightly database dump is not a schedule: it uses the compose app's **Backups** tab (next
+  section). Only the WAL-G base backup is.
   If an older `pg-dump` schedule exists, delete it once the first R2 backup has succeeded.
 
 ## Database backups and restore (SCAL-04, ADR-007)
@@ -376,10 +386,141 @@ prod needs the maintainer's OK and a Change Log row.
 - Then check `/readyz` (after a UI restore, restart `compass-api` first). `--clean` drops and
   recreates only the objects in the dump; tables that exist only in the target stay.
 
-### Restore drill (until #92 automates it)
+### WAL archiving and point-in-time recovery (WAL-G)
 
-Restore the latest R2 file into a throwaway Postgres 18 and compare it with production. Run it
-on your machine or any host, never into `compass-db`:
+The nightly dump alone gives a 24-hour RPO. For SCAL-04's 15 minutes, `compass-db` runs
+`postgres:18` plus WAL-G (image `dtu-compass-db`, [`infra/db`](../db/Dockerfile), ADR-007
+addendum) with `archive_mode=on`, `archive_command=walg-archive.sh %p` and `archive_timeout=300`:
+every finished WAL segment, and at least one every 5 minutes while there are writes, goes to
+`s3://turing-backups-prod/dtu-compass/wal-g/`, next to Dokploy's dumps but under its own prefix. A
+weekly base backup (`walg-backup.sh`, schedule above) keeps WAL replay short.
+
+**It is off until `WALG_S3_PREFIX` is set.** Without it the archive command succeeds without
+uploading, so Postgres behaves as it did before.
+
+Turn it on (admin, once, in this order):
+
+1. **Cloudflare → R2 → Manage API tokens → Create API token**: permission **Object Read & Write**,
+   applied to the bucket `turing-backups-prod` only, no expiry or a dated one in the vault. Use a
+   new token, not Dokploy's: WAL-G then has its own key to rotate or revoke. Keep the access key and
+   secret in the vault.
+2. **Check the lifecycle rule** on `turing-backups-prod` (30 days) covers the whole bucket, or add
+   one for the prefix `dtu-compass/wal-g/`; otherwise WAL is kept forever.
+3. **Alerting first** (before step 4): in Sentry, create a cron monitor (e.g. slug
+   `compass-wal-archive`, schedule `0 * * * *`, Europe/Copenhagen, check-in margin 10 min) in the
+   project of `SENTRY_DSN_API`, with an alert to tech@. Add `ARCHIVE_MONITOR_SLUG=<slug>` to the
+   Environment tab (it reaches `compass-pipeline` with the deploy in step 4), and create the
+   schedule `archive-check` (table above). Without a slug or
+   `SENTRY_DSN_API` the check still exits 1 when archiving fails, but only Dokploy's schedule log
+   shows it.
+4. **Dokploy → the compose app → Environment**, add (in the tab, not with `compose.saveEnvironment`):
+   ```
+   WALG_S3_PREFIX=s3://turing-backups-prod/dtu-compass/wal-g
+   WALG_AWS_ENDPOINT=https://<account-id>.eu.r2.cloudflarestorage.com
+   WALG_AWS_ACCESS_KEY_ID=<from step 1>
+   WALG_AWS_SECRET_ACCESS_KEY=<from step 1>
+   ```
+   then **Deploy**. This changes the environment of `compass-db` and `compass-pipeline`, so compose
+   recreates both: a few seconds without the database. Do it when no pipeline run is in progress.
+5. **First base backup**: Schedules → create `walg-backup` (table above) and **Run manually**. The
+   log must end with a `backup-list` line. WAL from before the first base backup is useless.
+6. **Verify** in the `compass-db` terminal:
+   ```
+   gosu postgres wal-g backup-list
+   psql -U dtuca -d dtuca -c "select pg_switch_wal()"   # forces one segment out now
+   psql -U dtuca -d dtuca -c "select archived_count, last_archived_wal, last_archived_time, failed_count, last_failed_wal, last_failed_time from pg_stat_archiver"
+   ```
+   `archived_count` grows, `failed_count` stays 0, and objects appear under
+   `dtu-compass/wal-g/wal_005/`. Then run `archive-check` manually: it prints `archiving ok` and
+   the Sentry monitor shows an OK check-in.
+7. Log it in the Notion Infra Change Log. The drill's WAL part (`DRILL_WALG_PREFIX`) waits for the
+   PRIV-01 decision under "Restore drill".
+
+To turn it off again, empty `WALG_S3_PREFIX` and deploy (recreates `compass-db` again).
+
+**Retention.** No `wal-g delete`: the bucket's 30-day lifecycle expires base backups and WAL.
+That never breaks the newest chain while the weekly base backup runs: the newest base backup is at
+most 7 days old, and the WAL it needs is newer still. It breaks only if base backups stop for
+30 days, which the monthly drill catches (it fails when the newest base backup is older than 8
+days). The usable PITR window is therefore about the last 3 to 4 weeks.
+
+**Monitoring.** A failing upload (wrong key, R2 down) does not lose data: Postgres keeps the
+segment in `pg_wal` and retries. But `pg_wal` then grows on the `db-data` volume until the disk
+is full and Postgres stops. The hourly `archive-check` schedule (`python -m dtuca.pipeline
+archive-check` in `compass-pipeline`) reads `pg_stat_archiver` and fails when the last attempt
+failed (`last_failed_time` later than `last_archived_time`). It checks in to the Sentry cron
+monitor from step 3, which alerts on an error and on a missed hour. Also check `pg_stat_archiver`
+(step 6) after every key rotation.
+
+**Overwrites.** `WALG_PREVENT_WAL_OVERWRITE=true` (set in the compose file): after a crash or an
+OOM kill Postgres may archive a segment that is already in R2. WAL-G then compares it and reports
+success when it is identical, instead of overwriting. An overwrite would be refused (409) by the
+bucket lock on every retry, so archiving would stop and `pg_wal` would fill.
+
+**Point-in-time restore** (needs the maintainer's OK and a Change Log row; it replaces the data):
+
+1. Take a pre-restore dump (Restore, above) and copy it off the node.
+2. Stop the app's clients and the database:
+   `docker stop $P-compass-api-1 $P-compass-pipeline-1 $CID` (variables as in Restore, above).
+3. Restore into a fresh data directory on the same volume, keeping the old one:
+   ```
+   docker run --rm --volumes-from "$CID" \
+     --env-file <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CID") \
+     "$(docker inspect -f '{{.Config.Image}}' "$CID")" bash -euc '
+       mv "$PGDATA" "$PGDATA.before-pitr-$(date +%s)"
+       install -d -o postgres -g postgres -m 0700 "$PGDATA"
+       gosu postgres wal-g backup-fetch "$PGDATA" LATEST
+       gosu postgres touch "$PGDATA/recovery.signal"
+       echo "restore_command = '\''wal-g wal-fetch %f %p'\''" >> "$PGDATA/postgresql.auto.conf"
+       # optional: echo "recovery_target_time = '\''2026-12-01 12:00:00+00'\''" >> "$PGDATA/postgresql.auto.conf"
+     '
+   docker start "$CID"
+   ```
+   Without a target, Postgres replays every archived segment and then opens (promotes). With
+   `recovery_target_time` it stops there; add `recovery_target_action = 'promote'` too, or it
+   pauses read-only. Watch `docker logs -f $CID` for "archive recovery complete".
+4. Remove the `restore_command` and `recovery_target_*` lines from `postgresql.auto.conf`
+   (`psql -c "alter system reset restore_command"` and so on), start the api and pipeline, check
+   `/readyz`, then run `walg-backup.sh`: the restore started a new timeline.
+5. Delete the `before-pitr` directory once the result is confirmed.
+
+### Restore drill (`.github/workflows/restore-drill.yml`)
+
+> **Open decision (PRIV-01), maintainer.** The drill restores the production database, including
+> personal data (`app_user`, `web_session`, plans with grades), onto GitHub-hosted runners, which
+> are not in the EU. The read-only key would also cover the whole `turing-backups-prod` bucket,
+> including other apps' backups. **Do not add the `R2_DRILL_*` secrets until this is decided.**
+> Options: an EU self-hosted runner in a runner group locked to this workflow; or record GitHub as
+> a processor (DPA, transfer basis) and accept it. Either way, consider a separate `dtu-compass`
+> bucket so the drill key (and the WAL-G key) can't read other apps' data. Until then the
+> workflow is a no-op: it skips with a notice when the secrets are missing.
+
+Monthly (2nd of the month, 05:30 UTC) and on demand (Actions → Restore drill → Run workflow), the
+workflow runs [`infra/db/restore-drill.sh`](../db/restore-drill.sh) with a read-only key. It
+restores the newest Dokploy dump into a throwaway `postgres:18` and, when the repository variable
+`DRILL_WALG_PREFIX` is set, the newest WAL-G base backup plus all archived WAL into a throwaway
+`compass-db` image. Each must have a current release with more than 1,000 courses. It also fails
+if the newest dump is older than 48 hours, the newest base backup older than 8 days, or the WAL
+restore lacks a release the dump has (archiving stalled). The job summary shows the files,
+release ids, course counts and restore times. After the first term, change the cron to quarterly
+(comment in the workflow). `just test-db-drill` runs the same script against a local S3 (CI does
+too).
+
+Once PRIV-01 is decided:
+
+1. Create an R2 token with **Object Read only** on the bucket and add it as repository secrets
+   `R2_DRILL_ACCESS_KEY_ID` and `R2_DRILL_SECRET_ACCESS_KEY`. Change `runs-on` if a self-hosted
+   runner was chosen.
+2. With WAL archiving on, set the repository variable `DRILL_WALG_PREFIX` =
+   `s3://turing-backups-prod/dtu-compass/wal-g`.
+3. Alerting: create a second Sentry cron monitor for the drill (monthly, `30 5 2 * *` UTC; a cron
+   monitor has a single schedule, so it can't share the hourly archive monitor). Set the repository
+   variables `SENTRY_CRON_DSN` (the api's DSN) and `DRILL_MONITOR_SLUG`. The last step checks in
+   ok or error, even when the drill fails.
+4. Run the workflow by hand and read the job summary.
+
+By hand, restore the latest R2 file into a throwaway Postgres 18 and compare it with production.
+Run it on your machine or any host, never into `compass-db`:
 
 ```
 docker run -d --name drill -e POSTGRES_USER=dtuca -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=dtuca postgres:18
@@ -391,10 +532,6 @@ docker rm -f drill
 
 These exact backup and restore commands were replayed against `postgres:18` when ADR-007 was
 written (the checksums matched). Write the date, file and duration of each drill in the runbook.
-
-**Still open (#92):** WAL archiving to R2 for the 15-minute RPO (a nightly dump gives a 24-hour
-RPO), and the scheduled restore drill in GitHub Actions.
-
 ## Cloudflare (zone turingcouncil.com)
 
 DNS and the tunnel need no change (wildcard CNAME, catch-all ingress).

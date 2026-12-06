@@ -145,8 +145,26 @@ In short:
   Change Log row.
 - **Never** use "deploy with fresh volumes" or "delete volumes" on the compose app: both delete the
   database. Stop/Start of the app stops the database too. A normal deploy does not touch it.
-- **Drill:** quarterly (monthly in the first term), restore the latest R2 file into a throwaway
-  `postgres:18` and compare `current_release` and row counts with prod. Log each one here:
+- **WAL archiving (15-minute RPO):** `compass-db` archives WAL to
+  `s3://turing-backups-prod/dtu-compass/wal-g/` with WAL-G once `WALG_S3_PREFIX` and the
+  `WALG_AWS_*` variables are set (off until then), plus a weekly `walg-backup` schedule for base
+  backups. Setup, verification and point-in-time restore: README, "WAL archiving and
+  point-in-time recovery".
+- **Archive alert:** the hourly `archive-check` schedule (`compass-pipeline`) fails and checks in
+  "error" to the Sentry cron monitor `ARCHIVE_MONITOR_SLUG` when WAL archiving fails. Set it up
+  before `WALG_S3_PREFIX`. On an alert, or after any R2 key change, check by hand (in the
+  `compass-db` terminal):
+  `psql -U dtuca -d dtuca -c "select archived_count, last_archived_time, failed_count, last_failed_time from pg_stat_archiver"`.
+  `failed_count` growing or `last_failed_time` after `last_archived_time` means WAL is piling up
+  in `pg_wal` and will fill the disk: fix the key or endpoint first, or empty `WALG_S3_PREFIX` and
+  deploy to stop archiving. `gosu postgres wal-g backup-list` shows the base backups (newest ≤ 7
+  days old).
+- **Drill:** the Restore drill workflow runs monthly (quarterly after the first term) and on
+  demand: it restores the newest dump and, once `DRILL_WALG_PREFIX` is set, the newest WAL-G
+  backup plus WAL into throwaway containers and checks the live release and course count. It is
+  a no-op until the maintainer decides where production personal data may be restored (PRIV-01,
+  README "Restore drill"); until then do the drill by hand on an EU machine. Read its job summary
+  and log each run here:
 
 | Date | Backup file | Restore time | Result |
 |---|---|---|---|
