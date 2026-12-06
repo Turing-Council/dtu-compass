@@ -23,10 +23,10 @@ export function CourseCard({ c, i18n, thresholds }: { c: CourseHit; i18n: I18n; 
   const title = (i18n.locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code;
   const withheld = hidden ? r.hidden : few ? r.tooFew : undefined;
   return (
-    <li className="glass relative flex flex-col gap-3 rounded-lg border p-5 transition-colors hover:border-border-hover hover:bg-glass-hover">
+    <li className="glass relative flex flex-col gap-3 rounded-lg border p-5 transition-colors hover:border-border-hover hover:bg-glass-hover has-[a:focus-visible]:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
       <div className="flex flex-wrap items-center gap-2">
         <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
-        {c.ects != null && <Badge variant="neutral">{ects(c.ects, tag)} ECTS</Badge>}
+        {c.ects != null ? <Badge variant="neutral">{ects(c.ects, tag)} ECTS</Badge> : <span className="text-caption text-muted-foreground">{t.common.noData}</span>}
         {c.discontinued && <span className="label-mono text-muted-foreground">{t.course.discontinued}</span>}
       </div>
       <Link href={href(`/course/${c.code}`)} className="rounded-sm text-lg leading-snug font-semibold tracking-[-0.01em] text-pretty [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg hover:underline">

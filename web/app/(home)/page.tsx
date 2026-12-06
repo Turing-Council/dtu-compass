@@ -142,7 +142,7 @@ export default async function Home() {
             ))}
           </ol>
           <div className="mt-6 border-t pt-4">
-            <a href={href("/plan")} className={buttonVariants({ variant: "secondary" })}>
+            <a href={href("/plan")} className={cn(buttonVariants({ variant: "secondary" }), "border-border-strong")}>
               {h.planLink}
             </a>
           </div>

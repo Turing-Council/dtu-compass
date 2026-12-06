@@ -62,6 +62,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const counts = result instanceof ApiError ? undefined : (result.facet_counts ?? undefined);
 
   return (
+    <>
     <form id="search-form" action={href("/search")} method="get" role="search" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-10">
       <h1 className="text-h2">{s18.title}</h1>
       <div className="mt-4 flex max-w-3xl gap-2">
@@ -126,7 +127,6 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         </details>
 
         <section aria-labelledby="results-heading" className="min-w-0">
-          <AssistantIsland s={t.assistant} locale={i18n.locale} />
           <AskAssistant
             href={href("/connect")}
             studentHref={href("/plan")}
@@ -202,6 +202,9 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       </div>
       <AutoSubmit formId="search-form" />
     </form>
+    {/* Outside the form: the panel has its own form and is not part of the search landmark. */}
+    <AssistantIsland s={t.assistant} locale={i18n.locale} />
+    </>
   );
 }
 

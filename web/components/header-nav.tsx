@@ -38,9 +38,10 @@ export function HeaderNav({ label, items }: { label: string; items: { href: stri
 
 const SEARCH = 'main input[name="q"]';
 
-/** Typing somewhere else (the assistant box, a form field): leave Ctrl/⌘+K to it (e.g. macOS Ctrl+K kills to line end). */
+/** Typing somewhere else (the assistant box, a text field; not checkboxes or buttons): leave Ctrl/⌘+K to it (e.g. macOS Ctrl+K kills to line end). */
 function typingElsewhere(t: EventTarget | null) {
-  return t instanceof HTMLElement && (t.isContentEditable || t.matches("input, textarea, select")) && !t.matches(SEARCH);
+  const typing = "textarea, select, input:not([type]), input:is([type=text], [type=search], [type=email], [type=url], [type=tel], [type=password], [type=number])";
+  return t instanceof HTMLElement && (t.isContentEditable || t.matches(typing)) && !t.matches(SEARCH);
 }
 
 const noSubscribe = () => () => {};

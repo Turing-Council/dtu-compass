@@ -47,7 +47,7 @@ const en = {
   },
   search: {
     label: "Search courses",
-    lgPlaceholder: "Course code or name",
+    lgPlaceholder: "Code or name",
     button: "Search",
   },
   home: {
@@ -1034,7 +1034,7 @@ const da: Dict = {
   },
   search: {
     label: "Søg i kurser",
-    lgPlaceholder: "Kursusnummer eller navn",
+    lgPlaceholder: "Nummer eller navn",
     button: "Søg",
   },
   home: {
