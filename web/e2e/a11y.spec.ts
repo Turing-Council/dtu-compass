@@ -10,6 +10,8 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-prac
 const BLOCKING = new Set(process.env.A11Y_ALL ? ["minor", "moderate", "serious", "critical"] : ["serious", "critical"]);
 
 async function scan(page: Page, label: string) {
+  // Scan the settled page: the `reveal` stagger fades tiles in, and axe reads a half-faded tile as low contrast.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity));
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   const blocking = violations.filter((v) => BLOCKING.has(v.impact ?? ""));
   const detail = blocking.map(
@@ -39,6 +41,8 @@ async function reach(page: Page, url: string, heading: string | RegExp) {
   await page.goto(url);
   await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
 }
+
+const signIn = (p: Page) => p.context().addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
 
 const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "home", run: (p) => p.goto("/") },
@@ -76,6 +80,30 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     },
   },
   { name: "connect", run: (p) => p.goto("/connect") },
+  {
+    name: "account, signed in",
+    run: async (p) => {
+      await signIn(p);
+      await reach(p, "/account", "Account");
+      await expect(p.getByText("Claude Code on my laptop")).toBeVisible(); // the token list has loaded
+    },
+  },
+  {
+    name: "approvals, signed in",
+    run: async (p) => {
+      await signIn(p);
+      await reach(p, "/approvals", "Approvals");
+      await expect(p.getByRole("button", { name: "Approve" })).toBeVisible();
+    },
+  },
+  {
+    name: "privacy, signed in (export and delete)",
+    run: async (p) => {
+      await signIn(p);
+      await p.goto("/privacy");
+      await expect(p.getByRole("button", { name: "Delete my account" })).toBeVisible();
+    },
+  },
   { name: "not found", run: (p) => p.goto("/no-such-page") },
   { name: "home (da)", run: (p) => p.goto("/da") },
   { name: "search (da)", run: (p) => p.goto("/da/search?q=algorithms") },

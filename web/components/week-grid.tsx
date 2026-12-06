@@ -34,13 +34,13 @@ export function WeekGrid({
         const mine = alt.map(slotCell).filter((c) => c !== null);
         const rows = mine.some((c) => c.half === 2) ? [0, 1, 2] : [0, 1];
         return (
-          <table key={`${season}-${alt.join()}`} className="border-separate border-spacing-0.5 text-center">
+          <table key={`${season}-${alt.join()}`} className="border-separate border-spacing-1 text-center">
             <caption className="label-mono mb-1 text-left text-muted-foreground">{caption}</caption>
             <thead>
               <tr>
                 <td />
                 {days.map((d) => (
-                  <th key={d} scope="col" className="w-9 text-caption font-normal text-muted-foreground">
+                  <th key={d} scope="col" className="label-mono w-11 pb-1 font-normal text-muted-foreground sm:w-14">
                     {d}
                   </th>
                 ))}
@@ -49,7 +49,7 @@ export function WeekGrid({
             <tbody>
               {rows.map((half) => (
                 <tr key={half}>
-                  <th scope="row" className="pr-1 text-right font-mono text-label font-normal text-muted-foreground tabular-nums">
+                  <th scope="row" className="pr-1 text-right font-mono text-label font-normal whitespace-nowrap text-muted-foreground tabular-nums">
                     {half === 2 ? "18–22" : HALVES[half]}
                   </th>
                   {days.map((d, day) => {
@@ -58,8 +58,9 @@ export function WeekGrid({
                       <td
                         key={d}
                         className={cn(
-                          "h-7 rounded-sm font-mono text-label",
-                          hit ? "bg-primary text-primary-foreground" : "border border-dashed",
+                          "h-9 rounded-md font-mono text-label",
+                          // Booked: an indigo fill with white text (the code says it, not the colour); free: a dashed glass cell.
+                          hit ? "bg-accent-cse text-white shadow-[0_0_16px_-4px_var(--glow)]" : "border border-dashed bg-glass",
                         )}
                       >
                         {hit ? `${season}${hit.block}` : null}

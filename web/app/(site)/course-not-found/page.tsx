@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { getI18n } from "@/lib/i18n-server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -35,22 +37,30 @@ export default async function CourseNotFound() {
   const { code = "", year, suggestions = [], available_years: years = [] } = readMiss((await headers()).get("x-course-miss"));
   const c = t.notFound;
 
+  const chip = "label-mono inline-flex min-h-11 items-center rounded-full border border-border-strong bg-glass px-4 text-foreground hover:bg-glass-hover";
+
   return (
-    <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-14 sm:px-6">
-      <p className="label-mono text-muted-foreground">404</p>
-      <h1 className="mt-3 text-h1 [overflow-wrap:anywhere]">
-        {years.length > 0 && year ? c.notOffered(code, year) : code ? c.noCourse(code) : c.courseTitle}
-      </h1>
+    <EmptyState
+      eyebrow="404"
+      title={years.length > 0 && year ? c.notOffered(code, year) : code ? c.noCourse(code) : c.courseTitle}
+      actions={
+        <>
+          <Link href={href(code ? `/search?q=${encodeURIComponent(code.slice(0, 3))}` : "/search")} className={buttonVariants({ size: "lg" })}>
+            {c.searchCatalogue}
+          </Link>
+          <Link href={href("/")} className={buttonVariants({ variant: "secondary", size: "lg" })}>
+            {c.home}
+          </Link>
+        </>
+      }
+    >
       {years.length > 0 ? (
         <>
-          <p className="mt-3 text-muted-foreground">{c.years}</p>
-          <ul className="mt-4 flex flex-wrap gap-2">
+          <p>{c.years}</p>
+          <ul className="mt-4 flex flex-wrap justify-center gap-2">
             {years.map((y, i) => (
               <li key={y}>
-                <Link
-                  href={href(i === 0 ? `/course/${code}` : `/course/${code}/${y}`)}
-                  className="label-mono inline-flex min-h-11 items-center text-link underline"
-                >
+                <Link href={href(i === 0 ? `/course/${code}` : `/course/${code}/${y}`)} className={chip}>
                   {y}
                 </Link>
               </li>
@@ -59,15 +69,15 @@ export default async function CourseNotFound() {
         </>
       ) : (
         <>
-          <p className="mt-3 text-muted-foreground">{c.unknownCode}</p>
+          <p>{c.unknownCode}</p>
           {suggestions.length > 0 && (
             <>
-              <h2 className="mt-8 font-medium">{c.didYouMean}</h2>
-              <ul className="mt-3 flex flex-col gap-2">
+              <h2 className="mt-8 font-medium text-foreground">{c.didYouMean}</h2>
+              <ul className="mt-3 flex flex-col items-center gap-1">
                 {suggestions.map((s) => (
                   <li key={s.code}>
-                    <Link href={href(`/course/${s.code}`)} className="text-link underline">
-                      <span className="label-mono">{s.code}</span> {locale === "da" ? (s.title_da ?? s.title_en) : (s.title_en ?? s.title_da)}
+                    <Link href={href(`/course/${s.code}`)} className="inline-flex min-h-11 items-center text-link underline">
+                      <span className="label-mono">{s.code}</span>&nbsp;{locale === "da" ? (s.title_da ?? s.title_en) : (s.title_en ?? s.title_da)}
                     </Link>
                   </li>
                 ))}
@@ -76,11 +86,6 @@ export default async function CourseNotFound() {
           )}
         </>
       )}
-      <p className="mt-8">
-        <Link href={href(code ? `/search?q=${encodeURIComponent(code.slice(0, 3))}` : "/search")} className="text-link underline">
-          {c.searchCatalogue}
-        </Link>
-      </p>
-    </div>
+    </EmptyState>
   );
 }
