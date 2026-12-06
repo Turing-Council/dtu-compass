@@ -3,15 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-caption font-medium whitespace-nowrap transition-[transform,background-color,color,border-color] duration-150 ease-out select-none active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-caption font-medium whitespace-nowrap transition-[transform,background-color,color,border-color,box-shadow] duration-150 ease-out select-none active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        outline: "border-input bg-transparent hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent",
-        ghost: "hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent",
-        destructive: "border-destructive bg-transparent text-foreground hover:bg-accent",
+        outline: "border-input bg-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",
+        secondary: "glass border-border-strong text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover",
+        ghost: "hover:bg-glass-hover aria-expanded:bg-glass-hover",
+        // Glass pill with an indigo glow; pair it with a sparkle icon (the assistant's entry points).
+        assistant: "glass border-glow/40 text-foreground shadow-[0_0_24px_-6px_var(--glow)] hover:border-glow/70 hover:bg-glass-hover",
+        destructive: "border-destructive bg-transparent text-foreground hover:bg-glass-hover",
         link: "text-link underline underline-offset-4 hover:no-underline",
       },
       size: {
@@ -32,7 +34,7 @@ const buttonVariants = cva(
   }
 )
 
-/** Brand button: navy on paper, white on navy. Presses scale to 0.97. Variants: default, outline, secondary, ghost, destructive, link. */
+/** Pill button (DESIGN.md): primary is white on navy, navy on paper; secondary a glass pill; `assistant` a glowing glass pill. Presses scale to 0.97. Variants: default, outline, secondary, ghost, assistant, destructive, link. */
 function Button({
   className,
   variant = "default",

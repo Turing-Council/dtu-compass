@@ -28,7 +28,7 @@ export function SearchForm({
         <SearchIcon
           aria-hidden
           className={cn(
-            "pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground",
+            "pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-muted-foreground", // z-10: the glass input (backdrop-filter) would paint over it
             lg ? "size-5" : "size-4",
           )}
         />
