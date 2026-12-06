@@ -121,6 +121,14 @@ test("cn (lib/utils.ts) knows every type-scale size defined in globals.css", () 
   for (const size of new Set(sizes)) assert.match(utils, new RegExp(`"${size}"`), `add "${size}" to cn in lib/utils.ts`);
 });
 
+// Light theme: glass is white like the card, so the pill edge (secondary button, ⌘K pill) is what shows the control.
+test("light: --border-strong on --card, --glass and --background >= 3:1", () => {
+  for (const bg of ["card", "glass", "background"]) {
+    const ratio = contrast(tokens["border-strong"].light, solid(bg, "light"));
+    assert.ok(ratio >= UI, `border-strong on ${bg}: ${ratio.toFixed(2)}:1`);
+  }
+});
+
 // Worst case for glass text: a hovered glass card under the brightest part of the aurora.
 for (const scheme of ["light", "dark"]) {
   test(`${scheme}: text stays AA on hovered glass over the aurora`, () => {

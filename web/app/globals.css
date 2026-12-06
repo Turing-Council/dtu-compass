@@ -68,10 +68,11 @@
   --surface-raised: light-dark(#ffffff, #17225d);
   --skeleton: light-dark(#dcdde6, #ffffff14);
 
-  /* Lines and focus (non-text: need 3:1). Border is the hairline; border-strong the secondary button edge. */
+  /* Lines and focus (non-text: need 3:1). Border is the hairline; border-strong the pill edge (secondary button,
+     ⌘K pill, neutral tag), 3:1 in light where the glass fill is white like the card. */
   --border: light-dark(#030f4f1a, #ffffff1a);
   --border-hover: light-dark(#030f4f2e, #ffffff2e);
-  --border-strong: light-dark(#030f4f26, #ffffff26);
+  --border-strong: light-dark(#8187a7, #ffffff26);
   --input: light-dark(#8187a7, #8187a7);
   --ring: light-dark(#2f3eea, #6f7bff);
   --focus-shadow: light-dark(#030f4f1f, #02092f99);
@@ -114,7 +115,7 @@
   --aurora-b: light-dark(#c3c6ec33, #c3c6ec14);
   --dot: light-dark(#030f4f0a, #ffffff0a);
 
-  /* Cards, panels and modals 16 px; inputs and tags 8 px (rounded-md); buttons and chips are pills. */
+  /* Cards, panels and modals 16 px; inputs and tags 8 px (rounded-md here = DESIGN.md rounded.DEFAULT); buttons and chips are pills. */
   --radius: 1rem;
 
   --sidebar: var(--card);
@@ -293,9 +294,7 @@
 @utility glass {
   background-color: var(--glass);
   backdrop-filter: blur(16px);
-}
-@supports not (backdrop-filter: blur(1px)) {
-  .glass {
+  @supports not (backdrop-filter: blur(1px)) {
     background-color: var(--surface-raised);
   }
 }

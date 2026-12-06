@@ -21,7 +21,7 @@ export async function SiteHeader() {
     { href: href("/compare"), text: t.header.compare },
   ];
   return (
-    <header className="border-b bg-background/60 text-foreground backdrop-blur-md">
+    <header className="border-b bg-background/60 text-foreground">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-3 sm:gap-x-8 sm:px-6">
         <Link href={href("/")} className="-m-1 flex items-center gap-2.5 rounded-md p-1 text-lg font-bold tracking-[-0.02em]">
           <CompassMark small className="size-8" />

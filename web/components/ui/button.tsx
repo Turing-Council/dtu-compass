@@ -9,7 +9,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
         outline: "border-input bg-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",
-        secondary: "glass border-border-strong text-foreground hover:border-border-hover hover:bg-glass-hover aria-expanded:bg-glass-hover",
+        secondary: "glass border-border-strong text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover",
         ghost: "hover:bg-glass-hover aria-expanded:bg-glass-hover",
         // Glass pill with an indigo glow; pair it with a sparkle icon (the assistant's entry points).
         assistant: "glass border-glow/40 text-foreground shadow-[0_0_24px_-6px_var(--glow)] hover:border-glow/70 hover:bg-glass-hover",
