@@ -14,7 +14,7 @@ from starlette.routing import Route
 
 import dtuca.tools  # noqa: F401  (registers the tools)
 from dtuca import auth
-from dtuca.api import clientip, observability
+from dtuca.api import account, assistant, clientip, observability, web_auth
 from dtuca.api.limits import BodyLimit
 from dtuca.api.mcp import McpEndpoint, security_from_env
 from dtuca.api.rest import NO_STORE, mount_rest
@@ -70,6 +70,8 @@ def create_app(
         feedback.check_env()
         ratelimit.check_env()
         auth.check_env()
+        web_auth.check_env()
+        assistant.check_env()
         owned = None
         if snapshots is None and os.environ.get("DATABASE_URL"):
             owned = SnapshotHolder.from_env()
@@ -141,12 +143,17 @@ def create_app(
     @app.get("/.well-known/oauth-protected-resource", include_in_schema=False)
     @app.get("/.well-known/oauth-protected-resource/mcp", include_in_schema=False)
     async def protected_resource() -> JSONResponse:
-        """RFC 9728 metadata for ``/mcp``; names no authorisation server yet (dtuca.auth). Cached
-        only when ``PUBLIC_API_URL`` is configured: the development fallback is not canonical."""
+        """RFC 9728 metadata for ``/mcp``; names the council issuer when ``OIDC_ISSUER`` is set
+        (dtuca.auth). Cached only when ``PUBLIC_API_URL`` is configured: the development fallback
+        is not canonical."""
         cache = {"Cache-Control": "public, max-age=300"} if auth.configured_origin() else NO_STORE
         return JSONResponse(auth.resource_metadata(auth.public_origin()), headers=cache)
 
     mount_rest(app, registry)
+    if web_auth.enabled():  # off: none of /api/auth/* exists
+        app.include_router(web_auth.router)
+    app.include_router(assistant.router)
+    app.include_router(account.router)
     # POST only: stateless JSON mode never streams, so GET gets 405 instead of an open SSE stream.
     app.router.routes.append(Route("/mcp/public", mcp.asgi, methods=["POST"]))
     app.router.routes.append(Route("/mcp", mcp_signed_in.asgi, methods=["POST"]))

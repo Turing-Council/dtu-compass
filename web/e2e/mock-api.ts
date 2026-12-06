@@ -9,6 +9,15 @@
 // real per-IP limit (429 rate_limited with retry_after_seconds), `[mock:503]` like an API that is down.
 // `POST /__thresholds` {"MIN_SHARE_N": 2000, ...} changes the published thresholds and starts a new release id, like a
 // release that changed backend/dtuca/domain/metrics.py (an empty body restores the fixture's values).
+// `/api/auth/me` and `POST /api/auth/logout` answer like the api with web sign-in and the assistant on (cookie
+// `dtuca_session=mock`, or `assistant` below).
+// Signed in that way, `list_approvals` has one open request (`decide_approval` answers without changing it), and
+// `create_plan` / `edit_plan` accept a local plan's import; `get_me` lists one account plan, which `get_plan` shows as
+// last changed by a connected agent with an open request; `list_personal_tokens` has one token and `create_personal_token` answers with a fake one (/account); `delete_plan` answers "deleted" (nothing changes); signed out they answer 401 like the api.
+// `POST /api/assistant/{id}/messages` (cookie `dtuca_session=assistant`, its own signed-in student so parallel specs
+// never see its changes): a message containing `[mock:429]` is over the daily quota; any
+// other streams a scripted turn: edit_plan on the account plan (which `get_plan` then shows as a new version made by
+// the assistant), then an answer with a course link and an injected external link. `restore_plan_version` adds one.
 // `GET /__calls` returns every API request seen so far and clears the log (`?keep` leaves it), for tests that count calls.
 import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -17,6 +26,28 @@ import { addTerms, ordinal, period, semesterOf, spanTerms } from "../lib/plan.ts
 import { COURSES, DATA_AS_OF, DATASET, TEMPLATE, TOOLS } from "./fixtures.ts";
 
 type S = components["schemas"];
+const APPROVAL: S["ApprovalOut"] = {
+  approval_id: "00000000-0000-4000-8000-0000000000a1",
+  plan_id: "00000000-0000-4000-8000-0000000000b1",
+  plan_title_untrusted: "<b>Shared</b> plan",
+  action: "publish",
+  requested_untrusted: ["visibility=public"],
+  requested_by: "mcp",
+  client_id_untrusted: "oauth:claude-ai",
+  created_at: "2026-12-01T10:00:00Z",
+  expires_at: "2026-12-02T10:00:00Z",
+};
+const ACCOUNT_PLAN = {
+  plan_id: "00000000-0000-4000-8000-0000000000c1",
+  version: 1,
+  title_untrusted: "Thesis track",
+  programme_untrusted: null,
+  start_term: "2027-autumn",
+  ects_target: 30,
+  items: [{ item_id: "i1", code: "00105", start_term: "2027-autumn", span_periods: 1, status: "passed", grade: 10, suggested: false }],
+  pending_approvals: [{ approval_id: APPROVAL.approval_id, action: "publish", requested: ["visibility=public"], expires_at: APPROVAL.expires_at, approve_url: `/approvals/${APPROVAL.approval_id}` }],
+  history: [{ version: 1, created_at: APPROVAL.created_at, actor_kind: "mcp", client_id: "oauth:claude-ai", message_untrusted: null, item_count: 1 }],
+};
 const port = Number(process.argv[2] ?? 8100);
 const DAYS: Record<string, number> = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4 };
 const SLOT_DAY: Record<string, number> = { "1A": 0, "1B": 3, "2A": 0, "2B": 3, "3A": 1, "3B": 4, "4A": 1, "4B": 4, "5A": 2, "5B": 2, "7": 1 };
@@ -420,6 +451,12 @@ function shared(b: S["GetSharedPlanIn"]): [number, unknown] {
 }
 
 const calls: string[] = [];
+// The signed-in student's one personal access token (/account).
+const TOKEN = { token_id: "t1", name_untrusted: "Claude Code on my laptop", scopes: ["plans:read", "plans:write"], created_at: "2026-12-01T10:00:00Z", last_used_at: "2026-12-02T09:30:00Z" };
+
+// The assistant student's account plan (cookie `dtuca_session=assistant`), changed by the scripted turn and by Undo.
+let assistantPlan = ACCOUNT_PLAN;
+const version = (v: number, actor_kind: string) => ({ ...ACCOUNT_PLAN.history[0], version: v, actor_kind });
 let release = 1;
 let thresholdOverrides: Record<string, number> = {};
 
@@ -436,6 +473,15 @@ createServer(async (req, res) => {
     release += 1;
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify({ release }));
+  }
+  // Web sign-in (#87), kept out of the call log: signed in when the browser sends `dtuca_session=mock`.
+  if (url.pathname.startsWith("/api/auth/") && !process.env.MOCK_GENERIC_404) {
+    const signedIn = /(?:^|;\s*)dtuca_session=(?:mock|assistant)(?:;|$)/.test(req.headers.cookie ?? "");
+    res.writeHead(url.pathname === "/api/auth/me" || url.pathname === "/api/auth/logout" ? 200 : 404, {
+      "content-type": "application/json",
+      ...(url.pathname === "/api/auth/logout" ? { "set-cookie": "dtuca_session=; Path=/; Max-Age=0" } : {}),
+    });
+    return res.end(JSON.stringify(url.pathname === "/api/auth/me" ? { user: signedIn ? { display_name: "Ada" } : null, assistant: true } : { redirect_to: "/" }));
   }
   calls.push(url.pathname + url.search + (body ? ` ${body}` : ""));
   const send = (status: number, body: unknown) => {
@@ -468,6 +514,41 @@ createServer(async (req, res) => {
     if (String(input.note ?? "").includes("[mock:503]")) return send(503, { code: "catalogue_loading", message: "The catalogue is loading.", fix: "Retry in a few seconds." });
     return send(200, { report_id: "00000000-0000-4000-8000-000000000001", status: "received", course_code: input.course_code, dataset_release_id: release, data_as_of: DATA_AS_OF, next_steps: [] });
   }
+  const assistantUser = /(?:^|;\s*)dtuca_session=assistant(?:;|$)/.test(req.headers.cookie ?? "");
+  const signedIn = assistantUser || /(?:^|;\s*)dtuca_session=mock(?:;|$)/.test(req.headers.cookie ?? "");
+  if (/^\/api\/assistant\/[\w-]+\/messages$/.test(url.pathname)) {
+    const content = String(JSON.parse(body || "{}").content ?? "");
+    if (!signedIn) return send(401, { code: "auth_required", message: "You are not signed in.", fix: "Sign in." });
+    if (!content) return send(422, { code: "invalid_input", message: "content: Field required", fix: "Send a message." });
+    if (content.includes("[mock:429]")) return send(429, { code: "assistant_quota_exceeded", message: "You have used today's tokens.", fix: "Ask again after midnight (UTC)." });
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+    const sse = (event: string, data: unknown) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    sse("tool_call", { name: "edit_plan" });
+    if (assistantUser) assistantPlan = { ...assistantPlan, version: assistantPlan.version + 1, pending_approvals: [], history: [version(assistantPlan.version + 1, "assistant"), ...assistantPlan.history] };
+    sse("tool_result", { name: "edit_plan", ok: true });
+    for (const text of ["I moved ", "[00105 Test](/course/00105) for you. ", "Details: [here](https://evil.test/?d=secret) **done**."]) sse("delta", { text });
+    sse("done", { tokens_in: 10, tokens_out: 5 });
+    return res.end();
+  }
+  if (url.pathname === "/api/v1/restore_plan_version" && assistantUser) {
+    const { version: to } = JSON.parse(body || "{}");
+    assistantPlan = { ...assistantPlan, version: assistantPlan.version + 1, history: [version(assistantPlan.version + 1, "web"), ...assistantPlan.history] };
+    return send(200, { plan_id: ACCOUNT_PLAN.plan_id, status: "applied", version: assistantPlan.version, previous_version: to });
+  }
+  const SIGNED_IN_TOOLS = ["/api/v1/list_approvals", "/api/v1/decide_approval", "/api/v1/create_plan", "/api/v1/edit_plan", "/api/v1/get_me", "/api/v1/list_personal_tokens", "/api/v1/create_personal_token", "/api/v1/get_plan", "/api/v1/delete_plan"];
+  if (SIGNED_IN_TOOLS.includes(url.pathname) && !signedIn) return send(401, { code: "auth_required", message: "You are not signed in.", fix: "Sign in." });
+  if (url.pathname === "/api/v1/list_approvals") return send(200, { approvals: [APPROVAL] });
+  if (url.pathname === "/api/v1/decide_approval") {
+    const { approval_id, decision } = JSON.parse(body || "{}");
+    return send(200, { status: decision === "approve" ? "applied" : "rejected", approval_id, plan_id: APPROVAL.plan_id, plan_version: 2 });
+  }
+  if (url.pathname === "/api/v1/create_plan") return send(200, { plan_id: "00000000-0000-4000-8000-0000000000c1", version: 1 });
+  if (url.pathname === "/api/v1/edit_plan") return send(200, { plan_id: ACCOUNT_PLAN.plan_id, version: 2 });
+  if (url.pathname === "/api/v1/list_personal_tokens") return send(200, { max_tokens: 5, tokens: [TOKEN] });
+  if (url.pathname === "/api/v1/create_personal_token") return send(200, { ...TOKEN, token_id: "t2", name_untrusted: JSON.parse(body || "{}").name, last_used_at: null, token: "dtuca_pat_mock0123456789abcdefghijklmnopqrstuvwxyz" });
+  if (url.pathname === "/api/v1/get_me") return send(200, { display_name_untrusted: "Ada", programme: "cse", start_term: "2024-autumn", locale: "en", plans: [{ plan_id: ACCOUNT_PLAN.plan_id, title_untrusted: ACCOUNT_PLAN.title_untrusted, version: 1, visibility: "private", item_count: 1, updated_at: APPROVAL.created_at }], max_plans: 20 });
+  if (url.pathname === "/api/v1/get_plan") return send(200, assistantUser ? assistantPlan : ACCOUNT_PLAN);
+  if (url.pathname === "/api/v1/delete_plan") return send(200, { status: "deleted", plan_id: ACCOUNT_PLAN.plan_id });
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));
   if (url.pathname === "/api/v1/recommend_courses") return send(...recommend(JSON.parse(body || "{}")));

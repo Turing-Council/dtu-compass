@@ -1,39 +1,39 @@
 import Link from "next/link";
+import { AccountControl } from "@/components/account-control";
 import { CompassMark } from "@/components/compass-mark";
+import { CommandPill, HeaderNav } from "@/components/header-nav";
 import { LocaleSwitch } from "@/components/locale-switch";
-import { SearchForm } from "@/components/search-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getI18n } from "@/lib/i18n-server";
 
 /**
- * Global header: always navy (`scheme-dark`), with the mark, course search, "Connect your AI", the language
- * switch and the theme switch. `search={false}` hides the search box (the home page has its own).
+ * Global header, part of the canvas (translucent, hairline bottom border; follows the theme): the mark and
+ * wordmark, the nav (Search, Discover, Planner, Compare) with the current one underlined, a "Command ⌘K" pill
+ * that opens the search palette, the language switch, the theme switch and sign-in (only when
+ * the api offers it).
  */
-export async function SiteHeader({ search = true }: { search?: boolean }) {
-  const i18n = await getI18n();
-  const { t, locale, href } = i18n;
+export async function SiteHeader() {
+  const { t, locale, href } = await getI18n();
+  const nav = [
+    { href: href("/search"), text: t.header.search },
+    { href: href("/discover"), text: t.header.discover },
+    { href: href("/plan"), text: t.header.plan },
+    { href: href("/compare"), text: t.header.compare },
+  ];
   return (
-    <header className="scheme-dark border-b bg-background text-foreground">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-3 px-4 sm:gap-x-6 py-3 sm:px-6">
-        <Link href={href("/")} className="-m-1 flex items-center gap-2.5 rounded-md p-1 font-semibold tracking-[-0.01em]">
-          <CompassMark tile={false} small className="size-7" />
-          {/* Below 420 px the mark alone, so the nav stays on the same row (the name is still the link's label). */}
+    <header className="border-b bg-background/60 text-foreground">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-3 sm:gap-x-8 sm:px-6">
+        <Link href={href("/")} className="-m-1 flex items-center gap-2.5 rounded-md p-1 text-lg font-bold tracking-[-0.02em]">
+          <CompassMark small className="size-8" />
+          {/* Below 420 px the mark alone (the name is still the link's label). */}
           <span className="max-[419px]:sr-only">DTU Compass</span>
         </Link>
-        {search && <SearchForm i18n={i18n} className="order-last basis-full md:order-none md:max-w-sm md:flex-1 md:basis-auto" />}
-        {/* Phones: one row next to the mark; "Connect your AI" is also in the footer. */}
+        <HeaderNav label={t.header.nav} items={nav} />
         <div className="ml-auto flex items-center gap-2.5 whitespace-nowrap sm:gap-4">
-          <a href={href("/plan")} className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline">
-            {t.header.plan}
-          </a>
-          <a href={href("/discover")} className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline">
-            {t.header.discover}
-          </a>
-          <a href={href("/connect")} className="-m-1 hidden rounded-md p-1 text-caption underline-offset-4 hover:underline sm:inline">
-            {t.header.connect}
-          </a>
+          <CommandPill href={href("/search")} text={t.header.command} label={t.header.commandLabel} palette={t.header.palette} />
           <LocaleSwitch to={locale === "da" ? "en" : "da"} text={t.header.switchText} label={t.header.switchLabel} />
           <ThemeToggle texts={{ names: t.header.theme, label: t.header.themeLabel, title: t.header.themeTitle }} />
+          <AccountControl texts={{ signIn: t.header.signIn, signOut: t.header.signOut, signedInAs: t.header.signedInAs, account: t.header.account }} accountHref={href("/account")} />
         </div>
       </div>
     </header>

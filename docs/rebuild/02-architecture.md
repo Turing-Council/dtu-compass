@@ -29,7 +29,7 @@ flowchart LR
   end
   API --> PG[(Postgres)]
   API --> LLM[OpenAI-compatible LLM endpoint]
-  API -. JWT validation .-> IDP[Auth broker<br/>chosen in M0 spike]
+  API -. JWT validation .-> IDP[Council Keycloak<br/>id.turingcouncil.com]
   IDP --> DTU[DTU SSO / Entra ID]
   PIPE[pipeline job<br/>scheduled container] --> RAW[(Raw HTML store)]
   PIPE --> PG
@@ -42,7 +42,7 @@ flowchart LR
 | `api` | Python 3.14 (one release behind current), FastAPI, Pydantic v2, SQLAlchemy 2, official `mcp` SDK (pinned to a version supporting the target MCP revision), `openai` SDK, onnxruntime | REST, both MCP endpoints, assistant loop, resource server, catalogue in memory | Stateless replicas (gunicorn + uvicorn workers) |
 | `pipeline` | Same Python package, httpx (async), selectolax | Fetch, parse, normalise, validate, publish datasets; compute embeddings | One scheduled job, never more than one at a time (Postgres advisory lock) |
 | Postgres 18 (one release behind current) | Managed if available, otherwise a container with WAL archiving | Dataset releases, users, plans, plan versions, sessions, quotas, conversations | Vertical; one primary is enough (§9) |
-| Auth broker | Keycloak first (experimental flags for Client ID Metadata Documents and RFC 8707), Zitadel as the alternative (it has dynamic registration but, per the second review, no CIMD yet), **decided by the M0 auth spike**; first needed in M3, not at launch | Federates "Sign in with DTU"; OAuth 2.1 authorisation server for the web app and MCP clients | 2 replicas on a shared database (sign-in must survive registration week) |
+| Auth broker | Keycloak (experimental flags for Client ID Metadata Documents and RFC 8707), the **shared Turing Council instance**, realm `turing-council` (#79, #87, ADR-010); first needed in M3, not at launch | Federates "Sign in with DTU"; OAuth 2.1 authorisation server for the web app and MCP clients | One replica on the council VM with its own Postgres, run outside this repo (`Turing-Council/identity`). No HA: while it is down, personal access tokens, `/mcp/public` and the public site keep working |
 | Raw store | Filesystem volume on the pipeline host (S3-compatible bucket optional) | Saved fetched HTML for re-parsing and debugging | — |
 
 **Why a broker instead of writing our own OAuth server:** MCP clients need an authorisation server with PKCE and client registration (Client ID Metadata Documents and/or dynamic registration). DTU's identity provider is unlikely to offer that to arbitrary MCP clients, and a self-written authorisation server would be the riskiest code in the system. Support for these features in Keycloak and Zitadel is still partly experimental, so the choice is made by a time-boxed spike, not assumed (§13 M0).
@@ -54,7 +54,7 @@ flowchart LR
 - **Agent writes on `/mcp`:** personal access tokens only. The student creates a token on `/connect` and pastes it into their MCP client once.
 - **When to revisit:** re-run the spike when Claude and ChatGPT reliably support Client ID Metadata Documents; then add the broker for MCP OAuth without changing the tools.
 
-The api validates tokens through one `auth.py` module, so either path plugs in without touching the tools.
+The api validates tokens through one `auth.py` module, so either path plugs in without touching the tools. Leaving `OIDC_ISSUER` unset on the api is that fallback for `/mcp` (PATs only) and the rollback switch (ADR-010).
 
 ## 2. Repository layout
 
@@ -110,14 +110,15 @@ vocabulary_map(kind[study_line|person_slug|...], raw_value, canonical_value)   -
 
 ```
 app_user(id uuid, idp_subject unique, display_name, programme_code, start_term, locale,
-         aggregate_opt_in bool default false, created_at, deleted_at)
-web_session(id, user_id, refresh_token_enc, expires_at)            -- cookie holds only the opaque id
+         aggregate_opt_in bool default false, created_at, deleted_at)  -- deleted_at unused (ADR-010 amendment)
+web_session(id, user_id, refresh_token_enc, expires_at, auth_time)  -- cookie holds only the opaque id
 plan(id uuid, owner_id, title, description, programme_code, start_term, visibility[private|unlisted|public],
      slug unique (random ≥96 bits, base62, resettable), share_grades bool, forked_from_id, template_kind[null|starter|curated],
      tags text[], ects_target smallint default 30, star_count, fork_count, hidden_at, version int, created_at, updated_at)
 plan_item(plan_id, item_id, course_code, start_term, span_periods, status[planned|enrolled|passed|failed], grade smallint null, suggested bool, position)
 plan_version(plan_id, version, items_json, meta_json, actor_user_id, actor_kind[web|assistant|mcp], client_id, created_at)
-pending_approval(id, plan_id, action[publish|unlist|share_grades|delete], requested_by_kind, client_id, expires_at, decided_at, decision)
+pending_approval(id, plan_id, action[publish|unlist|share_grades|delete|edit], change_json, requested_by_kind, client_id, expires_at,
+                 decided_at, decision[approved|rejected|stale])
 plan_star(plan_id, user_id)  ·  plan_report(plan_id, reporter_id, reason, created_at, resolved_at)
 personal_token(id, user_id, name, hash, scopes[], last_used_at, revoked_at)
 assistant_conversation(id, user_id, context jsonb, created_at)  ·  assistant_message(conv_id, role, content jsonb, tokens_in, tokens_out, created_at)
@@ -144,8 +145,10 @@ How the requirements map onto these tables:
   - They live in localStorage in the same JSON shape.
   - They can be exported as a URL-encoded link or JSON (Safari may evict localStorage after 7 days; PLAN-01).
   - A browser holds up to 5 local plans. Opening an import link shows a preview and adds the plan alongside the others; nothing is overwritten.
-  - On login the student chooses which local plans to import; each becomes `create_plan(from_plan_json)`.
+  - Signed in, the planner offers each local plan "Import as new plan" or "Discard"; nothing is imported without that click. An import is `create_plan(from_plan_json)` without grades (which `create_plan` refuses from JSON) followed by one `edit_plan` that puts them back; the local copy is removed only after both succeeded.
+- **Account plans in the planner:** signed in, `/plan` lists the account's plans (`get_me`) next to the local ones, labelled by where they live; local plans draw at once and the newest-changed account plan opens when `get_me` answers. An open account plan is kept in memory only (never in localStorage) with the same undo steps as a local plan; changes are saved 400 ms after the last one, one call at a time, as one `edit_plan` (`set_meta` for title or target, `replace_items` for the items, item ids kept) with `expect_version`. On `version_conflict` (an agent, the assistant or another tab changed it) or a refused change (422) the plan is reloaded and the student told; their last change is not saved. 429, 5xx or no network retry after `Retry-After`, else 1 s doubling; 401 asks to sign in again; 404 closes the plan (deleted elsewhere). While a change is unsaved, leaving the page or switching plans asks first. New plans go to the account (`create_plan`, as an import), and delete is `delete_plan`. When the newest `plan_version` is not `actor_kind=web`, the planner says the assistant or a connected agent changed it last. Signed out or without web sign-in (`get_me` answers 401), none of this shows.
 - **`pending_approval`:** holds owner-approval actions requested by agents or the assistant (AGT-08, §6).
+- **Account deletion (ACC-04):** deletes the `app_user` row. Public or link-only plans the student keeps lose their owner (`owner_id` NULL, `template_kind` NULL), their grades and their open approvals; their `plan_version` rows stay with `actor_user_id` NULL as the audit trail (SEC-05). Every other plan, the sessions and the tokens cascade; `llm_usage_daily` keeps its rows with `user_id` NULL. A later web sign-in creates a fresh account (ADR-010 amendment).
 - **`feedback` (FDB-01–FDB-04):** stores data-issue reports, UI feedback, assistant/recommender votes and in-session micro-survey responses. `source`, `course_code`, `dataset_release_id` and `sentry_event_id` are real indexed columns for triage and grouping; `context` holds scrubbed `route` (`#v1…` plan hashes stripped and `/s/{slug}` link-only share URLs redacted to `/s/[redacted]`), `app_version`, `viewport`, `theme`, `locale` and `is_signed_in` (boolean). New rows fire an async webhook to a private Turing Council Discord channel (never auto-creating public GitHub issues); 3+ reports on the same `(course_code, dataset_release_id)` are surfaced as a triage hint, not an alarm. Entire rows (including free-text `message`) are purged or redacted after 90 days or upon resolution.
 
 ## 4. Catalogue serving (the hot path)
@@ -269,8 +272,8 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 | `edit_plan(plan_id, ops[1..100], expect_version?, message?, return_plan=false)` | Atomic batch of changes | **Ops:** <br>• `add {code, start_term, status?, grade?, suggested?}` returns new `item_id`s <br>• `remove {item_id}` <br>• `update {item_id, start_term?, status?, grade?, suggested?}` <br>• `set_meta {title?, description?, programme?, start_term?, tags?, ects_target?}` <br>• `replace_items {items[]}` <br>**Semantics:** see §5.2. |
 | `restore_plan_version(plan_id, version, expect_version)` | Undo or redo for agents | |
 | `star_plan(slug, starred)` | Star or unstar a plan | |
-| `set_sharing(plan_id, visibility?, share_grades?, reset_link?)` | All sharing changes in one tool | **Owner approval:** making a plan public or unlisted, or turning on `share_grades`, creates one `pending_approval` for the whole call. <br>**Applied directly:** making a plan private, turning grades off and resetting the link, because they only reduce exposure. A call mixing both waits for approval as a whole. <br>**Replaces:** `set_plan_visibility`. |
-| `delete_plan(plan_id)` | Delete a plan | Always requires owner approval. |
+| `set_sharing(plan_id, visibility?, share_grades?, reset_link?)` | All sharing changes in one tool | **Owner approval:** from an agent, making a plan public or unlisted, or turning on `share_grades`, creates one `pending_approval` for the whole call; the owner's own web session applies it directly. <br>**Applied directly:** making a plan private, turning grades off and resetting the link, because they only reduce exposure. A call mixing both waits for approval as a whole. <br>**Replaces:** `set_plan_visibility`. |
+| `delete_plan(plan_id)` | Delete a plan | Requires owner approval when an agent calls it; the owner's own web session deletes directly. |
 
 **Admin** (REST only, never MCP): `publish_release`, `rollback_release`, `hide_plan`.
 
@@ -318,12 +321,15 @@ Every capability in the UI maps to a tool or is web-only for a stated reason. A 
 | Profile: programme, start term, language | `get_me`, `update_me` |
 | iCal export | `export_plan` |
 | Report a data issue on a course (FDB-01) | `report_data_issue` |
+| Approve or reject an agent's request (AGT-08) | `list_approvals`, `decide_approval` (web-only tools, below) |
+| Display name (ACC-03) | `update_display_name` (web-only tool, below) |
+| Personal access tokens: create, list, revoke (ACC-05) | `create_personal_token`, `list_personal_tokens`, `revoke_personal_token` (web-only tools, below) |
 
 **Web-only, with reasons:**
-- **Approving pending actions:** this is the human check itself.
+- **Approving pending actions:** this is the human check itself. They are registry tools all the same (`list_approvals`, `decide_approval`, `auth="web"`): REST for the signed-in browser only, never listed on `/mcp` or offered to the assistant, and `invoke` refuses any caller but a web session.
 - **Account deletion and data export (ACC-04):** irreversible, or exposes all of a user's data.
-- **Personal tokens and connected-agent grants (ACC-05):** credentials.
-- **Display name and aggregate opt-in:** consent and identity.
+- **Personal tokens and connected-agent grants (ACC-05):** credentials; a token must never mint tokens. The token tools are `auth="web"` registry tools like the approvals. Connected-agent grants are OAuth consents in the council Keycloak; the account page links to its account console (ADR-010).
+- **Display name and aggregate opt-in:** consent and identity. The display name is the `auth="web"` tool `update_display_name`.
 - **Reporting plans (SHR-07):** abuse would scale with automation.
 - **Global feedback popover, assistant ratings and micro-survey (FDB-02, FDB-03):** UI-specific feedback surfaces.
 - **Admin (ADM-02).**
@@ -333,9 +339,7 @@ Every capability in the UI maps to a tool or is web-only for a stated reason. A 
 **Allow-listed non-tool endpoints:**
 - `/api/plan_version` (polling)
 - `/api/assistant/*`
-- `/auth/*`
-- `/api/approvals/*`
-- `/api/tokens/*`
+- `/api/auth/*`
 - `/api/account/*`
 - `/api/reports`
 - `/api/feedback`
@@ -359,6 +363,7 @@ A full multi-term plan takes 4–6 calls, which fits within the assistant's cap 
 The assistant uses any OpenAI-compatible Chat Completions endpoint, configured with `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`. Candidates include a DTU-hosted model, Azure OpenAI in an EU region, Mistral, vLLM or Ollama. The model must support tool calling.
 
 - **Endpoint:** `POST /api/assistant/{conversation}/messages` streams the response over SSE.
+- **Panel (web):** a signed-in student gets it on the planner (page context: the open account plan) and on course pages (the course). `GET /api/auth/me` (asked once per page, shared with the header) says whether the assistant is configured; signed out or off, nothing shows and nothing more is requested. Its code loads on first open (PERF-03). Course links in answers open in a new tab, so the conversation survives. The conversation stays in the page's memory; each message sends the newest earlier turns within the 10,000-character `history` limit (PRIV-05). Model text renders as plain text with only `[label](/course/CODE)` links and bold: any other link or markup stays literal (SEC-06).
 - **Loop:**
   - Runs on the server inside api, with at most 8 tool calls per turn. Thanks to batch tools, a full multi-term plan fits in that (§5.4).
   - Each step checks the user's quota (`llm_usage_daily`) and the deployment-wide stream limit: one async semaphore per worker, sized so the replicas add up to PERF-04.
@@ -368,9 +373,11 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
 - **Ordinary writes:** go through the normal tool path and create a `plan_version` with `actor_kind=assistant`. The planner shows a dismissible "Assistant changed…" bar with Undo.
 - **Owner-approval actions** (`set_sharing` to public or unlisted, `set_sharing(share_grades=true)`, `delete_plan`) never run directly from any agent: the built-in assistant, MCP clients, or tokens.
   - The call creates a `pending_approval` row and returns `{status: "pending_approval", approve_url}`.
-  - The change happens only when the signed-in owner clicks Approve in the web app. A pending approval expires after 24 h, and the planner shows pending approvals in a banner.
+  - The change happens only when the signed-in owner clicks Approve on `/approvals` (`approve_url` is `/approvals/{id}`). Approving applies exactly the stored change as the owner (`actor_kind=web`, the version message names the request), once: the decision is a conditional update under the plan's row lock, so a second click or tab gets "already decided". A request that no longer applies (an `edit` whose `expect_version` the plan has moved past, ops that no longer fit, a stored change this version cannot read) is marked `stale` and changes nothing. Approving needs a council sign-in within the last 10 minutes (the ID token's `auth_time` on the session, §7); rejecting does not. A pending approval expires after 24 h. The planner shows a banner on an open account plan with its pending approvals and a link to `/approvals/{id}`.
   - Where an MCP client supports elicitation under the target revision, the server may instead ask the user directly through a round-trip with a server-signed (HMAC) request state.
   - A token or value returned to an agent never counts as approval.
+  - The built-in assistant's `edit_plan` with `set_meta` on a plan that is not private files the same kind of request (action `edit`): text it writes there would be published, possibly copied from the student's private data by an injected instruction (SEC-06). Item edits, and any edit of a private plan, apply directly.
+  - Called by the owner's own web session (REST with the session cookie, CSRF-checked, §7) these actions apply directly: that call is the owner's decision, not an agent's.
 - **Authorisation is the real control.** A caller can write only to plans it owns. Marking untrusted fields reduces the risk of prompt injection, but it is not what enforces safety.
 - **Live updates:**
   - While the planner tab is visible (`document.visibilityState`), it polls `GET /api/v1/plan_version?id=…`. That call reads one indexed integer; the full plan is fetched only when the version changed.
@@ -381,16 +388,20 @@ The assistant uses any OpenAI-compatible Chat Completions endpoint, configured w
 
 - **Web sign-in:**
   - The broker's OIDC flow, federated to DTU. If the M0 spike rejects both brokers, this is direct OIDC to DTU Entra ID instead (§1 fallback).
-  - `web` keeps a server-side session in `web_session`. The cookie is an httpOnly, SameSite=Lax opaque id, because broker tokens are too large for a cookie.
-  - `web` calls `api` with a short-lived access token whose audience is the api. Writes have CSRF protection (SEC-07).
+  - The api is the backend-for-frontend: `/api/auth/*` on the site's host (Traefik routes `/api/` to the api; `web/proxy.ts` forwards it in development) runs code + PKCE with the confidential client `dtu-compass-web`, checks the ID token and the access token (audience `dtu-compass-api`) once at the callback, and keeps a server-side session in `web_session`. The cookie is an httpOnly, SameSite=Lax, `__Host-` opaque id (only its hash is stored), because broker tokens are too large for a cookie and never reach the browser; only the refresh token is kept, encrypted, so sign-out can end the Keycloak session server-side. Behind `AUTH_ENABLED`.
+  - The session keeps the ID token's `auth_time`. Approving an agent's request (§6) needs one within 10 minutes; otherwise the web sends the user through `/api/auth/login?reauth=1`, which adds `prompt=login` and `max_age=0`, so Keycloak asks for the credentials again even inside its SSO session. An `auth_time` more than 60 s in the future does not count.
+  - Limits: `auth_time` belongs to the council SSO session, so a password typed into any council app in the last 10 minutes counts, and `prompt=login`/`max_age=0` force a password only for Keycloak's own login form. When sign-in is brokered to DTU (ACC-02), Keycloak must pass `prompt=login`/`max_age` on to DTU's identity provider, or the api must also check the `amr`/`acr` claims; otherwise a DTU SSO session would satisfy "recent" without a new password.
+  - REST calls of a signed-in browser are authenticated by that session (`current_web_user`, `CallerKind.WEB_SESSION`), not by a bearer. Writes have CSRF protection (SEC-07): `Sec-Fetch-Site: same-origin`, or `Origin` = `SITE_URL` where it is missing.
 - **MCP:**
   - `/mcp` returns 401 with `WWW-Authenticate`, pointing to `/.well-known/oauth-protected-resource`, which names the broker as authorisation server.
-  - Clients register with a Client ID Metadata Document (preferred) or dynamic registration, and use PKCE. Scopes: `plans:read`, `plans:write`.
+  - Clients register with a Client ID Metadata Document (preferred), a pre-registered client or dynamic registration, and use PKCE. OAuth scopes: `compass.plans.read`, `compass.plans.write`, mapped to the `plans:read`, `plans:write` of personal tokens.
+  - The token's `sub` must belong to an account created by web sign-in; otherwise `/mcp` answers 401 "sign in on the web first" and never creates or restores an account (ADR-010).
   - The api checks the token's `aud`: only tokens issued for the canonical `/mcp` URL are accepted there (RFC 8707), and web tokens are rejected.
   - `/mcp/public` needs no token at all, so clients never hit a mid-conversation 401.
 - **Personal access tokens:**
   - Issued by `api` (`dtuca_pat_…`), stored as SHA-256 hashes, limited by scope, revocable.
   - The fallback for clients that can't run OAuth, and the only way to use `/mcp` if the deployment runs without a broker (§1 fallback).
+  - The student makes, lists and revokes them on the web account page (`/account`) through web-only tools (§5.3). The plain token is in the create answer only (`no-store`). Creating one needs a sign-in within 10 minutes, as approving does. At most 10 unrevoked tokens per user: one per agent client or device with room to spare, while bounding the live credentials of one account. At most 20 created in any 24 hours, so create-and-revoke loops can't pile up rows. Token names and the display name refuse control and format characters (newlines, bidi overrides, zero-width). Revoked rows stay so `plan_version.client_id` (`pat:<id>`) still names a token. The admin CLI keeps working for accounts without web sign-in.
 - **Authorisation rules:**
   - Plans belong to their owner.
   - Unlisted and public plans can be read by anyone.
@@ -444,7 +455,7 @@ publish   → write release rows (candidate) → embeddings for changed text →
 
 | Environment | Shape |
 |---|---|
-| Production | Start with 2 app nodes of 4 vCPU / 8 GB each and resize from the M1 load test (8 vCPU / 16 GB is the expected ceiling). Per node: `api` 2 workers, `web`, broker from M3, Umami. Target ≤ €200/month including VAT, Sentry Team, staging and CDN (COST-01). Hosted on Dokploy (Traefik) behind a Cloudflare Tunnel, which also balances across the nodes (§9.1). Managed Postgres (2 vCPU / 4 GB, point-in-time recovery) also hosts the broker's database. CDN in front. EU region, on DTU-hosted infrastructure if available |
+| Production | Start with 2 app nodes of 4 vCPU / 8 GB each and resize from the M1 load test (8 vCPU / 16 GB is the expected ceiling). Per node: `api` 2 workers, `web`, Umami. Target ≤ €200/month including VAT, Sentry Team, staging and CDN (COST-01). Hosted on Dokploy (Traefik) behind a Cloudflare Tunnel, which also balances across the nodes (§9.1). Managed Postgres (2 vCPU / 4 GB, point-in-time recovery). The auth broker is the shared council Keycloak, one replica on the council VM with its own database (ADR-010), not part of these nodes. CDN in front. EU region, on DTU-hosted infrastructure if available |
 | Staging | One Dokploy node with everything in docker compose, seeded with the previous production release; also hosts PR previews (§9.1) |
 | Local | `docker compose up` with a seeded snapshot (OPS-04) |
 
@@ -537,7 +548,7 @@ publish   → write release rows (candidate) → embeddings for changed text →
 | M0 Foundations (2–3 wk) | Repo, CI; domain metrics + parity script; pipeline for info, grades and evaluations (all years, periods/span, back-fill); Postgres schema; snapshot loader. **Auth spike (3 days):** pick Keycloak or Zitadel and prove that Claude and ChatGPT complete OAuth against a stub `/mcp` (CIMD or DCR, `aud` bound to `/mcp`) first against a mock OIDC identity provider or a personal Entra tenant (so M0 never waits on DTU IT), then against DTU's tenant once registered; check outbound-request (SSRF) protection, since CIMD makes the broker fetch client-supplied URLs; record the version and feature flags. Nothing is built on the result before M3. **Day 1:** request DTU's app registration for sign-in, because DTU IT lead time can be weeks. **Ops baseline (§9.1):** `justfile`, CI image builds to GHCR, OpenTofu for Cloudflare DNS and tunnel, shared credential vault | Parity on 50 reference courses; regression tests for the pipeline and metric bugs (requirements §5 items 9–15, 19) pass; auth decision recorded: a broker with its version and flags, or the no-broker fallback (§1) |
 | M1 Catalogue (3–4 wk) | Search with facets, exclusions and ranges; course page incl. "Similar"; recommender; public MCP tools on `/mcp/public`: `search_courses`, `get_courses`, `recommend_courses`, `validate_plan`, `parse_study_planner_text`, `get_dataset_info`; `/v1/tools`; schema CI check (strict mode + one small open model); capability-matrix CI test (AGT-13); dataset export; SEO; i18n scaffold; 5-student campus hallway usability tests on the beta | Public beta behind the Cloudflare Tunnel with Access on admin surfaces, cache rules in OpenTofu, PR previews, post-deploy smoke test, off-host uptime and status page, nightly R2 backups (§9.1); all remaining §5 regression tests pass; PERF-02 met in a k6 test at 1,000 requests/s with the measured mix and one node drained; hallway tests validate the < 5 min clash-free planning flow for M2 |
 | M2 Planner = **Launch** (3–4 wk) | Local plans (up to 5) with timeline, week grid, spans, live checks via `validate_plan`, version undo, link/JSON export and import preview; public tools `make_plan_link`, `get_shared_plan` (templates with `start_term`), `list_templates`, `report_data_issue`; programme starter templates (SHR-05a); "Fill this term" (PLAN-07); inline "Report a data issue" on `/course/{code}` + `feedback` table + private Discord webhook (FDB-01, FDB-04; global feedback popover optional) | Starting from the programme starter template, a new student adjusts electives and reaches a term with no clashes in under 5 min (usability test, 5 students); an agent on `/mcp/public` builds a multi-term plan from a list of course codes and interests in ≤ 6 calls and hands it over with `make_plan_link`; accessibility audit of J1 passes; runbook (§10) written and a rollback rehearsed on staging |
-| M3 Accounts + agents (3 wk) | Auth broker (2 replicas) or the no-broker fallback (direct Entra OIDC + tokens), synced plans, `/mcp` with OAuth and the sign-in tools (`get_me`, `update_me`, `get_plan`, `create_plan`, `edit_plan`, `restore_plan_version`, `set_sharing`, `delete_plan`), owner approvals, `export_plan` (iCal), personal tokens, assistant with quota; compare (PLAN-11); exports (PLAN-08); self-hosted Umami (ADM-03); global feedback popover (if not in M2), assistant & `/discover` thumbs up/down, in-session micro-survey, `sentry_event_id` linkage and server-side assistant undo-rate tracking (FDB-02, FDB-03) | Agents in Claude and ChatGPT create and edit a plan end to end; a prompt-injection test (malicious shared-plan text) can't publish or delete anything; security review passed; provider-level LLM spend cap set; first restore drill from R2 passed before user data goes live |
+| M3 Accounts + agents (3 wk) | Auth broker (the shared council Keycloak, ADR-010) or the no-broker fallback (direct Entra OIDC + tokens), synced plans, `/mcp` with OAuth and the sign-in tools (`get_me`, `update_me`, `get_plan`, `create_plan`, `edit_plan`, `restore_plan_version`, `set_sharing`, `delete_plan`), owner approvals, `export_plan` (iCal), personal tokens, assistant with quota; compare (PLAN-11); exports (PLAN-08); self-hosted Umami (ADM-03); global feedback popover (if not in M2), assistant & `/discover` thumbs up/down, in-session micro-survey, `sentry_event_id` linkage and server-side assistant undo-rate tracking (FDB-02, FDB-03) | Agents in Claude and ChatGPT create and edit a plan end to end; a prompt-injection test (malicious shared-plan text) can't publish or delete anything; security review passed; provider-level LLM spend cap set; first restore drill from R2 passed before user data goes live |
 | M4 Community (2–3 wk) | Sharing with SHR-09 privacy rules, gallery, forks, stars, curated templates (SHR-05b), k-anonymous signals (`often_planned_with`, `planned_by_count`, popularity sort), `star_plan`, moderation | 10 curated templates live; moderation runbook |
 | Later | Programme rules (CAT-16), "fits my plan" search filter (SRCH-04), user's own LLM key (AGT-11), exam calendar | — |
 

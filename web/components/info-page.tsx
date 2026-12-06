@@ -12,8 +12,11 @@ export function InfoPage({ eyebrow, title, lead, children }: { eyebrow: string; 
       <div className="max-w-3xl">
         <p className="label-mono text-muted-foreground">{eyebrow}</p>
         <h1 className="mt-3 text-h1 text-balance">{title}</h1>
-        <p className="mt-4 text-muted-foreground">{lead}</p>
-        {children}
+        <p className="mt-4 max-w-[70ch] text-muted-foreground">{lead}</p>
+        {/* Long text sits on an opaque card, never on glass (DESIGN.md); the first block drops its own top rule and gap. */}
+        <div className="mt-10 rounded-lg border bg-card p-6 sm:p-10 [&>:first-child]:mt-0 [&>:first-child]:border-t-0 [&>:first-child]:pt-0 [&_:is(p,li,dd)]:max-w-[70ch]">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -70,10 +73,10 @@ export function SeeAlso({ current, i18n }: { current: (typeof PAGES)[number]; i1
       <h2 id="see-also-h" className="label-mono text-muted-foreground">
         {t.info.seeAlso}
       </h2>
-      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
+      <ul className="mt-3 flex flex-wrap gap-2">
         {PAGES.filter((p) => p !== current).map((p) => (
           <li key={p}>
-            <Link href={href(`/${p}`)} className="inline-flex min-h-11 items-center text-link underline">
+            <Link href={href(`/${p}`)} className="inline-flex min-h-11 items-center rounded-full border border-border-strong bg-glass px-4 text-caption font-medium hover:bg-glass-hover">
               {t.footer.pages[p]}
             </Link>
           </li>

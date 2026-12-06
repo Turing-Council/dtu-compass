@@ -126,6 +126,16 @@ compose file. If a required one is missing (`${VAR:?}`), compose refuses to star
 | `API_RATE_LIMIT_PER_MINUTE` | no | no | per-client tool limit in cost units a minute (SEC-03). Empty or `0`: off. Turn on as in the runbook |
 | `API_RATE_ALLOWLIST_CIDRS` | no | no | DTU egress ranges never limited by the above. Empty: `FEEDBACK_ALLOWLIST_CIDRS` is used |
 | `FEEDBACK_RATE_PER_HOUR` | no | no | `30` |
+| `OIDC_ISSUER` | no | no | `https://id.turingcouncil.com/realms/turing-council`. Empty: `/mcp` takes personal tokens only (the rollback, ADR-010) |
+| `AUTH_ENABLED` | no | no | `true` turns on web sign-in (#87). Empty: off (the rollback). Needs the three below and `OIDC_ISSUER` |
+| `OIDC_WEB_CLIENT_ID` | no | no | `dtu-compass-web` (the default) |
+| `OIDC_WEB_CLIENT_SECRET` | yes | with `AUTH_ENABLED` | the `dtu-compass-web` client secret from Keycloak |
+| `SESSION_ENCRYPTION_KEY` | yes | with `AUTH_ENABLED` | a Fernet key (command in docs/runbook.md); `new,old` while rotating |
+| `LLM_BASE_URL` / `LLM_MODEL` | no | no | any OpenAI-compatible Chat Completions endpoint and model for the assistant (#80). Empty `LLM_BASE_URL`: assistant off. Needs `AUTH_ENABLED` |
+| `LLM_API_KEY` | yes | no | the provider's key, if it needs one |
+| `LLM_PRICE_INPUT_EUR_PER_MTOK` / `LLM_PRICE_OUTPUT_EUR_PER_MTOK` | no | with `LLM_BASE_URL` | the provider's prices; the api refuses to start without them when the assistant is on |
+| `LLM_MONTHLY_BUDGET_EUR` / `LLM_USER_DAILY_TOKENS` | no | no | quotas; empty means the defaults (40 EUR, 300,000 tokens) |
+| `LLM_MAX_TOKENS_PARAM` / `LLM_STREAM_USAGE` / `LLM_STRICT_TOOLS` | no | no | endpoint compatibility switches; see docs/runbook.md |
 | `OPENDATA_BASE_URL` | no | no | base URL of the latest open-data GitHub release assets (CAT-14) |
 | `DISCOVER_RATE_PER_MINUTE` / `DISCOVER_ALLOWLIST_CIDRS` | no | no | web-side limits; empty means the defaults |
 | `SENTRY_DSN_API` | no | no | Sentry DSN for the api (not secret). Empty means Sentry is off |

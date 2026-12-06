@@ -27,6 +27,13 @@ CAPABILITIES: dict[str, tuple[str, ...]] = {
     "Profile: programme, start term, language": ("get_me", "update_me"),
     "iCal export": ("export_plan",),
     "Report a data issue on a course": ("report_data_issue",),
+    "Approve or reject an agent's request (web only)": ("list_approvals", "decide_approval"),
+    "Display name (web only)": ("update_display_name",),
+    "Personal access tokens: create, list, revoke (web only)": (
+        "create_personal_token",
+        "list_personal_tokens",
+        "revoke_personal_token",
+    ),
 }
 
 PLANNED = frozenset({"star_plan"})

@@ -23,6 +23,7 @@ test("the page applies the published thresholds, fetched once per release", asyn
   await expect(page.getByText("Small sample")).toHaveCount(0);
   await expect(page.getByText("Fewer than")).toHaveCount(0);
   await expect(page.locator("main").getByText("Too few", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Outline: Spring 2025")).toBeVisible(); // the previous term's shares as ghost bars
 
   // A new release publishes other cut-offs: 812 responses and 1,712 students are now "few" and "small".
   await publish(request, { MIN_SHARE_N: 2000, SMALL_SAMPLE: 2000, FEW_RESPONSES: 2000 });
@@ -31,6 +32,7 @@ test("the page applies the published thresholds, fetched once per release", asyn
   await expect(page.getByText("Fewer than 2000 responses: read with care.").first()).toBeVisible();
   await expect(page.getByText("Fewer than 2000 students: not shown").first()).toBeVisible();
   await expect(page.getByText("Too few", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/^Outline:/)).toHaveCount(0); // no ghost shares below MIN_SHARE_N either
   expect(await formulaCalls(request)).toBe(1);
   await page.goto(`${WEB}/faq`); // the FAQ names the same cut-off
   await expect(page.getByText("below 2000 students")).toBeVisible();

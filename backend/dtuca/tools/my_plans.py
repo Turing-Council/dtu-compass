@@ -8,7 +8,9 @@ act only on the caller's own plans (``plan_store.load_owned``: anything else is 
 the validation issues that appeared or went away. ``set_sharing`` and ``delete_plan`` never change
 exposure or delete anything when an agent calls them: they file a ``pending_approval`` and the owner
 approves in the web app. Only changes that cannot widen exposure (private, grades off, new link)
-are applied straight away. ``star_plan`` waits for the gallery (M4).
+are applied straight away. Called by the owner's own web session (``CallerKind.WEB_SESSION``, the
+REST routes behind ``current_web_user``) they apply directly: that call is the owner's decision.
+``star_plan`` waits for the gallery (M4).
 
 Text that came from outside (titles, descriptions, tags, a version message, the display name) is in
 ``*_untrusted`` fields: stored plans may have been imported or forked.
@@ -19,7 +21,7 @@ from typing import Any, Literal, Self, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
@@ -42,6 +44,7 @@ from dtuca.tools.plans import (
     IssueOut,
     PlanItemIn,
     PlanJsonIn,
+    SevenStep,
     TermEctsOut,
     check_plan,
     decode_plan_link,
@@ -49,7 +52,7 @@ from dtuca.tools.plans import (
     issue_out,
     normalise_plan,
 )
-from dtuca.tools.registry import ToolCtx, ToolError, tool
+from dtuca.tools.registry import CallerKind, ToolCtx, ToolError, tool
 from dtuca.tools.templates import GetSharedPlanIn, GetSharedPlanOut, get_shared_plan
 
 HISTORY_LIMIT = 50
@@ -97,7 +100,7 @@ class PlanDetailOut(_Model):
 
 class PendingOut(_Model):
     approval_id: str
-    action: Literal["publish", "unlist", "share_grades", "delete"]
+    action: Literal["publish", "unlist", "share_grades", "delete", "edit"]
     requested: list[str]
     expires_at: datetime
     approve_url: str = Field(description="Only the signed-in owner can approve it there.")
@@ -235,7 +238,26 @@ def _detail(plan: m.Plan, doc: Doc) -> dict[str, Any]:
     }
 
 
+def _shown(value: Any) -> str:
+    """An op field as a reader wants it: a list (``replace_items``' items, ``tags``) as codes or
+    words, at most 10."""
+    if not isinstance(value, list):
+        return str(value)
+    words = [str(x.get("code")) if isinstance(x, dict) else str(x) for x in value]
+    more = f" (+{len(words) - 10} more)" if len(words) > 10 else ""
+    return ", ".join(words[:10]) + more if words else "none"
+
+
 def _requested(change: dict[str, Any]) -> list[str]:
+    """What a request asks for, one line per change (an ``edit``: per op, with the text it
+    would write, so the lines are untrusted)."""
+    if "ops" in change:
+        return [
+            " ".join(
+                [str(op.get("type")), *(f"{k}={_shown(v)}" for k, v in op.items() if k != "type")]
+            )
+            for op in change["ops"]
+        ]
     out = [f"{k}={str(v).lower()}" for k, v in change.items() if v not in (None, False)]
     return out or ["delete the plan"]
 
@@ -356,7 +378,7 @@ def _profile(user: m.AppUser) -> dict[str, Any]:
 
 def _user(session: Session, ctx: ToolCtx) -> m.AppUser:
     user = session.get(m.AppUser, ctx.user_id)
-    if user is None or user.deleted_at is not None:
+    if user is None:  # deleted while this call was on its way
         raise ToolError("auth_required", "The account no longer exists.", "Sign in.", status=401)
     return user
 
@@ -453,6 +475,7 @@ def update_me(ctx: ToolCtx, inp: UpdateMeIn) -> ProfileOut:
             status=422,
         )
     with ctx.db() as s, s.begin():
+        store.lock_user(s, ctx)  # an account deleted meanwhile is a 401, not a failed UPDATE
         user = _user(s, ctx)
         user.programme_code = inp.programme or user.programme_code
         user.start_term = inp.start_term or user.start_term
@@ -695,7 +718,8 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
         raw = inp.from_plan_json or decode_plan_link(inp.from_plan_link or "")
         doc = _from_json(snap, inp, raw)
     with ctx.db() as s, s.begin():
-        store.lock_user(s, ctx)
+        # The source plan is locked before the user (lock_user below), the order account deletion
+        # takes them in, so forking one's own shared plan during a deletion cannot deadlock.
         if inp.from_plan_id is not None:
             source = store.load_owned(s, ctx, inp.from_plan_id)
             old = store.read_doc(s, source)
@@ -712,12 +736,14 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
             )
         elif inp.from_shared_slug is not None:
             src = s.scalar(
-                select(m.Plan).where(
+                select(m.Plan)
+                .where(
                     m.Plan.slug == inp.from_shared_slug,
                     m.Plan.visibility.in_(("unlisted", "public")),
                     m.Plan.hidden_at.is_(None),
                     m.Plan.template_kind.is_(None),
                 )
+                .with_for_update()  # its fork_count is bumped below
             )
             if src is None:
                 raise ToolError(
@@ -739,6 +765,7 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
                 _copied(list(old.items)),
             )
             forked = src.id
+        store.lock_user(s, ctx)
         plan = store.create(s, ctx, doc, forked_from=forked)
         if forked:
             store.bump_fork_count(s, forked)
@@ -786,8 +813,8 @@ class OpIn(_Model):
     status: Literal["planned", "enrolled", "passed", "failed"] | None = Field(
         default=None, description="add (default planned), update."
     )
-    grade: int | None = Field(
-        default=None, ge=-3, le=12, description="add, update: Danish 7-step grade (private)."
+    grade: SevenStep | None = Field(
+        default=None, description="add, update: Danish 7-step grade (private)."
     )
     clear_grade: bool | None = Field(default=None, description="update: true removes the grade.")
     suggested: bool | None = Field(
@@ -863,6 +890,13 @@ class EditPlanIn(_Model):
 
 
 class EditPlanOut(_Model):
+    status: Literal["applied", "pending_approval"] = Field(
+        default="applied",
+        description="pending_approval: nothing changed yet; the student approves at approve_url.",
+    )
+    approve_url: str | None = Field(
+        default=None, exclude_if=lambda v: v is None, description="pending_approval only."
+    )
     plan_id: str
     version: int = Field(description="The new version (unchanged when nothing changed).")
     previous_version: int
@@ -960,7 +994,9 @@ def _outcome(
     caused or fixed, each issue with `fix_ops` (the same op shapes). `expect_version` (from
     get_plan) is optional for add, remove and update and required for set_meta and replace_items;
     a mismatch fails with `version_conflict`: re-read and retry. This tool cannot change
-    visibility, sharing or deletion (set_sharing, delete_plan). Needs `plans:write`; at most 5
+    visibility, sharing or deletion (set_sharing, delete_plan). From the built-in assistant, a batch
+    with set_meta on a plan that is not private is not applied: it returns `status:
+    "pending_approval"` and an `approve_url` for the student. Needs `plans:write`; at most 5
     write calls a second, so batch.
     Typical sequence: get_plan -> edit_plan(ops from fix_ops, expect_version) -> read new_issues.
     {_UNTRUSTED}
@@ -977,6 +1013,13 @@ def _outcome(
     http="POST",
 )
 def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
+    with ctx.db() as s, s.begin():
+        return edit_locked(ctx, s, store.load_owned(s, ctx, inp.plan_id, lock=True), inp)
+
+
+def edit_locked(ctx: ToolCtx, s: Session, plan: m.Plan, inp: EditPlanIn) -> EditPlanOut:
+    """``edit_plan`` on a row-locked plan. Fails (``expect_version_required``,
+    ``version_conflict``, ``invalid_ops``) before writing anything."""
     needs_version = sorted({o.type for o in inp.ops} & {"set_meta", "replace_items"})
     if needs_version and inp.expect_version is None:
         raise ToolError(
@@ -985,23 +1028,41 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
             "Call get_plan, then pass its `version` as expect_version.",
             status=422,
         )
-    with ctx.db() as s, s.begin():
-        plan = store.load_owned(s, ctx, inp.plan_id, lock=True)
-        if inp.expect_version is not None and inp.expect_version != plan.version:
-            raise _version_conflict(plan.version, inp.expect_version)
-        before = store.read_doc(s, plan)
-        applied = _apply(ctx.snapshot, before, [o.to_op() for o in inp.ops])
-        return _outcome(
-            ctx,
-            s,
-            plan,
-            before,
-            applied.doc,
-            plan.version,
-            inp.message,
-            applied.new_item_ids,
-            inp.return_plan,
+    if inp.expect_version is not None and inp.expect_version != plan.version:
+        raise _version_conflict(plan.version, inp.expect_version)
+    before = store.read_doc(s, plan)
+    applied = _apply(ctx.snapshot, before, [o.to_op() for o in inp.ops])
+    if (
+        ctx.actor_kind == "assistant"
+        and plan.visibility != "private"
+        and any(o.type == "set_meta" for o in inp.ops)
+    ):  # AGT-08: text the assistant writes onto a shared plan is published: the owner decides
+        change = {
+            "ops": [o.model_dump(mode="json", exclude_none=True) for o in inp.ops],
+            "expect_version": inp.expect_version,
+            "message": inp.message,
+        }
+        row = store.request_approval(s, ctx, plan, "edit", change)
+        url = store.approve_url(row.id)
+        out = _outcome(ctx, s, plan, before, before, plan.version, None, (), False)
+        return out.model_copy(
+            update={
+                "status": "pending_approval",
+                "approve_url": url,
+                "next_steps": _approval_steps(url),
+            }
         )
+    return _outcome(
+        ctx,
+        s,
+        plan,
+        before,
+        applied.doc,
+        plan.version,
+        inp.message,
+        applied.new_item_ids,
+        inp.return_plan,
+    )
 
 
 # --- restore_plan_version --------------------------------------------------------------------
@@ -1099,11 +1160,13 @@ class DeletePlanIn(_Model):
 
 
 class DeletePlanOut(_Model):
-    status: Literal["pending_approval"]
+    status: Literal["pending_approval", "deleted"]
     plan_id: str
-    approval_id: str
-    approve_url: str = Field(description="Give this to the student; only they can approve it.")
-    expires_at: datetime
+    approval_id: str | None
+    approve_url: str | None = Field(
+        description="pending_approval: give this to the student; only they can approve it."
+    )
+    expires_at: datetime | None
     next_steps: list[str]
 
 
@@ -1123,7 +1186,8 @@ def _approval_steps(url: str) -> list[str]:
     a request and returns `status: "pending_approval"` with an `approve_url` for the student, who
     must approve it in the web app (24 hours). Changes that only reduce exposure (private, grades
     off, reset_link) are applied at once (`status: "applied"`). A call that mixes both waits for
-    approval as a whole. Needs `plans:write`.
+    approval as a whole. Needs `plans:write`. (Only the student's own signed-in web app applies
+    everything directly.)
     Typical sequence: set_sharing(visibility="unlisted") -> tell the student the approve_url.
     """,
     auth="user",
@@ -1145,7 +1209,7 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
         widens = (
             inp.visibility in ("unlisted", "public") and inp.visibility != plan.visibility
         ) or (inp.share_grades is True and not plan.share_grades)
-        if widens:
+        if widens and ctx.caller != CallerKind.WEB_SESSION:  # the owner in the web decides
             change: dict[str, Any] = {
                 k: v
                 for k, v in (
@@ -1174,22 +1238,7 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
                 expires_at=row.expires_at,
                 next_steps=_approval_steps(url),
             )
-        applied: list[str] = []
-        if inp.visibility is not None and inp.visibility != plan.visibility:
-            plan.visibility = inp.visibility  # only ever "private" here (checked above)
-            if inp.visibility == "private":
-                plan.slug = None
-            applied.append(f"visibility={inp.visibility}")
-        if inp.share_grades is False and plan.share_grades:
-            plan.share_grades = False
-            applied.append("share_grades=false")
-        if inp.reset_link and plan.slug is not None and plan.visibility != "private":
-            plan.slug = store.new_slug()
-            applied.append("link reset")
-        if applied:  # a version (same content) so the audit trail says who changed sharing
-            plan.version += 1
-            plan.updated_at = datetime.now(UTC)
-            store.snapshot(s, plan, store.read_doc(s, plan), ctx, "sharing: " + ", ".join(applied))
+        applied = apply_sharing(s, ctx, plan, inp)
         return SetSharingOut(
             status="applied" if applied else "unchanged",
             plan_id=str(plan.id),
@@ -1202,12 +1251,40 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
         )
 
 
+def apply_sharing(
+    s: Session, ctx: ToolCtx, plan: m.Plan, inp: SetSharingIn, note: str = ""
+) -> list[str]:
+    """Apply ``inp`` to the row-locked ``plan`` as it stands; what changed. Widening only ever
+    reaches here for the owner's web session (directly, or approving a request)."""
+    applied: list[str] = []
+    if inp.visibility is not None and inp.visibility != plan.visibility:
+        plan.visibility = inp.visibility
+        if inp.visibility == "private":
+            plan.slug = None
+        elif plan.slug is None:
+            plan.slug = store.new_slug()
+        applied.append(f"visibility={inp.visibility}")
+    if inp.share_grades is not None and inp.share_grades != plan.share_grades:
+        plan.share_grades = inp.share_grades
+        applied.append(f"share_grades={str(inp.share_grades).lower()}")
+    if inp.reset_link and plan.slug is not None and plan.visibility != "private":
+        plan.slug = store.new_slug()
+        applied.append("link reset")
+    if applied:  # a version (same content) so the audit trail says who changed sharing
+        plan.version += 1
+        plan.updated_at = datetime.now(UTC)
+        message = note + "sharing: " + ", ".join(applied)
+        store.snapshot(s, plan, store.read_doc(s, plan), ctx, message)
+    return applied
+
+
 @tool(
     "delete_plan",
     """
     Ask to delete one of your plans. NEVER applied by this tool: it files a request and returns
     `status: "pending_approval"` with an `approve_url`; the student must open it signed in to the
-    web app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`.
+    web app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`. (Only
+    the student's own signed-in web app deletes directly: `status: "deleted"`.)
     Typical sequence: delete_plan(plan_id) -> tell the student the approve_url.
     """,
     auth="user",
@@ -1223,7 +1300,18 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
 )
 def delete_plan(ctx: ToolCtx, inp: DeletePlanIn) -> DeletePlanOut:
     with ctx.db() as s, s.begin():
-        plan = store.load_owned(s, ctx, inp.plan_id)
+        plan = store.load_owned(s, ctx, inp.plan_id, lock=True)
+        if ctx.caller == CallerKind.WEB_SESSION:  # the owner in the web: no request to approve
+            # items, versions, approvals and stars cascade; forks keep a NULL forked_from_id
+            s.execute(delete(m.Plan).where(m.Plan.id == plan.id))
+            return DeletePlanOut(
+                status="deleted",
+                plan_id=str(plan.id),
+                approval_id=None,
+                approve_url=None,
+                expires_at=None,
+                next_steps=["Done."],
+            )
         row = store.request_approval(s, ctx, plan, "delete", {})
         url = store.approve_url(row.id)
         return DeletePlanOut(

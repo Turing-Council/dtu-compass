@@ -5,6 +5,7 @@ description = "DTU Compass backend"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "cryptography>=50.0.2",
     "fastapi>=0.165.0",
     "httpx>=0.29.0",
     "mcp>=2.3.0",
@@ -16,6 +17,7 @@ dependencies = [
     "psycopg[binary]>=3",
     "pydantic>=2",
     "pydantic-settings>=2.16.3",
+    "pyjwt[crypto]>=2.15.1",
     "rapidfuzz>=3.14.6",
     "selectolax>=1.0.2",
     "sentry-sdk>=3.0.1",

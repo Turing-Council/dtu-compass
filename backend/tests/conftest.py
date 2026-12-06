@@ -4,7 +4,10 @@ from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 import pytest
+import respx
+from oidc_mock import ISSUER, MockIssuer
 
+from dtuca import auth
 from dtuca.catalogue.embeddings import reset_embedder
 from dtuca.pipeline.fetch import RawStore
 from dtuca.pipeline.fetch.client import FetchRequest
@@ -144,3 +147,13 @@ def v1_store(tmp_path: Path) -> RawStore:
 def add_v1() -> Callable[[RawStore], None]:
     """``add_v1_fixtures`` for tests in packages that cannot import this module."""
     return add_v1_fixtures
+
+
+@pytest.fixture
+def issuer(monkeypatch: pytest.MonkeyPatch) -> Iterator[MockIssuer]:
+    """``OIDC_ISSUER`` pointed at a mock council issuer (discovery + JWKS through respx)."""
+    monkeypatch.setenv("OIDC_ISSUER", ISSUER)
+    auth._verifier.cache_clear()
+    with respx.mock(assert_all_called=False) as router:
+        yield MockIssuer(router)
+    auth._verifier.cache_clear()

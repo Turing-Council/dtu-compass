@@ -10,7 +10,10 @@ left out of the JSON instead.
 
 Signed-in tools (``auth="user"``) declare ``scopes``; ``invoke`` refuses a caller without a user
 or without them and counts every write against a per-user limit kept in Postgres
-(``WRITES_PER_SECOND``).
+(``WRITES_PER_SECOND``). Web-only tools (``auth="web"``, 02-architecture §5.3: approving an
+agent's request is the human check itself) run only for a signed-in browser
+(``CallerKind.WEB_SESSION``): ``invoke`` refuses every other caller, and neither ``/mcp`` nor the
+assistant's tool list (``openai_tools``) offers them.
 Every call is also charged ``ToolDef.cost_for(input)`` against a per-client limit
 (``dtuca.tools.ratelimit``, SEC-03), off unless ``API_RATE_LIMIT_PER_MINUTE`` is set. ``cost`` is
 the weight: ``search_courses`` 1, or 3 when its input lets it run the embedding model
@@ -24,6 +27,7 @@ import inspect
 import typing
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
@@ -62,8 +66,9 @@ class ToolCtx:
     source: Literal["web", "mcp"] = "mcp"  # which entry point (feedback.source)
     # Signed-in calls (``dtuca.auth.with_principal``): who, and what is recorded in plan_version.
     user_id: UUID | None = None
-    client_id: str | None = None  # ``pat:<token id>``
+    client_id: str | None = None  # ``pat:<token id>`` or ``oauth:<azp>``
     actor_kind: Literal["web", "assistant", "mcp"] = "mcp"
+    auth_time: datetime | None = None  # web session: when the user last authenticated (AGT-08)
 
     def db(self) -> Session:
         if self.sessions is None:
@@ -155,7 +160,7 @@ Handler = Callable[[ToolCtx, Any], BaseModel]
 class ToolDef:
     name: str
     description: str
-    auth: Literal["public", "user"]
+    auth: Literal["public", "user", "web"]
     annotations: Annotations
     cost: int
     http: Literal["GET", "POST"]
@@ -192,7 +197,7 @@ class Registry:
         name: str,
         description: str,
         *,
-        auth: Literal["public", "user"] = "public",
+        auth: Literal["public", "user", "web"] = "public",
         annotations: Annotations | None = None,
         cost: int = 1,
         cost_of: Callable[[Any], int] | None = None,
@@ -239,16 +244,23 @@ WRITES_PER_SECOND = 5  # SEC-03, per user; a batch of 100 ops is one call
 
 def _count_write(ctx: ToolCtx) -> int:
     """Calls by this user in the current second (this one included), counted in Postgres so
-    replicas agree. shortcut: fixed one-second windows, so up to 2x the limit across a boundary."""
+    replicas agree. shortcut: fixed one-second windows, so up to 2x the limit across a boundary.
+    An account deleted since the caller was authenticated is a 401 (the KEY SHARE lock waits for
+    the deletion, then finds no row, instead of failing the foreign key)."""
     with ctx.db() as s, s.begin():
         bucket = "floor(extract(epoch FROM clock_timestamp()))::bigint"
         n = s.execute(
             text(
-                f"INSERT INTO write_rate (user_id, bucket, n) VALUES (:u, {bucket}, 1) "  # noqa: S608
+                f"INSERT INTO write_rate (user_id, bucket, n) SELECT id, {bucket}, 1 "  # noqa: S608
+                "FROM app_user WHERE id = :u FOR KEY SHARE "
                 "ON CONFLICT (user_id, bucket) DO UPDATE SET n = write_rate.n + 1 RETURNING n"
             ),
             {"u": ctx.user_id},
-        ).scalar_one()
+        ).scalar()
+        if n is None:
+            raise ToolError(
+                "auth_required", "The account no longer exists.", "Sign in.", status=401
+            )
         s.execute(text(f"DELETE FROM write_rate WHERE bucket < {bucket} - 60"))  # noqa: S608
     return int(n)
 
@@ -266,7 +278,14 @@ async def invoke(defn: ToolDef, ctx: ToolCtx, inp: BaseModel) -> dict[str, Any]:
         )
         err.headers = {"Retry-After": str(wait)}
         raise err
-    if defn.auth == "user":
+    if defn.auth == "web" and ctx.caller != CallerKind.WEB_SESSION:
+        raise ToolError(
+            "web_only",
+            f"{defn.name} can only be used by the signed-in student in the DTU Compass web app.",
+            "Ask the student to open the web app; an agent or token can never do this.",
+            status=403,
+        )
+    if defn.auth != "public":
         if ctx.user_id is None:
             raise ToolError(
                 "auth_required",
@@ -346,10 +365,13 @@ def strictify(schema: dict[str, Any]) -> dict[str, Any]:
     return node({k: v for k, v in schema.items() if k != "$defs"})
 
 
-def openai_tools(registry: Registry = REGISTRY) -> list[dict[str, Any]]:
+def openai_tools(
+    registry: Registry = REGISTRY, scopes: frozenset[str] | None = None
+) -> list[dict[str, Any]]:
     """``GET /v1/tools``: OpenAI definitions of the public tools (as on ``/mcp/public``).
 
-    Calls go to ``/api/v1/{name}``.
+    Calls go to ``/api/v1/{name}``. With ``scopes`` (the assistant, for a signed-in user), also the
+    sign-in tools those scopes allow, as ``/mcp`` lists them.
     """
     return [
         {
@@ -361,5 +383,7 @@ def openai_tools(registry: Registry = REGISTRY) -> list[dict[str, Any]]:
                 "strict": True,
             },
         }
-        for t in registry.public()
+        for t in registry.tools.values()
+        if t.auth == "public"
+        or (scopes is not None and t.auth == "user" and set(t.scopes) <= scopes)
     ]

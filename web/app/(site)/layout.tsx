@@ -2,7 +2,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { dataAsOf } from "@/lib/api/client";
 
-/** Every page except home: header with the search box. */
+/** Every page except home and search: header, main, footer. */
 export default async function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <>

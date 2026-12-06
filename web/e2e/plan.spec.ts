@@ -32,10 +32,15 @@ test.describe("planner", () => {
     await expect(page.getByText(/continues in Spring/)).toBeVisible();
 
     await expect(checks(page).getByText(/^00700 clashes with 00101 in the weekly timetable \(E1A, Autumn \d{4}\)\.$/)).toBeVisible(); // the check's own facts: slot and term
-    await expect(page.getByRole("button", { name: /^Edit 00700/ })).toContainText("Clash");
+    await expect(page.getByRole("button", { name: /^Edit 00700/ })).toContainText("Clash · E1A"); // both cards say it, with the slot
+    await expect(page.getByRole("button", { name: /^Edit 00101/ })).toContainText("Clash · E1A");
+    await expect(page.getByText("1 schedule clash", { exact: true })).toBeVisible(); // the header pill counts the pair once
+    await expect(page.locator("[data-term] > svg path")).toHaveCount(1); // one decorative curve for the pair
     await checks(page).getByRole("button", { name: /^Apply fix: move 00700 to Spring/ }).click();
     await expect(checks(page).getByText(/clashes with/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Edit 00700/ })).not.toContainText("Clash");
+    await expect(page.getByText("No schedule clashes", { exact: true })).toBeVisible();
+    await expect(page.locator("[data-term] > svg path")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 
     await page.getByRole("button", { name: "Copy link" }).click();

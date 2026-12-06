@@ -25,7 +25,7 @@ export type Plan = {
 export type FixOp = { type: "add" | "remove" | "update"; code?: string | null; item_id?: string | null; start_term?: string | null };
 export type Version = { plan: Plan; label: string; at: number };
 /** One local plan: its snapshots, the one shown (`cursor`), and view settings that are not part of the plan. */
-export type LocalPlan = { id: string; versions: Version[]; cursor: number; until?: string | null; summer?: boolean };
+export type LocalPlan = { id: string; versions: Version[]; cursor: number; until?: string | null; summer?: boolean; account_id?: string };
 export type Store = { v: 1; active: string | null; plans: LocalPlan[] };
 
 export const KEY = "plans";
@@ -39,7 +39,8 @@ export const GRADES: readonly number[] = [12, 10, 7, 4, 2, 0, -3];
 export const PERIODS = ["autumn", "jan", "spring", "jun", "jul", "aug"] as const;
 export const TERM = /^(\d{4})-(autumn|jan|spring|jun|jul|aug)$/;
 const CODE = /^[A-Z0-9]{1,10}$/;
-const ITEM_ID = /^[\w-]{1,24}$/;
+const ITEM_ID = /^[\w-]{1,32}$/; // as the api's item ids (an agent's may be longer than ours)
+const MAX_SPAN = 6; // the api's limit: a longer span is left out, so the course's own is used
 
 // --- terms ----------------------------------------------------------------------------------
 
@@ -120,7 +121,7 @@ export function cleanPlan(raw: unknown): Plan | null {
     if (!id) id = nextId(ids);
     ids.add(id);
     const item: Item = { item_id: id, code, start_term: start, status: STATUSES.includes(i.status as Status) ? (i.status as Status) : "planned" };
-    if (Number.isInteger(i.span_periods) && (i.span_periods as number) >= 1 && (i.span_periods as number) <= 12) item.span_periods = i.span_periods as number;
+    if (Number.isInteger(i.span_periods) && (i.span_periods as number) >= 1 && (i.span_periods as number) <= MAX_SPAN) item.span_periods = i.span_periods as number;
     if (GRADES.includes(i.grade as number)) item.grade = i.grade as number;
     if (i.suggested === true) item.suggested = true;
     items.push(item);
@@ -134,7 +135,7 @@ export function cleanPlan(raw: unknown): Plan | null {
     title: text(r.title, 120),
     programme: text(r.programme, 80) || null,
     start_term: start,
-    ects_target: Number.isFinite(target) && target >= 1 && target <= 60 ? Math.round(target * 2) / 2 : 30,
+    ects_target: Number.isFinite(target) && target >= 1 && target <= 100 ? Math.round(target * 2) / 2 : 30, // the api's range
     items,
   };
 }
@@ -161,6 +162,110 @@ export function stripGrades(plan: Plan): Plan {
       return i;
     }),
   };
+}
+
+/**
+ * The edit_plan ops that put a local plan's grades back on its account copy: create_plan(from_plan_json) refuses
+ * grades (a link or an agent's JSON must never carry them), so a signed-in import sends the plan without them and
+ * then this one batch (PLAN-01). Item ids are kept by create_plan, so they still match.
+ */
+export const gradeOps = (plan: Plan) =>
+  plan.items.filter((i) => i.grade != null).map((i) => ({ type: "update" as const, item_id: i.item_id, grade: i.grade as number }));
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** A same-origin POST of a signed-in tool: its JSON answer, or null when it failed. */
+export type PostTool = (path: "/api/v1/create_plan" | "/api/v1/edit_plan", body: object) => Promise<Record<string, unknown> | null>;
+
+/**
+ * Imports a local plan into the signed-in account (PLAN-01): create_plan without grades, then the grades in one
+ * edit_plan. `accountId` is the account plan once it exists: the caller stores it on the local plan, so a retry (after
+ * a failed grades call, or a copy another tab saved back) sends only the grades again and never a second plan.
+ * `done`: the account has the whole plan and the local copy may go.
+ * shortcut: a create_plan whose answer is lost still leaves the local plan without `account_id`, so a retry makes a
+ * second account plan; an idempotency key on create_plan would close that.
+ */
+export async function importToAccount(local: LocalPlan, title: string, post: PostTool): Promise<{ accountId: string | null; done: boolean }> {
+  const plan = current(local);
+  let accountId = local.account_id ?? null;
+  if (!accountId) {
+    // An account plan's target is whole ECTS (create_plan refuses 22.5).
+    const made = await post("/api/v1/create_plan", { title, from_plan_json: { ...stripGrades(plan), ects_target: Math.round(plan.ects_target) } });
+    if (typeof made?.plan_id !== "string") return { accountId: null, done: false };
+    accountId = made.plan_id;
+  }
+  const ops = gradeOps(plan);
+  const done = !ops.length || !!(await post("/api/v1/edit_plan", { plan_id: accountId, ops }));
+  return { accountId, done };
+}
+
+// --- account plans in the planner (signed in; 02-architecture §3.2, §6) ------------------------
+
+/** A plan in get_me's list. */
+export type AccountSummary = { plan_id: string; title_untrusted: string };
+/** An open account plan: the plan as the account has it (`version`), open requests and who changed it last. */
+export type AccountPlan = { id: string; version: number; plan: Plan; pending: string[]; by: "assistant" | "mcp" | null };
+
+/** One entry of the plan switcher: local plans first, then the account's (`key` "acct:<id>"), each labelled by where it lives. */
+export const planChoices = (local: LocalPlan[], account: AccountSummary[]) => [
+  ...local.map((p) => ({ key: p.id, title: current(p).title, account: false })),
+  ...account.map((p) => ({ key: `acct:${p.plan_id}`, title: p.title_untrusted, account: true })),
+];
+
+/**
+ * get_plan(history=true)'s answer as the planner's plan (grades included: the owner's own, PLAN-03); null when it
+ * isn't one. `pending`: open approval ids (AGT-08). `by`: who made the newest version, when not the student in the web.
+ */
+export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown> & { history?: { actor_kind?: unknown }[]; pending_approvals?: { approval_id?: unknown }[] };
+  const items = Array.isArray(r.items) ? r.items : [];
+  // An account plan may have no start term: the earliest item's, or the coming one for an empty plan.
+  const plan = cleanPlan({ title: r.title_untrusted, programme: r.programme_untrusted, start_term: r.start_term ?? (items.length ? null : defaultStart(now)), ects_target: r.ects_target, items });
+  if (typeof r.plan_id !== "string" || !Number.isInteger(r.version) || !plan) return null;
+  const by = r.history?.[0]?.actor_kind;
+  return {
+    id: r.plan_id,
+    version: r.version as number,
+    plan,
+    pending: (r.pending_approvals ?? []).map((a) => a.approval_id).filter((a): a is string => typeof a === "string" && UUID.test(a)),
+    by: by === "assistant" || by === "mcp" ? by : null,
+  };
+}
+
+/**
+ * The edit_plan ops that turn the account's `saved` plan into `next`: changed title or target, then the whole item list
+ * (item ids kept; a span over the api's limit left out). An empty title is never sent (the api refuses it).
+ */
+export function accountOps(saved: Plan, next: Plan): object[] {
+  const meta = { ...(next.title && next.title !== saved.title ? { title: next.title } : {}), ...(next.ects_target !== saved.ects_target ? { ects_target: Math.round(next.ects_target) } : {}) };
+  const items = JSON.stringify(next.items) === JSON.stringify(saved.items) ? null : next.items.map(({ span_periods, ...i }) => (span_periods != null && span_periods <= MAX_SPAN ? { ...i, span_periods } : i));
+  return [...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []), ...(items ? [{ type: "replace_items", items }] : [])];
+}
+
+/** A same-origin POST of a signed-in tool: the status (0 when offline), the JSON answer and any Retry-After (seconds). */
+export type ToolCall = (path: string, body: object) => Promise<{ status: number; body: Record<string, unknown> | null; retryAfter?: number }>;
+
+/** How a save ended: the new version, or why not. `retry`: wait that many ms, then send the latest state again. */
+export type Saved = { version: number } | { retry: number } | "conflict" | "signedOut" | "gone" | "refused";
+
+/**
+ * Saves the planner's change to an account plan: one edit_plan against the version the planner shows. "conflict": the
+ * plan changed since (an agent, the assistant, another tab); "gone": deleted elsewhere; "refused": the api won't take
+ * the change. Too many calls, a server error or no network: `retry` after Retry-After, else 1 s doubling per `tries`.
+ */
+export async function saveToAccount(a: AccountPlan, next: Plan, message: string, call: ToolCall, tries = 0): Promise<Saved> {
+  const ops = accountOps(a.plan, next);
+  if (!ops.length) return { version: a.version };
+  const r = await call("/api/v1/edit_plan", { plan_id: a.id, ops, expect_version: a.version, message: message.slice(0, 200) || null });
+  if (r.status === 200 && Number.isInteger(r.body?.version)) return { version: r.body!.version as number };
+  if (r.status === 409 && r.body?.code === "version_conflict") return "conflict";
+  if (r.status === 401) return "signedOut";
+  if (r.status === 404) return "gone";
+  if (r.status === 0 || r.status === 429 || r.status >= 500) {
+    const after = r.retryAfter ?? Number(r.body?.retry_after_seconds);
+    return { retry: after > 0 ? after * 1000 : Math.min(1000 * 2 ** tries, 30_000) };
+  }
+  return "refused";
 }
 
 // --- edits ----------------------------------------------------------------------------------
@@ -258,7 +363,8 @@ export function parseStore(raw: string | null): { store: Store; unreadable: bool
     }
     if (!versions.length) continue;
     const cursor = Number.isInteger(p.cursor) ? Math.min(Math.max(p.cursor, 0), versions.length - 1) : versions.length - 1;
-    plans.push({ id: p.id.slice(0, 40), versions, cursor, until: typeof p.until === "string" && TERM.test(p.until) ? p.until : null, summer: p.summer === true });
+    const account = typeof p.account_id === "string" && UUID.test(p.account_id) ? { account_id: p.account_id } : {};
+    plans.push({ id: p.id.slice(0, 40), versions, cursor, until: typeof p.until === "string" && TERM.test(p.until) ? p.until : null, summer: p.summer === true, ...account });
     if (plans.length === MAX_PLANS) break;
   }
   const active = plans.some((p) => p.id === d.active) ? d.active! : (plans[0]?.id ?? null);

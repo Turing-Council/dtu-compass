@@ -17,7 +17,21 @@ every request is therefore Traefik's address on the Docker network, not Cloudfla
 | `FEEDBACK_DISCORD_WEBHOOK_URL` | Private Turing Council channel for new reports. Unset: no notification. A secret: never commit it. |
 | `SITE_URL` | Origin of the web app, used in the links `make_plan_link` returns and in the `approve_url` of owner-approval requests (default `http://localhost:3000`). |
 | `PUBLIC_API_URL` | Origin the api is reached at by MCP clients (e.g. `https://compass.example`), used in the `WWW-Authenticate` challenge and the `/.well-known/oauth-protected-resource` document of `/mcp`. **Required unless `APP_ENV` is unset or `development`**: the api refuses to start without it. Never taken from the Host header or `SITE_URL`. Unset in development it advertises `http://localhost:8000`. |
+| `OIDC_ISSUER` | Council Keycloak issuer, e.g. `https://id.turingcouncil.com/realms/turing-council` (ADR-010). Set: `/mcp` also accepts its access tokens (audience `{PUBLIC_API_URL}/mcp`, scopes `compass.plans.read`/`compass.plans.write`), and the metadata document and `WWW-Authenticate` name it. **Unset (the default): personal access tokens only; unsetting it is the rollback.** Must be `https://` outside development. The api fetches the issuer's discovery document and JWKS; if they can't be fetched, OAuth calls get 503 and PATs keep working. Passed through to compass-api by `infra/dokploy/docker-compose.yml`. Web sign-in (`AUTH_ENABLED`) needs it too. |
+| `AUTH_ENABLED` | `true` turns on web sign-in (#87, `dtuca/api/web_auth.py`): `/api/auth/login`, `/callback`, `/logout`, `/me`, and the sign-in tools' REST routes for a signed-in browser. **Unset or anything but `true`/`1`/`yes` (the default): none of those routes exist and nothing changes; turning it off is the rollback** (local plans are unaffected). When on, the api refuses to start without `OIDC_ISSUER`, `OIDC_WEB_CLIENT_SECRET`, `DATABASE_URL` and a valid `SESSION_ENCRYPTION_KEY`, and outside development without an `https://` `SITE_URL`. The Keycloak client must list `{SITE_URL}/api/auth/callback` as redirect URI. Sign-out ends the Keycloak session server-side (refresh token + client secret to its logout endpoint), so no post-logout redirect URI is needed. `/api/auth/login` and `/callback` count against `API_RATE_LIMIT_PER_MINUTE`. |
+| `OIDC_WEB_CLIENT_ID` | The web's confidential Keycloak client (default `dtu-compass-web`). Its access tokens need the audience `dtu-compass-api`. |
+| `OIDC_WEB_CLIENT_SECRET` | That client's secret. A secret: never commit it. |
+| `SESSION_ENCRYPTION_KEY` | Fernet key that encrypts the council refresh token in `web_session` (kept only to end the Keycloak session at sign-out) and the 30-minute sign-in cookie: `python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`. A secret. **Rotation:** set `new,old` (comma-separated; the first encrypts, all decrypt), and drop the old key after 12 hours (the longest session). Dropping a key early signs nobody out (sessions are looked up by the hash of the cookie), but sign-ins in progress fail once and sign-out then skips Keycloak's logout. Session cookie: `__Host-dtuca_session` (`HttpOnly; Secure; SameSite=Lax; Path=/`); with an `http://` `SITE_URL` (development only) it is `dtuca_session` without `Secure`. In development the web forwards `/api/auth/*` to `API_URL` (`web/proxy.ts`), so sign-in works on `http://localhost:3000`. |
 | `APP_ENV` | `development` (default) or anything else (`production`, `staging`): outside development `PUBLIC_API_URL` is mandatory. Production sets `production` (`infra/dokploy/docker-compose.yml`). |
+| `LLM_BASE_URL` | The built-in assistant's OpenAI-compatible Chat Completions endpoint, the part before `/chat/completions` (e.g. `https://<host>/v1`). Any provider or self-hosted server whose model supports streaming tool calls. **Unset: the assistant is off** and `POST /api/assistant/…` answers 503 `assistant_not_configured`; nothing else changes. |
+| `LLM_MODEL` | Model (or deployment) name sent with every request. Required when `LLM_BASE_URL` is set. |
+| `LLM_API_KEY` | Sent as `Authorization: Bearer …`; leave empty for a server without keys. A secret: never commit it, never logged. |
+| `LLM_PRICE_INPUT_EUR_PER_MTOK` / `LLM_PRICE_OUTPUT_EUR_PER_MTOK` | The endpoint's price in EUR per million input / output tokens, 0 to 1000 (convert from the provider's price list; `0` for a free self-hosted model). **Required when `LLM_BASE_URL` is set**: the api refuses to start without them, so no endpoint runs unpriced. |
+| `LLM_MONTHLY_BUDGET_EUR` | Deployment-wide spend cap per calendar month (UTC), default `40`, at most 100000. Deleted accounts' spend stays counted. Reached: every user gets 429 `assistant_budget_exhausted` until the 1st (COST-02). |
+| `LLM_MAX_TOKENS_PARAM` | How the output cap (4,096 tokens a model call) is sent: `max_completion_tokens` (default, current OpenAI spec) or `max_tokens` (older servers). Either way the api also cuts a reply off after ~16k characters and a model call after 120 s. |
+| `LLM_STREAM_USAGE` | `true` (default) asks for token usage in the stream (`stream_options.include_usage`); `false` for a server that refuses it. Without reported usage the api estimates it (3 characters a token), so the quotas still hold. |
+| `LLM_STRICT_TOOLS` | `true` (default) sends tool definitions with `strict: true`; `false` leaves the key out for a server that refuses it. |
+| `LLM_USER_DAILY_TOKENS` | Per-user cap of input + output tokens per UTC day, default `300000`: every model call carries ~15k tokens of tool definitions, so a turn with a few tool calls is ~50–80k (COST-02's 50k would stop most users after one question). Reached: 429 `assistant_quota_exceeded`. Usage is in `llm_usage_daily`. |
 | `INTERNAL_API_SECRET` | Shared secret, **same value on the api and the web**. The web server adds `X-Client-IP` (the visitor's address) and `X-Internal-Auth` (this secret) to its server-side API calls (SSR, server functions); the api believes `X-Client-IP` only when `X-Internal-Auth` matches (constant-time compare). Without it on the api, both headers are ignored; without it on the web, nothing is sent. Never logged. Generate with `openssl rand -hex 32`. The web proxy strips both headers from browser requests. |
 | `INTERNAL_PEER_CIDRS` | Optional: when set, a forwarded `X-Client-IP` is also required to come from a peer inside these CIDRs (the web's Docker network). The api refuses to start if `INTERNAL_API_SECRET` is shorter than 32 characters, and logs once at startup whether forwarding is on. `API_URL` on the web must be the internal URL so the secret never crosses Cloudflare. Rotation and threat model: ADR-006. |
 | `SENTRY_DSN` | Turns on Sentry errors and tracing (OPS-03); unset or blank, Sentry is off. No request bodies, cookies or client IPs are sent; plan-link, share-slug and webhook-token strings are redacted. A secret: never commit it. |
@@ -49,6 +63,39 @@ per visitor; otherwise all of Traefik's or the web's traffic shares one bucket a
 A malformed CIDR list or limit stops the api at startup with a message naming the variable.
 Production passes them in `infra/dokploy/docker-compose.yml`; the full list and the deployment
 steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
+
+### Turning on the assistant (AGT-06, COST-02)
+
+1. `LLM_*` are passed through in the compass-api `environment:` list of
+   `infra/dokploy/docker-compose.yml` (since #155); set them in Dokploy → dtu-compass → Environment.
+2. Web sign-in must be on (`AUTH_ENABLED`): the assistant answers only signed-in browsers,
+   same-origin requests only. Set `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` and both prices; check the startup log says
+   "assistant on". Set the provider's own data retention to 30 days or less and opt out of training
+   (PRIV-05): the api stores no conversation, only per-user token counts.
+3. Each model call reserves its estimated input plus 4,096 output tokens before it starts and is
+   corrected to the reported usage after, so the daily cap and the monthly budget are exceeded by at
+   most one model call, however many requests run at once. Spend so far this month:
+   `SELECT sum(cost_eur) FROM llm_usage_daily WHERE day >= date_trunc('month', now() AT TIME ZONE 'UTC')::date`.
+4. Each api process runs at most 50 assistant turns at once (PERF-04's 100 per deployment with
+   `API_WORKERS=2` and one replica; change `MAX_STREAMS` in `backend/dtuca/api/assistant.py` with
+   either). Over that: 429 `assistant_busy`.
+5. A change the assistant makes to the title, description or other details (`set_meta`) of a plan
+   that is not private is not applied: it becomes a `pending_approval` row with action `edit`
+   (AGT-08), like making a plan public; the owner approves it on `/approvals`. Item edits and every
+   edit of a private plan apply directly.
+
+6. Budget alerts (COST-02): after each model call the month's spend is compared with
+   `LLM_MONTHLY_BUDGET_EUR`, and the first call to reach 50, 80 and 100 % sends one warning each
+   per UTC month (log line plus a Sentry message when `SENTRY_DSN` is set; fingerprint
+   `assistant-budget-alert` + the percentage, so each level is one Sentry issue). Sent rows live in
+   `llm_budget_alert`; a new month starts afresh. Alerts are at most once: the row is committed
+   before the message is sent, so a crash in between loses that one alert (check the spend query).
+   - 50 %: informational; check the spend is on pace (query in step 3), nothing to do.
+   - 80 %: decide now whether to raise the budget or let the assistant stop for the rest of the month.
+   - 100 %: every user gets 429 `assistant_budget_exhausted` until the 1st (UTC).
+   - Raise or lower the budget: change `LLM_MONTHLY_BUDGET_EUR` in Dokploy and redeploy; it applies
+     at once. Raising it mid-month does not resend a level already sent; lowering it below the spend
+     sends the not-yet-sent levels on the next model call, and the assistant stops.
 
 ## Sentry (OPS-03, ADR-009)
 
@@ -258,9 +305,59 @@ python -m dtuca.pipeline tokens list --user <user-id>                      # ids
 python -m dtuca.pipeline tokens revoke --id <token-id>                     # takes effect on the next request
 ```
 
+With web sign-in on (`AUTH_ENABLED`), students make, list and revoke their own tokens on `/account` (`create_personal_token`, `list_personal_tokens`, `revoke_personal_token`: web-only tools, never on `/mcp`, for a token or the assistant). Creating one needs a council sign-in within the last 10 minutes (else `/api/auth/login?reauth=1`), and a user can have at most 10 unrevoked tokens (409 `too_many_tokens`) and create at most 20 in any 24 hours (429 `token_rate_limited`); the admin CLI is not capped. The CLI above stays for accounts without web sign-in and for revoking on a student's behalf (`tokens list --user` finds the id).
+
 Connect an agent: `claude mcp add --transport http dtu-compass https://<api host>/mcp --header "Authorization: Bearer dtuca_pat_..."`. The sign-in tools are `/mcp` only: their REST routes (`POST /api/v1/get_me`, ...) exist for registry parity but answer 401 `sign_in_tool_not_on_rest` (a personal token is not a web credential) until web sign-in (#79). Cookies are never accepted.
 
 - Only the SHA-256 of a token is stored; a lost token cannot be recovered, create another. `last_used_at` is written at most once a minute per token. Tokens never appear in logs.
 - Without a token, `/mcp` answers 401 with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`. That document names **no authorisation server** until the broker decision (#79); clients that cannot run OAuth use a token. A call needing a scope the token lacks is a tool result `insufficient_scope` (HTTP 200), not the 403 challenge of the MCP authorisation spec: write tools are hidden from `tools/list` for read-only tokens and a token's scopes never change; revisit with OAuth step-up (#79).
 - Write calls are limited to 5 a second per user, counted in Postgres (`write_rate`; rows older than a minute are removed by the next write). A batch of up to 100 `edit_plan` ops is one call.
-- `set_sharing` (to unlisted or public, or grades on) and `delete_plan` only file a `pending_approval` row and return `approve_url` (`<SITE_URL>/approvals/<id>`). The page that approves them is built with web sign-in; until then these rows only expire after 24 hours and nothing applies them.
+- Called by an agent (MCP or the assistant), `set_sharing` (to unlisted or public, or grades on) and `delete_plan` only file a `pending_approval` row and return `approve_url` (`<SITE_URL>/approvals/<id>`). With web sign-in on (`AUTH_ENABLED`), the owner opens that page signed in and approves or rejects (`list_approvals`, `decide_approval`: web-only tools, never on `/mcp` or for the assistant). Approving needs a council sign-in within the last 10 minutes (`web_session.auth_time`, migration 0009); an older one is sent through `/api/auth/login?reauth=1` (Keycloak `prompt=login`) and back. A request expires after 24 hours; an approved `edit` that no longer fits the plan is marked `stale` and changes nothing. Without web sign-in nothing applies them and they just expire. The owner's own web session (REST with the session cookie) applies both directly, without a row. Open requests: `SELECT action, requested_by_kind, client_id, created_at FROM pending_approval WHERE decided_at IS NULL AND expires_at > now();`.
+
+## Go live with council sign-in (ADR-010, #87; AGT-07, ACC-02, ACC-04, AGT-08)
+
+Do this once the council Keycloak is running. One step at a time: each step has a check and an undo.
+
+**Before you start**
+
+- `id.turingcouncil.com` deployed, realm `turing-council` applied from `Turing-Council/identity`, and its Access policy in place (the admin paths only; the discovery and JWKS URLs stay public).
+- The `dtu-compass-web` client exists and you have its secret (from the identity repo's bootstrap output, not from an agent). `dtu-compass-mcp` exists too.
+- The S5 spike (shared MCP OAuth with Claude and ChatGPT against the test realm) passed.
+- `AUTH_ENABLED` and `OIDC_*` are in the compass-api `environment:` list of `infra/dokploy/docker-compose.yml` (they are, and so are `LLM_*`).
+
+**Env lines** (Dokploy → dtu-compass → Environment; names only, values in `infra/dokploy/README.md`)
+
+| Name | Value comes from |
+|---|---|
+| `OIDC_ISSUER` | `https://id.turingcouncil.com/realms/turing-council` (the realm's discovery `issuer`, no trailing slash) |
+| `AUTH_ENABLED` | `true` |
+| `OIDC_WEB_CLIENT_ID` | leave unset (default `dtu-compass-web`) |
+| `OIDC_WEB_CLIENT_SECRET` | the `dtu-compass-web` secret |
+| `SESSION_ENCRYPTION_KEY` | a new Fernet key: `python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'` (keep it in the council password manager) |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PRICE_INPUT_EUR_PER_MTOK`, `LLM_PRICE_OUTPUT_EUR_PER_MTOK` | the chosen provider (S6) |
+
+**Order**
+
+1. Set `OIDC_ISSUER` only. Redeploy.
+2. `OIDC_ISSUER=… PUBLIC_API_URL=https://compass.turingcouncil.com scripts/smoke-auth.sh` (needs curl and jq; reads nothing secret). Checks (a) the realm's discovery document and its `issuer`, (b) `/.well-known/oauth-protected-resource` names it and `compass.plans.read/write`, (c) `/mcp` without a token is a 401 whose challenge has `resource_metadata` and the scopes, (d) a bogus JWT is a 401 `invalid_token`, not a 503. All `ok` before going on. Check `smoke.sh` still passes and a PAT still works on `/mcp`.
+3. Set `OIDC_WEB_CLIENT_SECRET`, `SESSION_ENCRYPTION_KEY`, then `AUTH_ENABLED=true`. Redeploy; the api refuses to start with a message naming what is missing (`AUTH_ENABLED needs …`).
+4. Same command with `AUTH_ENABLED=true` added: check (e) `/api/auth/login` redirects to the issuer's authorization endpoint with `code_challenge_method=S256`, `state`, `nonce`, the `dtu-compass-web` client id and `https://compass.turingcouncil.com/api/auth/callback`; `/api/auth/me` signed out answers `{"user": null}` (a 200, not a 401).
+5. Manual journey with a **test account** (a DTU-address council login you can delete), in a fresh browser profile:
+   - [ ] Sign in from the header; land back on the page you left; the header shows your name.
+   - [ ] Reload: still signed in. Open the account page (ACC-03, work item 8; not on this branch's stack, so this and the token, export and delete steps below need it merged) and the Keycloak account link.
+   - [ ] Local plan import into the account; the plan opens in `/plan`.
+   - [ ] Create a personal token, add it to an agent with `claude mcp add`, call `get_me`; revoke it and see the next call fail.
+   - [ ] Connect an agent by OAuth (Claude): consent screen, then `get_me` works. A second, never-signed-in-on-the-web login gets the "sign in on the web first" 401.
+   - [ ] Ask the agent to make a plan public: a pending approval appears on `/approvals`. After 10 minutes signed in, approving redirects through a fresh Keycloak password prompt (`reauth=1`) and back, then the plan is public. Reject one too.
+   - [ ] Export the account data, then delete the account: PATs, sessions and OAuth consents stop working, local plans are untouched; signing in again gives an empty account.
+   - [ ] Sign out: back on `/`, `/api/auth/me` is `{"user": null}`, the back button does not show account data.
+6. Only then set the `LLM_*` lines (assistant needs `AUTH_ENABLED`) and redeploy; the startup log says "assistant on". Signed in, ask the panel one question; check `llm_usage_daily` got a row.
+
+**Rollback** (each is an env change plus redeploy, nothing to migrate; ADR-010)
+
+- Step 6: unset `LLM_BASE_URL`: assistant off.
+- Steps 3–5: unset `AUTH_ENABLED` (or set `false`): the `/api/auth/*` routes disappear, sessions stop being honoured, local plans are unaffected. Sessions in `web_session` simply expire.
+- Steps 1–2: unset `OIDC_ISSUER`: `/mcp` takes personal tokens only and the metadata names no authorisation server. Unset `AUTH_ENABLED` first, since it needs the issuer.
+- Keycloak itself down: nothing to do here. The public site, `/mcp/public` and PATs keep working; new sign-ins and OAuth calls answer 503 until it is back.
+
+**Afterwards:** add a Sentry uptime monitor (OPS-03) on `https://id.turingcouncil.com/realms/turing-council/.well-known/openid-configuration` (every minute, expect 200), alerting the council channel. It is the one URL both web sign-in and `/mcp` depend on. Re-run `scripts/smoke-auth.sh` after any change to the realm, the clients or these env lines.

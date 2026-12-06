@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
+import type { AssistantStrings } from "@/components/assistant-launcher";
 
 const Planner = dynamic(() => import("./planner"), { ssr: false, loading: () => null });
 
@@ -11,7 +12,7 @@ const Planner = dynamic(() => import("./planner"), { ssr: false, loading: () => 
  * stays inside the PERF-03 budget (scripts/check-bundle.mjs) and the heading paints at once. Until the planner has
  * read the plans, a "Loading" line holds the space so the footer doesn't jump.
  */
-export function PlanLoader({ s, locale, mode }: { s: Record<string, string>; locale: "en" | "da"; mode: "plan" | "import" }) {
+export function PlanLoader({ s, a, locale, mode }: { s: Record<string, string>; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import" }) {
   const [ready, setReady] = useState(false);
   const onReady = useCallback(() => setReady(true), []);
   return (
@@ -24,7 +25,7 @@ export function PlanLoader({ s, locale, mode }: { s: Record<string, string>; loc
           {s.loading}
         </p>
       )}
-      <Planner s={s} locale={locale} mode={mode} onReady={onReady} />
+      <Planner s={s} a={a} locale={locale} mode={mode} onReady={onReady} />
     </>
   );
 }

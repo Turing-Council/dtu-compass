@@ -291,9 +291,9 @@ class Plan(Base):
     id: Mapped[UUID] = mapped_column(
         primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
     )
-    # ACC-04: the FK cascades, so account deletion that must keep anonymised public plans has to
-    # set ``owner_id`` to NULL on those plans *before* deleting the ``app_user`` row (NULL is also
-    # what templates use, so give them ``template_kind`` or a marker first). Not built yet.
+    # ACC-04: the FK cascades, so account deletion (``dtuca.api.account``) sets ``owner_id`` NULL
+    # on the plans it anonymises *before* deleting the ``app_user`` row. Templates have no owner
+    # either; ``template_kind`` tells them apart.
     owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
@@ -388,13 +388,18 @@ class AppUser(Base):
     locale: Mapped[str] = mapped_column(Text, server_default="en")
     aggregate_opt_in: Mapped[bool] = mapped_column(Boolean, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Unused: account deletion removes the row (ACC-04, ADR-010 amendment). Kept until a contract
+    # migration, because an api replica still running the old code reads it during a deploy.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WebSession(Base):
-    """Stub for web sign-in (§7); nothing reads or writes it yet."""
+    """A web sign-in (§7, ``dtuca.api.web_auth``). The cookie holds a random id; only its SHA-256
+    is stored. The council refresh token (for sign-out) is Fernet-encrypted. ``expires_at`` is
+    the absolute end; ``last_seen_at`` drives the idle timeout."""
 
     __tablename__ = "web_session"
+    __table_args__ = (UniqueConstraint("token_hash", name="uq_web_session_token_hash"),)
 
     id: Mapped[UUID] = mapped_column(
         primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
@@ -402,6 +407,14 @@ class WebSession(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
     refresh_token_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    token_hash: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    # When the council last authenticated the user (ID token ``auth_time``): approving needs a
+    # recent one (AGT-08). NULL: unknown, never recent.
+    auth_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PersonalToken(Base):
@@ -453,13 +466,15 @@ class PlanVersion(Base):
 
 class PendingApproval(Base):
     """AGT-08: an owner-approval action an agent asked for. ``change_json`` is the whole requested
-    change (visibility / share_grades / reset_link). Nothing here is applied by a token."""
+    change (visibility / share_grades / reset_link, or an ``edit``'s ops). Nothing here is applied
+    by a token: only the owner's ``decide_approval`` in the web app. ``decision`` ``stale``: an
+    approved ``edit`` that no longer applied to the plan, so nothing changed."""
 
     __tablename__ = "pending_approval"
     __table_args__ = (
-        _check_in("action", ("publish", "unlist", "share_grades", "delete")),
+        _check_in("action", ("publish", "unlist", "share_grades", "delete", "edit")),
         _check_in("requested_by_kind", ("assistant", "mcp")),
-        _check_in("decision", ("approved", "rejected")),
+        _check_in("decision", ("approved", "rejected", "stale")),
         Index("ix_pending_approval_plan", "plan_id"),
     )
 
@@ -517,3 +532,36 @@ class WriteRate(Base):
     )
     bucket: Mapped[int] = mapped_column(BigInteger, primary_key=True)  # epoch seconds
     n: Mapped[int] = mapped_column(Integer)
+
+
+class LlmUsageDaily(Base):
+    """COST-02: assistant tokens and their price per user per (UTC) day. The per-user daily cap
+    reads one row; the global monthly budget sums ``cost_eur`` over the month
+    (``dtuca.api.assistant``). Deleting a user keeps their rows (``user_id`` NULL), so the
+    month's spend stays counted."""
+
+    __tablename__ = "llm_usage_daily"
+    __table_args__ = (
+        UniqueConstraint("user_id", "day", name="uq_llm_usage_daily_user_day"),
+        Index("ix_llm_usage_daily_day", "day"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, default=uuid4, server_default=func.gen_random_uuid()
+    )
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"))
+    day: Mapped[date] = mapped_column(Date)
+    tokens_in: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    tokens_out: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    cost_eur: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
+
+
+class LlmBudgetAlert(Base):
+    """COST-02: one row per (UTC month, threshold %) once its alert went out. The insert that wins
+    ``ON CONFLICT DO NOTHING`` sends the alert, so it is sent once even under concurrency."""
+
+    __tablename__ = "llm_budget_alert"
+
+    month: Mapped[date] = mapped_column(Date, primary_key=True)
+    threshold: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
