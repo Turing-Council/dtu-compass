@@ -28,6 +28,6 @@ These rules apply to any agent working in this repository (Claude Code, Codex, C
 
 - Keep diffs minimal and on-task: no drive-by refactors, renames or reformatting.
 - Add or update tests with every behaviour change. `domain/` keeps ≥ 90% coverage (`OPS-02`). Bug fixes start with a failing regression test.
-- Run lint, type checks and tests before claiming the work is done (once M0 lands: `just lint test`). Report failures honestly.
+- Run lint, type checks and tests before claiming the work is done (`just lint test`). Report failures honestly.
 - Use Conventional Commit messages and PR titles (`feat(api): …`, `fix(pipeline): …`). Fill in the PR template, including the AI-assistance line.
 - Reference requirement IDs in commits and PRs.
