@@ -543,7 +543,7 @@ test.describe("info pages and SEO files", () => {
     const res = await request.get(new URL(url!).pathname); // the absolute URL points at SITE_URL; the path is what the server serves
     expect(res.status()).toBe(200);
     expect(res.headers()["content-type"]).toBe("image/png");
-    expect(res.headers()["cache-control"]).not.toMatch(/immutable|31536000/); // not ImageResponse's one-year default: the stats change per release
+    expect(res.headers()["cache-control"]).toBe("public, max-age=3600"); // not ImageResponse's one-year default: the stats change per release
     expect((await res.body()).subarray(1, 4).toString()).toBe("PNG");
     expect((await request.get("/course/00199/opengraph-image")).status()).toBe(404); // an unknown course is still a 404
   });
