@@ -8,8 +8,9 @@ import { LIMITS, scene, VIEW, type View } from "@/lib/terrain";
 const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
 
 /**
- * The turnable grade terrain: a slow sway, a small tilt towards a mouse pointer, and drag to turn (a touch drag turns it
- * sideways only, so vertical scrolling still works). Stops rendering while off-screen or in a hidden tab (ADR-012).
+ * The turnable grade terrain: drag to turn (a touch drag turns it sideways only, so vertical scrolling still works) and a
+ * small tilt towards a mouse pointer. It renders only while a pointer moves it or the tilt eases out, never when idle,
+ * off-screen or in a hidden tab (ADR-012).
  */
 export function GradeTerrainLive({ rows, termLabels, hint }: TerrainProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -25,21 +26,24 @@ export function GradeTerrainLive({ rows, termLabels, hint }: TerrainProps) {
     let drag: { id: number; x: number; y: number; yaw: number; pitch: number } | null = null;
     let raf = 0;
     let last = 0;
-    let t = 0; // sway clock: starts at 0, so the first frame is the still's pose
     let onScreen = true;
+    let shown = VIEW;
 
+    const show = () => {
+      const v = { yaw: clamp(base.yaw + off.yaw, LIMITS.yaw), pitch: clamp(base.pitch + off.pitch, LIMITS.pitch) };
+      if (v.yaw !== shown.yaw || v.pitch !== shown.pitch) setView((shown = v));
+    };
+    // Runs after input and keeps going only while the tilt is still easing towards `aim`.
     const frame = (now: number) => {
       const dt = Math.min(50, now - last);
       last = now;
-      if (!drag) t += dt;
       const k = 1 - Math.exp(-dt / 180);
       off.yaw += (aim.yaw - off.yaw) * k;
       off.pitch += (aim.pitch - off.pitch) * k;
-      setView({
-        yaw: clamp(base.yaw + off.yaw + 7 * Math.sin(t / 2600), LIMITS.yaw),
-        pitch: clamp(base.pitch + off.pitch + 2.5 * Math.sin(t / 3700), LIMITS.pitch),
-      });
-      raf = requestAnimationFrame(frame);
+      const settled = Math.abs(aim.yaw - off.yaw) < 0.02 && Math.abs(aim.pitch - off.pitch) < 0.02;
+      if (settled) Object.assign(off, aim);
+      show();
+      raf = settled ? 0 : requestAnimationFrame(frame);
     };
     const run = () => {
       if (raf || !onScreen || document.hidden) return;
@@ -62,7 +66,8 @@ export function GradeTerrainLive({ rows, termLabels, hint }: TerrainProps) {
     const fine = matchMedia("(hover: hover) and (pointer: fine)");
     const down = (e: PointerEvent) => {
       if (e.button !== 0) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: base.yaw + off.yaw, pitch: base.pitch + off.pitch };
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ...shown };
+      Object.assign(base, shown);
       aim.yaw = aim.pitch = off.yaw = off.pitch = 0;
       el.setPointerCapture(e.pointerId);
       setDragging(true);
@@ -76,6 +81,7 @@ export function GradeTerrainLive({ rows, termLabels, hint }: TerrainProps) {
         aim.yaw = ((e.clientX - r.left) / r.width - 0.5) * 12;
         aim.pitch = ((e.clientY - r.top) / r.height - 0.5) * 6;
       }
+      run();
     };
     const up = (e: PointerEvent) => {
       if (drag?.id !== e.pointerId) return;
@@ -83,14 +89,15 @@ export function GradeTerrainLive({ rows, termLabels, hint }: TerrainProps) {
       setDragging(false);
     };
     const leave = () => {
-      if (!drag) aim.yaw = aim.pitch = 0;
+      if (drag) return;
+      aim.yaw = aim.pitch = 0;
+      run();
     };
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
     el.addEventListener("pointerleave", leave);
-    run();
     return () => {
       stop();
       io.disconnect();

@@ -9,12 +9,13 @@ import { SearchForm } from "@/components/search-form";
 import { AtAGlance, Week } from "@/app/(site)/course/[code]/course-glance";
 import { api, type Course, getThresholds } from "@/lib/api/client";
 import { ects, termLabel } from "@/lib/format";
-import { plural } from "@/lib/grades";
+import { GRADE_STEPS, percentShares, plural, shareLabel } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { ordinal } from "@/lib/plan";
 import { alternates } from "@/lib/seo";
 import { scene, type TerrainRow, terrainRows, VIEW } from "@/lib/terrain";
+import { thresholdsFresh } from "@/lib/thresholds";
 import { cn } from "@/lib/utils";
 
 const EXAMPLES = ["02105", "01005", "02450"];
@@ -30,41 +31,54 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The course the hero draws: of the 30 courses with the most students per term, the one with the most published
- * 7-step terms (at least MIN_TERMS; the larger course on a tie). Real data only (ADR-012, CAT-11). Null when the API
- * has none or is down: the hero then shows text only, and the rest of the page still renders.
+ * What `load` returns, kept in this process per data release (and at most THRESHOLDS_TTL_MS), like the thresholds in
+ * lib/api/client.ts: the release id comes from the get_dataset_info the footer already fetches, so a steady-state render
+ * of `/` (not CDN-cached: its CSP has a nonce) makes no other API call. If loading fails, the last value is kept; with
+ * none, null: the hero then keeps its empty box, and the rest of the page still renders.
+ * shortcut: per process, not shared between replicas; each loads once per release.
  */
-const featured = cache(async () => {
-  try {
-    const [hits, thresholds] = await Promise.all([api.searchCourses({ sort: "students_per_term", order: "desc", limit: 30 }), getThresholds()]);
-    const codes = hits.items.map((h) => h.code);
-    if (!codes.length) return null;
-    const { courses } = await api.getCourses({ codes, detail: "stats" });
-    let best: { code: string; rows: TerrainRow[] } | null = null;
-    for (const code of codes) {
-      const rows = terrainRows(courses.find((c) => c.code === code)?.stats?.history ?? [], thresholds.minShareN);
-      if (rows.length >= MIN_TERMS && rows.length > (best?.rows.length ?? 0)) best = { code, rows };
+function perRelease<T>(load: () => Promise<T | null>) {
+  let kept: { release: number; at: number; value: T | null } | null = null;
+  return cache(async (): Promise<T | null> => {
+    try {
+      const { release_id: release } = await api.datasetInfo();
+      if (kept && thresholdsFresh(kept, release, Date.now())) return kept.value;
+      const value = await load();
+      kept = { release, at: Date.now(), value };
+      return value;
+    } catch {
+      return kept?.value ?? null; // shortcut: a down API drops the visual quietly; the footer and the other pages show the outage
     }
-    if (!best) return null;
-    // The full record adds prerequisites and what the course leads to.
-    const course = (await api.getCourses({ codes: [best.code], detail: "full" })).courses[0];
-    return course ? { course, rows: best.rows, thresholds } : null;
-  } catch {
-    return null; // shortcut: a down API drops the visual quietly; the footer and the other pages show the outage
+  });
+}
+
+/**
+ * The course the hero draws: of the 30 courses with the most students per term, the one with the most 7-step terms
+ * that need no small-sample marker (at least MIN_TERMS; the larger course on a tie). Real data only (ADR-012, CAT-11).
+ */
+const featured = perRelease(async () => {
+  const [hits, thresholds] = await Promise.all([api.searchCourses({ sort: "students_per_term", order: "desc", limit: 30 }), getThresholds()]);
+  const codes = hits.items.map((h) => h.code);
+  if (!codes.length) return null;
+  const { courses } = await api.getCourses({ codes, detail: "stats" });
+  let best: { code: string; rows: TerrainRow[] } | null = null;
+  for (const code of codes) {
+    const rows = terrainRows(courses.find((c) => c.code === code)?.stats?.history ?? [], thresholds.smallSample);
+    if (rows.length >= MIN_TERMS && rows.length > (best?.rows.length ?? 0)) best = { code, rows };
   }
+  if (!best) return null;
+  // The full record adds prerequisites and what the course leads to.
+  const course = (await api.getCourses({ codes: [best.code], detail: "full" })).courses[0];
+  return course ? { course, rows: best.rows, thresholds } : null;
 });
 
 /** The first starter template (list_templates → get_shared_plan), as semesters of real courses; null if none. */
-const starter = cache(async () => {
-  try {
-    const [first] = (await api.listTemplates({ kind: "starter" })).templates;
-    if (!first) return null;
-    const plan = await api.getSharedPlan({ template_id: first.template_id });
-    const terms = [...new Set(plan.items.map((i) => i.start_term))].sort((a, b) => ordinal(a) - ordinal(b));
-    return { summary: first, terms: terms.map((term) => ({ term, items: plan.items.filter((i) => i.start_term === term) })) };
-  } catch {
-    return null;
-  }
+const starter = perRelease(async () => {
+  const [first] = (await api.listTemplates({ kind: "starter" })).templates;
+  if (!first) return null;
+  const plan = await api.getSharedPlan({ template_id: first.template_id });
+  const terms = [...new Set(plan.items.map((i) => i.start_term))].sort((a, b) => ordinal(a) - ordinal(b));
+  return { summary: first, terms: terms.map((term) => ({ term, items: plan.items.filter((i) => i.start_term === term) })) };
 });
 
 const title = (c: Course, i18n: I18n) => (i18n.locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code;
@@ -98,7 +112,7 @@ export default async function Home() {
           </AskAssistant>
         </div>
         {/* Streams in after the headline (the LCP element), in a box of its final size. */}
-        <Suspense fallback={<div className="aspect-[640/520] w-full" />}>
+        <Suspense fallback={<HeroReserve />}>
           <HeroTerrain i18n={i18n} />
         </Suspense>
       </section>
@@ -131,9 +145,22 @@ export default async function Home() {
   );
 }
 
+/**
+ * The hero figure's space while it streams in, and for good if there is no course: the terrain (viewBox height 418–442
+ * for 3–8 terms) and its caption (margin, course, caption text, terms: about 200 px at 375 px wide, 143 px from 640).
+ */
+function HeroReserve() {
+  return (
+    <div aria-hidden className="w-full">
+      <div className="aspect-[640/430]" />
+      <div className="h-[12.5rem] sm:h-[9rem]" />
+    </div>
+  );
+}
+
 async function HeroTerrain({ i18n }: { i18n: I18n }) {
   const f = await featured();
-  if (!f) return null;
+  if (!f) return <HeroReserve />;
   const { course, rows } = f;
   const { t, tag, href } = i18n;
   const termLabels = rows.map((r) => termLabel(r.term, t.periods));
@@ -156,6 +183,39 @@ async function HeroTerrain({ i18n }: { i18n: I18n }) {
             </li>
           ))}
         </ul>
+        {/* The text alternative to the aria-hidden picture. sr-only on a wrapper: an sr-only table can widen the page. */}
+        <div className="sr-only">
+          <table className="whitespace-normal">
+            <caption>
+              {course.code} · {t.grades.caption}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">{t.course.th.term}</th>
+                <th scope="col">{t.grades.colStudents}</th>
+                {GRADE_STEPS.map((g) => (
+                  <th key={g} scope="col">
+                    {g}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {[...rows].reverse().map((r, i) => {
+                const pct = percentShares(r.shares);
+                return (
+                  <tr key={r.term}>
+                    <th scope="row">{termLabels[rows.length - 1 - i]}</th>
+                    <td>{r.n.toLocaleString(tag)}</td>
+                    {r.shares.map((s, j) => (
+                      <td key={GRADE_STEPS[j]}>{shareLabel(s, pct[j])}</td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </figcaption>
     </figure>
   );

@@ -10,8 +10,8 @@ type TermHistory = components["schemas"]["TermHistory"];
 export type TerrainRow = { term: string; n: number; shares: number[] };
 
 /**
- * The terms a terrain can show, oldest first: published 7-step results from at least `minN` students (the same rule as
- * shares everywhere else), no re-exam-only terms, at most `max`. Pass/fail terms have no 7-step counts and drop out.
+ * The terms a terrain can show, oldest first: published 7-step results from at least `minN` students (the home page
+ * passes `thresholds.smallSample`, so no term it draws would need a small-sample marker), no re-exam-only terms, at most `max`. Pass/fail terms have no 7-step counts and drop out.
  */
 export function terrainRows(history: readonly TermHistory[], minN: number, max = 8): TerrainRow[] {
   const rows: TerrainRow[] = [];
