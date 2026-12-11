@@ -42,9 +42,9 @@ Defined once in `web/app/globals.css` as `light-dark(<light>, <dark>)` and expos
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `background` | Paper `#F4F4F8` | Navy 900 `#02092F` | Page (canvas: aurora and dot grid on `body`) |
+| `background` | Paper `#F4F4F8` | Navy 900 `#02092F` | Page: a flat canvas (DESIGN.md, ADR-012). The code still draws an aurora and dot grid on `body` until the shell unslop PR (WP-F) lands |
 | `card` / `popover` | White | Navy / Navy 700 | Solid surfaces |
-| `glass` / `glass-hover` / `surface-raised` | White | White 5% / 8% / Navy 700 | Glass surfaces (`glass` utility, blur 16 px; `surface-raised` without blur) |
+| `glass` / `glass-hover` / `surface-raised` | White | White 5% / 8% / Navy 700 | `surface-raised` for cards; `glass` (blur 16 px) only for floating chrome: header, ⌘K palette, assistant dock (DESIGN.md). Cards in the code stay glass until WP-F lands |
 | `foreground` | Navy | White | Text |
 | `muted-foreground` | Navy 500 `#2E386D` | Lilac `#C3C6EC` | Secondary text |
 | `primary` | Navy | White | Primary button |

@@ -7,7 +7,7 @@
 
 ## Context
 
-ADR-011 made [`DESIGN.md`](../../DESIGN.md) the design authority and, through it, mandated a
+ADR-011 (still Proposed, never formally accepted) made [`DESIGN.md`](../../DESIGN.md) the design authority and, through it, mandated a
 "frontier AI product" look (Linear, Vercel, Perplexity): an aurora canvas, glass on every card,
 glow shadows, gradient text, sparkle icons on assistant entry points, glowing planner nodes and a
 "Compass AI warming up" orb. The 2026-12-11 feedback round (I-2) found that this decoration carries
@@ -59,8 +59,9 @@ gets `script-src 'self' 'nonce-…' 'strict-dynamic'`. Today's policy means:
 - **No `'wasm-unsafe-eval'`**: WebAssembly cannot compile, so WASM decoders (compressed meshes or
   textures, physics engines) fail. Use uncompressed assets or plain-JS decoders.
 - **No `worker-src` or `child-src`**: workers fall back to `script-src`, which has no `blob:` or
-  `data:`, so inline workers built from a Blob URL are blocked. A same-origin worker file has not
-  been tested under `'strict-dynamic'`; prove it in the e2e CSP test before relying on it.
+  `data:`, so inline workers built from a Blob URL are blocked. A same-origin worker file is
+  likely blocked too: `'strict-dynamic'` makes the browser ignore `'self'`, and a worker script
+  cannot carry a nonce. Plan for no workers unless the CSP changes (with an e2e CSP test).
 - **`img-src 'self' data:`**: no `blob:` images (loaders that unpack embedded textures to Blob
   URLs fail) and no remote textures.
 - **`connect-src 'self'`**: no `fetch` to another origin, so no models, HDR or environment maps,

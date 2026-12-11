@@ -114,8 +114,8 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - Vertical rhythm: `space-xl` between page sections, `space-lg` inside cards.
 - Separate sections inside a card with 1px white-10% dividers, not extra nested boxes. Not everything needs a card: lists, tables and plain sections on the canvas are fine.
 - Search is a command palette: a large field with a `⌘K` keycap, opening a centred modal on focus or shortcut.
-- **Home:** leads with search and a real example of what the product does (real course codes, a real programme template), not a description of it. The hero visual may be 3D (ADR-012) and must have a static fallback that also shows on phones. No eyebrow pill → headline → three feature cards → three steps → CTA skeleton.
-- **Course page (bento):** a hero (title, tags, actions) with the course score on the right, over an asymmetric 12-column grid. The grade chart is 8 columns; workload and recommend take 4 each; evaluations and prerequisites take 6 each; the schedule is 8 columns and the "Ask about this course" card 4. A tile without data is left out or says "No data yet".
+- **Home** is the one expressive page (ADR-012); its design is free and is reviewed against the anti-slop list afterwards. A 3D hero needs a static fallback, and phones get a real visual too.
+- **Course page (bento):** a hero (title, tags, actions) with the course score on the right, over an asymmetric 12-column grid. The grade chart is 8 columns; workload and recommend take 4 each; evaluations and prerequisites take 6 each; the schedule is 8 columns and the "Ask about this course" card 4. A tile without data keeps its size and says "No data yet".
 - **Planner (timeline):** semesters sit on a horizontal rail. Course cards hang below their semester, with plain 1px lines for prerequisites and a dashed orange line between clashing courses.
 - **Search:** a large command bar, a row of filter pills, results in a two-column card grid. A plain "Ask about these results" link opens the assistant; no generated overview card.
 - **The assistant** is a floating, centred dock at the bottom of the viewport. It never covers content: pages reserve its height as bottom padding.
@@ -177,7 +177,7 @@ Data and honesty:
 Anti-slop (ADR-012; every UI change is reviewed against this list):
 - Don't add decoration that carries no information: glows, aurora, gradient text, blurred placeholder shapes, pulsing dots, orbit rings around nothing.
 - Don't use sparkle icons or any symbol that stands for "AI". Name what the action does.
-- Don't use the generic landing skeleton (eyebrow pill → gradient headline → three cards → three steps → CTA).
+- Don't use the generic landing skeleton (eyebrow pill → gradient headline → three cards → three steps → CTA). For Home this is checked in the review after design, not handed to the designer as a constraint.
 - Don't make every block the same rounded card. Use cards where grouping helps; otherwise headings, dividers and whitespace.
 - Don't write marketing copy ("Unlock", "Seamless", "Supercharge", "AI-powered"). Short, specific, plain sentences; no emoji labels.
 - Do give each page one clear most-important thing; the rest steps back.
