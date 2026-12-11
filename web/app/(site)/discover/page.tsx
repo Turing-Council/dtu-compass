@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { FilterFields } from "@/components/filters";
 import { api } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
-import { alternates } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { DiscoverForm } from "./discover-form";
 import { Intro, ResultsSkeleton } from "./results";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getI18n();
-  return { title: t.discover.title, description: t.discover.description, alternates: alternates(locale, "/discover") };
+  return pageMetadata(locale, "/discover", t.discover.title, t.discover.description);
 }
 
 /**

@@ -5,6 +5,7 @@ import { ArrowLeftRightIcon } from "lucide-react";
 import { type CSSProperties, type ReactNode, Suspense } from "react";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution } from "@/components/grade-distribution";
+import { JsonLd } from "@/components/json-ld";
 import { SafeHtml } from "@/components/safe-html";
 import { SampleSize } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,8 @@ import { percentShares, plural, shareLabel } from "@/lib/grades";
 import { type I18n, type Locale } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { plainText } from "@/lib/plain-text";
-import { alternates, OG_IMAGE, OG_LOCALE } from "@/lib/seo";
+import { breadcrumbLd } from "@/lib/json-ld";
+import { alternates, OG_IMAGE, OG_LOCALE, SITE } from "@/lib/seo";
 import type { Thresholds } from "@/lib/thresholds";
 import { cn } from "@/lib/utils";
 
@@ -78,12 +80,13 @@ export async function courseMetadata(code: string, year?: string): Promise<Metad
   const heading = `${c.code} ${title(c, locale)}`;
   const alt = alternates(locale, path);
   return {
-    title: `${heading}${latest ? "" : ` (${year})`}`,
+    // The code, the name and "grades and evaluations" (en) / "karakterer og evalueringer" (da): what students search for.
+    title: t.seo.courseTitle(`${heading}${latest ? "" : ` (${year})`}`),
     description,
     alternates: alt,
-    // A page's openGraph replaces the layout's, so repeat what the layout set.
-    openGraph: { title: heading, description, type: "website", siteName: "DTU Compass", url: alt.canonical as string, locale: OG_LOCALE[locale], images: [OG_IMAGE] },
-    twitter: { card: "summary_large_image", title: heading, description, images: [OG_IMAGE.url] },
+    // A page's openGraph replaces the layout's, so repeat what the layout set. The latest page gets its image from opengraph-image.tsx (Next does not pass it to /course/CODE/YEAR, which falls back to the static one).
+    openGraph: { title: heading, description, type: "website", siteName: "DTU Compass", url: alt.canonical as string, locale: OG_LOCALE[locale], ...(year && { images: [OG_IMAGE] }) },
+    twitter: { card: "summary_large_image", title: heading, description, ...(year && { images: [OG_IMAGE.url] }) },
   };
 }
 
@@ -127,7 +130,13 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
 
   return (
     <article className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 md:py-12">
-      <JsonLd course={c} locale={locale} />
+      <JsonLd data={courseLd(c, locale)} />
+      <JsonLd
+        data={breadcrumbLd(SITE, href, [
+          { name: `${c.code} ${primary}`, path: `/course/${c.code}` },
+          ...(year ? [{ name: year, path: `/course/${c.code}/${year}` }] : []),
+        ])}
+      />
 
       {/* The hero sits on the canvas, not in a card: the numbers below and the sections carry the structure (I-2). */}
       <header className="max-w-4xl">
@@ -176,7 +185,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
                 <PlanIsland code={c.code} periods={c.offered_periods} locale={locale} s={islandStrings(i18n)} />
               </div>
               {/* CRS-03 / PLAN-11: starts a comparison with this course; /compare has the box for the other codes. Same for every viewer. */}
-              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={buttonVariants({ variant: "secondary", size: "lg" })}>
+              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-auto min-h-11 max-w-full py-2 whitespace-normal")}>
                 <ArrowLeftRightIcon aria-hidden />
                 {c18.compare}
               </Link>
@@ -917,9 +926,9 @@ function OfficialText({ fields, i18n }: { fields: [string, string | null | undef
   );
 }
 
-/** CRS-12: schema.org Course. `<` is escaped so scraped text can't close the script element. */
-function JsonLd({ course: c, locale }: { course: Course; locale: Locale }) {
-  const data = {
+/** CRS-12: schema.org Course. */
+function courseLd(c: Course, locale: Locale) {
+  return {
     "@context": "https://schema.org",
     "@type": "Course",
     name: title(c, locale),
@@ -930,11 +939,4 @@ function JsonLd({ course: c, locale }: { course: Course; locale: Locale }) {
     provider: { "@type": "CollegeOrUniversity", name: "Technical University of Denmark", sameAs: "https://www.dtu.dk" },
     url: c.links.kurser_url,
   };
-  return (
-    <script
-      type="application/ld+json"
-      // JSON of our own object with < escaped; no HTML is interpreted.
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
-    />
-  );
 }

@@ -139,7 +139,7 @@ async function HeroTerrain({ i18n }: { i18n: I18n }) {
   const termLabels = rows.map((r) => termLabel(r.term, t.periods));
   return (
     <figure className="min-w-0">
-      <GradeTerrainIsland rows={rows} termLabels={termLabels} hint={t.home.terrainHint}>
+      <GradeTerrainIsland rows={rows} termLabels={termLabels} hint={t.landing.terrainHint}>
         <TerrainView scene={scene(rows, VIEW, termLabels)} />
       </GradeTerrainIsland>
       <figcaption className="mt-4 flex flex-col gap-1.5 border-t pt-4">
@@ -147,7 +147,7 @@ async function HeroTerrain({ i18n }: { i18n: I18n }) {
           <span className="label-mono mr-2">{course.code}</span>
           {title(course, i18n)}
         </a>
-        <span className="text-caption font-normal text-muted-foreground">{t.home.terrainCaption(rows.length)}</span>
+        <span className="text-caption font-normal text-muted-foreground">{t.landing.terrainCaption(rows.length)}</span>
         {/* Each term's own sample size (UX-05), newest first like the front of the picture. */}
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           {[...rows].reverse().map((r, i) => (
@@ -172,9 +172,9 @@ async function CourseSection({ i18n }: { i18n: I18n }) {
       <div className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 md:py-24">
         <div className="grid gap-4 md:grid-cols-2 md:items-end md:gap-12">
           <h2 id="course-page" className="text-h2">
-            {t.home.courseH}
+            {t.landing.courseH}
           </h2>
-          <p className="text-muted-foreground">{t.home.courseLead(course.code)}</p>
+          <p className="text-muted-foreground">{t.landing.courseLead(course.code)}</p>
         </div>
         <AtAGlance c={course} i18n={i18n} thresholds={thresholds} idPrefix="home-" className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4" />
         <div className="mt-10 grid gap-10 md:grid-cols-2 md:gap-12">
@@ -190,7 +190,7 @@ async function CourseSection({ i18n }: { i18n: I18n }) {
           </div>
         </div>
         <a href={href(`/course/${course.code}`)} className={cn(buttonVariants({ variant: "secondary" }), "mt-10")}>
-          {t.home.openCourse} · {course.code}
+          {t.landing.openCourse} · {course.code}
         </a>
       </div>
     </section>
@@ -238,7 +238,7 @@ async function StarterPlan({ i18n }: { i18n: I18n }) {
     <div className="mt-10">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="font-semibold">{s.summary.programme_name ?? s.summary.title_untrusted}</p>
-        <Badge variant="neutral">{h.starter}</Badge>
+        <Badge variant="neutral">{t.landing.starter}</Badge>
         <Badge variant="neutral">{h.plannerTotal.replace("{n}", ects(s.summary.ects_total, tag) ?? "")}</Badge>
       </div>
       <ol className="relative mt-6 grid gap-8 md:auto-cols-fr md:grid-flow-col md:gap-6">
@@ -257,7 +257,7 @@ async function StarterPlan({ i18n }: { i18n: I18n }) {
                   <p className="flex items-center justify-between gap-2">
                     <span className="label-mono">{i.code}</span>
                     <span className="label-mono text-muted-foreground">
-                      {[i.suggested && h.elective, i.ects != null && `${ects(i.ects, tag)} ECTS`].filter(Boolean).join(" · ")}
+                      {[i.suggested && t.landing.elective, i.ects != null && `${ects(i.ects, tag)} ECTS`].filter(Boolean).join(" · ")}
                     </span>
                   </p>
                   {i.title_untrusted && <p className="mt-1 font-medium">{i.title_untrusted}</p>}

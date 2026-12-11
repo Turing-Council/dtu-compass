@@ -106,6 +106,15 @@ steps are in [`infra/dokploy/README.md`](../infra/dokploy/README.md).
 - Rotate a DSN: add a new client key in the project, update `SENTRY_DSN` in Dokploy, redeploy, then disable the old key.
 - Test issues: resolve them after a check.
 
+## Search engine indexing: sitemap submission (CRS-12)
+
+Manual, once, with the maintainer's Google and Microsoft accounts (an agent cannot do it). The sitemap is `https://compass.turingcouncil.com/sitemap.xml` (static pages, `/plan` and every current course in en and da with hreflang); `robots.txt` already points to it.
+
+- **Google Search Console**: add `compass.turingcouncil.com` as a property (domain property by DNS TXT record in Cloudflare, or URL-prefix property by HTML tag). Then Sitemaps, enter `sitemap.xml`, Submit. Status should read "Success" with about 3,500 discovered pages (about 1,750 courses x 2 languages, plus the static pages).
+- **Bing Webmaster Tools**: sign in, "Import from Google Search Console" (simplest) or add the site manually and verify; then Sitemaps, Submit `https://compass.turingcouncil.com/sitemap.xml`.
+- **Check coverage** (a week after, then monthly): Search Console, Pages: "Indexed" should approach the sitemap count. `/search`, `/compare` and the account pages are `noindex` on purpose and show under "Excluded by noindex". Use URL Inspection on one course to see the Course and Breadcrumb markup, and the Rich Results Test (`search.google.com/test/rich-results`) on a course URL. Check one share image with `curl -I <og:image URL from the course page>`: 200 `image/png`.
+- After a big catalogue refresh nothing needs resubmitting; the sitemap is rendered per request and Google re-reads it.
+
 ## CDN cache purge on publish and rollback (PERF-03, §4.6)
 
 Cloudflare caches course and template pages and the catalogue GETs under the cache tag `release`. After `publish` or `rollback` (including `run --publish` and `import --publish`) the pipeline waits until `/readyz` answers with the new release id and nothing else for about 40 s (each api worker, `API_WORKERS`, has its own snapshot that polls the database every 30 s, and `/readyz` hits a random one), then purges the tag. If that does not happen within 120 s it warns, logging the last id it saw, and purges anyway.

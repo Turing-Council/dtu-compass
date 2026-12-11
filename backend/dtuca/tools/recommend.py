@@ -97,6 +97,8 @@ class RecommendCoursesOut(RecommendPage):
     basket course and for the text, its `similarity` to the item and its `contribution` to `score`
     (the contributions add up to it). `prereqs_unlocked` lists courses that require a basket
     course, with `mandatory_met` true when the basket covers all their mandatory prerequisites.
+    Every item's `reasons` starts with `similar_to` (the basket course that contributed most, null
+    for the interests text), then the filter criteria it meets (see search_courses).
     Pages with `cursor`/`next_cursor`. Codes that are unknown or have no text are listed in
     `basket_ignored`. Needs the catalogue's embeddings: answers 503 `embeddings_unavailable` when
     the release has none, or `embedding_model_unavailable` when `interests_text` cannot be embedded

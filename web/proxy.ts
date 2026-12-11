@@ -102,9 +102,11 @@ export async function proxy(request: NextRequest) {
       url.pathname = [prefix, "course", code.toUpperCase(), ...rest].join("/");
       return NextResponse.redirect(url, 308);
     }
-    const miss = rest.length <= 1 ? await courseMiss(code, rest[0] || undefined) : null;
+    // Next's generated share image (/course/CODE/opengraph-image-<hash>) isn't a year: check the course only.
+    const year = rest[0]?.startsWith("opengraph-image") ? undefined : rest[0] || undefined;
+    const miss = rest.length <= 1 ? await courseMiss(code, year) : null;
     if (miss) {
-      headers.set("x-course-miss", encodeURIComponent(JSON.stringify({ code, year: rest[0] ?? null, ...miss })));
+      headers.set("x-course-miss", encodeURIComponent(JSON.stringify({ code, year: year ?? null, ...miss })));
       headers.set("x-proxy-pass", PASS);
       rewriteTo = `${prefix}/course-not-found`;
     }

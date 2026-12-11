@@ -57,17 +57,10 @@ const en = {
     try: "Try",
     surprise: "Surprise me",
     askAssistant: "Ask the assistant",
-    terrainCaption: (terms: number) => `Share of students per grade in each of its last ${terms} exam terms, newest in front. Orange bars did not pass.`,
-    terrainHint: "Drag to turn",
-    courseH: "What every course page shows",
-    courseLead: (code: string) => `${code}, the course above, as its page shows it. Every number says how many students it is based on.`,
-    openCourse: "Open the course page",
     plannerEyebrow: "Degree planner",
     plannerH: "Plan your whole degree",
     plannerLead: "Lay out your semesters with ECTS counted, and prerequisites and schedule clashes checked. Start from a programme's first year and make it yours.",
     plannerTotal: "{n} ECTS",
-    starter: "Starter template",
-    elective: "Elective",
     planLink: "Open the planner",
   },
   common: {
@@ -1017,6 +1010,20 @@ const en = {
     checkTitle: "Check that it works",
     check: ["Ask your assistant to run ", "get_me", ". It should answer with your account and list plans:read and plans:write. If it can’t find get_me, remove the connector, add it again and allow both permissions."],
   },
+  // SEO titles (CRS-12): what students search for is code + name + grades/evaluations.
+  seo: {
+    courseTitle: (heading: string) => `${heading}: grades and evaluations`,
+  },
+  // Home page (I-7): the grade terrain, the featured course and the starter plan.
+  landing: {
+    terrainCaption: (terms: number) => `Share of students per grade in each of its last ${terms} exam terms, newest in front. Orange bars did not pass.`,
+    terrainHint: "Drag to turn",
+    courseH: "What every course page shows",
+    courseLead: (code: string) => `${code}, the course above, as its page shows it. Every number says how many students it is based on.`,
+    openCourse: "Open the course page",
+    starter: "Starter template",
+    elective: "Elective",
+  },
 };
 
 export type Dict = typeof en;
@@ -1067,17 +1074,10 @@ const da: Dict = {
     try: "Prøv",
     surprise: "Overrask mig",
     askAssistant: "Spørg assistenten",
-    terrainCaption: (terms: number) => `Andel af de studerende pr. karakter i hver af kursets seneste ${terms} eksamensterminer, nyeste forrest. Orange søjler er ikke bestået.`,
-    terrainHint: "Træk for at dreje",
-    courseH: "Det viser hver kursusside",
-    courseLead: (code: string) => `${code}, kurset ovenfor, som dets side viser det. Hvert tal siger, hvor mange studerende det bygger på.`,
-    openCourse: "Åbn kursussiden",
     plannerEyebrow: "Studieplanlægger",
     plannerH: "Planlæg hele din uddannelse",
     plannerLead: "Læg dine semestre ud med ECTS talt sammen, og med forudsætninger og skemakollisioner tjekket. Start fra en uddannelses første år, og gør planen til din egen.",
     plannerTotal: "{n} ECTS",
-    starter: "Startskabelon",
-    elective: "Valgfag",
     planLink: "Åbn planlæggeren",
   },
   common: {
@@ -2017,6 +2017,19 @@ const da: Dict = {
     grantHint: "Din klient viser dem, når du logger ind. Tillad begge: uden dem ser den kun de offentlige kursusværktøjer.",
     checkTitle: "Tjek, at det virker",
     check: ["Bed din assistent om at køre ", "get_me", ". Den skal svare med din konto og vise plans:read og plans:write. Kan den ikke finde get_me, så fjern connectoren, tilføj den igen, og tillad begge tilladelser."],
+  },
+  seo: {
+    courseTitle: (heading) => `${heading}: karakterer og evalueringer`,
+  },
+  // Forside (I-7): karakterterrænet, det udvalgte kursus og startplanen.
+  landing: {
+    terrainCaption: (terms: number) => `Andel af de studerende pr. karakter i hver af kursets seneste ${terms} eksamensterminer, nyeste forrest. Orange søjler er ikke bestået.`,
+    terrainHint: "Træk for at dreje",
+    courseH: "Det viser hver kursusside",
+    courseLead: (code: string) => `${code}, kurset ovenfor, som dets side viser det. Hvert tal siger, hvor mange studerende det bygger på.`,
+    openCourse: "Åbn kursussiden",
+    starter: "Startskabelon",
+    elective: "Valgfag",
   },
 };
 
