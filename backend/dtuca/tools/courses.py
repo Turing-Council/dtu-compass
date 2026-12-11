@@ -157,7 +157,7 @@ def plan_fit(ctx: ToolCtx, inp: PlanSource, f: CourseFilter) -> PlanFit | None:
             "plan_required",
             "filter.fits_terms and filter.prereqs_met compare courses with a plan; none was given.",
             "Add plan_json or plan_link (over REST that is POST, not GET), or plan_id on /mcp "
-            "with a personal access token.",
+            "when signed in.",
             status=422,
         )
     return PlanFit(
