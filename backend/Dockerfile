@@ -10,7 +10,7 @@ COPY dtuca ./dtuca
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-editable --reinstall-package dtuca
 
-FROM python:3.14-slim-trixie
+FROM python:3.15-slim-trixie
 # Owned by app so named volumes mounted there (snapshot cache, pipeline raw store) are writable.
 RUN useradd --system --uid 10001 --no-create-home app \
     && mkdir -p /var/cache/dtuca /data/raw-store && chown app /var/cache/dtuca /data/raw-store
