@@ -403,7 +403,7 @@ test.describe("language", () => {
       expect(html, path).toMatch(/hrefLang="en" href="[^"]*\/course\/00105"/);
       expect(html, path).toMatch(/hrefLang="da" href="[^"]*\/da\/course\/00105"/);
       expect(html, path).toMatch(/hrefLang="x-default" href="[^"]*\/course\/00105"/);
-      expect(html, path).toMatch(/property="og:image" content="[^"]*opengraph-image\.png/);
+      expect(html, path).toMatch(/property="og:image" content="[^"]*\/course\/00105\/opengraph-image/); // per-course share image (CRS-12)
       expect(html, path).toContain(`property="og:url" content="http://localhost:3200${self}"`);
     }
   });
