@@ -101,7 +101,7 @@ def _not_found(approval_id: str) -> ToolError:
     return ToolError(
         "approval_not_found",
         "There is no such request on your plans.",
-        "Open the approvals page to see the open ones.",
+        "Call list_approvals (or open the approvals page) to see the open ones.",
         status=404,
     )
 
