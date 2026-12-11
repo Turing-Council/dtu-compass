@@ -636,6 +636,7 @@ export function AtAGlance({ c, i18n, thresholds, idPrefix = "", className }: { c
           className="h-full pr-11"
           label={c18.avgGrade}
           value={hidden || few || g?.pass_fail_only ? null : fixed(g?.avg_grade, 1, tag)}
+          unit="/ 12"
           missing={hidden ? "hidden" : g?.pass_fail_only ? "passfail" : few ? "few" : "none"}
           sampleSize={g?.students ?? null}
           sampleUnit={graded}

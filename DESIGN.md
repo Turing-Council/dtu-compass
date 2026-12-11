@@ -115,7 +115,7 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - Separate sections inside a card with 1px white-10% dividers, not extra nested boxes. Not everything needs a card: lists, tables and plain sections on the canvas are fine.
 - Search is a command palette: a large field with a `⌘K` keycap, opening a centred modal on focus or shortcut.
 - **Home** is the one expressive page (ADR-012); its design is free and is reviewed against the anti-slop list afterwards. A 3D hero needs a static fallback, and phones get a real visual too.
-- **Course page (bento):** a hero (title, tags, actions) with the course score on the right, over an asymmetric 12-column grid. The grade chart is 8 columns; workload and recommend take 4 each; evaluations and prerequisites take 6 each; the schedule is 8 columns and the "Ask about this course" card 4. A tile without data keeps its size and says "No data yet".
+- **Course page (bento):** a hero (title, tags, actions) and a row of four metric tiles (rating, workload, pass rate, average grade, each with its `n`), over an asymmetric 12-column grid. The grade chart is 8 columns; workload and recommend take 4 each; evaluations and prerequisites take 6 each; the schedule is 8 columns and the "Ask about this course" card 4. A tile without data keeps its size and says "No data yet".
 - **Planner (timeline):** semesters sit on a horizontal rail. Course cards hang below their semester, with plain 1px lines for prerequisites and a dashed orange line between clashing courses.
 - **Search:** a large command bar, a row of filter pills, results in a two-column card grid. A plain "Ask about these results" link opens the assistant; no generated overview card.
 - **The assistant** is a floating, centred dock at the bottom of the viewport. It never covers content: pages reserve its height as bottom padding.
@@ -141,7 +141,6 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - **Course card / row:** mono code chip, Poppins title, a one-line description, inline grade sparkbars, `Avg 7.4 · n = 312` in mono, an ECTS tag, and a `+ Plan` ghost button. The study line is a small solid dot before the code. Never use coloured side or left-border bars on cards.
 - **Metric tile:** a mono label with its `n` at the top right, a large Poppins value, and a caption underneath.
 - **Grade distribution:** solid bars on the 7-step scale (−3, 00, 02, 4, 7, 10, 12) on a lilac→white ramp, % labels above, term tabs (F24, F23 …), an optional 6-term sparkline. The previous term can show as faint outlined bars behind. Bars fill about 85% of the tile height.
-- **Course-score dial:** a single-colour arc (lilac on navy, navy on paper) whose length is the value, the average in the centre and `N = 214` under it. The pass rate sits below.
 - **Evaluation meter / arcs:** label, `n`, %, and a thin bar or one ring per metric on a single lilac ramp. Never use study-line colours here.
 - **Recommend dot matrix:** 100 dots, filled in lilac and empty in dim navy, labelled `82% · n = 88`.
 - **Workload strip:** a heat strip on a single orange ramp with the value in hours per week.

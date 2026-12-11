@@ -790,8 +790,8 @@ const en = {
   connect: {
     title: "Connect your AI",
     description: "Use DTU Compass from Claude, ChatGPT, Cursor or VS Code: a public, read-only MCP server with DTU course data.",
-    eyebrow: "MCP · read-only · no account",
-    lead: "Use DTU Compass from your AI assistant: add it to Claude, ChatGPT, Cursor or VS Code and ask about DTU courses in your own words. Your assistant gets the same data as this site: grades, evaluations, schedules and prerequisites. It can only read course data; it needs no account and can’t see or change anything of yours.",
+    eyebrow: "MCP · course data · your plans",
+    lead: "Use DTU Compass from your AI assistant: add it to Claude, ChatGPT, Cursor or VS Code and ask about DTU courses in your own words. Your assistant gets the same data as this site: grades, evaluations, schedules and prerequisites. The public server URL below is read-only and needs no account: it can’t see or change anything of yours. To let it read and edit your own plans, sign in through the second URL further down.",
     serverUrl: "Server URL",
     copyUrl: "Copy URL",
     copy: "Copy",
@@ -1026,7 +1026,7 @@ const en = {
     ],
     grantHint: "Your client shows these when you sign in. Allow both: without them it only sees the public course tools.",
     checkTitle: "Check that it works",
-    check: ["Ask your assistant to run ", "get_me", ". It should answer with your account and list both permissions. If it can’t find get_me, remove the connector, add it again and allow both permissions."],
+    check: ["Ask your assistant to run ", "get_me", ". It should answer with your account and list plans:read and plans:write. If it can’t find get_me, remove the connector, add it again and allow both permissions."],
   },
 };
 
@@ -1802,8 +1802,8 @@ const da: Dict = {
   connect: {
     title: "Forbind din AI",
     description: "Brug DTU Compass fra Claude, ChatGPT, Cursor eller VS Code: en offentlig, skrivebeskyttet MCP-server med DTU-kursusdata.",
-    eyebrow: "MCP · skrivebeskyttet · ingen konto",
-    lead: "Brug DTU Compass fra din AI-assistent: tilføj den i Claude, ChatGPT, Cursor eller VS Code, og spørg om DTU-kurser med dine egne ord. Din assistent får de samme data som dette site: karakterer, evalueringer, skemaer og forudsætninger. Den kan kun læse kursusdata, kræver ingen konto og kan ikke se eller ændre noget, der er dit.",
+    eyebrow: "MCP · kursusdata · dine planer",
+    lead: "Brug DTU Compass fra din AI-assistent: tilføj den i Claude, ChatGPT, Cursor eller VS Code, og spørg om DTU-kurser med dine egne ord. Din assistent får de samme data som dette site: karakterer, evalueringer, skemaer og forudsætninger. Den offentlige server-URL herunder er skrivebeskyttet og kræver ingen konto: den kan ikke se eller ændre noget, der er dit. Vil du lade den læse og redigere dine egne planer, så log ind via den anden URL længere nede.",
     serverUrl: "Server-URL",
     copyUrl: "Kopiér URL",
     copy: "Kopiér",
@@ -2038,7 +2038,7 @@ const da: Dict = {
     ],
     grantHint: "Din klient viser dem, når du logger ind. Tillad begge: uden dem ser den kun de offentlige kursusværktøjer.",
     checkTitle: "Tjek, at det virker",
-    check: ["Bed din assistent om at køre ", "get_me", ". Den skal svare med din konto og vise begge tilladelser. Kan den ikke finde get_me, så fjern connectoren, tilføj den igen, og tillad begge tilladelser."],
+    check: ["Bed din assistent om at køre ", "get_me", ". Den skal svare med din konto og vise plans:read og plans:write. Kan den ikke finde get_me, så fjern connectoren, tilføj den igen, og tillad begge tilladelser."],
   },
 };
 
