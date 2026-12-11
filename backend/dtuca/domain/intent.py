@@ -1,0 +1,130 @@
+"""Free text to search filters (SRCH-01/02, REC-01; 02-architecture §5.1 ``parse_search_intent``).
+
+"something with ML, not too heavy, autumn, avoid Fridays" becomes explicit, editable filter fields
+by keyword rules, never by a model: no cost, no hidden prompt, the same answer every time. Only
+words it knows are consumed; whatever is left over (minus filler words) is the topic, to be
+searched by meaning. A phrase that needs data this function does not have ("fits my Tuesday": which
+slots are busy is in the student's plan) is returned in ``unmatched`` or as ``needs_plan``, never
+guessed.
+
+The two thresholds are rules, not catalogue data: workload runs 1..5 with 3 = "as expected", and
+"well rated" means 4 or more of 5. Each is shown to the student as a chip they can change.
+"""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from functools import partial
+
+LIGHT_WORKLOAD_MAX = 3.0
+WELL_RATED_MIN = 4.0
+
+_PERIODS = {
+    "autumn": "autumn",
+    "fall": "autumn",
+    "efterår": "autumn",
+    "spring": "spring",
+    "forår": "spring",
+    "january": "jan",
+    "januar": "jan",
+    "june": "jun",
+    "juni": "jun",
+    "july": "jul",
+    "juli": "jul",
+    "august": "aug",
+}
+_DAYS = {
+    "monday": "mon",
+    "mandag": "mon",
+    "tuesday": "tue",
+    "tirsdag": "tue",
+    "wednesday": "wed",
+    "onsdag": "wed",
+    "thursday": "thu",
+    "torsdag": "thu",
+    "friday": "fri",
+    "fredag": "fri",
+}
+_DAY = "(" + "|".join(_DAYS) + ")s?"
+_RAW_RULES: list[tuple[str, str, str | float]] = [
+    (r"\b(?:in|taught in) english\b|\bpå engelsk\b", "languages", "English"),
+    (r"\b(?:in|taught in) danish\b|\bpå dansk\b", "languages", "Danish"),
+    (r"\bbsc\b|\bbachelor'?s?\b", "levels", "BSc"),
+    (r"\bmsc\b|\bmaster'?s\b", "levels", "MSc"),
+    (
+        r"\bnot too (?:heavy|hard|difficult|demanding)\b|\blow workload\b"
+        r"|\blight\b|\beasy\b|\brelaxed\b",
+        "workload_max",
+        LIGHT_WORKLOAD_MAX,
+    ),
+    (
+        r"\b(?:highly|well|top|best)[- ]rated\b|\bgood ratings?\b|\bbest\b",
+        "rating_min",
+        WELL_RATED_MIN,
+    ),
+]
+_RULES = [(re.compile(p, re.IGNORECASE), f, v) for p, f, v in _RAW_RULES]
+_PERIOD = re.compile(r"\b(" + "|".join(_PERIODS) + r")\b", re.IGNORECASE)
+_AVOID_DAY = re.compile(rf"\b(?:no|not on|avoid|except|without)\s+{_DAY}\b", re.IGNORECASE)
+_NEEDS_PLAN = re.compile(
+    r"\bfits? (?:in )?(?:my|the) (?:plan|schedule|timetable|calendar|terms?)\b", re.IGNORECASE
+)
+_FITS_DAY = re.compile(rf"\bfits? (?:in )?my {_DAY}\b", re.IGNORECASE)
+_STUDY_LINE = re.compile(r"\b(?:in )?my study line\b", re.IGNORECASE)
+_FILLER = frozenset(
+    "a an the some something anything course courses with about on in of for to that which is are "
+    "i me my we want wanna like would learn find looking look need please and or but not too "
+    "fit fits something-with".split()
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Chip:
+    """One filter the text produced: ``field`` of the search filter, its ``value`` and the words
+    it came from."""
+
+    field: str
+    value: str | float
+    text: str
+
+
+@dataclass(slots=True)
+class Intent:
+    query: str | None = None  # the topic; search it with mode="semantic"
+    chips: list[Chip] = field(default_factory=list)
+    needs_plan: bool = False  # the text asks to fit a plan: add one and filter.fits_terms
+    unmatched: list[str] = field(default_factory=list)  # phrases it could not turn into a filter
+
+
+def parse_intent(text: str) -> Intent:
+    """Keyword rules over ``text`` (any case, English and some Danish). Pure and deterministic."""
+    out = Intent()
+    rest = text
+
+    def take(pattern: re.Pattern[str], on_match: Callable[[re.Match[str]], object]) -> None:
+        nonlocal rest
+        for m in pattern.finditer(rest):
+            on_match(m)
+        rest = pattern.sub(" ", rest)
+
+    def add(field_: str, value: str | float, words: str) -> None:
+        if not any(c.field == field_ and c.value == value for c in out.chips):
+            out.chips.append(Chip(field_, value, words.strip()))
+
+    def avoid(m: re.Match[str]) -> None:
+        add("exclude_days", _DAYS[m.group(1).lower()], m.group(0))
+
+    def fits_day(m: re.Match[str]) -> None:
+        out.needs_plan = True
+        out.unmatched.append(m.group(0).strip())
+
+    take(_AVOID_DAY, avoid)  # before periods and days of "fits my"
+    take(_FITS_DAY, fits_day)
+    take(_STUDY_LINE, lambda m: out.unmatched.append(m.group(0).strip()))
+    take(_NEEDS_PLAN, lambda m: setattr(out, "needs_plan", True))
+    for pattern, field_, value in _RULES:
+        take(pattern, partial(lambda m, f, v: add(f, v, m.group(0)), f=field_, v=value))
+    take(_PERIOD, lambda m: add("periods", _PERIODS[m.group(1).lower()], m.group(0)))
+    words = [w for w in re.findall(r"\w[\w+#.'-]*", rest) if w.lower().strip(".'-") not in _FILLER]
+    out.query = " ".join(words) or None
+    return out

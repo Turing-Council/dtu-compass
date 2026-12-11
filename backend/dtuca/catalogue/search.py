@@ -248,6 +248,25 @@ class SearchRequest(BaseModel):
     summary: bool = False
 
 
+class Reason(BaseModel):
+    """Why a course is in a result: one machine-readable fact, set only from data it has.
+
+    ``kind``: ``fits_terms`` (``terms``), ``prereqs_met``, ``study_line`` (``study_lines``),
+    ``well_rated`` (``value`` = rating 1..5), ``light_workload`` (``value`` = workload 1..5), the
+    last two with ``votes`` (the n behind them), ``similar_to`` (``similar_to`` = a basket code, or
+    null for the interests text).
+    """
+
+    kind: Literal[
+        "fits_terms", "prereqs_met", "study_line", "well_rated", "light_workload", "similar_to"
+    ]
+    terms: list[str] | None = None
+    study_lines: list[str] | None = None
+    value: float | None = None
+    votes: int | None = None
+    similar_to: str | None = None
+
+
 class CourseHit(BaseModel):
     """One result row: the latest offering's identity plus the numbers lists sort on."""
 
@@ -283,6 +302,11 @@ class CourseHit(BaseModel):
         description="The terms of filter.fits_terms this course fits (a plan is needed); null "
         "when the filter did not ask.",
     )
+    reasons: list[Reason] = Field(
+        default_factory=list,
+        description="Why it was picked, from the filter and sort that were asked for; empty for "
+        "a plain listing.",
+    )
 
 
 class SearchPage(BaseModel):
@@ -295,7 +319,33 @@ class SearchPage(BaseModel):
     semantic: bool = False  # the embedding stage ran and contributed to the ranking
 
 
-def hit(snap: Snapshot, code: str, fit: PlanFit | None = None) -> CourseHit:
+def why(
+    snap: Snapshot, code: str, f: CourseFilter, sort: SortKey, fit: PlanFit | None
+) -> list[Reason]:
+    """The asked-for criteria this course meets (it passed the filter, so every set one holds)."""
+    o, r = snap.latest[code], snap.rows[code]
+    best = sort == "best_value" and r.best_value is not None
+    out = []
+    if fit and (terms := fit.fits(code)):
+        out.append(Reason(kind="fits_terms", terms=terms))
+    if f.prereqs_met:
+        out.append(Reason(kind="prereqs_met"))
+    if lines := sorted(set(f.study_lines) & set(o.study_lines)):
+        out.append(Reason(kind="study_line", study_lines=lines))
+    if (f.rating_min is not None or best) and r.rating is not None:
+        out.append(Reason(kind="well_rated", value=r.rating, votes=r.votes))
+    if (f.workload_max is not None or best) and r.workload is not None:
+        out.append(Reason(kind="light_workload", value=r.workload, votes=r.votes))
+    return out
+
+
+def hit(
+    snap: Snapshot,
+    code: str,
+    fit: PlanFit | None = None,
+    f: CourseFilter | None = None,
+    sort: SortKey = "relevance",
+) -> CourseHit:
     o, r = snap.latest[code], snap.rows[code]
     return CourseHit(
         code=code,
@@ -326,6 +376,7 @@ def hit(snap: Snapshot, code: str, fit: PlanFit | None = None) -> CourseHit:
         students_per_term=r.students_per_term,
         best_value=r.best_value,
         fits_terms=fit.fits(code) if fit else None,
+        reasons=why(snap, code, f, sort, fit) if f is not None else [],
     )
 
 
@@ -553,7 +604,7 @@ def search(
     return SearchPage(
         release_id=snap.release_id,
         total=len(ordered),
-        items=[hit(snap, c, fit) for c in ordered[start:end]],
+        items=[hit(snap, c, fit, f, req.sort) for c in ordered[start:end]],
         next_cursor=encode_cursor(snap.release_id, fp, end) if end < len(ordered) else None,
         facets=_facet_counts(snap, f, base, facet_sets) if req.facets else None,
         summary=(

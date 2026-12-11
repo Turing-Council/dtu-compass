@@ -1,0 +1,54 @@
+"""Free text to filters by keyword rules (SRCH-01/02)."""
+
+from dtuca.domain.intent import LIGHT_WORKLOAD_MAX, WELL_RATED_MIN, parse_intent
+
+
+def fields(text: str) -> dict[str, list[str | float]]:
+    out: dict[str, list[str | float]] = {}
+    for c in parse_intent(text).chips:
+        out.setdefault(c.field, []).append(c.value)
+    return out
+
+
+def test_the_example_sentence() -> None:
+    i = parse_intent("something with ML, not too heavy, autumn, fits my Tuesday")
+    assert i.query == "ML"
+    assert fields("something with ML, not too heavy, autumn") == {
+        "workload_max": [LIGHT_WORKLOAD_MAX],
+        "periods": ["autumn"],
+    }
+    # Which slots are busy is in the plan, not in the sentence: said, not guessed.
+    assert i.needs_plan and i.unmatched == ["fits my Tuesday"]
+    assert not any(c.field == "exclude_days" for c in i.chips)
+
+
+def test_chips_keep_the_words_they_came_from() -> None:
+    chips = parse_intent("highly rated deep learning in English, no Fridays").chips
+    assert {(c.field, c.value, c.text) for c in chips} == {
+        ("rating_min", WELL_RATED_MIN, "highly rated"),
+        ("languages", "English", "in English"),
+        ("exclude_days", "fri", "no Fridays"),
+    }
+
+
+def test_danish_and_levels() -> None:
+    assert fields("kurser på dansk i efterår, bachelor") == {
+        "languages": ["Danish"],
+        "periods": ["autumn"],
+        "levels": ["BSc"],
+    }
+    assert fields("msc courses in january and spring")["periods"] == ["jan", "spring"]
+
+
+def test_no_topic_means_no_query_and_repeats_are_one_chip() -> None:
+    assert parse_intent("Something easy. Light, not too heavy please").query is None
+    assert fields("easy and light") == {"workload_max": [LIGHT_WORKLOAD_MAX]}
+
+
+def test_study_line_and_plan_phrases_are_flagged_not_guessed() -> None:
+    i = parse_intent("robotics in my study line that fits my plan")
+    assert i.query == "robotics" and i.needs_plan and i.unmatched == ["in my study line"]
+
+
+def test_regex_metacharacters_in_the_text_are_inert() -> None:
+    assert parse_intent("(a+)+$ [ .* ").query is not None
