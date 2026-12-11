@@ -9,6 +9,7 @@ CAPABILITIES: dict[str, tuple[str, ...]] = {
     "Search, facets, ranges, exclusions, sort presets, facet counts, summary stats": (
         "search_courses",
     ),
+    "Say what you want in a sentence: it becomes editable filters": ("parse_search_intent",),
     "Fits my plan, fill this term": ("search_courses", "recommend_courses"),
     "Course page, history by year, similar courses, compare courses, teacher's other courses": (
         "get_courses",

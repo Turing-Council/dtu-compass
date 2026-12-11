@@ -25,6 +25,7 @@ from dtuca.catalogue.search import (
     MAX_LIMIT,
     CourseFilter,
     CourseHit,
+    Reason,
     decode_offset,
     encode_cursor,
     hit,
@@ -197,9 +198,12 @@ def recommend(
                 )
             )
         parts.sort(key=lambda p: -p.contribution)
+        base = hit(snap, c, fit, req.filter).model_dump()
+        # The input that contributed most is the reason it is similar.
+        base["reasons"] = [Reason(kind="similar_to", similar_to=parts[0].code), *base["reasons"]]
         items.append(
             Recommendation(
-                **hit(snap, c, fit).model_dump(),
+                **base,
                 score=round(float(score[i]), 4),
                 breakdown=parts,
             )
