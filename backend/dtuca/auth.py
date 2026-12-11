@@ -177,7 +177,7 @@ def resource_metadata(origin: str) -> dict[str, Any]:
     issuer = oidc_issuer()
     meta: dict[str, Any] = {
         "resource": f"{origin}/mcp",
-        "resource_name": "DTU Compass",
+        "resource_name": "Compass",
         "scopes_supported": list(OAUTH_SCOPES if issuer else SCOPES),
         "bearer_methods_supported": ["header"],
     }

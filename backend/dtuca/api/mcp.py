@@ -154,6 +154,7 @@ class McpEndpoint:
 
         server = Server(
             "dtu-compass",
+            title="Compass",  # the name clients show for the connector
             version=version("dtuca"),
             instructions=INSTRUCTIONS,
             on_list_tools=list_tools,
