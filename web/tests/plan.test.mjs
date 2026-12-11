@@ -32,6 +32,7 @@ import {
   spanTerms,
   STORE_VERSION,
   stripGrades,
+  termAt,
   timeline,
   undo,
 } from "../lib/plan.ts";
@@ -59,6 +60,8 @@ test("terms: the timeline covers a year, every item, and July/August only on dem
   assert.equal(timeline(plan(), [], "2028-autumn").at(-1), "2028-autumn");
   assert.equal(defaultStart(new Date(2026, 10, 29)), "2027-spring");
   assert.equal(defaultStart(new Date(2027, 2, 1)), "2027-autumn");
+  // The running term: the phone timeline folds the semesters before it.
+  assert.deepEqual([0, 1, 4, 5, 6, 7, 8, 11].map((m) => termAt(new Date(2027, m, 15))), ["2027-jan", "2027-spring", "2027-spring", "2027-jun", "2027-jul", "2027-aug", "2027-autumn", "2027-autumn"]);
 });
 
 test("store: every change is a version; undo, redo and restore never lose one", () => {

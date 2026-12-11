@@ -1,11 +1,12 @@
 "use client";
 
+import { Dialog } from "@base-ui/react/dialog";
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { alternatives, assignAlternatives, HALVES, slotCell, slotTimes } from "@/lib/format";
-import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades } from "@/lib/plan";
+import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades, termAt } from "@/lib/plan";
 import { type CourseInfo, type Failed, fillTerm, findCourses, type Issue } from "./actions";
 import type { Check } from "./planner";
-import { BTN, ectsText, fill, HATCH, type Info, issueText, itemShares, itemTerms, type S, SELECT, summary } from "./shared";
+import { BTN, ectsText, fill, HATCH, type Info, issueText, itemShares, itemTerms, PHONE, type S, SELECT, summary } from "./shared";
 
 type Edit = (fn: (p: Plan) => Plan, label: string) => void;
 /** Where keyboard focus goes after the next render: a moved card, or the term a card was removed from. */
@@ -23,6 +24,12 @@ type Ctx = {
   issuesFor: (id: string) => Issue[];
   terms: string[];
   ects: Map<string, number>;
+  /** The empty state's example: no editing controls (I-5). */
+  readOnly: boolean;
+  /** Phones: a card's actions open in a bottom sheet instead of inline. */
+  openSheet: (item: string, term: string) => void;
+  /** Unfolds the semester that holds `term`, so what is focused next is on screen (UX-01). */
+  reveal: (term: string) => void;
 };
 const DOT: Record<Status, string> = { planned: "border border-foreground", enrolled: "bg-ring", passed: "bg-success", failed: "bg-destructive" };
 const DAYS = { en: ["Mon", "Tue", "Wed", "Thu", "Fri"], da: ["Man", "Tir", "Ons", "Tor", "Fre"] };
@@ -54,6 +61,8 @@ export function Board({
   say,
   setView,
   tn,
+  readOnly = false,
+  undo,
 }: {
   s: S;
   locale: "en" | "da";
@@ -66,6 +75,9 @@ export function Board({
   say: (msg: string) => void;
   setView: (v: Partial<LocalPlan>) => void;
   tn: (t: string) => string;
+  readOnly?: boolean;
+  /** The phone bar's Undo. */
+  undo?: { can: boolean; run: () => void };
 }) {
   const focus = useRef<Target | null>(null);
   const aim = (t: Target) => {
@@ -76,32 +88,116 @@ export function Board({
     if (hit) focus.current = null;
     return hit;
   };
-  const { terms, ects } = summary(plan, local, info, check.result);
+  const { terms, ects, total, goal } = summary(plan, local, info, check.result);
   const issues = check.result?.issues ?? [];
   const issuesFor = (id: string) => issues.filter((x) => x.item_id === id || x.related.includes(id));
   const semesters = [...new Set(terms.map(semesterOf))].map((sem) => terms.filter((t) => semesterOf(t) === sem));
   const later = [1, 2, 3, 4, 5, 6].map((n) => addTerms(terms.at(-1)!, n)).filter((t) => !/(jul|aug)$/.test(t) || local.summer);
-  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects };
+  const [sheet, setSheet] = useState<{ item: string; term: string } | null>(null);
   const addInfo = (c: CourseInfo) => setInfo((old) => (old[c.code] ? old : { ...old, [c.code]: c }));
   const semesterEcts = (term: string) => [...ects].filter(([t]) => semesterOf(t) === semesterOf(term)).reduce((a, [, n]) => a + n, 0);
+  const problems = issues.filter((i) => i.severity !== "info");
+  const issueSemester = (i: Issue) => {
+    const t = i.term ?? plan.items.find((x) => x.item_id === i.item_id)?.start_term;
+    return t ? semesterOf(t) : null;
+  };
+  // Phones (D6): one vertical timeline of every semester; a semester folds to one line (ECTS, issues), and the ones
+  // already over start folded. Wider screens always show every semester.
+  const [folded, setFolded] = useState(() => {
+    const now = ordinal(termAt(new Date()));
+    return new Set(semesters.filter((g) => ordinal(g.at(-1)!) < now).map((g) => g[0]));
+  });
+  const [checksOpen, setChecksOpen] = useState(false);
+  const checksId = useId();
+  const fold = (key: string, to: boolean) =>
+    setFolded((f) => {
+      const next = new Set(f);
+      if (to) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  const reveal = (term: string) => {
+    const g = semesters.find((x) => x.includes(term));
+    if (g) fold(g[0], false);
+  };
+  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }), reveal };
+  /** The phone bar's "Jump to": unfold the semester, bring its heading under the bar and focus it. */
+  function jump(key: string) {
+    fold(key, false);
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`sem-${key}`);
+      el?.scrollIntoView({ block: "start" });
+      el?.focus({ preventScroll: true });
+    });
+  }
 
   return (
-    <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-10">
-        {semesters.map((group) => (
-          <Semester key={group[0]} ctx={ctx} group={group} sum={semesterEcts(group[0])} addInfo={addInfo} />
-        ))}
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={BTN} onClick={() => setView({ until: nextSemesterEnd(terms.at(-1)!) })}>
-            + {s.addTerm}
+    <>
+      {!readOnly && (
+        // Phones: what the plan adds up to and Undo stay on screen while the timeline scrolls (I-5).
+        <div className="sticky top-0 z-30 -mx-4 mt-4 flex items-center gap-2 border-b bg-background px-4 py-1.5 sm:-mx-6 sm:px-6 md:hidden">
+          <button
+            type="button"
+            className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
+            aria-controls={checksId}
+            aria-expanded={checksOpen}
+            onClick={() => {
+              setChecksOpen(true);
+              requestAnimationFrame(() => document.getElementById(checksId)?.scrollIntoView({ block: "start" }));
+            }}
+          >
+            <span className="label-mono whitespace-nowrap tabular-nums">{fill(s.ectsOf, { n: ectsText(total, locale), target: goal })}</span>
+            <span className="truncate text-caption font-normal text-muted-foreground">
+              {s.checksH}: {check.state === "busy" ? s.checking : problems.length ? fill(s.issueCount, { n: problems.length }) : check.result ? s.checksClear : "–"}
+            </span>
           </button>
-          <button type="button" className={BTN} onClick={() => setView({ summer: !local.summer })} aria-pressed={!!local.summer}>
-            {local.summer ? s.hideSummer : s.showSummer}
-          </button>
+          <label className="min-w-0 shrink">
+            <span className="sr-only">{s.jumpTo}</span>
+            <select className={`${BTN} w-28 appearance-none bg-glass text-center`} value="" onChange={(e) => e.target.value && jump(e.target.value)}>
+              <option value="">{s.jumpTo}</option>
+              {semesters.map((g) => (
+                <option key={g[0]} value={g[0]}>
+                  {tn(g[0])}
+                </option>
+              ))}
+            </select>
+          </label>
+          {undo && (
+            <button type="button" className={BTN} onClick={undo.run} disabled={!undo.can}>
+              <span aria-hidden>↶</span> {s.undo}
+            </button>
+          )}
         </div>
+      )}
+      <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 ${readOnly ? "" : "lg:grid-cols-[minmax(0,1fr)_20rem]"}`}>
+        <div className="flex min-w-0 flex-col gap-10 max-md:gap-4">
+          {semesters.map((group) => (
+            <Semester
+              key={group[0]}
+              ctx={ctx}
+              group={group}
+              sum={semesterEcts(group[0])}
+              addInfo={addInfo}
+              folded={folded.has(group[0])}
+              onFold={(to) => fold(group[0], to)}
+              issues={problems.filter((i) => issueSemester(i) === semesterOf(group[0])).length}
+            />
+          ))}
+          {!readOnly && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={BTN} onClick={() => setView({ until: nextSemesterEnd(terms.at(-1)!) })}>
+                + {s.addTerm}
+              </button>
+              <button type="button" className={BTN} onClick={() => setView({ summer: !local.summer })} aria-pressed={!!local.summer}>
+                {local.summer ? s.hideSummer : s.showSummer}
+              </button>
+            </div>
+          )}
+        </div>
+        {!readOnly && <Checks ctx={ctx} check={check} id={checksId} open={checksOpen} setOpen={setChecksOpen} />}
       </div>
-      <Checks ctx={ctx} check={check} />
-    </div>
+      {!readOnly && <Sheet ctx={ctx} at={sheet} onClose={() => setSheet(null)} />}
+    </>
   );
 }
 
@@ -120,7 +216,8 @@ function EctsBar({ ctx, sum }: { ctx: Ctx; sum: number }) {
   const off = sum > 0 && Math.abs(sum - target) > 5;
   const over = sum - target;
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    // Phones show the semester's ECTS in its one-line summary instead.
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 max-md:hidden">
       <span aria-hidden className="relative h-2 w-28 overflow-hidden rounded-full bg-border">
         <span className={`absolute inset-y-0 left-0 ${off && over < 0 ? "bg-warning" : "bg-success"}`} style={{ width: `${(Math.min(sum, target) / scale) * 100}%` }} />
         {over > 0 && <span className="absolute inset-y-0 bg-warning" style={{ left: `${(target / scale) * 100}%`, width: `${(over / scale) * 100}%`, ...HATCH }} />}
@@ -133,8 +230,25 @@ function EctsBar({ ctx, sum }: { ctx: Ctx; sum: number }) {
 }
 
 /** One semester: its main term and its 3-week periods side by side, then the add, fill and week panels at full width. */
-function Semester({ ctx, group, sum, addInfo }: { ctx: Ctx; group: string[]; sum: number; addInfo: (c: CourseInfo) => void }) {
+function Semester({
+  ctx,
+  group,
+  sum,
+  addInfo,
+  folded,
+  onFold,
+  issues,
+}: {
+  ctx: Ctx;
+  group: string[];
+  sum: number;
+  addInfo: (c: CourseInfo) => void;
+  folded: boolean;
+  onFold: (to: boolean) => void;
+  issues: number;
+}) {
   const { s, tn, plan, edit, say, locale } = ctx;
+  const bodyId = useId();
   const [week, setWeek] = useState(false);
   const [panel, setPanel] = useState<{ kind: "add" | "fill"; term: string } | null>(null);
   const [suggest, setSuggest] = useState<{ list: CourseInfo[]; over: number } | string | null>(null);
@@ -162,8 +276,29 @@ function Semester({ ctx, group, sum, addInfo }: { ctx: Ctx; group: string[]; sum
 
   return (
     <section aria-labelledby={headId} className="min-w-0">
+      {/* Phones: the semester as one line that folds and unfolds it (D6). */}
+      <h2 className="md:hidden">
+        <button
+          id={`sem-${group[0]}`}
+          type="button"
+          aria-expanded={!folded}
+          aria-controls={bodyId}
+          onClick={() => onFold(!folded)}
+          className="flex min-h-12 w-full scroll-mt-16 items-center gap-3 border-b py-1 text-left select-none"
+        >
+          <span className="shrink-0 text-[1.125rem] leading-7 font-semibold tracking-[-0.01em]">{tn(group[0])}</span>
+          <span className="ml-auto min-w-0 truncate label-mono tabular-nums text-muted-foreground">
+            {fill(s.ectsOf, { n: ectsText(sum, locale), target: plan.ects_target })}
+            {issues > 0 && ` · ${fill(s.issueCount, { n: issues })}`}
+          </span>
+          <span aria-hidden className="w-3 shrink-0 text-center text-muted-foreground">
+            {folded ? "+" : "−"}
+          </span>
+        </button>
+      </h2>
+      <div id={bodyId} className={folded ? "max-md:hidden" : "max-md:pt-3"}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 id={headId} className="text-[1.25rem] leading-7 font-semibold tracking-[-0.01em]">
+        <h2 id={headId} className="text-[1.25rem] leading-7 font-semibold tracking-[-0.01em] max-md:hidden">
           {fill(s.semester, { term: tn(group[0]) })}
         </h2>
         <EctsBar ctx={ctx} sum={sum} />
@@ -173,8 +308,8 @@ function Semester({ ctx, group, sum, addInfo }: { ctx: Ctx; group: string[]; sum
           </button>
         )}
       </div>
-      {/* The rail: a light line through the terms' nodes (wide screens; on phones the terms stack). */}
-      <div className="relative mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-6 before:absolute before:inset-x-0 before:top-[1.125rem] before:hidden before:h-px before:bg-gradient-to-r before:from-glow/70 before:via-glow/30 before:to-transparent md:before:block md:[grid-template-columns:var(--cols)]" style={{ "--cols": group.map((t) => (isMain(t) ? "minmax(0,2.4fr)" : "minmax(0,1fr)")).join(" ") } as React.CSSProperties}>
+      {/* The rail: a plain 1px line through the terms' nodes (wide screens; on phones the terms stack). */}
+      <div className="relative mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-6 before:absolute before:inset-x-0 before:top-[1.125rem] before:hidden before:h-px before:bg-border md:before:block md:[grid-template-columns:var(--cols)]" style={{ "--cols": group.map((t) => (isMain(t) ? "minmax(0,2.4fr)" : "minmax(0,1fr)")).join(" ") } as React.CSSProperties}>
         {group.map((t) => (
           <Term key={t} ctx={ctx} term={t} panel={panel?.term === t ? panel.kind : null} onOpen={(kind) => open(kind, t)} />
         ))}
@@ -224,13 +359,14 @@ function Semester({ ctx, group, sum, addInfo }: { ctx: Ctx; group: string[]; sum
         </div>
       )}
       {week && main && <Week ctx={ctx} group={group} />}
+      </div>
     </section>
   );
 }
 
 /** A term's card: its courses (including the parts of multi-period courses), "Add course" and "Fill this term". */
 function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "add" | "fill" | null; onOpen: (kind: "add" | "fill") => void }) {
-  const { s, plan, info, tn, claim, locale, ects } = ctx;
+  const { s, plan, info, tn, claim, locale, ects, readOnly } = ctx;
   const heading = useRef<HTMLHeadingElement>(null);
   const here = plan.items.filter((i) => itemTerms(i, info).includes(term));
   const sum = ects.get(term);
@@ -239,9 +375,9 @@ function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "ad
   });
   return (
     <div className="relative flex min-w-0 flex-col" data-term={term}>
-      {/* The term's node on the rail: a glowing dot and a pill with its name and ECTS. */}
-      <div className="flex items-center gap-3">
-        <span aria-hidden className="size-3.5 shrink-0 rounded-full border-2 border-background bg-lilac shadow-[0_0_0_3px_color-mix(in_srgb,var(--glow)_45%,transparent),0_0_16px_var(--glow)]" />
+      {/* The term's node on the rail: a plain dot and a pill with its name and ECTS. */}
+      <div className={`flex items-center gap-3 ${isMain(term) ? "max-md:sr-only" : ""}`}>
+        <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-lilac" />
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-[1.25rem] border border-border-strong bg-background px-4 py-1.5">
           <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none focus-visible:outline-2 focus-visible:outline-ring">
             {tn(term)}
@@ -252,14 +388,14 @@ function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "ad
       {here.length === 0 ? (
         <p className="mt-4 rounded-lg border border-dashed px-3 py-4 text-caption font-normal text-muted-foreground">{s.emptyTerm}</p>
       ) : (
-        <ul className="relative mt-4 flex flex-col gap-3">
+        <ul className={`relative mt-4 flex flex-col gap-3 ${isMain(term) ? "max-md:mt-0" : ""}`}>
           {here.map((i) => (
             <ItemCard key={i.item_id} ctx={ctx} item={i} term={term} />
           ))}
         </ul>
       )}
       {here.length > 1 && <ClashLinks ctx={ctx} ids={here.map((i) => i.item_id)} />}
-      <div className="mt-auto flex flex-wrap gap-2 pt-3">
+      <div className={`mt-auto flex flex-wrap gap-2 pt-3 ${readOnly ? "hidden" : ""}`}>
         <button type="button" className={`${BTN} h-8`} onClick={() => onOpen("add")} aria-expanded={panel === "add"} aria-label={fill(s.addLabel, { term: tn(term) })}>
           + {s.addCourse}
         </button>
@@ -278,7 +414,7 @@ function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "ad
  * needed, WCAG 2.5.7), status, grade and remove. Focus follows the card after a move (UX-01).
  */
 function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
-  const { s, locale, info, tn, edit, say, aim, claim, issuesFor, terms } = ctx;
+  const { s, locale, info, tn, aim, claim, issuesFor, terms, readOnly } = ctx;
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState(item.start_term);
   const id = useId();
@@ -297,7 +433,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   const season = period(term) === "autumn" ? "E" : period(term) === "spring" ? "F" : null;
   const slots = season ? [...new Set(c?.slots.filter((x) => x[0] === season))] : [];
   const worst = problems.some((x) => x.severity === "error") ? "error" : problems.length ? "warning" : null;
-  const offered = (t: string) => !c?.periods.length || c.periods.includes(period(t));
+  const offered = (t: string) => offeredIn(c, t);
   useEffect(() => {
     if (k === 0 && claim({ item: item.item_id })) button.current?.focus();
   });
@@ -305,32 +441,37 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   function move() {
     if (to === item.start_term) return;
     aim({ item: item.item_id });
-    edit((p) => applyOps(p, [{ type: "update", item_id: item.item_id, start_term: to }]), `${item.code} → ${tn(to)}`);
-    say(fill(s.moved, { code: item.code, term: tn(to) }));
+    moveItem(ctx, item, to);
   }
 
   return (
     <li
       data-card={item.item_id}
-      className={`relative rounded-lg border bg-glass p-3 transition-colors duration-150 hover:bg-glass-hover ${clash ? "border-warning shadow-[0_0_24px_-8px_var(--warning)]" : worst === "error" ? "border-destructive" : ""} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}
+      className={`relative rounded-lg border bg-glass p-3 transition-colors duration-150 ${readOnly ? "" : "hover:bg-glass-hover"} ${clash ? "border-warning" : worst === "error" ? "border-destructive" : ""} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}
     >
-      {/* A clash: an orange edge plus "Clash · slot" in words, never colour alone (UX-01). */}
-      <button
+      {/* A clash: an orange edge plus "Clash · slot" in words, never colour alone (UX-01). The example is read-only: a div. */}
+      <Wrap
         ref={button}
-        type="button"
+        {...(readOnly
+          ? {}
+          : {
+              type: "button" as const,
+              "aria-expanded": open,
+              "aria-controls": id,
+              onClick: () => {
+                // Phones: the actions open in a bottom sheet; wider screens expand the card (no layout change there).
+                if (matchMedia(PHONE).matches) return ctx.openSheet(item.item_id, term);
+                setTo(item.start_term);
+                setOpen(!open);
+              },
+            })}
         data-item={k === 0 ? item.item_id : undefined}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => {
-          setTo(item.start_term);
-          setOpen(!open);
-        }}
         className="flex w-full min-w-0 items-start gap-2 rounded-sm text-left"
       >
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2">
             {/* The name is the visible text, led by the verb (WCAG 2.5.3: a voice user says what they see). */}
-            <span className="sr-only">{s.edit} </span>
+            {!readOnly && <span className="sr-only">{s.edit} </span>}
             <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[item.status]}`} />
             <span className="label-mono">{item.code}</span>
           </span>
@@ -361,10 +502,12 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
             )}
           </span>
         </span>
-        <span aria-hidden className="text-muted-foreground">
-          {open ? "−" : "+"}
-        </span>
-      </button>
+        {!readOnly && (
+          <span aria-hidden className="text-muted-foreground">
+            {open ? "−" : "+"}
+          </span>
+        )}
+      </Wrap>
       {open && (
         <div id={id} className="mt-2 flex flex-col gap-2 border-t pt-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -385,54 +528,157 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
               {s.move}
             </button>
           </div>
-          <label className="flex items-center justify-between gap-2 text-caption">
-            {s.status}
-            <select className={SELECT} value={item.status} onChange={(e) => edit((p) => patch(p, item.item_id, { status: e.target.value as Status }), `${item.code}: ${s[e.target.value]}`)}>
-              {STATUSES.map((st) => (
-                <option key={st} value={st}>
-                  {s[st]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {item.status === "passed" && (
-            <label className="flex items-center justify-between gap-2 text-caption">
-              {s.grade}
-              <select
-                className={SELECT}
-                value={item.grade ?? ""}
-                onChange={(e) => edit((p) => patch(p, item.item_id, { grade: e.target.value === "" ? null : Number(e.target.value) }), `${item.code}: ${s.grade}`)}
-              >
-                <option value="">{s.noGrade}</option>
-                {GRADES.map((g) => (
-                  <option key={g} value={g}>
-                    {g === 0 ? "00" : g === 2 ? "02" : g}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {item.suggested && (
-              <button type="button" className={`${BTN} h-8`} onClick={() => edit((p) => patch(p, item.item_id, { suggested: false }), `${item.code}: ${s.keep}`)}>
-                {s.keep}
-              </button>
-            )}
-            <button
-              type="button"
-              className={`${BTN} h-8`}
-              onClick={() => {
-                aim({ term });
-                edit((p) => applyOps(p, [{ type: "remove", item_id: item.item_id }]), `− ${item.code}`);
-                say(fill(s.removed, { code: item.code }));
-              }}
-            >
-              {fill(s.remove, { code: item.code })}
-            </button>
-          </div>
+          <ItemActions ctx={ctx} item={item} onRemove={() => aim({ term })} />
         </div>
       )}
     </li>
+  );
+}
+
+/** A card is a button that opens its actions, or (the read-only example) a plain div. */
+const Wrap = ({ ref, ...props }: React.ComponentProps<"button"> & { ref?: React.Ref<HTMLButtonElement> }) =>
+  props.type ? <button ref={ref} {...props} /> : <div {...(props as React.ComponentProps<"div">)} />;
+
+const offeredIn = (c: CourseInfo | undefined, t: string) => !c?.periods.length || c.periods.includes(period(t));
+
+function moveItem(ctx: Ctx, item: Item, to: string) {
+  const { s, tn, edit, say } = ctx;
+  edit((p) => applyOps(p, [{ type: "update", item_id: item.item_id, start_term: to }]), `${item.code} → ${tn(to)}`);
+  say(fill(s.moved, { code: item.code, term: tn(to) }));
+}
+
+/** Status, the private grade, Keep and Remove: inline on wide screens, in the bottom sheet on phones. */
+function ItemActions({ ctx, item, onRemove }: { ctx: Ctx; item: Item; onRemove: () => void }) {
+  const { s, edit, say } = ctx;
+  const row = "flex items-center justify-between gap-2 text-caption max-md:min-h-11 max-md:text-body";
+  return (
+    <>
+      <label className={row}>
+        {s.status}
+        <select className={SELECT} value={item.status} onChange={(e) => edit((p) => patch(p, item.item_id, { status: e.target.value as Status }), `${item.code}: ${s[e.target.value]}`)}>
+          {STATUSES.map((st) => (
+            <option key={st} value={st}>
+              {s[st]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {item.status === "passed" && (
+        <label className={row}>
+          {s.grade}
+          <select
+            className={SELECT}
+            value={item.grade ?? ""}
+            onChange={(e) => edit((p) => patch(p, item.item_id, { grade: e.target.value === "" ? null : Number(e.target.value) }), `${item.code}: ${s.grade}`)}
+          >
+            <option value="">{s.noGrade}</option>
+            {GRADES.map((g) => (
+              <option key={g} value={g}>
+                {g === 0 ? "00" : g === 2 ? "02" : g}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {item.suggested && (
+          <button type="button" className={`${BTN} h-8`} onClick={() => edit((p) => patch(p, item.item_id, { suggested: false }), `${item.code}: ${s.keep}`)}>
+            {s.keep}
+          </button>
+        )}
+        <button
+          type="button"
+          className={`${BTN} h-8`}
+          onClick={() => {
+            onRemove();
+            edit((p) => applyOps(p, [{ type: "remove", item_id: item.item_id }]), `− ${item.code}`);
+            say(fill(s.removed, { code: item.code }));
+          }}
+        >
+          {fill(s.remove, { code: item.code })}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Phones: a card's actions in a bottom sheet (Base UI Dialog: focus stays inside, Escape and the backdrop close it,
+ * focus goes back to the card). "Move to…" is one step: tap a term (WCAG 2.5.7, no dragging). After a move or a
+ * removal the sheet closes and focus goes to the moved card or the term it left (UX-01).
+ */
+function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: string } | null; onClose: () => void }) {
+  const { s, plan, info, tn, terms } = ctx;
+  const after = useRef<Target | null>(null);
+  const item = at ? plan.items.find((i) => i.item_id === at.item) : undefined;
+  const c = item && info[item.code];
+  function finalFocus() {
+    const t = after.current;
+    after.current = null;
+    if (!t) return true;
+    if (t.item) return document.querySelector<HTMLElement>(`[data-item="${CSS.escape(t.item)}"]`) ?? true;
+    const term = document.querySelector<HTMLElement>(`[data-term="${CSS.escape(t.term ?? "")}"]`);
+    return (isMain(t.term ?? "") ? term?.closest("section")?.querySelector<HTMLElement>("h2 > button") : term?.querySelector<HTMLElement>("h3")) ?? true;
+  }
+  return (
+    <Dialog.Root open={!!item} onOpenChange={(o) => !o && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-background/70 transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0" />
+        <Dialog.Popup
+          finalFocus={finalFocus}
+          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-lg border-t border-border-strong bg-popover px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] text-popover-foreground transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:translate-y-full data-ending-style:duration-150 data-starting-style:translate-y-full motion-reduce:data-ending-style:translate-y-0 motion-reduce:data-ending-style:opacity-0 motion-reduce:data-starting-style:translate-y-0 motion-reduce:data-starting-style:opacity-0"
+        >
+          {item && at && (
+            <>
+              <div className="flex items-start gap-3">
+                <Dialog.Title className="min-w-0 flex-1">
+                  <span className="label-mono block">{item.code}</span>
+                  <span className="mt-1 block font-semibold [overflow-wrap:anywhere]">{c?.title ?? item.code}</span>
+                </Dialog.Title>
+                <Dialog.Close className={BTN}>{s.close}</Dialog.Close>
+              </div>
+              <section aria-label={s.moveTo}>
+                <h3 className="label-mono text-muted-foreground">{s.moveTo}</h3>
+                <p className="mt-1 text-caption font-normal text-muted-foreground">{s.moveHint}</p>
+                <ul className="mt-2 flex flex-col">
+                  {[...new Set([item.start_term, ...terms])]
+                    .sort((a, b) => ordinal(a) - ordinal(b))
+                    .map((t) => (
+                      <li key={t}>
+                        <button
+                          type="button"
+                          disabled={t === item.start_term}
+                          aria-current={t === item.start_term ? "true" : undefined}
+                          onClick={() => {
+                            after.current = { item: item.item_id };
+                            ctx.reveal(t);
+                            moveItem(ctx, item, t);
+                            onClose();
+                          }}
+                          className="flex min-h-11 w-full items-center justify-between gap-3 border-b px-1 text-left select-none disabled:font-semibold"
+                        >
+                          {tn(t)}
+                          <span className="text-caption font-normal text-muted-foreground">{t === item.start_term ? s.current : offeredIn(c, t) ? "" : s.notOffered}</span>
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+              <div className="flex flex-col gap-2">
+                <ItemActions
+                  ctx={ctx}
+                  item={item}
+                  onRemove={() => {
+                    after.current = { term: at.term };
+                    onClose();
+                  }}
+                />
+              </div>
+            </>
+          )}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -565,7 +811,7 @@ function AddCourse({ s, label, onPick, onClose }: { s: S; label: string; onPick:
         onKeyDown={onKey}
         onBlur={() => setOptions(null)}
         placeholder={s.addPlaceholder}
-        className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-2.5 text-caption text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring [&::-webkit-search-cancel-button]:hidden"
+        className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-2.5 text-caption text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring max-md:min-h-11 max-md:text-base [&::-webkit-search-cancel-button]:hidden"
       />
       <button type="button" className={`${BTN} h-9`} onClick={onClose}>
         {s.close}
@@ -751,7 +997,7 @@ function Week({ ctx, group }: { ctx: Ctx; group: string[] }) {
  * PLAN-05: the issues grouped by term with counts (a long group starts folded), in plain language. Each names its
  * course with a link to the card and offers "Apply fix" (the issue's fix_ops, one undo step), only on fresh results.
  */
-function Checks({ ctx, check }: { ctx: Ctx; check: Check }) {
+function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Check; id: string; open: boolean; setOpen: (o: boolean) => void }) {
   const { s, plan, info, tn, edit, say, locale } = ctx;
   const code = (id: string | null) => plan.items.find((i) => i.item_id === id)?.code ?? "";
   const issues = (check.result?.issues ?? []).filter((i) => i.severity !== "info" || i.item_id);
@@ -785,8 +1031,17 @@ function Checks({ ctx, check }: { ctx: Ctx; check: Check }) {
   }
 
   return (
-    <aside aria-labelledby="checks-h" className="order-first min-w-0 lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
-      <div className="flex items-baseline justify-between gap-2 border-b pb-2">
+    <aside id={id} aria-labelledby="checks-h" className="min-w-0 scroll-mt-16 md:order-first lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+      {/* Below lg the checks sit above the board: one line with the count, the list on demand (I-5). */}
+      <h2 className="lg:hidden">
+        <button type="button" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between gap-2 border-b text-left select-none">
+          <span className="font-semibold">{s.checksH}</span>
+          <span className="label-mono text-muted-foreground">
+            {check.state === "busy" ? s.checking : problems ? fill(s.issueCount, { n: problems }) : check.result ? s.checksClear : ""} <span aria-hidden>{open ? "−" : "+"}</span>
+          </span>
+        </button>
+      </h2>
+      <div className="flex items-baseline justify-between gap-2 border-b pb-2 max-lg:hidden">
         <h2 id="checks-h" className="font-semibold">
           {s.checksH}
         </h2>
@@ -796,6 +1051,7 @@ function Checks({ ctx, check }: { ctx: Ctx; check: Check }) {
       </div>
       {status && <p className="mt-3 rounded-md border border-dashed px-3 py-2 text-caption font-normal">{status}</p>}
       {stale && <p className="mt-2 text-caption font-normal">{s.stale}</p>}
+      <div id={`${id}-list`} className={open ? "" : "max-lg:hidden"}>
       {check.result && problems === 0 && !stale && <p className="mt-3 text-caption font-normal">{s.allClear}</p>}
       {check.result?.truncated && <p className="mt-3 text-caption font-normal">{s.truncated}</p>}
       <div className={`mt-3 flex flex-col gap-3 transition-opacity duration-150 ${fresh ? "" : "opacity-80"}`}>
@@ -812,7 +1068,11 @@ function Checks({ ctx, check }: { ctx: Ctx; check: Check }) {
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2 pl-4">
                   {i.item_id && code(i.item_id) && (
-                    <button type="button" className="inline-flex min-h-9 items-center text-caption text-link underline" onClick={() => focusItem(i.item_id!)}>
+                    <button type="button" className="inline-flex min-h-9 items-center text-caption text-link underline max-md:min-h-11" onClick={() => {
+                        const at = plan.items.find((x) => x.item_id === i.item_id)?.start_term;
+                        if (at) ctx.reveal(at);
+                        requestAnimationFrame(() => focusItem(i.item_id!));
+                      }}>
                       {fill(s.showItem, { code: code(i.item_id) })}
                     </button>
                   )}
@@ -827,6 +1087,7 @@ function Checks({ ctx, check }: { ctx: Ctx; check: Check }) {
           </Group>
         ))}
       </div>
+      </div>
     </aside>
   );
 }
@@ -838,7 +1099,7 @@ function Group({ title, count, children }: { title: string; count: number; child
   return (
     <section aria-label={title}>
       <h3>
-        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-h-9 w-full items-center justify-between gap-2 text-left">
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-h-9 w-full items-center justify-between gap-2 text-left max-md:min-h-11">
           <span className="label-mono text-muted-foreground">{title}</span>
           <span className="label-mono tabular-nums">
             {count} <span aria-hidden>{open ? "−" : "+"}</span>
