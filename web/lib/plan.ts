@@ -313,6 +313,31 @@ export function commit(p: LocalPlan, plan: Plan, label: string, now: number): Lo
   return { ...p, versions, cursor: versions.length - 1 };
 }
 
+/**
+ * "Add to plan" (the course page and Explore's one-tap + Plan): `code` as a planned item in `term` of plan `planId`,
+ * or of a new plan (`fresh`: its id, title and version label) when there is no such plan. The changed plan becomes
+ * the active one. Null when a new plan is needed but MAX_PLANS exist.
+ */
+export function addCourse(store: Store, planId: string | null, code: string, term: string, label: string, fresh: { id: string; title: string; label: string }, now: number): { store: Store; planId: string; created: boolean } | null {
+  let next = store;
+  let local = store.plans.find((p) => p.id === planId);
+  const created = !local;
+  if (!local) {
+    if (store.plans.length >= MAX_PLANS) return null;
+    local = newLocal({ title: fresh.title, programme: null, start_term: term, ects_target: 30, items: [] }, fresh.id, fresh.label, now);
+    next = { ...store, plans: [...store.plans, local] };
+  }
+  const plan = current(local);
+  const updated = commit(local, { ...plan, items: [...plan.items, { item_id: newItemId(plan), code, start_term: term, status: "planned" }] }, label, now);
+  return { store: { ...next, active: updated.id, plans: next.plans.map((p) => (p.id === updated.id ? updated : p)) }, planId: updated.id, created };
+}
+
+/** The first of the next twelve terms (from `defaultStart`) the course runs in, by its offered periods; the default start if none. */
+export function nextOfferedTerm(periods: string[], now: Date): string {
+  const start = defaultStart(now);
+  return Array.from({ length: 12 }, (_, n) => addTerms(start, n)).find((t) => periods.includes(period(t))) ?? start;
+}
+
 export const undo = (p: LocalPlan): LocalPlan => (canUndo(p) ? { ...p, cursor: p.cursor - 1 } : p);
 export const redo = (p: LocalPlan): LocalPlan => (canRedo(p) ? { ...p, cursor: p.cursor + 1 } : p);
 

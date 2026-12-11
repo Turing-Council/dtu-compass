@@ -8,15 +8,14 @@ import { getI18n } from "@/lib/i18n-server";
 
 /**
  * Global header, part of the canvas (translucent, hairline bottom border; follows the theme): the mark and
- * wordmark, the nav (Search, Discover, Planner, Compare) with the current one underlined, a "Command ⌘K" pill
+ * wordmark, the nav (Explore, Planner, Compare) with the current one underlined, a "Command ⌘K" pill
  * that opens the search palette, the language switch, the theme switch and sign-in (only when
  * the api offers it).
  */
 export async function SiteHeader() {
   const { t, locale, href } = await getI18n();
   const nav = [
-    { href: href("/search"), text: t.header.search },
-    { href: href("/discover"), text: t.header.discover },
+    { href: href("/search"), text: t.explore.nav },
     { href: href("/plan"), text: t.header.plan },
     { href: href("/compare"), text: t.header.compare },
   ];

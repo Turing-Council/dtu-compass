@@ -11,7 +11,7 @@ async function templatePlan(page: Page) {
   await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
 }
 
-const J1 = ["/", "/search?q=algorithms", "/course/00105", "/da/course/00105", "/discover", "/plan", "/connect", "/no-such-page"];
+const J1 = ["/", "/search?q=algorithms", "/course/00105", "/da/course/00105", "/search", "/plan", "/connect", "/no-such-page"];
 
 test.describe("keyboard", () => {
   test("skip link: first Tab, visible, lands in main", async ({ page }) => {
@@ -33,7 +33,9 @@ test.describe("keyboard", () => {
     test(`every Tab stop shows a focus ring, nothing traps, focus stays on screen: ${url}`, async ({ page }) => {
       await page.goto(url);
       const problems: string[] = [];
-      for (let i = 0; i < 120; i++) {
+      // Explore lists every course with four actions each (+ Plan, + Compare, More like this, Not this) under the rows.
+      const stops = url === "/search" ? 300 : 120;
+      for (let i = 0; i < stops; i++) {
         await page.keyboard.press("Tab");
         const r = await page.evaluate(() => {
           const el = document.activeElement as HTMLElement | null;
@@ -49,7 +51,7 @@ test.describe("keyboard", () => {
         if (!r.onscreen) problems.push(`focus off screen: ${r.name}`);
         if (!r.label) problems.push(`no name: ${r.name}`);
       }
-      throw new Error(`more than 120 Tab stops on ${url}: a trap or an endless list`);
+      throw new Error(`more than ${stops} Tab stops on ${url}: a trap or an endless list`);
     });
   }
 
@@ -147,7 +149,7 @@ test.describe("targets, motion, reflow", () => {
     ["home", (p: Page) => p.goto("/")],
     ["search", (p: Page) => p.goto("/search?q=algorithms")],
     ["course", (p: Page) => p.goto("/course/00105")],
-    ["discover", (p: Page) => p.goto("/discover")],
+    ["explore", (p: Page) => p.goto("/search")],
     ["plan", templatePlan],
     ["connect", (p: Page) => p.goto("/connect")],
   ] as const) {
@@ -195,7 +197,7 @@ test.describe("targets, motion, reflow", () => {
     // 320 px is WCAG 1.4.10; 640 px is a 1280 px window at 200 % zoom.
     test(`reflow at ${width} px: no horizontal page scroll`, async ({ page }) => {
       await page.setViewportSize({ width, height: 640 });
-      for (const url of ["/", "/search?q=algorithms", "/course/00105", "/course/00700", "/discover", "/connect", "/no-such-page"]) {
+      for (const url of ["/", "/search?q=algorithms", "/course/00105", "/course/00700", "/search", "/search?like=00105", "/connect", "/no-such-page"]) {
         await page.goto(url);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${url} at ${width}`).toBeLessThanOrEqual(0);
       }

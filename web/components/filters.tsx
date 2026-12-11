@@ -12,7 +12,7 @@ export function deptName(info: DatasetInfo, code: string) {
 /**
  * The shared course filters (SRCH-02/03, REC-03) as plain form fields named like the /search URL keys
  * (lib/search-params.ts): level, language, period, ECTS and department, the rest under "More filters".
- * Used by /search and /discover, so both pages filter the same way. `counts` (facet counts) is optional.
+ * Used by Explore (/search). `counts` (facet counts) is optional.
  */
 export function FilterFields({
   info,
@@ -40,6 +40,11 @@ export function FilterFields({
           <NumberInput name="ects_max" label={s18.maxEcts} value={state.ects_max?.[0]} placeholder={s18.max} />
         </div>
       </fieldset>
+      {/* SRCH-03: rating and workload (1–5). The intent box sets these from "highly rated" and "not too heavy". */}
+      <div className="grid grid-cols-2 gap-3 border-t py-4">
+        <Range name="rating_min" label={t.explore.rating} value={state.rating_min?.[0]} options={["3", "3.5", "4", "4.5"]} any={t.explore.any} />
+        <Range name="workload_max" label={t.explore.workload} value={state.workload_max?.[0]} options={["2", "2.5", "3", "3.5", "4"]} any={t.explore.any} />
+      </div>
       <Facet
         title={s18.department}
         field="dept"
@@ -93,7 +98,7 @@ function Facet({
     <fieldset className="border-t py-4">
       <legend className="label-mono float-left mb-3 w-full text-muted-foreground">{title}</legend>
       {/* Each value is a pill. The checkbox is an empty ring laid over it (so it keeps its native role, keyboard and
-          focus ring); a checked pill gets a tick as well as a tint (a glyph, not an icon component: /discover renders these fields straight to HTML), so colour is never the only signal. The padding
+          focus ring); a checked pill gets a tick as well as a tint (a glyph, not an icon component, so it stays plain markup), so colour is never the only signal. The padding
           cancelled by a negative margin leaves room for the focus ring inside a scrolling list. */}
       <ul className={`clear-left -m-1.5 flex flex-wrap gap-2 p-1.5 ${scroll ? "max-h-64 overflow-y-auto" : ""}`}>
         {values.map((v) => {
@@ -112,6 +117,24 @@ function Facet({
         })}
       </ul>
     </fieldset>
+  );
+}
+
+function Range({ name, label, value, options, any }: { name: string; label: string; value?: string; options: string[]; any: string }) {
+  // A value from the URL that isn't one of the steps (e.g. 3.2 from an agent's link) is still shown, not silently dropped.
+  const all = value && !options.includes(value) ? [...options, value] : options;
+  return (
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="label-mono text-muted-foreground">{label}</span>
+      <select name={name} defaultValue={value ?? ""} data-default="" className="h-11 rounded-full border border-border-strong bg-transparent px-3 text-caption text-foreground sm:h-9">
+        <option value="">{any}</option>
+        {all.map((v) => (
+          <option key={v} value={v}>
+            {v} / 5
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
