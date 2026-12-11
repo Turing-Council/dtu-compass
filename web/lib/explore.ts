@@ -80,22 +80,20 @@ export type WhyStrings = {
 
 /**
  * The one-line "why" for a course in a row or result, from its `reasons`, in the order the API gives them. Rating and
- * workload share their sample size, so `n` is said once after them (UX-05). Reasons with nothing to show are skipped;
+ * workload each carry their own sample size, right after the value (UX-05). Reasons with nothing to show are skipped;
  * no reasons gives "".
  */
 export function whyLine(reasons: Reason[], w: WhyStrings, fmt: { num: (v: number) => string; count: (n: number) => string; term: (t: string) => string; line: (code: string) => string; course: (code: string) => string }): string {
   const parts: string[] = [];
-  let votes: number | null = null;
   for (const r of reasons) {
     if (r.kind === "fits_terms" && r.terms?.length) parts.push(w.fits(r.terms.map(fmt.term).join(", ")));
     else if (r.kind === "prereqs_met") parts.push(w.prereqs);
     else if (r.kind === "study_line" && r.study_lines?.length) parts.push(w.line(r.study_lines.map(fmt.line).join(", ")));
     else if ((r.kind === "well_rated" || r.kind === "light_workload") && r.value != null) {
-      parts.push((r.kind === "well_rated" ? w.rated : w.light)(fmt.num(r.value)));
-      if (r.votes != null) votes = Math.max(votes ?? 0, r.votes);
+      const said = (r.kind === "well_rated" ? w.rated : w.light)(fmt.num(r.value));
+      parts.push(r.votes != null ? `${said} (${w.n(fmt.count(r.votes))})` : said);
     } else if (r.kind === "similar_to") parts.push(w.like(r.similar_to ? fmt.course(r.similar_to) : w.words));
   }
-  if (votes !== null) parts.push(w.n(fmt.count(votes)));
   const line = parts.join(" · ");
   return line.charAt(0).toUpperCase() + line.slice(1);
 }

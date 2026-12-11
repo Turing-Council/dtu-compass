@@ -8,7 +8,7 @@ import { KeyHint } from "@/components/header-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, ApiError, type CourseHit, type DatasetInfo, getThresholds, type RecommendIn, type SearchQuery } from "@/lib/api/client";
-import { isWeak } from "@/lib/discover";
+import { isWeak, reasons } from "@/lib/discover";
 import { periodLabel } from "@/lib/format";
 import { plural } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
@@ -118,11 +118,21 @@ export default async function ExplorePage({ searchParams }: PageProps<"/search">
           <ExploreIsland s={e.client} locale={i18n.locale} />
         </div>
         <Chips state={state} info={info} tname={tname} i18n={i18n} />
+        <a href="#results" className="sr-only rounded-md px-2 py-1 text-caption text-link underline focus:not-sr-only focus:inline-flex focus:min-h-11 focus:items-center">
+          {e.skipResults}
+        </a>
 
         {browsing && (
           <div className="mt-8 flex flex-col gap-10">
             <RatedRow i18n={i18n} state={state} info={info} />
             <PersonalRowsIsland not={not} />
+            {/* REC-06: pasting studieplan text is the planner's import; the plan it makes feeds the rows above. */}
+            <p className="text-caption text-muted-foreground">
+              {e.importPlan}{" "}
+              <Link prefetch={false} href={href("/plan")} className="text-link underline">
+                {e.importLink}
+              </Link>
+            </p>
           </div>
         )}
 
@@ -255,6 +265,7 @@ async function Recommendations({ state, i18n, info, thresholds }: { state: Searc
   const like = state.like ?? [];
   const not = state.not ?? [];
   const cursor = state.cursor?.[0];
+  const inputs = like.length + (state.q?.[0] ? 1 : 0);
   let res;
   try {
     res = await api.recommendCourses({
@@ -283,7 +294,7 @@ async function Recommendations({ state, i18n, info, thresholds }: { state: Searc
       </>
     );
   }
-  const items: CourseHit[] = res.items.filter((c) => !not.includes(c.code));
+  const items = res.items.filter((c) => !not.includes(c.code));
   const met = res.prereqs_unlocked.courses.filter((u) => u.mandatory_met);
   return (
     <>
@@ -320,9 +331,24 @@ async function Recommendations({ state, i18n, info, thresholds }: { state: Searc
         <Notice>{d.zero}</Notice>
       ) : (
         <ol className={`mt-4 grid gap-3 xl:grid-cols-2 ${cursor ? "" : "xl:[&>li:first-child]:col-span-2"}`}>
-          {items.map((c) => (
-            <Card key={c.code} c={c} i18n={i18n} thresholds={thresholds} state={state} info={info} />
-          ))}
+          {items.map((c) => {
+            // REC-04: with more than one input, how much each one pulled this course up.
+            const split = inputs > 1 ? reasons(c.breakdown, c.score) : null;
+            return (
+              <Card key={c.code} c={c} i18n={i18n} thresholds={thresholds} state={state} info={info}>
+                {split && split.top.length > 0 && (
+                  <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-caption">
+                    {split.top.map((r) => (
+                      <li key={r.code ?? "text"}>
+                        {d.basedOn(r.code ?? d.yourInterests)} <span className="font-mono text-label text-muted-foreground tabular-nums">{r.pct}%</span>
+                      </li>
+                    ))}
+                    {split.more > 0 && <li className="text-muted-foreground">{d.more(split.more)}</li>}
+                  </ul>
+                )}
+              </Card>
+            );
+          })}
         </ol>
       )}
       {(res.next_cursor || cursor) && (
@@ -369,8 +395,9 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
   const s18 = t.searchPage;
   const active = activeFilters(state);
   const pill = "inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-strong px-3 text-caption hover:bg-glass-hover sm:min-h-9";
+  if (active.length === 0) return null;
   return (
-    <ul aria-label={s18.activeFilters} className="mt-2 flex min-h-11 flex-wrap items-center gap-2 sm:min-h-9">
+    <ul aria-label={s18.activeFilters} className="mt-2 flex flex-wrap items-center gap-2">
       {active.map(([key, value]) => {
         const label = chipLabel(key, value, info, tname, i18n);
         const options = EDIT[key]?.(info).filter((v) => v !== value && !(state[key] ?? []).includes(v));

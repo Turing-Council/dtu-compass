@@ -12,7 +12,7 @@ export function deptName(info: DatasetInfo, code: string) {
 /**
  * The shared course filters (SRCH-02/03, REC-03) as plain form fields named like the /search URL keys
  * (lib/search-params.ts): level, language, period, ECTS and department, the rest under "More filters".
- * Used by /search and /discover, so both pages filter the same way. `counts` (facet counts) is optional.
+ * Used by Explore (/search). `counts` (facet counts) is optional.
  */
 export function FilterFields({
   info,
@@ -98,7 +98,7 @@ function Facet({
     <fieldset className="border-t py-4">
       <legend className="label-mono float-left mb-3 w-full text-muted-foreground">{title}</legend>
       {/* Each value is a pill. The checkbox is an empty ring laid over it (so it keeps its native role, keyboard and
-          focus ring); a checked pill gets a tick as well as a tint (a glyph, not an icon component: /discover renders these fields straight to HTML), so colour is never the only signal. The padding
+          focus ring); a checked pill gets a tick as well as a tint (a glyph, not an icon component, so it stays plain markup), so colour is never the only signal. The padding
           cancelled by a negative margin leaves room for the focus ring inside a scrolling list. */}
       <ul className={`clear-left -m-1.5 flex flex-wrap gap-2 p-1.5 ${scroll ? "max-h-64 overflow-y-auto" : ""}`}>
         {values.map((v) => {

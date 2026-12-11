@@ -51,6 +51,26 @@ test("the intent box: a sentence becomes editable, removable chips and live resu
   await expect(page).toHaveURL(/q=algorithms/);
 });
 
+test("two quick filter changes both land in the URL", async ({ page }) => {
+  await hydrated(page, "/search?q=algorithms");
+  // Ticked back to back, before the first navigation commits: the second must build on the first.
+  await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /BSc/ }).check();
+  await page.getByRole("group", { name: "Language" }).getByRole("checkbox", { name: /English/ }).check();
+  await expect(page).toHaveURL(/level=BSc/);
+  await expect(page).toHaveURL(/lang=English/);
+  await expect(page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /BSc/ })).toBeChecked();
+});
+
+test("with two or more inputs, each recommendation says how much each one adds (REC-04)", async ({ page }) => {
+  await page.goto("/search?like=00105&like=00101&q=graphs");
+  const card = results(page).locator("ol > li").first();
+  await expect(card.getByText(/^Based on 00105 \d+%$/)).toBeVisible();
+  await expect(card.getByText(/^Based on your interests \d+%$/)).toBeVisible();
+  // One input: nothing to split.
+  await page.goto("/search?like=00105");
+  await expect(results(page).getByText(/^Based on /)).toHaveCount(0);
+});
+
 test("untrusted words from the intent box are shown as text, never as markup", async ({ page }) => {
   await hydrated(page, "/search");
   await page.getByRole("searchbox", { name: "What are you looking for?" }).fill('<img src=x onerror="window.pwned=1"> fits my tuesday');
@@ -63,7 +83,7 @@ test("the bare page opens with a row that says why, and each card's why carries 
   await page.goto("/search");
   const row = page.getByRole("region", { name: "Highly rated, light workload" });
   await expect(row.getByText("The best rating for the workload, among courses with at least 10 evaluation responses.")).toBeVisible();
-  await expect(row.getByText(/^Rated \d\.\d\/5 · workload \d\.\d\/5 · n = [\d,]+ responses$/).first()).toBeVisible();
+  await expect(row.getByText(/^Rated \d\.\d\/5 \(n = [\d,]+ responses\) · workload \d\.\d\/5 \(n = [\d,]+ responses\)$/).first()).toBeVisible();
   // No plan, no basket in this browser: no personal rows, and no empty stand-ins for them.
   await expect(page.getByRole("region", { name: "Fits your plan" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "More like your basket" })).toHaveCount(0);

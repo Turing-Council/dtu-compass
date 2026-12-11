@@ -41,16 +41,16 @@ const W = {
 };
 const fmt = { num: (v) => v.toFixed(1), count: String, term: (t) => t.toUpperCase(), line: (c) => `line ${c}`, course: (c) => c };
 
-test("the why line says each reason once, with one n for rating and workload (UX-05)", () => {
+test("the why line says each reason once, rating and workload each with their own n (UX-05)", () => {
   const line = whyLine(
     [
       { kind: "well_rated", value: 4.56, votes: 54 },
-      { kind: "light_workload", value: 2.1, votes: 54 },
+      { kind: "light_workload", value: 2.1, votes: 50 },
     ],
     W,
     fmt,
   );
-  assert.equal(line, "Rated 4.6/5 · workload 2.1/5 · n = 54 responses");
+  assert.equal(line, "Rated 4.6/5 (n = 54 responses) · workload 2.1/5 (n = 50 responses)");
   assert.equal(whyLine([{ kind: "fits_terms", terms: ["2027-autumn"] }, { kind: "prereqs_met" }], W, fmt), "Fits 2027-AUTUMN · prerequisites met");
   assert.equal(whyLine([{ kind: "similar_to", similar_to: null }], W, fmt), "Like your words");
   assert.equal(whyLine([{ kind: "well_rated", value: null, votes: 3 }], W, fmt), ""); // nothing to show: no n either

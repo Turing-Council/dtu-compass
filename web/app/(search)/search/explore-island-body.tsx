@@ -18,7 +18,9 @@ const record = (sp: URLSearchParams) => {
   for (const [k, v] of sp) (out[k] ??= []).push(v);
   return out;
 };
-const stateNow = (): SearchState => readState(record(new URLSearchParams(location.search)));
+const stateOf = (query: string): SearchState => readState(record(new URLSearchParams(query)));
+/** A URL's query in URLSearchParams' own encoding, to compare with useSearchParams(). */
+const queryOf = (url: string) => new URLSearchParams(url.split("?")[1] ?? "").toString();
 const quote = (words: string[]) => words.map((w) => `“${w}”`).join(", ");
 
 /**
@@ -41,6 +43,10 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
   const [lift, setLift] = useState(0);
   const fromText = useRef<Pair[]>([]);
   const latest = useRef(0);
+  // The state of the last navigation we started. `location` and useSearchParams() only change when a navigation
+  // commits, so two quick changes built on them would drop the first; ours are remembered until they land.
+  const wanted = useRef<SearchState | null>(null);
+  const ours = useRef(new Set<string>());
   const prefix = locale === "da" ? "/da" : "";
 
   useEffect(() => {
@@ -57,9 +63,15 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
   // The form follows the URL after a soft navigation (its fields are uncontrolled server markup).
   const query = params.toString();
   useEffect(() => {
+    // One of ours landing: keep the newer state we may already want. Anything else (a chip link, Back) wins.
+    if (ours.current.has(query)) ours.current.delete(query);
+    else {
+      ours.current.clear();
+      wanted.current = stateOf(query);
+    }
     const form = document.getElementById("search-form");
     if (!(form instanceof HTMLFormElement)) return;
-    const st = readState(record(new URLSearchParams(query)));
+    const st = wanted.current ?? stateOf(query);
     for (const el of Array.from(form.elements)) {
       if (el instanceof HTMLInputElement && el.type === "checkbox") el.checked = st[el.name]?.includes(el.value) ?? false;
       else if (el instanceof HTMLSelectElement && el.name) el.value = st[el.name]?.[0] ?? el.dataset.default ?? "";
@@ -72,22 +84,25 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
     const form = document.getElementById("search-form");
     const box = document.getElementById("explore-q");
     if (!(form instanceof HTMLFormElement) || !(box instanceof HTMLInputElement)) return;
+    const stateNow = () => structuredClone(wanted.current ?? stateOf(location.search));
     const go = (state: SearchState, push = false) => {
       const url = prefix + searchHref({}, { ...state, cursor: [] });
+      wanted.current = state;
+      ours.current.add(queryOf(url));
       startTransition(() => (push ? router.push(url, { scroll: false }) : router.replace(url, { scroll: false })));
     };
 
     async function read(text: string) {
       const id = ++latest.current;
-      const st = stateNow();
       if (!text.trim()) {
-        const { state } = applyIntent(st, fromText.current, { query: null, chips: [] });
+        const { state } = applyIntent(stateNow(), fromText.current, { query: null, chips: [] });
         fromText.current = [];
         setNote(null);
         return go(state);
       }
       const res = await interpret(text);
       if (id !== latest.current) return; // a newer sentence is on its way
+      const st = stateNow(); // after the await: filter changes made meanwhile are kept
       if (!res) {
         setNote(null);
         return go({ ...st, q: [text.trim()] });
@@ -196,6 +211,15 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
   useEffect(() => {
     if (shown) setLift(document.getElementById("assistant-dock")?.offsetHeight ?? 0); // eslint-disable-line react-hooks/set-state-in-effect -- measured after it renders
   }, [shown]);
+  // While the tray is up, the page gets room below its last card, so the tray never hides it (phones especially).
+  const trayBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = shown ? (trayBox.current?.offsetHeight ?? 0) + lift : 0;
+    document.body.style.paddingBottom = h ? `${h + 16}px` : "";
+    return () => {
+      document.body.style.paddingBottom = "";
+    };
+  }, [shown, lift, tray.length, status]);
 
   function saveTray(codes: string[]) {
     setTray(codes);
@@ -218,6 +242,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
         className="pointer-events-none fixed inset-x-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div
+          ref={trayBox}
           hidden={!shown}
           className="pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg transition-[opacity,transform] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0"
         >
