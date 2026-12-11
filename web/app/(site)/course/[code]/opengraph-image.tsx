@@ -1,11 +1,13 @@
+import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 import { ApiError, lookupCourse } from "@/lib/api/client";
 import { ects, fixed } from "@/lib/format";
 import { count } from "@/lib/i18n";
 
 // CRS-12: the share card for a course link (Discord, Messenger, Reddit). One URL for both languages, so English only.
-// Only values the API has are drawn (CAT-11): a missing ECTS or grade leaves its block out, and a course that can't be
-// loaded gets the plain brand card. proxy.ts lets /course/CODE/opengraph-image-<hash> past its year check.
+// Only values the API has are drawn (CAT-11): a missing ECTS or grade leaves its block out. An API failure is a 5xx and an
+// unknown course a 404, never a placeholder card: ImageResponse caches for a year by default, so the card is cached for an
+// hour instead (the stats change with each release). proxy.ts lets /course/CODE/opengraph-image-<hash> past its year check.
 export const alt = "DTU Compass course";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -22,20 +24,12 @@ const MARK = [
   ["#C3C6EC", "M313.7,158.5Q314.5,154.7 312.6,158.1L227.5,305.3Q225.6,308.7 229,306.9L286.3,277.3Q289.8,275.5 290.6,271.7Z"],
 ] as const;
 
-async function load(code: string) {
-  try {
-    const c = await lookupCourse(code.toUpperCase(), undefined);
-    return c instanceof ApiError ? null : c;
-  } catch {
-    return null; // API down: the plain brand card, not a broken image
-  }
-}
-
 export default async function Image({ params }: { params: Promise<{ code: string }> }) {
-  const course = await load((await params).code);
-  const g = course?.stats?.grade;
+  const course = await lookupCourse((await params).code.toUpperCase(), undefined); // an API failure throws: a 5xx, never cached
+  if (course instanceof ApiError) notFound();
+  const g = course.stats?.grade;
   const stats: { label: string; value: string | null; n?: string }[] = [];
-  if (course?.ects != null) stats.push({ label: "Credits", value: `${ects(course.ects)} ECTS` });
+  if (course.ects != null) stats.push({ label: "Credits", value: `${ects(course.ects)} ECTS` });
   if (g?.state === "ok" && g.avg_grade != null && g.students != null) {
     stats.push({ label: "Average grade", value: fixed(g.avg_grade, 1), n: `n = ${count(g.students, ["student", "students"])}` });
   }
@@ -51,14 +45,10 @@ export default async function Image({ params }: { params: Promise<{ code: string
           </svg>
           DTU Compass
         </div>
-        {course ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ fontSize: 40, color: LAVENDER }}>{course.code}</div>
-            <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2, lineClamp: 3 }}>{course.title_en ?? course.title_da ?? course.code}</div>
-          </div>
-        ) : (
-          <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2 }}>Know the course before you sign up.</div>
-        )}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ fontSize: 40, color: LAVENDER }}>{course.code}</div>
+          <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2, lineClamp: 3 }}>{course.title_en ?? course.title_da ?? course.code}</div>
+        </div>
         <div style={{ display: "flex", gap: 72 }}>
           {stats.map((s) => (
             <div key={s.label} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -72,6 +62,6 @@ export default async function Image({ params }: { params: Promise<{ code: string
         </div>
       </div>
     ),
-    size,
+    { ...size, headers: { "cache-control": "public, max-age=3600" } },
   );
 }
