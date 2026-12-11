@@ -178,7 +178,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
                 <PlanIsland code={c.code} periods={c.offered_periods} locale={locale} s={islandStrings(i18n)} />
               </div>
               {/* CRS-03 / PLAN-11: starts a comparison with this course; /compare has the box for the other codes. Same for every viewer. */}
-              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={buttonVariants({ variant: "secondary", size: "lg" })}>
+              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-auto min-h-11 max-w-full py-2 whitespace-normal")}>
                 <ArrowLeftRightIcon aria-hidden />
                 {c18.compare}
               </Link>
