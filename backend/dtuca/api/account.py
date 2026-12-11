@@ -6,11 +6,11 @@ session cookie, the CSRF check on the POST). Account deletion is web-only by des
 irreversible): it is not a registry tool, so no ``/mcp`` client, agent or the assistant can list or
 call it.
 
-- ``GET /api/account/export`` (only with ``Sec-Fetch-Site`` ``same-origin`` or ``none``): the
-  registry tool ``export_my_data``'s data (``tools.account.my_data``) as a file download, for the
-  privacy page's button: profile, plans with their items (grades included: they are the owner's),
-  every plan version, open and decided approvals, personal tokens and web sessions (metadata only:
-  never a hash or a refresh token), and assistant usage rows.
+- ``GET /api/account/export`` (only with ``Sec-Fetch-Site`` ``same-origin`` or ``none``):
+  ``tools.account.my_data`` as a file download, for the privacy page's button (the registry tool
+  ``export_my_data`` returns a subset of it): profile, plans with their items (grades included:
+  they are the owner's), every plan version, open and decided approvals, personal tokens and web
+  sessions (metadata only: never a hash or a refresh token), and assistant usage rows.
 - ``POST /api/account/delete``: needs a recent sign-in, the rule approving uses
   (``approvals.RECENT_SIGN_IN``, ``CLOCK_SKEW``; the session's ``auth_time``); otherwise a 403
   ``reauth_required``: sign in again through ``/api/auth/login?reauth=1``. Public or link-only plans

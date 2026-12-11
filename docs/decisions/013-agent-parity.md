@@ -15,12 +15,12 @@ The maintainer decided (D2, 2026-12-11): through MCP and the assistant, the AI c
 1. **Opened to OAuth, PAT and assistant callers**, as ordinary `auth="user"` registry tools (AGT-05: same definition for REST, MCP and the assistant), with the existing scopes:
    - `update_display_name`: `plans:write` (a profile write, like `update_me`).
    - `list_approvals`: `plans:read`. `decide_approval`: `plans:write`.
-   - `export_my_data` (new tool): `plans:read`. It returns the same data as the web download (`GET /api/account/export`, now a thin wrapper over the same function), under one `data_untrusted` field (SEC-06).
+   - `export_my_data` (new tool): `plans:read`. It returns the web download's data (`GET /api/account/export`, now a thin wrapper over the same function) under one `data_untrusted` field (SEC-06), without personal-token and web-session metadata (credentials stay web-only) and without each version's item snapshots (bounded output; `get_plan(diff_against_version)` or the web download has them).
    No new OAuth scope: the export is mostly plans and their history, and an extra `compass.account.*` scope would need a Keycloak change for every client while protecting little that `plans:read` does not already reveal. The identity repo needs no change.
 2. **Still web-only:** `create_personal_token`, `list_personal_tokens`, `revoke_personal_token` (`auth="web"`: a token must never mint, see or revoke tokens) and account deletion (a plain `/api/account/delete` route, never a tool).
 3. **Approvals stay, and the agent may approve.** `set_sharing` (widening), `delete_plan` and the assistant's `set_meta` on a shared plan still file a `pending_approval` and return its `approval_id`. The agent then asks the student and, on a clear yes, calls `decide_approval`; the student can still approve at the `approve_url` instead. `decide_approval` is annotated `destructiveHint: true`, so MCP clients that confirm destructive calls show the student a prompt.
 4. **Recent sign-in only for browser callers.** Approving from the web app, or from the assistant inside it, still needs a council sign-in within 10 minutes (the session's `auth_time` is now passed to the assistant): a browser left signed in cannot publish or delete. A token caller has no session to go stale; the token is the grant the student gave that agent.
-5. **Audit.** Every action keeps its caller: the request row names the requesting client, the applied `plan_version` names the approving one (`actor_kind` `mcp`/`assistant`, `client_id` `oauth:<client>` or `pat:<id>`, message `approved <id>: ...`), and every decision is logged with its caller, which also covers deletes (they leave no plan row).
+5. **Audit.** Every action keeps its caller: the request row names the requesting client, the applied `plan_version` names the approving one (`actor_kind` `mcp`/`assistant`, `client_id` `oauth:<client>` or `pat:<id>`, message `approved <id>: ...`), and every decision is logged with its caller, which also covers deletes (they leave no plan row). The api now sends its own `dtuca` INFO logs to stderr (they were dropped before).
 
 ## Alternatives Considered
 
@@ -32,7 +32,7 @@ The maintainer decided (D2, 2026-12-11): through MCP and the assistant, the AI c
 
 - **The owner approval no longer guards agent callers.** An agent can approve its own share or delete request. For agents the approval is an explicit, audited confirm step that relies on the agent asking the student (tool descriptions, server instructions, the assistant's system prompt say so) and on the client's own confirmation of destructive calls. It still guards the web app's session (recent sign-in) and leaves a 24-hour, visible request when the agent hands the link over instead.
 - **SEC-06 weakens accordingly.** A prompt-injected agent that obeys the injected text can now publish or delete the student's own plans (never another user's: authorisation is unchanged). The `*_untrusted` fields, the confirm step and plan history (undo for sharing changes) remain; a deleted plan cannot be restored.
-- **The export reaches agents**, including personal-token and web-session metadata (never a hash or a refresh token), although listing tokens stays web-only.
+- **The export reaches agents**, minus token and session metadata; the complete export stays a web download.
 - §5.3 web-only list, §6, §7, AGT-08 and the review log's blocker note are updated to match.
 
 ## Revisit Trigger

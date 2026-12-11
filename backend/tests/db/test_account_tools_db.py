@@ -224,14 +224,25 @@ async def test_an_agent_sets_the_display_name_and_exports_the_data(
         r = await c.call_tool("update_display_name", {"display_name": "Ada via agent"})
         assert (r.structured_content or {})["display_name_untrusted"] == "Ada via agent"
         made = await c.call_tool("create_plan", {"title": "Agent's"})
+        pid = (made.structured_content or {})["plan_id"]
+        ops = [{"type": "add", "code": "01001", "start_term": "2027-autumn"}]
+        await c.call_tool("edit_plan", {"plan_id": pid, "ops": ops})
         data = (await c.call_tool("export_my_data", {})).structured_content or {}
     export = data["data_untrusted"]
     assert export["profile"]["display_name"] == "Ada via agent"
-    assert [p["id"] for p in export["plans"]] == [(made.structured_content or {})["plan_id"]]
-    assert [t["name"] for t in export["personal_tokens"]] == ["agent"]
+    assert [p["id"] for p in export["plans"]] == [pid]
+    assert [i["course_code"] for i in export["plan_items"]] == ["01001"]
+    # credentials stay web-only (ADR-013); no per-version snapshots, so the size stays bounded
+    assert "personal_tokens" not in export and "web_sessions" not in export
+    assert [v["version"] for v in export["plan_versions"]] == [1, 2]
+    assert not {"items_json", "meta_json"} & {k for v in export["plan_versions"] for k in v}
     text = str(export)
     for secret in ("'hash'", "token_hash", "refresh_token_enc", pat, auth.hash_token(pat)):
         assert secret not in text
+    # the web download still has all of it
+    full = client.get("/api/account/export", headers={"Sec-Fetch-Site": "same-origin"}).json()
+    assert [t["name"] for t in full["personal_tokens"]] == ["agent"]
+    assert "items_json" in full["plan_versions"][-1] and full["web_sessions"]
     assert me(client)["display_name"] == "Ada via agent"  # the web shows the agent's change
 
 

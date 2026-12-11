@@ -214,9 +214,10 @@ export interface paths {
         put?: never;
         /**
          * export_my_data
-         * @description Everything DTU Compass keeps about the student (GDPR export): profile, every plan with its
-         *     items and full version history, approvals, personal-token and web-session metadata (never a
-         *     secret), and assistant usage. Needs `plans:read`. Large: for one plan use get_plan.
+         * @description The student's data in DTU Compass (GDPR export): profile, every plan with its items, the
+         *     version history (who, when, message; not each version's items), approvals and assistant
+         *     usage. Needs `plans:read`. For one plan's past contents use get_plan(diff_against_version);
+         *     the complete export, with sign-in and token metadata, is the web app's Download my data.
          */
         post: operations["export_my_data"];
         delete?: never;
@@ -1699,7 +1700,7 @@ export interface components {
         ExportMyDataOut: {
             /**
              * Data Untrusted
-             * @description profile, plans, plan_items, plan_versions, approvals, personal_tokens, web_sessions, assistant_usage: one object per stored row, secrets left out.
+             * @description profile, plans, plan_items, plan_versions (who changed what and when, without each version's items: get_plan(diff_against_version) or the web download has them), approvals, assistant_usage: one object per stored row.
              */
             data_untrusted: {
                 [key: string]: unknown;

@@ -19,8 +19,10 @@ so a token can never mint, list or revoke tokens (§5.3: credentials).
   out at a time. Revoked tokens do not count; their rows stay so ``plan_version.client_id``
   (``pat:<id>``) still names a token, and ``MAX_CREATED_PER_DAY`` creations in any 24 hours keep
   a create-revoke loop from piling them up.
-- **Export.** Every row Compass keeps about the caller (``my_data``), secrets left out; the web's
-  download (``GET /api/account/export``) is the same data as a file.
+- **Export.** ``my_data``: every row Compass keeps about the caller, secrets left out; the web's
+  download (``GET /api/account/export``) is all of it. ``export_my_data`` leaves out token and
+  web-session metadata (credentials stay web-only, ADR-013) and each version's item snapshots
+  (bounded output over MCP).
 - **Plain names.** The display name and a token name are shown to people: control and format
   characters (newlines, bidi overrides, zero-width) are refused, so neither can disguise itself.
 """
@@ -154,17 +156,19 @@ class ExportMyDataIn(_Model):
 
 class ExportMyDataOut(_Model):
     data_untrusted: dict[str, Any] = Field(
-        description="profile, plans, plan_items, plan_versions, approvals, personal_tokens, "
-        "web_sessions, assistant_usage: one object per stored row, secrets left out."
+        description="profile, plans, plan_items, plan_versions (who changed what and when, "
+        "without each version's items: get_plan(diff_against_version) or the web download has "
+        "them), approvals, assistant_usage: one object per stored row."
     )
 
 
 @tool(
     "export_my_data",
     """
-    Everything DTU Compass keeps about the student (GDPR export): profile, every plan with its
-    items and full version history, approvals, personal-token and web-session metadata (never a
-    secret), and assistant usage. Needs `plans:read`. Large: for one plan use get_plan.
+    The student's data in DTU Compass (GDPR export): profile, every plan with its items, the
+    version history (who, when, message; not each version's items), approvals and assistant
+    usage. Needs `plans:read`. For one plan's past contents use get_plan(diff_against_version);
+    the complete export, with sign-in and token metadata, is the web app's Download my data.
     """,
     auth="user",
     scopes=("plans:read",),
@@ -173,7 +177,12 @@ class ExportMyDataOut(_Model):
 )
 def export_my_data(ctx: ToolCtx, inp: ExportMyDataIn) -> ExportMyDataOut:
     with ctx.db() as s:
-        return ExportMyDataOut(data_untrusted=my_data(s, cast(UUID, ctx.user_id)))
+        data = my_data(s, cast(UUID, ctx.user_id))
+    # ADR-013: credentials stay web-only, metadata included; snapshots would make it unbounded
+    del data["personal_tokens"], data["web_sessions"]
+    for v in data["plan_versions"]:
+        del v["items_json"], v["meta_json"]
+    return ExportMyDataOut(data_untrusted=data)
 
 
 Scope = Literal["plans:read", "plans:write"]

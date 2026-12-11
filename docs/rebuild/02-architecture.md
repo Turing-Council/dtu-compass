@@ -277,7 +277,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 | `delete_plan(plan_id)` | Delete a plan | Files a `pending_approval` when an agent calls it (approved as for `set_sharing`); the owner's own web session deletes directly. |
 | `list_approvals()`, `decide_approval(approval_id, decision)` | Open requests; approve or reject one | `plans:read` / `plans:write`. Approving from a browser (web app or assistant) needs a sign-in within 10 minutes (§6, ADR-013). |
 | `update_display_name(display_name)` | The name on shared plans (ACC-03) | `plans:write`. |
-| `export_my_data()` | Everything Compass keeps about the student (ACC-04) | `plans:read`; the web's download is the same data. |
+| `export_my_data()` | The student's data (ACC-04) | `plans:read`; the web's download without token and session metadata or each version's items (ADR-013). |
 
 **Admin** (REST only, never MCP): `publish_release`, `rollback_release`, `hide_plan`.
 

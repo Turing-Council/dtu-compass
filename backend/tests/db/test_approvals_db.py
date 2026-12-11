@@ -389,8 +389,31 @@ async def test_the_assistant_approves_only_after_a_recent_sign_in(
             await reg.invoke(d, replace(assistant, auth_time=stale), reg.validate_input(d, args))
         assert e.value.code == "recent_sign_in_required"
     assert approval(factory, aid).decided_at is None
+    # only token callers skip it: any other caller kind is held to the browser rule
+    for kind in (CallerKind.ANONYMOUS, CallerKind.WEB_SESSION):
+        with pytest.raises(ToolError) as e:
+            await reg.invoke(d, replace(assistant, caller=kind), reg.validate_input(d, args))
+        assert e.value.code == "recent_sign_in_required"
     fresh = replace(assistant, auth_time=datetime.now(UTC))
     assert (await reg.invoke(d, fresh, reg.validate_input(d, args)))["status"] == "deleted"
+
+
+def test_the_api_logs_the_approval_audit_at_info() -> None:
+    import logging
+
+    for name in ("dtuca", "httpx"):  # a fresh process: no level set yet
+        logging.getLogger(name).setLevel(logging.NOTSET)
+    create_app()
+    create_app()  # once per app, never a second handler
+    root_level = logging.getLogger().level
+    logging.getLogger().setLevel(logging.WARNING)  # as under uvicorn: root left at WARNING
+    try:
+        audit = logging.getLogger("dtuca.tools.approvals")
+        assert audit.isEnabledFor(logging.INFO)
+        assert len([h for h in logging.getLogger("dtuca").handlers if getattr(h, "dtuca", 0)]) == 1
+        assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
+    finally:
+        logging.getLogger().setLevel(root_level)
 
 
 async def test_deciding_needs_a_same_origin_request(

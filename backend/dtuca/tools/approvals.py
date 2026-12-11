@@ -168,8 +168,8 @@ def list_approvals(ctx: ToolCtx, inp: ListApprovalsIn) -> ListApprovalsOut:
 )
 def decide_approval(ctx: ToolCtx, inp: DecideApprovalIn) -> DecideApprovalOut:
     approve = inp.decision == "approve"
-    browser = ctx.caller in (CallerKind.WEB_SESSION, CallerKind.ASSISTANT)
-    if approve and browser and not signed_in_recently(ctx.auth_time):
+    token = ctx.caller in (CallerKind.PERSONAL_TOKEN, CallerKind.MCP_OAUTH)
+    if approve and not token and not signed_in_recently(ctx.auth_time):
         raise ToolError(
             "recent_sign_in_required",
             "Approving needs a sign-in within the last 10 minutes.",

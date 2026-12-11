@@ -2222,7 +2222,7 @@
         "properties": {
           "data_untrusted": {
             "additionalProperties": true,
-            "description": "profile, plans, plan_items, plan_versions, approvals, personal_tokens, web_sessions, assistant_usage: one object per stored row, secrets left out.",
+            "description": "profile, plans, plan_items, plan_versions (who changed what and when, without each version's items: get_plan(diff_against_version) or the web download has them), approvals, assistant_usage: one object per stored row.",
             "title": "Data Untrusted",
             "type": "object"
           }
@@ -7887,7 +7887,7 @@
     },
     "/api/v1/export_my_data": {
       "post": {
-        "description": "Everything DTU Compass keeps about the student (GDPR export): profile, every plan with its\nitems and full version history, approvals, personal-token and web-session metadata (never a\nsecret), and assistant usage. Needs `plans:read`. Large: for one plan use get_plan.",
+        "description": "The student's data in DTU Compass (GDPR export): profile, every plan with its items, the\nversion history (who, when, message; not each version's items), approvals and assistant\nusage. Needs `plans:read`. For one plan's past contents use get_plan(diff_against_version);\nthe complete export, with sign-in and token metadata, is the web app's Download my data.",
         "operationId": "export_my_data",
         "requestBody": {
           "content": {
