@@ -3,7 +3,7 @@ import { type VariantProps } from "class-variance-authority"
 import { buttonVariants } from "@/components/ui/button-variants"
 import { cn } from "@/lib/utils"
 
-/** Pill button (DESIGN.md): primary is white on navy, navy on paper; secondary a glass pill; `assistant` a glowing glass pill. Presses scale to 0.97. Variants: default, outline, secondary, ghost, assistant, destructive, link. */
+/** Pill button (DESIGN.md): primary is white on navy, navy on paper; secondary a glass pill; `assistant` is a deprecated alias of secondary. Presses scale to 0.97. Variants: default, outline, secondary, ghost, assistant, destructive, link. */
 function Button({
   className,
   variant = "default",

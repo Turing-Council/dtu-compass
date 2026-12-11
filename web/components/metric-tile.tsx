@@ -5,7 +5,7 @@ import type { Thresholds } from "@/lib/thresholds";
 import { cn } from "@/lib/utils";
 
 /**
- * One headline number on glass: mono label with its sample size under it, big value, caption (UX-05: every
+ * One headline number on a card: mono label with its sample size under it, big value, caption (UX-05: every
  * metric shows its n).
  * `value={null}` renders a missing state that keeps the tile's height: `missing="none"` (default)
  * or `"hidden"` (results withheld for 3 or fewer students, CAT-11).

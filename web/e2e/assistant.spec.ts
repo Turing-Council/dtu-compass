@@ -98,7 +98,7 @@ test("the dock: a failed download can be retried; while warming up it keeps focu
     await route.continue();
   });
   await dock.click();
-  await expect(dock).toHaveText("Compass AI warming up…");
+  await expect(dock).toHaveText("Opening the assistant…");
   await expect(dock).toHaveAttribute("aria-busy", "true");
   await expect(dock).toBeFocused();
   await page.keyboard.press("Escape");

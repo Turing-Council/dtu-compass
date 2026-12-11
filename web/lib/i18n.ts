@@ -784,7 +784,7 @@ const en = {
     off: "The assistant isn't available right now.",
     tooLong: "That message is too long to send. Shorten it and try again.",
     failed: "The assistant couldn't answer. Try again.",
-    warming: "Compass AI warming up…",
+    warming: "Opening the assistant…",
     tool: "Tool",
   },
   connect: {
@@ -1014,6 +1014,19 @@ const en = {
         failed: "Your account could not be deleted. Reload the page and try again.",
       },
     },
+  },
+  // WP-F (I-2/I-3): signed-in MCP on /connect.
+  connectAccount: {
+    title: "Your plans, from your AI",
+    body: "To let your assistant read and edit your own plans, add a second connector with this URL and sign in with your Turing Council account.",
+    grantTitle: "Permissions to grant",
+    grant: [
+      ["compass.plans.read", "lets it see your profile and your plans."],
+      ["compass.plans.write", "lets it create and edit plans. Sharing or deleting a plan still waits for your approval on this site."],
+    ],
+    grantHint: "Your client shows these when you sign in. Allow both: without them it only sees the public course tools.",
+    checkTitle: "Check that it works",
+    check: ["Ask your assistant to run ", "get_me", ". It should answer with your account and list both permissions. If it can’t find get_me, remove the connector, add it again and allow both permissions."],
   },
 };
 
@@ -1783,7 +1796,7 @@ const da: Dict = {
     off: "Assistenten er ikke tilgængelig lige nu.",
     tooLong: "Beskeden er for lang til at blive sendt. Gør den kortere, og prøv igen.",
     failed: "Assistenten kunne ikke svare. Prøv igen.",
-    warming: "Compass AI varmer op …",
+    warming: "Åbner assistenten …",
     tool: "Værktøj",
   },
   connect: {
@@ -2013,6 +2026,19 @@ const da: Dict = {
         failed: "Din konto kunne ikke slettes. Genindlæs siden og prøv igen.",
       },
     },
+  },
+  // WP-F (I-2/I-3): signed-in MCP on /connect.
+  connectAccount: {
+    title: "Dine planer, fra din AI",
+    body: "Vil du lade din assistent læse og redigere dine egne planer, så tilføj en connector mere med denne URL, og log ind med din Turing Council-konto.",
+    grantTitle: "Tilladelser, du skal give",
+    grant: [
+      ["compass.plans.read", "lader den se din profil og dine planer."],
+      ["compass.plans.write", "lader den oprette og redigere planer. Deling eller sletning af en plan venter stadig på din godkendelse her på sitet."],
+    ],
+    grantHint: "Din klient viser dem, når du logger ind. Tillad begge: uden dem ser den kun de offentlige kursusværktøjer.",
+    checkTitle: "Tjek, at det virker",
+    check: ["Bed din assistent om at køre ", "get_me", ". Den skal svare med din konto og vise begge tilladelser. Kan den ikke finde get_me, så fjern connectoren, tilføj den igen, og tillad begge tilladelser."],
   },
 };
 
