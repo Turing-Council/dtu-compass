@@ -1,10 +1,11 @@
-"""The account page's web-only tools (ACC-03, ACC-05, AGT-07, SEC-05; 02-architecture §5.3, §7):
-the display name, and personal access tokens.
+"""The account page's tools (ACC-03, ACC-04, ACC-05, AGT-07, SEC-05; 02-architecture §5.3, §7,
+ADR-013): the display name, the data export, and personal access tokens.
 
-``auth="web"`` like the approvals: ``invoke`` runs them only for the signed-in browser
+``update_display_name`` (``plans:write``) and ``export_my_data`` (``plans:read``) are sign-in tools
+like ``update_me``: the web app, ``/mcp`` and the assistant all call them (ADR-013). The token
+tools are ``auth="web"``: ``invoke`` runs them only for the signed-in browser
 (``CallerKind.WEB_SESSION``); ``/mcp``, personal and OAuth tokens and the assistant never see them,
-so a token can never mint, list or revoke tokens, and no agent can rename the student (§5.3:
-credentials; identity).
+so a token can never mint, list or revoke tokens (§5.3: credentials).
 
 - **Shown once.** ``create_personal_token`` returns the plain ``dtuca_pat_...`` in its answer and
   nowhere else (``Cache-Control: no-store``); only its SHA-256 is stored (``dtuca.auth``). Listing
@@ -18,17 +19,23 @@ credentials; identity).
   out at a time. Revoked tokens do not count; their rows stay so ``plan_version.client_id``
   (``pat:<id>``) still names a token, and ``MAX_CREATED_PER_DAY`` creations in any 24 hours keep
   a create-revoke loop from piling them up.
+- **Export.** ``my_data``: every row Compass keeps about the caller, secrets left out; the web's
+  download (``GET /api/account/export``) is all of it. ``export_my_data`` leaves out token and
+  web-session metadata (credentials stay web-only, ADR-013) and each version's item snapshots
+  (bounded output over MCP).
 - **Plain names.** The display name and a token name are shown to people: control and format
   characters (newlines, bidi overrides, zero-width) are refused, so neither can disguise itself.
 """
 
 import unicodedata
+from collections.abc import Iterable
 from datetime import datetime, timedelta
-from typing import Annotated, Literal, cast
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from pydantic import AfterValidator, Field
 from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy.orm import Session
 
 from dtuca import auth
 from dtuca.db import models as m
@@ -60,10 +67,11 @@ class UpdateDisplayNameIn(_Model):
 @tool(
     "update_display_name",
     """
-    Web app only. The name shown on your shared plans; empty means "anonymous".
+    The name shown on the student's shared plans; empty means "anonymous". Needs `plans:write`.
     Returns the profile.
     """,
-    auth="web",
+    auth="user",
+    scopes=("plans:write",),
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
@@ -78,6 +86,103 @@ def update_display_name(ctx: ToolCtx, inp: UpdateDisplayNameIn) -> ProfileOut:
         user = _user(s, ctx)
         user.display_name = inp.display_name.strip() or "anonymous"
         return ProfileOut(**_profile(user))
+
+
+_SECRET_COLUMNS = {"hash", "token_hash", "refresh_token_enc"}
+
+
+def _rows(objs: Iterable[Any]) -> list[dict[str, Any]]:
+    """Every column of each row, except the secrets (token hashes, the encrypted refresh token)."""
+    return [
+        {c.key: getattr(o, c.key) for c in o.__table__.columns if c.key not in _SECRET_COLUMNS}
+        for o in objs
+    ]
+
+
+def my_data(s: Session, user_id: UUID) -> dict[str, Any]:
+    """Everything Compass keeps about ``user_id`` (ACC-04): profile, plans with items and every
+    version, approvals, token and web-session metadata (never a hash or a refresh token), and
+    assistant usage."""
+    user = s.get(m.AppUser, user_id)
+    if user is None:  # deleted since the caller was authenticated
+        raise ToolError("auth_required", "The account no longer exists.", "Sign in.", 401)
+    plans = s.scalars(
+        select(m.Plan).where(m.Plan.owner_id == user_id).order_by(m.Plan.created_at)
+    ).all()
+    ids = [p.id for p in plans]
+    return {
+        "profile": _rows([user])[0],
+        "plans": _rows(plans),
+        "plan_items": _rows(
+            s.scalars(
+                select(m.PlanItem)
+                .where(m.PlanItem.plan_id.in_(ids))
+                .order_by(m.PlanItem.plan_id, m.PlanItem.position)
+            )
+        ),
+        "plan_versions": _rows(
+            s.scalars(
+                select(m.PlanVersion)
+                .where(m.PlanVersion.plan_id.in_(ids))
+                .order_by(m.PlanVersion.plan_id, m.PlanVersion.version)
+            )
+        ),
+        "approvals": _rows(
+            s.scalars(
+                select(m.PendingApproval)
+                .where(m.PendingApproval.plan_id.in_(ids))
+                .order_by(m.PendingApproval.created_at)
+            )
+        ),
+        "personal_tokens": _rows(
+            s.scalars(select(m.PersonalToken).where(m.PersonalToken.user_id == user_id))
+        ),
+        "web_sessions": _rows(
+            s.scalars(select(m.WebSession).where(m.WebSession.user_id == user_id))
+        ),
+        "assistant_usage": _rows(
+            s.scalars(
+                select(m.LlmUsageDaily)
+                .where(m.LlmUsageDaily.user_id == user_id)
+                .order_by(m.LlmUsageDaily.day)
+            )
+        ),
+    }
+
+
+class ExportMyDataIn(_Model):
+    pass
+
+
+class ExportMyDataOut(_Model):
+    data_untrusted: dict[str, Any] = Field(
+        description="profile, plans, plan_items, plan_versions (who changed what and when, "
+        "without each version's items: get_plan(diff_against_version) or the web download has "
+        "them), approvals, assistant_usage: one object per stored row."
+    )
+
+
+@tool(
+    "export_my_data",
+    """
+    The student's data in DTU Compass (GDPR export): profile, every plan with its items, the
+    version history (who, when, message; not each version's items), approvals and assistant
+    usage. Needs `plans:read`. For one plan's past contents use get_plan(diff_against_version);
+    the complete export, with sign-in and token metadata, is the web app's Download my data.
+    """,
+    auth="user",
+    scopes=("plans:read",),
+    cost=5,
+    http="POST",
+)
+def export_my_data(ctx: ToolCtx, inp: ExportMyDataIn) -> ExportMyDataOut:
+    with ctx.db() as s:
+        data = my_data(s, cast(UUID, ctx.user_id))
+    # ADR-013: credentials stay web-only, metadata included; snapshots would make it unbounded
+    del data["personal_tokens"], data["web_sessions"]
+    for v in data["plan_versions"]:
+        del v["items_json"], v["meta_json"]
+    return ExportMyDataOut(data_untrusted=data)
 
 
 Scope = Literal["plans:read", "plans:write"]

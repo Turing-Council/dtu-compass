@@ -10,8 +10,8 @@ left out of the JSON instead.
 
 Signed-in tools (``auth="user"``) declare ``scopes``; ``invoke`` refuses a caller without a user
 or without them and counts every write against a per-user limit kept in Postgres
-(``WRITES_PER_SECOND``). Web-only tools (``auth="web"``, 02-architecture §5.3: approving an
-agent's request is the human check itself) run only for a signed-in browser
+(``WRITES_PER_SECOND``). Web-only tools (``auth="web"``, 02-architecture §5.3, ADR-013: the
+personal-token tools, as a token must never mint tokens) run only for a signed-in browser
 (``CallerKind.WEB_SESSION``): ``invoke`` refuses every other caller, and neither ``/mcp`` nor the
 assistant's tool list (``openai_tools``) offers them.
 Every call is also charged ``ToolDef.cost_for(input)`` against a per-client limit
