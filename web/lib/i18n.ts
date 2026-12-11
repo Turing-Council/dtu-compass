@@ -664,6 +664,14 @@ const en = {
       prereqsOk: "No missing prerequisites",
       prereqs1: "1 missing prerequisite",
       prereqsN: "{n} missing prerequisites",
+      // WP-H (I-5): the phone planner and the empty state's example plan.
+      exampleLabel: "Example",
+      exampleTitle: "Software Technology, first year",
+      exampleLead: "A first year of the Software Technology BSc with real DTU courses, checked for clashes and prerequisites. Read-only: the study regulations decide.",
+      startFromThis: "Start from this",
+      jumpTo: "Jump to",
+      checksClear: "all clear",
+      moveHint: "Pick a term to move the course there.",
     },
     inPlan: "✓ in your plan",
     passedChip: "✓ passed",
@@ -673,7 +681,7 @@ const en = {
     description: "Approve or reject changes your assistant or a connected agent asked for.",
     // Client strings: plain text; `{x}` placeholders are filled in by app/(site)/approvals/approvals.tsx.
     client: {
-      lead: "Your AI assistant or a connected agent asked to change who can see a plan, to delete one, or to change the text of a shared plan. Nothing happens until you approve it here.",
+      lead: "Your AI assistant or a connected agent asked to change who can see a plan, to delete one, or to change the text of a shared plan. Nothing happens until it is approved: by you here, or by an assistant you have connected after asking you.",
       loading: "Loading requests…",
       signedOut: "Sign in to see the requests waiting for you.",
       signIn: "Sign in",
@@ -975,7 +983,7 @@ const en = {
           id: "ai",
           title: "If you use it through an AI assistant",
           paras: [
-            "The MCP server only reads public course data and doesn't know who you are. What your AI assistant does with your conversation is covered by that assistant's own privacy policy.",
+            "Without sign-in, the MCP server only reads public course data and doesn't know who you are. If you connect it to your account, it can read and change your plans, profile and approvals and export your data, as you can on this site; it cannot create access tokens or delete your account. What your AI assistant does with your conversation is covered by that assistant's own privacy policy.",
           ],
         },
         {
@@ -1748,6 +1756,14 @@ const da: Dict = {
       prereqsOk: "Ingen manglende forudsætninger",
       prereqs1: "1 manglende forudsætning",
       prereqsN: "{n} manglende forudsætninger",
+      // WP-H (I-5): the phone planner and the empty state's example plan.
+      exampleLabel: "Eksempel",
+      exampleTitle: "Softwareteknologi, første år",
+      exampleLead: "Et første år på bacheloren i Softwareteknologi med rigtige DTU-kurser, tjekket for konflikter og forudsætninger. Kun til visning: studieordningen bestemmer.",
+      startFromThis: "Start ud fra denne",
+      jumpTo: "Hop til",
+      checksClear: "alt i orden",
+      moveHint: "Vælg et semester at flytte kurset til.",
     },
     inPlan: "✓ i din plan",
     passedChip: "✓ bestået",
@@ -1756,7 +1772,7 @@ const da: Dict = {
     title: "Godkendelser",
     description: "Godkend eller afvis ændringer, som din assistent eller en forbundet agent har bedt om.",
     client: {
-      lead: "Din AI-assistent eller en forbundet agent har bedt om at ændre, hvem der kan se en plan, at slette en plan eller at ændre teksten i en delt plan. Intet sker, før du godkender det her.",
+      lead: "Din AI-assistent eller en forbundet agent har bedt om at ændre, hvem der kan se en plan, at slette en plan eller at ændre teksten i en delt plan. Intet sker, før det er godkendt: af dig her, eller af en assistent, du har forbundet, efter at den har spurgt dig.",
       loading: "Henter anmodninger…",
       signedOut: "Log ind for at se de anmodninger, der venter på dig.",
       signIn: "Log ind",
@@ -2056,7 +2072,7 @@ const da: Dict = {
           id: "ai",
           title: "Hvis du bruger det gennem en AI-assistent",
           paras: [
-            "MCP-serveren læser kun offentlige kursusdata og ved ikke, hvem du er. Hvad din AI-assistent gør med din samtale, er dækket af assistentens egen privatlivspolitik.",
+            "Uden login læser MCP-serveren kun offentlige kursusdata og ved ikke, hvem du er. Hvis du forbinder den til din konto, kan den læse og ændre dine planer, din profil og dine godkendelser og eksportere dine data, ligesom du kan her på siden; den kan ikke oprette adgangstokens eller slette din konto. Hvad din AI-assistent gør med din samtale, er dækket af assistentens egen privatlivspolitik.",
           ],
         },
         {

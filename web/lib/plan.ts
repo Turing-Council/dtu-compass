@@ -82,6 +82,12 @@ export function defaultStart(now: Date): string {
   return now.getMonth() < 8 ? `${y}-autumn` : `${y + 1}-spring`;
 }
 
+/** The term running on `now`'s date (January is "jan", February to May "spring", September to December "autumn"). */
+export function termAt(now: Date): string {
+  const m = now.getMonth();
+  return `${now.getFullYear()}-${m === 0 ? "jan" : m < 5 ? "spring" : m === 5 ? "jun" : m === 6 ? "jul" : m === 7 ? "aug" : "autumn"}`;
+}
+
 /**
  * The terms the timeline draws: from the plan's start through its last occupied term, `until`, and at least one
  * academic year. July and August only when asked for (`summer`) or when an item uses them.

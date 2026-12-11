@@ -135,8 +135,8 @@ def test_annotations_say_read_only(d: reg.ToolDef) -> None:
         "restore_plan_version": True,
         "set_sharing": False,  # cannot widen exposure by itself (AGT-08)
         "delete_plan": True,
-        "decide_approval": True,  # applies or deletes what an agent asked for (web only)
-        "update_display_name": False,  # web only
+        "decide_approval": True,  # applies or deletes what an agent asked for
+        "update_display_name": False,
         "create_personal_token": False,  # web only
         "revoke_personal_token": True,  # web only
     }
