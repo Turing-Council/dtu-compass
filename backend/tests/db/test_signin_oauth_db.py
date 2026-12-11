@@ -67,6 +67,7 @@ async def test_a_council_token_edits_a_plan_as_its_user_audited_as_oauth(
     async with mcp_client(snap, factory, issuer.token()) as c:
         names = {t.name for t in (await c.list_tools()).tools}
         assert {"get_me", "create_plan", "edit_plan"} <= names
+        assert c.server_info and c.server_info.title == "Compass"
         made = (await c.call_tool("create_plan", {"title": "Via Claude"})).structured_content
         assert made and made["version"] == 1
         me = (await c.call_tool("get_me", {})).structured_content
