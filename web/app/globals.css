@@ -99,6 +99,14 @@
   --chart-3: light-dark(#8187a7, #2e386d);
   --chart-4: light-dark(#12796b, #1fd082);
   --chart-5: light-dark(#8c4840, #fc7634);
+  /* Home grade terrain (lib/terrain.ts): each bar face mixes lit → shade by its light, so the bars read as solids.
+     Same hues as the 2D chart (navy / lilac bars, orange for failing grades). Marks only, never text. */
+  --terrain-lit: light-dark(#5c6599, #ffffff);
+  --terrain-shade: light-dark(#02092f, #2e386d);
+  --terrain-fail-lit: light-dark(#e08a62, #ffb48c);
+  --terrain-fail-shade: light-dark(#6e3028, #8c4840);
+  --terrain-floor: light-dark(#e4e5ee, #0a1442);
+  --terrain-edge: light-dark(#02092f33, #02092f80);
 
   /* Bit grid: navy home, so these never flip */
   --bit-0: #17225d;
@@ -108,7 +116,7 @@
   --accent-mmc: #79238e;
   --accent-as: #1fd082;
   --accent-cse: #2f3eea;
-  /* Deprecated (I-2 dropped glows): only home, search and the planner still use it; remove once they are unslopped. */
+  /* Deprecated (I-2 dropped glows): only search and the planner still use it; remove once they are unslopped. */
   --glow: #6f7bff;
 
   /* Cards, panels and modals 16 px; inputs and tags 8 px (rounded-md here = DESIGN.md rounded.DEFAULT); buttons and chips are pills. */
