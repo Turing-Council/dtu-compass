@@ -290,6 +290,7 @@ def test_metadata_and_challenge_follow_oidc_issuer(
     meta = client.get("/.well-known/oauth-protected-resource").json()
     r = client.post("/mcp", json={})
     assert r.status_code == 401
+    assert meta["resource_name"] == "Compass"
     rm = 'resource_metadata="https://compass.example/.well-known/oauth-protected-resource"'
     if configured:
         assert meta["authorization_servers"] == [ISSUER]

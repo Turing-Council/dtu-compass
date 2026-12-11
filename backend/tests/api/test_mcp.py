@@ -19,6 +19,7 @@ URL = "http://localhost/mcp/public"
 async def test_initialize_and_list_tools(source: FixedSnapshot) -> None:
     async with mcp_client(source) as c:
         assert c.server_info and c.server_info.name == "dtu-compass"
+        assert c.server_info.title == "Compass"  # what clients show as the connector name
         assert "_untrusted" in (c.instructions or "")
         tools = {t.name: t for t in (await c.list_tools()).tools}
     assert set(tools) == {d.name for d in reg.REGISTRY.public()}

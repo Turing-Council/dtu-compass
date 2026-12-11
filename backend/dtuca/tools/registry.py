@@ -265,6 +265,19 @@ def _count_write(ctx: ToolCtx) -> int:
     return int(n)
 
 
+def missing_scope_fix(caller: CallerKind, missing: list[str]) -> str:
+    """How the caller gets ``missing`` (``plans:*``): an OAuth sign-in grants ``compass.plans.*``
+    on the consent screen; a personal token is created with the scope."""
+    if caller != CallerKind.MCP_OAUTH:
+        return f"Create a token with {' and '.join(missing)}."
+    oauth = " and ".join(f"compass.{s.replace(':', '.')}" for s in missing)
+    return (
+        f"Disconnect and reconnect Compass in your agent and grant {oauth} when asked. If the "
+        "consent screen does not offer it, tell the DTU Compass team: the sign-in service did not "
+        "give your agent that scope."
+    )
+
+
 async def invoke(defn: ToolDef, ctx: ToolCtx, inp: BaseModel) -> dict[str, Any]:
     """Run a handler on an already validated input; returns the JSON-ready output."""
     if wait := ratelimit.retry_after(ctx.client_ip, defn.cost_for(inp)):
@@ -290,14 +303,15 @@ async def invoke(defn: ToolDef, ctx: ToolCtx, inp: BaseModel) -> dict[str, Any]:
             raise ToolError(
                 "auth_required",
                 f"{defn.name} needs a signed-in user.",
-                "Send a personal access token (`Authorization: Bearer dtuca_pat_...`) to /mcp.",
+                "Connect to /mcp with DTU Compass sign-in (OAuth) or a personal access token "
+                "(`Authorization: Bearer dtuca_pat_...`).",
                 status=401,
             )
         if missing := sorted(set(defn.scopes) - ctx.scopes):
             raise ToolError(
                 "insufficient_scope",
                 f"{defn.name} needs the scope {', '.join(missing)}, which this token lacks.",
-                "Create a token with that scope.",
+                missing_scope_fix(ctx.caller, missing),
                 status=403,
             )
         if not defn.annotations.get("readOnlyHint", True):
