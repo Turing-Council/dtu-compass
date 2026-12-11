@@ -621,7 +621,8 @@ def _course(snap: Snapshot, o: Offering, detail: str) -> CourseOut:
     "get_courses",
     f"""
     Batch lookup of DTU courses by code (up to 100; 10 with detail="full"). Use it after
-    search_courses, or for codes you read elsewhere (study regulations, a student's plan).
+    search_courses, or for codes you read elsewhere (study regulations, a student's plan). To
+    compare courses, pass all their codes in one call with detail="stats".
     detail="summary": identity, ects, levels, languages, offered periods, schedule slots (`slots`:
     all named; `schedule_groups`: the alternative schedules, attend one group), exam.
     detail="stats": adds grade statistics (avg_grade on the 7-step scale, pass_pct, fail_pct),

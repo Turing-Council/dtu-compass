@@ -1,3 +1,4 @@
+import logging
 import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -40,6 +41,20 @@ def _error(
     )
 
 
+def configure_logging() -> None:
+    """Our own INFO lines (the approval audit, startup notes) to stderr. Only the ``dtuca`` logger
+    gets a handler: uvicorn keeps its own loggers, so nothing is printed twice. httpx stays at
+    WARNING: its INFO line per request would flood the log and carry URLs."""
+    log = logging.getLogger("dtuca")
+    log.setLevel(logging.INFO)
+    if not any(getattr(h, "dtuca", False) for h in log.handlers):  # create_app runs per test
+        h = logging.StreamHandler()
+        h.dtuca = True  # type: ignore[attr-defined]
+        h.setFormatter(logging.Formatter("%(levelname)s:%(name)s: %(message)s"))
+        log.addHandler(h)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
 def create_app(
     snapshots: SnapshotSource | None = None,
     registry: Registry = REGISTRY,
@@ -51,6 +66,7 @@ def create_app(
     ``sessions``: database sessions for the tools that keep data (templates, feedback); default
     is a pool on ``DATABASE_URL`` (none without it: those tools answer 503).
     ``mcp_security``: default from ``MCP_ALLOWED_HOSTS`` / ``MCP_ALLOWED_ORIGINS``."""
+    configure_logging()
     security = mcp_security or security_from_env()
 
     def endpoint(*, signed_in: bool) -> McpEndpoint:

@@ -6,7 +6,7 @@ level. They are CDN-cacheable (§4.6). Everything else is ``POST /api/v1/{name}`
 model as JSON body. The sign-in tools (``auth="user"``) run here for a signed-in browser only
 (``web_auth.current_web_user``: the session cookie, CSRF-checked, ``CallerKind.WEB_SESSION``);
 personal and OAuth tokens are ``/mcp`` only (AGT-07), so without a session they answer 401. The
-web-only tools (``auth="web"``: approvals) are served here and nowhere else.
+web-only tools (``auth="web"``: personal tokens) are served here and nowhere else.
 ``GET /v1/tools`` lists the public tools as OpenAI function definitions.
 """
 

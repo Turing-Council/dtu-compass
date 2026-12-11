@@ -1,7 +1,8 @@
-"""The account page's web-only tools (ACC-03, ACC-05, SEC-05, SEC-07; ``dtuca.tools.account``):
-personal tokens shown once and stored hashed, listed without secrets, revoked, capped (also under
-concurrent creates, and per day), created only after a recent sign-in, and never by a token, an
-agent or the assistant; plain-text names; the display name."""
+"""The account page's tools (ACC-03, ACC-04, ACC-05, SEC-05, SEC-07, ADR-013;
+``dtuca.tools.account``): personal tokens shown once and stored hashed, listed without secrets,
+revoked, capped (also under concurrent creates, and per day), created only after a recent sign-in,
+and never by a token, an agent or the assistant; plain-text names; the display name and the data
+export, for the web app and agents alike."""
 
 import threading
 import time
@@ -45,7 +46,6 @@ WEB_TOOLS: tuple[tuple[str, dict[str, Any]], ...] = (
     ("create_personal_token", {"name": "x", "scopes": ["plans:read"]}),
     ("list_personal_tokens", {}),
     ("revoke_personal_token", {"token_id": str(uuid4())}),
-    ("update_display_name", {"display_name": "Agent was here"}),
 )
 
 
@@ -208,6 +208,63 @@ def test_display_name_is_changed_in_the_web_app_and_kept_on_sign_in(
     r = rest(client, "update_display_name", display_name=" ")
     assert r.json()["display_name_untrusted"] == "anonymous"
     assert rest(client, "update_display_name", display_name="x" * 81).status_code == 422
+
+
+@pytest.mark.parametrize("kind", ["pat", "oauth"])
+async def test_an_agent_sets_the_display_name_and_exports_the_data(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer, kind: str
+) -> None:
+    with factory.begin() as s:
+        uid = s.scalar(select(m.AppUser.id).where(m.AppUser.idp_subject == SUB))
+        _, pat = auth.create_token(s, uid, "agent", ["plans:read", "plans:write"])  # type: ignore[arg-type]
+    tok = pat if kind == "pat" else issuer.token(aud=f"{SITE}/mcp")
+    async with mcp_client(SNAP, factory, tok) as c:
+        listed = {t.name for t in (await c.list_tools()).tools}
+        assert {"update_display_name", "export_my_data"} <= listed
+        r = await c.call_tool("update_display_name", {"display_name": "Ada via agent"})
+        assert (r.structured_content or {})["display_name_untrusted"] == "Ada via agent"
+        made = await c.call_tool("create_plan", {"title": "Agent's"})
+        pid = (made.structured_content or {})["plan_id"]
+        ops = [{"type": "add", "code": "01001", "start_term": "2027-autumn"}]
+        await c.call_tool("edit_plan", {"plan_id": pid, "ops": ops})
+        data = (await c.call_tool("export_my_data", {})).structured_content or {}
+    export = data["data_untrusted"]
+    assert export["profile"]["display_name"] == "Ada via agent"
+    assert [p["id"] for p in export["plans"]] == [pid]
+    assert [i["course_code"] for i in export["plan_items"]] == ["01001"]
+    # credentials stay web-only (ADR-013); no per-version snapshots, so the size stays bounded
+    assert "personal_tokens" not in export and "web_sessions" not in export
+    assert [v["version"] for v in export["plan_versions"]] == [1, 2]
+    assert not {"items_json", "meta_json"} & {k for v in export["plan_versions"] for k in v}
+    text = str(export)
+    for secret in ("'hash'", "token_hash", "refresh_token_enc", pat, auth.hash_token(pat)):
+        assert secret not in text
+    # the web download still has all of it
+    full = client.get("/api/account/export", headers={"Sec-Fetch-Site": "same-origin"}).json()
+    assert [t["name"] for t in full["personal_tokens"]] == ["agent"]
+    assert "items_json" in full["plan_versions"][-1] and full["web_sessions"]
+    assert me(client)["display_name"] == "Ada via agent"  # the web shows the agent's change
+
+
+async def test_display_name_and_export_need_their_scopes(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    _, reader = make_user(factory, scopes=("plans:read",))
+    _, writer = make_user(factory, scopes=("plans:write",))
+    for token, name, args in (
+        (reader, "update_display_name", {"display_name": "x"}),
+        (writer, "export_my_data", {}),
+    ):
+        d = reg.REGISTRY.tools[name]
+        with pytest.raises(ToolError) as e:
+            await reg.invoke(d, ctx_for(SNAP, factory, token), reg.validate_input(d, args))
+        assert (e.value.status, e.value.code) == (403, "insufficient_scope")
+    oauth_reader = issuer.token(aud=f"{SITE}/mcp", scope="openid compass.plans.read")
+    async with mcp_client(SNAP, factory, oauth_reader) as c:
+        listed = {t.name for t in (await c.list_tools()).tools}
+        assert "export_my_data" in listed and "update_display_name" not in listed
+        r: Any = await c.call_tool("update_display_name", {"display_name": "x"})
+        assert r.is_error and "compass.plans.write" in r.content[0].text
 
 
 def test_two_creates_at_once_cannot_pass_the_cap(
