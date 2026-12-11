@@ -239,8 +239,11 @@ async def test_scopes_limit_what_is_listed_and_callable(
         assert e["code"] == "insufficient_scope" and "plans:write" in e["message"]
     async with mcp_client(snap, factory, writer) as c:
         names = {t.name for t in (await c.list_tools()).tools}
-        assert "create_plan" in names and "get_plan" not in names
-        assert error(await c.call_tool("get_me", {}))["code"] == "insufficient_scope"
+        assert {"create_plan", "get_me"} <= names and "get_plan" not in names
+        me = data(await c.call_tool("get_me", {}))  # any signed-in caller; plans need plans:read
+        assert me["plans"] is None and me["scopes"] == ["plans:write"]
+        e = error(await c.call_tool("get_plan", {"plan_id": "x"}))
+        assert "Create a token" in e["fix"]  # a personal token's hint stays the PAT one
         made = data(await c.call_tool("create_plan", {"title": "x"}))
         assert (
             error(await c.call_tool("get_plan", {"plan_id": made["plan_id"]}))["code"]

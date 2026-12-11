@@ -71,9 +71,18 @@ async def test_a_council_token_edits_a_plan_as_its_user_audited_as_oauth(
         assert made and made["version"] == 1
         me = (await c.call_tool("get_me", {})).structured_content
         assert me and [p["plan_id"] for p in me["plans"]] == [made["plan_id"]]
+        edit = (await c.call_tool("edit_plan", {
+            "plan_id": made["plan_id"],
+            "ops": [{"type": "add", "code": "42620", "start_term": "2028-jan"}],
+        })).structured_content  # fmt: skip
+        assert edit and edit["version"] == 2
+        got = (await c.call_tool("get_plan", {"plan_id": made["plan_id"]})).structured_content
+        assert got and [i["code"] for i in got["items"]] == ["42620"]
     with factory() as s:
-        v = s.scalars(select(m.PlanVersion)).one()
-        assert (str(v.actor_user_id), v.actor_kind, v.client_id) == (uid, "mcp", "oauth:claude-ai")
+        vs = s.scalars(select(m.PlanVersion)).all()
+        assert {(str(v.actor_user_id), v.actor_kind, v.client_id) for v in vs} == {
+            (uid, "mcp", "oauth:claude-ai")
+        }
 
 
 async def test_oauth_scopes_map_to_plan_scopes(
@@ -90,6 +99,28 @@ async def test_oauth_scopes_map_to_plan_scopes(
     assert principal.scopes == {"plans:read"} and principal.token_id is None
     ctx = auth.with_principal(reg.ToolCtx(reg.CallerKind.ANONYMOUS, frozenset(), snap), principal)
     assert ctx.caller is reg.CallerKind.MCP_OAUTH and ctx.client_id == "oauth:claude-ai"
+
+
+async def test_an_oauth_token_without_compass_scopes_sees_get_me_and_how_to_fix_it(
+    snap: Snapshot, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    """I-3: Keycloak drops scopes a client may not ask for, so sign-in works but the token has no
+    compass.plans.*. get_me still says who you are and how to get them; the hint is OAuth's."""
+    council_user(factory)
+    bare = issuer.token(scope="openid profile")
+    async with mcp_client(snap, factory, bare) as c:
+        names = {t.name for t in (await c.list_tools()).tools}
+        assert "get_me" in names and not names & {"get_plan", "edit_plan", "create_plan"}
+        me: Any = (await c.call_tool("get_me", {})).structured_content
+        assert me["display_name_untrusted"] == "Council Student"
+        assert me["plans"] is None and me["scopes"] == []  # titles need plans:read
+        assert any("compass.plans.read" in n and "reconnect" in n.lower() for n in me["next_steps"])
+        r: Any = await c.call_tool(
+            "edit_plan", {"plan_id": "x", "ops": [{"type": "remove", "item_id": "i1"}]}
+        )
+        e = json.loads(r.content[0].text)
+        assert r.is_error and e["code"] == "insufficient_scope"
+        assert "compass.plans.write" in e["fix"] and "personal" not in e["fix"].lower()
 
 
 @pytest.mark.parametrize("deleted", [False, True])
