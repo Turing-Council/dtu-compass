@@ -1,14 +1,16 @@
-"""Export my data and delete my account (ACC-04, PRIV-01, PRIV-02, SEC-05; architecture §5.3, §7).
+"""Download my data and delete my account (ACC-04, PRIV-01, PRIV-02, SEC-05; architecture §5.3,
+§7, ADR-013).
 
-Web-only by design (§5.3: "irreversible, or exposes all of a user's data"): plain routes on the
-allow-listed ``/api/account/`` prefix behind ``web_auth.current_web_user`` (the session cookie, the
-CSRF check on the POST). They are not registry tools, so no ``/mcp`` client, agent or the
-assistant can list or call them.
+Plain routes on the allow-listed ``/api/account/`` prefix behind ``web_auth.current_web_user`` (the
+session cookie, the CSRF check on the POST). Account deletion is web-only by design (§5.3:
+irreversible): it is not a registry tool, so no ``/mcp`` client, agent or the assistant can list or
+call it.
 
-- ``GET /api/account/export`` (only with ``Sec-Fetch-Site`` ``same-origin`` or ``none``): a JSON
-  download of everything Compass keeps about the caller: profile, plans with their items (grades
-  included: they are the owner's), every plan version, open and decided approvals, personal tokens
-  and web sessions (metadata only: never a hash or a refresh token), and assistant usage rows.
+- ``GET /api/account/export`` (only with ``Sec-Fetch-Site`` ``same-origin`` or ``none``): the
+  registry tool ``export_my_data``'s data (``tools.account.my_data``) as a file download, for the
+  privacy page's button: profile, plans with their items (grades included: they are the owner's),
+  every plan version, open and decided approvals, personal tokens and web sessions (metadata only:
+  never a hash or a refresh token), and assistant usage rows.
 - ``POST /api/account/delete``: needs a recent sign-in, the rule approving uses
   (``approvals.RECENT_SIGN_IN``, ``CLOCK_SKEW``; the session's ``auth_time``); otherwise a 403
   ``reauth_required``: sign in again through ``/api/auth/login?reauth=1``. Public or link-only plans
@@ -30,9 +32,9 @@ assistant can list or call them.
 """
 
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -49,35 +51,26 @@ from dtuca.api.web_auth import (
     end_keycloak_session,
 )
 from dtuca.db import models as m
+from dtuca.tools.account import my_data
 from dtuca.tools.approvals import CLOCK_SKEW, RECENT_SIGN_IN
 from dtuca.tools.plans import site_url
 from dtuca.tools.registry import ErrorBody, ToolError
 
 log = logging.getLogger(__name__)
 
-_SECRET_COLUMNS = {"hash", "token_hash", "refresh_token_enc"}
-
 router = APIRouter(prefix="/api/account", tags=["account"])
-
-
-def _rows(objs: Iterable[Any]) -> list[dict[str, Any]]:
-    """Every column of each row, except the secrets (token hashes, the encrypted refresh token)."""
-    return [
-        {c.key: getattr(o, c.key) for c in o.__table__.columns if c.key not in _SECRET_COLUMNS}
-        for o in objs
-    ]
 
 
 @router.get(
     "/export",
-    operation_id="export_my_data",
+    operation_id="download_my_data",
     responses={
         200: {"content": {"application/json": {}}, "description": "All your data, as a download"},
         401: {"model": ErrorBody, "description": "Not signed in"},
         403: {"model": ErrorBody, "description": "Not started from this site (Sec-Fetch-Site)"},
     },
 )
-def export_my_data(
+def download_my_data(
     request: Request, user_id: Annotated[UUID, Depends(current_web_user)]
 ) -> JSONResponse:
     """Everything DTU Compass keeps about you, as one JSON file (ACC-04)."""
@@ -91,51 +84,7 @@ def export_my_data(
             status=403,
         )
     with _sessions(request)() as s:
-        user = s.get(m.AppUser, user_id)
-        if user is None:  # deleted since the session was checked
-            raise ToolError("auth_required", "The account no longer exists.", "Sign in.", 401)
-        plans = s.scalars(
-            select(m.Plan).where(m.Plan.owner_id == user_id).order_by(m.Plan.created_at)
-        ).all()
-        ids = [p.id for p in plans]
-        data = {
-            "profile": _rows([user])[0],
-            "plans": _rows(plans),
-            "plan_items": _rows(
-                s.scalars(
-                    select(m.PlanItem)
-                    .where(m.PlanItem.plan_id.in_(ids))
-                    .order_by(m.PlanItem.plan_id, m.PlanItem.position)
-                )
-            ),
-            "plan_versions": _rows(
-                s.scalars(
-                    select(m.PlanVersion)
-                    .where(m.PlanVersion.plan_id.in_(ids))
-                    .order_by(m.PlanVersion.plan_id, m.PlanVersion.version)
-                )
-            ),
-            "approvals": _rows(
-                s.scalars(
-                    select(m.PendingApproval)
-                    .where(m.PendingApproval.plan_id.in_(ids))
-                    .order_by(m.PendingApproval.created_at)
-                )
-            ),
-            "personal_tokens": _rows(
-                s.scalars(select(m.PersonalToken).where(m.PersonalToken.user_id == user_id))
-            ),
-            "web_sessions": _rows(
-                s.scalars(select(m.WebSession).where(m.WebSession.user_id == user_id))
-            ),
-            "assistant_usage": _rows(
-                s.scalars(
-                    select(m.LlmUsageDaily)
-                    .where(m.LlmUsageDaily.user_id == user_id)
-                    .order_by(m.LlmUsageDaily.day)
-                )
-            ),
-        }
+        data = my_data(s, user_id)
     return JSONResponse(
         jsonable_encoder(data),
         headers={**NO_STORE, "Content-Disposition": 'attachment; filename="dtu-compass-data.json"'},

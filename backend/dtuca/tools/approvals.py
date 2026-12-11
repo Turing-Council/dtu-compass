@@ -1,8 +1,11 @@
-"""Owner approvals (AGT-08; 02-architecture §5.3, §6): ``list_approvals`` and ``decide_approval``.
+"""Owner approvals (AGT-08; 02-architecture §5.3, §6; ADR-013): ``list_approvals`` and
+``decide_approval``.
 
-Web-only tools (``auth="web"``): approving is the human check itself, so ``invoke`` runs them only
-for the signed-in browser (``CallerKind.WEB_SESSION``); ``/mcp`` and the assistant never see them,
-and no agent or token can approve a request, its own or another's.
+Sign-in tools (``plans:read`` / ``plans:write``) for the web app, ``/mcp`` and the assistant alike
+(ADR-013): an agent may approve a request, its own included. So for agent callers the approval is
+an explicit confirm step, not a guard: the request row says which client asked, the applied
+``plan_version`` says which client approved (``oauth:<client>`` / ``pat:<id>``), and every decision
+is logged with its caller (a delete leaves no plan row to carry it).
 
 - **Exactly the stored change.** Approving applies ``change_json`` as filed: ``set_sharing``'s
   fields, ``delete``, or an ``edit``'s ops with its ``expect_version``. The new ``plan_version`` is
@@ -16,13 +19,16 @@ and no agent or token can approve a request, its own or another's.
   marked ``stale`` and nothing changes: the change runs in a savepoint that is rolled back.
 - **Expiry.** 24 hours (``plan_store.APPROVAL_TTL``, §6): what the agent told the student, short
   enough that an old request is not approved out of context.
-- **Recent sign-in.** Approving needs the council to have authenticated the user within
-  ``RECENT_SIGN_IN`` (10 minutes, ASVS 3.7.1 re-authentication before a sensitive change): a
-  browser left signed in (12 h sessions) cannot be used to publish or delete. An ``auth_time``
+- **Recent sign-in.** Approving from a browser (the web app, or the assistant inside it) needs the
+  council to have authenticated the user within ``RECENT_SIGN_IN`` (10 minutes, ASVS 3.7.1
+  re-authentication before a sensitive change): a browser left signed in (12 h sessions) cannot
+  be used to publish or delete. A token caller has no browser session to go stale: the token is
+  the grant the student gave that agent. An ``auth_time``
   more than ``CLOCK_SKEW`` in the future is not trusted as recent. Rejecting only keeps things as
   they are, so it needs no fresh sign-in.
 """
 
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -40,8 +46,9 @@ from dtuca.tools.my_plans import (
     apply_sharing,
     edit_locked,
 )
-from dtuca.tools.registry import ToolCtx, ToolError, section, tool
+from dtuca.tools.registry import CallerKind, ToolCtx, ToolError, section, tool
 
+log = logging.getLogger(__name__)
 RECENT_SIGN_IN = timedelta(minutes=10)
 CLOCK_SKEW = timedelta(seconds=60)  # the leeway the token checks allow (ADR-010)
 
@@ -102,10 +109,11 @@ def _not_found(approval_id: str) -> ToolError:
 @tool(
     "list_approvals",
     """
-    Web app only. The open requests (sharing, delete, or an assistant's edit of a shared plan's
-    text) that agents filed on your plans, waiting for you to approve or reject.
+    The open requests (sharing, delete, or an assistant's edit of a shared plan's text) filed on
+    the student's plans, waiting to be approved or rejected with decide_approval. Needs
+    `plans:read`.
     """,
-    auth="web",
+    auth="user",
     scopes=("plans:read",),
     http="POST",
 )
@@ -142,10 +150,13 @@ def list_approvals(ctx: ToolCtx, inp: ListApprovalsIn) -> ListApprovalsOut:
 @tool(
     "decide_approval",
     """
-    Web app only. Approve or reject one open request. Approving applies exactly the requested
-    change as you, and needs a sign-in within the last 10 minutes.
+    Approve or reject one open request (from set_sharing, delete_plan or list_approvals).
+    Approving applies exactly the requested change: it can publish or delete a plan, so first ask
+    the student in this conversation and approve only on their clear yes. Needs `plans:write`;
+    from the web app, approving also needs a sign-in within the last 10 minutes.
+    Typical sequence: set_sharing -> ask the student -> decide_approval(approval_id, "approve").
     """,
-    auth="web",
+    auth="user",
     scopes=("plans:write",),
     annotations={
         "readOnlyHint": False,
@@ -157,7 +168,8 @@ def list_approvals(ctx: ToolCtx, inp: ListApprovalsIn) -> ListApprovalsOut:
 )
 def decide_approval(ctx: ToolCtx, inp: DecideApprovalIn) -> DecideApprovalOut:
     approve = inp.decision == "approve"
-    if approve and not signed_in_recently(ctx.auth_time):
+    browser = ctx.caller in (CallerKind.WEB_SESSION, CallerKind.ASSISTANT)
+    if approve and browser and not signed_in_recently(ctx.auth_time):
         raise ToolError(
             "recent_sign_in_required",
             "Approving needs a sign-in within the last 10 minutes.",
@@ -197,6 +209,13 @@ def decide_approval(ctx: ToolCtx, inp: DecideApprovalIn) -> DecideApprovalOut:
                 else "Nothing to do.",
                 status=410 if expired else 409,
             )
+        log.info(
+            "approval %s (%s) %s by %s",
+            aid,
+            row.action,
+            inp.decision,
+            ctx.client_id or ctx.actor_kind,
+        )
         out = DecideApprovalOut(
             status="rejected", approval_id=str(aid), plan_id=str(plan.id), plan_version=None
         )
