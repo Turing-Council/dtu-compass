@@ -17,13 +17,16 @@ test("search, then open a course page", async ({ page }) => {
   await page.getByRole("link", { name: /Algorithms and Data Structures 1/ }).click();
 
   await expect(page).toHaveURL(/\/course\/00105$/);
-  await expect(page).toHaveTitle("00105 Algorithms and Data Structures 1 · DTU Compass");
+  await expect(page).toHaveTitle("00105 Algorithms and Data Structures 1: grades and evaluations · DTU Compass");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algorithms and Data Structures 1");
   await expect(page.getByText("812 responses").first()).toBeVisible();
   await expect(page.getByText(/\bn = [\d,.]+\s*$/)).toHaveCount(0); // every "n = …" names its unit
   await expect(page.getByRole("heading", { name: "Fits your week" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Before you start" })).toBeVisible();
-  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
+  // Organization (site-wide), Course and BreadcrumbList; no SearchAction.
+  const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
+  expect(ld.map((j) => JSON.parse(j)["@type"])).toEqual(["Organization", "Course", "BreadcrumbList"]);
+  expect(ld.join()).not.toContain("SearchAction");
   // Scraped HTML is sanitised on render (SEC-01): the fixture's <script> never reaches the page.
   expect(await page.content()).not.toContain("alert(1)");
 });
@@ -370,7 +373,7 @@ test.describe("language", () => {
   test("Danish is a /da URL with lang, Danish UI strings and the Danish title first", async ({ page }) => {
     await page.goto("/da/course/00105");
     await expect(page.locator("html")).toHaveAttribute("lang", "da");
-    await expect(page).toHaveTitle("00105 Algoritmer og datastrukturer 1 · DTU Compass");
+    await expect(page).toHaveTitle("00105 Algoritmer og datastrukturer 1: karakterer og evalueringer · DTU Compass");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algoritmer og datastrukturer 1");
     await expect(page.getByRole("heading", { name: "Passer det i din uge" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Før du starter" })).toBeVisible();
@@ -529,7 +532,19 @@ test.describe("info pages and SEO files", () => {
     expect(xml).toContain("<loc>http://localhost:3200/da/course/00105</loc>");
     expect(xml).toContain('hreflang="da" href="http://localhost:3200/da/course/00105"');
     expect(xml).toContain("<loc>http://localhost:3200/methodology</loc>");
+    expect(xml).toContain("<loc>http://localhost:3200/plan</loc>");
     expect(xml).not.toContain("/course/00100"); // discontinued courses are left out
+  });
+
+  test("a course's share image is served: proxy.ts doesn't read opengraph-image as a year (CRS-12)", async ({ page, request }) => {
+    await page.goto("/course/00105");
+    const url = await page.locator('meta[property="og:image"]').getAttribute("content");
+    expect(url).toMatch(/\/course\/00105\/opengraph-image/);
+    const res = await request.get(new URL(url!).pathname); // the absolute URL points at SITE_URL; the path is what the server serves
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toBe("image/png");
+    expect((await res.body()).subarray(1, 4).toString()).toBe("PNG");
+    expect((await request.get("/course/00199/opengraph-image")).status()).toBe(404); // an unknown course is still a 404
   });
 
   test("the sitemap's course list is cached in the process, so a crawler hit doesn't fan out to the API", async ({ request }) => {

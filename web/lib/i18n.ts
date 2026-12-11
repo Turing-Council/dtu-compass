@@ -1015,6 +1015,10 @@ const en = {
       },
     },
   },
+  // SEO titles (CRS-12): what students search for is code + name + grades/evaluations.
+  seo: {
+    courseTitle: (heading: string) => `${heading}: grades and evaluations`,
+  },
 };
 
 export type Dict = typeof en;
@@ -2013,6 +2017,9 @@ const da: Dict = {
         failed: "Din konto kunne ikke slettes. Genindlæs siden og prøv igen.",
       },
     },
+  },
+  seo: {
+    courseTitle: (heading) => `${heading}: karakterer og evalueringer`,
   },
 };
 
