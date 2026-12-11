@@ -41,6 +41,7 @@ import {
 } from "@/lib/plan";
 import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink, type Template, templatePlan, templates } from "./actions";
 import { Board } from "./board";
+import example from "@/lib/example-plan.json";
 import { BTN, BTN_PRIMARY, ectsText, FIELD, fill, type Info, issueText, plural, type S, SELECT, summary, termName } from "./shared";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
@@ -426,7 +427,7 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
           {said}
         </p>
         {open && (open.a.by || open.a.pending.length > 0) && (
-          <div role="status" className="mb-4 flex flex-col gap-1 rounded-lg border border-glow/40 bg-glass px-4 py-3 text-caption font-normal shadow-[0_0_24px_-10px_var(--glow)]">
+          <div role="status" className="mb-4 flex flex-col gap-1 rounded-lg border border-border-strong bg-glass px-4 py-3 text-caption font-normal">
             {/* Undo only while the plan is still as the assistant left it: an edit since moves the version on. */}
             {open.undo && open.undo.at === open.a.version && !dirty ? (
               <p className="flex flex-wrap items-center gap-2">
@@ -477,7 +478,20 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
           check={check}
           locale={locale}
         />
-        <Board s={s} locale={locale} plan={plan} local={active} info={info} setInfo={setInfo} check={check} edit={edit} say={say} setView={(v) => setActive((p) => ({ ...p, ...v }))} tn={tn} />
+        <Board
+          s={s}
+          locale={locale}
+          plan={plan}
+          local={active}
+          info={info}
+          setInfo={setInfo}
+          check={check}
+          edit={edit}
+          say={say}
+          setView={(v) => setActive((p) => ({ ...p, ...v }))}
+          tn={tn}
+          undo={{ can: canUndo(active), run: () => setActive(undo) }}
+        />
       </div>
     </>
   );
@@ -570,18 +584,16 @@ function AccountImport({
   }
 
   return (
-    <section className="glass mt-6 rounded-lg border p-4">
+    <section className="mt-6 rounded-lg border border-border-strong bg-card p-4 md:p-5">
       {plans.length > 0 && (
         <>
-          <h2 className="text-body font-semibold">
-            {s.accountH}
-          </h2>
+          <h2 className="text-[1.125rem] leading-7 font-semibold">{s.accountH}</h2>
           <p className="mt-1 text-caption font-normal text-muted-foreground">{s.accountLead}</p>
           <ul className="mt-3 flex flex-col gap-2">
             {plans.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2">
                 <span className="mr-auto min-w-0 [overflow-wrap:anywhere]">{current(p).title || s.untitled}</span>
-                <button type="button" className={BTN} disabled={busy} onClick={() => importPlan(p)}>
+                <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => importPlan(p)}>
                   {s.importToAccount}
                 </button>
                 <button type="button" className={BTN} disabled={busy} onClick={() => discard(p)}>
@@ -698,27 +710,27 @@ function Toolbar({
   const clashes = new Set(issues.filter((i) => i.code === "schedule_clash" || i.code === "exam_clash").map((i) => [i.item_id, ...i.related].sort().join())).size;
   const prereqs = issues.filter((i) => i.code.endsWith("_prereq_missing")).length;
   return (
-    <div className="glass flex flex-col gap-5 rounded-lg border p-5 md:p-8">
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+    <div className="glass flex flex-col gap-5 rounded-lg border p-5 max-md:gap-3 max-md:p-4 md:p-8">
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 max-md:gap-x-4 max-md:gap-y-3">
         <Dial s={s} total={total} goal={goal} per={plan.ects_target} semesters={semesters} locale={locale} />
-        <div className="mr-auto min-w-0 flex-1 basis-60">
-          <p className="label-mono text-muted-foreground">{s.timeline}</p>
-          <h2 ref={heading} tabIndex={-1} className="mt-2 min-w-0 text-h2 outline-none [overflow-wrap:anywhere] md:text-h1">
+        <div className="mr-auto min-w-0 flex-1 basis-60 max-md:basis-40">
+          <p className="label-mono text-muted-foreground max-md:hidden">{s.timeline}</p>
+          <h2 ref={heading} tabIndex={-1} className="mt-2 min-w-0 text-h2 outline-none [overflow-wrap:anywhere] max-md:mt-0 max-md:text-[1.375rem] max-md:leading-tight md:text-h1">
             {plan.title || s.untitled}
           </h2>
           {/* The check's verdict in words, a marker shape beside it (never colour alone). */}
           {check.result && (
-            <p className="mt-3 flex flex-wrap gap-2">
+            <p className="mt-3 flex flex-wrap gap-2 max-md:mt-2">
               <Pill warn={prereqs > 0}>{prereqs ? plural(s, "prereqs", prereqs) : s.prereqsOk}</Pill>
               <Pill warn={clashes > 0}>{clashes ? plural(s, "clashes", clashes) : s.noClashes}</Pill>
             </p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={BTN} onClick={() => setActive(undo)} disabled={!canUndo(active)} aria-keyshortcuts="Control+Z Meta+Z">
+          <button type="button" className={`${BTN} max-md:hidden`} onClick={() => setActive(undo)} disabled={!canUndo(active)} aria-keyshortcuts="Control+Z Meta+Z">
             <span aria-hidden>↶</span> {s.undo}
           </button>
-          <button type="button" className={BTN} onClick={() => setActive(redo)} disabled={!canRedo(active)} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">
+          <button type="button" className={`${BTN} max-md:hidden`} onClick={() => setActive(redo)} disabled={!canRedo(active)} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">
             <span aria-hidden>↷</span> {s.redo}
           </button>
           <button type="button" className={BTN} popoverTarget={`${id}-history`}>
@@ -810,6 +822,10 @@ function Toolbar({
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Phones: Undo is in the sticky bar, Redo here (one toolbar row). */}
+          <button type="button" className={`${BTN} md:hidden`} onClick={() => setActive(redo)} disabled={!canRedo(active)}>
+            <span aria-hidden>↷</span> {s.redo}
+          </button>
           <button type="button" className={BTN} onClick={copyLink} disabled={linkBusy}>
             {s.copyLink}
           </button>
@@ -848,32 +864,26 @@ function Toolbar({
   );
 }
 
-const LINK_BTN = "inline-flex min-h-9 items-center px-1 text-caption text-link underline underline-offset-4 hover:no-underline";
+const LINK_BTN = "inline-flex min-h-9 items-center px-1 text-caption text-link underline underline-offset-4 hover:no-underline max-md:min-h-11";
 
 /**
  * The plan's ECTS against a target: the per-semester target times the semesters shown (not a degree total, which we
- * don't have), labelled as such. A ring that glows; the whole sentence for screen readers and on hover.
+ * don't have), labelled as such. A single-colour arc (DESIGN.md); the whole sentence for screen readers and on hover.
  */
 function Dial({ s, total, goal, per, semesters, locale }: { s: S; total: number; goal: number; per: number; semesters: number; locale: "en" | "da" }) {
   const c = 2 * Math.PI * 52;
   const f = goal ? Math.min(total / goal, 1) : 0;
   const said = fill(s.dialSr, { n: ectsText(total, locale), target: goal, per, semesters });
   return (
-    <div className="relative grid size-32 shrink-0 place-items-center" title={said}>
+    <div className="relative grid size-32 shrink-0 place-items-center max-md:size-20" title={said}>
       <svg aria-hidden viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
-        <defs>
-          <linearGradient id="plan-dial" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="var(--accent-cse)" />
-            <stop offset="1" stopColor="var(--link)" />
-          </linearGradient>
-        </defs>
         <circle cx="60" cy="60" r="52" fill="none" stroke="var(--border-hover)" strokeWidth="7" />
-        <circle cx="60" cy="60" r="52" fill="none" stroke="url(#plan-dial)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} className="drop-shadow-[0_0_6px_var(--glow)]" />
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--link)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} />
       </svg>
       <p className="relative flex flex-col items-center">
         <span className="sr-only">{said}</span>
-        <span aria-hidden className="text-h2 font-bold tabular-nums">{ectsText(total, locale)}</span>
-        <span aria-hidden className="label-mono text-muted-foreground">{s.dialTarget}</span>
+        <span aria-hidden className="text-h2 font-bold tabular-nums max-md:text-[1.25rem] max-md:leading-6">{ectsText(total, locale)}</span>
+        <span aria-hidden className="label-mono text-muted-foreground max-md:hidden">{s.dialTarget}</span>
         <span aria-hidden className="label-mono tabular-nums text-muted-foreground">{goal} ECTS</span>
       </p>
     </div>
@@ -882,7 +892,7 @@ function Dial({ s, total, goal, per, semesters, locale }: { s: S; total: number;
 
 function Pill({ warn, children }: { warn: boolean; children: React.ReactNode }) {
   return (
-    <span className={`label-mono inline-flex items-center gap-2 rounded-full border px-3 py-1 ${warn ? "border-warning" : "border-success"}`}>
+    <span className={`label-mono inline-flex items-center gap-2 rounded-full border px-3 py-1 max-md:px-2 max-md:py-0.5 ${warn ? "border-warning" : "border-success"}`}>
       {warn ? <span aria-hidden className="size-2.5 bg-warning [clip-path:polygon(50%_0,100%_100%,0_100%)]" /> : <span aria-hidden className="size-2 rounded-full bg-success" />}
       {children}
     </span>
@@ -964,6 +974,8 @@ function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; loca
   // The card appears only when there is something to show (templates, or the paused message): never while loading, so the empty case (production until a human approves one) does not move.
   const showCard = list === "failed" || (Array.isArray(list) && list.length > 0);
   return (
+    <>
+    {!onCancel && <Example s={s} locale={locale} tn={tn} start={tplStart} full={full} onCreate={onCreate} />}
     <section aria-labelledby="start-h" className="mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
@@ -1024,7 +1036,7 @@ function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; loca
           <p className="text-caption font-normal text-muted-foreground">{s.blankHint}</p>
           <label className="flex flex-col gap-1">
             <span className="label-mono text-muted-foreground">{s.planTitle}</span>
-            <input className={FIELD} value={blankTitle} maxLength={120} placeholder={s.untitled} onChange={(e) => setBlankTitle(e.target.value)} />
+            <input id="start-blank" className={FIELD} value={blankTitle} maxLength={120} placeholder={s.untitled} onChange={(e) => setBlankTitle(e.target.value)} />
           </label>
           <TermSelect s={s} tn={tn} options={options} value={blankStart} onChange={setBlankStart} />
           <button type="submit" className={`${BTN} mt-auto h-11 text-body`} disabled={full}>
@@ -1036,7 +1048,7 @@ function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; loca
           <label className="flex flex-col gap-1">
             <span className="text-caption font-normal text-muted-foreground">{s.importHint}</span>
             <span className="text-caption font-normal text-muted-foreground">{s.pastePrivacy}</span>
-            <textarea ref={box} rows={4} maxLength={20000} aria-label={s.importLabel} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-caption text-card-foreground focus-visible:border-ring" />
+            <textarea id="start-import" ref={box} rows={4} maxLength={20000} aria-label={s.importLabel} className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-caption text-card-foreground focus-visible:border-ring max-md:text-base" />
           </label>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <input
@@ -1069,6 +1081,66 @@ function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; loca
           {s.assistantLink}
         </a>
       </p>
+    </section>
+    </>
+  );
+}
+
+/**
+ * The empty state's example (I-5): one fixed first year of real DTU courses (lib/example-plan.json, checked clash-free
+ * by backend/tests/tools/test_example_plan.py), drawn read-only with the same board and labelled "Example". It needs
+ * no API call, so it shows when no template is approved (production today) and when the API is down. "Start from
+ * this" adds it as a new plan, moved by whole years to the coming autumn; "Start blank" and "Import" go to those forms.
+ */
+function Example({ s, locale, tn, start, full, onCreate }: { s: S; locale: "en" | "da"; tn: (t: string) => string; start: string; full: boolean; onCreate: (p: Plan, label: string) => boolean | Promise<boolean> }) {
+  const years = Number(start.slice(0, 4)) - Number(example.plan.start_term.slice(0, 4));
+  const plan = useMemo<Plan>(
+    () => ({
+      title: s.exampleTitle,
+      programme: example.plan.programme,
+      start_term: addTerms(example.plan.start_term, 6 * years),
+      ects_target: example.plan.ects_target,
+      items: example.plan.items.map((i) => ({ ...i, status: "planned" as const, start_term: addTerms(i.start_term, 6 * years) })),
+    }),
+    [s.exampleTitle, years],
+  );
+  const info = useMemo<Info>(
+    () =>
+      Object.fromEntries(
+        Object.entries(example.courses).map(([code, c]) => [
+          code,
+          { code, title: locale === "da" ? c.title_da : c.title_en, ects: c.ects, slots: c.slots, schedule_groups: c.schedule_groups, periods: c.offered_periods, weeks: c.duration_weeks, span: c.span_periods },
+        ]),
+      ),
+    [locale],
+  );
+  const local = useMemo(() => newLocal(plan, "example", s.exampleLabel, 0), [plan, s.exampleLabel]);
+  const go = (id: string) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    document.getElementById(id)?.focus();
+  };
+  const noop = () => {};
+  return (
+    <section aria-labelledby="example-h" className="mt-8">
+      <p className="label-mono text-muted-foreground">{s.exampleLabel}</p>
+      <h2 id="example-h" className="mt-2 text-[1.375rem] leading-tight font-semibold">
+        {s.exampleTitle}
+      </h2>
+      <p className="mt-1 max-w-2xl text-muted-foreground">{s.exampleLead}</p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button type="button" className={BTN_PRIMARY} disabled={full} onClick={() => onCreate(plan, s.exampleTitle)}>
+          {s.startFromThis}
+        </button>
+        <a href="#start-blank" className={`${BTN} h-11 text-body`} onClick={go("start-blank")}>
+          {s.blank}
+        </a>
+        <a href="#start-import" className={`${BTN} h-11 text-body`} onClick={go("start-import")}>
+          {s.importH}
+        </a>
+      </div>
+      <div className="mt-2 rounded-lg border border-dashed p-4 max-md:px-3">
+        <Board s={s} locale={locale} plan={plan} local={local} info={info} setInfo={noop} check={{ result: null, state: "idle" }} edit={noop} say={noop} setView={noop} tn={tn} readOnly />
+      </div>
     </section>
   );
 }
