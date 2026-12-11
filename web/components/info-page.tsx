@@ -13,8 +13,8 @@ export function InfoPage({ eyebrow, title, lead, children }: { eyebrow: string; 
         <p className="label-mono text-muted-foreground">{eyebrow}</p>
         <h1 className="mt-3 text-h1 text-balance">{title}</h1>
         <p className="mt-4 max-w-[70ch] text-muted-foreground">{lead}</p>
-        {/* Long text sits on an opaque card, never on glass (DESIGN.md); the first block drops its own top rule and gap. */}
-        <div className="mt-10 rounded-lg border bg-card p-6 sm:p-10 [&>:first-child]:mt-0 [&>:first-child]:border-t-0 [&>:first-child]:pt-0 [&_:is(p,li,dd)]:max-w-[70ch]">
+        {/* Reading text straight on the canvas, sections split by hairlines (I-2: no card around a whole page). */}
+        <div className="mt-2 [&_:is(p,li,dd)]:max-w-[70ch]">
           {children}
         </div>
       </div>

@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { newId, PLAN_WRITES, type Problem, problem, requestBody, segments, sseParser, toolStep, type Turn } from "@/lib/assistant";
-import { type AssistantProps, DOCK, Orb } from "./assistant-launcher";
+import { type AssistantProps, DOCK } from "./assistant-launcher";
 
 type Note = Problem | "stopped";
 /** `tools`: the tools the assistant called for this answer, shown as a mono trace line (DESIGN.md). */
@@ -144,7 +144,6 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
         className={`${DOCK} flex max-h-[60vh] max-w-3xl flex-col sm:max-h-[min(36rem,75vh)]`}
       >
         <header className="flex items-start gap-3 border-b px-4 py-3">
-          <Orb />
           <div className="min-w-0 flex-1">
             <h2 id={title} className="text-body font-semibold">
               {s.title}
