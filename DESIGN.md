@@ -85,46 +85,48 @@ spacing:
 
 ## Overview
 
-DTU Compass is the Turing Council's course explorer and degree planner for DTU students. The look is a dark-first "frontier AI product" (think Linear, Vercel, Perplexity) that borrows the Turing Council brand loosely: TC navy, white and lilac carry the interface, the four DTU Compute study-line colours are small accents, and JetBrains Mono marks data. It should feel fast, precise and honest. Every statistic shows the number of students it is based on (`n = 214`).
+DTU Compass is the Turing Council's course explorer and degree planner for DTU students. It is a tool students use to decide what to study, so the look is calm, dense and specific (`UX-06`): TC navy, white and lilac carry the interface, the four DTU Compute study-line colours are small accents, and JetBrains Mono marks data. Hierarchy comes from type, spacing and real content, not from effects. Every statistic shows the number of students it is based on (`n = 214`).
 
-Reference screens live in the Stitch project "DTU Compass — frontier redesign": **Home — Spatial**, **Course — Bento** (and its loading state), the timeline **Planner**, and **Search** with the AI overview. Where a screen and this file disagree, this file wins.
+ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, gradient text, sparkle icons). The Stitch project "DTU Compass — frontier redesign" predates that: use its screens for layout only, not for decoration. Where a screen and this file disagree, this file wins. The landing page (`/`) is the one place allowed to be expressive, including 3D, within the guardrails of ADR-012.
 
 ## Colors
 
-- **Canvas:** `background` (TC Navy 900) with a soft radial aurora at the top of the page: `accent-cse` and `on-surface-variant` at 8–15% opacity, plus a faint dot grid at ~4% white.
-- **Glass surfaces:** cards are white at 4–6% opacity over the canvas with a 1px white-10% hairline and `backdrop-filter: blur(16px)`. Where blur is unavailable, fall back to `surface-raised`.
+- **Canvas:** flat `background` (TC Navy 900). No aurora, radial glow or dot grid.
+- **Surfaces:** cards and panels are solid `surface` or `surface-raised` with a 1px white-10% hairline. Translucency (`backdrop-filter`) is only for chrome that floats over scrolling content: the sticky header, the command palette and the assistant dock. Never stack translucent layers. Under `prefers-reduced-transparency` they become solid.
 - **Text:** `on-surface` (white) for primary text, `on-surface-variant` (TC lilac) for secondary text.
 - **Primary action:** solid `primary` (white) with `on-primary` text. There is no brand-coloured primary button.
-- **Study-line accents:** `accent-hcai` (orange), `accent-mmc` (purple), `accent-as` (green) and `accent-cse` (blue). Use them only for tags, chart bars, card accent bars, status dots and the bit-grid motif. One accent per element.
+- **Study-line accents:** `accent-hcai` (orange), `accent-mmc` (purple), `accent-as` (green) and `accent-cse` (blue). Use them only for tags, chart bars, status dots and the bit-grid motif. One accent per element.
 - **Status:** green (`accent-as`) means OK. Orange (`accent-hcai`) means warning or clash. `error` is for destructive or failed states.
-- **Light theme:** `light-background` (TC Paper), `light-surface` and navy text. Glass becomes white cards with a navy-10% hairline.
+- **Gradients** only where they encode a value (a chart ramp). Never on text, buttons or backgrounds.
+- **Light theme:** `light-background` (TC Paper), `light-surface` and navy text. Cards are white with a navy-10% hairline.
 
 ## Typography
 
-- **Poppins** for everything people read. Headlines are bold with tight negative tracking. Body is regular at 16/26.
-- **JetBrains Mono** (Medium, uppercase, +10% tracking) only for labels, course codes, ECTS, dates, schedule slots, sample sizes and keyboard hints (`⌘K`).
+- **Poppins** for everything people read. Headlines are bold with tight negative tracking; body is regular at 16/26 with no tracking.
+- **JetBrains Mono** (Medium, uppercase, +10% tracking) only for labels, course codes, ECTS, dates, schedule slots, sample sizes and keyboard hints (`⌘K`). Numbers in tables and tiles use tabular figures.
+- Hierarchy from size, weight and spacing as a set; emphasise with weight, not colour.
 - Sentence case for headings, buttons and navigation. Uppercase is reserved for mono labels.
 - Left-aligned. Centre only short hero or empty-state lines.
 
 ## Layout
 
 - 12-column grid with a max content width of 1280px, `gutter` gutters and `margin` outer margins. Use 8 columns on tablet and 4 on mobile.
-- Generous vertical rhythm: `space-xl` between page sections, `space-lg` inside cards.
-- Separate sections inside a card with 1px white-10% dividers, not extra nested boxes.
-- Search is a command palette: a large glass field with a `⌘K` keycap, opening a centred modal on focus or shortcut.
-- **Home (spatial):** a split hero. On the left are the headline, command search and an "Ask the assistant" pill. On the right is a tilted 3D stack of three glass cards (course, evaluations, prerequisites) inside a glowing orbit ring. Below come a three-step "How it works" row joined by a light line, a timeline preview of the planner, and a slow marquee of course codes.
-- **Course page (bento):** a hero (title, tags, actions) with a course-score dial on the right, over an asymmetric 12-column bento. The grade chart is 8 columns; workload and recommend take 4 columns each; evaluations and prerequisites take 6 columns each; the schedule is 8 columns and the Compass AI card 4.
-- **Planner (timeline):** semesters sit on a horizontal rail of glowing nodes. Course cards hang below their semester, with curved light connectors for prerequisites and a dashed orange connector between clashing courses.
-- **Search:** a large command bar, a row of filter pills, an AI overview card, then results in a two-column card grid.
-- **The assistant** is a floating, centred glass dock at the bottom of the viewport. It never covers content: pages reserve its height as bottom padding.
+- Vertical rhythm: `space-xl` between page sections, `space-lg` inside cards.
+- Separate sections inside a card with 1px white-10% dividers, not extra nested boxes. Not everything needs a card: lists, tables and plain sections on the canvas are fine.
+- Search is a command palette: a large field with a `⌘K` keycap, opening a centred modal on focus or shortcut.
+- **Home:** leads with search and a real example of what the product does (real course codes, a real programme template), not a description of it. The hero visual may be 3D (ADR-012) and must have a static fallback that also shows on phones. No eyebrow pill → headline → three feature cards → three steps → CTA skeleton.
+- **Course page (bento):** a hero (title, tags, actions) with the course score on the right, over an asymmetric 12-column grid. The grade chart is 8 columns; workload and recommend take 4 each; evaluations and prerequisites take 6 each; the schedule is 8 columns and the "Ask about this course" card 4. A tile without data is left out or says "No data yet".
+- **Planner (timeline):** semesters sit on a horizontal rail. Course cards hang below their semester, with plain 1px lines for prerequisites and a dashed orange line between clashing courses.
+- **Search:** a large command bar, a row of filter pills, results in a two-column card grid. A plain "Ask about these results" link opens the assistant; no generated overview card.
+- **The assistant** is a floating, centred dock at the bottom of the viewport. It never covers content: pages reserve its height as bottom padding.
 
 ## Elevation & Depth
 
-- Depth comes from translucency and hairlines, not heavy shadows.
-- Hover raises glass opacity to 8% and the hairline to 18%.
+- Depth comes from surface steps (`surface` → `surface-raised` → `surface-high`) and hairlines. No glow shadows, no coloured shadows.
+- Hover raises the hairline to 18% (gated behind `@media (hover: hover) and (pointer: fine)`).
 - Focus uses a 2px `focus` ring plus a soft navy shadow: `0 0 0 2px #6F7BFF66, 0 8px 24px #02092F99`. Focus must always be visible.
 - Modals and the command palette sit on a `background` scrim at 70%.
-- The hero 3D card stack uses a CSS `perspective` transform and depth blur on the back cards only. Never put body text on a blurred card.
+- Outside the landing page, depth is CSS only. On the landing page, 3D follows ADR-012: lazy, after first paint, with a static fallback.
 
 ## Shapes
 
@@ -135,39 +137,59 @@ Reference screens live in the Stitch project "DTU Compass — frontier redesign"
 
 ## Components
 
-- **Buttons:** primary is a white pill with navy text. Secondary is a glass pill with a white-15% border. The assistant action is a glass pill with a sparkle icon and an indigo glow.
-- **Course card / row:** mono code chip, Poppins title, a one-line description, inline grade sparkbars, `Avg 7.4 · n = 312` in mono, an ECTS tag, and a `+ Plan` ghost button. The study line is a small glowing dot before the code. Never use coloured side or left-border bars on cards.
+- **Buttons:** primary is a white pill with navy text. Secondary is a solid `surface-raised` pill with a white-15% border. Assistant actions are secondary pills with a specific label ("Ask about this course", "Ask about my plan"). No sparkle or "AI" icon, no glow.
+- **Course card / row:** mono code chip, Poppins title, a one-line description, inline grade sparkbars, `Avg 7.4 · n = 312` in mono, an ECTS tag, and a `+ Plan` ghost button. The study line is a small solid dot before the code. Never use coloured side or left-border bars on cards.
 - **Metric tile:** a mono label with its `n` at the top right, a large Poppins value, and a caption underneath.
-- **Grade distribution:** bars on the 7-step scale (−3, 00, 02, 4, 7, 10, 12) shaded on a lilac→white ramp, % labels above, term tabs (F24, F23 …), and an optional 6-term sparkline.
-- **Evaluation meter:** label, `n`, %, and a thin rounded bar.
-- **Prerequisite graph:** small glass nodes (mono code and title) with the current course highlighted, laid out from "prior knowledge" to "leads to".
-- **Course-score dial:** a large ring with an indigo→white gradient, inner ticks, the average in the centre and `N = 214` under it. The pass rate sits below the ring.
-- **Grade distribution:** the current term is a luminous gradient bar; the previous term shows as faint outlined ghost bars behind it. Bars fill about 85% of the tile height.
-- **Evaluation arcs:** concentric rings, one per metric, on a single indigo→lilac→white ramp. Never use study-line colours here. The legend shows % and `n`.
+- **Grade distribution:** solid bars on the 7-step scale (−3, 00, 02, 4, 7, 10, 12) on a lilac→white ramp, % labels above, term tabs (F24, F23 …), an optional 6-term sparkline. The previous term can show as faint outlined bars behind. Bars fill about 85% of the tile height.
+- **Course-score dial:** a single-colour arc (lilac on navy, navy on paper) whose length is the value, the average in the centre and `N = 214` under it. The pass rate sits below.
+- **Evaluation meter / arcs:** label, `n`, %, and a thin bar or one ring per metric on a single lilac ramp. Never use study-line colours here.
 - **Recommend dot matrix:** 100 dots, filled in lilac and empty in dim navy, labelled `82% · n = 88`.
 - **Workload strip:** a heat strip on a single orange ramp with the value in hours per week.
-- **Planner board:** the timeline rail described under Layout, with an ECTS gauge that glows and requirements as three small gauges in the header.
-- **Assistant panel:** user bubble in `accent-cse` and assistant replies on glass. A proposed change shows "Apply change" (primary) and "Undo" (link), plus a mono `TOOL: …` trace line.
+- **Prerequisite graph:** small solid nodes (mono code and title) with the current course highlighted by a 2px outline, laid out from "prior knowledge" to "leads to".
+- **Planner board:** the rail described under Layout, an ECTS gauge (a plain bar with the number) and the requirements as three small gauges in the header.
+- **Assistant panel:** user bubble in `accent-cse` with white text, assistant replies on `surface-raised`. A proposed change shows "Apply change" (primary) and "Undo" (link), plus a mono `TOOL: …` trace line.
 - **Tags and chips:** accent colour at 12–15% fill with a mono uppercase label.
-- **Loading states (lazy loading):**
+- **Loading states:**
   - The shell (nav, hero title, tags and actions) renders on the server. Every data tile streams in on its own behind a Suspense boundary.
-  - Skeletons keep the tile's exact size and its mono label, with placeholder shapes that match the final content (bars, an empty ring, dim dots, outlined pills) and a slow diagonal lilac shimmer.
-  - Tiles reveal in a stagger (opacity and translate, 60 ms apart). Charts animate bars rising once.
-  - Below-the-fold tiles, the WebGL or shader background, the marquee and the 3D hero stack load lazily: on viewport entry (IntersectionObserver) or browser idle. Until then a static gradient stands in.
-  - Assistant code loads on first focus of the dock or on ⌘K. Until then the dock shows "Compass AI warming up…" with a pulsing orb.
-  - An optional mono chip such as `STREAMING · 3/7 TILES` may show progress. It must never cause layout shift.
+  - Skeletons keep the tile's exact size and its mono label, with placeholder shapes that match the final content (bars, an empty ring, dim dots). A slow, low-contrast shimmer is allowed; no pulsing dots or orbs.
+  - Tiles may fade in with a short stagger (30–60 ms apart, opacity and a few px of translate). Charts may draw once on first view, never again on re-render.
+  - Below-the-fold tiles and the landing-page 3D load lazily (IntersectionObserver or browser idle).
+  - Assistant code loads on first focus of the dock or on ⌘K. Until then the dock shows its normal label and input; if a message is sent before the code is ready, the field says "Loading…".
 - **Footer:** wordmark, tagline "The voice of DTU Compute." and a thin four-band study-line strip along the bottom edge.
+
+## Motion
+
+- Animate only `transform` and `opacity`. Name the properties; never `transition: all`.
+- Every animation has a purpose: feedback (buttons scale to 0.97 on press, 150 ms), spatial origin (popovers scale from 0.95 at their trigger), or avoiding a jarring change. "It looks nice" is not a purpose on a page people use daily.
+- UI transitions stay under 300 ms and ease out (`cubic-bezier(0.23, 1, 0.32, 1)`). Never ease-in. Exits are faster than entries.
+- Nothing opened from the keyboard animates (⌘K palette, shortcuts).
+- No looping or ambient motion outside the landing page.
+- `prefers-reduced-motion: reduce`: no movement, shimmer, stagger, chart draw or 3D; short opacity fades may stay.
 
 ## Do's and Don'ts
 
+Data and honesty:
 - Do show a sample size next to every grade, evaluation or pass-rate figure. Show `null` data as "No data yet", never as a fake zero.
+- Do use real data wherever the API has it: real course codes, real programme templates. No "Example course A, B, C" where 1,000+ real courses exist. Illustrations that must be fictional use `00000 Example course` and say "Sample data".
+- Don't invent numbers in assistant answers. Every claim cites its sample size and source, and shows no "confidence" labels.
+- Do show the product instead of describing it: a real course card beats a paragraph about course cards.
+
+Anti-slop (ADR-012; every UI change is reviewed against this list):
+- Don't add decoration that carries no information: glows, aurora, gradient text, blurred placeholder shapes, pulsing dots, orbit rings around nothing.
+- Don't use sparkle icons or any symbol that stands for "AI". Name what the action does.
+- Don't use the generic landing skeleton (eyebrow pill → gradient headline → three cards → three steps → CTA).
+- Don't make every block the same rounded card. Use cards where grouping helps; otherwise headings, dividers and whitespace.
+- Don't write marketing copy ("Unlock", "Seamless", "Supercharge", "AI-powered"). Short, specific, plain sentences; no emoji labels.
+- Do give each page one clear most-important thing; the rest steps back.
+
+Colour and contrast:
 - Do keep one study-line accent per element. Use all four together only for whole-council motifs (footer strip, logo, bit grid).
 - Do use the real TC logo files from the brand kit. Never redraw them.
 - Don't put `accent-cse` or `accent-mmc` text on navy. They fail contrast, so use them as fills with white text.
 - Don't put `accent-hcai`, `accent-as` or `on-surface-variant` text on light backgrounds.
-- Don't use stock photos, decorative fonts, or gradients across body text.
-- Don't let glass blur sit behind long-form text without enough opacity for 4.5:1 contrast.
-- Don't animate more than opacity and transform. Respect `prefers-reduced-motion`: no shimmer, no stagger, no WebGL, no marquee motion.
-- Do lazy-load anything heavy (WebGL, shaders, 3D stack, assistant, below-the-fold charts). The first paint must never wait for it. Skip WebGL on low-power devices or when `saveData` is on.
+- Don't put text on translucent or 3D surfaces unless it meets 4.5:1 over every possible background.
+- Don't use stock photos or decorative fonts.
+
+Performance:
+- Do lazy-load anything heavy (landing-page 3D, assistant, below-the-fold charts). First paint never waits for it. Skip 3D under reduced motion, `saveData` and on low-power devices (ADR-012).
 - Don't let skeletons change size when content arrives (CLS ≈ 0).
-- Don't invent numbers in the AI card. Every claim cites its sample size and source, and shows no "confidence" labels.

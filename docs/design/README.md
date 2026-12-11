@@ -8,7 +8,7 @@ DTU Compass is a Turing Council product, so the authority is the TC brand book v
 
 ## Principles
 
-- **Look and feel: see [`DESIGN.md`](../../DESIGN.md).** The canvas, glass surfaces, colour use, type, layout, depth and motion are specified there (ADR-011) and win over anything on this page. This page keeps the brand and mark rules, the token and component reference, and how each page behaves. Both themes stay: dark is the reference, light is paper and white cards (UX-03).
+- **Look and feel: see [`DESIGN.md`](../../DESIGN.md).** The canvas, surfaces, colour use, type, layout, depth and motion are specified there (ADR-011, ADR-012) and win over anything on this page. This page keeps the brand and mark rules, the token and component reference, and how each page behaves. Both themes stay: dark is the reference, light is paper and white cards (UX-03).
 - **Brand first.** TC navy, white and lilac carry the interface; the four study-line colours are small accents, one per element, never text on the wrong background (contrast rules below). The real TC logo files only, never redrawn. Calm and dense: left-aligned, mono labels, tabular figures, no emoji labels.
 - **Honest numbers (UX-05).** Every metric shows its sample size; small samples are marked in text, not only colour.
 - **Colour is never the only signal (UX-01).** Failing grades are hatched, labelled and explained in a legend; status is text with a coloured dot.
@@ -75,7 +75,7 @@ Merge classes with `cn` from `@/lib/utils` (it knows these size names; the bare 
 
 ## Components
 
-shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input` (native, no client JS), `badge`, `card`, `popover`, `tooltip`, `tabs`. Glass surfaces and hairlines (DESIGN.md); cards 16 px, inputs and tags 8 px, buttons pills; badges are mono caps with a study-line variant each. Use **Popover** for explanations (it works on tap and with screen readers). Use **Tooltip** only to repeat a name the control already has. Domain pieces in `web/components/`:
+shadcn (Base UI) components in `web/components/ui/`, restyled: `button`, `input` (native, no client JS), `badge`, `card`, `popover`, `tooltip`, `tabs`. Solid surfaces and hairlines (DESIGN.md); cards 16 px, inputs and tags 8 px, buttons pills; badges are mono caps with a study-line variant each. Use **Popover** for explanations (it works on tap and with screen readers). Use **Tooltip** only to repeat a name the control already has. Domain pieces in `web/components/`:
 
 - `SampleSize` / `SmallSampleMarker`: the one style for sample sizes, mono `n = 812 RESPONSES` (DESIGN.md), always with the unit (`n = 1,712 GRADED IN TOTAL`), never a bare "n = 812", with the marker below 30. Below 5 students or responses, show counts instead of percentages.
 - `MetricTile`: value, unit, mono label and `SampleSize`. Missing states `none`, `hidden` (3 or fewer students, CAT-11), `few` (under 5) and `passfail` (no average on a pass/fail course) keep the tile height.
