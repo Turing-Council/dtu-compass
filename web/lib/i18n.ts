@@ -1028,6 +1028,10 @@ const en = {
     checkTitle: "Check that it works",
     check: ["Ask your assistant to run ", "get_me", ". It should answer with your account and list plans:read and plans:write. If it can’t find get_me, remove the connector, add it again and allow both permissions."],
   },
+  // SEO titles (CRS-12): what students search for is code + name + grades/evaluations.
+  seo: {
+    courseTitle: (heading: string) => `${heading}: grades and evaluations`,
+  },
 };
 
 export type Dict = typeof en;
@@ -2039,6 +2043,9 @@ const da: Dict = {
     grantHint: "Din klient viser dem, når du logger ind. Tillad begge: uden dem ser den kun de offentlige kursusværktøjer.",
     checkTitle: "Tjek, at det virker",
     check: ["Bed din assistent om at køre ", "get_me", ". Den skal svare med din konto og vise plans:read og plans:write. Kan den ikke finde get_me, så fjern connectoren, tilføj den igen, og tillad begge tilladelser."],
+  },
+  seo: {
+    courseTitle: (heading) => `${heading}: karakterer og evalueringer`,
   },
 };
 
