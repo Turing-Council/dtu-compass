@@ -6,6 +6,7 @@ from dtuca.tools import (  # noqa: F401
     courses,
     export,
     feedback,
+    intent,
     meta,
     my_plans,
     plans,
