@@ -4,8 +4,7 @@
 // value is the category, e.g. `/browse?dk=language&bsc=course_type&Mon 8-12=timetable` (extraction/extract_backend.md §2).
 // `browseToSearch` maps that to the readable `/search` format (SRCH-07). Unknown pairs are ignored, as v1 did.
 
-/** Where v1's `/recommender` goes: its successor, the recommender page. */
-export const RECOMMENDER_TARGET = { path: "/discover", status: 301 } as const;
+// v1's `/recommender` (and our own old `/discover`) redirect to Explore, `/search`, in next.config.ts.
 
 type Param = [key: string, value: string];
 

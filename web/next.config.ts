@@ -21,6 +21,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }, ...RELEASE_TAG_HEADERS];
   },
+  // Explore (D5, I-4) is /search: /discover (the recommender until then) and v1's /recommender go there in one hop,
+  // query string kept (Next passes it through), `/da` kept. These run before proxy.ts and the `/da` rewrite below.
+  // v1's /browse maps its own filters (app/browse/route.ts), also straight to /search.
+  async redirects() {
+    return ["", "/da"].flatMap((da) =>
+      ["/discover", "/recommender"].map((from) => ({ source: `${da}${from}`, destination: `${da}/search`, statusCode: 301 as const })),
+    );
+  },
   // Danish (`/da/…`) is served by the same routes as English: the prefix is stripped here, after proxy.ts
   // has read it to set the locale for the request (lib/i18n-server.ts). The URL stays as the visitor typed it.
   async rewrites() {

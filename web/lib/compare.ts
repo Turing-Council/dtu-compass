@@ -14,3 +14,20 @@ export function readCodes(sp: Record<string, string | string[] | undefined>): { 
   const valid = seen.filter((s) => CODE.test(s));
   return { codes: valid.slice(0, MAX_COMPARE), invalid: seen.filter((s) => !CODE.test(s)), extra: Math.max(0, valid.length - MAX_COMPARE) };
 }
+
+/** The compare tray (I-4): `codes` with `code` added, or unchanged and `full` when MAX_COMPARE are already in it. */
+export function addCompare(codes: string[], code: string): { codes: string[]; full: boolean } {
+  if (codes.includes(code)) return { codes, full: false };
+  if (codes.length >= MAX_COMPARE) return { codes, full: true };
+  return { codes: [...codes, code], full: false };
+}
+
+/** The tray as kept in localStorage (untrusted): valid, unique codes, at most MAX_COMPARE. */
+export function readTray(raw: string | null): string[] {
+  try {
+    const list: unknown = JSON.parse(raw ?? "[]");
+    return Array.isArray(list) ? [...new Set(list.filter((c): c is string => typeof c === "string" && CODE.test(c)))].slice(0, MAX_COMPARE) : [];
+  } catch {
+    return [];
+  }
+}

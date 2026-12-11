@@ -405,7 +405,7 @@ async function Similar({ call, code, i18n, thresholds }: { call: Promise<Recomme
         ))}
       </ol>
       <p className="mt-4">
-        <Link href={`${href("/discover")}?add=${code}`} className="inline-flex min-h-6 items-center text-link underline">
+        <Link href={`${href("/search")}?like=${code}`} className="inline-flex min-h-6 items-center text-link underline">
           {c18.moreLikeThis(code)}
         </Link>
       </p>

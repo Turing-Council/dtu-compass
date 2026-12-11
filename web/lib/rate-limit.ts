@@ -1,4 +1,4 @@
-// Interim per-client rate limit for the /discover server functions (SEC-03). The API only sees the web server's
+// Interim per-client rate limit for the Explore (/search) and planner server functions (SEC-03). The API only sees the web server's
 // address for these calls, so its own per-IP limit can't tell students apart; until the web forwards a trusted
 // client IP to the API (issue #74), the web limits them itself.
 // shortcut: in memory, per process (each replica has its own buckets); fine at one or two web replicas.

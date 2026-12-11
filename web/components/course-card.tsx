@@ -19,6 +19,7 @@ export function CourseCard({
   rank,
   plainLink,
   children,
+  actions,
 }: {
   c: CourseHit;
   i18n: I18n;
@@ -27,8 +28,10 @@ export function CourseCard({
   rank?: number;
   /** A plain <a>: for markup a server function hands straight to the HTML renderer (/discover without JS), where Next's Link can't run. */
   plainLink?: boolean;
-  /** Extra lines under the title (/discover: why it was suggested). */
+  /** Extra lines under the title (Explore: why it was suggested). */
   children?: ReactNode;
+  /** A row of controls at the bottom (Explore: + Plan, + Compare, More like this, Not this), above the stretched link. */
+  actions?: ReactNode;
 }) {
   const A = plainLink ? "a" : Link;
   const { t, tag, href } = i18n;
@@ -78,6 +81,7 @@ export function CourseCard({
           </>
         )}
       </div>
+      {actions}
     </li>
   );
 }
