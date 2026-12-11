@@ -41,7 +41,6 @@ import {
 } from "@/lib/plan";
 import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink, type Template, templatePlan, templates } from "./actions";
 import { Board } from "./board";
-import example from "@/lib/example-plan.json";
 import { BTN, BTN_PRIMARY, ectsText, FIELD, fill, type Info, issueText, plural, type S, SELECT, summary, termName } from "./shared";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
@@ -1092,7 +1091,19 @@ function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; loca
  * no API call, so it shows when no template is approved (production today) and when the API is down. "Start from
  * this" adds it as a new plan, moved by whole years to the coming autumn; "Start blank" and "Import" go to those forms.
  */
-function Example({ s, locale, tn, start, full, onCreate }: { s: S; locale: "en" | "da"; tn: (t: string) => string; start: string; full: boolean; onCreate: (p: Plan, label: string) => boolean | Promise<boolean> }) {
+type ExampleData = typeof import("@/lib/example-plan.json");
+type ExampleProps = { s: S; locale: "en" | "da"; tn: (t: string) => string; start: string; full: boolean; onCreate: (p: Plan, label: string) => boolean | Promise<boolean> };
+
+function Example(props: ExampleProps) {
+  // Loaded on demand: only the empty state needs it, and it keeps 7 KB out of the planner chunk.
+  const [example, setExample] = useState<ExampleData | null>(null);
+  useEffect(() => {
+    import("@/lib/example-plan.json").then((m) => setExample(m.default));
+  }, []);
+  return example && <ExampleBoard {...props} example={example} />;
+}
+
+function ExampleBoard({ s, locale, tn, start, full, onCreate, example }: ExampleProps & { example: ExampleData }) {
   const years = Number(start.slice(0, 4)) - Number(example.plan.start_term.slice(0, 4));
   const plan = useMemo<Plan>(
     () => ({
@@ -1102,7 +1113,7 @@ function Example({ s, locale, tn, start, full, onCreate }: { s: S; locale: "en" 
       ects_target: example.plan.ects_target,
       items: example.plan.items.map((i) => ({ ...i, status: "planned" as const, start_term: addTerms(i.start_term, 6 * years) })),
     }),
-    [s.exampleTitle, years],
+    [s.exampleTitle, years, example],
   );
   const info = useMemo<Info>(
     () =>
@@ -1112,7 +1123,7 @@ function Example({ s, locale, tn, start, full, onCreate }: { s: S; locale: "en" 
           { code, title: locale === "da" ? c.title_da : c.title_en, ects: c.ects, slots: c.slots, schedule_groups: c.schedule_groups, periods: c.offered_periods, weeks: c.duration_weeks, span: c.span_periods },
         ]),
       ),
-    [locale],
+    [locale, example],
   );
   const local = useMemo(() => newLocal(plan, "example", s.exampleLabel, 0), [plan, s.exampleLabel]);
   const go = (id: string) => (e: React.MouseEvent) => {

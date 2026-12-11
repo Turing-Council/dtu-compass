@@ -28,6 +28,8 @@ type Ctx = {
   readOnly: boolean;
   /** Phones: a card's actions open in a bottom sheet instead of inline. */
   openSheet: (item: string, term: string) => void;
+  /** Unfolds the semester that holds `term`, so what is focused next is on screen (UX-01). */
+  reveal: (term: string) => void;
 };
 const DOT: Record<Status, string> = { planned: "border border-foreground", enrolled: "bg-ring", passed: "bg-success", failed: "bg-destructive" };
 const DAYS = { en: ["Mon", "Tue", "Wed", "Thu", "Fri"], da: ["Man", "Tir", "Ons", "Tor", "Fre"] };
@@ -92,7 +94,6 @@ export function Board({
   const semesters = [...new Set(terms.map(semesterOf))].map((sem) => terms.filter((t) => semesterOf(t) === sem));
   const later = [1, 2, 3, 4, 5, 6].map((n) => addTerms(terms.at(-1)!, n)).filter((t) => !/(jul|aug)$/.test(t) || local.summer);
   const [sheet, setSheet] = useState<{ item: string; term: string } | null>(null);
-  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }) };
   const addInfo = (c: CourseInfo) => setInfo((old) => (old[c.code] ? old : { ...old, [c.code]: c }));
   const semesterEcts = (term: string) => [...ects].filter(([t]) => semesterOf(t) === semesterOf(term)).reduce((a, [, n]) => a + n, 0);
   const problems = issues.filter((i) => i.severity !== "info");
@@ -115,6 +116,11 @@ export function Board({
       else next.delete(key);
       return next;
     });
+  const reveal = (term: string) => {
+    const g = semesters.find((x) => x.includes(term));
+    if (g) fold(g[0], false);
+  };
+  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }), reveal };
   /** The phone bar's "Jump to": unfold the semester, bring its heading under the bar and focus it. */
   function jump(key: string) {
     fold(key, false);
@@ -147,7 +153,7 @@ export function Board({
           </button>
           <label className="min-w-0 shrink">
             <span className="sr-only">{s.jumpTo}</span>
-            <select className={`${SELECT} w-28`} value="" onChange={(e) => e.target.value && jump(e.target.value)}>
+            <select className={`${BTN} w-28 appearance-none bg-glass text-center`} value="" onChange={(e) => e.target.value && jump(e.target.value)}>
               <option value="">{s.jumpTo}</option>
               {semesters.map((g) => (
                 <option key={g[0]} value={g[0]}>
@@ -278,21 +284,21 @@ function Semester({
           aria-expanded={!folded}
           aria-controls={bodyId}
           onClick={() => onFold(!folded)}
-          className="flex min-h-12 w-full scroll-mt-16 flex-wrap items-center gap-x-3 border-b py-1 text-left select-none"
+          className="flex min-h-12 w-full scroll-mt-16 items-center gap-3 border-b py-1 text-left select-none"
         >
-          <span className="mr-auto text-[1.125rem] leading-7 font-semibold tracking-[-0.01em]">{fill(s.semester, { term: tn(group[0]) })}</span>
-          <span className="label-mono tabular-nums text-muted-foreground">
+          <span className="shrink-0 text-[1.125rem] leading-7 font-semibold tracking-[-0.01em]">{tn(group[0])}</span>
+          <span className="ml-auto min-w-0 truncate label-mono tabular-nums text-muted-foreground">
             {fill(s.ectsOf, { n: ectsText(sum, locale), target: plan.ects_target })}
             {issues > 0 && ` · ${fill(s.issueCount, { n: issues })}`}
           </span>
-          <span aria-hidden className="w-3 text-center text-muted-foreground">
+          <span aria-hidden className="w-3 shrink-0 text-center text-muted-foreground">
             {folded ? "+" : "−"}
           </span>
         </button>
       </h2>
       <div id={bodyId} className={folded ? "max-md:hidden" : "max-md:pt-3"}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 id={headId} className="text-[1.25rem] leading-7 font-semibold tracking-[-0.01em] max-md:sr-only">
+        <h2 id={headId} className="text-[1.25rem] leading-7 font-semibold tracking-[-0.01em] max-md:hidden">
           {fill(s.semester, { term: tn(group[0]) })}
         </h2>
         <EctsBar ctx={ctx} sum={sum} />
@@ -370,7 +376,7 @@ function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "ad
   return (
     <div className="relative flex min-w-0 flex-col" data-term={term}>
       {/* The term's node on the rail: a plain dot and a pill with its name and ECTS. */}
-      <div className="flex items-center gap-3">
+      <div className={`flex items-center gap-3 ${isMain(term) ? "max-md:sr-only" : ""}`}>
         <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-lilac" />
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-[1.25rem] border border-border-strong bg-background px-4 py-1.5">
           <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none focus-visible:outline-2 focus-visible:outline-ring">
@@ -382,7 +388,7 @@ function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "ad
       {here.length === 0 ? (
         <p className="mt-4 rounded-lg border border-dashed px-3 py-4 text-caption font-normal text-muted-foreground">{s.emptyTerm}</p>
       ) : (
-        <ul className="relative mt-4 flex flex-col gap-3">
+        <ul className={`relative mt-4 flex flex-col gap-3 ${isMain(term) ? "max-md:mt-0" : ""}`}>
           {here.map((i) => (
             <ItemCard key={i.item_id} ctx={ctx} item={i} term={term} />
           ))}
@@ -610,7 +616,9 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
     const t = after.current;
     after.current = null;
     if (!t) return true;
-    return document.querySelector<HTMLElement>(t.item ? `[data-item="${CSS.escape(t.item)}"]` : `[data-term="${CSS.escape(t.term ?? "")}"] h3`) ?? true;
+    if (t.item) return document.querySelector<HTMLElement>(`[data-item="${CSS.escape(t.item)}"]`) ?? true;
+    const term = document.querySelector<HTMLElement>(`[data-term="${CSS.escape(t.term ?? "")}"]`);
+    return (isMain(t.term ?? "") ? term?.closest("section")?.querySelector<HTMLElement>("h2 > button") : term?.querySelector<HTMLElement>("h3")) ?? true;
   }
   return (
     <Dialog.Root open={!!item} onOpenChange={(o) => !o && onClose()}>
@@ -643,6 +651,7 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
                           aria-current={t === item.start_term ? "true" : undefined}
                           onClick={() => {
                             after.current = { item: item.item_id };
+                            ctx.reveal(t);
                             moveItem(ctx, item, t);
                             onClose();
                           }}
@@ -1022,7 +1031,7 @@ function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Check; id:
   }
 
   return (
-    <aside id={id} aria-labelledby="checks-h" className="order-first min-w-0 scroll-mt-16 lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+    <aside id={id} aria-labelledby="checks-h" className="min-w-0 scroll-mt-16 md:order-first lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
       {/* Below lg the checks sit above the board: one line with the count, the list on demand (I-5). */}
       <h2 className="lg:hidden">
         <button type="button" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between gap-2 border-b text-left select-none">
@@ -1059,7 +1068,11 @@ function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Check; id:
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2 pl-4">
                   {i.item_id && code(i.item_id) && (
-                    <button type="button" className="inline-flex min-h-9 items-center text-caption text-link underline max-md:min-h-11" onClick={() => focusItem(i.item_id!)}>
+                    <button type="button" className="inline-flex min-h-9 items-center text-caption text-link underline max-md:min-h-11" onClick={() => {
+                        const at = plan.items.find((x) => x.item_id === i.item_id)?.start_term;
+                        if (at) ctx.reveal(at);
+                        requestAnimationFrame(() => focusItem(i.item_id!));
+                      }}>
                       {fill(s.showItem, { code: code(i.item_id) })}
                     </button>
                   )}

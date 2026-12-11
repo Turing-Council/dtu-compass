@@ -16,6 +16,9 @@ async function blank(page: Page) {
   await page.getByRole("textbox", { name: "Plan name" }).fill("Phone");
   await page.getByRole("button", { name: "Start blank" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Phone" })).toBeFocused();
+  // The timeline starts on the first screen (I-5 #1): its first semester line is in view at 375 × 812.
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(page.getByRole("button", { name: /^(Autumn|Spring) \d{4}\s/ }).first()).toBeInViewport();
 }
 
 test("phone: add a course, move it in the sheet, set its status, undo from the sticky bar", async ({ page }) => {
@@ -79,7 +82,7 @@ test("phone: checks fold to a count, past semesters fold to one line, Jump to op
   const checks = page.getByRole("button", { name: /^Checks/ });
   await expect(checks).toHaveAttribute("aria-expanded", "false");
 
-  const first = page.getByRole("button", { name: new RegExp(`^Autumn ${y} semester`) });
+  const first = page.getByRole("button", { name: new RegExp(`^Autumn ${y}\\s`) });
   await expect(first).toHaveAttribute("aria-expanded", "false"); // over: folded to one line with its ECTS
   await expect(first).toContainText("ECTS");
   await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeHidden();
@@ -88,4 +91,25 @@ test("phone: checks fold to a count, past semesters fold to one line, Jump to op
   await expect(first).toHaveAttribute("aria-expanded", "true");
   await expect(first).toBeFocused();
   await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible();
+});
+
+test("phone: moving a card into a folded semester unfolds it and focuses the card (UX-01)", async ({ page }) => {
+  const y = new Date().getFullYear() - 2;
+  const items = [
+    { item_id: "i1", code: "00105", start_term: `${y}-autumn`, status: "passed" },
+    { item_id: "i2", code: "00102", start_term: `${y + 2}-autumn`, status: "planned" },
+  ];
+  const plan = { title: "Long", programme: null, start_term: `${y}-autumn`, ects_target: 30, items };
+  await page.addInitScript((store) => localStorage.setItem("plans", store), JSON.stringify({ v: 1, active: "p", plans: [{ id: "p", versions: [{ plan, label: "Created", at: 1 }], cursor: 0, until: `${y + 3}-jan` }] }));
+  await page.goto("/plan");
+  const first = page.getByRole("button", { name: new RegExp(`^Autumn ${y}\\s`) });
+  await expect(first).toHaveAttribute("aria-expanded", "false");
+
+  await page.getByRole("button", { name: /^Edit 00102/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^Autumn ${y}`) }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(first).toHaveAttribute("aria-expanded", "true");
+  const moved = page.locator(`[data-term="${y}-autumn"]`).getByRole("button", { name: /^Edit 00102/ });
+  await expect(moved).toBeFocused();
+  await expect(moved).toBeInViewport();
 });
