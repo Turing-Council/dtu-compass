@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { getI18n } from "@/lib/i18n-server";
-import { alternates } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { PlanLoader } from "./loader";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getI18n();
-  return { title: t.plan.title, description: t.plan.description, alternates: alternates(locale, "/plan") };
+  return pageMetadata(locale, "/plan", t.plan.title, t.plan.description);
 }
 
 /**
