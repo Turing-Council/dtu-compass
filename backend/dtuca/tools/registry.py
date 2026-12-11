@@ -269,10 +269,10 @@ def missing_scope_fix(caller: CallerKind, missing: list[str]) -> str:
     """How the caller gets ``missing`` (``plans:*``): an OAuth sign-in grants ``compass.plans.*``
     on the consent screen; a personal token is created with the scope."""
     if caller != CallerKind.MCP_OAUTH:
-        return "Create a token with that scope."
+        return f"Create a token with {' and '.join(missing)}."
     oauth = " and ".join(f"compass.{s.replace(':', '.')}" for s in missing)
     return (
-        f"Disconnect and reconnect DTU Compass in your agent and grant {oauth} when asked. If the "
+        f"Disconnect and reconnect Compass in your agent and grant {oauth} when asked. If the "
         "consent screen does not offer it, tell the DTU Compass team: the sign-in service did not "
         "give your agent that scope."
     )

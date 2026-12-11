@@ -243,7 +243,7 @@ async def test_scopes_limit_what_is_listed_and_callable(
         me = data(await c.call_tool("get_me", {}))  # any signed-in caller; plans need plans:read
         assert me["plans"] is None and me["scopes"] == ["plans:write"]
         e = error(await c.call_tool("get_plan", {"plan_id": "x"}))
-        assert "Create a token" in e["fix"]  # a personal token's hint stays the PAT one
+        assert e["fix"] == "Create a token with plans:read."  # the PAT hint, naming the scope
         made = data(await c.call_tool("create_plan", {"title": "x"}))
         assert (
             error(await c.call_tool("get_plan", {"plan_id": made["plan_id"]}))["code"]
