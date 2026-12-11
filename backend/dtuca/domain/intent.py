@@ -21,7 +21,6 @@ WELL_RATED_MIN = 4.0
 
 _PERIODS = {
     "autumn": "autumn",
-    "fall": "autumn",
     "efterår": "autumn",
     "spring": "spring",
     "forår": "spring",
@@ -45,27 +44,31 @@ _DAYS = {
     "friday": "fri",
     "fredag": "fri",
 }
-_DAY = "(" + "|".join(_DAYS) + ")s?"
+_DAY = "(" + "|".join(_DAYS) + ")(?:s|en)?"
 _RAW_RULES: list[tuple[str, str, str | float]] = [
     (r"\b(?:in|taught in) english\b|\bpå engelsk\b", "languages", "English"),
     (r"\b(?:in|taught in) danish\b|\bpå dansk\b", "languages", "Danish"),
     (r"\bbsc\b|\bbachelor'?s?\b", "levels", "BSc"),
     (r"\bmsc\b|\bmaster'?s\b", "levels", "MSc"),
     (
-        r"\bnot too (?:heavy|hard|difficult|demanding)\b|\blow workload\b"
-        r"|\blight\b|\beasy\b|\brelaxed\b",
+        # Only explicit phrases: a bare "light" or "easy" is as likely a topic ("speed of light").
+        r"\bnot too (?:heavy|hard|difficult|demanding)\b|\b(?:light|low) workload\b"
+        r"|\bikke for (?:tung|svær|hård)\b",
         "workload_max",
         LIGHT_WORKLOAD_MAX,
     ),
     (
-        r"\b(?:highly|well|top|best)[- ]rated\b|\bgood ratings?\b|\bbest\b",
+        r"\b(?:highly|well|top|best)[- ]rated\b|\bgood ratings?\b",
         "rating_min",
         WELL_RATED_MIN,
     ),
 ]
 _RULES = [(re.compile(p, re.IGNORECASE), f, v) for p, f, v in _RAW_RULES]
 _PERIOD = re.compile(r"\b(" + "|".join(_PERIODS) + r")\b", re.IGNORECASE)
-_AVOID_DAY = re.compile(rf"\b(?:no|not on|avoid|except|without)\s+{_DAY}\b", re.IGNORECASE)
+_AVOID_DAY = re.compile(
+    rf"\b(?:no|not(?: on)?|avoid|except|without|ikke(?: (?:om|på))?|ingen|undgå)\s+{_DAY}\b",
+    re.IGNORECASE,
+)
 _NEEDS_PLAN = re.compile(
     r"\bfits? (?:in )?(?:my|the) (?:plan|schedule|timetable|calendar|terms?)\b", re.IGNORECASE
 )
@@ -74,7 +77,8 @@ _STUDY_LINE = re.compile(r"\b(?:in )?my study line\b", re.IGNORECASE)
 _FILLER = frozenset(
     "a an the some something anything course courses with about on in of for to that which is are "
     "i me my we want wanna like would learn find looking look need please and or but not too "
-    "fit fits something-with".split()
+    "fit fits kurser kursus kurset noget om med jeg vil gerne have der som til af en et og på ikke "
+    "for".split()
 )
 
 

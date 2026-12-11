@@ -1,10 +1,13 @@
 """``reasons``: why each course is in a proactive row (SRCH-02/06, REC-01/03)."""
 
+from dataclasses import replace
+
 import pytest
 
 from dtuca.catalogue.recommend import RecommendRequest, recommend
 from dtuca.catalogue.search import CourseFilter, SearchPage, SearchRequest, search
 from dtuca.catalogue.snapshot import Snapshot
+from dtuca.domain.metrics import EvalStats
 
 from .factories import offering, snapshot, stats
 from .fake_embedder import FakeEmbedder
@@ -47,10 +50,23 @@ def test_light_and_well_rated_row_carries_the_numbers_and_their_n(snap: Snapshot
     assert reasons(page)["KU181"] == [("well_rated", 4.5, 12), ("light_workload", 2.0, 12)]
 
 
-def test_best_value_sort_alone_explains_itself_but_only_with_data(snap: Snapshot) -> None:
+def test_best_value_sort_alone_never_calls_a_course_what_its_numbers_deny(
+    snap: Snapshot,
+) -> None:
     page = run(snap, "best_value", min_votes=10)
-    assert [k for k, _, _ in reasons(page)["01002"]] == ["well_rated", "light_workload"]
+    assert reasons(page)["01002"] == []  # rating 3.0, workload 4.5: neither well rated nor light
+    assert [k for k, _, _ in reasons(page)["01001"]] == ["well_rated", "light_workload"]
     assert reasons(run(snap, "best_value", within_codes=["02001"])) == {"02001": []}
+
+
+def test_votes_is_the_n_behind_that_average_not_the_largest_question(snap: Snapshot) -> None:
+    o = snap.latest["01001"]
+    ev = replace(
+        o.stats.eval, rating=EvalStats(48, 4.0, None, 0), workload=EvalStats(7, 3.0, None, 0)
+    )
+    s = snapshot(o.model_copy(update={"stats": o.stats.model_copy(update={"eval": ev})}))
+    got = reasons(run(s, rating_min=4, workload_max=3))
+    assert got["01001"] == [("well_rated", 4.0, 48), ("light_workload", 3.0, 7)]
 
 
 def test_study_line_reason_lists_the_requested_lines_the_course_is_in(snap: Snapshot) -> None:

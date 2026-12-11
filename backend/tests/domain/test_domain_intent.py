@@ -41,8 +41,8 @@ def test_danish_and_levels() -> None:
 
 
 def test_no_topic_means_no_query_and_repeats_are_one_chip() -> None:
-    assert parse_intent("Something easy. Light, not too heavy please").query is None
-    assert fields("easy and light") == {"workload_max": [LIGHT_WORKLOAD_MAX]}
+    assert parse_intent("Something not too heavy please").query is None
+    assert fields("light workload and low workload") == {"workload_max": [LIGHT_WORKLOAD_MAX]}
 
 
 def test_study_line_and_plan_phrases_are_flagged_not_guessed() -> None:
@@ -52,3 +52,29 @@ def test_study_line_and_plan_phrases_are_flagged_not_guessed() -> None:
 
 def test_regex_metacharacters_in_the_text_are_inert() -> None:
     assert parse_intent("(a+)+$ [ .* ").query is not None
+
+
+def test_topic_words_are_not_eaten_as_filters() -> None:
+    for text in (
+        "speed of light and optics",
+        "easy-to-use interfaces",
+        "best practices",
+        "fall of rome",
+    ):
+        i = parse_intent(text)
+        assert i.chips == [] and i.query is not None, text
+    assert parse_intent("speed of light and optics").query == "speed light optics"
+
+
+def test_danish_filler_and_negated_day() -> None:
+    i = parse_intent("kurser på dansk i efterår")
+    assert i.query is None and fields("kurser på dansk i efterår") == {
+        "languages": ["Danish"],
+        "periods": ["autumn"],
+    }
+    j = parse_intent("noget om robotter, ikke om fredagen, ikke for tung")
+    assert j.query == "robotter"
+    assert fields("noget om robotter, ikke om fredagen, ikke for tung") == {
+        "exclude_days": ["fri"],
+        "workload_max": [LIGHT_WORKLOAD_MAX],
+    }

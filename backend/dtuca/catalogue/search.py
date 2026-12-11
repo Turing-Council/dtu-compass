@@ -41,6 +41,7 @@ from rapidfuzz.utils import default_process
 
 from dtuca.catalogue.fit import PlanFit
 from dtuca.catalogue.snapshot import FACETS, Row, Snapshot
+from dtuca.domain.intent import LIGHT_WORKLOAD_MAX, WELL_RATED_MIN
 from dtuca.domain.metrics import GradeState, SummaryStats, summarise
 from dtuca.domain.slots import Weekday
 from dtuca.domain.terms import parse_term
@@ -322,9 +323,12 @@ class SearchPage(BaseModel):
 def why(
     snap: Snapshot, code: str, f: CourseFilter, sort: SortKey, fit: PlanFit | None
 ) -> list[Reason]:
-    """The asked-for criteria this course meets (it passed the filter, so every set one holds)."""
+    """The asked-for criteria this course meets (it passed the filter, so every set one holds).
+    ``well_rated`` / ``light_workload`` need the value to meet the filter's bound, or the default
+    bound of the intent rules when only ``sort=best_value`` asked: a course is never called light
+    or well rated when its own numbers say otherwise. ``votes`` is the n of that average."""
     o, r = snap.latest[code], snap.rows[code]
-    best = sort == "best_value" and r.best_value is not None
+    ev = o.stats.eval
     out = []
     if fit and (terms := fit.fits(code)):
         out.append(Reason(kind="fits_terms", terms=terms))
@@ -332,10 +336,12 @@ def why(
         out.append(Reason(kind="prereqs_met"))
     if lines := sorted(set(f.study_lines) & set(o.study_lines)):
         out.append(Reason(kind="study_line", study_lines=lines))
-    if (f.rating_min is not None or best) and r.rating is not None:
-        out.append(Reason(kind="well_rated", value=r.rating, votes=r.votes))
-    if (f.workload_max is not None or best) and r.workload is not None:
-        out.append(Reason(kind="light_workload", value=r.workload, votes=r.votes))
+    if r.rating is not None and r.rating >= (f.rating_min or WELL_RATED_MIN):
+        if f.rating_min is not None or sort == "best_value":
+            out.append(Reason(kind="well_rated", value=r.rating, votes=ev.rating.votes))
+    if r.workload is not None and r.workload <= (f.workload_max or LIGHT_WORKLOAD_MAX):
+        if f.workload_max is not None or sort == "best_value":
+            out.append(Reason(kind="light_workload", value=r.workload, votes=ev.workload.votes))
     return out
 
 
