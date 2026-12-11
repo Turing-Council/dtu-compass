@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftRightIcon } from "lucide-react";
-import { type CSSProperties, type ReactNode, Suspense, useId } from "react";
+import { type CSSProperties, type ReactNode, Suspense } from "react";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution } from "@/components/grade-distribution";
 import { InfoPopover } from "@/components/info-popover";
@@ -140,20 +140,13 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         ])}
       />
 
-      <header className="glass relative overflow-hidden rounded-lg border p-6 md:p-8">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-3 -right-3 font-mono text-[6rem] leading-none font-bold tracking-tighter text-foreground/[0.04] select-none md:text-[11rem]"
-        >
-          {c.code}
-        </span>
-        <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+      {/* The hero sits on the canvas, not in a card: the numbers below and the sections carry the structure (I-2). */}
+      <header className="max-w-4xl">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <nav aria-label={c18.crumbs}>
                 <ol className="label-mono flex items-center gap-2 text-muted-foreground">
                   <li className="inline-flex items-center gap-2">
-                    <span aria-hidden className="size-1.5 rounded-full bg-glow shadow-[0_0_8px_var(--glow)]" />
                     <Link href={href("/search")} className="inline-flex min-h-6 items-center hover:text-foreground">
                       {c18.courses}
                     </Link>
@@ -194,7 +187,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
                 <PlanIsland code={c.code} periods={c.offered_periods} locale={locale} s={islandStrings(i18n)} />
               </div>
               {/* CRS-03 / PLAN-11: starts a comparison with this course; /compare has the box for the other codes. Same for every viewer. */}
-              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={buttonVariants({ variant: "secondary", size: "lg" })}>
+              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-auto min-h-11 max-w-full py-2 whitespace-normal")}>
                 <ArrowLeftRightIcon aria-hidden />
                 {c18.compare}
               </Link>
@@ -234,11 +227,9 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
               </div>
             )}
           </div>
-          <ScoreDial c={c} i18n={i18n} thresholds={thresholds} />
-        </div>
       </header>
 
-      <section aria-labelledby="glance-h" className="mt-6">
+      <section aria-labelledby="glance-h" className="mt-8">
         <h2 id="glance-h" className="sr-only">
           {c18.glance}
         </h2>
@@ -246,7 +237,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       </section>
 
       {/* The bento (DESIGN.md "Course page"): 12 columns on wide screens, one column on phones. */}
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-12">
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-12 lg:grid-cols-12">
         {hasGrades && (
           <Panel
             id="grades"
@@ -451,10 +442,10 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-/** A bento tile: glass, its heading with optional controls on the right (`meta`), revealed `i`-th in the stagger. */
+/** A bento tile: a section under a hairline (no card: I-2), its heading with optional controls on the right (`meta`), revealed `i`-th in the stagger. */
 function Panel({ id, title, meta, i, className, children }: { id: string; title: string; meta?: ReactNode; i: number; className?: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className={cn("glass reveal min-w-0 scroll-mt-4 rounded-lg border p-5 md:p-6", className)} style={{ "--i": i } as CSSProperties}>
+    <section id={id} aria-labelledby={`${id}-h`} className={cn("reveal min-w-0 scroll-mt-4 border-t pt-5", className)} style={{ "--i": i } as CSSProperties}>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h2 id={`${id}-h`} className="text-xl font-semibold tracking-[-0.01em]">
           {title}
@@ -467,75 +458,24 @@ function Panel({ id, title, meta, i, className, children }: { id: string; title:
 }
 
 /**
- * Ring from 12 o'clock filled to `value` (0..1; null: the empty track) on the hi→lo gradient, with optional inner ticks.
+ * Ring from 12 o'clock filled to `value` (0..1; null: the empty track) in the solid chart colour.
  * Decorative: the children (centred) and the text around it carry the number.
  */
 /** "78%", or "78 %" in Danish (as the rest of the Danish page writes it). */
 const percent = (value: string | null, i18n: I18n) => `${value}${i18n.locale === "da" ? " " : ""}%`;
 
-function Ring({ value, ticks, className, children }: { value: number | null; ticks?: boolean; className?: string; children: ReactNode }) {
-  const id = useId();
+function Ring({ value, className, children }: { value: number | null; className?: string; children: ReactNode }) {
   const r = 42;
   const around = 2 * Math.PI * r;
   return (
     <div className={cn("relative shrink-0", className)}>
       <svg viewBox="0 0 100 100" aria-hidden className="size-full -rotate-90">
-        <defs>
-          <linearGradient id={id} x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0" className="[stop-color:var(--chart-bar-lo)]" />
-            <stop offset="1" className="[stop-color:var(--chart-bar-hi)]" />
-          </linearGradient>
-        </defs>
         <circle cx="50" cy="50" r={r} fill="none" strokeWidth="6" className="stroke-chart-track" />
-        {ticks &&
-          Array.from({ length: 40 }, (_, k) => (
-            <line key={k} x1="50" y1="13" x2="50" y2="16" strokeWidth="0.8" className="stroke-muted-foreground/50" transform={`rotate(${k * 9} 50 50)`} />
-          ))}
         {value != null && value > 0 && (
-          <circle cx="50" cy="50" r={r} fill="none" strokeWidth="6" strokeLinecap="round" stroke={`url(#${id})`} strokeDasharray={`${Math.min(1, value) * around} ${around}`} />
+          <circle cx="50" cy="50" r={r} fill="none" strokeWidth="6" strokeLinecap="round" className="stroke-chart-bar" strokeDasharray={`${Math.min(1, value) * around} ${around}`} />
         )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
-    </div>
-  );
-}
-
-/**
- * The hero's course-score dial: the average grade (ring filled to its share of 12) with the graded n under it and the
- * pass rate below. The same rules as the tiles: nothing for small or hidden groups, "Pass/fail" with no average.
- */
-function ScoreDial({ c, i18n, thresholds }: { c: Course; i18n: I18n; thresholds: Thresholds }) {
-  const { t, tag } = i18n;
-  const g = c.stats?.grade;
-  if (!g || g.state === "no_data") return null;
-  const hidden = g.state === "hidden";
-  const few = !hidden && g.students != null && g.students < thresholds.minShareN;
-  const avg = hidden || few || g.pass_fail_only ? null : g.avg_grade;
-  const pass = hidden || few ? null : g.pass_pct;
-  const missing = hidden ? "hidden" : g.pass_fail_only ? "passfail" : few ? "few" : "none";
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <Ring value={avg != null ? Math.max(0, avg) / 12 : null} ticks className="size-44">
-        <span className="label-mono max-w-24 text-muted-foreground">{t.course.avgGrade}</span>
-        {avg != null ? (
-          // The ring is the average's share of the top grade, so the scale is named next to it.
-          <span className="mt-1 flex items-baseline gap-1 text-h1 font-bold tabular-nums">
-            {fixed(avg, 1, tag)}
-            <span className="text-body font-medium text-muted-foreground">/ 12</span>
-          </span>
-        ) : (
-          <span className="mt-1 text-xl font-semibold text-muted-foreground">{t.sample.missing[missing][0]}</span>
-        )}
-      </Ring>
-      {g.students != null && (
-        <SampleSize n={g.students} one={t.units.gradedTotal[0]} other={t.units.gradedTotal[1]} i18n={i18n} thresholds={thresholds} className="justify-center" />
-      )}
-      {pass != null && (
-        <p className="flex items-baseline gap-2">
-          <span className="label-mono text-muted-foreground">{t.course.passRate}</span>
-          <span className="text-xl font-semibold tabular-nums">{percent(fixed(pass, 0, tag), i18n)}</span>
-        </p>
-      )}
     </div>
   );
 }
@@ -594,13 +534,13 @@ function Workload({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18
 function BeforePanel({ c, titles, i18n, i, wide }: { c: Course; titles: Map<string, string> | null; i18n: I18n; i: number; wide: boolean }) {
   const c18 = i18n.t.course;
   const unlocks = (c.unlocks ?? []).map((u) => u.code);
-  const flow = <span aria-hidden className="mx-auto my-3 block h-6 w-px bg-linear-to-b from-transparent via-glow to-transparent" />;
+  const flow = <span aria-hidden className="mx-auto my-3 block h-6 w-px bg-border-strong" />;
   return (
     <Panel id="before" title={c18.before} i={i} className={wide ? "lg:col-span-12" : "lg:col-span-6"}>
       <h3 className="label-mono mb-3 text-muted-foreground">{c18.prior}</h3>
       <BeforeYouStart c={c} titles={titles} i18n={i18n} />
       {flow}
-      <p className="rounded-md border border-glow/60 bg-accent-cse px-3 py-2 text-white shadow-[0_0_24px_-6px_var(--glow)]">
+      <p className="rounded-md border border-transparent bg-accent-cse px-3 py-2 text-white">
         <span className="label-mono mr-2">
           {c18.thisCourse} · {c.code}
         </span>
@@ -705,6 +645,7 @@ export function AtAGlance({ c, i18n, thresholds, idPrefix = "", className }: { c
           className="h-full pr-11"
           label={c18.avgGrade}
           value={hidden || few || g?.pass_fail_only ? null : fixed(g?.avg_grade, 1, tag)}
+          unit="/ 12"
           missing={hidden ? "hidden" : g?.pass_fail_only ? "passfail" : few ? "few" : "none"}
           sampleSize={g?.students ?? null}
           sampleUnit={graded}

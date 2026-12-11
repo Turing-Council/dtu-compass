@@ -52,7 +52,6 @@ export function GradeDistribution({
 }) {
   const hatch = useId();
   const dots = useId();
-  const glow = useId();
   const t = i18n.t.grades;
   caption ??= t.caption;
   const groups: Group[] = [];
@@ -119,8 +118,6 @@ export function GradeDistribution({
                       className={b.fail ? "stroke-chart-fail" : b.pass ? "stroke-chart-pass" : "fill-chart-bar"}
                       fill={b.fail ? `url(#${hatch})` : b.pass ? `url(#${dots})` : undefined}
                       strokeWidth={b.fail || b.pass ? 1.5 : undefined}
-                      // Passing 7-step bars glow top to bottom: a CSS fill, so the solid `fill-chart-bar` stays the fallback.
-                      style={b.fail || b.pass ? undefined : { fill: `url(#${glow})` }}
                     />
                   </svg>
                   <span className="mt-1 font-mono text-label font-medium">{b.label}</span>
@@ -176,10 +173,6 @@ export function GradeDistribution({
             <rect width="2" height="4" className="fill-chart-fail" />
           </pattern>
           {/* Pass in a pass/fail group: its own tone (green) and a dotted fill, so it never reads as a 7-step bar (spec §5 #18) */}
-          <linearGradient id={glow} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" className="[stop-color:var(--chart-bar-hi)]" />
-            <stop offset="1" className="[stop-color:var(--chart-bar-lo)]" />
-          </linearGradient>
           <pattern id={dots} width="5" height="5" patternUnits="userSpaceOnUse">
             <rect width="5" height="5" className="fill-chart-pass/20" />
             <circle cx="2.5" cy="2.5" r="1.3" className="fill-chart-pass" />

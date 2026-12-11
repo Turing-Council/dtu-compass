@@ -14,8 +14,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ConnectPage() {
   const { t } = await getI18n();
   const c = t.connect;
+  const a = t.connectAccount;
   const copy = { label: c.copy, done: c.copied };
   const url = new URL("/mcp/public", process.env.SITE_URL || "http://localhost:3000").toString();
+  const accountUrl = new URL("/mcp", url).toString(); // the signed-in server (OAuth), for the student's own plans
   const tools = await listTools().catch(() => null);
 
   return (
@@ -75,7 +77,34 @@ export default async function ConnectPage() {
         <Code copy={copy}>{JSON.stringify({ servers: { "dtu-compass": { type: "http", url } } }, null, 2)}</Code>
       </Client>
 
-      <section aria-labelledby="tools-h" className="glass mt-8 rounded-lg border p-5 sm:p-6">
+      {/* I-3: the signed-in connector only shows the plan tools when the client was granted both scopes. */}
+      <section aria-labelledby="account-h" className="mt-12 border-t pt-6">
+        <h2 id="account-h" className="text-h2">
+          {a.title}
+        </h2>
+        <p className="mt-4 text-muted-foreground">{a.body}</p>
+        <div className="mt-4">
+          <Code copy={copy}>{accountUrl}</Code>
+        </div>
+        <h3 className="mt-6 text-lg font-semibold tracking-[-0.01em]">{a.grantTitle}</h3>
+        <dl className="mt-3 flex flex-col gap-2">
+          {a.grant.map(([scope, what]) => (
+            <div key={scope} className="flex flex-wrap gap-x-2">
+              <dt className="font-mono text-caption">{scope}</dt>
+              <dd className="text-muted-foreground">{what}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-caption font-normal text-muted-foreground">{a.grantHint}</p>
+        <h3 className="mt-6 text-lg font-semibold tracking-[-0.01em]">{a.checkTitle}</h3>
+        <p className="mt-2 text-muted-foreground">
+          {a.check[0]}
+          <code className="font-mono text-foreground">{a.check[1]}</code>
+          {a.check[2]}
+        </p>
+      </section>
+
+      <section aria-labelledby="tools-h" className="mt-12 border-t pt-6">
         <h2 id="tools-h" className="text-h2">
           {c.tools}
         </h2>
@@ -97,9 +126,9 @@ export default async function ConnectPage() {
         <h2 id="try-h" className="text-h2">
           {c.ask}
         </h2>
-        <ul className="mt-4 flex flex-col gap-3">
+        <ul className="mt-4 flex list-disc flex-col gap-3 pl-5 marker:text-muted-foreground">
           {c.examples.map((e) => (
-            <li key={e} className="glass rounded-lg border px-4 py-3 text-muted-foreground">
+            <li key={e} className="text-muted-foreground">
               {e}
             </li>
           ))}

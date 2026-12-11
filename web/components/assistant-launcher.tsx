@@ -18,18 +18,8 @@ export type AssistantProps = {
 };
 type PanelType = ComponentType<AssistantProps & { open: boolean; onClose: () => void }>;
 
-/** The dock's surface: navy glass, opaque enough for text over any page (DESIGN.md), with an indigo glow. */
-export const DOCK = "pointer-events-auto w-full rounded-lg border border-glow/40 bg-popover/90 text-popover-foreground shadow-[0_0_32px_-8px_var(--glow)] backdrop-blur-xl";
-
-/** The assistant's orb; it pulses only while the panel's code is on its way (never under reduced motion). */
-export function Orb({ pulse = false }: { pulse?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={`size-5 shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_35%,#fff,var(--glow)_45%,var(--accent-cse))] shadow-[0_0_14px_var(--glow)] ${pulse ? "animate-pulse motion-reduce:animate-none" : ""}`}
-    />
-  );
-}
+/** The dock's surface: floating chrome, so frosted and opaque enough for text over any page, with a plain drop shadow. */
+export const DOCK = "pointer-events-auto w-full rounded-lg border border-border-strong bg-popover/90 text-popover-foreground shadow-[0_8px_24px_var(--focus-shadow)] backdrop-blur-xl";
 
 /**
  * The built-in assistant (AGT-06) for a signed-in student, when the api has it on: `/api/auth/me` says both, and that
@@ -77,9 +67,8 @@ export function AssistantLauncher(props: AssistantProps) {
         onKeyDown={(e) => {
           if (e.key === "Escape" && warming) setOpen(false);
         }}
-        className={`${DOCK} flex h-12 max-w-md items-center gap-3 rounded-full px-5 text-body transition-[transform,border-color] duration-150 ease-out hover:border-glow/70 active:scale-[0.98]`}
+        className={`${DOCK} flex h-12 max-w-md items-center justify-center gap-3 rounded-full px-5 text-body transition-[transform,background-color] duration-150 ease-out hover:bg-popover active:scale-[0.98]`}
       >
-        <Orb pulse={warming} />
         {warming ? props.s.warming : props.s.open}
       </button>
     </div>,

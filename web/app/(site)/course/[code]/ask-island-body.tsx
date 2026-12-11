@@ -1,6 +1,5 @@
 "use client";
 
-import { SparklesIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { getMe } from "@/lib/me";
@@ -30,14 +29,13 @@ export default function AskIslandBody({ label }: { label: string }) {
   return (
     <button
       type="button"
-      className={buttonVariants({ variant: "assistant", size: "lg" })}
+      className={buttonVariants({ variant: "secondary", size: "lg" })}
       onClick={() => {
         const launcher = document.querySelector<HTMLButtonElement>(LAUNCHER);
         if (launcher?.getAttribute("aria-expanded") === "true") document.querySelector<HTMLElement>("#assistant-panel textarea")?.focus();
         else launcher?.click();
       }}
     >
-      <SparklesIcon aria-hidden />
       {label}
     </button>
   );

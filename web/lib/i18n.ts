@@ -792,14 +792,14 @@ const en = {
     off: "The assistant isn't available right now.",
     tooLong: "That message is too long to send. Shorten it and try again.",
     failed: "The assistant couldn't answer. Try again.",
-    warming: "Compass AI warming up…",
+    warming: "Opening the assistant…",
     tool: "Tool",
   },
   connect: {
     title: "Connect your AI",
     description: "Use DTU Compass from Claude, ChatGPT, Cursor or VS Code: a public, read-only MCP server with DTU course data.",
-    eyebrow: "MCP · read-only · no account",
-    lead: "Use DTU Compass from your AI assistant: add it to Claude, ChatGPT, Cursor or VS Code and ask about DTU courses in your own words. Your assistant gets the same data as this site: grades, evaluations, schedules and prerequisites. It can only read course data; it needs no account and can’t see or change anything of yours.",
+    eyebrow: "MCP · course data · your plans",
+    lead: "Use DTU Compass from your AI assistant: add it to Claude, ChatGPT, Cursor or VS Code and ask about DTU courses in your own words. Your assistant gets the same data as this site: grades, evaluations, schedules and prerequisites. The public server URL below is read-only and needs no account: it can’t see or change anything of yours. To let it read and edit your own plans, sign in through the second URL further down.",
     serverUrl: "Server URL",
     copyUrl: "Copy URL",
     copy: "Copy",
@@ -1022,6 +1022,19 @@ const en = {
         failed: "Your account could not be deleted. Reload the page and try again.",
       },
     },
+  },
+  // WP-F (I-2/I-3): signed-in MCP on /connect.
+  connectAccount: {
+    title: "Your plans, from your AI",
+    body: "To let your assistant read and edit your own plans, add a second connector with this URL and sign in with your Turing Council account.",
+    grantTitle: "Permissions to grant",
+    grant: [
+      ["compass.plans.read", "lets it see your profile and your plans."],
+      ["compass.plans.write", "lets it create and edit plans. Sharing or deleting a plan still waits for your approval on this site."],
+    ],
+    grantHint: "Your client shows these when you sign in. Allow both: without them it only sees the public course tools.",
+    checkTitle: "Check that it works",
+    check: ["Ask your assistant to run ", "get_me", ". It should answer with your account and list plans:read and plans:write. If it can’t find get_me, remove the connector, add it again and allow both permissions."],
   },
   // SEO titles (CRS-12): what students search for is code + name + grades/evaluations.
   seo: {
@@ -1803,14 +1816,14 @@ const da: Dict = {
     off: "Assistenten er ikke tilgængelig lige nu.",
     tooLong: "Beskeden er for lang til at blive sendt. Gør den kortere, og prøv igen.",
     failed: "Assistenten kunne ikke svare. Prøv igen.",
-    warming: "Compass AI varmer op …",
+    warming: "Åbner assistenten …",
     tool: "Værktøj",
   },
   connect: {
     title: "Forbind din AI",
     description: "Brug DTU Compass fra Claude, ChatGPT, Cursor eller VS Code: en offentlig, skrivebeskyttet MCP-server med DTU-kursusdata.",
-    eyebrow: "MCP · skrivebeskyttet · ingen konto",
-    lead: "Brug DTU Compass fra din AI-assistent: tilføj den i Claude, ChatGPT, Cursor eller VS Code, og spørg om DTU-kurser med dine egne ord. Din assistent får de samme data som dette site: karakterer, evalueringer, skemaer og forudsætninger. Den kan kun læse kursusdata, kræver ingen konto og kan ikke se eller ændre noget, der er dit.",
+    eyebrow: "MCP · kursusdata · dine planer",
+    lead: "Brug DTU Compass fra din AI-assistent: tilføj den i Claude, ChatGPT, Cursor eller VS Code, og spørg om DTU-kurser med dine egne ord. Din assistent får de samme data som dette site: karakterer, evalueringer, skemaer og forudsætninger. Den offentlige server-URL herunder er skrivebeskyttet og kræver ingen konto: den kan ikke se eller ændre noget, der er dit. Vil du lade den læse og redigere dine egne planer, så log ind via den anden URL længere nede.",
     serverUrl: "Server-URL",
     copyUrl: "Kopiér URL",
     copy: "Kopiér",
@@ -2033,6 +2046,19 @@ const da: Dict = {
         failed: "Din konto kunne ikke slettes. Genindlæs siden og prøv igen.",
       },
     },
+  },
+  // WP-F (I-2/I-3): signed-in MCP on /connect.
+  connectAccount: {
+    title: "Dine planer, fra din AI",
+    body: "Vil du lade din assistent læse og redigere dine egne planer, så tilføj en connector mere med denne URL, og log ind med din Turing Council-konto.",
+    grantTitle: "Tilladelser, du skal give",
+    grant: [
+      ["compass.plans.read", "lader den se din profil og dine planer."],
+      ["compass.plans.write", "lader den oprette og redigere planer. Deling eller sletning af en plan venter stadig på din godkendelse her på sitet."],
+    ],
+    grantHint: "Din klient viser dem, når du logger ind. Tillad begge: uden dem ser den kun de offentlige kursusværktøjer.",
+    checkTitle: "Tjek, at det virker",
+    check: ["Bed din assistent om at køre ", "get_me", ". Den skal svare med din konto og vise plans:read og plans:write. Kan den ikke finde get_me, så fjern connectoren, tilføj den igen, og tillad begge tilladelser."],
   },
   seo: {
     courseTitle: (heading) => `${heading}: karakterer og evalueringer`,
