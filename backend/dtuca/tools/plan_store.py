@@ -64,8 +64,8 @@ def resolve_plan(ctx: ToolCtx, src: PlanSource) -> Plan | None:
             raise ToolError(
                 "auth_required",
                 "plan_id needs a signed-in caller with plans:read.",
-                "Call /mcp with a personal access token that has plans:read, or send plan_json "
-                "or plan_link instead.",
+                "Call /mcp signed in (OAuth or personal access token) with plans:read, or send "
+                "plan_json or plan_link instead.",
                 status=401,
             )
         with ctx.db() as s:

@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Poppins } from "next/font/google";
 import { headers } from "next/headers";
+import { JsonLd } from "@/components/json-ld";
 import { THEME_SCRIPT } from "@/components/theme-script";
 import { getI18n } from "@/lib/i18n-server";
-import { OG_LOCALE } from "@/lib/seo";
+import { organizationLd } from "@/lib/json-ld";
+import { OG_LOCALE, SITE } from "@/lib/seo";
 import { browserConfig } from "@/lib/sentry";
 import "./globals.css";
 
@@ -60,6 +62,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         >
           {t.skip}
         </a>
+        <JsonLd data={organizationLd(SITE)} />
         {children}
       </body>
     </html>

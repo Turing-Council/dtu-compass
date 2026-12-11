@@ -1,7 +1,7 @@
 """The sign-in tools (AGT-03, AGT-08, PLAN-09, PLAN-10; 02-architecture §5.1, §5.2, §6).
 
 ``get_me``, ``update_me``, ``get_plan``, ``create_plan``, ``edit_plan``, ``restore_plan_version``,
-``set_sharing`` and ``delete_plan``. All need a personal token (``dtuca.auth``), are ``POST`` and
+``set_sharing`` and ``delete_plan``. All need a signed-in caller (``dtuca.auth``), are ``POST`` and
 act only on the caller's own plans (``plan_store.load_owned``: anything else is a 404).
 
 ``edit_plan`` and ``restore_plan_version`` return a compact answer: the new version, a diff and only
@@ -52,7 +52,7 @@ from dtuca.tools.plans import (
     issue_out,
     normalise_plan,
 )
-from dtuca.tools.registry import CallerKind, ToolCtx, ToolError, tool
+from dtuca.tools.registry import CallerKind, ToolCtx, ToolError, missing_scope_fix, tool
 from dtuca.tools.templates import GetSharedPlanIn, GetSharedPlanOut, get_shared_plan
 
 HISTORY_LIMIT = 50
@@ -356,7 +356,9 @@ class ProfileOut(_Model):
 
 
 class GetMeOut(ProfileOut):
-    plans: list[PlanSummaryOut] = Field(description="Your plans, newest change first.")
+    plans: list[PlanSummaryOut] | None = Field(
+        description="Your plans, newest change first; null when the token lacks plans:read."
+    )
     max_plans: int
     scopes: list[str] = Field(description="What the token you used may do.")
     data_as_of: DataAsOf
@@ -388,15 +390,16 @@ def _user(session: Session, ctx: ToolCtx) -> m.AppUser:
     f"""
     Who you are acting for and their plans: programme (study line code), start term, language, and
     a summary of every plan (plan_id, title, version, visibility, item count). Start here to find a
-    plan_id. Needs a personal access token with `plans:read`.
+    plan_id. Any signed-in caller (DTU Compass sign-in or a personal access token) may call it:
+    `scopes` says what this connection may do, and the plan list needs `plans:read`.
     Typical sequence: get_me -> get_plan(plan_id) -> edit_plan.
     {_UNTRUSTED}
     """,
     auth="user",
-    scopes=_READ,
     http="POST",
 )
 def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
+    readable = "plans:read" in ctx.scopes
     with ctx.db() as s:
         user = _user(s, ctx)
         count = (  # only this plan's items: correlated, so no other user's rows are read
@@ -405,15 +408,24 @@ def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
             .where(m.PlanItem.plan_id == m.Plan.id)
             .scalar_subquery()
         )
-        rows = s.execute(
-            select(m.Plan, count)
-            .where(m.Plan.owner_id == ctx.user_id, m.Plan.template_kind.is_(None))
-            .order_by(m.Plan.updated_at.desc())
-        ).all()
+        rows = (
+            s.execute(
+                select(m.Plan, count)
+                .where(m.Plan.owner_id == ctx.user_id, m.Plan.template_kind.is_(None))
+                .order_by(m.Plan.updated_at.desc())
+            ).all()
+            if readable
+            else None
+        )
         profile = _profile(user)
+    steps = ["get_plan(plan_id) to read one, or create_plan to start a new one."]
+    if missing := sorted(set(_READ + _WRITE) - ctx.scopes):
+        steps.append(missing_scope_fix(ctx.caller, missing))
     return GetMeOut(
         **profile,
-        plans=[
+        plans=None
+        if rows is None
+        else [
             PlanSummaryOut(
                 plan_id=str(p.id),
                 title_untrusted=p.title,
@@ -427,7 +439,7 @@ def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
         max_plans=store.MAX_PLANS,
         scopes=sorted(ctx.scopes),
         data_as_of=ctx.data_as_of,
-        next_steps=["get_plan(plan_id) to read one, or create_plan to start a new one."],
+        next_steps=steps,
     )
 
 
