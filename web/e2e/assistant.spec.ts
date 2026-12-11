@@ -76,7 +76,7 @@ test("course page: the course is the page context, in Danish too", async ({ page
   expect((await sent(page, "/api/assistant/")).at(-1)).toEqual({ content: "Er det svært?", history: [], course_code: "00105" });
 });
 
-test("the dock: a failed download can be retried; while warming up it keeps focus and Escape cancels", async ({ page }) => {
+test("the dock: a failed download can be retried; while the panel loads it keeps focus and Escape cancels", async ({ page }) => {
   await signIn(page);
   await page.goto("/course/00105");
   const dock = page.locator('button[aria-controls="assistant-panel"]'); // the hook the home and search pages use
@@ -98,7 +98,7 @@ test("the dock: a failed download can be retried; while warming up it keeps focu
     await route.continue();
   });
   await dock.click();
-  await expect(dock).toHaveText("Compass AI warming up…");
+  await expect(dock).toHaveText("Opening the assistant…");
   await expect(dock).toHaveAttribute("aria-busy", "true");
   await expect(dock).toBeFocused();
   await page.keyboard.press("Escape");

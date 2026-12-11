@@ -12,8 +12,8 @@ export const buttonVariants = cva(
         outline: "border-input bg-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",
         secondary: "glass border-border-strong text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover",
         ghost: "border-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",
-        // Glass pill with an indigo glow; pair it with a sparkle icon (the assistant's entry points).
-        assistant: "glass border-glow/40 text-foreground shadow-[0_0_24px_-6px_var(--glow)] hover:border-glow/70 hover:bg-glass-hover",
+        // Deprecated (I-2): the assistant's entry points look like any secondary button now; use `secondary`. Kept for callers not yet moved.
+        assistant: "glass border-border-strong text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover",
         destructive: "border-destructive bg-transparent text-foreground hover:bg-glass-hover",
         link: "border-transparent text-link underline underline-offset-4 hover:no-underline",
       },
