@@ -78,3 +78,6 @@ def test_danish_filler_and_negated_day() -> None:
         "exclude_days": ["fri"],
         "workload_max": [LIGHT_WORKLOAD_MAX],
     }
+    # Neuter and adjective forms, as Danes write them (found by the launch-kit check).
+    for text in ("ikke for tungt", "ikke for svært", "lav arbejdsbyrde", "let arbejdsbyrde"):
+        assert fields(f"maskinlæring, {text}") == {"workload_max": [LIGHT_WORKLOAD_MAX]}, text

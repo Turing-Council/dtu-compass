@@ -53,7 +53,7 @@ _RAW_RULES: list[tuple[str, str, str | float]] = [
     (
         # Only explicit phrases: a bare "light" or "easy" is as likely a topic ("speed of light").
         r"\bnot too (?:heavy|hard|difficult|demanding)\b|\b(?:light|low) workload\b"
-        r"|\bikke for (?:tung|svær|hård)\b",
+        r"|\bikke for (?:tung|svær|hård)t?\b|\b(?:lav|let) arbejdsbyrde\b",
         "workload_max",
         LIGHT_WORKLOAD_MAX,
     ),
