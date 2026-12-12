@@ -390,3 +390,10 @@
 body:has(#assistant-dock) footer > :nth-last-child(2) {
   padding-bottom: 5.5rem;
 }
+
+/* Phones: the planner's bottom bar sits where the assistant's dock button would; lift the dock above it. */
+@media (width < 48rem) {
+  body:has([data-tour="plan-bar"]) #assistant-dock {
+    bottom: 3.5rem;
+  }
+}
