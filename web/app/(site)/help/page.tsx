@@ -22,10 +22,10 @@ export default async function HelpPage() {
   const video = existsSync(join(process.cwd(), "public", VIDEO));
   return (
     <InfoPage eyebrow={h.eyebrow} title={h.h1} lead={h.lead}>
-      {/* Starts the tour: components/tour-welcome.tsx listens for [data-tour-start]. */}
-      <button type="button" data-tour-start className={`${buttonVariants({ variant: "secondary", size: "lg" })} mt-6`}>
+      {/* #tour starts the tour (components/tour-welcome.tsx). */}
+      <a href={`${href("/search")}#tour`} className={`${buttonVariants({ variant: "secondary", size: "lg" })} mt-6`}>
         {t.tour.replay}
-      </button>
+      </a>
       {video && (
         // Muted, no autoplay, nothing downloaded until played; the captions are burned in (no audio track at all).
         <video controls muted playsInline preload="none" poster="/video/compass-demo.jpg" aria-label={h.video} className="mt-10 aspect-video w-full rounded-lg border">

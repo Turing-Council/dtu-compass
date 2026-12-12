@@ -8,7 +8,7 @@ const seen = (page: import("@playwright/test").Page) => page.evaluate(() => loca
 
 test("the tour runs across routes by mouse and keyboard, and finishing is remembered", async ({ page }) => {
   await page.goto("/about");
-  await page.getByRole("button", { name: "Take a 1-minute tour" }).click();
+  await page.getByRole("link", { name: "Take a 1-minute tour" }).click();
 
   const card = page.getByRole("dialog", { name: "Explore" });
   await expect(page).toHaveURL(/\/search$/);
@@ -44,7 +44,7 @@ test("the tour runs across routes by mouse and keyboard, and finishing is rememb
   await expect(last).toBeHidden();
   expect(await seen(page)).toBe("done");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Take a 1-minute tour" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Take a 1-minute tour" })).toHaveCount(0);
 });
 
 test("No thanks is remembered; the footer replays the tour and Escape skips it", async ({ page }) => {
@@ -52,9 +52,9 @@ test("No thanks is remembered; the footer replays the tour and Escape skips it",
   await page.getByRole("button", { name: "No thanks" }).click();
   expect(await seen(page)).toBe("skipped");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Take a 1-minute tour" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Take a 1-minute tour" })).toHaveCount(0);
 
-  await page.getByRole("contentinfo").getByRole("button", { name: "Replay the tour" }).click();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Replay the tour" }).click();
   await expect(page).toHaveURL(/\/search$/);
   const card = page.getByRole("dialog", { name: "Explore" });
   await expect(card).toBeFocused();
@@ -69,7 +69,7 @@ test("No thanks is remembered; the footer replays the tour and Escape skips it",
 test("/help replays the tour, in Danish too", async ({ page }) => {
   await page.goto("/da/help");
   await page.getByRole("button", { name: "Nej tak" }).click();
-  await page.getByRole("main").getByRole("button", { name: "Se rundvisningen igen" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Se rundvisningen igen" }).click();
   await expect(page).toHaveURL(/\/da\/search$/);
   await expect(page.getByRole("dialog", { name: "Udforsk" })).toContainText("1 / 7");
 });

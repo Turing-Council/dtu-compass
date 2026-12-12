@@ -35,8 +35,8 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
           <a href={href("/privacy")} className={link}>{t.footer.pages.privacy}</a>
           <a href={href("/connect")} className={link}>{t.footer.connect}</a>
           <a href={href("/help")} className={link}>{t.help.nav}</a>
-          {/* Starts the tour: components/tour-welcome.tsx listens for [data-tour-start]. */}
-          <button type="button" data-tour-start className={`${link} cursor-pointer text-left`}>{t.tour.replay}</button>
+          {/* #tour starts the tour (components/tour-welcome.tsx). */}
+          <a href={`${href("/search")}#tour`} className={link}>{t.tour.replay}</a>
           <a href="https://github.com/Turing-Council/dtu-compass" className={link}>{t.footer.github}</a>
           <a href="https://kurser.dtu.dk" className={link}>{t.footer.dtu}</a>
         </nav>

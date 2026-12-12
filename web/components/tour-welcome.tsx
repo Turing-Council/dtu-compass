@@ -25,8 +25,8 @@ function go(n: number, course: string, prefix: string): number | null {
 
 /**
  * The tour's entry (I-6): a small, skippable welcome on a first visit, the running tour (its code loads only then), and
- * replay from any `[data-tour-start]` button (footer, /help). `course` is the demo course, `prefix` the locale's path
- * prefix ("" or "/da").
+ * replay from any link to `/search#tour` (footer, /help): a plain link, so a click before this island has loaded still
+ * lands on a page that starts the tour. `course` is the demo course, `prefix` the locale's path prefix ("" or "/da").
  */
 export default function TourWelcome({ s, course, prefix }: { s: TourStrings; course: string; prefix: string }) {
   const [step, setStep] = useState<number | null>(null);
@@ -34,18 +34,20 @@ export default function TourWelcome({ s, course, prefix }: { s: TourStrings; cou
   const [Tour, setTour] = useState<ComponentType<TourProps> | null>(null);
 
   useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect -- storage is readable only after hydration */
-    setStep(readStep(sessionStorage));
-    setWelcome(shouldWelcome(localStorage, sessionStorage));
-    /* eslint-enable react-hooks/set-state-in-effect */
-    const onClick = (e: MouseEvent) => {
-      if (!(e.target instanceof Element && e.target.closest("[data-tour-start]"))) return;
+    const fromHash = () => {
+      if (location.hash !== "#tour") return;
+      history.replaceState(history.state, "", location.pathname + location.search);
       track("tour_start");
       setWelcome(false);
       setStep(go(0, course, prefix));
     };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    /* eslint-disable react-hooks/set-state-in-effect -- storage is readable only after hydration */
+    setStep(readStep(sessionStorage));
+    setWelcome(shouldWelcome(localStorage, sessionStorage));
+    fromHash();
+    /* eslint-enable react-hooks/set-state-in-effect */
+    addEventListener("hashchange", fromHash); // the link clicked on /search itself
+    return () => removeEventListener("hashchange", fromHash);
   }, [course, prefix]);
 
   useEffect(() => {
@@ -69,9 +71,9 @@ export default function TourWelcome({ s, course, prefix }: { s: TourStrings; cou
         {s.welcome}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" data-tour-start className={buttonVariants()}>
+        <a href={`${prefix}/search#tour`} className={buttonVariants()}>
           {s.take}
-        </button>
+        </a>
         <button type="button" className={buttonVariants({ variant: "ghost" })} onClick={() => end("skipped")}>
           {s.noThanks}
         </button>

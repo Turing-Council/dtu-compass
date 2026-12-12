@@ -75,10 +75,15 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
         sp.hidden = false;
         Object.assign(sp.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + 2 * pad}px`, height: `${r.height + 2 * pad}px` });
         let top = r.bottom + pad + m; // below the zone
+        let left = Math.min(Math.max(m, r.left), vw - cw - m);
         if (top + ch > vh - m) top = r.top - pad - m - ch; // above it
-        if (top < m) top = vh - ch - m; // neither fits (a tall zone, a phone): the bottom of the screen
+        if (top < m && vw - r.right - pad - m >= cw + m) {
+          // A tall zone with room beside it (wide screens): to its right.
+          left = r.right + pad + m;
+          top = Math.min(Math.max(m, r.top), vh - ch - m);
+        } else if (top < m) top = vh - ch - m; // otherwise (phones): the bottom of the screen
         c.style.top = `${top}px`;
-        c.style.left = `${Math.min(Math.max(m, r.left), vw - cw - m)}px`;
+        c.style.left = `${left}px`;
       });
     };
     place();
