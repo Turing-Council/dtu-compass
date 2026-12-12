@@ -63,5 +63,12 @@ export function endTour(local: Store, session: Store, how: "done" | "skipped"): 
   set(session, STEP_KEY, null);
 }
 
+/** Stops the tour without remembering it (the student left its page): the welcome can come back on a later visit. */
+export const clearStep = (session: Store) => set(session, STEP_KEY, null);
+
 /** The unprefixed path a step runs on. */
 export const stepPath = (step: TourStep, course: string) => step.path.replace("{course}", encodeURIComponent(course));
+
+/** Whether `pathname` (with or without the /da prefix) is the page step `n` runs on. */
+export const onStepPage = (n: number, course: string, pathname: string) =>
+  (pathname.replace(/^\/da(?=\/|$)/, "") || "/") === stepPath(STEPS[n], course);

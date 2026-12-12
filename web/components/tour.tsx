@@ -42,12 +42,6 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onEnd("skipped");
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [onEnd]);
-
-  useEffect(() => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let scrolled = false;
     let frame = 0;
@@ -82,7 +76,8 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
           left = r.right + pad + m;
           top = Math.min(Math.max(m, r.top), vh - ch - m);
         } else if (top < m) top = vh - ch - m; // otherwise (phones): the bottom of the screen
-        c.style.top = `${top}px`;
+        // Always on screen, also while the page scrolls to a zone that is still off it.
+        c.style.top = `${Math.min(Math.max(m, top), vh - ch - m)}px`;
         c.style.left = `${left}px`;
       });
     };
@@ -113,7 +108,10 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
         aria-describedby="tour-body tour-keys"
         tabIndex={-1}
         onKeyDown={(e) => {
-          if (e.key === "ArrowRight" || (e.key === "Enter" && e.target === e.currentTarget)) next();
+          // Only while focus is in the card: Escape in the page (a menu, the assistant) is not a skip.
+          if (e.defaultPrevented) return;
+          if (e.key === "Escape") onEnd("skipped");
+          else if (e.key === "ArrowRight" || (e.key === "Enter" && e.target === e.currentTarget)) next();
           else if (e.key === "ArrowLeft" && step > 0) onGo(step - 1);
           else return;
           e.preventDefault();

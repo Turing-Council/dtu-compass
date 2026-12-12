@@ -13,13 +13,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const VIDEO = "/video/compass-demo.mp4";
+const POSTER = "/video/compass-demo.jpg";
+const inPublic = (path: string) => existsSync(join(process.cwd(), "public", path));
 
 /** I-6: "How to use DTU Compass": one short section per part of the app, each linking to it, and the tour's replay. */
 export default async function HelpPage() {
   const { t, href } = await getI18n();
   const h = t.help;
-  // VIDEO SLOT (I-6): the product video, once web/public/video/compass-demo.mp4 (and its poster .jpg) exist. Until then nothing renders.
-  const video = existsSync(join(process.cwd(), "public", VIDEO));
+  // VIDEO SLOT (I-6): the product video, once web/public/video/compass-demo.mp4 exists (its poster .jpg is optional). Until then nothing renders.
+  const video = inPublic(VIDEO);
   return (
     <InfoPage eyebrow={h.eyebrow} title={h.h1} lead={h.lead}>
       {/* #tour starts the tour (components/tour-welcome.tsx). */}
@@ -28,7 +30,7 @@ export default async function HelpPage() {
       </a>
       {video && (
         // Muted, no autoplay, nothing downloaded until played; the captions are burned in (no audio track at all).
-        <video controls muted playsInline preload="none" poster="/video/compass-demo.jpg" aria-label={h.video} className="mt-10 aspect-video w-full rounded-lg border">
+        <video controls muted playsInline preload="none" poster={inPublic(POSTER) ? POSTER : undefined} aria-label={h.video} className="mt-10 aspect-video w-full rounded-lg border">
           <source src={VIDEO} type="video/mp4" />
         </video>
       )}

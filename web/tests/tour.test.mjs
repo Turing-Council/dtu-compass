@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { endTour, goTo, readStep, SEEN_KEY, shouldWelcome, STEP_KEY, STEPS, stepPath } from "../lib/tour.ts";
+import { clearStep, endTour, goTo, onStepPage, readStep, SEEN_KEY, shouldWelcome, STEP_KEY, STEPS, stepPath } from "../lib/tour.ts";
 import { dictionaries } from "../lib/i18n.ts";
 
 /** A Storage stand-in; `broken` throws like a disabled one. */
@@ -61,6 +61,20 @@ test("steps cross the routes in order, on the demo course", () => {
     STEPS.map((s) => stepPath(s, "02105")),
     ["/search", "/course/02105", "/course/02105", "/course/02105", "/plan", "/plan", "/connect"],
   );
+});
+
+test("a step shows only on its own page, in either language; leaving clears it without remembering", () => {
+  assert.equal(onStepPage(0, "02105", "/search"), true);
+  assert.equal(onStepPage(0, "02105", "/da/search"), true);
+  assert.equal(onStepPage(1, "02105", "/course/02105"), true);
+  assert.equal(onStepPage(1, "02105", "/da/course/02105"), true);
+  assert.equal(onStepPage(1, "02105", "/plan"), false); // followed a nav link mid-tour
+  assert.equal(onStepPage(1, "02105", "/course/02105/2024-2025"), false);
+  assert.equal(onStepPage(1, "02105", "/dahl/course/02105"), false);
+  const [local, session] = [store(), store({ [STEP_KEY]: "1" })];
+  clearStep(session);
+  assert.equal(readStep(session), null);
+  assert.equal(shouldWelcome(local, session), true); // not finished or skipped: the welcome may come back later
 });
 
 test("every step has a title and a body in both languages", () => {

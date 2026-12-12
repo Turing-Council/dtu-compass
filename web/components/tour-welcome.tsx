@@ -1,11 +1,12 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { type ComponentType, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { track } from "@/lib/events";
 import type { Dict } from "@/lib/i18n";
-import { endTour, goTo, readStep, shouldWelcome, STEPS, stepPath } from "@/lib/tour";
+import { clearStep, endTour, goTo, onStepPage, readStep, shouldWelcome, STEPS, stepPath } from "@/lib/tour";
 import type { TourProps } from "./tour";
 
 export type TourStrings = Dict["tour"];
@@ -17,9 +18,8 @@ export type TourStrings = Dict["tour"];
 function go(n: number, course: string, prefix: string): number | null {
   const step = goTo(sessionStorage, n);
   track("tour_step", { n: step + 1 });
-  const path = stepPath(STEPS[step], course);
-  if ((location.pathname.replace(/^\/da(?=\/|$)/, "") || "/") === path) return step;
-  location.assign(prefix + path);
+  if (onStepPage(step, course, location.pathname)) return step;
+  location.assign(prefix + stepPath(STEPS[step], course));
   return null;
 }
 
@@ -32,6 +32,8 @@ export default function TourWelcome({ s, course, prefix }: { s: TourStrings; cou
   const [step, setStep] = useState<number | null>(null);
   const [welcome, setWelcome] = useState(false);
   const [Tour, setTour] = useState<ComponentType<TourProps> | null>(null);
+  const [lift, setLift] = useState(0);
+  const pathname = usePathname(); // changes on a client-side navigation, where this island stays mounted
 
   useEffect(() => {
     const fromHash = () => {
@@ -51,6 +53,23 @@ export default function TourWelcome({ s, course, prefix }: { s: TourStrings; cou
   }, [course, prefix]);
 
   useEffect(() => {
+    // Off the step's page (the student followed a link mid-tour): the tour ends quietly, nothing remembered.
+    if (step === null || onStepPage(step, course, location.pathname)) return;
+    clearStep(sessionStorage);
+    setStep(null); // eslint-disable-line react-hooks/set-state-in-effect -- the page is known only in the browser
+  }, [step, course, pathname]);
+
+  useEffect(() => {
+    if (!welcome) return;
+    // Above the assistant dock when the page has one; the dock is put in <body> once /api/auth/me answers, maybe later.
+    const measure = () => setLift(document.getElementById("assistant-dock")?.offsetHeight ?? 0);
+    measure();
+    const watch = new MutationObserver(measure);
+    watch.observe(document.body, { childList: true });
+    return () => watch.disconnect();
+  }, [welcome]);
+
+  useEffect(() => {
     // A failed download (offline, a new deploy) just leaves the tour hidden; the next page load retries.
     if (step !== null && !Tour) void import("./tour").then((m) => setTour(() => m.default), () => {});
   }, [step, Tour]);
@@ -62,11 +81,15 @@ export default function TourWelcome({ s, course, prefix }: { s: TourStrings; cou
     setWelcome(false);
   };
 
-  if (step !== null) return Tour && <Tour s={s} step={step} onGo={(n) => setStep(go(n, course, prefix))} onEnd={end} />;
+  if (step !== null) return Tour && onStepPage(step, course, pathname) && <Tour s={s} step={step} onGo={(n) => setStep(go(n, course, prefix))} onEnd={end} />;
   if (!welcome) return null;
-  // In <body>: the footer is always dark (scheme-dark), the prompt follows the theme.
+  // In <body>, so it follows the theme (the footer is always dark).
   return createPortal(
-    <section aria-labelledby="tour-welcome" className="fixed inset-x-4 bottom-4 z-50 rounded-lg border border-border-strong bg-popover p-4 text-popover-foreground shadow-[0_8px_24px_var(--focus-shadow)] sm:right-auto sm:max-w-sm">
+    <section
+      aria-labelledby="tour-welcome"
+      style={{ bottom: lift + 16 }}
+      className="fixed inset-x-4 z-50 rounded-lg border border-border-strong bg-popover p-4 text-popover-foreground shadow-[0_8px_24px_var(--focus-shadow)] sm:right-auto sm:max-w-sm"
+    >
       <p id="tour-welcome" className="text-caption">
         {s.welcome}
       </p>

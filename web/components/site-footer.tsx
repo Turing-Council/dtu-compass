@@ -14,6 +14,7 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
   const date = new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const link = "inline-flex min-h-6 items-center justify-self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"; // 24 px high: WCAG 2.5.8
   return (
+    <>
     <footer className="scheme-dark mt-auto border-t bg-background text-foreground">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-4">
@@ -53,8 +54,10 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
           <div key={c} className={`flex-1 ${c}`} />
         ))}
       </div>
-      {/* I-6: the demo course 02105 has grades and evaluations in production; e2e sets TOUR_COURSE to a fictional one. */}
-      <TourIsland s={t.tour} course={process.env.TOUR_COURSE || "02105"} prefix={locale === "da" ? "/da" : ""} />
     </footer>
+    {/* I-6: outside <footer>, whose last children globals.css counts. The demo course 02105 has grades and
+        evaluations in production; e2e sets TOUR_COURSE to a fictional one. */}
+    <TourIsland s={t.tour} course={process.env.TOUR_COURSE || "02105"} prefix={locale === "da" ? "/da" : ""} />
+    </>
   );
 }
