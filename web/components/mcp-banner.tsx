@@ -21,7 +21,7 @@ export function McpBanner({ i18n }: { i18n: I18n }) {
         </div>
         <Link
           href={i18n.href("/connect")}
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border bg-background px-3 text-xs font-medium whitespace-nowrap transition-colors hover:border-border-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border bg-background px-3 text-xs font-medium whitespace-nowrap transition-colors hover:border-border-hover"
         >
           {b.cta}
           <ArrowRight aria-hidden className="size-3.5" />

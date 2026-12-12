@@ -149,7 +149,7 @@ export default async function ConnectPage() {
 function Code({ text, copy, wrap }: { text: string; copy: { label: string; done: string }; wrap?: boolean }) {
   return (
     <div className="flex items-center gap-2 rounded-md border bg-muted py-2 pr-2 pl-3">
-      <pre className={`min-w-0 flex-1 py-1 font-mono text-caption text-foreground ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}>
+      <pre className={`min-w-0 flex-1 py-1 font-mono text-caption text-foreground ${wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "overflow-x-auto whitespace-pre"}`}>
         <code className="select-all">{text}</code>
       </pre>
       <CopyButton text={text} label={copy.label} done={copy.done} size="sm" />

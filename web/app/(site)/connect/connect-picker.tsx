@@ -34,7 +34,7 @@ export function ConnectPicker({
               <Tabs.Tab
                 key={c.id}
                 value={c.id}
-                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-transparent px-3 text-caption whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-active:border-border data-active:bg-background data-active:text-foreground"
+                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-transparent px-3 text-caption whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground data-active:border-border data-active:bg-background data-active:text-foreground"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG mark */}
                 <img src={c.icon} alt="" width={20} height={20} className="size-5" />
@@ -57,7 +57,7 @@ export function ConnectPicker({
         </fieldset>
       </div>
       {clients.map((c) => (
-        <Tabs.Panel key={c.id} value={c.id} className="mt-6 border-t pt-6 focus-visible:outline-none">
+        <Tabs.Panel key={c.id} value={c.id} className="mt-6 border-t pt-6">
           {panels[`${c.id}:${access}`]}
         </Tabs.Panel>
       ))}

@@ -63,18 +63,16 @@ export function CourseCard({
         )}
       </p>
       {/* The sample size lives in each value's tooltip and screen-reader text, not on the card (the course page shows it). */}
-      <dl className="mt-auto grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 @lg:grid-cols-4">
-        {noNumbers ? (
-          <p className="col-span-full text-caption text-muted-foreground">{r.none}</p>
-        ) : (
-          <>
+      {noNumbers ? (
+        <p className="mt-auto border-t pt-4 text-caption text-muted-foreground">{r.none}</p>
+      ) : (
+        <dl className="mt-auto grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 @lg:grid-cols-4">
             <Metric label={r.avgGrade} value={hidden || passFail || few ? null : fixed(c.avg_grade, 1, tag)} missing={hidden ? r.hidden : passFail ? r.passFailShort : few ? r.tooFew : t.common.noData} fill={c.avg_grade == null ? 0 : (c.avg_grade + 3) / 15} sample={grades} />
             <Metric label={r.passRate} value={hidden || few ? null : fixed(c.pass_pct, 0, tag)} unit="%" missing={withheld ?? t.common.noData} fill={(c.pass_pct ?? 0) / 100} sample={grades} />
             <Metric label={r.rating} value={fixed(c.rating, 1, tag)} missing={t.common.noData} fill={(c.rating ?? 0) / 5} steps sample={evals} />
             <Metric label={r.workload} value={c.workload == null ? null : r.workloadShort[Math.min(4, Math.max(0, Math.round(c.workload) - 1))]} missing={t.common.noData} fill={(c.workload ?? 0) / 5} steps warm sample={evals} />
-          </>
-        )}
-      </dl>
+        </dl>
+      )}
       {actions}
     </li>
   );
