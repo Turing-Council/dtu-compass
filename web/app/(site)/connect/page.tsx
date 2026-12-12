@@ -28,7 +28,7 @@ export default async function ConnectPage() {
       <h1 className="mt-3 text-h1 text-balance">{c.title}</h1>
       <p className="mt-4 text-muted-foreground">{c.lead}</p>
 
-      <div className="glass mt-8 flex items-center gap-3 rounded-lg border p-5">
+      <div data-tour="connect" className="glass mt-8 flex items-center gap-3 rounded-lg border p-5">
         <div className="min-w-0 flex-1">
           <p className="label-mono text-muted-foreground">{c.serverUrl}</p>
           <code className="mt-2 block font-mono text-body break-all select-all">{url}</code>

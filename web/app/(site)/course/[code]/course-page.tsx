@@ -181,7 +181,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
             </p>
             <div className="mt-6 flex flex-wrap items-start gap-3">
               {/* CRS-03: filled in by the browser (plans are local); the space is kept so nothing jumps when it appears. */}
-              <div className="min-h-11 min-w-40">
+              <div data-tour="add-to-plan" className="min-h-11 min-w-40">
                 <PlanIsland code={c.code} periods={c.offered_periods} locale={locale} s={islandStrings(i18n)} />
               </div>
               {/* CRS-03 / PLAN-11: starts a comparison with this course; /compare has the box for the other codes. Same for every viewer. */}

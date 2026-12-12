@@ -975,7 +975,7 @@ function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; loca
   return (
     <>
     {!onCancel && <Example s={s} locale={locale} tn={tn} start={tplStart} full={full} onCreate={onCreate} />}
-    <section aria-labelledby="start-h" className="mt-8">
+    <section data-tour="plan-start" aria-labelledby="start-h" className="mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h2 id="start-h" className="text-[1.375rem] font-semibold leading-tight">

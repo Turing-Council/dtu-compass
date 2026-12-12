@@ -1,3 +1,4 @@
+import { TourIsland } from "@/components/tour-island";
 import { getI18n } from "@/lib/i18n-server";
 
 const LINES = ["bg-accent-hcai", "bg-accent-mmc", "bg-accent-as", "bg-accent-cse"];
@@ -13,6 +14,7 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
   const date = new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const link = "inline-flex min-h-6 items-center justify-self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"; // 24 px high: WCAG 2.5.8
   return (
+    <>
     <footer className="scheme-dark mt-auto border-t bg-background text-foreground">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-4">
@@ -33,6 +35,9 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
           <a href={href("/data")} className={link}>{t.footer.pages.data}</a>
           <a href={href("/privacy")} className={link}>{t.footer.pages.privacy}</a>
           <a href={href("/connect")} className={link}>{t.footer.connect}</a>
+          <a href={href("/help")} className={link}>{t.help.nav}</a>
+          {/* #tour starts the tour (components/tour-welcome.tsx). */}
+          <a href={`${href("/search")}#tour`} className={link}>{t.tour.replay}</a>
           <a href="https://github.com/Turing-Council/dtu-compass" className={link}>{t.footer.github}</a>
           <a href="https://kurser.dtu.dk" className={link}>{t.footer.dtu}</a>
         </nav>
@@ -50,5 +55,9 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
         ))}
       </div>
     </footer>
+    {/* I-6: outside <footer>, whose last children globals.css counts. The demo course 02105 has grades and
+        evaluations in production; e2e sets TOUR_COURSE to a fictional one. */}
+    <TourIsland s={t.tour} course={process.env.TOUR_COURSE || "02105"} prefix={locale === "da" ? "/da" : ""} />
+    </>
   );
 }
