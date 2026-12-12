@@ -1,160 +1,158 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { listTools } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
+import { type Access, ConnectPicker } from "./connect-picker";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getI18n();
   return { title: t.connect.title, description: t.connect.description, alternates: alternates(locale, "/connect") };
 }
 
-/** AGT-12: how to add the public MCP server to an AI client, and the tools it offers (live from the registry). */
+type Step = { text: string; code?: string };
+type ClientId = "claude" | "chatgpt" | "claudeCode" | "codex" | "cursor" | "vscode";
+
+/**
+ * AGT-12: how to add DTU Compass to an AI client over MCP. One picker: the client, and whether it gets course data
+ * only (the public server) or the student's plans too (the signed-in server, OAuth). Steps, address and an
+ * agent prompt follow the choice.
+ */
 export default async function ConnectPage() {
   const { t } = await getI18n();
   const c = t.connect;
-  const a = t.connectAccount;
+  const publicUrl = new URL("/mcp/public", process.env.SITE_URL || "http://localhost:3000").toString();
+  const accountUrl = new URL("/mcp", publicUrl).toString(); // the signed-in server (OAuth), for the student's own plans
   const copy = { label: c.copy, done: c.copied };
-  const url = new URL("/mcp/public", process.env.SITE_URL || "http://localhost:3000").toString();
-  const accountUrl = new URL("/mcp", url).toString(); // the signed-in server (OAuth), for the student's own plans
-  const tools = await listTools().catch(() => null);
+
+  const clients: { id: ClientId; name: string; icon: string; agent: boolean }[] = [
+    { id: "claude", name: c.claudeName, icon: "/brands/claude.svg", agent: false },
+    { id: "chatgpt", name: "ChatGPT", icon: "/brands/chatgpt.svg", agent: false },
+    { id: "claudeCode", name: "Claude Code", icon: "/brands/claude-code.svg", agent: true },
+    { id: "codex", name: "Codex", icon: "/brands/codex.svg", agent: true },
+    { id: "cursor", name: "Cursor", icon: "/brands/cursor.svg", agent: true },
+    { id: "vscode", name: "VS Code", icon: "/brands/vscode.svg", agent: true },
+  ];
+
+  const steps = (id: ClientId, access: Access, url: string): Step[] => {
+    const code: Partial<Record<ClientId, string>> = {
+      claudeCode: `claude mcp add --transport http dtu-compass ${url}`,
+      codex: `codex mcp add dtu-compass --url ${url}`,
+      cursor: JSON.stringify({ mcpServers: { "dtu-compass": { url } } }, null, 2),
+      vscode: JSON.stringify({ servers: { "dtu-compass": { type: "http", url } } }, null, 2),
+    };
+    const list: Step[] = c.steps[id].map((text, i) => ({ text, code: i === 0 ? code[id] : undefined }));
+    const extra = id === "chatgpt" && access === "public" ? c.chatgptPublic : access === "account" ? c.signIn[id] : null;
+    if (extra) list.splice(list.length - 1, 0, { text: extra });
+    if (id === "claudeCode" && access === "account") list[list.length - 1] = { text: c.askNow }; // already started to sign in
+    return list;
+  };
+
+  const panel = (client: (typeof clients)[number], access: Access) => {
+    const url = access === "account" ? accountUrl : publicUrl;
+    return (
+      <div className="flex max-w-2xl flex-col gap-5">
+        <div>
+          <h2 className="text-h2">{c.addTo(client.name)}</h2>
+          {client.id === "claude" && <p className="mt-1 text-caption text-muted-foreground">{c.claudeSub}</p>}
+          <p className="mt-3 text-muted-foreground">{c.body[access]}</p>
+        </div>
+        <div>
+          <Code text={url} copy={copy} />
+          <p className="mt-2 text-caption font-normal text-muted-foreground">{c.note[access]}</p>
+        </div>
+        <ol className="flex flex-col gap-3">
+          {steps(client.id, access, url).map((s, i) => (
+            <li key={s.text} className="flex gap-3">
+              <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background tabular-nums">
+                {i + 1}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <p>{s.text}</p>
+                {s.code && <Code text={s.code} copy={copy} />}
+              </div>
+            </li>
+          ))}
+        </ol>
+        {client.id === "chatgpt" && <p className="text-caption font-normal text-muted-foreground">{c.chatgptPlan}</p>}
+        {access === "account" && <p className="text-caption font-normal text-muted-foreground">{c.check}</p>}
+        {client.agent && (
+          <div>
+            <p className="font-medium">{c.promptLabel}</p>
+            <div className="mt-2">
+              <Code text={c.prompt(url, access === "account")} copy={copy} wrap />
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const panels: Record<string, ReactNode> = {};
+  for (const client of clients) for (const access of ["public", "account"] as const) panels[`${client.id}:${access}`] = panel(client, access);
 
   return (
-    // Same outer grid as every other page; the reading column stays narrow inside it.
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 md:py-14">
       <div className="max-w-3xl">
-      <p className="label-mono text-muted-foreground">{c.eyebrow}</p>
-      <h1 className="mt-3 text-h1 text-balance">{c.title}</h1>
-      <p className="mt-4 text-muted-foreground">{c.lead}</p>
-
-      <div data-tour="connect" className="glass mt-8 flex items-center gap-3 rounded-lg border p-5">
-        <div className="min-w-0 flex-1">
-          <p className="label-mono text-muted-foreground">{c.serverUrl}</p>
-          <code className="mt-2 block font-mono text-body break-all select-all">{url}</code>
+        <p className="label-mono text-muted-foreground">{c.eyebrow}</p>
+        <h1 className="mt-3 text-h1 text-balance">{c.h1}</h1>
+        <p className="mt-4 max-w-2xl text-muted-foreground">{c.lead}</p>
+        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <CopyButton text={c.prompt(publicUrl, false)} label={c.onboard} done={c.copied} />
+          <p className="text-caption font-normal text-muted-foreground">{c.onboardHint}</p>
         </div>
-        <CopyButton text={url} label={c.copyUrl} done={c.copied} />
       </div>
 
-      <Client name="Claude Code">
-        <p>{c.claudeCode}</p>
-        <Code copy={copy}>{`claude mcp add --transport http dtu-compass ${url}`}</Code>
-      </Client>
-      <Client name={c.claudeDesktop}>
-        <p>
-          {c.claudeDesktopBody[0]}
-          <b>{c.claudeDesktopBody[1]}</b>
-          {c.claudeDesktopBody[2]}
-        </p>
-      </Client>
-      <Client name="ChatGPT">
-        <p>
-          {c.chatgptBody[0]}
-          <b>{c.chatgptBody[1]}</b>
-          {c.chatgptBody[2]}
-          <b>{c.chatgptBody[3]}</b>
-          {c.chatgptBody[4]}
-          <b>{c.chatgptBody[5]}</b>
-          {c.chatgptBody[6]}
-        </p>
-      </Client>
-      <Client name="Cursor">
-        <p>
-          {c.cursorBody[0]}
-          <code className="font-mono">~/.cursor/mcp.json</code>
-          {c.cursorBody[1]}
-          <code className="font-mono">.cursor/mcp.json</code>
-          {c.cursorBody[2]}
-        </p>
-        <Code copy={copy}>{JSON.stringify({ mcpServers: { "dtu-compass": { url } } }, null, 2)}</Code>
-      </Client>
-      <Client name="VS Code">
-        <p>
-          {c.vscodeBody[0]}
-          <code className="font-mono">.vscode/mcp.json</code>
-          {c.vscodeBody[1]}
-        </p>
-        <Code copy={copy}>{JSON.stringify({ servers: { "dtu-compass": { type: "http", url } } }, null, 2)}</Code>
-      </Client>
-
-      {/* I-3: the signed-in connector only shows the plan tools when the client was granted both scopes. */}
-      <section aria-labelledby="account-h" className="mt-12 border-t pt-6">
-        <h2 id="account-h" className="text-h2">
-          {a.title}
-        </h2>
-        <p className="mt-4 text-muted-foreground">{a.body}</p>
-        <div className="mt-4">
-          <Code copy={copy}>{accountUrl}</Code>
-        </div>
-        <h3 className="mt-6 text-lg font-semibold tracking-[-0.01em]">{a.grantTitle}</h3>
-        <dl className="mt-3 flex flex-col gap-2">
-          {a.grant.map(([scope, what]) => (
-            <div key={scope} className="flex flex-wrap gap-x-2">
-              <dt className="font-mono text-caption">{scope}</dt>
-              <dd className="text-muted-foreground">{what}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-3 text-caption font-normal text-muted-foreground">{a.grantHint}</p>
-        <h3 className="mt-6 text-lg font-semibold tracking-[-0.01em]">{a.checkTitle}</h3>
-        <p className="mt-2 text-muted-foreground">
-          {a.check[0]}
-          <code className="font-mono text-foreground">{a.check[1]}</code>
-          {a.check[2]}
-        </p>
+      <section data-tour="connect" aria-label={c.pick} className="mt-10 rounded-lg border bg-card p-5 sm:p-8">
+        <ConnectPicker
+          clients={clients.map(({ id, name, icon }) => ({ id, name, icon }))}
+          panels={panels}
+          pick={c.pick}
+          accessLabel={c.accessLabel}
+          accessNames={c.access}
+        />
       </section>
 
-      <section aria-labelledby="tools-h" className="mt-12 border-t pt-6">
-        <h2 id="tools-h" className="text-h2">
-          {c.tools}
-        </h2>
-        {tools ? (
-          <dl className="mt-4 border-t">
-            {tools.map((t) => (
-              <div key={t.name} className="grid gap-1 border-b py-4 sm:grid-cols-[11rem_1fr] sm:gap-6">
-                <dt className="label-mono self-start pt-0.5 normal-case [overflow-wrap:anywhere]">{t.name}</dt>
-                <dd className="text-caption font-normal text-muted-foreground">{t.description.split("\n\n")[0].replace(/\n/g, " ")}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p className="mt-4 text-muted-foreground">{c.toolsDown}</p>
-        )}
-      </section>
-
-      <section aria-labelledby="try-h" className="mt-12">
+      <section aria-labelledby="try-h" className="mt-14">
         <h2 id="try-h" className="text-h2">
           {c.ask}
         </h2>
-        <ul className="mt-4 flex list-disc flex-col gap-3 pl-5 marker:text-muted-foreground">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {c.examples.map((e) => (
-            <li key={e} className="text-muted-foreground">
-              {e}
-            </li>
+            <div key={e.title} className="rounded-lg border bg-card p-5">
+              <h3 className="font-medium">{e.title}</h3>
+              <ul className="mt-2 flex flex-col gap-1.5 text-caption font-normal text-muted-foreground">
+                {e.qs.map((q) => (
+                  <li key={q}>“{q}”</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="reach-h" className="mt-14 border-t pt-10">
+        <h2 id="reach-h" className="text-h2">
+          {c.reachTitle}
+        </h2>
+        <ul className="mt-4 flex max-w-2xl list-disc flex-col gap-3 pl-5 text-muted-foreground marker:text-muted-foreground">
+          {c.reach.map((r) => (
+            <li key={r}>{r}</li>
           ))}
         </ul>
       </section>
-      </div>
     </div>
   );
 }
 
-function Client({ name, children }: { name: string; children: ReactNode }) {
+/** An address, command or config to copy. One line scrolls sideways instead of wrapping into what looks like two commands. */
+function Code({ text, copy, wrap }: { text: string; copy: { label: string; done: string }; wrap?: boolean }) {
   return (
-    <section className="mt-6 rounded-lg border bg-card p-5 sm:p-6">
-      <h2 className="text-lg font-semibold tracking-[-0.01em]">{name}</h2>
-      <div className="mt-2 flex flex-col gap-3 text-muted-foreground [&_b]:font-medium [&_b]:text-foreground">{children}</div>
-    </section>
-  );
-}
-
-function Code({ children, copy }: { children: string; copy: { label: string; done: string } }) {
-  return (
-    <div className="flex items-start gap-2 rounded-md border bg-muted p-3">
-      <pre className="min-w-0 flex-1 font-mono text-caption whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
-        <code className="select-all">{children}</code>
+    <div className="flex items-center gap-2 rounded-md border bg-muted py-2 pr-2 pl-3">
+      <pre className={`min-w-0 flex-1 py-1 font-mono text-caption text-foreground ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}>
+        <code className="select-all">{text}</code>
       </pre>
-      <CopyButton text={children} label={copy.label} done={copy.done} />
+      <CopyButton text={text} label={copy.label} done={copy.done} size="sm" />
     </div>
   );
 }

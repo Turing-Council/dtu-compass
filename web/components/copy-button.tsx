@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 const noop = () => () => {};
 
 /** "Copy" for a snippet. Renders nothing until hydrated (the text is selectable without JS anyway). */
-export function CopyButton({ text, label = "Copy", done = "Copied" }: { text: string; label?: string; done?: string }) {
+export function CopyButton({ text, label = "Copy", done = "Copied", size = "lg" }: { text: string; label?: string; done?: string; size?: "sm" | "lg" }) {
   const ready = useSyncExternalStore(noop, () => true, () => false); // false on the server, true once hydrated
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -19,7 +19,7 @@ export function CopyButton({ text, label = "Copy", done = "Copied" }: { text: st
     <button
       type="button"
       onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}
-      className={buttonVariants({ variant: "secondary", size: "lg" })}
+      className={buttonVariants({ variant: "secondary", size })}
     >
       <span aria-live="polite">{copied ? done : label}</span>
     </button>
