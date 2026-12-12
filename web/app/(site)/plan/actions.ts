@@ -10,7 +10,7 @@ import { getI18n } from "@/lib/i18n-server";
 import { cleanPlan, type FixOp, type Plan, stripGrades, TERM } from "@/lib/plan";
 import { type Bucket, clientKey, inCidrs, take } from "@/lib/rate-limit";
 
-// SEC-03, interim: the same per-client limit and configuration as app/(site)/discover/actions.tsx (see there),
+// SEC-03, interim: the same per-client limit and configuration as app/(search)/search/actions.tsx (see there),
 // with its own buckets. A check costs 1 point; the planner checks after every change, debounced.
 const PER_MINUTE = Number(process.env.DISCOVER_RATE_PER_MINUTE) || 600;
 const buckets = new Map<string, Bucket>();

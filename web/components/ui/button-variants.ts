@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority"
 
-// Split from button.tsx so client code that only needs the classes (e.g. /discover) doesn't pull in Base UI or `cn` (tailwind-merge, ~27 KB gzip).
+// Split from button.tsx so client code that only needs the classes (e.g. the Explore island) doesn't pull in Base UI or `cn` (tailwind-merge, ~27 KB gzip).
 // Use it without `cn` and add extra classes by concatenation only when they don't conflict with the variant's border or bg.
 // The base has no border colour: every variant sets its own, so the variant wins without `cn` (a base `border-transparent` would beat `border-border-strong` in the generated CSS).
 export const buttonVariants = cva(
@@ -12,8 +12,8 @@ export const buttonVariants = cva(
         outline: "border-input bg-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",
         secondary: "glass border-border-strong text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover",
         ghost: "border-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",
-        // Glass pill with an indigo glow; pair it with a sparkle icon (the assistant's entry points).
-        assistant: "glass border-glow/40 text-foreground shadow-[0_0_24px_-6px_var(--glow)] hover:border-glow/70 hover:bg-glass-hover",
+        // Deprecated (I-2): the assistant's entry points look like any secondary button now; use `secondary`. Kept for callers not yet moved.
+        assistant: "glass border-border-strong text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover",
         destructive: "border-destructive bg-transparent text-foreground hover:bg-glass-hover",
         link: "border-transparent text-link underline underline-offset-4 hover:no-underline",
       },

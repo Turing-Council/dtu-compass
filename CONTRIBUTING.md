@@ -20,7 +20,7 @@ Scopes are finer than issue areas: the `backend` area maps to the `api`, `domain
 
 ## Definition of done
 
-- Lint, type checks and tests pass locally and in CI (once M0 lands: `just lint test`).
+- Lint, type checks and tests pass locally and in CI (`just lint test`).
 - Requirement or regression IDs are referenced in the PR.
 - Docs are updated when behaviour changes; an ADR is added when a decision is made (see below).
 - DB migrations are expand/contract, compatible with the previous release (`OPS-05`).

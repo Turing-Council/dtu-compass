@@ -30,6 +30,9 @@ async function templatePlan(page: Page) {
   await page.getByRole("button", { name: "Preview" }).first().click();
   await page.getByRole("button", { name: "Add as new plan" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
+  // Below lg the checks fold to their count (I-5): open them, so axe scans the issues too.
+  const fold = page.getByRole("button", { name: /^Checks/ });
+  if (await fold.isVisible()) await fold.click();
   await expect(page.getByRole("complementary", { name: "Checks" }).getByText(/clashes with/)).toBeVisible();
 }
 
@@ -55,7 +58,8 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "compare (da)", run: (p) => reach(p, "/da/compare?c=00105,00110", "Sammenlign kurser") },
   { name: "compare, one course", run: (p) => reach(p, "/compare?c=00105", "Compare courses") },
   { name: "compare, unknown code", run: (p) => reach(p, "/compare?c=00105,00199", "Compare courses") },
-  { name: "discover", run: (p) => p.goto("/discover") },
+  { name: "explore", run: (p) => p.goto("/search") },
+  { name: "explore, more like this", run: (p) => p.goto("/search?like=00105") },
   {
     name: "plan, empty",
     run: async (p) => {

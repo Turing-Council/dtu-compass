@@ -9,6 +9,7 @@ CAPABILITIES: dict[str, tuple[str, ...]] = {
     "Search, facets, ranges, exclusions, sort presets, facet counts, summary stats": (
         "search_courses",
     ),
+    "Say what you want in a sentence: it becomes editable filters": ("parse_search_intent",),
     "Fits my plan, fill this term": ("search_courses", "recommend_courses"),
     "Course page, history by year, similar courses, compare courses, teacher's other courses": (
         "get_courses",
@@ -27,8 +28,9 @@ CAPABILITIES: dict[str, tuple[str, ...]] = {
     "Profile: programme, start term, language": ("get_me", "update_me"),
     "iCal export": ("export_plan",),
     "Report a data issue on a course": ("report_data_issue",),
-    "Approve or reject an agent's request (web only)": ("list_approvals", "decide_approval"),
-    "Display name (web only)": ("update_display_name",),
+    "Approve or reject an agent's request": ("list_approvals", "decide_approval"),
+    "Display name": ("update_display_name",),
+    "Export my data": ("export_my_data",),
     "Personal access tokens: create, list, revoke (web only)": (
         "create_personal_token",
         "list_personal_tokens",

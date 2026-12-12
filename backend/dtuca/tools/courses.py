@@ -157,7 +157,7 @@ def plan_fit(ctx: ToolCtx, inp: PlanSource, f: CourseFilter) -> PlanFit | None:
             "plan_required",
             "filter.fits_terms and filter.prereqs_met compare courses with a plan; none was given.",
             "Add plan_json or plan_link (over REST that is POST, not GET), or plan_id on /mcp "
-            "with a personal access token.",
+            "when signed in.",
             status=422,
         )
     return PlanFit(
@@ -189,6 +189,13 @@ def plan_fit(ctx: ToolCtx, inp: PlanSource, f: CourseFilter) -> PlanFit | None:
     `filter.within_codes` to rank or filter a list of codes you already have.
     `sort="random"` with an integer `seed` gives a uniform random order that is the same for that
     seed within a release and pages with `cursor` (use it to pick a random course).
+    Every item has `reasons`: why it matched the filter and sort asked for (fits_terms, prereqs_met,
+    study_line, well_rated and light_workload with `votes`, the n behind the rating); empty for a
+    plain listing. Proactive rows, no query needed: "fits your plan" = plan + `filter.fits_terms`
+    + `prereqs_met`; "highly rated, light workload" = `sort="best_value"`, `filter.min_votes` 10
+    (the pool best_value ranks), optional `rating_min` / `workload_max`; "in your study line" =
+    `filter.study_lines`; "more like your basket" = recommend_courses. To get a filter from a
+    sentence ("something with ML, not too heavy") call parse_search_intent first.
     {_UNTRUSTED}
     """,
     cost=1,
@@ -614,7 +621,8 @@ def _course(snap: Snapshot, o: Offering, detail: str) -> CourseOut:
     "get_courses",
     f"""
     Batch lookup of DTU courses by code (up to 100; 10 with detail="full"). Use it after
-    search_courses, or for codes you read elsewhere (study regulations, a student's plan).
+    search_courses, or for codes you read elsewhere (study regulations, a student's plan). To
+    compare courses, pass all their codes in one call with detail="stats".
     detail="summary": identity, ects, levels, languages, offered periods, schedule slots (`slots`:
     all named; `schedule_groups`: the alternative schedules, attend one group), exam.
     detail="stats": adds grade statistics (avg_grade on the 7-step scale, pass_pct, fail_pct),

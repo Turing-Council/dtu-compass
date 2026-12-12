@@ -10,8 +10,8 @@ import { api, ApiError } from "@/lib/api/client";
 import { type Bucket, clientKey, inCidrs, take } from "@/lib/rate-limit";
 import { cleanReport } from "@/lib/report";
 
-// A loose per-client limit in front of the API's own, same configuration as /discover and the planner (see
-// app/(site)/discover/actions.tsx): DISCOVER_ALLOWLIST_CIDRS (DTU's egress ranges) skip it; REPORT_RATE_PER_MINUTE
+// A loose per-client limit in front of the API's own, same configuration as Explore and the planner (see
+// app/(search)/search/actions.tsx): DISCOVER_ALLOWLIST_CIDRS (DTU's egress ranges) skip it; REPORT_RATE_PER_MINUTE
 // is the burst and the refill per minute (default 5: a report is a rare, deliberate act).
 const PER_MINUTE = Number(process.env.REPORT_RATE_PER_MINUTE) || 5;
 const buckets = new Map<string, Bucket>();

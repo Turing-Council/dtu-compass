@@ -1,6 +1,6 @@
-"""Owner approvals (AGT-08; ``dtuca.tools.approvals``): the signed-in owner approves or rejects
-what an agent asked for, exactly once, within the expiry and after a recent sign-in; no agent,
-token or the assistant can approve anything."""
+"""Owner approvals (AGT-08, ADR-013; ``dtuca.tools.approvals``): the owner, or an agent acting for
+them, approves or rejects a request exactly once, within the expiry; from a browser (the web app
+or its assistant) only after a recent sign-in; every decision audited with its caller."""
 
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -13,7 +13,6 @@ import pytest
 from catalogue.course_fixtures import FixedSnapshot
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
-from mcp.shared.exceptions import MCPError
 from oidc_mock import ISSUER, SUB, WEB_SECRET, MockIssuer
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
@@ -291,40 +290,130 @@ async def test_only_the_owner_sees_or_decides_a_request(
         assert s.get(m.Plan, UUID(pid)) is not None
 
 
-async def test_no_agent_can_approve_even_its_own_request(
+@pytest.mark.parametrize("kind", ["pat", "oauth"])
+async def test_an_agent_lists_and_approves_its_own_request_audited_as_itself(
+    client: TestClient,
+    factory: sessionmaker[Session],
+    issuer: MockIssuer,
+    caplog: pytest.LogCaptureFixture,
+    kind: str,
+) -> None:
+    pid, pat = setup(client, issuer, factory)
+    tok = pat if kind == "pat" else issuer.token(aud=f"{SITE}/mcp")
+    caplog.set_level("INFO", logger="dtuca.tools.approvals")
+    async with mcp_client(SNAP, factory, tok) as c:
+        listed = {t.name for t in (await c.list_tools()).tools}
+        assert {"list_approvals", "decide_approval"} <= listed
+        req = await c.call_tool("set_sharing", {"plan_id": pid, "visibility": "public"})
+        req_out = req.structured_content or {}
+        assert req_out["status"] == "pending_approval"
+        assert "decide_approval" in " ".join(req_out["next_steps"])
+        aid = req_out["approval_id"]
+        found = (await c.call_tool("list_approvals", {})).structured_content or {}
+        assert [a["approval_id"] for a in found["approvals"]] == [aid]
+        args = {"approval_id": aid, "decision": "approve"}
+        done = (await c.call_tool("decide_approval", args)).structured_content or {}
+        assert done["status"] == "applied"
+        gone = (await c.call_tool("delete_plan", {"plan_id": pid})).structured_content or {}
+        args = {"approval_id": gone["approval_id"], "decision": "approve"}
+        assert (await c.call_tool("decide_approval", args)).structured_content == {
+            "status": "deleted", "approval_id": gone["approval_id"], "plan_id": pid,
+            "plan_version": None,
+        }  # fmt: skip
+    who = (
+        "oauth:claude-ai"
+        if kind == "oauth"
+        else f"pat:{auth.authenticate(factory, f'Bearer {pat}', SITE).token_id}"
+    )
+    assert f"approval {aid} (publish) approve by {who}" in caplog.text
+    assert f"approval {gone['approval_id']} (delete) approve by {who}" in caplog.text
+    with factory() as s:
+        assert s.get(m.Plan, UUID(pid)) is None
+
+
+async def test_an_agent_approval_is_the_applied_version_s_author(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "set_sharing", plan_id=pid, share_grades=True))[
+        "approval_id"
+    ]
+    r = await call(SNAP, factory, tok, "decide_approval", approval_id=aid, decision="approve")
+    assert r["status"] == "applied"
+    last = versions(factory, pid)[-1]
+    assert last.actor_kind == "mcp" and last.client_id == ctx_for(SNAP, factory, tok).client_id
+    assert last.message == f"approved {aid}: sharing: share_grades=true"
+    assert approval(factory, aid).client_id == last.client_id  # requested and approved by it
+
+
+async def test_approval_tools_need_their_scopes(
+    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
+) -> None:
+    pid, tok = setup(client, issuer, factory)
+    aid = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid))["approval_id"]
+    with factory.begin() as s:
+        uid = s.scalar(select(m.AppUser.id).where(m.AppUser.idp_subject == SUB))
+        _, reader = auth.create_token(s, uid, "reader", ["plans:read"])  # type: ignore[arg-type]
+        _, writer = auth.create_token(s, uid, "writer", ["plans:write"])  # type: ignore[arg-type]
+    assert len((await call(SNAP, factory, reader, "list_approvals"))["approvals"]) == 1
+    for token, name, args in (
+        (reader, "decide_approval", {"approval_id": aid, "decision": "approve"}),
+        (writer, "list_approvals", {}),
+    ):
+        with pytest.raises(ToolError) as e:
+            await call(SNAP, factory, token, name, **args)
+        assert (e.value.status, e.value.code) == (403, "insufficient_scope")
+    oauth_reader = issuer.token(aud=f"{SITE}/mcp", scope="openid compass.plans.read")
+    async with mcp_client(SNAP, factory, oauth_reader) as c:
+        listed = {t.name for t in (await c.list_tools()).tools}
+        assert "list_approvals" in listed and "decide_approval" not in listed
+        r: Any = await c.call_tool("decide_approval", {"approval_id": aid, "decision": "approve"})
+        assert r.is_error and "compass.plans.write" in r.content[0].text
+    assert approval(factory, aid).decided_at is None
+
+
+async def test_the_assistant_approves_only_after_a_recent_sign_in(
     client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
 ) -> None:
     pid, tok = setup(client, issuer, factory)
     aid = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid))["approval_id"]
     args = {"approval_id": aid, "decision": "approve"}
-    for ctx in (  # a token, and the assistant acting for the signed-in owner
-        ctx_for(SNAP, factory, tok),
-        replace(
-            ctx_for(SNAP, factory, tok),
-            caller=CallerKind.ASSISTANT,
-            actor_kind="assistant",
-            auth_time=datetime.now(UTC),
-        ),
-    ):
-        for name in ("decide_approval", "list_approvals"):
-            d = reg.REGISTRY.tools[name]
-            with pytest.raises(ToolError) as e:
-                await reg.invoke(d, ctx, reg.validate_input(d, args if "decide" in name else {}))
-            assert (e.value.status, e.value.code) == (403, "web_only")
-    async with mcp_client(SNAP, factory, tok) as c:
-        listed = {t.name for t in (await c.list_tools()).tools}
-        assert "edit_plan" in listed and not {"decide_approval", "list_approvals"} & listed
-        with pytest.raises(MCPError, match="No tool named 'decide_approval'"):
-            await c.call_tool("decide_approval", args)
-    # REST with a bearer instead of the session cookie is not signed in
-    bare = TestClient(client.app, base_url=SITE)
-    r = bare.post("/api/v1/decide_approval", json=args, headers={**SAME, **auth_header(tok)})
-    assert r.status_code == 401
+    d = reg.REGISTRY.tools["decide_approval"]
+    assert "decide_approval" in {
+        t["function"]["name"] for t in reg.openai_tools(scopes=frozenset(BOTH))
+    }
+    assistant = replace(ctx_for(SNAP, factory, tok), caller=CallerKind.ASSISTANT,
+                        actor_kind="assistant", client_id=None)  # fmt: skip
+    for stale in (None, datetime.now(UTC) - timedelta(minutes=11)):
+        with pytest.raises(ToolError) as e:
+            await reg.invoke(d, replace(assistant, auth_time=stale), reg.validate_input(d, args))
+        assert e.value.code == "recent_sign_in_required"
     assert approval(factory, aid).decided_at is None
+    # only token callers skip it: any other caller kind is held to the browser rule
+    for kind in (CallerKind.ANONYMOUS, CallerKind.WEB_SESSION):
+        with pytest.raises(ToolError) as e:
+            await reg.invoke(d, replace(assistant, caller=kind), reg.validate_input(d, args))
+        assert e.value.code == "recent_sign_in_required"
+    fresh = replace(assistant, auth_time=datetime.now(UTC))
+    assert (await reg.invoke(d, fresh, reg.validate_input(d, args)))["status"] == "deleted"
 
 
-def auth_header(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
+def test_the_api_logs_the_approval_audit_at_info() -> None:
+    import logging
+
+    for name in ("dtuca", "httpx"):  # a fresh process: no level set yet
+        logging.getLogger(name).setLevel(logging.NOTSET)
+    create_app()
+    create_app()  # once per app, never a second handler
+    root_level = logging.getLogger().level
+    logging.getLogger().setLevel(logging.WARNING)  # as under uvicorn: root left at WARNING
+    try:
+        audit = logging.getLogger("dtuca.tools.approvals")
+        assert audit.isEnabledFor(logging.INFO)
+        assert len([h for h in logging.getLogger("dtuca").handlers if getattr(h, "dtuca", 0)]) == 1
+        assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
+    finally:
+        logging.getLogger().setLevel(root_level)
 
 
 async def test_deciding_needs_a_same_origin_request(

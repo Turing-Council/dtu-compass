@@ -1,0 +1,366 @@
+{
+  "_source": "DTU Compass catalogue release 3 (course info 2026-12-07), from get_courses. A read-only example for the empty planner; backend/tests/tools/test_example_plan.py checks it has no issues.",
+  "plan": {
+    "title": "Software Technology, first year",
+    "programme": "bsc-software-technology",
+    "start_term": "2026-autumn",
+    "ects_target": 30,
+    "items": [
+      {
+        "item_id": "i1",
+        "code": "01001",
+        "start_term": "2026-autumn",
+        "status": "planned"
+      },
+      {
+        "item_id": "i2",
+        "code": "02100",
+        "start_term": "2026-autumn",
+        "status": "planned"
+      },
+      {
+        "item_id": "i3",
+        "code": "01017",
+        "start_term": "2026-autumn",
+        "status": "planned"
+      },
+      {
+        "item_id": "i4",
+        "code": "42101",
+        "start_term": "2026-autumn",
+        "status": "planned"
+      },
+      {
+        "item_id": "i5",
+        "code": "01002",
+        "start_term": "2027-spring",
+        "status": "planned"
+      },
+      {
+        "item_id": "i6",
+        "code": "02105",
+        "start_term": "2027-spring",
+        "status": "planned"
+      },
+      {
+        "item_id": "i7",
+        "code": "02161",
+        "start_term": "2027-spring",
+        "status": "planned"
+      },
+      {
+        "item_id": "i8",
+        "code": "01227",
+        "start_term": "2027-spring",
+        "status": "planned"
+      },
+      {
+        "item_id": "i9",
+        "code": "02403",
+        "start_term": "2027-jun",
+        "status": "planned"
+      }
+    ]
+  },
+  "courses": {
+    "01001": {
+      "title_en": "Mathematics 1a (Polytechnical foundation)",
+      "title_da": "Matematik 1a (Polyteknisk grundlag)",
+      "ects": 10,
+      "offered_periods": [
+        "autumn"
+      ],
+      "span_periods": 1,
+      "duration_weeks": 13,
+      "slots": [
+        "E1A",
+        "E2A",
+        "E2B",
+        "E3A",
+        "E4A",
+        "E4B"
+      ],
+      "schedule_groups": [
+        [
+          "E1A",
+          "E2A",
+          "E2B"
+        ],
+        [
+          "E3A",
+          "E4A",
+          "E4B"
+        ]
+      ],
+      "exam_slot": null,
+      "point_lock_codes": [
+        "01911",
+        "01922",
+        "01901",
+        "01910",
+        "01920",
+        "01003"
+      ],
+      "prereqs": []
+    },
+    "02100": {
+      "title_en": "Introductory Programming and Software Technology",
+      "title_da": "Indledende programmering og softwareteknologi",
+      "ects": 10,
+      "offered_periods": [
+        "autumn"
+      ],
+      "span_periods": 1,
+      "duration_weeks": 13,
+      "slots": [
+        "E5A",
+        "E5B"
+      ],
+      "schedule_groups": [
+        [
+          "E5A",
+          "E5B"
+        ]
+      ],
+      "exam_slot": "E5A",
+      "point_lock_codes": [
+        "02002",
+        "02003",
+        "02101",
+        "02102"
+      ],
+      "prereqs": []
+    },
+    "01017": {
+      "title_en": "Discrete Mathematics",
+      "title_da": "Diskret matematik",
+      "ects": 5,
+      "offered_periods": [
+        "autumn"
+      ],
+      "span_periods": 1,
+      "duration_weeks": 13,
+      "slots": [
+        "E2B"
+      ],
+      "schedule_groups": [
+        [
+          "E2B"
+        ]
+      ],
+      "exam_slot": "E2B",
+      "point_lock_codes": [
+        "01019",
+        "01904"
+      ],
+      "prereqs": []
+    },
+    "42101": {
+      "title_en": "Operations Research",
+      "title_da": "Operationsanalyse",
+      "ects": 5,
+      "offered_periods": [
+        "autumn"
+      ],
+      "span_periods": 1,
+      "duration_weeks": 13,
+      "slots": [
+        "E2A"
+      ],
+      "schedule_groups": [
+        [
+          "E2A"
+        ]
+      ],
+      "exam_slot": "E2A",
+      "point_lock_codes": [],
+      "prereqs": []
+    },
+    "01002": {
+      "title_en": "Mathematics 1b (Polytechnical foundation)",
+      "title_da": "Matematik 1b (Polyteknisk grundlag)",
+      "ects": 10,
+      "offered_periods": [
+        "spring"
+      ],
+      "span_periods": 1,
+      "duration_weeks": 13,
+      "slots": [
+        "F1A",
+        "F2A",
+        "F2B",
+        "F3A",
+        "F4A",
+        "F4B"
+      ],
+      "schedule_groups": [
+        [
+          "F1A",
+          "F2A",
+          "F2B"
+        ],
+        [
+          "F3A",
+          "F4A",
+          "F4B"
+        ]
+      ],
+      "exam_slot": null,
+      "point_lock_codes": [
+        "01004",
+        "01005",
+        "01015",
+        "01006"
+      ],
+      "prereqs": [
+        {
+          "kind": "recommended",
+          "any_of": [
+            "01001",
+            "01003"
+          ]
+        }
+      ]
+    },
+    "02105": {
+      "title_en": "Algorithms and Data Structures 1",
+      "title_da": "Algoritmer og datastrukturer 1",
+      "ects": 5,
+      "offered_periods": [
+        "spring"
+      ],
+      "span_periods": 1,
+      "duration_weeks": 13,
+      "slots": [
+        "F2B"
+      ],
+      "schedule_groups": [
+        [
+          "F2B"
+        ]
+      ],
+      "exam_slot": "F2B",
+      "point_lock_codes": [
+        "02326"
+      ],
+      "prereqs": [
+        {
+          "kind": "recommended",
+          "any_of": [
+            "02002",
+            "02003",
+            "02100",
+            "02101",
+            "02102"
+          ]
+        },
+        {
+          "kind": "recommended",
+          "any_of": [
+            "01017",
+            "01019"
+          ]
+        }
+      ]
+    },
+    "02161": {
+      "title_en": "Software Engineering 1",
+      "title_da": "Software Engineering 1",
+      "ects": 5,
+      "offered_periods": [
+        "spring"
+      ],
+      "span_periods": 1,
+      "duration_weeks": 13,
+      "slots": [
+        "F2A"
+      ],
+      "schedule_groups": [
+        [
+          "F2A"
+        ]
+      ],
+      "exam_slot": null,
+      "point_lock_codes": [
+        "02160"
+      ],
+      "prereqs": [
+        {
+          "kind": "recommended",
+          "any_of": [
+            "02100",
+            "02101"
+          ]
+        }
+      ]
+    },
+    "01227": {
+      "title_en": "Graph Theory",
+      "title_da": "Grafteori",
+      "ects": 5,
+      "offered_periods": [
+        "spring"
+      ],
+      "span_periods": 1,
+      "duration_weeks": 13,
+      "slots": [
+        "F1B"
+      ],
+      "schedule_groups": [
+        [
+          "F1B"
+        ]
+      ],
+      "exam_slot": "F1B",
+      "point_lock_codes": [],
+      "prereqs": [
+        {
+          "kind": "recommended",
+          "any_of": [
+            "01001",
+            "01003",
+            "01005"
+          ]
+        },
+        {
+          "kind": "recommended",
+          "any_of": [
+            "01017",
+            "01019"
+          ]
+        }
+      ]
+    },
+    "02403": {
+      "title_en": "Introduction to Mathematical Statistics",
+      "title_da": "Introduktion til matematisk statistik",
+      "ects": 5,
+      "offered_periods": [
+        "jun"
+      ],
+      "span_periods": 1,
+      "duration_weeks": 3,
+      "slots": [],
+      "schedule_groups": [],
+      "exam_slot": null,
+      "point_lock_codes": [
+        "02323",
+        "02402",
+        "02593",
+        "62670"
+      ],
+      "prereqs": [
+        {
+          "kind": "recommended",
+          "any_of": [
+            "01001",
+            "01002",
+            "01003",
+            "01004",
+            "01005"
+          ]
+        }
+      ]
+    }
+  }
+}

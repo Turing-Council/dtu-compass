@@ -60,7 +60,7 @@ export function WeekGrid({
                         className={cn(
                           "h-9 rounded-md font-mono text-label",
                           // Booked: an indigo fill with white text (the code says it, not the colour); free: a dashed glass cell.
-                          hit ? "bg-accent-cse text-white shadow-[0_0_16px_-4px_var(--glow)]" : "border border-dashed bg-glass",
+                          hit ? "bg-accent-cse text-white" : "border border-dashed bg-glass",
                         )}
                       >
                         {hit ? `${season}${hit.block}` : null}

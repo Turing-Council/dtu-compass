@@ -128,8 +128,8 @@ class PlanSource(_Model):
     plan_id: str | None = Field(
         default=None,
         max_length=36,
-        description="One of your own plans, from get_me. Only on /mcp with a personal access "
-        "token that has plans:read; anonymous callers send plan_json or plan_link.",
+        description="One of your own plans, from get_me. Only on /mcp when signed in (OAuth or "
+        "personal access token) with plans:read; anonymous callers send plan_json or plan_link.",
     )
 
     @model_validator(mode="after")

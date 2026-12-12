@@ -1,4 +1,4 @@
-// /discover helpers. Pure functions (no framework imports), tested in tests/discover.test.mjs.
+// Recommendation helpers for Explore (formerly /discover). Pure functions (no framework imports), tested in tests/discover.test.mjs.
 
 export const MAX_BASKET = 20; // REC-08
 const CODE = /^[A-Za-z0-9]{1,10}$/;
@@ -8,26 +8,6 @@ export function cleanBasket(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
   const codes = input.filter((c): c is string => typeof c === "string" && CODE.test(c)).map((c) => c.toUpperCase());
   return [...new Set(codes)].slice(0, MAX_BASKET);
-}
-
-/** Form entries from the browser (untrusted) as a `searchParams`-like record of string arrays. */
-export function cleanEntries(input: unknown): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  if (!Array.isArray(input)) return out;
-  for (const e of input.slice(0, 300)) {
-    if (!Array.isArray(e) || typeof e[0] !== "string" || typeof e[1] !== "string") continue;
-    (out[e[0].slice(0, 20)] ??= []).push(e[1].slice(0, 2000));
-  }
-  return out;
-}
-
-/**
- * Labels say where a course sits in this list, never how good the match is in absolute terms: raw cosines aren't
- * comparable across models (ADR-004). 0 = the top of the list, 1 = in the top TOP_FEW, 2 = in the first page.
- */
-export const TOP_FEW = 5;
-export function rankBand(rank: number): 0 | 1 | 2 {
-  return rank <= 1 ? 0 : rank <= TOP_FEW ? 1 : 2;
 }
 
 /**

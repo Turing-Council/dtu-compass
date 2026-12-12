@@ -82,6 +82,12 @@ export function defaultStart(now: Date): string {
   return now.getMonth() < 8 ? `${y}-autumn` : `${y + 1}-spring`;
 }
 
+/** The term running on `now`'s date (January is "jan", February to May "spring", September to December "autumn"). */
+export function termAt(now: Date): string {
+  const m = now.getMonth();
+  return `${now.getFullYear()}-${m === 0 ? "jan" : m < 5 ? "spring" : m === 5 ? "jun" : m === 6 ? "jul" : m === 7 ? "aug" : "autumn"}`;
+}
+
 /**
  * The terms the timeline draws: from the plan's start through its last occupied term, `until`, and at least one
  * academic year. July and August only when asked for (`summer`) or when an item uses them.
@@ -305,6 +311,31 @@ export function newLocal(plan: Plan, id: string, label: string, now: number): Lo
 export function commit(p: LocalPlan, plan: Plan, label: string, now: number): LocalPlan {
   const versions = [...p.versions.slice(0, p.cursor + 1), { plan, label, at: now }].slice(-MAX_VERSIONS);
   return { ...p, versions, cursor: versions.length - 1 };
+}
+
+/**
+ * "Add to plan" (the course page and Explore's one-tap + Plan): `code` as a planned item in `term` of plan `planId`,
+ * or of a new plan (`fresh`: its id, title and version label) when there is no such plan. The changed plan becomes
+ * the active one. Null when a new plan is needed but MAX_PLANS exist.
+ */
+export function addCourse(store: Store, planId: string | null, code: string, term: string, label: string, fresh: { id: string; title: string; label: string }, now: number): { store: Store; planId: string; created: boolean } | null {
+  let next = store;
+  let local = store.plans.find((p) => p.id === planId);
+  const created = !local;
+  if (!local) {
+    if (store.plans.length >= MAX_PLANS) return null;
+    local = newLocal({ title: fresh.title, programme: null, start_term: term, ects_target: 30, items: [] }, fresh.id, fresh.label, now);
+    next = { ...store, plans: [...store.plans, local] };
+  }
+  const plan = current(local);
+  const updated = commit(local, { ...plan, items: [...plan.items, { item_id: newItemId(plan), code, start_term: term, status: "planned" }] }, label, now);
+  return { store: { ...next, active: updated.id, plans: next.plans.map((p) => (p.id === updated.id ? updated : p)) }, planId: updated.id, created };
+}
+
+/** The first of the next twelve terms (from `defaultStart`) the course runs in, by its offered periods; the default start if none. */
+export function nextOfferedTerm(periods: string[], now: Date): string {
+  const start = defaultStart(now);
+  return Array.from({ length: 12 }, (_, n) => addTerms(start, n)).find((t) => periods.includes(period(t))) ?? start;
 }
 
 export const undo = (p: LocalPlan): LocalPlan => (canUndo(p) ? { ...p, cursor: p.cursor - 1 } : p);

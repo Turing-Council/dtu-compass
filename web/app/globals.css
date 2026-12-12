@@ -108,12 +108,8 @@
   --accent-mmc: #79238e;
   --accent-as: #1fd082;
   --accent-cse: #2f3eea;
+  /* Deprecated (I-2 dropped glows): only home, search and the planner still use it; remove once they are unslopped. */
   --glow: #6f7bff;
-
-  /* Page aurora (accent-cse + lilac at the top) and the faint dot grid */
-  --aurora-a: light-dark(#2f3eea0f, #2f3eea26);
-  --aurora-b: light-dark(#c3c6ec33, #c3c6ec14);
-  --dot: light-dark(#030f4f0a, #ffffff0a);
 
   /* Cards, panels and modals 16 px; inputs and tags 8 px (rounded-md here = DESIGN.md rounded.DEFAULT); buttons and chips are pills. */
   --radius: 1rem;
@@ -256,14 +252,8 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
+    /* A plain canvas: no aurora or dot grid (I-2: decoration that carries no information). */
     @apply bg-background text-body text-foreground;
-    /* Canvas: aurora at the top over a faint dot grid. Static gradients only (ADR-011: no WebGL). */
-    background-image:
-      radial-gradient(60rem 28rem at 15% -6rem, var(--aurora-a), transparent 70%),
-      radial-gradient(50rem 24rem at 85% -4rem, var(--aurora-b), transparent 70%),
-      radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 0);
-    background-size: 100% 40rem, 100% 40rem, 24px 24px;
-    background-repeat: no-repeat, no-repeat, repeat;
   }
   /* One visible focus style everywhere (UX-01): 2px ring plus a soft halo and navy shadow (DESIGN.md). */
   :focus-visible {
@@ -290,13 +280,10 @@
   }
 }
 
-/* Glass surface: cards, inputs, secondary buttons (add `border` for the hairline). Solid `surface-raised` where blur is missing. */
+/* Raised surface: cards, inputs, secondary buttons (add `border` for the hairline). A flat tint over the plain
+   canvas: no backdrop blur, it had nothing behind it to blur (I-2). */
 @utility glass {
   background-color: var(--glass);
-  backdrop-filter: blur(16px);
-  @supports not (backdrop-filter: blur(1px)) {
-    background-color: var(--surface-raised);
-  }
 }
 
 /* Loading placeholder: keeps the final size; a slow diagonal lilac shimmer (transform only). */
@@ -386,15 +373,6 @@
       position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     }
   }
-}
-
-/* Course page (frontier 2b): the luminous grade bars, score dial and evaluation arcs run from `hi` (top) to `lo` (bottom).
-   Light: indigo → navy on white; dark: white → glow indigo on navy. Chart marks, so 3:1 (tests/tokens.test.mjs). */
-:root,
-.scheme-light,
-.scheme-dark {
-  --chart-bar-hi: light-dark(#2f3eea, #ffffff);
-  --chart-bar-lo: light-dark(#030f4f, #6f7bff);
 }
 
 /* The assistant dock (components/assistant-launcher.tsx) floats at the bottom of the viewport: a page that shows it

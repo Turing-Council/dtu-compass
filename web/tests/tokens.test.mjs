@@ -1,6 +1,6 @@
 // WCAG 2.2 AA check of every text/background token pair in app/globals.css (UX-01),
 // plus the Turing Council brand contrast rules. Run: `pnpm test` (node:test, no dependencies).
-// Translucent tokens (#rrggbbaa: glass, hairlines, aurora) are composited over the canvas (--background) first.
+// Translucent tokens (#rrggbbaa: glass, hairlines) are composited over the canvas (--background) first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -67,10 +67,6 @@ const pairs = [
   ["chart-fail", "background", UI],
   ["chart-pass", "card", UI],
   ["chart-pass", "background", UI],
-  ...["chart-bar-hi", "chart-bar-lo"].flatMap((fg) => [
-    [fg, "card", UI],
-    [fg, "background", UI],
-  ]),
 ];
 
 test("all tokens in the pair list are defined with light-dark()", () => {
@@ -132,19 +128,6 @@ test("light: --border-strong on --card, --glass and --background >= 3:1", () => 
     assert.ok(ratio >= UI, `border-strong on ${bg}: ${ratio.toFixed(2)}:1`);
   }
 });
-
-// Worst case for glass text: a hovered glass card under the brightest part of the aurora.
-for (const scheme of ["light", "dark"]) {
-  test(`${scheme}: text stays AA on hovered glass over the aurora`, () => {
-    for (const aurora of ["aurora-a", "aurora-b"]) {
-      const bg = over(tokens["glass-hover"][scheme], over(tokens[aurora][scheme], tokens.background[scheme]));
-      for (const fg of ["foreground", "muted-foreground"]) {
-        const ratio = contrast(tokens[fg][scheme], bg);
-        assert.ok(ratio >= TEXT, `--${fg} on glass over --${aurora}: ${ratio.toFixed(2)}:1`);
-      }
-    }
-  });
-}
 
 test("over() composites translucent colours", () => {
   assert.equal(over("#ffffff80", "#000000"), "#808080");

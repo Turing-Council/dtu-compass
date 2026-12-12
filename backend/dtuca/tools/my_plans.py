@@ -1,15 +1,17 @@
 """The sign-in tools (AGT-03, AGT-08, PLAN-09, PLAN-10; 02-architecture §5.1, §5.2, §6).
 
 ``get_me``, ``update_me``, ``get_plan``, ``create_plan``, ``edit_plan``, ``restore_plan_version``,
-``set_sharing`` and ``delete_plan``. All need a personal token (``dtuca.auth``), are ``POST`` and
+``set_sharing`` and ``delete_plan``. All need a signed-in caller (``dtuca.auth``), are ``POST`` and
 act only on the caller's own plans (``plan_store.load_owned``: anything else is a 404).
 
 ``edit_plan`` and ``restore_plan_version`` return a compact answer: the new version, a diff and only
 the validation issues that appeared or went away. ``set_sharing`` and ``delete_plan`` never change
-exposure or delete anything when an agent calls them: they file a ``pending_approval`` and the owner
-approves in the web app. Only changes that cannot widen exposure (private, grades off, new link)
-are applied straight away. Called by the owner's own web session (``CallerKind.WEB_SESSION``, the
-REST routes behind ``current_web_user``) they apply directly: that call is the owner's decision.
+exposure or delete anything when an agent calls them: they file a ``pending_approval``, which the
+owner approves in the web app or the agent approves with ``decide_approval`` after asking them
+(ADR-013: an explicit, audited confirm step, no longer a guard). Only changes that cannot widen
+exposure (private, grades off, new link) are applied straight away. Called by the owner's own web
+session (``CallerKind.WEB_SESSION``, the REST routes behind ``current_web_user``) they apply
+directly: that call is the owner's decision.
 ``star_plan`` waits for the gallery (M4).
 
 Text that came from outside (titles, descriptions, tags, a version message, the display name) is in
@@ -52,7 +54,7 @@ from dtuca.tools.plans import (
     issue_out,
     normalise_plan,
 )
-from dtuca.tools.registry import CallerKind, ToolCtx, ToolError, tool
+from dtuca.tools.registry import CallerKind, ToolCtx, ToolError, missing_scope_fix, tool
 from dtuca.tools.templates import GetSharedPlanIn, GetSharedPlanOut, get_shared_plan
 
 HISTORY_LIMIT = 50
@@ -356,7 +358,9 @@ class ProfileOut(_Model):
 
 
 class GetMeOut(ProfileOut):
-    plans: list[PlanSummaryOut] = Field(description="Your plans, newest change first.")
+    plans: list[PlanSummaryOut] | None = Field(
+        description="Your plans, newest change first; null when the token lacks plans:read."
+    )
     max_plans: int
     scopes: list[str] = Field(description="What the token you used may do.")
     data_as_of: DataAsOf
@@ -388,15 +392,16 @@ def _user(session: Session, ctx: ToolCtx) -> m.AppUser:
     f"""
     Who you are acting for and their plans: programme (study line code), start term, language, and
     a summary of every plan (plan_id, title, version, visibility, item count). Start here to find a
-    plan_id. Needs a personal access token with `plans:read`.
+    plan_id. Any signed-in caller (DTU Compass sign-in or a personal access token) may call it:
+    `scopes` says what this connection may do, and the plan list needs `plans:read`.
     Typical sequence: get_me -> get_plan(plan_id) -> edit_plan.
     {_UNTRUSTED}
     """,
     auth="user",
-    scopes=_READ,
     http="POST",
 )
 def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
+    readable = "plans:read" in ctx.scopes
     with ctx.db() as s:
         user = _user(s, ctx)
         count = (  # only this plan's items: correlated, so no other user's rows are read
@@ -405,15 +410,24 @@ def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
             .where(m.PlanItem.plan_id == m.Plan.id)
             .scalar_subquery()
         )
-        rows = s.execute(
-            select(m.Plan, count)
-            .where(m.Plan.owner_id == ctx.user_id, m.Plan.template_kind.is_(None))
-            .order_by(m.Plan.updated_at.desc())
-        ).all()
+        rows = (
+            s.execute(
+                select(m.Plan, count)
+                .where(m.Plan.owner_id == ctx.user_id, m.Plan.template_kind.is_(None))
+                .order_by(m.Plan.updated_at.desc())
+            ).all()
+            if readable
+            else None
+        )
         profile = _profile(user)
+    steps = ["get_plan(plan_id) to read one, or create_plan to start a new one."]
+    if missing := sorted(set(_READ + _WRITE) - ctx.scopes):
+        steps.append(missing_scope_fix(ctx.caller, missing))
     return GetMeOut(
         **profile,
-        plans=[
+        plans=None
+        if rows is None
+        else [
             PlanSummaryOut(
                 plan_id=str(p.id),
                 title_untrusted=p.title,
@@ -427,7 +441,7 @@ def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
         max_plans=store.MAX_PLANS,
         scopes=sorted(ctx.scopes),
         data_as_of=ctx.data_as_of,
-        next_steps=["get_plan(plan_id) to read one, or create_plan to start a new one."],
+        next_steps=steps,
     )
 
 
@@ -451,7 +465,7 @@ class UpdateMeIn(_Model):
     "update_me",
     """
     Change the student's programme (study line code), start term (like 2026-autumn) or language
-    (en or da). Display name and opt-ins can only be changed in the web app. Needs a token with
+    (en or da). The display name is update_display_name; opt-ins only change in the web app. Needs
     `plans:write`. Returns the profile.
     """,
     auth="user",
@@ -892,7 +906,7 @@ class EditPlanIn(_Model):
 class EditPlanOut(_Model):
     status: Literal["applied", "pending_approval"] = Field(
         default="applied",
-        description="pending_approval: nothing changed yet; the student approves at approve_url.",
+        description="pending_approval: nothing changed yet; see next_steps.",
     )
     approve_url: str | None = Field(
         default=None, exclude_if=lambda v: v is None, description="pending_approval only."
@@ -996,8 +1010,9 @@ def _outcome(
     a mismatch fails with `version_conflict`: re-read and retry. This tool cannot change
     visibility, sharing or deletion (set_sharing, delete_plan). From the built-in assistant, a batch
     with set_meta on a plan that is not private is not applied: it returns `status:
-    "pending_approval"` and an `approve_url` for the student. Needs `plans:write`; at most 5
-    write calls a second, so batch.
+    "pending_approval"` (see next_steps). Needs `plans:write`; at most 5 write calls a second, so
+    batch. To fill a term: recommend_courses or search_courses with `filter.fits_terms` and
+    `filter.prereqs_met` and this plan_id, then one edit_plan with the `add` ops.
     Typical sequence: get_plan -> edit_plan(ops from fix_ops, expect_version) -> read new_issues.
     {_UNTRUSTED}
     """,
@@ -1049,7 +1064,7 @@ def edit_locked(ctx: ToolCtx, s: Session, plan: m.Plan, inp: EditPlanIn) -> Edit
             update={
                 "status": "pending_approval",
                 "approve_url": url,
-                "next_steps": _approval_steps(url),
+                "next_steps": _approval_steps(row.id, url),
             }
         )
     return _outcome(
@@ -1149,7 +1164,7 @@ class SetSharingOut(_Model):
     share_grades: bool = Field(description="As it is now.")
     approval_id: str | None
     approve_url: str | None = Field(
-        description="pending_approval: give this to the student; only they can approve it."
+        description="pending_approval: the student can approve it here, signed in."
     )
     expires_at: datetime | None
     next_steps: list[str]
@@ -1164,16 +1179,17 @@ class DeletePlanOut(_Model):
     plan_id: str
     approval_id: str | None
     approve_url: str | None = Field(
-        description="pending_approval: give this to the student; only they can approve it."
+        description="pending_approval: the student can approve it here, signed in."
     )
     expires_at: datetime | None
     next_steps: list[str]
 
 
-def _approval_steps(url: str) -> list[str]:
+def _approval_steps(approval_id: UUID, url: str) -> list[str]:
     return [
-        f"Tell the student to open {url} while signed in and approve it (valid 24 hours).",
-        "Nothing has changed yet. A token cannot approve; do not call this again.",
+        "Nothing has changed yet. Ask the student to confirm this change (valid 24 hours).",
+        f'On a clear yes, call decide_approval(approval_id="{approval_id}", decision="approve"); '
+        f"or the student approves it at {url}. Do not call this tool again.",
     ]
 
 
@@ -1182,13 +1198,13 @@ def _approval_steps(url: str) -> list[str]:
     """
     Change who can see a plan. `visibility` private | unlisted (anyone with the link) | public
     (listed); `share_grades` (show grades to viewers); `reset_link` (replace the share link). Making
-    a plan unlisted or public, or turning on share_grades, is NEVER applied by this tool: it files
-    a request and returns `status: "pending_approval"` with an `approve_url` for the student, who
-    must approve it in the web app (24 hours). Changes that only reduce exposure (private, grades
-    off, reset_link) are applied at once (`status: "applied"`). A call that mixes both waits for
-    approval as a whole. Needs `plans:write`. (Only the student's own signed-in web app applies
-    everything directly.)
-    Typical sequence: set_sharing(visibility="unlisted") -> tell the student the approve_url.
+    a plan unlisted or public, or turning on share_grades, is never applied by this call alone: it
+    files a request and returns `status: "pending_approval"` with an `approval_id` (24 hours).
+    Ask the student, then approve it with decide_approval; or give them the `approve_url`.
+    Changes that only reduce exposure (private, grades off, reset_link) are applied at once
+    (`status: "applied"`). A call that mixes both waits for approval as a whole. Needs
+    `plans:write`. (The student's own signed-in web app applies everything directly.)
+    Typical sequence: set_sharing(visibility="unlisted") -> ask the student -> decide_approval.
     """,
     auth="user",
     scopes=_WRITE,
@@ -1236,7 +1252,7 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
                 approval_id=str(row.id),
                 approve_url=url,
                 expires_at=row.expires_at,
-                next_steps=_approval_steps(url),
+                next_steps=_approval_steps(row.id, url),
             )
         applied = apply_sharing(s, ctx, plan, inp)
         return SetSharingOut(
@@ -1255,7 +1271,7 @@ def apply_sharing(
     s: Session, ctx: ToolCtx, plan: m.Plan, inp: SetSharingIn, note: str = ""
 ) -> list[str]:
     """Apply ``inp`` to the row-locked ``plan`` as it stands; what changed. Widening only ever
-    reaches here for the owner's web session (directly, or approving a request)."""
+    reaches here for the owner's web session or through ``decide_approval``."""
     applied: list[str] = []
     if inp.visibility is not None and inp.visibility != plan.visibility:
         plan.visibility = inp.visibility
@@ -1281,11 +1297,12 @@ def apply_sharing(
 @tool(
     "delete_plan",
     """
-    Ask to delete one of your plans. NEVER applied by this tool: it files a request and returns
-    `status: "pending_approval"` with an `approve_url`; the student must open it signed in to the
-    web app and approve (24 hours). Until then the plan is untouched. Needs `plans:write`. (Only
-    the student's own signed-in web app deletes directly: `status: "deleted"`.)
-    Typical sequence: delete_plan(plan_id) -> tell the student the approve_url.
+    Ask to delete one of the student's plans. Never applied by this call alone: it files a request
+    and returns `status: "pending_approval"` with an `approval_id` (24 hours); until it is approved
+    the plan is untouched. Ask the student, then approve it with decide_approval; or give them the
+    `approve_url`. Needs `plans:write`. (The student's own signed-in web app deletes directly:
+    `status: "deleted"`.)
+    Typical sequence: delete_plan(plan_id) -> ask the student -> decide_approval.
     """,
     auth="user",
     scopes=_WRITE,
@@ -1320,5 +1337,5 @@ def delete_plan(ctx: ToolCtx, inp: DeletePlanIn) -> DeletePlanOut:
             approval_id=str(row.id),
             approve_url=url,
             expires_at=row.expires_at,
-            next_steps=_approval_steps(url),
+            next_steps=_approval_steps(row.id, url),
         )

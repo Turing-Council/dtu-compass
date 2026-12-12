@@ -8,10 +8,14 @@ import { defineConfig } from "@playwright/test";
 // against one that lists no starter templates (e2e/plan.spec.ts).
 export const PORTS = { api: 8100, web: 3200, downApi: 8101, downWeb: 3201, strayApi: 8102, strayWeb: 3202, thresholdsApi: 8103, thresholdsWeb: 3203, reportApi: 8104, reportWeb: 3204, noTemplatesApi: 8105, noTemplatesWeb: 3205 };
 
+export const serverLog = (port: number) => `.next/server-${port}.log`;
+
 const standalone = (port: number, api: number) => ({
-  command: "node .next/standalone/server.js", // static/ and public/ are copied in by `just test-web-e2e`
+  // static/ and public/ are copied in by `just test-web-e2e`. The log is also kept in a file, for specs that check what
+  // the server printed (e2e/explore.spec.ts: no "Failed to serialize" from a server action's state).
+  command: `node .next/standalone/server.js 2>&1 | tee ${serverLog(port)}`,
   port,
-  // The /discover rate limit (lib/rate-limit.ts) is per client and every test is one client: lift it here.
+  // The Explore rate limit (lib/rate-limit.ts) is per client and every test is one client: lift it here.
   env: { PORT: String(port), HOSTNAME: "127.0.0.1", API_URL: `http://localhost:${api}`, SITE_URL: `http://localhost:${port}`, DISCOVER_RATE_PER_MINUTE: "100000", REPORT_RATE_PER_MINUTE: "100000" },
   reuseExistingServer: !process.env.CI,
 });

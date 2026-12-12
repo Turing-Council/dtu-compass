@@ -14,6 +14,7 @@ import httpx2
 import pytest
 from catalogue.course_fixtures import FixedSnapshot
 from fastapi.testclient import TestClient
+from mcp.shared.exceptions import MCPError
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -239,8 +240,11 @@ async def test_scopes_limit_what_is_listed_and_callable(
         assert e["code"] == "insufficient_scope" and "plans:write" in e["message"]
     async with mcp_client(snap, factory, writer) as c:
         names = {t.name for t in (await c.list_tools()).tools}
-        assert "create_plan" in names and "get_plan" not in names
-        assert error(await c.call_tool("get_me", {}))["code"] == "insufficient_scope"
+        assert {"create_plan", "get_me"} <= names and "get_plan" not in names
+        me = data(await c.call_tool("get_me", {}))  # any signed-in caller; plans need plans:read
+        assert me["plans"] is None and me["scopes"] == ["plans:write"]
+        e = error(await c.call_tool("get_plan", {"plan_id": "x"}))
+        assert e["fix"] == "Create a token with plans:read."  # the PAT hint, naming the scope
         made = data(await c.call_tool("create_plan", {"title": "x"}))
         assert (
             error(await c.call_tool("get_plan", {"plan_id": made["plan_id"]}))["code"]
@@ -352,17 +356,32 @@ def test_rest_routes_of_sign_in_tools_exist_but_refuse_personal_tokens(
                        headers=bearer("garbage")).status_code == 200  # fmt: skip
 
 
-def test_only_web_only_tools_can_approve_anything() -> None:
-    approving = [d for n, d in reg.REGISTRY.tools.items() if "approv" in n]
-    assert {d.name for d in approving} == {"list_approvals", "decide_approval"}
-    assert all(d.auth == "web" for d in approving)  # never /mcp, never the assistant
+def test_only_the_token_tools_are_web_only_and_account_deletion_is_no_tool() -> None:
+    # ADR-013: an agent may do what the signed-in student does, except mint, list or revoke
+    # personal tokens and delete the account.
+    web = {n for n, d in reg.REGISTRY.tools.items() if d.auth == "web"}
+    assert web == {"create_personal_token", "list_personal_tokens", "revoke_personal_token"}
     offered = {t["function"]["name"] for t in reg.openai_tools(reg.REGISTRY, frozenset(BOTH))}
-    assert not [n for n in offered if "approv" in n]
+    assert not web & offered
+    assert {"list_approvals", "decide_approval", "update_display_name", "export_my_data"} <= offered
+    assert not [n for n in reg.REGISTRY.tools if "delete" in n and "account" in n]
     spec_paths = create_app().openapi()["paths"]
-    assert [p for p in spec_paths if "approv" in p] == [
-        "/api/v1/list_approvals",
-        "/api/v1/decide_approval",
-    ]
+    assert "/api/account/delete" in spec_paths  # the web's plain route, never a tool
+
+
+async def test_mcp_never_lists_or_runs_the_token_tools_or_account_deletion(
+    snap: Snapshot, factory: sessionmaker[Session]
+) -> None:
+    _, tok = make_user(factory)
+    async with mcp_client(snap, factory, tok) as c:
+        listed = {t.name for t in (await c.list_tools()).tools}
+        assert not {n for n in listed if "token" in n or "account" in n}
+        for name in ("create_personal_token", "delete_my_account", "delete_account"):
+            with pytest.raises(MCPError, match=f"No tool named '{name}'"):
+                await c.call_tool(name, {})
+    with factory() as s:
+        assert len(s.scalars(select(m.PersonalToken)).all()) == 1  # only make_user's
+        assert len(s.scalars(select(m.AppUser)).all()) == 1
 
 
 # --- tokens: format, storage, timing, logging, last_used_at ------------------------------------
