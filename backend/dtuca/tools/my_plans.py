@@ -23,7 +23,7 @@ from typing import Any, Literal, Self, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
@@ -363,6 +363,10 @@ class GetMeOut(ProfileOut):
     )
     max_plans: int
     scopes: list[str] = Field(description="What the token you used may do.")
+    agent_connected: bool = Field(
+        description="True once an AI client used a personal token or saved a plan change; an "
+        "OAuth client that only read is not seen."
+    )
     data_as_of: DataAsOf
     next_steps: list[str]
 
@@ -420,7 +424,29 @@ def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
             else None
         )
         profile = _profile(user)
+        agent_connected = bool(
+            s.scalar(
+                select(
+                    exists().where(
+                        m.PersonalToken.user_id == ctx.user_id,
+                        m.PersonalToken.last_used_at.is_not(None),
+                    )
+                    | exists().where(  # via the user's own plans: plan_version has no actor index
+                        m.PlanVersion.plan_id == m.Plan.id,
+                        m.Plan.owner_id == ctx.user_id,
+                        m.PlanVersion.actor_kind == "mcp",
+                    )
+                )
+            )
+        )
     steps = ["get_plan(plan_id) to read one, or create_plan to start a new one."]
+    if rows is not None and not rows:
+        steps.append(
+            "No plan yet? If the student has their study plan: pasted studieplan text -> "
+            "parse_study_planner_text first (it stores nothing), then create_plan with "
+            "from_plan_json; PDF or screenshot -> read it, then create_plan with from_plan_json. "
+            "Grades are refused there: add them after with one edit_plan."
+        )
     if missing := sorted(set(_READ + _WRITE) - ctx.scopes):
         steps.append(missing_scope_fix(ctx.caller, missing))
     return GetMeOut(
@@ -440,6 +466,7 @@ def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
         ],
         max_plans=store.MAX_PLANS,
         scopes=sorted(ctx.scopes),
+        agent_connected=agent_connected,
         data_as_of=ctx.data_as_of,
         next_steps=steps,
     )

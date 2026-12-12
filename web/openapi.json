@@ -2709,6 +2709,11 @@
       "GetMeOut": {
         "additionalProperties": false,
         "properties": {
+          "agent_connected": {
+            "description": "True once an AI client used a personal token or saved a plan change; an OAuth client that only read is not seen.",
+            "title": "Agent Connected",
+            "type": "boolean"
+          },
           "data_as_of": {
             "$ref": "#/components/schemas/DataAsOf"
           },
@@ -2790,6 +2795,7 @@
           "plans",
           "max_plans",
           "scopes",
+          "agent_connected",
           "data_as_of",
           "next_steps"
         ],
