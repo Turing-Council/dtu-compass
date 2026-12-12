@@ -74,17 +74,18 @@ Source: https://compass.turingcouncil.com/search, typing the query below, and
   (desktop/claude.ai), ChatGPT, Cursor and VS Code.
   - Public server `https://compass.turingcouncil.com/mcp/public`: read-only, no account.
   - Signed-in connector (second URL on /connect): reads and edits your own plans.
-  - I did not test a signed-in edit from Claude or ChatGPT for this kit; the maintainer should try
-    it once before claiming it in the post.
+  - A signed-in edit from Claude or ChatGPT has not been tried by a human yet, so the kit only
+    claims "search courses and read your plan". Try one real edit before claiming edits.
 
 ## Screenshots to attach (in `screenshots/`, light theme, taken from production 2026-12-12)
 
 | File | What it shows | Size |
 |---|---|---|
 | `course-02105-en-light.png` | Course page: tiles with n, spring 2026 grade chart, workload | 2560×1950 |
-| `course-02105-grades-en-light.png` | Just the grade chart with n = 387 | 1660×890 |
-| `explore-ml-query-en-light.png` | Explore: the plain-words query, its filter chips, 14 courses | 2380×1100 |
-| `planner-example-en-light.png` | Planner: the example plan's autumn semester | 2230×1120 |
+| `course-02105-grades-en-light.png` | Just the grade chart with n = 387 | 1840×750 |
+| `course-02105-grades-da-light.png` | Same chart in Danish | 1840×750 |
+| `explore-ml-query-en-light.png` | Explore: the plain-words query, its filter chips, 14 courses | 2380×1086 |
+| `planner-example-en-light.png` | Planner: the example plan's autumn 2027 semester, 4 courses, 30/30 ECTS | 1540×1390 |
 | `course-02105-da-light.png` | Same course page in Danish | 2560×1950 |
 
 None of them show personal data: they were taken signed out.
