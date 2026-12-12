@@ -138,6 +138,14 @@
 [data-theme="dark"] {
   color-scheme: dark;
 }
+/* No visible horizontal scrollbars (maintainer decision, 2026-12-12): sideways areas (Explore rows on phones, the
+   header nav, the grade table, code boxes) still scroll by touch, trackpad and keyboard. */
+[class*="overflow-x-auto"] {
+  scrollbar-width: none;
+}
+[class*="overflow-x-auto"]::-webkit-scrollbar {
+  display: none;
+}
 /* The MCP banner, once dismissed (components/mcp-banner.tsx; set before first paint by theme-script.ts). */
 [data-mcp-banner="off"] [data-mcp-banner] {
   display: none;
