@@ -83,6 +83,9 @@ async def test_pat_flow_template_to_edit_history_restore_and_pending_sharing(
         signed_in = {"get_me", "update_me", "get_plan", "create_plan", "edit_plan", "set_sharing"}
         signed_in |= {"delete_plan", "restore_plan_version", "search_courses", "get_shared_plan"}
         assert signed_in <= set(tools)
+        assert c.server_info and c.server_info.title == "Compass"
+        assert "decide_approval" in (c.instructions or "")
+        assert "/connect" not in (c.instructions or "")
         assert tools["edit_plan"].annotations and tools["edit_plan"].annotations.destructive_hint
         assert tools["get_plan"].annotations and tools["get_plan"].annotations.read_only_hint
         assert "_untrusted" in (tools["get_plan"].description or "")

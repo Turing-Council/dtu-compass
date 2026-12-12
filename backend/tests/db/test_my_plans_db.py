@@ -11,7 +11,8 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from db.signin import PROGRAMME, add_plan, call, make_snapshot, make_user
+from db.signin import BOTH, PROGRAMME, add_plan, call, ctx_for, make_snapshot, make_user
+from dtuca import auth
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.db import models as m
 from dtuca.tools import registry as reg
@@ -95,6 +96,63 @@ async def test_get_me_lists_plans_and_update_me_changes_the_profile(
         with pytest.raises(ToolError) as e:
             await call(snap, factory, tok, "update_me", **bad)
         assert e.value.code == code
+
+
+async def test_get_me_agent_connected_from_token_use_or_mcp_write(
+    snap: Snapshot, factory: sessionmaker[Session], me: tuple[UUID, str]
+) -> None:
+    uid, tok = me
+    other, _ = make_user(factory, name="Other")
+    used = text("UPDATE personal_token SET last_used_at = now() WHERE user_id = :u")
+    with factory.begin() as s:  # someone else's signals never count
+        s.add(
+            m.PlanVersion(
+                plan_id=UUID(add_plan(factory, other)),
+                version=2,
+                items_json=[],
+                meta_json={},
+                actor_kind="mcp",
+                actor_user_id=other,
+            )
+        )
+        s.execute(used, {"u": other})
+    ctx = ctx_for(snap, factory, tok)  # authenticating stamps last_used_at: clear it again
+    with factory.begin() as s:
+        s.execute(
+            text("UPDATE personal_token SET last_used_at = NULL WHERE user_id = :u"), {"u": uid}
+        )
+    d = reg.REGISTRY.tools["get_me"]
+    out = await reg.invoke(d, ctx, reg.validate_input(d, {}))
+    assert out["agent_connected"] is False
+    assert any("from_plan_json" in x for x in out["next_steps"])  # no plan yet: import hint
+
+    with factory.begin() as s:  # signal 1: the token was used
+        s.execute(used, {"u": uid})
+    assert (await call(snap, factory, tok, "get_me"))["agent_connected"] is True
+
+    # signal 2 alone: an OAuth principal never stamps a token, so only the plan version counts
+    uid2, _ = make_user(factory, name="Writer")
+    base = reg.ToolCtx(reg.CallerKind.ANONYMOUS, frozenset(), snap, sessions=factory)
+    oauth = auth.with_principal(base, auth.Principal(uid2, None, frozenset(BOTH), oauth_client="x"))
+
+    async def as_oauth(name: str, **args: Any) -> Any:
+        d = reg.REGISTRY.tools[name]
+        return await reg.invoke(d, oauth, reg.validate_input(d, args))
+
+    assert (await as_oauth("get_me"))["agent_connected"] is False
+    await as_oauth("create_plan", title="Mine")
+    out = await as_oauth("get_me")
+    assert out["agent_connected"] is True
+    assert not any("from_plan_json" in x for x in out["next_steps"])  # has a plan now
+
+
+async def test_get_me_import_hint_only_without_any_plan(
+    snap: Snapshot, factory: sessionmaker[Session], me: tuple[UUID, str]
+) -> None:
+    uid, tok = me
+    add_plan(factory, uid)  # a plan, even an empty one: no hint
+    steps = (await call(snap, factory, tok, "get_me"))["next_steps"]
+    assert not any("from_plan_json" in x for x in steps)
 
 
 async def test_get_me_counts_only_your_own_items(

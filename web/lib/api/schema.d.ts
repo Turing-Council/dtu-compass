@@ -1891,6 +1891,11 @@ export interface components {
         GetMeIn: Record<string, never>;
         /** GetMeOut */
         GetMeOut: {
+            /**
+             * Agent Connected
+             * @description True once an AI client used a personal token or saved a plan change; an OAuth client that only read is not seen.
+             */
+            agent_connected: boolean;
             data_as_of: components["schemas"]["DataAsOf"];
             /** Display Name Untrusted */
             display_name_untrusted: string;
