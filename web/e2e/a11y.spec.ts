@@ -123,6 +123,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "methodology", run: (p) => p.goto("/methodology") },
   { name: "data", run: (p) => p.goto("/data") },
   { name: "privacy", run: (p) => p.goto("/privacy") },
+  { name: "help", run: (p) => p.goto("/help") },
   { name: "styleguide", run: (p) => p.goto("/styleguide") },
   { name: "course not found", run: (p) => reach(p, "/course/00199", "No course 00199") },
   { name: "course not found, year", run: (p) => reach(p, "/course/00105/2019-2020", "00105 wasn’t offered in 2019-2020") },

@@ -135,7 +135,7 @@ export function Board({
     <>
       {!readOnly && (
         // Phones: what the plan adds up to and Undo stay on screen while the timeline scrolls (I-5).
-        <div className="sticky top-0 z-30 -mx-4 mt-4 flex items-center gap-2 border-b bg-background px-4 py-1.5 sm:-mx-6 sm:px-6 md:hidden">
+        <div data-tour="plan-bar" className="sticky top-0 z-30 -mx-4 mt-4 flex items-center gap-2 border-b bg-background px-4 py-1.5 sm:-mx-6 sm:px-6 md:hidden">
           <button
             type="button"
             className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
@@ -1031,7 +1031,7 @@ function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Check; id:
   }
 
   return (
-    <aside id={id} aria-labelledby="checks-h" className="min-w-0 scroll-mt-16 md:order-first lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+    <aside id={id} data-tour="plan-checks" aria-labelledby="checks-h" className="min-w-0 scroll-mt-16 md:order-first lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
       {/* Below lg the checks sit above the board: one line with the count, the list on demand (I-5). */}
       <h2 className="lg:hidden">
         <button type="button" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between gap-2 border-b text-left select-none">

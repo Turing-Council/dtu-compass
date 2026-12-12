@@ -1,3 +1,4 @@
+import { TourIsland } from "@/components/tour-island";
 import { getI18n } from "@/lib/i18n-server";
 
 const LINES = ["bg-accent-hcai", "bg-accent-mmc", "bg-accent-as", "bg-accent-cse"];
@@ -33,6 +34,9 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
           <a href={href("/data")} className={link}>{t.footer.pages.data}</a>
           <a href={href("/privacy")} className={link}>{t.footer.pages.privacy}</a>
           <a href={href("/connect")} className={link}>{t.footer.connect}</a>
+          <a href={href("/help")} className={link}>{t.help.nav}</a>
+          {/* Starts the tour: components/tour-welcome.tsx listens for [data-tour-start]. */}
+          <button type="button" data-tour-start className={`${link} cursor-pointer text-left`}>{t.tour.replay}</button>
           <a href="https://github.com/Turing-Council/dtu-compass" className={link}>{t.footer.github}</a>
           <a href="https://kurser.dtu.dk" className={link}>{t.footer.dtu}</a>
         </nav>
@@ -49,6 +53,8 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
           <div key={c} className={`flex-1 ${c}`} />
         ))}
       </div>
+      {/* I-6: the demo course 02105 has grades and evaluations in production; e2e sets TOUR_COURSE to a fictional one. */}
+      <TourIsland s={t.tour} course={process.env.TOUR_COURSE || "02105"} prefix={locale === "da" ? "/da" : ""} />
     </footer>
   );
 }
