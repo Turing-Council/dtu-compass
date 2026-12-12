@@ -33,7 +33,8 @@ export function ConnectPicker({
   useEffect(() => {
     // Signed in only (get_me is 401 otherwise). `agent_connected` may be missing from an older api.
     getMe().then(async (me) => {
-      if (!me?.user) return;
+      if (!me) return setAccess("public"); // no web sign-in on this api, so no account to connect
+      if (!me.user) return;
       const r = await fetch("/api/v1/get_me", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
       const body = r?.ok ? await r.json().catch(() => null) : null;
       setAgent(body?.agent_connected ?? false);
@@ -72,7 +73,7 @@ export function ConnectPicker({
             ))}
           </fieldset>
         </div>
-        {agent && <p className="mt-3 text-caption font-normal text-muted-foreground">✓ {connected}</p>}
+        {agent && <p className="mt-3 text-caption font-normal text-muted-foreground"><span aria-hidden>✓</span> {connected}</p>}
         {clients.map((c) => (
           <Tabs.Panel key={c.id} value={c.id} className="mt-6 border-t pt-6">
             {/* Keyed: Chrome keeps stale CSS step counters when React reuses the list and drops the sign-in step. */}
@@ -88,7 +89,14 @@ export function ConnectPicker({
 export function UseAccount({ children }: { children: ReactNode }) {
   const setAccess = useContext(PickAccess);
   return (
-    <button type="button" onClick={() => setAccess("account")} className="cursor-pointer text-left text-link underline">
+    <button
+      type="button"
+      onClick={() => {
+        setAccess("account");
+        // This button unmounts with the panel; keep keyboard focus on the switch.
+        setTimeout(() => document.querySelector<HTMLInputElement>("input[name=access][value=account]")?.focus());
+      }}
+      className="cursor-pointer text-left text-link underline">
       {children}
     </button>
   );
