@@ -4,7 +4,7 @@ import { CircleCheck, Cloud, HardDrive, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type AssistantEvent, AssistantLauncher, type AssistantStrings } from "@/components/assistant-launcher";
 import { undoTarget } from "@/lib/assistant";
-import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   type AccountPlan,
   type AccountSummary,
@@ -41,7 +41,7 @@ import {
   undo,
 } from "@/lib/plan";
 import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink, type Template, templatePlan, templates } from "./actions";
-import { DISMISSED_KEY, progress, remember, REVIEWED_KEY, showSetup } from "@/lib/onboarding";
+import { DISMISSED_KEY, type Me, progress, remember, REVIEWED_KEY, showSetup } from "@/lib/onboarding";
 import { Board } from "./board";
 import { Setup } from "./setup";
 import { BTN, BTN_PRIMARY, ectsText, FIELD, fill, type Info, issueText, plural, type S, SELECT, summary, termName } from "./shared";
@@ -73,9 +73,9 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
   // Signed in (PLAN-01): the account's plans (null signed out or without web sign-in) and the open one, edited in memory
   // like a local plan (its undo steps) and saved through edit_plan after every change. `sync`: how the last save or
   // load went, for one plan (`id`) or for none in particular (null); its note shows only next to that plan.
-  const [acct, setAcct] = useState<Me | null>(null);
+  const [acct, setAcct] = useState<Account | null>(null);
   const [setupOk, setSetupOk] = useState(false); // "Get set up" may show (not dismissed, the tour out of the way)
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const [, setReviewed] = useState(false); // re-renders once the review prompt is copied (the flag lives in localStorage)
   // `undo`: "Assistant changed… · Undo" (AGT-08): what Undo restores (`to`), offered while the plan is at version `at`.
   const [open, setOpen] = useState<{ a: AccountPlan; local: LocalPlan; undo?: { to: number; at: number } } | null>(null);
   const [sync, setSync] = useState<{ id: string | null; state: SyncState; tries?: number; wait?: number } | null>(null);
@@ -117,11 +117,15 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
       else setStore(next.store);
     };
     const onOnline = () => setOnline((n) => n + 1);
+    // Back from the AI's tab (it connected, imported a plan): "Get set up" re-reads the account. Same as loadAccount.
+    const onVisible = () => document.visibilityState === "visible" && void readMe().then((me) => me && setAcct(me));
     addEventListener("storage", onStorage);
     addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       removeEventListener("storage", onStorage);
       removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [onReady]);
 
@@ -413,19 +417,24 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
   // Signed in, "Get set up" (PLAN-08): the open account plan counts too, so a first course added here ticks step 2 at once.
   const steps = acct && setupOk ? progress({ ...acct, plans: [...acct.plans, { item_count: open ? current(open.local).items.length : 0 }] }, localStorage) : null;
   const empty = !active || !plan || starting;
+  // The card goes away (dismissed, or its last step done): focus moves to the plan, not to <body>.
+  const toPlan = () => (area.current ?? document.getElementById("start-import"))?.focus();
   const setup = steps?.next && (
     <Setup
       s={s}
       prefix={prefix}
-      steps={{ ...steps, next: steps.next }}
+      steps={steps}
+      next={steps.next}
       empty={empty}
       onReviewed={() => {
         remember(localStorage, REVIEWED_KEY);
-        rerender();
+        setReviewed(true);
+        toPlan(); // review is the last step
       }}
       onDismiss={() => {
         remember(localStorage, DISMISSED_KEY);
         setSetupOk(false);
+        toPlan();
       }}
     />
   );
@@ -553,13 +562,13 @@ const call: ToolCall = async (path, body) => {
     return { status: 0, body: null };
   }
 };
-/** get_me as the planner uses it; `agent_connected` may be missing from an older api ("Get set up" reads it as false). */
-type Me = { plans: (AccountSummary & { item_count?: number })[]; max: number; agent_connected: boolean };
+/** get_me as the planner uses it: "Get set up"'s fields plus the plan list and the plan limit. */
+type Account = Me & { plans: AccountSummary[]; max: number };
 /** The signed-in student's plans (get_me); null when signed out or the api has no web sign-in (AUTH_ENABLED off). */
-async function readMe(): Promise<Me | null> {
+async function readMe(): Promise<Account | null> {
   const r = await call("/api/v1/get_me", {});
   return r.status === 200 && Array.isArray(r.body?.plans)
-    ? { plans: r.body.plans as Me["plans"], max: Number(r.body.max_plans) || 20, agent_connected: r.body.agent_connected === true }
+    ? { plans: r.body.plans as Account["plans"], max: Number(r.body.max_plans) || 20, agent_connected: r.body.agent_connected === true }
     : null;
 }
 /** The parsed answer, or null when it failed. */

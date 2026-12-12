@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleCheck, X } from "lucide-react";
-import { useState } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { type progress, STEP_IDS, type StepId } from "@/lib/onboarding";
 import { BTN, fill, type S } from "./shared";
 
@@ -16,22 +16,24 @@ export function Setup({
   s,
   prefix,
   steps,
+  next,
   empty,
   onReviewed,
   onDismiss,
 }: {
   s: S;
   prefix: string;
-  steps: ReturnType<typeof progress> & { next: StepId };
+  steps: ReturnType<typeof progress>;
+  next: StepId;
   empty: boolean;
   onReviewed: () => void;
   onDismiss: () => void;
 }) {
-  const { done, next, count } = steps;
+  const { done, count } = steps;
   const title: Record<StepId, string> = { connect: s.setupConnect, import: s.setupImport, review: s.setupReview };
   const hint: Record<StepId, string> = { connect: s.setupConnectHint, import: s.setupImportHint, review: s.setupReviewHint };
   return (
-    <section aria-labelledby="setup-h" className="glass mt-6 rounded-lg border p-4 md:px-5">
+    <section data-setup-card aria-labelledby="setup-h" className="glass mt-6 rounded-lg border p-4 md:px-5">
       <div className="flex items-center gap-3">
         <h2 id="setup-h" className="min-w-0 font-semibold">
           {fill(s.setupH, { n: count, total: STEP_IDS.length })}
@@ -54,7 +56,7 @@ export function Setup({
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <p className={done[id] ? "text-muted-foreground line-through decoration-1" : id === next ? "font-medium" : undefined}>
+              <p className={done[id] ? "text-muted-foreground" : id === next ? "font-medium" : undefined}>
                 {title[id]}
                 {done[id] && <span className="sr-only"> ({s.setupDone})</span>}
               </p>
@@ -67,7 +69,7 @@ export function Setup({
                         {s.setupConnectAction}
                       </a>
                     )}
-                    {id === "import" && <CopyPrompt s={s} text={s.setupImportPrompt} />}
+                    {id === "import" && <CopyButton text={s.setupImportPrompt} label={s.setupCopy} done={s.setupCopied} size="sm" />}
                     {id === "import" && empty && (
                       <a
                         href="#start-import"
@@ -80,7 +82,7 @@ export function Setup({
                         {s.setupPaste}
                       </a>
                     )}
-                    {id === "review" && <CopyPrompt s={s} text={s.setupReviewPrompt} onCopied={onReviewed} />}
+                    {id === "review" && <CopyButton text={s.setupReviewPrompt} label={s.setupCopy} done={s.setupCopied} size="sm" onCopied={onReviewed} />}
                   </div>
                 </>
               )}
@@ -89,33 +91,5 @@ export function Setup({
         ))}
       </ol>
     </section>
-  );
-}
-
-/** Copies a prompt; "Copied" shows for a moment before `onCopied`. Without clipboard access the text is shown to copy by hand. */
-function CopyPrompt({ s, text, onCopied }: { s: S; text: string; onCopied?: () => void }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      className={BTN}
-      onClick={() =>
-        navigator.clipboard.writeText(text).then(
-          () => {
-            setCopied(true);
-            setTimeout(() => {
-              setCopied(false);
-              onCopied?.();
-            }, 1500);
-          },
-          () => {
-            prompt(s.setupCopyByHand, text);
-            onCopied?.();
-          },
-        )
-      }
-    >
-      <span aria-live="polite">{copied ? s.setupCopied : s.setupCopy}</span>
-    </button>
   );
 }
