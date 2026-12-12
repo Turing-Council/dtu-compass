@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleCheck, Cloud, HardDrive, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type AssistantEvent, AssistantLauncher, type AssistantStrings } from "@/components/assistant-launcher";
 import { undoTarget } from "@/lib/assistant";
@@ -717,12 +718,12 @@ function Toolbar({
           <h2 ref={heading} tabIndex={-1} className="mt-2 min-w-0 text-h2 outline-none [overflow-wrap:anywhere] max-md:mt-0 max-md:text-[1.375rem] max-md:leading-tight md:text-h1">
             {plan.title || s.untitled}
           </h2>
-          {/* The check's verdict in words, a marker shape beside it (never colour alone). */}
+          {/* The check's verdict in words, an icon of its own shape beside it (never colour alone). */}
           {check.result && (
-            <p className="mt-3 flex flex-wrap gap-2 max-md:mt-2 max-md:gap-x-4 max-md:gap-y-1">
-              <Pill warn={prereqs > 0}>{prereqs ? plural(s, "prereqs", prereqs) : s.prereqsOk}</Pill>
-              <Pill warn={clashes > 0}>{clashes ? plural(s, "clashes", clashes) : s.noClashes}</Pill>
-            </p>
+            <ul className="mt-4 grid divide-y rounded-md border text-caption font-normal sm:w-fit sm:grid-cols-2 sm:divide-x sm:divide-y-0 max-md:mt-3">
+              <Verdict warn={prereqs > 0}>{prereqs ? plural(s, "prereqs", prereqs) : s.prereqsOk}</Verdict>
+              <Verdict warn={clashes > 0}>{clashes ? plural(s, "clashes", clashes) : s.noClashes}</Verdict>
+            </ul>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -855,9 +856,10 @@ function Toolbar({
         <p className="text-caption font-normal text-muted-foreground">{s.noGrades}</p>
       </div>
       {/* PLAN-01: said once a plan exists, every visit. */}
-      <p aria-live="polite" className="flex gap-2 text-caption font-normal text-muted-foreground">
-        <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${account ? "bg-success" : "bg-warning"}`} />
-        {account ? (account.saving ? s.acctSaving : s.savedAccount) : s.saved}
+      {/* The card's footer: where the plan lives. */}
+      <p aria-live="polite" className="-mx-5 -mb-5 flex items-start gap-3 rounded-b-lg border-t bg-muted/40 px-5 py-3 text-caption font-normal text-muted-foreground max-md:-mx-4 max-md:-mb-4 max-md:px-4 md:-mx-8 md:-mb-8 md:px-8">
+        {account ? <Cloud aria-hidden className="mt-0.5 size-4 shrink-0 text-success" /> : <HardDrive aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />}
+        <span>{account ? (account.saving ? s.acctSaving : s.savedAccount) : s.saved}</span>
       </p>
     </div>
   );
@@ -889,12 +891,12 @@ function Dial({ s, total, goal, per, semesters, locale }: { s: S; total: number;
   );
 }
 
-function Pill({ warn, children }: { warn: boolean; children: React.ReactNode }) {
+function Verdict({ warn, children }: { warn: boolean; children: React.ReactNode }) {
   return (
-    <span className={`label-mono inline-flex items-center gap-2 rounded-full md:border md:px-3 md:py-1 max-md:whitespace-nowrap ${warn ? "border-warning" : "border-success"}`}>
-      {warn ? <span aria-hidden className="size-2.5 bg-warning [clip-path:polygon(50%_0,100%_100%,0_100%)]" /> : <span aria-hidden className="size-2 rounded-full bg-success" />}
+    <li className="flex items-center gap-2 px-3 py-2">
+      {warn ? <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />}
       {children}
-    </span>
+    </li>
   );
 }
 
