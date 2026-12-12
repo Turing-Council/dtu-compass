@@ -15,7 +15,7 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 /** `idPrefix` keeps the info popovers' ids unique when several are on one page (/compare); `className` replaces the default grid. */
-export function AtAGlance({ c, i18n, thresholds, idPrefix = "", className }: { c: Course; i18n: I18n; thresholds: Thresholds; idPrefix?: string; className?: string }) {
+export function AtAGlance({ c, i18n, thresholds, idPrefix = "", className, hideSample }: { c: Course; i18n: I18n; thresholds: Thresholds; idPrefix?: string; className?: string; hideSample?: boolean }) {
   const { t, tag } = i18n;
   const c18 = t.course;
   const g = c.stats?.grade;
@@ -33,10 +33,10 @@ export function AtAGlance({ c, i18n, thresholds, idPrefix = "", className }: { c
   return (
     <div className={className ?? "grid grid-cols-2 gap-3 lg:grid-cols-4"}>
       <Tile id={`${idPrefix}rating`} label={c18.rating} explain={c18.explainRating} i18n={i18n}>
-        <MetricTile className="h-full pr-11" label={c18.rating} value={fixed(ev?.rating.average, 1, tag)} unit="/ 5" sampleSize={ev?.rating.votes ?? null} i18n={i18n} thresholds={thresholds} />
+        <MetricTile hideSample={hideSample} className="h-full pr-11" label={c18.rating} value={fixed(ev?.rating.average, 1, tag)} unit="/ 5" sampleSize={ev?.rating.votes ?? null} i18n={i18n} thresholds={thresholds} />
       </Tile>
       <Tile id={`${idPrefix}workload`} label={c18.workload} explain={c18.explainWorkload} i18n={i18n}>
-        <MetricTile
+        <MetricTile hideSample={hideSample}
           className="h-full pr-11"
           label={c18.workload}
           value={fixed(ev?.workload.average, 1, tag)}
@@ -48,7 +48,7 @@ export function AtAGlance({ c, i18n, thresholds, idPrefix = "", className }: { c
         />
       </Tile>
       <Tile id={`${idPrefix}pass`} label={c18.passRate} explain={c18.explainPass} i18n={i18n}>
-        <MetricTile
+        <MetricTile hideSample={hideSample}
           className="h-full pr-11"
           label={c18.passRate}
           value={hidden || few ? null : fixed(g?.pass_pct, 0, tag)}
@@ -62,7 +62,7 @@ export function AtAGlance({ c, i18n, thresholds, idPrefix = "", className }: { c
         />
       </Tile>
       <Tile id={`${idPrefix}avg`} label={c18.avgGrade} explain={c18.explainAvg} i18n={i18n}>
-        <MetricTile
+        <MetricTile hideSample={hideSample}
           className="h-full pr-11"
           label={c18.avgGrade}
           value={hidden || few || g?.pass_fail_only ? null : fixed(g?.avg_grade, 1, tag)}

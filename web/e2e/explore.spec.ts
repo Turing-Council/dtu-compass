@@ -79,11 +79,12 @@ test("untrusted words from the intent box are shown as text, never as markup", a
   expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
 });
 
-test("the bare page opens with a row that says why, and each card's why carries its n (UX-05)", async ({ page }) => {
+test("the bare page opens with a row that says why; cards keep n in each value's tooltip, not on the card", async ({ page }) => {
   await page.goto("/search");
   const row = page.getByRole("region", { name: "Highly rated, light workload" });
   await expect(row.getByText("The best rating for the workload, among courses with at least 10 evaluation responses.")).toBeVisible();
-  await expect(row.getByText(/^Rated \d\.\d\/5 \(n = [\d,]+ responses\) · workload \d\.\d\/5 \(n = [\d,]+ responses\)$/).first()).toBeVisible();
+  await expect(row.getByText(/n = /)).toHaveCount(0); // maintainer decision 2026-12-12: no printed n on cards
+  await expect(row.locator("dd[title^='Based on']").first()).toBeAttached(); // UX-05: the sample size is still there
   // No plan, no basket in this browser: no personal rows, and no empty stand-ins for them.
   await expect(page.getByRole("region", { name: "Fits your plan" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "More like your basket" })).toHaveCount(0);

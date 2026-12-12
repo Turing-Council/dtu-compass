@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AccountControl } from "@/components/account-control";
 import { CompassMark } from "@/components/compass-mark";
 import { CommandPill, HeaderNav } from "@/components/header-nav";
+import { McpBanner } from "@/components/mcp-banner";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getI18n } from "@/lib/i18n-server";
@@ -13,13 +14,15 @@ import { getI18n } from "@/lib/i18n-server";
  * the api offers it).
  */
 export async function SiteHeader() {
-  const { t, locale, href } = await getI18n();
+  const i18n = await getI18n();
+  const { t, locale, href } = i18n;
   const nav = [
     { href: href("/search"), text: t.explore.nav },
     { href: href("/plan"), text: t.header.plan },
     { href: href("/compare"), text: t.header.compare },
   ];
   return (
+    <>
     <header className="border-b bg-background/60 text-foreground">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-3 sm:gap-x-8 sm:px-6">
         <Link href={href("/")} className="-m-1 flex items-center gap-2.5 rounded-md p-1 text-lg font-bold tracking-[-0.02em]">
@@ -36,5 +39,7 @@ export async function SiteHeader() {
         </div>
       </div>
     </header>
+    <McpBanner i18n={i18n} />
+    </>
   );
 }

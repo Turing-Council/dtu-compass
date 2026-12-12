@@ -9,7 +9,7 @@ import { SearchForm } from "@/components/search-form";
 import { AtAGlance, Week } from "@/app/(site)/course/[code]/course-glance";
 import { api, type Course, getThresholds } from "@/lib/api/client";
 import { ects, termLabel } from "@/lib/format";
-import { GRADE_STEPS, percentShares, plural, shareLabel } from "@/lib/grades";
+import { GRADE_STEPS, percentShares, shareLabel } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { ordinal } from "@/lib/plan";
@@ -147,13 +147,13 @@ export default async function Home() {
 
 /**
  * The hero figure's space while it streams in, and for good if there is no course: the terrain (viewBox height 418–442
- * for 3–8 terms) and its caption (margin, course, caption text, terms: about 200 px at 375 px wide, 143 px from 640).
+ * for 3–8 terms) and its caption (margin, course, caption text: about 128 px at 375 px wide, 104 px from 640).
  */
 function HeroReserve() {
   return (
     <div aria-hidden className="w-full">
       <div className="aspect-[640/430]" />
-      <div className="h-[12.5rem] sm:h-[9rem]" />
+      <div className="h-[8rem] sm:h-[6.5rem]" />
     </div>
   );
 }
@@ -165,24 +165,17 @@ async function HeroTerrain({ i18n }: { i18n: I18n }) {
   const { t, tag, href } = i18n;
   const termLabels = rows.map((r) => termLabel(r.term, t.periods));
   return (
-    <figure className="min-w-0">
+    <figure className="flex min-w-0 flex-col">
       <GradeTerrainIsland rows={rows} termLabels={termLabels} hint={t.landing.terrainHint}>
         <TerrainView scene={scene(rows, VIEW, termLabels)} />
       </GradeTerrainIsland>
-      <figcaption className="mt-4 flex flex-col gap-1.5 border-t pt-4">
+      {/* Phones: the course and legend come first, so you know what the picture shows before you see it. */}
+      <figcaption className="flex flex-col gap-1.5 max-lg:order-first max-lg:mb-4 max-lg:border-b max-lg:pb-4 lg:mt-4 lg:border-t lg:pt-4">
         <a href={href(`/course/${course.code}`)} className="w-fit font-semibold underline-offset-4 hover:underline">
           <span className="label-mono mr-2">{course.code}</span>
           {title(course, i18n)}
         </a>
         <span className="text-caption font-normal text-muted-foreground">{t.landing.terrainCaption(rows.length)}</span>
-        {/* Each term's own sample size (UX-05), newest first like the front of the picture. */}
-        <ul className="flex flex-wrap gap-x-4 gap-y-1">
-          {[...rows].reverse().map((r, i) => (
-            <li key={r.term} className={cn("label-mono", i > 0 && "text-muted-foreground")}>
-              {termLabels[rows.length - 1 - i]} · <span className="normal-case">n =</span> {plural(r.n, t.units.student[0], t.units.student[1], tag)}
-            </li>
-          ))}
-        </ul>
         {/* The text alternative to the aria-hidden picture. sr-only on a wrapper: an sr-only table can widen the page. */}
         <div className="sr-only">
           <table className="whitespace-normal">
@@ -236,7 +229,7 @@ async function CourseSection({ i18n }: { i18n: I18n }) {
           </h2>
           <p className="text-muted-foreground">{t.landing.courseLead(course.code)}</p>
         </div>
-        <AtAGlance c={course} i18n={i18n} thresholds={thresholds} idPrefix="home-" className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4" />
+        <AtAGlance c={course} i18n={i18n} thresholds={thresholds} idPrefix="home-" hideSample className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4" />
         <div className="mt-10 grid gap-10 md:grid-cols-2 md:gap-12">
           <div>
             <h3 className="label-mono text-muted-foreground">{t.course.week}</h3>

@@ -18,11 +18,12 @@ import type { Thresholds } from "@/lib/thresholds";
 const ROW = 3;
 const MIN_VOTES = 10; // the pool best_value ranks (search_courses' description)
 
-/** The one-line "why" of a course, from its `reasons` (UX-05: rating and workload carry their n). */
+/** The one-line "why" of a course, from its `reasons`. Rating and workload are left out: the card's meters show them. */
 export function why(c: CourseHit, i18n: I18n, info: DatasetInfo | null): string {
   const { t, tag, locale } = i18n;
   const lines = new Map(info?.study_lines.map((s) => [s.code, s.name]) ?? []);
-  return whyLine((c.reasons ?? []) as Reason[], t.explore.why, {
+  const reasons = ((c.reasons ?? []) as Reason[]).filter((r) => r.kind !== "well_rated" && r.kind !== "light_workload");
+  return whyLine(reasons, t.explore.why, {
     num: (v) => fixed(v, 1, tag) ?? String(v),
     count: (n) => n.toLocaleString(tag),
     term: (term) => termName(term, locale),
