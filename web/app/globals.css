@@ -338,13 +338,19 @@
     transform: translateY(8px);
   }
 }
+/* Faster stagger for lists inside a working page (planner: Fill suggestions): 200 ms, 40 ms apart. */
+@utility reveal-fast {
+  animation: reveal 200ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
 
 /* Reduced motion: no shimmer, no stagger (content shows at once). */
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after {
     display: none;
   }
-  .reveal {
+  .reveal,
+  .reveal-fast {
     animation: none !important;
   }
 }

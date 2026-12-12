@@ -61,6 +61,29 @@ test.describe("planner", () => {
     await other.close();
   });
 
+  test("only a card just added animates in; never on load", async ({ page }) => {
+    // Mark every card the board animates (WAAPI), so the check doesn't race the 200 ms animation.
+    await page.addInitScript(() => {
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (this: Element, ...args: Parameters<Element["animate"]>) {
+        if (this.matches("li[data-card]")) this.setAttribute("data-entered", "");
+        return animate.apply(this, args);
+      };
+    });
+    await fromTemplate(page);
+    const entered = page.locator("li[data-card][data-entered]");
+    await expect(entered).toHaveCount(0);
+    const firstTerm = page.locator("[data-term]").first();
+    await firstTerm.getByRole("button", { name: /^Add course to/ }).click();
+    await page.getByRole("combobox", { name: /^Add course to/ }).fill("algo");
+    await page.getByRole("option", { name: /00110/ }).click(); // not on the template (00105 is)
+    await expect(entered).toHaveCount(1);
+    await expect(entered).toContainText("00110");
+    await page.reload();
+    await expect(page.getByRole("button", { name: /^Edit 00110/ })).toBeVisible();
+    await expect(entered).toHaveCount(0);
+  });
+
   test("undo, redo and restore a version; kept on reload", async ({ page }) => {
     await page.goto("/plan");
     await page.getByRole("textbox", { name: "Plan name" }).fill("Undo test");

@@ -1,3 +1,4 @@
+import { ThumbsDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { termName } from "@/app/(site)/plan/shared";
 import { CourseCard } from "@/components/course-card";
@@ -32,28 +33,34 @@ export function why(c: CourseHit, i18n: I18n, info: DatasetInfo | null): string 
   });
 }
 
-/** + Plan, + Compare, More like this, Not this. Plain links underneath: without JS they open the course page and /compare. */
+/**
+ * + Plan, + Compare, then thumbs up (More like this) and down (Not this) at the row's end: icon links named by the
+ * words. No "liked" look: a course in More like this is never in its own results. Plain links underneath: without JS
+ * they open the course page and /compare.
+ */
 export function Actions({ c, i18n, state }: { c: CourseHit; i18n: I18n; state: SearchState }) {
   const { t, href } = i18n;
   const e = t.explore;
   const like = (state.like ?? []).filter((x) => x !== c.code);
   const not = (state.not ?? []).filter((x) => x !== c.code);
   const solid = `${buttonVariants({ variant: "secondary", size: "sm" })} max-sm:h-11`;
-  const quiet = `${buttonVariants({ variant: "ghost", size: "sm" })} text-muted-foreground hover:text-foreground max-sm:h-11`;
+  const thumb = `${buttonVariants({ variant: "ghost", size: "icon-sm" })} text-muted-foreground hover:text-foreground max-sm:size-11`;
   return (
-    <div role="group" aria-label={e.actionsLabel(c.code)} className="relative z-10 flex flex-wrap gap-2 border-t pt-3">
+    <div role="group" aria-label={e.actionsLabel(c.code)} className="relative z-10 flex flex-wrap items-center gap-2 border-t pt-3">
       <a href={href(`/course/${c.code}`)} data-plan={c.code} data-periods={c.offered_periods.join(" ")} className={solid}>
         + {e.plan}
       </a>
       <a href={`${href("/compare")}?c=${c.code}`} data-compare={c.code} className={solid}>
         + {e.compare}
       </a>
-      <Link prefetch={false} scroll={false} href={href(searchHref({}, { ...state, like: [...like, c.code], not, cursor: [] }))} data-like={c.code} className={quiet}>
-        {e.like}
-      </Link>
-      <Link prefetch={false} scroll={false} href={href(searchHref({}, { ...state, like, not: [...not, c.code], cursor: [] }))} className={quiet}>
-        {e.not}
-      </Link>
+      <span className="ml-auto flex gap-1">
+        <Link prefetch={false} scroll={false} href={href(searchHref({}, { ...state, like: [...like, c.code], not, cursor: [] }))} data-like={c.code} aria-label={e.like} title={e.like} className={thumb}>
+          <ThumbsUp aria-hidden />
+        </Link>
+        <Link prefetch={false} scroll={false} href={href(searchHref({}, { ...state, like, not: [...not, c.code], cursor: [] }))} aria-label={e.not} title={e.not} className={thumb}>
+          <ThumbsDown aria-hidden />
+        </Link>
+      </span>
     </div>
   );
 }
