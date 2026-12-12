@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
-import { type Access, ConnectPicker } from "./connect-picker";
+import { type Access, ConnectPicker, SignInFirst, UseAccount } from "./connect-picker";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getI18n();
@@ -11,6 +11,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type Step = { text: string; code?: string };
+// Numbered by a CSS counter so the client-only sign-in step can join the list without renumbering the rest.
+const BADGE =
+  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background tabular-nums [counter-increment:step] before:content-[counter(step)]";
 type ClientId = "claude" | "chatgpt" | "claudeCode" | "codex" | "cursor" | "vscode";
 
 /**
@@ -55,18 +58,25 @@ export default async function ConnectPage() {
         <div>
           <h2 className="text-h2">{c.addTo(client.name)}</h2>
           {client.id === "claude" && <p className="mt-1 text-caption text-muted-foreground">{c.claudeSub}</p>}
-          <p className="mt-3 text-muted-foreground">{c.body[access]}</p>
+          <p className="mt-3 text-muted-foreground">
+            {c.body[access]}
+            {access === "public" && (
+              <>
+                {" "}
+                <UseAccount>{c.useAccount}</UseAccount>
+              </>
+            )}
+          </p>
         </div>
         <div>
           <Code text={url} copy={copy} />
           <p className="mt-2 text-caption font-normal text-muted-foreground">{c.note[access]}</p>
         </div>
-        <ol className="flex flex-col gap-3">
-          {steps(client.id, access, url).map((s, i) => (
+        <ol className="flex flex-col gap-3 [counter-reset:step]">
+          {access === "account" && <SignInFirst text={c.signInFirst} badge={BADGE} />}
+          {steps(client.id, access, url).map((s) => (
             <li key={s.text} className="flex gap-3">
-              <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background tabular-nums">
-                {i + 1}
-              </span>
+              <span aria-hidden className={BADGE} />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <p>{s.text}</p>
                 {s.code && <Code text={s.code} copy={copy} />}
@@ -98,7 +108,7 @@ export default async function ConnectPage() {
         <h1 className="mt-3 text-h1 text-balance">{c.h1}</h1>
         <p className="mt-4 max-w-2xl text-muted-foreground">{c.lead}</p>
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <CopyButton text={c.prompt(publicUrl, false)} label={c.onboard} done={c.copied} />
+          <CopyButton text={c.prompt(accountUrl, true)} label={c.onboard} done={c.copied} />
           <p className="text-caption font-normal text-muted-foreground">{c.onboardHint}</p>
         </div>
       </div>
@@ -110,6 +120,7 @@ export default async function ConnectPage() {
           pick={c.pick}
           accessLabel={c.accessLabel}
           accessNames={c.access}
+          connected={c.connected}
         />
       </section>
 
