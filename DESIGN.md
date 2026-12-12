@@ -138,7 +138,7 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 ## Components
 
 - **Buttons:** primary is a white pill with navy text. Secondary is a solid `surface-raised` pill with a white-15% border. Assistant actions are secondary pills with a specific label ("Ask about this course", "Ask about my plan"). No sparkle or "AI" icon, no glow.
-- **Course card / row:** mono code chip, Poppins title, a one-line description, inline grade sparkbars, `Avg 7.4 · n = 312` in mono, an ECTS tag, and a `+ Plan` ghost button. The study line is a small solid dot before the code. Never use coloured side or left-border bars on cards.
+- **Course card / row:** mono code chip, Poppins title, a one-line description, an ECTS tag, and a `+ Plan` ghost button. The card shows four numbers, each with a small meter: average grade, pass rate, rating (five steps) and workload in words ("Higher", five steps on the orange ramp). Cards do not print `n` (maintainer decision, 2026-12-12): it is in each value's tooltip and screen-reader text, and a value from a small sample is muted. The course page and rows still show `n`. The study line is a small solid dot before the code. Never use coloured side or left-border bars on cards.
 - **Metric tile:** a mono label with its `n` at the top right, a large Poppins value, and a caption underneath.
 - **Grade distribution:** solid bars on the 7-step scale (−3, 00, 02, 4, 7, 10, 12) on a lilac→white ramp, % labels above, term tabs (F24, F23 …), an optional 6-term sparkline. The previous term can show as faint outlined bars behind. Bars fill about 85% of the tile height.
 - **Evaluation meter / arcs:** label, `n`, %, and a thin bar or one ring per metric on a single lilac ramp. Never use study-line colours here.
@@ -162,13 +162,13 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - Every animation has a purpose: feedback (buttons scale to 0.97 on press, 150 ms), spatial origin (popovers scale from 0.95 at their trigger), or avoiding a jarring change. "It looks nice" is not a purpose on a page people use daily.
 - UI transitions stay under 300 ms and ease out (`cubic-bezier(0.23, 1, 0.32, 1)`). Never ease-in. Exits are faster than entries.
 - Nothing opened from the keyboard animates (⌘K palette, shortcuts).
-- No looping or ambient motion outside the landing page.
+- No looping or ambient motion outside the landing page. One exception (maintainer decision, 2026-12-12): the client logos in the MCP banner under the header lift one at a time on a 3.7 s loop, and are still under reduced motion.
 - `prefers-reduced-motion: reduce`: no movement, shimmer, stagger, chart draw or 3D; short opacity fades may stay.
 
 ## Do's and Don'ts
 
 Data and honesty:
-- Do show a sample size next to every grade, evaluation or pass-rate figure. Show `null` data as "No data yet", never as a fake zero.
+- Do show a sample size next to every grade, evaluation or pass-rate figure (on search cards, in the tooltip; see Course card). Show `null` data as "No data yet", never as a fake zero.
 - Do use real data wherever the API has it: real course codes, real programme templates. No "Example course A, B, C" where 1,000+ real courses exist. Illustrations that must be fictional use `00000 Example course` and say "Sample data".
 - Don't invent numbers in assistant answers. Every claim cites its sample size and source, and shows no "confidence" labels.
 - Do show the product instead of describing it: a real course card beats a paragraph about course cards.

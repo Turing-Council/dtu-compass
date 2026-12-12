@@ -47,10 +47,11 @@ test("the page applies the published thresholds, fetched once per release", asyn
 test("search rows follow the published thresholds too", async ({ page, request }) => {
   await publish(request, {});
   await page.goto(`${WEB}/search?q=00105`);
-  await expect(page.getByText("small", { exact: true })).toHaveCount(0);
+  // Cards print no n (maintainer decision 2026-12-12): a small sample shows in the value's tooltip.
+  await expect(page.locator("dd[title*='read with care']")).toHaveCount(0);
   await publish(request, { SMALL_SAMPLE: 5000, MIN_SHARE_N: 5000 });
   await page.goto(`${WEB}/search?q=00105`);
-  await expect(page.getByText("small", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("dd[title*='read with care']").first()).toBeAttached();
   await expect(page.getByText("Too few").first()).toBeVisible();
   await publish(request, {});
 });
