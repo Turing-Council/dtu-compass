@@ -8,9 +8,9 @@ import type { Thresholds } from "@/lib/thresholds";
 
 /**
  * One search result as a glass card: mono code chip and ECTS tag, title (the card's one link, stretched over it),
- * when it runs, then the numbers in two groups that each end in their own `n = …` with its unit (UX-05): grade
- * and pass rate (students per term), rating and workload (responses). Same states as CourseRow: withheld,
- * too few, pass/fail and missing numbers say so in words, never 0; a small sample gets a text marker.
+ * when it runs, then four numbers with a small meter each: average grade, pass rate, rating and workload (in
+ * words). Sample sizes are in each value's tooltip, not printed (maintainer decision 2026-12-12; the course page
+ * shows them). Same states as CourseRow: withheld, too few, pass/fail and missing numbers say so in words, never 0.
  */
 export function CourseCard({
   c,
@@ -36,8 +36,12 @@ export function CourseCard({
   const noNumbers = !hidden && [c.rating, c.workload, c.pass_pct, c.avg_grade].every((v) => v == null);
   const title = (i18n.locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code;
   const withheld = hidden ? r.hidden : few ? r.tooFew : undefined;
+  const sample = (n: number | null | undefined, unit: string) =>
+    n == null ? undefined : { text: (n < thresholds.smallSample ? r.basedOnSmall : r.basedOn)(n.toLocaleString(tag), unit), small: n < thresholds.smallSample };
+  const grades = sample(c.students_per_term, r.studentsFull);
+  const evals = sample(c.votes, r.responsesFull);
   return (
-    <li className="glass relative flex flex-col gap-3 rounded-lg border p-5 transition-colors hover:border-border-hover hover:bg-glass-hover has-[a:focus-visible]:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+    <li className="glass @container relative flex flex-col gap-3 rounded-lg border p-5 transition-colors hover:border-border-hover hover:bg-glass-hover has-[a:focus-visible]:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
       <div className="flex flex-wrap items-center gap-2">
         <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
         {c.ects != null ? <Badge variant="neutral">{ects(c.ects, tag)} ECTS</Badge> : <span className="text-caption text-muted-foreground">{t.common.noData}</span>}
@@ -52,70 +56,59 @@ export function CourseCard({
         {c.offered_periods.length || times.length ? (
           <>
             {c.offered_periods.map((p) => periodLabel(p, t.periods)).join(", ")}
-            {times.length > 0 && <span className="ml-1.5 text-foreground">{times.join(" · ")}</span>}
+            {times.length > 0 && <span className="text-foreground">{c.offered_periods.length ? " · " : ""}{times.join(" · ")}</span>}
           </>
         ) : (
           r.notPublished
         )}
       </p>
-      <div className="mt-auto grid gap-x-6 gap-y-3 border-t pt-3 sm:grid-cols-2">
+      {/* The sample size lives in each value's tooltip and screen-reader text, not on the card (the course page shows it). */}
+      <dl className="mt-auto grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 @lg:grid-cols-4">
         {noNumbers ? (
-          <p className="text-caption text-muted-foreground sm:col-span-2">{r.none}</p>
+          <p className="col-span-full text-caption text-muted-foreground">{r.none}</p>
         ) : (
           <>
-            <Group n={hidden || few || (c.avg_grade == null && c.pass_pct == null) ? null : c.students_per_term} unit={r.studentsFull} i18n={i18n} smallBelow={thresholds.smallSample}>
-              <Item label={r.avgGrade} value={hidden || passFail || few ? null : fixed(c.avg_grade, 1, tag)} missing={hidden ? r.hidden : passFail ? r.passFailShort : few ? r.tooFew : t.common.noData} />
-              <Item label={r.passRate} value={hidden || few ? null : fixed(c.pass_pct, 0, tag)} unit="%" missing={withheld ?? t.common.noData} />
-            </Group>
-            <Group n={c.rating == null && c.workload == null ? null : c.votes} unit={r.responsesFull} i18n={i18n} smallBelow={thresholds.smallSample}>
-              <Item label={r.rating} value={fixed(c.rating, 1, tag)} unit="/5" missing={t.common.noData} />
-              <Item label={r.workload} value={fixed(c.workload, 1, tag)} unit="/5" missing={t.common.noData} />
-            </Group>
+            <Metric label={r.avgGrade} value={hidden || passFail || few ? null : fixed(c.avg_grade, 1, tag)} missing={hidden ? r.hidden : passFail ? r.passFailShort : few ? r.tooFew : t.common.noData} fill={c.avg_grade == null ? 0 : (c.avg_grade + 3) / 15} sample={grades} />
+            <Metric label={r.passRate} value={hidden || few ? null : fixed(c.pass_pct, 0, tag)} unit="%" missing={withheld ?? t.common.noData} fill={(c.pass_pct ?? 0) / 100} sample={grades} />
+            <Metric label={r.rating} value={fixed(c.rating, 1, tag)} missing={t.common.noData} fill={(c.rating ?? 0) / 5} steps sample={evals} />
+            <Metric label={r.workload} value={c.workload == null ? null : r.workloadShort[Math.min(4, Math.max(0, Math.round(c.workload) - 1))]} missing={t.common.noData} fill={(c.workload ?? 0) / 5} steps warm sample={evals} />
           </>
         )}
-      </div>
+      </dl>
       {actions}
     </li>
   );
 }
 
-function Item({ label, value, unit, missing }: { label: string; value: string | null; unit?: string; missing: string }) {
+/**
+ * One number with a small meter under it: a bar, or five steps for the 1–5 scales (`warm`: the workload ramp).
+ * A small sample mutes the value; its tooltip and screen-reader text say how many it is based on (UX-05).
+ */
+function Metric({ label, value, unit, missing, fill, steps, warm, sample }: { label: string; value: string | null; unit?: string; missing: string; fill: number; steps?: boolean; warm?: boolean; sample?: { text: string; small: boolean } }) {
+  const on = warm ? "bg-warning" : "bg-chart-bar";
   return (
     <div className="min-w-0">
       <dt className="label-mono text-muted-foreground">{label}</dt>
-      <dd className="tabular-nums">
+      <dd title={value === null ? undefined : sample?.text} className="mt-1 tabular-nums">
         {value === null ? (
           <span className="text-caption font-normal text-muted-foreground">{missing}</span>
         ) : (
           <>
-            <span className="text-lg font-semibold">{value}</span>
+            <span className={`${unit === undefined && warm ? "text-body" : "text-lg"} leading-tight font-semibold ${sample?.small ? "text-muted-foreground" : ""}`}>{value}</span>
             {unit && <span className="text-caption text-muted-foreground">{unit}</span>}
+            {sample && <span className="sr-only">. {sample.text}</span>}
+            <span aria-hidden className="mt-2 flex h-1 gap-0.5">
+              {steps ? (
+                [0, 1, 2, 3, 4].map((i) => <span key={i} className={`flex-1 rounded-full ${i < Math.round(fill * 5) ? on : "bg-chart-track"}`} />)
+              ) : (
+                <span className="flex-1 overflow-hidden rounded-full bg-chart-track">
+                  <span className={`block h-full rounded-full ${on}`} style={{ width: `${Math.max(0, Math.min(1, fill)) * 100}%` }} />
+                </span>
+              )}
+            </span>
           </>
         )}
       </dd>
-    </div>
-  );
-}
-
-/** Two numbers and the sample size they share (`n` null: both are missing or withheld, so none is shown). */
-function Group({ n, unit, i18n, smallBelow, children }: { n: number | null; unit: string; i18n: I18n; smallBelow: number; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dl className="grid grid-cols-2 gap-3">{children}</dl>
-      {n !== null && (
-        <p className="label-mono mt-2 flex flex-wrap items-center gap-x-2 text-muted-foreground tabular-nums">
-          <span>
-            <span className="normal-case">n = </span>
-            {n.toLocaleString(i18n.tag)} {unit}
-          </span>
-          {n < smallBelow && (
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="size-1.5 rounded-full bg-warning" />
-              <span>{i18n.t.sample.smallShort}</span>
-            </span>
-          )}
-        </p>
-      )}
     </div>
   );
 }

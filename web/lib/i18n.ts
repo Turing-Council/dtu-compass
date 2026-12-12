@@ -369,6 +369,9 @@ const en = {
       notPublished: "Not published",
       none: "No grades or evaluations yet",
       gradesAndEvals: "Grades and evaluations",
+      workloadShort: ["Much lower", "Lower", "As expected", "Higher", "Much higher"],
+      basedOn: (n: string, unit: string) => `Based on ${n} ${unit}`,
+      basedOnSmall: (n: string, unit: string) => `Based on only ${n} ${unit}: read with care`,
     },
   },
   discover: {
@@ -1453,6 +1456,9 @@ const da: Dict = {
       notPublished: "Ikke offentliggjort",
       none: "Ingen karakterer eller evalueringer endnu",
       gradesAndEvals: "Karakterer og evalueringer",
+      workloadShort: ["Meget lavere", "Lavere", "Som forventet", "Højere", "Meget højere"],
+      basedOn: (n: string, unit: string) => `Baseret på ${n} ${unit}`,
+      basedOnSmall: (n: string, unit: string) => `Baseret på kun ${n} ${unit}: læs det med forsigtighed`,
     },
   },
   discover: {

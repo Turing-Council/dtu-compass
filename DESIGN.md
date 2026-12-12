@@ -138,7 +138,7 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 ## Components
 
 - **Buttons:** primary is a white pill with navy text. Secondary is a solid `surface-raised` pill with a white-15% border. Assistant actions are secondary pills with a specific label ("Ask about this course", "Ask about my plan"). No sparkle or "AI" icon, no glow.
-- **Course card / row:** mono code chip, Poppins title, a one-line description, inline grade sparkbars, `Avg 7.4 · n = 312` in mono, an ECTS tag, and a `+ Plan` ghost button. The study line is a small solid dot before the code. Never use coloured side or left-border bars on cards.
+- **Course card / row:** mono code chip, Poppins title, a one-line description, an ECTS tag, and a `+ Plan` ghost button. The card shows four numbers, each with a small meter: average grade, pass rate, rating (five steps) and workload in words ("Higher", five steps on the orange ramp). Cards do not print `n` (maintainer decision, 2026-12-12): it is in each value's tooltip and screen-reader text, and a value from a small sample is muted. The course page and rows still show `n`. The study line is a small solid dot before the code. Never use coloured side or left-border bars on cards.
 - **Metric tile:** a mono label with its `n` at the top right, a large Poppins value, and a caption underneath.
 - **Grade distribution:** solid bars on the 7-step scale (−3, 00, 02, 4, 7, 10, 12) on a lilac→white ramp, % labels above, term tabs (F24, F23 …), an optional 6-term sparkline. The previous term can show as faint outlined bars behind. Bars fill about 85% of the tile height.
 - **Evaluation meter / arcs:** label, `n`, %, and a thin bar or one ring per metric on a single lilac ramp. Never use study-line colours here.
@@ -168,7 +168,7 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 ## Do's and Don'ts
 
 Data and honesty:
-- Do show a sample size next to every grade, evaluation or pass-rate figure. Show `null` data as "No data yet", never as a fake zero.
+- Do show a sample size next to every grade, evaluation or pass-rate figure (on search cards, in the tooltip; see Course card). Show `null` data as "No data yet", never as a fake zero.
 - Do use real data wherever the API has it: real course codes, real programme templates. No "Example course A, B, C" where 1,000+ real courses exist. Illustrations that must be fictional use `00000 Example course` and say "Sample data".
 - Don't invent numbers in assistant answers. Every claim cites its sample size and source, and shows no "confidence" labels.
 - Do show the product instead of describing it: a real course card beats a paragraph about course cards.
