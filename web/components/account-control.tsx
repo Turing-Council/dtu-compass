@@ -6,7 +6,7 @@ import { getMe } from "@/lib/me";
 type Texts = { signIn: string; signOut: string; signedInAs: string; account: string };
 type Me = { display_name: string } | null;
 
-const ITEM = "mt-1 block w-full rounded-md px-3 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-hidden";
+const ITEM = "mt-1 block w-full cursor-pointer rounded-md px-3 py-2 text-left transition-colors hover:bg-foreground/8 focus-visible:bg-foreground/8 focus-visible:outline-hidden";
 // Sign in: the primary pill (white on navy, navy on paper), written out for the same bundle reason as below.
 const PILL = "inline-flex h-9 items-center rounded-full bg-primary px-4 text-caption font-medium text-primary-foreground transition-colors hover:bg-primary/90";
 
