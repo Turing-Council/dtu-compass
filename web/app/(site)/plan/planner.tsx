@@ -428,8 +428,11 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
       empty={empty}
       onReviewed={() => {
         remember(localStorage, REVIEWED_KEY);
-        setReviewed(true);
-        toPlan(); // review is the last step
+        // Let "Copied" show before the step ticks (and the card may close).
+        setTimeout(() => {
+          setReviewed(true);
+          toPlan();
+        }, 1200);
       }}
       onDismiss={() => {
         remember(localStorage, DISMISSED_KEY);
