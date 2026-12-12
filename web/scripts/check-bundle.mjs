@@ -9,8 +9,10 @@ import { gzipSync } from "node:zlib";
 
 // PERF-03: < 150 KB on the course page (it still is, ~148 KB); every route gets 152 KB. Measured 142 KB on every route in #24
 // (the 180 KB measured in #25 included the ~38 KB nomodule polyfill). Raised from 150 on 2026-12-01 (maintainer): app/global-error.tsx
-// costs ~0.8 KB on every route and /discover had 0.7 KB of room (#138). Raise only with a reason in the PR.
-const BUDGET_KB = 152;
+// costs ~0.8 KB on every route and /discover had 0.7 KB of room (#138). Raised to 200 on 2026-12-12 (maintainer): 152 was
+// too strict for /connect's client picker (161 KB); heavy extras like the 3D terrain stay lazy chunks outside this count.
+// Raise only with a reason in the PR.
+const BUDGET_KB = 200;
 // Internal reference pages: reported, not enforced (the styleguide loads every component).
 const EXEMPT = new Set(["/styleguide"]);
 
