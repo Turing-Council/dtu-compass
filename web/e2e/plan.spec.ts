@@ -288,7 +288,7 @@ test.describe("planner", () => {
     await page.addInitScript((value) => localStorage.setItem("plans", value), JSON.stringify(store));
     await page.goto("/da/plan");
     await expect(page.getByText(/^00700 er i konflikt med 00101 i ugeskemaet \(E1A, Efterår 2027\)\.$/)).toBeVisible();
-    await expect(page.getByText("00110 kræver 00105 i en tidligere periode (obligatorisk forudsætning).")).toBeVisible();
+    await expect(page.locator('[data-tour="plan-checks"]').getByText("00110 kræver 00105 i en tidligere periode (obligatorisk forudsætning).")).toBeVisible();
     await expect(page.getByText(/ECTS planlagt, dit mål er 30\./)).toBeVisible();
     await expect(page.getByText(/needs 00105|clashes with/)).toHaveCount(0); // no English `message` leaks into the Danish page
   });

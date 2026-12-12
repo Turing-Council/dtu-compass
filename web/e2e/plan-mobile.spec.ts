@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 // folded checks and semesters, and the example plan. Desktop behaviour is covered by plan.spec.ts.
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-const bar = (page: Page) => page.locator("div.sticky").filter({ has: page.getByRole("combobox", { name: "Jump to" }) });
+const bar = (page: Page) => page.locator('[data-tour="plan-bar"]');
 const height = async (page: Page, locator: ReturnType<Page["locator"]>) => (await locator.boundingBox())!.height;
 
 async function blank(page: Page) {

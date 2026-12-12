@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { Dialog } from "@base-ui/react/dialog";
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { alternatives, assignAlternatives, HALVES, slotCell, slotTimes } from "@/lib/format";
@@ -107,7 +108,8 @@ export function Board({
     const now = ordinal(termAt(new Date()));
     return new Set(semesters.filter((g) => ordinal(g.at(-1)!) < now).map((g) => g[0]));
   });
-  const [checksOpen, setChecksOpen] = useState(false);
+  const [checksToggled, setChecksOpen] = useState<boolean | null>(null);
+  const checksOpen = checksToggled ?? problems.length > 0;
   const checksId = useId();
   const fold = (key: string, to: boolean) =>
     setFolded((f) => {
@@ -134,8 +136,8 @@ export function Board({
   return (
     <>
       {!readOnly && (
-        // Phones: what the plan adds up to and Undo stay on screen while the timeline scrolls (I-5).
-        <div data-tour="plan-bar" className="sticky top-0 z-30 -mx-4 mt-4 flex items-center gap-2 border-b bg-background px-4 py-1.5 sm:-mx-6 sm:px-6 md:hidden">
+        // Phones: what the plan adds up to and Undo stay on screen, at the bottom within thumb reach, while the timeline scrolls (I-5).
+        <div data-tour="plan-bar" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t bg-background px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:px-6 md:hidden">
           <button
             type="button"
             className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
@@ -170,7 +172,7 @@ export function Board({
         </div>
       )}
       <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 ${readOnly ? "" : "lg:grid-cols-[minmax(0,1fr)_20rem]"}`}>
-        <div className="flex min-w-0 flex-col gap-10 max-md:gap-4">
+        <div className="flex min-w-0 flex-col gap-10 max-md:gap-8">
           {semesters.map((group) => (
             <Semester
               key={group[0]}
@@ -197,6 +199,7 @@ export function Board({
         {!readOnly && <Checks ctx={ctx} check={check} id={checksId} open={checksOpen} setOpen={setChecksOpen} />}
       </div>
       {!readOnly && <Sheet ctx={ctx} at={sheet} onClose={() => setSheet(null)} />}
+      {!readOnly && <div aria-hidden className="h-16 md:hidden" />}
     </>
   );
 }
@@ -284,16 +287,14 @@ function Semester({
           aria-expanded={!folded}
           aria-controls={bodyId}
           onClick={() => onFold(!folded)}
-          className="flex min-h-12 w-full scroll-mt-16 items-center gap-3 border-b py-1 text-left select-none"
+          className="flex min-h-12 w-full scroll-mt-4 items-center gap-3 rounded-lg border bg-glass px-3 py-1 text-left select-none"
         >
           <span className="shrink-0 text-[1.125rem] leading-7 font-semibold tracking-[-0.01em]">{tn(group[0])}</span>
           <span className="ml-auto min-w-0 truncate label-mono tabular-nums text-muted-foreground">
             {fill(s.ectsOf, { n: ectsText(sum, locale), target: plan.ects_target })}
             {issues > 0 && ` · ${fill(s.issueCount, { n: issues })}`}
           </span>
-          <span aria-hidden className="w-3 shrink-0 text-center text-muted-foreground">
-            {folded ? "+" : "−"}
-          </span>
+          <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-transform duration-150 ${folded ? "" : "rotate-180"}`} />
         </button>
       </h2>
       <div id={bodyId} className={folded ? "max-md:hidden" : "max-md:pt-3"}>
@@ -303,7 +304,7 @@ function Semester({
         </h2>
         <EctsBar ctx={ctx} sum={sum} />
         {main && (
-          <button type="button" className={`${BTN} ml-auto h-8`} aria-expanded={week} onClick={() => setWeek(!week)}>
+          <button type="button" className={`${BTN} ml-auto h-8 max-md:hidden`} aria-expanded={week} onClick={() => setWeek(!week)}>
             {week ? s.hideWeek : s.showWeek}
           </button>
         )}
@@ -311,7 +312,20 @@ function Semester({
       {/* The rail: a plain 1px line through the terms' nodes (wide screens; on phones the terms stack). */}
       <div className="relative mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-6 before:absolute before:inset-x-0 before:top-[1.125rem] before:hidden before:h-px before:bg-border md:before:block md:[grid-template-columns:var(--cols)]" style={{ "--cols": group.map((t) => (isMain(t) ? "minmax(0,2.4fr)" : "minmax(0,1fr)")).join(" ") } as React.CSSProperties}>
         {group.map((t) => (
-          <Term key={t} ctx={ctx} term={t} panel={panel?.term === t ? panel.kind : null} onOpen={(kind) => open(kind, t)} />
+          <Term
+            key={t}
+            ctx={ctx}
+            term={t}
+            panel={panel?.term === t ? panel.kind : null}
+            onOpen={(kind) => open(kind, t)}
+            week={
+              t === main && (
+                <button type="button" className={`${BTN} h-8 md:hidden`} aria-expanded={week} onClick={() => setWeek(!week)}>
+                  {week ? s.hideWeek : s.showWeek}
+                </button>
+              )
+            }
+          />
         ))}
       </div>
       {panel && (
@@ -365,7 +379,7 @@ function Semester({
 }
 
 /** A term's card: its courses (including the parts of multi-period courses), "Add course" and "Fill this term". */
-function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "add" | "fill" | null; onOpen: (kind: "add" | "fill") => void }) {
+function Term({ ctx, term, panel, onOpen, week }: { ctx: Ctx; term: string; panel: "add" | "fill" | null; onOpen: (kind: "add" | "fill") => void; week?: React.ReactNode }) {
   const { s, plan, info, tn, claim, locale, ects, readOnly } = ctx;
   const heading = useRef<HTMLHeadingElement>(null);
   const here = plan.items.filter((i) => itemTerms(i, info).includes(term));
@@ -374,19 +388,19 @@ function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "ad
     if (claim({ term })) heading.current?.focus();
   });
   return (
-    <div className="relative flex min-w-0 flex-col" data-term={term}>
-      {/* The term's node on the rail: a plain dot and a pill with its name and ECTS. */}
+    <div className={`relative flex min-w-0 flex-col ${isMain(term) ? "" : "max-md:border-t max-md:border-dashed max-md:pt-4"}`} data-term={term}>
+      {/* The term's node on the rail: a plain dot and a pill with its name and ECTS. Phones: a small label. */}
       <div className={`flex items-center gap-3 ${isMain(term) ? "max-md:sr-only" : ""}`}>
-        <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-lilac" />
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-[1.25rem] border border-border-strong bg-background px-4 py-1.5">
-          <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none focus-visible:outline-2 focus-visible:outline-ring">
+        <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-lilac max-md:hidden" />
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-[1.25rem] border border-border-strong bg-background px-4 py-1.5 max-md:border-0 max-md:bg-transparent max-md:p-0">
+          <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none focus-visible:outline-2 focus-visible:outline-ring max-md:text-caption max-md:text-muted-foreground">
             {tn(term)}
           </h3>
           {sum != null && sum > 0 && <span className="label-mono tabular-nums text-muted-foreground">{fill(s.ects, { n: ectsText(sum, locale) })}</span>}
         </div>
       </div>
       {here.length === 0 ? (
-        <p className="mt-4 rounded-lg border border-dashed px-3 py-4 text-caption font-normal text-muted-foreground">{s.emptyTerm}</p>
+        <p className="mt-4 rounded-lg border border-dashed px-3 py-4 text-caption font-normal text-muted-foreground max-md:mt-2 max-md:border-0 max-md:p-0">{s.emptyTerm}</p>
       ) : (
         <ul className={`relative mt-4 flex flex-col gap-3 ${isMain(term) ? "max-md:mt-0" : ""}`}>
           {here.map((i) => (
@@ -404,6 +418,7 @@ function Term({ ctx, term, panel, onOpen }: { ctx: Ctx; term: string; panel: "ad
             {s.fill}
           </button>
         )}
+        {week}
       </div>
     </div>
   );
@@ -495,9 +510,9 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
             {spanned.length > 1 && k > 0 && <span>{fill(s.continuesFrom, { term: tn(spanned[0]) })}</span>}
             {spanned.length > 1 && k < spanned.length - 1 && <span>{fill(s.continuesIn, { term: tn(spanned[k + 1]) })}</span>}
             {worst && (
-              <span className={`inline-flex items-center gap-1.5 font-medium text-foreground ${clash ? "w-full border-t pt-2" : ""}`}>
+              <span className={`inline-flex items-start gap-1.5 font-medium text-foreground ${clash ? "w-full border-t pt-2" : "basis-full"}`}>
                 <Marker severity={clash ? "warning" : worst} />
-                {clash ? `${s.clash}${clashSlot ? ` · ${clashSlot}` : ""}` : s[worst]}
+                {clash ? `${s.clash}${clashSlot ? ` · ${clashSlot}` : ""}` : <span className="line-clamp-2">{issueText(s, locale, tn, problems[0])}{problems.length > 1 && ` (+${problems.length - 1})`}</span>}
               </span>
             )}
           </span>
@@ -616,7 +631,12 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
     const t = after.current;
     after.current = null;
     if (!t) return true;
-    if (t.item) return document.querySelector<HTMLElement>(`[data-item="${CSS.escape(t.item)}"]`) ?? true;
+    if (t.item) {
+      const el = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(t.item)}"]`);
+      // The sheet's scroll lock restores the old scroll position as it closes: bring the moved card into view after it.
+      if (el) setTimeout(() => el.scrollIntoView({ block: "center" }), 200);
+      return el ?? true;
+    }
     const term = document.querySelector<HTMLElement>(`[data-term="${CSS.escape(t.term ?? "")}"]`);
     return (isMain(t.term ?? "") ? term?.closest("section")?.querySelector<HTMLElement>("h2 > button") : term?.querySelector<HTMLElement>("h3")) ?? true;
   }
@@ -1034,11 +1054,12 @@ function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Check; id:
     <aside id={id} data-tour="plan-checks" aria-labelledby="checks-h" className="min-w-0 scroll-mt-16 md:order-first lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
       {/* Below lg the checks sit above the board: one line with the count, the list on demand (I-5). */}
       <h2 className="lg:hidden">
-        <button type="button" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between gap-2 border-b text-left select-none">
-          <span className="font-semibold">{s.checksH}</span>
+        <button type="button" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center gap-2 border-b text-left select-none">
+          <span className="mr-auto font-semibold">{s.checksH}</span>
           <span className="label-mono text-muted-foreground">
-            {check.state === "busy" ? s.checking : problems ? fill(s.issueCount, { n: problems }) : check.result ? s.checksClear : ""} <span aria-hidden>{open ? "−" : "+"}</span>
+            {check.state === "busy" ? s.checking : problems ? fill(s.issueCount, { n: problems }) : check.result ? s.checksClear : ""}
           </span>
+          <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
         </button>
       </h2>
       <div className="flex items-baseline justify-between gap-2 border-b pb-2 max-lg:hidden">
