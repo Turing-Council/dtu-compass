@@ -749,12 +749,15 @@ const en = {
     onboardHint: "Paste it into Claude Code, Codex, Cursor or VS Code and it adds DTU Compass itself.",
     pick: "Pick your assistant",
     accessLabel: "What your assistant can reach",
-    access: { public: "Course data", account: "With my plans" },
+    access: { public: "Course data only", account: "With my plans" },
+    connected: "Your AI is connected to your account.",
+    useAccount: "Want it to edit your plan? Use With my plans.",
+    signInFirst: "Sign in on this site first, so your account exists.",
     addTo: (name: string) => `Add it to ${name}`,
     claudeName: "Claude",
     claudeSub: "Desktop app and claude.ai",
     body: {
-      public: "Read-only course data: search, grades, evaluations, schedules and prerequisites. It needs no account and can’t see anything of yours.",
+      public: "Course data only: search, grades, evaluations, schedules and prerequisites. It needs no account, and it can’t see or change your plans.",
       account: "Course data plus your own study plans. Your assistant asks you to sign in with your Turing Council account when you add it.",
     },
     note: {
@@ -786,7 +789,7 @@ const en = {
     check: "To check it, ask it to run get_me: it should answer with your account. If it can’t find get_me, remove the connector, add it again and allow both permissions.",
     promptLabel: "Or copy this and send it to your agent",
     prompt: (url: string, account: boolean) =>
-      `Add the DTU Compass MCP server. Its address is ${url} (streamable HTTP transport). ${account ? "It requires OAuth sign-in: start it and let me approve access in my browser." : "It needs no sign-in."} When it is connected, search for one DTU course to confirm it works, then tell me it is ready.`,
+      `Add the DTU Compass MCP server. Its address is ${url} (streamable HTTP transport). ${account ? `It requires OAuth sign-in: start it and let me approve access in my browser. If it says there is no account, tell me to sign in once at ${new URL(url).origin} first. When it is connected, call get_me and tell me my name and how many plans I have.` : "It needs no sign-in. When it is connected, search for one DTU course to confirm it works, then tell me it is ready."}`,
     ask: "Things to ask",
     examples: [
       { title: "Find courses", qs: ["Autumn MSc courses in machine learning with a light workload and no Friday classes", "Highly rated 5 ECTS courses taught in English"] },
@@ -1863,12 +1866,15 @@ const da: Dict = {
     onboardHint: "Indsæt den i Claude Code, Codex, Cursor eller VS Code, så tilføjer den selv DTU Compass.",
     pick: "Vælg din assistent",
     accessLabel: "Hvad din assistent kan nå",
-    access: { public: "Kursusdata", account: "Med mine planer" },
+    access: { public: "Kun kursusdata", account: "Med mine planer" },
+    connected: "Din AI er forbundet til din konto.",
+    useAccount: "Skal den kunne redigere din plan? Vælg Med mine planer.",
+    signInFirst: "Log ind her på sitet først, så din konto findes.",
     addTo: (name: string) => `Tilføj den i ${name}`,
     claudeName: "Claude",
     claudeSub: "Desktop-app og claude.ai",
     body: {
-      public: "Skrivebeskyttede kursusdata: søgning, karakterer, evalueringer, skemaer og forudsætninger. Den kræver ingen konto og kan ikke se noget, der er dit.",
+      public: "Kun kursusdata: søgning, karakterer, evalueringer, skemaer og forudsætninger. Den kræver ingen konto og kan hverken se eller ændre dine planer.",
       account: "Kursusdata plus dine egne studieplaner. Din assistent beder dig logge ind med din Turing Council-konto, når du tilføjer den.",
     },
     note: {
@@ -1899,7 +1905,7 @@ const da: Dict = {
     check: "Tjek det ved at bede den køre get_me: den skal svare med din konto. Kan den ikke finde get_me, så fjern connectoren, tilføj den igen, og tillad begge tilladelser.",
     promptLabel: "Eller kopiér dette, og send det til din agent",
     prompt: (url: string, account: boolean) =>
-      `Tilføj DTU Compass MCP-serveren. Adressen er ${url} (streamable HTTP transport). ${account ? "Den kræver OAuth-login: start den, og lad mig godkende adgangen i min browser." : "Den kræver intet login."} Når den er forbundet, så søg efter ét DTU-kursus for at tjekke, at den virker, og sig derefter til, at den er klar.`,
+      `Tilføj DTU Compass MCP-serveren. Adressen er ${url} (streamable HTTP transport). ${account ? `Den kræver OAuth-login: start den, og lad mig godkende adgangen i min browser. Hvis den siger, at der ikke findes en konto, så bed mig logge ind én gang på ${new URL(url).origin} først. Når den er forbundet, så kald get_me, og fortæl mig mit navn, og hvor mange planer jeg har.` : "Den kræver intet login. Når den er forbundet, så søg efter ét DTU-kursus for at tjekke, at den virker, og sig derefter til, at den er klar."}`,
     ask: "Ting du kan spørge om",
     examples: [
       { title: "Find kurser", qs: ["Kandidatkurser i maskinlæring om efteråret med lav arbejdsbyrde og ingen undervisning om fredagen", "Højt vurderede kurser på 5 ECTS, der undervises på engelsk"] },
