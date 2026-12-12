@@ -64,8 +64,9 @@ def instructions(*, signed_in: bool) -> str:
     if not signed_in:
         return (
             f"{_COURSES}This server has no access to the student's account or plans. To read, "
-            f"create or edit their plan the student connects {auth.public_origin()}/mcp (sign-in), "
-            f"after signing in on the website once, as described at {site_url()}/connect. "
+            "create or edit their plan the student connects the signed-in server at "
+            f"{auth.public_origin()}/mcp, after signing in on the website once, as described at "
+            f"{site_url()}/connect. "
             f"{_UNTRUSTED}"
         )
     return (
@@ -75,10 +76,10 @@ def instructions(*, signed_in: bool) -> str:
         "diff_against_version or diff_against_plan_id; compare courses: one get_courses call. "
         "Sharing and deleting file a request: ask the student, then decide_approval. "
         "export_my_data returns all their data. "
-        "No plan yet and the student has their study plan (PDF, screenshot or studieplan.dtu.dk "
-        "text)? Read it and import it: parse_study_planner_text for pasted studieplan text, "
-        "otherwise create_plan with from_plan_json (grades are refused there, so add them "
-        f"afterwards with one edit_plan). {_UNTRUSTED}"
+        "No plan yet and the student has their study plan? Pasted studieplan text: "
+        "parse_study_planner_text first (it stores nothing), then create_plan with "
+        "from_plan_json. PDF or screenshot: read it, then create_plan with from_plan_json. "
+        f"Grades are refused there: add them after with one edit_plan. {_UNTRUSTED}"
     )
 
 

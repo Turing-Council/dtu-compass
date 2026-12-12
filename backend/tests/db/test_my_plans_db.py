@@ -11,7 +11,8 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from db.signin import PROGRAMME, add_plan, call, ctx_for, make_snapshot, make_user
+from db.signin import BOTH, PROGRAMME, add_plan, call, ctx_for, make_snapshot, make_user
+from dtuca import auth
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.db import models as m
 from dtuca.tools import registry as reg
@@ -129,11 +130,28 @@ async def test_get_me_agent_connected_from_token_use_or_mcp_write(
         s.execute(used, {"u": uid})
     assert (await call(snap, factory, tok, "get_me"))["agent_connected"] is True
 
-    uid2, tok2 = make_user(factory, name="Writer")  # signal 2: a saved change over MCP
-    await call(snap, factory, tok2, "create_plan", title="Mine")
-    assert (await call(snap, factory, tok2, "get_me"))["agent_connected"] is True
-    add_plan(factory, uid2, FIRST_YEAR[:1])
-    steps = (await call(snap, factory, tok2, "get_me"))["next_steps"]
+    # signal 2 alone: an OAuth principal never stamps a token, so only the plan version counts
+    uid2, _ = make_user(factory, name="Writer")
+    base = reg.ToolCtx(reg.CallerKind.ANONYMOUS, frozenset(), snap, sessions=factory)
+    oauth = auth.with_principal(base, auth.Principal(uid2, None, frozenset(BOTH), oauth_client="x"))
+
+    async def as_oauth(name: str, **args: Any) -> Any:
+        d = reg.REGISTRY.tools[name]
+        return await reg.invoke(d, oauth, reg.validate_input(d, args))
+
+    assert (await as_oauth("get_me"))["agent_connected"] is False
+    await as_oauth("create_plan", title="Mine")
+    out = await as_oauth("get_me")
+    assert out["agent_connected"] is True
+    assert not any("from_plan_json" in x for x in out["next_steps"])  # has a plan now
+
+
+async def test_get_me_import_hint_only_without_any_plan(
+    snap: Snapshot, factory: sessionmaker[Session], me: tuple[UUID, str]
+) -> None:
+    uid, tok = me
+    add_plan(factory, uid)  # a plan, even an empty one: no hint
+    steps = (await call(snap, factory, tok, "get_me"))["next_steps"]
     assert not any("from_plan_json" in x for x in steps)
 
 

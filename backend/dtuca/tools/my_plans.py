@@ -431,19 +431,21 @@ def get_me(ctx: ToolCtx, inp: GetMeIn) -> GetMeOut:
                         m.PersonalToken.user_id == ctx.user_id,
                         m.PersonalToken.last_used_at.is_not(None),
                     )
-                    | exists().where(
-                        m.PlanVersion.actor_user_id == ctx.user_id,
+                    | exists().where(  # via the user's own plans: plan_version has no actor index
+                        m.PlanVersion.plan_id == m.Plan.id,
+                        m.Plan.owner_id == ctx.user_id,
                         m.PlanVersion.actor_kind == "mcp",
                     )
                 )
             )
         )
     steps = ["get_plan(plan_id) to read one, or create_plan to start a new one."]
-    if rows is not None and not any(n for _, n in rows):
+    if rows is not None and not rows:
         steps.append(
-            "No plan yet? If the student has their study plan (PDF, screenshot or "
-            "studieplan.dtu.dk text), read it and import it: parse_study_planner_text for "
-            "pasted text, else create_plan with from_plan_json, then one edit_plan for grades."
+            "No plan yet? If the student has their study plan: pasted studieplan text -> "
+            "parse_study_planner_text first (it stores nothing), then create_plan with "
+            "from_plan_json; PDF or screenshot -> read it, then create_plan with from_plan_json. "
+            "Grades are refused there: add them after with one edit_plan."
         )
     if missing := sorted(set(_READ + _WRITE) - ctx.scopes):
         steps.append(missing_scope_fix(ctx.caller, missing))
