@@ -719,7 +719,7 @@ function Toolbar({
           </h2>
           {/* The check's verdict in words, a marker shape beside it (never colour alone). */}
           {check.result && (
-            <p className="mt-3 flex flex-wrap gap-2 max-md:mt-2">
+            <p className="mt-3 flex flex-wrap gap-2 max-md:mt-2 max-md:gap-x-4 max-md:gap-y-1">
               <Pill warn={prereqs > 0}>{prereqs ? plural(s, "prereqs", prereqs) : s.prereqsOk}</Pill>
               <Pill warn={clashes > 0}>{clashes ? plural(s, "clashes", clashes) : s.noClashes}</Pill>
             </p>
@@ -874,15 +874,15 @@ function Dial({ s, total, goal, per, semesters, locale }: { s: S; total: number;
   const f = goal ? Math.min(total / goal, 1) : 0;
   const said = fill(s.dialSr, { n: ectsText(total, locale), target: goal, per, semesters });
   return (
-    <div className="relative grid size-32 shrink-0 place-items-center max-md:size-20" title={said}>
+    <div className="relative grid size-32 shrink-0 place-items-center max-md:hidden" title={said}>
       <svg aria-hidden viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
         <circle cx="60" cy="60" r="52" fill="none" stroke="var(--border-hover)" strokeWidth="7" />
         <circle cx="60" cy="60" r="52" fill="none" stroke="var(--link)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} />
       </svg>
       <p className="relative flex flex-col items-center">
         <span className="sr-only">{said}</span>
-        <span aria-hidden className="text-h2 font-bold tabular-nums max-md:text-[1.25rem] max-md:leading-6">{ectsText(total, locale)}</span>
-        <span aria-hidden className="label-mono text-muted-foreground max-md:hidden">{s.dialTarget}</span>
+        <span aria-hidden className="text-h2 font-bold tabular-nums">{ectsText(total, locale)}</span>
+        <span aria-hidden className="label-mono text-muted-foreground">{s.dialTarget}</span>
         <span aria-hidden className="label-mono tabular-nums text-muted-foreground">{goal} ECTS</span>
       </p>
     </div>
@@ -891,7 +891,7 @@ function Dial({ s, total, goal, per, semesters, locale }: { s: S; total: number;
 
 function Pill({ warn, children }: { warn: boolean; children: React.ReactNode }) {
   return (
-    <span className={`label-mono inline-flex items-center gap-2 rounded-full border px-3 py-1 max-md:px-2 max-md:py-0.5 ${warn ? "border-warning" : "border-success"}`}>
+    <span className={`label-mono inline-flex items-center gap-2 rounded-full md:border md:px-3 md:py-1 max-md:whitespace-nowrap ${warn ? "border-warning" : "border-success"}`}>
       {warn ? <span aria-hidden className="size-2.5 bg-warning [clip-path:polygon(50%_0,100%_100%,0_100%)]" /> : <span aria-hidden className="size-2 rounded-full bg-success" />}
       {children}
     </span>
