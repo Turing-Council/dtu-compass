@@ -138,8 +138,9 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     items = items.map((h) => [rand(), h] as const).sort((a, b) => a[0] - b[0]).map(([, h]) => h);
   } else if (sort !== "relevance") {
     const key = sort as keyof S["CourseHit"];
-    items.sort((a, b) => (a[key] == null ? 1 : b[key] == null ? -1 : typeof a[key] === "number" ? (a[key] as number) - (b[key] as number) : String(a[key]).localeCompare(String(b[key]), "en", { numeric: true })));
-    if (p.get("order") === "desc") items.reverse();
+    // Courses with no data for the sort field come last in either order, as in the API.
+    const dir = p.get("order") === "desc" ? -1 : 1;
+    items.sort((a, b) => (a[key] == null ? (b[key] == null ? 0 : 1) : b[key] == null ? -1 : dir * (typeof a[key] === "number" ? (a[key] as number) - (b[key] as number) : String(a[key]).localeCompare(String(b[key]), "en", { numeric: true }))));
   }
   const limit = Math.min(50, Number(p.get("limit") ?? 20));
   const start = Number(p.get("cursor") ?? 0);

@@ -9,9 +9,3 @@ export const SAMPLE_COURSE = {
   caption: "Sample data · fictional exam term",
 } as const;
 
-// Fictional semester plan for the home page preview: [code, ECTS] per course, one list per semester.
-export const SAMPLE_PLAN: readonly (readonly (readonly [string, number])[])[] = [
-  [["00000", 7.5], ["00001", 7.5], ["00002", 5]],
-  [["00003", 7.5], ["00004", 7.5], ["00005", 5]],
-  [["00006", 7.5], ["00007", 5]],
-];
