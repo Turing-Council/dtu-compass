@@ -41,7 +41,9 @@ import {
   undo,
 } from "@/lib/plan";
 import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink, type Template, templatePlan, templates } from "./actions";
+import { DISMISSED_KEY, type Me, progress, remember, REVIEWED_KEY, showSetup } from "@/lib/onboarding";
 import { Board } from "./board";
+import { Setup } from "./setup";
 import { BTN, BTN_PRIMARY, ectsText, FIELD, fill, type Info, issueText, plural, type S, SELECT, summary, termName } from "./shared";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
@@ -71,7 +73,9 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
   // Signed in (PLAN-01): the account's plans (null signed out or without web sign-in) and the open one, edited in memory
   // like a local plan (its undo steps) and saved through edit_plan after every change. `sync`: how the last save or
   // load went, for one plan (`id`) or for none in particular (null); its note shows only next to that plan.
-  const [acct, setAcct] = useState<{ plans: AccountSummary[]; max: number } | null>(null);
+  const [acct, setAcct] = useState<Account | null>(null);
+  const [setupOk, setSetupOk] = useState(false); // "Get set up" may show (not dismissed, the tour out of the way)
+  const [, setReviewed] = useState(false); // re-renders once the review prompt is copied (the flag lives in localStorage)
   // `undo`: "Assistant changed… · Undo" (AGT-08): what Undo restores (`to`), offered while the plan is at version `at`.
   const [open, setOpen] = useState<{ a: AccountPlan; local: LocalPlan; undo?: { to: number; at: number } } | null>(null);
   const [sync, setSync] = useState<{ id: string | null; state: SyncState; tries?: number; wait?: number } | null>(null);
@@ -98,6 +102,7 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
     // Saved by a newer planner: read-only here (no saves at all), so that version's data survives this one.
     setFlags((f) => ({ ...f, unreadable: unreadable && !newer, frozen: newer, newer }));
     onReady?.();
+    setSetupOk(showSetup(localStorage, sessionStorage));
     try {
       setInfo(JSON.parse(localStorage.getItem(INFO_KEY) ?? "{}") ?? {});
     } catch {
@@ -112,11 +117,15 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
       else setStore(next.store);
     };
     const onOnline = () => setOnline((n) => n + 1);
+    // Back from the AI's tab (it connected, imported a plan): "Get set up" re-reads the account. Same as loadAccount.
+    const onVisible = () => document.visibilityState === "visible" && void readMe().then((me) => me && setAcct(me));
     addEventListener("storage", onStorage);
     addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       removeEventListener("storage", onStorage);
       removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [onReady]);
 
@@ -405,14 +414,42 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
 
   // Signed in, the assistant (AGT-06) with the open account plan as its page context.
   const assistant = as && acct && <AssistantLauncher s={as} locale={locale} planId={open?.a.id} onEvent={onAssistant} />;
+  // Signed in, "Get set up" (PLAN-08): the open account plan counts too, so a first course added here ticks step 2 at once.
+  const steps = acct && setupOk ? progress({ ...acct, plans: [...acct.plans, { item_count: open ? current(open.local).items.length : 0 }] }, localStorage) : null;
+  const empty = !active || !plan || starting;
+  // The card goes away (dismissed, or its last step done): focus moves to the plan, not to <body>.
+  const toPlan = () => (area.current ?? document.getElementById("start-import"))?.focus();
+  const setup = steps?.next && (
+    <Setup
+      s={s}
+      prefix={prefix}
+      steps={steps}
+      next={steps.next}
+      empty={empty}
+      onReviewed={() => {
+        remember(localStorage, REVIEWED_KEY);
+        // Let "Copied" show before the step ticks (and the card may close).
+        setTimeout(() => {
+          setReviewed(true);
+          toPlan();
+        }, 1200);
+      }}
+      onDismiss={() => {
+        remember(localStorage, DISMISSED_KEY);
+        setSetupOk(false);
+        toPlan();
+      }}
+    />
+  );
   // `assistant` and `account` keep their places in both views: the conversation and the import message survive a switch.
-  if (!active || !plan || starting) {
+  if (empty) {
     return (
       <>
         {assistant}
+        {setup}
         {account}
         {notes}
-        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
+        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} setup={!!setup} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
       </>
     );
   }
@@ -420,6 +457,7 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
   return (
     <>
       {assistant}
+      {setup}
       {account}
       <div className="mt-6 outline-none" ref={area} tabIndex={-1}>
         {notes}
@@ -527,10 +565,14 @@ const call: ToolCall = async (path, body) => {
     return { status: 0, body: null };
   }
 };
+/** get_me as the planner uses it: "Get set up"'s fields plus the plan list and the plan limit. */
+type Account = Me & { plans: AccountSummary[]; max: number };
 /** The signed-in student's plans (get_me); null when signed out or the api has no web sign-in (AUTH_ENABLED off). */
-async function readMe(): Promise<{ plans: AccountSummary[]; max: number } | null> {
+async function readMe(): Promise<Account | null> {
   const r = await call("/api/v1/get_me", {});
-  return r.status === 200 && Array.isArray(r.body?.plans) ? { plans: r.body.plans as AccountSummary[], max: Number(r.body.max_plans) || 20 } : null;
+  return r.status === 200 && Array.isArray(r.body?.plans)
+    ? { plans: r.body.plans as Account["plans"], max: Number(r.body.max_plans) || 20, agent_connected: r.body.agent_connected === true }
+    : null;
 }
 /** The parsed answer, or null when it failed. */
 const postJson: PostTool = async (path, body) => {
@@ -901,7 +943,7 @@ function Verdict({ warn, children }: { warn: boolean; children: React.ReactNode 
 }
 
 /** First visit and "New plan": from a programme template, blank, or an import (ACC-01: always a new plan). */
-function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; onCreate: (p: Plan, label: string) => boolean | Promise<boolean>; onCancel?: () => void }) {
+function Start({ s, locale, tn, prefix, full, setup, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; setup: boolean; onCreate: (p: Plan, label: string) => boolean | Promise<boolean>; onCancel?: () => void }) {
   const options = useMemo(() => starts(new Date()), []);
   const [list, setList] = useState<Template[] | "failed" | null>(null);
   const [tpl, setTpl] = useState("");
@@ -1076,12 +1118,15 @@ function Start({ s, locale, tn, prefix, full, onCreate, onCancel }: { s: S; loca
       <p aria-live="polite" className="mt-3 min-h-5 text-caption font-normal">
         {busy ? s.checking : msg}
       </p>
-      <p className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-caption font-normal text-muted-foreground">
-        {s.assistant}
-        <a href={`${prefix}/connect`} className="text-link underline">
-          {s.assistantLink}
-        </a>
-      </p>
+      {/* "Get set up" already leads to /connect. */}
+      {!setup && (
+        <p className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-caption font-normal text-muted-foreground">
+          {s.assistant}
+          <a href={`${prefix}/connect`} className="text-link underline">
+            {s.assistantLink}
+          </a>
+        </p>
+      )}
     </section>
     </>
   );

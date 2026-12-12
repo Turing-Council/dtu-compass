@@ -409,3 +409,8 @@ body:has(#assistant-dock) footer > :nth-last-child(2) {
     bottom: 3.5rem;
   }
 }
+
+/* "Get set up" on /plan already leads to /connect: the site-wide MCP banner would say it twice. */
+body:has([data-setup-card]) [data-mcp-banner] {
+  display: none;
+}
