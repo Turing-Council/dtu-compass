@@ -105,12 +105,13 @@ function Facet({
           const n = known ? (known[v] ?? 0) : null;
           const on = chosen.includes(v);
           return (
-            <li key={v} className="max-w-full">
-              <label className={`group/pill relative inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3 text-caption transition-colors has-checked:border-glow/70 has-checked:bg-glow/20 ${n === 0 && !on ? "border-border text-muted-foreground opacity-60" : "cursor-pointer border-border-strong hover:bg-glass-hover"}`}>
-                <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className="absolute inset-0 size-full cursor-[inherit] appearance-none rounded-full" />
+            <li key={v} className={scroll ? "w-full" : "max-w-full"}>
+              {/* Long names (departments, in the scrolling list) get full-width rows: a wrapped pill reads as a blob. */}
+              <label className={`group/pill relative min-h-9 max-w-full items-center gap-1.5 border px-3 text-caption ${scroll ? "flex w-full rounded-lg py-1.5" : "inline-flex rounded-full"} transition-colors has-checked:border-glow/70 has-checked:bg-glow/20 ${n === 0 && !on ? "border-border text-muted-foreground opacity-60" : "cursor-pointer border-border-strong hover:bg-glass-hover"}`}>
+                <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className={`absolute inset-0 size-full cursor-[inherit] appearance-none ${scroll ? "rounded-lg" : "rounded-full"}`} />
                 <span aria-hidden className="hidden shrink-0 group-has-checked/pill:inline">✓</span>
                 <span className={`min-w-0 ${columns ? "font-mono" : ""}`}>{label(v)}</span>
-                {n !== null && !columns && <span className="font-mono text-label text-muted-foreground tabular-nums">{n}</span>}
+                {n !== null && !columns && <span className="ml-auto pl-2 font-mono text-label text-muted-foreground tabular-nums">{n}</span>}
               </label>
             </li>
           );

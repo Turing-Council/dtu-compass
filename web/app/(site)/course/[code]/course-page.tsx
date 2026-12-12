@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftRightIcon } from "lucide-react";
+import { ArrowLeftRightIcon, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { type CSSProperties, type ReactNode, Suspense } from "react";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution } from "@/components/grade-distribution";
@@ -15,6 +15,7 @@ import { AssistantIsland } from "./assistant-island";
 import { PlanIsland } from "./plan-island";
 import { ReportIsland } from "./report-island";
 import { AtAGlance, Week } from "./course-glance";
+import { PrereqGraph } from "./prereq-graph";
 import { api, ApiError, type Course, getThresholds, lookupCourse, type Recommendation, type Schemas } from "@/lib/api/client";
 import { ects, fixed, initials, periodLabel, termLabel } from "@/lib/format";
 import { percentShares, plural, shareLabel } from "@/lib/grades";
@@ -192,22 +193,17 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
               <AskIsland label={c18.ask} />
             </div>
             {(c.available_years?.length ?? 0) > 1 && (
-              <nav aria-label={c18.otherYears} className="mt-5 flex flex-wrap items-center gap-2">
+              <div className="mt-5 flex items-center gap-3">
                 <span className="label-mono text-muted-foreground">{c18.year}</span>
-                {c.available_years!.map((y, i) => {
-                  const current = y === c.academic_year;
-                  return (
-                    <Badge
-                      key={y}
-                      variant={current ? "default" : "outline"}
-                      render={<Link href={href(i === 0 ? `/course/${c.code}` : `/course/${c.code}/${y}`)} aria-current={current ? "page" : undefined} />}
-                      className="h-8 px-2.5"
-                    >
-                      {y}
-                    </Badge>
-                  );
-                })}
-              </nav>
+                <LinkPicker
+                  label={c18.otherYears}
+                  i18n={i18n}
+                  align="left"
+                  current={c.available_years!.indexOf(c.academic_year)}
+                  items={c.available_years!.map((y, i) => ({ key: y, label: y, href: href(i === 0 ? `/course/${c.code}` : `/course/${c.code}/${y}`) }))}
+                  page
+                />
+              </div>
             )}
             {c.discontinued && (c.replaced_by?.length ?? 0) > 0 && (
               <p className="mt-5 rounded-md border px-4 py-3">
@@ -225,6 +221,14 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
               </div>
             )}
           </div>
+        {plainText(text?.description_untrusted) && (
+          <p className="mt-6 max-w-3xl text-pretty text-muted-foreground">
+            {plainText(text?.description_untrusted, 280)}{" "}
+            <a href="#official" className="inline-flex min-h-6 items-center text-link underline">
+              {c18.readFull}
+            </a>
+          </p>
+        )}
       </header>
 
       <section aria-labelledby="glance-h" className="mt-8">
@@ -236,34 +240,9 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
 
       {/* The bento (DESIGN.md "Course page"): 12 columns on wide screens, one column on phones. */}
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-12 lg:grid-cols-12">
-        {hasGrades && (
-          <Panel
-            id="grades"
-            title={c18.grades}
-            i={tile++}
-            className={hasWorkload ? "lg:col-span-8" : "lg:col-span-12"}
-            meta={<TermTabs history={history} selected={term} base={href(`/course/${c.code}${yearPath}`)} i18n={i18n} />}
-          >
-            <Grades history={history} selected={term} i18n={i18n} thresholds={thresholds} />
-          </Panel>
-        )}
-        {hasWorkload && (
-          <Panel id="workload" title={c18.workload} i={tile++} className={hasGrades ? "lg:col-span-4" : "lg:col-span-12"}>
-            <Workload ev={ev} i18n={i18n} thresholds={thresholds} />
-          </Panel>
-        )}
-        {hasGrades && (
-          <Panel id="terms" title={c18.allTerms} i={tile++} className="lg:col-span-12">
-            <HistoryTable history={history} i18n={i18n} thresholds={thresholds} />
-          </Panel>
-        )}
-        {hasEvals && (
-          <Panel id="evaluations" title={c18.evaluations} i={tile++} className="lg:col-span-6">
-            <Evaluations ev={ev} i18n={i18n} thresholds={thresholds} />
-          </Panel>
-        )}
-        <Suspense fallback={<BeforePanel c={c} titles={null} i18n={i18n} i={tile} wide={!hasEvals} />}>
-          <StreamedBefore c={c} titles={titlesCall} i18n={i18n} i={tile++} wide={!hasEvals} />
+        {/* Ordered by what a student asks first: can I take it (prerequisites, week, exam), then how it went for others. */}
+        <Suspense fallback={<BeforePanel c={c} titles={null} i18n={i18n} i={tile} />}>
+          <StreamedBefore c={c} titles={titlesCall} i18n={i18n} i={tile++} />
         </Suspense>
         <Panel id="week" title={c18.week} i={tile++} className="lg:col-span-8">
           <Week c={c} i18n={i18n} />
@@ -285,11 +264,33 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
             <Fact label={c18.campus}>{c.campus && label(c.campus)}</Fact>
           </dl>
         </Panel>
+        {hasGrades && (
+          <Panel
+            id="grades"
+            title={c18.grades}
+            i={tile++}
+            className={hasWorkload ? "lg:col-span-8" : "lg:col-span-12"}
+            meta={<TermPicker history={history} selected={term} base={href(`/course/${c.code}${yearPath}`)} i18n={i18n} />}
+          >
+            <Grades history={history} selected={term} i18n={i18n} thresholds={thresholds} />
+          </Panel>
+        )}
+        {hasWorkload && (
+          <Panel id="workload" title={c18.workload} i={tile++} className={hasGrades ? "lg:col-span-4" : "lg:col-span-12"}>
+            <Workload ev={ev} i18n={i18n} thresholds={thresholds} />
+          </Panel>
+        )}
+        {hasEvals && (
+          <Panel id="evaluations" title={c18.evaluations} i={tile++} className="lg:col-span-12">
+            <Evaluations ev={ev} i18n={i18n} thresholds={thresholds} />
+          </Panel>
+        )}
+        {hasGrades && (
+          <Panel id="terms" title={c18.allTerms} i={tile++} className="lg:col-span-12">
+            <HistoryTable history={history} i18n={i18n} thresholds={thresholds} />
+          </Panel>
+        )}
       </div>
-
-      <Suspense fallback={<SimilarSkeleton />}>
-        <Similar call={similarCall} code={c.code} i18n={i18n} thresholds={thresholds} />
-      </Suspense>
 
       {(c.teachers?.length ?? 0) > 0 && (
         <Section id="teachers" title={c18.teachers}>
@@ -335,6 +336,10 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
           ]}
         />
       )}
+
+      <Suspense fallback={<SimilarSkeleton />}>
+        <Similar call={similarCall} code={c.code} i18n={i18n} thresholds={thresholds} />
+      </Suspense>
 
       <Section id="sources" title={c18.sources}>
         <ul className="flex flex-col gap-2">
@@ -526,49 +531,34 @@ function Workload({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18
 }
 
 /**
- * "Before you start" as a flow: prior knowledge → this course → what it leads to. `titles` null renders the same tile
- * with placeholder bars for the chip titles (the Suspense fallback while titlesFor runs).
+ * "Before you start": the prerequisite graph (courses only), then the no-double-credit courses and DTU's free-text
+ * hints folded away. `titles` null renders placeholder bars for the node titles (the Suspense fallback).
  */
-function BeforePanel({ c, titles, i18n, i, wide }: { c: Course; titles: Map<string, string> | null; i18n: I18n; i: number; wide: boolean }) {
+function BeforePanel({ c, titles, i18n, i }: { c: Course; titles: Map<string, string> | null; i18n: I18n; i: number }) {
   const c18 = i18n.t.course;
-  const unlocks = (c.unlocks ?? []).map((u) => u.code);
-  const flow = <span aria-hidden className="mx-auto my-3 block h-6 w-px bg-border-strong" />;
+  const hints = c.prerequisite_hints ?? [];
   return (
-    <Panel id="before" title={c18.before} i={i} className={wide ? "lg:col-span-12" : "lg:col-span-6"}>
-      <h3 className="label-mono mb-3 text-muted-foreground">{c18.prior}</h3>
-      <BeforeYouStart c={c} titles={titles} i18n={i18n} />
-      {flow}
-      <p className="rounded-md border border-transparent bg-accent-cse px-3 py-2 text-white">
-        <span className="label-mono mr-2">
-          {c18.thisCourse} · {c.code}
-        </span>
-        <span className="text-caption [overflow-wrap:anywhere]">{title(c, i18n.locale)}</span>
-      </p>
-      {(unlocks.length > 0 || c.point_lock_codes.length > 0) && (
-        <>
-          {flow}
-          <h3 className="label-mono mb-3 text-muted-foreground">{c18.leadsTo}</h3>
-          <div className="flex flex-col gap-4">
-            {unlocks.length > 0 && (
-              <div>
-                <p>{c18.leadsToList}</p>
-                <Chips codes={unlocks} titles={titles} i18n={i18n} />
-              </div>
-            )}
-            {c.point_lock_codes.length > 0 && (
-              <div>
-                <p>{c18.pointLock}</p>
-                <Chips codes={c.point_lock_codes} titles={titles} i18n={i18n} />
-              </div>
-            )}
+    <Panel id="before" title={c18.before} i={i} className="lg:col-span-12">
+      <PrereqGraph c={c} titles={titles} i18n={i18n} title={title(c, i18n.locale)} />
+      {c.point_lock_codes.length > 0 && (
+        <div className="mt-5">
+          <p className="text-caption text-muted-foreground">{c18.pointLock}</p>
+          <Chips codes={c.point_lock_codes} titles={titles} i18n={i18n} />
+        </div>
+      )}
+      {hints.length > 0 && (
+        <details className="mt-5 border-t pt-4">
+          <summary className="min-h-6 cursor-pointer py-1 font-medium">{c18.priorNotes}</summary>
+          <div className="mt-3">
+            <BeforeYouStart c={c} titles={titles} i18n={i18n} hintsOnly />
           </div>
-        </>
+        </details>
       )}
     </Panel>
   );
 }
 
-async function StreamedBefore({ titles, ...rest }: { c: Course; titles: Promise<Map<string, string>>; i18n: I18n; i: number; wide: boolean }) {
+async function StreamedBefore({ titles, ...rest }: { c: Course; titles: Promise<Map<string, string>>; i18n: I18n; i: number }) {
   return <BeforePanel {...rest} titles={await titles} />;
 }
 
@@ -596,9 +586,9 @@ const KIND_ORDER = ["mandatory", "academic", "recommended"];
  * between groups); DTU's free-text hints of the same kind (often one sentence split at commas) go
  * under the same heading, as a short list when there are several.
  */
-export function BeforeYouStart({ c, titles, i18n }: { c: Course; titles: Map<string, string> | null; i18n: I18n }) {
+export function BeforeYouStart({ c, titles, i18n, hintsOnly }: { c: Course; titles: Map<string, string> | null; i18n: I18n; hintsOnly?: boolean }) {
   const c18 = i18n.t.course;
-  const groups = c.prerequisites ?? [];
+  const groups = hintsOnly ? [] : (c.prerequisites ?? []);
   const hints = c.prerequisite_hints ?? [];
   if (groups.length === 0 && hints.length === 0) return <p className="text-muted-foreground">{c18.noPrereq}</p>;
   const kinds = [...new Set([...groups, ...hints].map((x) => x.kind))].sort((a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b));
@@ -679,23 +669,64 @@ function termName(h: Term, i18n: I18n) {
 
 const currentTerm = (history: Term[], selected?: string) => history.find((h) => h.term === selected) ?? history.find((h) => h.grade_counts) ?? history[0];
 
-/** CRS-04: the term picker, plain links (works without JS) as a pill group in the grades tile's header. */
-function TermTabs({ history, selected, base, i18n }: { history: Term[]; selected?: string; base: string; i18n: I18n }) {
+/** CRS-04: the term picker in the grades tile's header (plain links, so it works without JS). */
+function TermPicker({ history, selected, base, i18n }: { history: Term[]; selected?: string; base: string; i18n: I18n }) {
   if (history.length < 2) return null;
   const current = currentTerm(history, selected);
   return (
-    <nav aria-label={i18n.t.course.examTerm} className="flex flex-wrap gap-1 rounded-3xl border bg-glass p-1">
-      {history.map((h) => (
-        <Link
-          key={h.term}
-          href={`${base}?term=${h.term}#grades`}
-          aria-current={h.term === current.term ? "true" : undefined}
-          scroll={false}
-          className="inline-flex min-h-9 items-center rounded-full px-3 text-caption transition-colors hover:bg-glass-hover aria-[current]:bg-primary aria-[current]:text-primary-foreground aria-[current]:hover:bg-primary"
-        >
-          {termName(h, i18n)}
-        </Link>
-      ))}
+    <LinkPicker
+      label={i18n.t.course.examTerm}
+      i18n={i18n}
+      align="right"
+      current={history.indexOf(current)}
+      items={history.map((h) => ({ key: h.term, label: termName(h, i18n), href: `${base}?term=${h.term}#grades` }))}
+    />
+  );
+}
+
+/**
+ * One of many links (newest first) as "‹ current ▾ ›": steps to the earlier and later one, and the whole list in a
+ * <details> dropdown. No JS: keyed on the current item, so it remounts closed after a client-side navigation.
+ */
+function LinkPicker({ label, items, current, align, page, i18n }: { label: string; items: { key: string; label: string; href: string }[]; current: number; align: "left" | "right"; page?: boolean; i18n: I18n }) {
+  const c18 = i18n.t.course;
+  const earlier = items[current + 1];
+  const later = items[current - 1];
+  const step = "inline-flex size-9 shrink-0 items-center justify-center rounded-full border transition-colors hover:bg-glass-hover";
+  const stepLink = (it: (typeof items)[number] | undefined, word: string, Icon: typeof ChevronLeft) =>
+    it ? (
+      <Link href={it.href} scroll={!!page} aria-label={`${word}: ${it.label}`} title={it.label} className={step}>
+        <Icon aria-hidden className="size-4" />
+      </Link>
+    ) : (
+      <span aria-hidden className={cn(step, "opacity-35")}>
+        <Icon className="size-4" />
+      </span>
+    );
+  return (
+    <nav aria-label={label} className="flex items-center gap-1.5">
+      {stepLink(earlier, c18.earlier, ChevronLeft)}
+      <details key={items[current]?.key} className="group relative">
+        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border bg-glass px-3.5 text-caption whitespace-nowrap transition-colors hover:bg-glass-hover [&::-webkit-details-marker]:hidden">
+          {items[current]?.label}
+          <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+        </summary>
+        <ul className={cn("absolute z-20 mt-2 max-h-72 w-max overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg", align === "right" ? "right-0" : "left-0")}>
+          {items.map((it, i) => (
+            <li key={it.key}>
+              <Link
+                href={it.href}
+                scroll={!!page}
+                aria-current={i === current ? (page ? "page" : "true") : undefined}
+                className="flex min-h-9 items-center rounded-md px-3 text-caption hover:bg-glass-hover aria-[current]:bg-primary aria-[current]:text-primary-foreground"
+              >
+                {it.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {stepLink(later, c18.later, ChevronRight)}
     </nav>
   );
 }
@@ -833,7 +864,7 @@ function Evaluations({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: 
       {/* CRS-05: the distributions themselves, open by default; the disclosure only lets a reader fold them away. */}
       <details open className="mt-5 border-t pt-4">
         <summary className="min-h-6 cursor-pointer py-1 font-medium">{t.course.allAnswers}</summary>
-        <ul className="mt-4 grid gap-y-8">
+        <ul className="mt-4 grid gap-x-10 gap-y-8 lg:grid-cols-2">
           {rows.map(({ key, label, question, ends, m, counts }) => (
             <li key={key} className="min-w-0">
               <div className="flex items-baseline justify-between gap-4">

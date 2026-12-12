@@ -42,10 +42,15 @@ test("a course view makes one full get_courses call for the course", async ({ pa
 test("grade distributions switch by term", async ({ page }) => {
   await page.goto("/course/00105");
   await expect(page.getByText("Spring 2026", { exact: true }).first()).toBeVisible();
-  await page.getByRole("navigation", { name: "Exam term" }).getByRole("link", { name: "August 2023 (re-exam)" }).click();
+  const terms = page.getByRole("navigation", { name: "Exam term" });
+  await terms.locator("summary").click(); // the list is a dropdown; the arrows step one term at a time
+  await terms.getByRole("link", { name: "August 2023 (re-exam)" }).click();
   await expect(page).toHaveURL(/term=2023-aug/);
-  await expect(page.locator("figcaption").first()).toContainText("August 2023 (re-exam)");
-  await page.getByRole("navigation", { name: "Exam term" }).getByRole("link", { name: "August 2024" }).click();
+  await expect(page.locator("#grades figcaption").first()).toContainText("August 2023 (re-exam)");
+  await terms.getByRole("link", { name: "Later: Spring 2024" }).click(); // the arrows step one term
+  await expect(page).toHaveURL(/term=2024-spring/);
+  await terms.locator("summary").click();
+  await terms.getByRole("link", { name: "August 2024", exact: true }).click();
   await expect(page.getByText("Grades are hidden for this term")).toBeVisible();
 });
 
@@ -118,6 +123,7 @@ test("small samples: no average grade below 5 students; hints of one kind share 
   await page.goto("/course/00999");
   await expect(page.getByText("10.4")).toHaveCount(0);
   const before = page.getByRole("region", { name: "Before you start" });
+  await before.getByText("What DTU says you should know").click(); // DTU's free-text hints are folded under the graph
   await expect(before.getByText("Recommended", { exact: true })).toHaveCount(1);
   await expect(before.getByRole("listitem").filter({ hasText: /^(Python programming|linear algebra|basic statistics)$/ })).toHaveCount(3);
 });
@@ -382,7 +388,7 @@ test.describe("language", () => {
     await expect(page.getByText("7,5 ECTS")).toBeVisible();
     await expect(page.getByText("Dansk, Engelsk", { exact: true })).toBeVisible(); // language and level labels are translated
     await expect(page.getByText("Bachelor", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Efterår 2025$|^Forår 2026$/ }).first()).toBeVisible();
+    await expect(page.locator("#grades summary")).toHaveText(/^(Efterår 2025|Forår 2026)$/); // the term picker
     // Links stay in Danish.
     await expect(page.getByRole("link", { name: "Om", exact: true })).toHaveAttribute("href", "/da/about");
     await page.getByRole("link", { name: /^00110/ }).first().click();
