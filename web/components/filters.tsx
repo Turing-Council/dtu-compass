@@ -51,7 +51,7 @@ export function FilterFields({
         values={info.departments.map((d) => d.code)}
         state={state}
         counts={counts}
-        label={(code) => deptName(info, code)}
+        label={(code) => deptName(info, code).replace(/\bDepartment of /i, "")}
         scroll
       />
       <details className="border-t py-4" open={["exam", "scale", "slot", "xday", "campus"].some((k) => state[k])}>
