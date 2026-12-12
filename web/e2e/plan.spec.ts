@@ -76,11 +76,11 @@ test.describe("planner", () => {
     const firstTerm = page.locator("[data-term]").first();
     await firstTerm.getByRole("button", { name: /^Add course to/ }).click();
     await page.getByRole("combobox", { name: /^Add course to/ }).fill("algo");
-    await page.getByRole("option", { name: /00105/ }).click();
+    await page.getByRole("option", { name: /00110/ }).click(); // not on the template (00105 is)
     await expect(entered).toHaveCount(1);
-    await expect(entered).toContainText("00105");
+    await expect(entered).toContainText("00110");
     await page.reload();
-    await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Edit 00110/ })).toBeVisible();
     await expect(entered).toHaveCount(0);
   });
 
