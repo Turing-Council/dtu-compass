@@ -30,7 +30,7 @@ test("Ctrl+K opens the palette, Enter searches, Esc closes and focus returns", a
 });
 
 test("the shortcut is left to a text field that isn't the page search", async ({ page }) => {
-  await page.goto("/discover", { waitUntil: "networkidle" });
-  await page.getByRole("textbox", { name: /What do you want to learn/ }).press("Control+k");
+  await page.goto("/compare", { waitUntil: "networkidle" });
+  await page.locator('main input[name="c"]').press("Control+k");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

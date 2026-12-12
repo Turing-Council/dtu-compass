@@ -108,6 +108,22 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
   const min = p.get("ects_min"), max = p.get("ects_max");
   items = items.filter((h) => (min === null || (h.ects ?? 0) >= Number(min)) && (max === null || (h.ects ?? 0) <= Number(max)));
   items = items.filter((h) => !h.slots.some((s) => p.getAll("exclude_days").some((d) => SLOT_DAY[s.slice(1)] === DAYS[d])));
+  // Explore (I-4): rating / workload / votes bounds, best_value (rating − workload, as a stand-in for the z-scores) and
+  // `reasons` for what was asked; study_lines keeps everything (the fixtures have no study-line tags) and says so.
+  const ratingMin = p.get("rating_min"), workloadMax = p.get("workload_max"), minVotes = p.get("min_votes");
+  items = items
+    .filter((h) => (ratingMin === null || (h.rating ?? 0) >= Number(ratingMin)) && (workloadMax === null || (h.workload != null && h.workload <= Number(workloadMax))))
+    .filter((h) => minVotes === null || (h.votes ?? 0) >= Number(minVotes))
+    .map((h) => {
+      const reasons: S["Reason"][] = [];
+      const lines = p.getAll("study_lines");
+      if (lines.length) reasons.push({ kind: "study_line", study_lines: lines });
+      const best = p.get("sort") === "best_value";
+      if ((best || ratingMin !== null) && h.rating != null) reasons.push({ kind: "well_rated", value: h.rating, votes: h.votes });
+      if ((best || workloadMax !== null) && h.workload != null) reasons.push({ kind: "light_workload", value: h.workload, votes: h.votes });
+      return { ...h, best_value: h.rating != null && h.workload != null ? h.rating - h.workload : null, reasons };
+    });
+  if (p.get("sort") === "best_value") p.set("order", p.get("order") ?? "desc");
   const facet_counts = Object.fromEntries(
     FACETS.map(([key, get]) => [key, facetFilter(items, key).reduce<Record<string, number>>((acc, h) => {
       for (const v of get(h)) acc[v] = (acc[v] ?? 0) + 1;
@@ -124,7 +140,7 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     const key = sort as keyof S["CourseHit"];
     // Courses with no data for the sort field come last in either order, as in the API.
     const dir = p.get("order") === "desc" ? -1 : 1;
-    items.sort((a, b) => (a[key] == null ? (b[key] == null ? 0 : 1) : b[key] == null ? -1 : dir * String(a[key]).localeCompare(String(b[key]), "en", { numeric: true })));
+    items.sort((a, b) => (a[key] == null ? (b[key] == null ? 0 : 1) : b[key] == null ? -1 : dir * (typeof a[key] === "number" ? (a[key] as number) - (b[key] as number) : String(a[key]).localeCompare(String(b[key]), "en", { numeric: true }))));
   }
   const limit = Math.min(50, Number(p.get("limit") ?? 20));
   const start = Number(p.get("cursor") ?? 0);
@@ -138,6 +154,56 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     facet_counts: p.getAll("include").includes("facet_counts") ? facet_counts : null,
     next_steps: [],
   };
+}
+
+/** search_courses as POST (with a plan): the GET filters, plus fits_terms / prereqs_met against `plan_json` with their reasons. */
+function searchPost(b: S["SearchCoursesIn"]): [number, unknown] {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...(b.filter ?? {}), query: b.query, sort: b.sort, order: b.order, limit: b.limit, cursor: b.cursor })) {
+    if (v == null || k === "fits_terms" || k === "prereqs_met" || typeof v === "boolean") continue;
+    for (const x of Array.isArray(v) ? v : [v]) p.append(k, String(x));
+  }
+  const f: Partial<S["CourseFilter"]> = b.filter ?? {};
+  const fitTerms = f.fits_terms ?? [];
+  const plan = b.plan_json ? normalise(b.plan_json) : null;
+  if ((fitTerms.length || f.prereqs_met) && !plan) return [422, { code: "plan_required", message: "fits_terms and prereqs_met need a plan.", fix: "Add plan_json." }];
+  const out = search(p);
+  if (!plan || !fitTerms.length) return [200, out];
+  const items = out.items
+    .map((h) => ({ h, terms: fitTerms.filter((t) => fitsAt(plan, info(h.code)!, t, !!f.prereqs_met)) }))
+    .filter((x) => x.terms.length)
+    .map(({ h, terms }) => ({ ...h, fits_terms: terms, reasons: [{ kind: "fits_terms" as const, terms }, ...(f.prereqs_met ? [{ kind: "prereqs_met" as const }] : []), ...(h.reasons ?? [])] }));
+  return [200, { ...out, items, total: items.length, next_cursor: null }];
+}
+
+/** parse_search_intent: a few of the keyword rules of backend/dtuca/domain/intent.py, enough for the e2e tests. */
+function intent(text: string): S["ParseSearchIntentOut"] {
+  const chips: S["IntentChip"][] = [];
+  const unmatched: string[] = [];
+  let rest = text;
+  const rules: [RegExp, string, string | number][] = [
+    [/\bnot too heavy\b/i, "workload_max", 3],
+    [/\bhighly rated\b/i, "rating_min", 4],
+    [/\bautumn\b/i, "periods", "autumn"],
+    [/\bspring\b/i, "periods", "spring"],
+    [/\bin english\b/i, "languages", "English"],
+    [/\bavoid fridays?\b/i, "exclude_days", "fri"],
+  ];
+  for (const [re, field, value] of rules) {
+    const m = re.exec(rest);
+    if (m) {
+      chips.push({ field, value, text_untrusted: m[0] });
+      rest = rest.replace(re, " ");
+    }
+  }
+  const fits = /\bfits? my \w+day\b/i.exec(rest);
+  if (fits) {
+    unmatched.push(fits[0]);
+    rest = rest.replace(fits[0], " ");
+  }
+  const words = rest.split(/[\s,]+/).filter((w) => w && !["something", "with", "a", "course", "and"].includes(w.toLowerCase()));
+  const filter = Object.fromEntries(chips.map((c) => [c.field, typeof c.value === "number" ? c.value : [c.value]]));
+  return { query_untrusted: words.join(" ") || null, mode: words.length ? "semantic" : null, filter: { include_discontinued: false, prereqs_met: false, ...filter }, chips, needs_plan: !!fits, unmatched_untrusted: unmatched, next_steps: [] };
 }
 
 function getCourses(p: URLSearchParams): [number, unknown] {
@@ -194,7 +260,7 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
           return { ...i, similarity, contribution: similarity * weight(i) };
         })
         .sort((x, y) => y.contribution - x.contribution);
-      return { ...hit(c), fits_terms: fitsOf(c), score: breakdown.reduce((s, x) => s + x.contribution, 0), breakdown };
+      return { ...hit(c), fits_terms: fitsOf(c), score: breakdown.reduce((s, x) => s + x.contribution, 0), breakdown, reasons: [{ kind: "similar_to" as const, similar_to: breakdown[0]?.code ?? null }] };
     })
     .sort((x, y) => y.score - x.score || x.code.localeCompare(y.code));
   const limit = Math.min(50, b.limit ?? 20);
@@ -550,7 +616,9 @@ createServer(async (req, res) => {
   if (url.pathname === "/api/v1/get_me") return send(200, { display_name_untrusted: "Ada", programme: "cse", start_term: "2024-autumn", locale: "en", plans: [{ plan_id: ACCOUNT_PLAN.plan_id, title_untrusted: ACCOUNT_PLAN.title_untrusted, version: 1, visibility: "private", item_count: 1, updated_at: APPROVAL.created_at }], max_plans: 20 });
   if (url.pathname === "/api/v1/get_plan") return send(200, assistantUser ? assistantPlan : ACCOUNT_PLAN);
   if (url.pathname === "/api/v1/delete_plan") return send(200, { status: "deleted", plan_id: ACCOUNT_PLAN.plan_id });
+  if (url.pathname === "/api/v1/search_courses" && req.method === "POST") return send(...searchPost(JSON.parse(body || "{}")));
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
+  if (url.pathname === "/api/v1/parse_search_intent") return send(200, intent(String(JSON.parse(body || "{}").text ?? "")));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));
   if (url.pathname === "/api/v1/recommend_courses") return send(...recommend(JSON.parse(body || "{}")));
   if (url.pathname === "/api/v1/parse_study_planner_text") return send(200, parse(JSON.parse(body || "{}").text ?? ""));

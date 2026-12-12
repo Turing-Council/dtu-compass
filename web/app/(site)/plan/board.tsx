@@ -743,7 +743,7 @@ function ClashLinks({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
   );
 }
 
-/** Search-to-add (search_courses `auto`): the same combobox behaviour as /discover's. */
+/** Search-to-add (search_courses `auto`), as a combobox. */
 function AddCourse({ s, label, onPick, onClose }: { s: S; label: string; onPick: (c: CourseInfo) => void; onClose: () => void }) {
   const id = useId();
   const [q, setQ] = useState("");

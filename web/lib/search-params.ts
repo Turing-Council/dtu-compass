@@ -18,7 +18,12 @@ export type FilterKey = keyof typeof FILTERS;
 
 // `tname` is display-only (the teacher's name for the filter chip); it is never sent to the API.
 const SINGLE = { q: "query", teacher: "teacher_id", tname: null, sort: "sort", order: "order", cursor: "cursor" } as const;
-const NUMBER = { ects_min: "ects_min", ects_max: "ects_max" } as const;
+const NUMBER = { ects_min: "ects_min", ects_max: "ects_max", rating_min: "rating_min", workload_max: "workload_max" } as const;
+// Explore (I-4): "More like this" (`like`, the recommender's basket) and "Not this" (`not`, left out of the results).
+// Course codes, not search_courses parameters. `add` is the old /discover?add=CODE, read as `like`.
+export const CODE_KEYS = ["like", "not"] as const;
+const CODE = /^[A-Z0-9]{1,10}$/;
+const isCodeKey = (key: string) => (CODE_KEYS as readonly string[]).includes(key);
 
 export const SORTS = {
   relevance: "Best match",
@@ -38,9 +43,10 @@ export type SearchState = Record<string, string[]>;
 
 export function readState(sp: Record<string, string | string[] | undefined>): SearchState {
   const state: SearchState = {};
-  for (const key of [...Object.keys(SINGLE), ...Object.keys(FILTERS), ...Object.keys(NUMBER)]) {
-    const raw = sp[key];
+  for (const key of [...Object.keys(SINGLE), ...Object.keys(FILTERS), ...Object.keys(NUMBER), ...CODE_KEYS]) {
+    const raw = key === "like" ? [sp.like ?? [], sp.add ?? []].flat() : sp[key];
     let values = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map((v) => v.trim()).filter(Boolean);
+    if (isCodeKey(key)) values = values.map((v) => v.toUpperCase()).filter((v) => CODE.test(v)).slice(0, 20); // REC-08: at most 20
     if (key in SINGLE || key in NUMBER) values = values.slice(0, 1);
     if (key in NUMBER) values = values.filter((v) => Number.isFinite(Number(v)) && Number(v) >= 0);
     if (key === "sort") values = values.filter((v) => v in SORTS);
@@ -88,9 +94,14 @@ export function without(state: SearchState, key: string, value?: string): Search
   return { ...state, [key]: rest };
 }
 
+/** The URL key for a search_courses filter field (a parse_search_intent chip's `field`), or null if the page has none. */
+export function urlKey(apiField: string): string | null {
+  return Object.entries(FILTERS).find(([, f]) => f.api === apiField)?.[0] ?? (apiField in NUMBER ? apiField : null);
+}
+
 /** Active filters (not the query, sort or cursor) as [key, value] pairs, for chips and zero-result hints. */
 export function activeFilters(state: SearchState): [string, string][] {
   return Object.entries(state).flatMap(([key, values]) =>
-    key in FILTERS || key in NUMBER || key === "teacher" ? values.map((v) => [key, v] as [string, string]) : [],
+    key in FILTERS || key in NUMBER || key === "teacher" || isCodeKey(key) ? values.map((v) => [key, v] as [string, string]) : [],
   );
 }

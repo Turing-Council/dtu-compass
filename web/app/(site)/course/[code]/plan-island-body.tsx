@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { BTN, fill, SELECT, termName } from "@/app/(site)/plan/shared";
 import { buttonVariants } from "@/components/ui/button";
-import { addTerms, commit, current, defaultStart, KEY, loadStore, MAX_PLANS, newItemId, newLocal, parseStore, period, saveStore, type Store } from "@/lib/plan";
+import { addCourse, addTerms, current, defaultStart, KEY, loadStore, MAX_PLANS, parseStore, period, saveStore, type Store } from "@/lib/plan";
 
 const CODE = /^[A-Z0-9]{1,10}$/;
 
@@ -55,24 +55,14 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
   function add() {
     if (!store) return;
     if (newer) return setFailed(true);
-    let next = store;
-    let created = false;
-    let local = store.plans.find((p) => p.id === planId);
-    if (!local) {
-      if (store.plans.length >= MAX_PLANS) return;
-      local = newLocal({ title: s.untitled, programme: null, start_term: choice, ects_target: 30, items: [] }, crypto.randomUUID(), s.create, Date.now());
-      next = { ...store, plans: [...store.plans, local] };
-      created = true;
-    }
-    const plan = current(local);
-    const updated = commit(local, { ...plan, items: [...plan.items, { item_id: newItemId(plan), code, start_term: choice, status: "planned" }] }, `+ ${code} · ${termName(choice, locale)}`, Date.now());
-    next = { ...next, active: updated.id, plans: next.plans.map((p) => (p.id === updated.id ? updated : p)) };
-    if (!saveStore(localStorage, next)) return setFailed(true); // nothing was added: say so, keep the picker open
+    const res = addCourse(store, planId, code, choice, `+ ${code} · ${termName(choice, locale)}`, { id: crypto.randomUUID(), title: s.untitled, label: s.create }, Date.now());
+    if (!res) return;
+    if (!saveStore(localStorage, res.store)) return setFailed(true); // nothing was added: say so, keep the picker open
     setFailed(false);
-    setStore(next);
-    setPlanId(updated.id);
+    setStore(res.store);
+    setPlanId(res.planId);
     setOpen(false);
-    setDone({ title: plan.title || s.untitled, created });
+    setDone({ title: current(res.store.plans.find((p) => p.id === res.planId)!).title || s.untitled, created: res.created });
   }
 
   return (

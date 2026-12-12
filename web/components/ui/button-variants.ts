@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority"
 
-// Split from button.tsx so client code that only needs the classes (e.g. /discover) doesn't pull in Base UI or `cn` (tailwind-merge, ~27 KB gzip).
+// Split from button.tsx so client code that only needs the classes (e.g. the Explore island) doesn't pull in Base UI or `cn` (tailwind-merge, ~27 KB gzip).
 // Use it without `cn` and add extra classes by concatenation only when they don't conflict with the variant's border or bg.
 // The base has no border colour: every variant sets its own, so the variant wins without `cn` (a base `border-transparent` would beat `border-border-strong` in the generated CSS).
 export const buttonVariants = cva(
