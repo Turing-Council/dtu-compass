@@ -22,6 +22,7 @@ export function MetricTile({
   missing = "none",
   detail,
   className,
+  hideSample,
   i18n = EN,
   thresholds,
 }: {
@@ -38,6 +39,8 @@ export function MetricTile({
   /** Optional one-line context under the value, e.g. "Top 20% in department". */
   detail?: ReactNode;
   className?: string;
+  /** Home: no printed n (maintainer decision 2026-12-12); screen readers still hear it. The course page keeps it. */
+  hideSample?: boolean;
   i18n?: I18n;
   thresholds: Thresholds;
 }) {
@@ -59,13 +62,13 @@ export function MetricTile({
         )}
       </dd>
       {detail && !absent && <dd className="order-1 basis-full text-caption">{detail}</dd>}
-      {absent || sampleSize === null ? (
+      {hideSample && !absent && sampleSize === null ? null : absent || sampleSize === null ? (
         <dd className="order-1 basis-full pt-1 text-caption font-normal text-muted-foreground">
           {absent ? MISSING[missing][1].replace("{n}", String(thresholds.minShareN)) : i18n.t.sample.unknown}
         </dd>
       ) : (
         // Own row under the label, so a row of tiles lines up whatever the label and unit lengths (top-right wrapped unevenly).
-        <dd className="order-first basis-full">
+        <dd className={hideSample ? "sr-only" : "order-first basis-full"}>
           <SampleSize n={sampleSize} one={sampleUnit?.one ?? one} other={sampleUnit?.other ?? other} small={smallSample} i18n={i18n} thresholds={thresholds} />
         </dd>
       )}
