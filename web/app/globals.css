@@ -138,6 +138,10 @@
 [data-theme="dark"] {
   color-scheme: dark;
 }
+/* The MCP banner, once dismissed (components/mcp-banner.tsx; set before first paint by theme-script.ts). */
+[data-mcp-banner="off"] [data-mcp-banner] {
+  display: none;
+}
 
 @theme inline {
   --font-sans: var(--font-poppins, Arial), Arial, sans-serif;

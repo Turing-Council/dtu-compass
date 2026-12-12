@@ -162,7 +162,7 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - Every animation has a purpose: feedback (buttons scale to 0.97 on press, 150 ms), spatial origin (popovers scale from 0.95 at their trigger), or avoiding a jarring change. "It looks nice" is not a purpose on a page people use daily.
 - UI transitions stay under 300 ms and ease out (`cubic-bezier(0.23, 1, 0.32, 1)`). Never ease-in. Exits are faster than entries.
 - Nothing opened from the keyboard animates (⌘K palette, shortcuts).
-- No looping or ambient motion outside the landing page.
+- No looping or ambient motion outside the landing page. One exception (maintainer decision, 2026-12-12): the client logos in the MCP banner under the header lift one at a time on a 3.7 s loop, and are still under reduced motion.
 - `prefers-reduced-motion: reduce`: no movement, shimmer, stagger, chart draw or 3D; short opacity fades may stay.
 
 ## Do's and Don'ts
