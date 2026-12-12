@@ -31,7 +31,18 @@ type Ctx = {
   openSheet: (item: string, term: string) => void;
   /** Unfolds the semester that holds `term`, so what is focused next is on screen (UX-01). */
   reveal: (term: string) => void;
+  /** The card was not on this plan's board last render: it was just added (or brought back by undo). */
+  isNew: (id: string) => boolean;
 };
+
+// Motion (DESIGN.md § Motion): WAAPI, not classes, because the plan check re-renders the board right after every edit
+// and would strip an entry class mid-animation. Reduced motion keeps only the fade. `animate?.`: jsdom has no WAAPI.
+const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** A card that just arrived: fade and rise 8 px. */
+const enter = (el: HTMLElement | null) => el?.animate?.(still() ? { opacity: [0, 1] } : { opacity: [0, 1], transform: ["translateY(8px) scale(0.98)", "none"] }, { duration: 200, easing: EASE });
+/** A moved card: its lilac ring flashes once where it landed, so a mouse user sees where it went (focus shows only for keys). */
+const pulse = (el: Element | null | undefined) => el?.querySelector<HTMLElement>("[data-ring]")?.animate?.(still() ? { opacity: [1, 0] } : { opacity: [1, 0], transform: ["scale(1)", "scale(1.03)"] }, { duration: 300, easing: EASE });
 const DOT: Record<Status, string> = { planned: "border border-foreground", enrolled: "bg-ring", passed: "bg-success", failed: "bg-destructive" };
 const DAYS = { en: ["Mon", "Tue", "Wed", "Thu", "Fri"], da: ["Man", "Tir", "Ons", "Tor", "Fre"] };
 
@@ -95,6 +106,13 @@ export function Board({
   const semesters = [...new Set(terms.map(semesterOf))].map((sem) => terms.filter((t) => semesterOf(t) === sem));
   const later = [1, 2, 3, 4, 5, 6].map((n) => addTerms(terms.at(-1)!, n)).filter((t) => !/(jul|aug)$/.test(t) || local.summer);
   const [sheet, setSheet] = useState<{ item: string; term: string } | null>(null);
+  // The card ids on the board at the last render, per plan: a card not among them was just added. Children's layout
+  // effects read it before this effect updates it; none on first render or after switching plans.
+  const seen = useRef<{ plan: string; ids: Set<string> } | null>(null);
+  useEffect(() => {
+    seen.current = { plan: local.id, ids: new Set(plan.items.map((i) => i.item_id)) };
+  });
+  const isNew = (id: string) => seen.current?.plan === local.id && !seen.current.ids.has(id);
   const addInfo = (c: CourseInfo) => setInfo((old) => (old[c.code] ? old : { ...old, [c.code]: c }));
   const semesterEcts = (term: string) => [...ects].filter(([t]) => semesterOf(t) === semesterOf(term)).reduce((a, [, n]) => a + n, 0);
   const problems = issues.filter((i) => i.severity !== "info");
@@ -122,7 +140,7 @@ export function Board({
     const g = semesters.find((x) => x.includes(term));
     if (g) fold(g[0], false);
   };
-  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }), reveal };
+  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }), reveal, isNew };
   /** The phone bar's "Jump to": unfold the semester, bring its heading under the bar and focus it. */
   function jump(key: string) {
     fold(key, false);
@@ -222,7 +240,8 @@ function EctsBar({ ctx, sum }: { ctx: Ctx; sum: number }) {
     // Phones show the semester's ECTS in its one-line summary instead.
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 max-md:hidden">
       <span aria-hidden className="relative h-2 w-28 overflow-hidden rounded-full bg-border">
-        <span className={`absolute inset-y-0 left-0 ${off && over < 0 ? "bg-warning" : "bg-success"}`} style={{ width: `${(Math.min(sum, target) / scale) * 100}%` }} />
+        {/* scaleX, not width, so the fill eases to a new total (transform only); the over-target part and tick just move. */}
+        <span className={`absolute inset-0 origin-left transition-transform duration-300 ease-out ${off && over < 0 ? "bg-warning" : "bg-success"}`} style={{ transform: `scaleX(${Math.min(sum, target) / scale})` }} />
         {over > 0 && <span className="absolute inset-y-0 bg-warning" style={{ left: `${(target / scale) * 100}%`, width: `${(over / scale) * 100}%`, ...HATCH }} />}
         {over > 0 && <span className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `${(target / scale) * 100}%` }} />}
       </span>
@@ -329,7 +348,7 @@ function Semester({
         ))}
       </div>
       {panel && (
-        <div className="mt-4 rounded-lg border bg-popover p-3 text-popover-foreground">
+        <div key={panel.kind + panel.term} className="mt-4 origin-top animate-in rounded-lg border bg-popover p-3 text-popover-foreground duration-200 ease-out fade-in-0 zoom-in-[0.98] slide-in-from-top-1">
           {panel.kind === "add" ? (
             <AddCourse s={s} label={fill(s.addLabel, { term: tn(panel.term) })} onPick={(c) => add(c, panel.term)} onClose={() => setPanel(null)} />
           ) : (
@@ -346,8 +365,8 @@ function Semester({
                 <>
                   <p className="mt-1 text-caption font-normal text-muted-foreground">{s.fillHint}</p>
                   <ul className="mt-2 flex flex-col">
-                    {suggest.list.map((c) => (
-                      <li key={c.code} className="flex min-h-14 items-center gap-3 border-b py-2 last:border-b-0">
+                    {suggest.list.map((c, i) => (
+                      <li key={c.code} className="reveal-fast flex min-h-14 items-center gap-3 border-b py-2 last:border-b-0" style={{ "--i": i } as React.CSSProperties}>
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-baseline gap-x-2">
                             <span className="label-mono">{c.code}</span>
@@ -434,6 +453,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   const [to, setTo] = useState(item.start_term);
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
+  const self = useRef<HTMLLIElement>(null);
   const c = info[item.code];
   const spanned = itemTerms(item, info);
   const k = spanned.indexOf(term);
@@ -450,8 +470,15 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   const worst = problems.some((x) => x.severity === "error") ? "error" : problems.length ? "warning" : null;
   const offered = (t: string) => offeredIn(c, t);
   useEffect(() => {
-    if (k === 0 && claim({ item: item.item_id })) button.current?.focus();
+    if (k === 0 && claim({ item: item.item_id })) {
+      button.current?.focus();
+      pulse(self.current);
+    }
   });
+  // Decided once, at mount, before the board records this render's ids.
+  useLayoutEffect(() => {
+    if (ctx.isNew(item.item_id)) enter(self.current);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function move() {
     if (to === item.start_term) return;
@@ -461,9 +488,11 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
 
   return (
     <li
+      ref={self}
       data-card={item.item_id}
       className={`relative rounded-lg border bg-glass p-3 transition-colors duration-150 ${readOnly ? "" : "hover:bg-glass-hover"} ${clash ? "border-warning" : worst === "error" ? "border-destructive" : ""} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}
     >
+      <span data-ring aria-hidden className="pointer-events-none absolute -inset-px rounded-lg opacity-0 ring-2 ring-chart-bar" />
       {/* A clash: an orange edge plus "Clash · slot" in words, never colour alone (UX-01). The example is read-only: a div. */}
       <Wrap
         ref={button}
@@ -524,7 +553,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
         )}
       </Wrap>
       {open && (
-        <div id={id} className="mt-2 flex flex-col gap-2 border-t pt-2">
+        <div id={id} className="mt-2 flex animate-in flex-col gap-2 border-t pt-2 duration-150 ease-out fade-in-0 slide-in-from-top-1">
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex min-w-0 flex-1 items-center justify-between gap-2 text-caption">
               {s.moveTo}
@@ -634,7 +663,11 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
     if (t.item) {
       const el = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(t.item)}"]`);
       // The sheet's scroll lock restores the old scroll position as it closes: bring the moved card into view after it.
-      if (el) setTimeout(() => el.scrollIntoView({ block: "center" }), 200);
+      if (el)
+        setTimeout(() => {
+          el.scrollIntoView({ block: "center" });
+          pulse(el.closest("li"));
+        }, 200);
       return el ?? true;
     }
     const term = document.querySelector<HTMLElement>(`[data-term="${CSS.escape(t.term ?? "")}"]`);
