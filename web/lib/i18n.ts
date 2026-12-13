@@ -17,6 +17,7 @@ const en = {
   siteDescription: "Grades, course evaluations and prerequisites for DTU courses. By Turing Council.",
   header: {
     nav: "Main",
+    menu: "Menu",
     search: "Search",
     plan: "Planner",
     compare: "Compare",
@@ -1157,6 +1158,7 @@ const da: Dict = {
   siteDescription: "Karakterer, kursusevalueringer og forudsætninger for DTU-kurser. Fra Turing Council.",
   header: {
     nav: "Hovedmenu",
+    menu: "Menu",
     search: "Søg",
     plan: "Planlæg",
     compare: "Sammenlign",

@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { SearchIcon } from "lucide-react";
+import { MenuIcon, SearchIcon, XIcon } from "lucide-react";
 import type { PaletteStrings } from "./command-palette";
 
 const unprefixed = (path: string) => path.replace(/^\/da(?=\/|$)/, "") || "/";
@@ -11,13 +11,12 @@ const unprefixed = (path: string) => path.replace(/^\/da(?=\/|$)/, "") || "/";
 /**
  * Header nav with an underline under the current section (aria-current, so not colour alone). A client component
  * only because layouts persist across soft navigation, so the current path has to come from the router.
- * Phones: its own row under the mark and controls, scrolling sideways if it must. The padding cancelled by a
- * negative margin leaves room for the focus ring, which overflow would otherwise clip.
+ * Below lg: a column in the HeaderMenu panel. The padding cancelled by a negative margin leaves room for the focus ring.
  */
 export function HeaderNav({ label, items }: { label: string; items: { href: string; text: string }[] }) {
   const path = unprefixed(usePathname() || "/");
   return (
-    <nav aria-label={label} className="order-last -m-1.5 flex basis-[calc(100%+0.75rem)] gap-4 p-1.5 max-sm:overflow-x-auto sm:order-none sm:basis-auto sm:gap-6">
+    <nav aria-label={label} className="-m-1.5 flex gap-6 p-1.5 max-lg:flex-col max-lg:gap-1">
       {items.map(({ href, text }) => {
         const base = unprefixed(href);
         const current = path === base || path.startsWith(`${base}/`);
@@ -26,13 +25,71 @@ export function HeaderNav({ label, items }: { label: string; items: { href: stri
             key={href}
             href={href}
             aria-current={current ? "page" : undefined}
-            className="relative inline-flex min-h-8 shrink-0 items-center text-caption text-muted-foreground transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:scale-x-0 after:rounded-full after:bg-foreground after:transition-transform hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:after:scale-x-100"
+            className="relative inline-flex min-h-8 shrink-0 max-lg:min-h-11 max-lg:self-start items-center text-caption text-muted-foreground transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:scale-x-0 after:rounded-full after:bg-foreground after:transition-transform hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:after:scale-x-100"
           >
             {text}
           </a>
         );
       })}
     </nav>
+  );
+}
+
+/**
+ * Below lg (phones, tablets, 200 % zoom): `menu` (the nav, language and theme) folds behind a burger button placed after `controls`, and
+ * opens as a panel under the header; Escape, a click outside or a soft navigation closes it. From lg up the button
+ * is gone and the panel is `display: contents`, so its children sit in the header row as before.
+ */
+export function HeaderMenu({ label, menu, controls }: { label: string; menu: ReactNode; controls: ReactNode }) {
+  const path = usePathname();
+  // The path it was opened on: navigating elsewhere closes it without an effect.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === path;
+  const setOpen = (v: boolean) => setOpenOn(v ? path : null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpenOn(null);
+      button.current?.focus();
+    };
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!panel.current?.contains(t) && !button.current?.contains(t)) setOpenOn(null);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+  return (
+    <>
+      <div
+        ref={panel}
+        id="site-menu"
+        className={`lg:contents ${open ? "absolute inset-x-0 top-full z-40 flex flex-col gap-3 border-b bg-background px-4 pt-3 pb-4 shadow-lg sm:px-6" : "max-lg:hidden"}`}
+      >
+        {menu}
+      </div>
+      <div className="ml-auto flex items-center gap-2.5 whitespace-nowrap sm:gap-4 lg:-ml-4">
+        {controls}
+        <button
+          ref={button}
+          type="button"
+          aria-expanded={open}
+          aria-controls="site-menu"
+          aria-label={label}
+          onClick={() => setOpen(!open)}
+          className="-mr-2 inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-accent lg:hidden [&_svg]:size-5"
+        >
+          {open ? <XIcon aria-hidden /> : <MenuIcon aria-hidden />}
+        </button>
+      </div>
+    </>
   );
 }
 
