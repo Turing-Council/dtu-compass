@@ -96,3 +96,40 @@ def test_golden_cse_plan_september_2025_intake() -> None:
     elective = by_kind[CategoryKind.ELECTIVE]
     assert elective.planned_ects == 5 + 5 + 5  # 38103's other half, programme surplus, BSc course
     assert p.issues == () and p.not_counted == ()
+
+
+def test_golden_ee_plan_cascades_core_1_into_core_2_and_avanc() -> None:
+    """EE's groups nest (INNO, CORE 1 < CORE 2 < AVANC): a CORE 1 course fills CORE 1 first,
+    then CORE 2, then AVANC, without an ``includes`` field."""
+    cur = load_curricula()["msc-electrical-engineering"]
+    t = parse_term("2025-autumn")
+    assert t
+    ten = {"34652", "34745", "46700"}
+    info = {
+        c: CourseInfo(c, ects=10.0 if c in ten else 5.0, levels=("MSc",))
+        for c in curriculum_codes(cur)
+    }
+    codes = [
+        "12100",
+        "38400",
+        "34848",
+        "34652",
+        "34745",
+        "46700",
+        "34653",
+        "34654",
+        "02203",
+        "34753",
+    ]
+    items = tuple(PlanItem(f"i{n}", c, t, status=Status.PLANNED) for n, c in enumerate(codes))
+    p = evaluate(Plan(items), info, cur, intake=t)
+    groups = {g.id: g for c in p.categories for g in c.groups}
+    assert groups["inno"].courses == ("34848",)
+    assert groups["core-1"].courses == ("34652",)
+    assert set(groups["core-2"].courses) == {"34653", "34654", "34745"}
+    assert set(groups["avanc"].courses) == {"02203", "34753", "46700"}
+    assert all(g.met for g in groups.values())
+    by_kind = {c.kind: c for c in p.categories}
+    assert by_kind[CategoryKind.PROGRAMME].planned_ects == 50  # 55 assigned, capped
+    assert by_kind[CategoryKind.ELECTIVE].planned_ects == 5
+    assert p.issues == () and p.not_counted == ()
