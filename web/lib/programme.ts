@@ -2,6 +2,7 @@
 // helpers behind the programme ring and the requirements panel. No React and no `@/` imports, so node:test loads it.
 // Swap the hand-written types for the generated API type once the backend has it.
 import { ects } from "./format.ts";
+import { addTerms, defaultStart, isMain, mainTerms, ordinal } from "./plan.ts";
 
 export type CategoryKind = "foundation" | "programme" | "elective" | "thesis";
 export type GroupProgress = {
@@ -130,4 +131,57 @@ export function arcPath(cx: number, cy: number, r: number, a0: number, a1: numbe
     return `${(cx + r * Math.cos(t)).toFixed(2)} ${(cy + r * Math.sin(t)).toFixed(2)}`;
   };
   return `M ${pt(a0)} A ${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${pt(a1)}`;
+}
+
+/** An MSc programme with rules (get_dataset_info `programmes`). */
+export type Programme = { code: string; name: string; intake_from: string };
+
+/** How many autumn and spring terms from today a plan can start in (the planner's start options). */
+export const START_OPTIONS = 5;
+
+/** The intakes a plan can pick for a programme: September (autumn) and February (spring) from its first covered one to the last start option. */
+export function intakeTerms(from: string, now: Date): string[] {
+  const n = ordinal(mainTerms(defaultStart(now), START_OPTIONS).at(-1)!) - ordinal(from);
+  return Array.from({ length: Math.max(0, n) + 1 }, (_, k) => addTerms(from, k)).filter(isMain);
+}
+
+/** The intake a first term belongs to (PLAN-05 semester rule): autumn or January is that September, spring to August that February. */
+export const intakeOf = (term: string) => (term.endsWith("-autumn") ? term : term.endsWith("-jan") ? `${Number(term.slice(0, 4)) - 1}-autumn` : `${term.slice(0, 4)}-spring`);
+
+/** "2025-autumn" → "September 2025", "2026-spring" → "February 2026". */
+export const intakeName = (s: Strings, term: string) => say(s, term.endsWith("autumn") ? "prog_intakeAutumn" : "prog_intakeSpring", { year: term.slice(0, 4) });
+
+/**
+ * The plan's programme and first term after the student picks `code` ("" = none) while the first term is `start`: the
+ * first term becomes its intake when that is a valid one, else the coming one (or the latest covered one).
+ */
+export function pickProgramme(programmes: Programme[], code: string, start: string, now: Date): { programme: string | null; start_term: string } {
+  const p = programmes.find((x) => x.code === code);
+  if (!p) return { programme: null, start_term: start };
+  const options = intakeTerms(p.intake_from, now);
+  const coming = defaultStart(now);
+  const at = intakeOf(start);
+  return { programme: p.code, start_term: options.includes(at) ? at : options.includes(coming) ? coming : (options.at(-1) ?? start) };
+}
+
+/**
+ * Each course's state in the plan: passed if any copy passed, else planned. A failed course is not "in plan" (it can be
+ * planned again), and neither is an item the programme doesn't count (`notCounted`, e.g. before the intake): the chips agree with the counts.
+ */
+export function codeStatus(items: { item_id: string; code: string; status: string }[], notCounted: string[] = []): CodeStatus {
+  const out: CodeStatus = {};
+  for (const i of items) if (i.status !== "failed" && !notCounted.includes(i.item_id)) out[i.code] = i.status === "passed" || out[i.code] === "passed" ? "passed" : "planned";
+  return out;
+}
+
+/** Every course code the programme's groups list, once. */
+export const curriculumCodes = (r: Requirements) => [...new Set(r.categories.flatMap((c) => c.groups.flatMap((g) => g.codes)))];
+
+/** Each plan item's category, by item id (`POLY` / `PROG` / `ELEC` on the board). */
+export const itemCategories = (r: Requirements | null | undefined): Record<string, CategoryKind> => Object.fromEntries((r?.item_category ?? []).map((x) => [x.item_id, x.category]));
+
+/** How many of the programme's requirement groups are met. */
+export function metCount(r: Requirements) {
+  const groups = r.categories.flatMap((c) => c.groups);
+  return { met: groups.filter((g) => g.met).length, total: groups.length };
 }

@@ -13,7 +13,7 @@ const checks = (page: Page) => page.getByRole("complementary", { name: "Checks" 
 async function fromTemplate(page: Page) {
   await page.goto("/plan");
   await expect(page.getByRole("heading", { name: "Start a plan" })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Programme" })).toHaveValue("bsc-example-2026"); // list_templates answered
+  await expect(page.getByRole("combobox", { name: "Programme", exact: true })).toHaveValue("bsc-example-2026"); // list_templates answered
   await page.getByRole("button", { name: "Preview" }).first().click();
   await expect(page.getByRole("heading", { name: "Example BSc, first year" })).toBeVisible();
   await page.getByRole("button", { name: "Add as new plan" }).click();

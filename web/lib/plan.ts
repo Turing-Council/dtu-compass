@@ -82,6 +82,13 @@ export function defaultStart(now: Date): string {
   return now.getMonth() < 8 ? `${y}-autumn` : `${y + 1}-spring`;
 }
 
+/** The next `count` autumn and spring terms from `first` on (the start options). */
+export function mainTerms(first: string, count: number): string[] {
+  const out: string[] = [];
+  for (let n = 0; out.length < count; n++) if (isMain(addTerms(first, n))) out.push(addTerms(first, n));
+  return out;
+}
+
 /** The term running on `now`'s date (January is "jan", February to May "spring", September to December "autumn"). */
 export function termAt(now: Date): string {
   const m = now.getMonth();
@@ -239,11 +246,17 @@ export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
 }
 
 /**
- * The edit_plan ops that turn the account's `saved` plan into `next`: changed title or target, then the whole item list
+ * The edit_plan ops that turn the account's `saved` plan into `next`: changed title, target, programme or first term, then the whole item list
  * (item ids kept; a span over the api's limit left out). An empty title is never sent (the api refuses it).
  */
 export function accountOps(saved: Plan, next: Plan): object[] {
-  const meta = { ...(next.title && next.title !== saved.title ? { title: next.title } : {}), ...(next.ects_target !== saved.ects_target ? { ects_target: Math.round(next.ects_target) } : {}) };
+  const meta = {
+    ...(next.title && next.title !== saved.title ? { title: next.title } : {}),
+    ...(next.ects_target !== saved.ects_target ? { ects_target: Math.round(next.ects_target) } : {}),
+    // The MSc programme picker (PLAN-13): an empty programme removes it.
+    ...((next.programme ?? "") !== (saved.programme ?? "") ? { programme: next.programme ?? "" } : {}),
+    ...(next.start_term !== saved.start_term ? { start_term: next.start_term } : {}),
+  };
   const items = JSON.stringify(next.items) === JSON.stringify(saved.items) ? null : next.items.map(({ span_periods, ...i }) => (span_periods != null && span_periods <= MAX_SPAN ? { ...i, span_periods } : i));
   return [...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []), ...(items ? [{ type: "replace_items", items }] : [])];
 }
@@ -332,9 +345,10 @@ export function addCourse(store: Store, planId: string | null, code: string, ter
   return { store: { ...next, active: updated.id, plans: next.plans.map((p) => (p.id === updated.id ? updated : p)) }, planId: updated.id, created };
 }
 
-/** The first of the next twelve terms (from `defaultStart`) the course runs in, by its offered periods; the default start if none. */
-export function nextOfferedTerm(periods: string[], now: Date): string {
-  const start = defaultStart(now);
+/** The first of the next twelve terms (from `defaultStart`, or `from` if later) the course runs in, by its offered periods; that start if none. */
+export function nextOfferedTerm(periods: string[], now: Date, from?: string): string {
+  const coming = defaultStart(now);
+  const start = from && ordinal(from) > ordinal(coming) ? from : coming; // never before `from` (a plan's first term)
   return Array.from({ length: 12 }, (_, n) => addTerms(start, n)).find((t) => periods.includes(period(t))) ?? start;
 }
 
