@@ -1,0 +1,96 @@
+{
+  "programme_code": "msc-computer-science-and-engineering",
+  "name": "Computer Science and Engineering",
+  "level": "MSc",
+  "total_ects": 120,
+  "intake_from": "2024-autumn",
+  "source_url": "https://www.dtu.dk/english/education/graduate/msc-programmes/computer-science-and-engineering/curriculum",
+  "spec_url": "https://student.dtu.dk/en/programme-specifications/master-of-science-in-engineering/computer-science-and-engineering",
+  "checked_on": "2026-12-14",
+  "bsc_cap_ects": 10,
+  "notes_untrusted": [
+    "The 38401, 38403 and 38405 courses (Facilitating Innovation in Multidisciplinary Teams) are an alternative to 38400, 38402 and 38404 only for students with advanced innovation competences. They are listed as eligible here; whether you qualify is not checked.",
+    "At most one 38NNN course counts in the programme-specific block. Any additional 38NNN course counts as an elective.",
+    "38103 X-Tech Entrepreneurship is 10 ECTS. Only 5 ECTS count in the programme-specific block and the other 5 ECTS count as elective.",
+    "The core competence courses also count towards the programme-specific block. Programme-specific courses beyond the minimum count as electives.",
+    "Electives: any MSc course at DTU. Up to 10 ECTS may be bachelor-level courses (at DTU or at an equivalent level elsewhere). The specification also allows up to 10 ECTS of general engineering courses, but bachelor-level and general engineering courses together may not exceed 10 ECTS.",
+    "A programme-specific course that corresponds to a course already passed in the BSc does not count again; the Head of Studies designates a different course instead.",
+    "The master's thesis is 30 ECTS; 32.5 or 35 ECTS is also allowed. Since the total stays 120 ECTS, a larger thesis reduces the electives needed (derived, not stated on the page).",
+    "BEng-level courses cannot be taken by MSc students and do not count.",
+    "Not covered: the September 2023 and spring 2024 intakes (polytechnical foundation 5 ECTS and programme-specific 55 ECTS) and earlier intakes."
+  ],
+  "categories": [
+    {
+      "kind": "foundation",
+      "min_ects": 10,
+      "groups": [
+        {
+          "id": "sustainability",
+          "label": "Quantitative sustainability",
+          "codes": ["12100", "12101", "12105", "12106"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one of the Quantitative methods to assess sustainability courses (5 ECTS)."
+        },
+        {
+          "id": "innovation",
+          "label": "Innovation in engineering",
+          "codes": ["38400", "38402", "38404", "38401", "38403", "38405"],
+          "also_before": {
+            "2026-autumn": ["42500", "42501", "42504", "42502", "42503", "42505"]
+          },
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one Innovation in Engineering course (5 ECTS). Students with advanced innovation competences may take Facilitating Innovation in Multidisciplinary Teams instead."
+        }
+      ]
+    },
+    {
+      "kind": "programme",
+      "min_ects": 50,
+      "groups": [
+        {
+          "id": "innovation-ii",
+          "label": "Innovation course II",
+          "codes": ["02266", "38102", "38103", "38106", "38113"],
+          "min_ects": 5,
+          "max_ects": 5,
+          "rule_text_untrusted": "Innovation course II: choose 5 ECTS among these courses. At most one 38NNN course counts here."
+        },
+        {
+          "id": "core",
+          "label": "Core competence",
+          "codes": ["02203", "02225", "02242", "02249", "02270", "02291"],
+          "also_before": {
+            "2025-autumn": ["02239"]
+          },
+          "min_courses": 2,
+          "rule_text_untrusted": "Core competence courses: choose 2 courses from this list."
+        },
+        {
+          "id": "programme-specific",
+          "label": "Programme-specific courses",
+          "codes": [
+            "02201", "02203", "02205", "02207", "02209", "02211", "02214", "02225", "02226", "02231",
+            "02232", "02234", "02242", "02244", "02245", "02246", "02247", "02249", "02256", "02258",
+            "02262", "02266", "02267", "02268", "02269", "02270", "02271", "02275", "02276", "02277",
+            "02278", "02280", "02282", "02287", "02289", "02291"
+          ],
+          "also_before": {
+            "2026-autumn": ["02285"],
+            "2025-autumn": ["02233", "02238", "02239", "02255", "02263"]
+          },
+          "rule_text_untrusted": "The remaining ECTS in the programme-specific block must be chosen from this list."
+        }
+      ]
+    },
+    {
+      "kind": "elective",
+      "min_ects": 30
+    },
+    {
+      "kind": "thesis",
+      "min_ects": 30
+    }
+  ]
+}
