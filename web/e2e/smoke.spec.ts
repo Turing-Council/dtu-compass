@@ -123,7 +123,7 @@ test("small samples: no average grade below 5 students; hints of one kind share 
   await page.goto("/course/00999");
   await expect(page.getByText("10.4")).toHaveCount(0);
   const before = page.getByRole("region", { name: "Before you start" });
-  await before.getByText("What DTU says you should know").click(); // DTU's free-text hints are folded under the graph
+  await expect(before.getByRole("heading", { name: "What DTU says you should know" })).toBeVisible();
   await expect(before.getByText("Recommended", { exact: true })).toHaveCount(1);
   await expect(before.getByRole("listitem").filter({ hasText: /^(Python programming|linear algebra|basic statistics)$/ })).toHaveCount(3);
 });

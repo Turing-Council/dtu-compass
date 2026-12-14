@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SearchIcon } from "lucide-react";
+import { ArrowRightIcon, SearchIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AskAssistant } from "@/components/ask-assistant";
 import { deptName, FilterFields } from "@/components/filters";
 import { KeyHint } from "@/components/header-nav";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { Input } from "@/components/ui/input";
 import { api, ApiError, type CourseHit, type DatasetInfo, getThresholds, type RecommendIn, type SearchQuery } from "@/lib/api/client";
 import { isWeak, reasons } from "@/lib/discover";
@@ -239,18 +240,21 @@ async function SearchResults({
               <Card key={c.code} c={c} i18n={i18n} thresholds={thresholds} state={state} info={info} />
             ))}
           </ol>
-          <nav aria-label={s18.pages} className="mt-6 flex flex-wrap items-center gap-6 text-caption">
+          <nav aria-label={s18.pages} className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-6 text-caption">
             <span className="text-muted-foreground">{s18.showing(result.items.length.toLocaleString(tag), result.total.toLocaleString(tag))}</span>
-            {state.cursor && (
-              <Link prefetch={false} href={href(searchHref(state))} className="inline-flex min-h-11 items-center text-link underline">
-                {s18.first}
-              </Link>
-            )}
-            {result.next_cursor && (
-              <Link prefetch={false} href={href(searchHref(state, { cursor: [result.next_cursor] }))} className="inline-flex min-h-11 items-center text-link underline" rel="next">
-                {s18.next(PAGE_SIZE)}
-              </Link>
-            )}
+            <span className="flex flex-wrap gap-3">
+              {state.cursor && (
+                <Link prefetch={false} href={href(searchHref(state))} className={buttonVariants({ variant: "ghost", size: "lg" })}>
+                  {s18.first}
+                </Link>
+              )}
+              {result.next_cursor && (
+                <Link prefetch={false} href={href(searchHref(state, { cursor: [result.next_cursor] }))} className={buttonVariants({ variant: "secondary", size: "lg" })} rel="next">
+                  {s18.next(PAGE_SIZE)}
+                  <ArrowRightIcon aria-hidden />
+                </Link>
+              )}
+            </span>
           </nav>
         </>
       )}

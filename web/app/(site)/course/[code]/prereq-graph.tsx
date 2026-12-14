@@ -86,7 +86,7 @@ function Line({ dashed }: { dashed?: boolean }) {
 function Column({ boxes, titles, i18n, empty }: { boxes: Box[]; titles: Map<string, string> | null; i18n: I18n; empty?: string }) {
   if (boxes.length === 0)
     return (
-      <p style={{ height: NODE }} className="flex items-center rounded-md border border-dashed px-3 text-caption text-muted-foreground md:my-[calc((var(--h)-44px)/2)]">
+      <p style={{ height: NODE }} className="flex items-center rounded-md border border-dashed border-border-strong px-3 text-caption text-muted-foreground md:my-[calc((var(--h)-44px)/2)]">
         {empty}
       </p>
     );
