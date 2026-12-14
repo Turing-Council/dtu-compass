@@ -4,8 +4,9 @@ Blocking (``errors``): payloads that do not match the catalogue contract, rows p
 nothing, duplicate keys, an unknown study-line name (CAT-08), more than 5 % of the previous
 release's offerings lost, more than 5 % of a source's pages failing to parse, or an expected v1
 file that is missing, has the wrong hash or cannot be parsed. Everything else
-(``warnings``: ambiguous period spans, unreadable values, a sample diff) is for a human.
-Pure: the previous release comes in as ``PreviousRelease``.
+(``warnings``: ambiguous period spans, unreadable values, a sample diff, a programme rule file
+naming courses the release lacks (CAT-16)) is for a human. Pure but for reading the packaged
+rule files: the previous release comes in as ``PreviousRelease``.
 """
 
 from collections import Counter
@@ -15,6 +16,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from dtuca.catalogue.curricula import load_curricula, missing_codes
 from dtuca.catalogue.payloads import CourseStats, CourseText, TermEvalCounts
 from dtuca.pipeline.normalise.fields import SENTINELS
 from dtuca.pipeline.normalise.rows import Issue, ReleaseRows, Row
@@ -158,6 +160,14 @@ def validate(rows: ReleaseRows, previous: PreviousRelease | None = None) -> Vali
     warnings += [
         f"{len(v)} x {kind}" for kind, v in sorted(samples.items(), key=lambda kv: -len(kv[1]))
     ]
+
+    known = {c["code"] for c in rows.courses}
+    for code, cur in load_curricula().items():  # reviewed files: a gap hides the programme only
+        if missing := missing_codes(cur, known):
+            warnings.append(
+                f"programme {code} is hidden: {len(missing)} curriculum course codes are not in "
+                f"this release ({', '.join(missing[:10])}{', ...' if len(missing) > 10 else ''})"
+            )
 
     by_name = sum(1 for pid in rows.persons if pid.startswith("name-"))
     if by_name:

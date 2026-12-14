@@ -165,3 +165,12 @@ def test_years_argument(text: str, expected: list[str]) -> None:
 def test_bad_years_are_rejected(text: str) -> None:
     with pytest.raises(argparse.ArgumentTypeError):
         _years(text)
+
+
+def test_missing_curriculum_codes_warn_but_never_block(rows: ReleaseRows) -> None:
+    """CAT-16: a programme file naming a course the release lacks only hides the programme."""
+    report = validate(rows)
+    assert report.ok and any(
+        w.startswith("programme msc-computer-science-and-engineering is hidden")
+        for w in report.warnings
+    )

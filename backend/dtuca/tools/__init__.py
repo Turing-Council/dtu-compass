@@ -10,6 +10,7 @@ from dtuca.tools import (  # noqa: F401
     meta,
     my_plans,
     plans,
+    programmes,
     recommend,
     templates,
 )

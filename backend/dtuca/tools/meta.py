@@ -6,6 +6,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from dtuca.catalogue.curricula import served
 from dtuca.catalogue.search import SortKey
 from dtuca.catalogue.snapshot import DataAsOf
 from dtuca.domain import metrics
@@ -39,6 +40,14 @@ class StudyLineOut(_Model):
     code: str = Field(description="Use in filter.study_lines.")
     name: str
     level: str | None
+
+
+class ProgrammeOut(_Model):
+    code: str = Field(description="Use as `programme` in get_curriculum and in a plan.")
+    name: str
+    level: str
+    intake_from: str = Field(description="Earliest intake with rules, e.g. 2024-autumn.")
+    source_url: str = Field(description="DTU's curriculum page.")
 
 
 class DepartmentOut(_Model):
@@ -82,6 +91,11 @@ class GetDatasetInfoOut(_Model):
     counts: DatasetCounts
     academic_years: list[str] = Field(description="Newest first.")
     study_lines: list[StudyLineOut]
+    programmes: list[ProgrammeOut] = Field(
+        default_factory=list,
+        description="Programmes with rules (CAT-16): get_curriculum answers for them and "
+        "validate_plan returns `requirements` for a plan whose programme is one of these codes.",
+    )
     departments: list[DepartmentOut]
     languages: list[str]
     levels: list[str]
@@ -120,8 +134,10 @@ def _downloads() -> DatasetDownloads | None:
     """
     Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,
     evaluations), counts, and every valid value for search_courses filter fields: study lines
-    (code, name, level), departments, languages, levels, periods, schedule slots, exam forms,
-    grading scales, campuses, aids, examiners, durations, weekdays and sort keys. Pass
+    (code, name, level), `programmes` (the MSc programmes with rules for get_curriculum and
+    validate_plan's `requirements`: code, name, level, intake_from, source_url), departments,
+    languages, levels, periods, schedule slots, exam forms, grading scales, campuses, aids,
+    examiners, durations, weekdays and sort keys. Pass
     include=["formulas"] to also get `formulas`: how every metric is computed (en and da) with
     its thresholds; use that wording to explain numbers. Call it once at the start of a session
     instead of guessing values; filters match these strings exactly.
@@ -156,6 +172,16 @@ def get_dataset_info(ctx: ToolCtx, inp: GetDatasetInfoIn) -> GetDatasetInfoOut:
         study_lines=[
             StudyLineOut(code=s.code, name=s.name, level=s.level)
             for s in sorted(snap.study_lines.values(), key=lambda s: s.code)
+        ],
+        programmes=[
+            ProgrammeOut(
+                code=c.programme_code,
+                name=c.name,
+                level=c.level,
+                intake_from=str(c.intake_from),
+                source_url=c.source_url,
+            )
+            for c in served(snap).values()
         ],
         departments=[DepartmentOut(code=c, name=names.get(c)) for c in values("departments")],
         languages=values("languages"),

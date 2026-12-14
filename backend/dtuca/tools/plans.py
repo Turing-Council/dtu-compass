@@ -32,8 +32,9 @@ from dtuca.domain.plan import (
 )
 from dtuca.domain.studyplanner import MAX_TEXT_CHARS
 from dtuca.domain.studyplanner import parse_study_planner_text as parse_text
-from dtuca.domain.terms import parse_term
+from dtuca.domain.terms import Term, parse_term
 from dtuca.tools.plan_codec import MAX_LINK_CHARS, PlanLinkError, pack, unpack
+from dtuca.tools.programmes import RequirementsOut, evaluate_programme, requirements_out
 from dtuca.tools.registry import ToolCtx, ToolError, tool
 
 _UNTRUSTED = (
@@ -202,7 +203,8 @@ class IssueOut(_Model):
     code: str = Field(
         description="schedule_clash, exam_clash, mandatory_prereq_missing, "
         "recommended_prereq_missing, point_lock_overlap, not_offered, ects_off_target, "
-        "duplicate_course, unknown_course, schedule_unknown (info), ects_unknown (info)."
+        "duplicate_course, unknown_course, schedule_unknown (info), ects_unknown (info); with "
+        "`requirements`: bsc_elective_cap, beng_not_allowed (warnings)."
     )
     severity: Literal["error", "warning", "info"]
     item_id: str | None = Field(description="The item to fix; null for ects_off_target.")
@@ -226,8 +228,13 @@ class IssueOut(_Model):
     offered_periods: list[str] = Field(
         description="not_offered: the periods the course does run (autumn, jan, ...)."
     )
-    ects: float | None = Field(description="ects_off_target: ECTS planned in the semester.")
-    target: float | None = Field(description="ects_off_target: the plan's ECTS target.")
+    ects: float | None = Field(
+        description="ects_off_target: ECTS planned in the semester; bsc_elective_cap: the "
+        "course's ECTS."
+    )
+    target: float | None = Field(
+        description="ects_off_target: the plan's ECTS target; bsc_elective_cap: the cap."
+    )
     message: str
     fix_ops: list[FixOpOut] = Field(
         description="edit_plan ops that resolve this issue; apply them together. May be empty."
@@ -259,6 +266,13 @@ class ValidatePlanOut(_Model):
     )
     ects_by_term: list[TermEctsOut]
     ects_by_group: list[GroupEctsOut]
+    requirements: RequirementsOut | None = Field(
+        default=None,
+        description="Progress in the plan's MSc programme (CAT-16): per category and group, each "
+        "item's category. Null when `plan.programme_untrusted` is not exactly a programme code "
+        "from get_dataset_info `programmes`, or the intake is not covered. Progress, not a "
+        "graduation verdict.",
+    )
     next_steps: list[str]
 
 
@@ -337,15 +351,26 @@ def issue_counts(report: PlanReport) -> dict[str, int]:
 
 
 def check_plan(
-    snap: Snapshot, plan: Plan, groups: dict[str, list[str]] | None = None
-) -> PlanReport:
+    snap: Snapshot,
+    plan: Plan,
+    groups: dict[str, list[str]] | None = None,
+    programme: str | None = None,
+    start: Term | None = None,
+) -> tuple[PlanReport, RequirementsOut | None]:
     """``validate`` on the snapshot's latest offerings (prerequisites outside the plan included,
-    so an `add` fix can name them)."""
+    so an `add` fix can name them). With a served ``programme`` (exact code) the report also
+    carries the programme's issues, and the progress comes back as the second value."""
     view = {i.code: course_info(snap.latest[i.code]) for i in plan.items if i.code in snap.latest}
     for info in list(view.values()):
         for group in info.prereqs:
             view.update({c: course_info(snap.latest[c]) for c in group.codes if c in snap.latest})
-    return validate(plan, view, groups)
+    report = validate(plan, view, groups)
+    if (found := evaluate_programme(snap, plan, programme, start)) is None:
+        return report, None
+    cur, progress = found
+    return replace(report, issues=(*report.issues, *progress.issues)), requirements_out(
+        cur, progress
+    )
 
 
 def issue_out(i: Issue) -> IssueOut:
@@ -381,8 +406,12 @@ def issue_out(i: Issue) -> IssueOut:
     block: they are `info`. Nothing is stored; call it after every change.
     Input: exactly one of `plan_json` (items with code, start_term like 2027-autumn, optional
     span_periods, status planned|enrolled|passed|failed) or `plan_link` (a make_plan_link URL,
-    which this also decodes). Optional `groups` [{{label, codes}}] returns ECTS sums per group;
-    degree requirements themselves are not checked.
+    which this also decodes). Optional `groups` [{{label, codes}}] returns ECTS sums per group.
+    Programme rules: when the plan's `programme` is exactly a code from get_dataset_info
+    `programmes` and its `start_term` (or earliest item) is a covered intake, `requirements` gives
+    progress per MSc category and group (planned and passed ECTS), the category each item counts
+    in, and `not_counted` items; elective-cap problems are added to `issues`. It is progress, never
+    a graduation verdict: read its `notes_untrusted` to the student. Otherwise it is null.
     Returns the normalised plan (item_ids filled in, grades dropped), `issues`
     {{code, severity, item_id, related_item_ids, message, fix_ops}} plus the facts to word them
     yourself (`codes`, `term`, `missing_any_of`, `slot`, `exam_slot`, `offered_periods`, `ects`,
@@ -401,7 +430,9 @@ def validate_plan(ctx: ToolCtx, inp: ValidatePlanIn) -> ValidatePlanOut:
     raw = inp.plan_json or decode_plan_link(inp.plan_link or "")
     plan = normalise_plan(snap, raw)
     plan_start = parse_term(raw.start_term) if raw.start_term else None
-    report = check_plan(snap, plan, {g.label: g.codes for g in inp.groups})
+    report, requirements = check_plan(
+        snap, plan, {g.label: g.codes for g in inp.groups}, raw.programme, plan_start
+    )
     counts = issue_counts(report)
     steps = ["Apply an issue's fix_ops with edit_plan (or in your own plan JSON), then re-check."]
     if not report.issues:
@@ -445,6 +476,7 @@ def validate_plan(ctx: ToolCtx, inp: ValidatePlanIn) -> ValidatePlanOut:
             )
             for g in report.ects_by_group
         ],
+        requirements=requirements,
         next_steps=steps,
     )
 
