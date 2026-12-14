@@ -255,6 +255,19 @@ def test_a_categorys_surplus_goes_to_electives() -> None:
     assert cat(p, T) == (0.0, 0.0)
 
 
+def test_a_course_above_a_groups_max_spills_into_the_next_eligible_group() -> None:
+    data = copy.deepcopy(CSE)
+    data["categories"][1]["groups"] = [
+        {"id": "capped", "label": "Capped", "codes": ["38103"], "max_ects": 5},
+        {"id": "open", "label": "Open", "codes": ["38103"]},
+    ]
+    p = run(item("a", "38103"), cur=curriculum_from_dict(data))
+    assert group(p, "capped") == (5.0, ("38103",), True)
+    assert group(p, "open") == (5.0, ("38103",), True)
+    assert cat(p, P) == (10.0, 0.0) and cat(p, E) == (0.0, 0.0)
+    assert p.item_category == (("a", P),)
+
+
 def test_met_counts_planned_not_only_passed_ects() -> None:
     p = run(item("a", "38102"))
     assert group(p, "inno2") == (5.0, ("38102",), True)
@@ -313,6 +326,7 @@ _G = ["categories", 0, "groups", 0]
         ([*_G, "weight"], 1, "unknown keys"),
         (["notes_untrusted"], "check yourself", "list of strings"),
         (["notes_untrusted"], [1], "non-empty string"),
+        (["total_ects"], 90, "add up to 120, not total_ects 90"),
     ],
 )
 def test_bad_files_are_rejected_with_a_clear_message(
@@ -364,7 +378,7 @@ def _random_case(rng: random.Random) -> tuple[Curriculum, list[str]]:
         groups.append(
             {"id": "rest", "label": "Rest", "codes": rng.sample(_POOL, rng.randint(1, 6))}
         )
-    data = copy.deepcopy(CSE)
+    data = {**copy.deepcopy(CSE), "total_ects": 260}  # big categories: no cap in the way
     data["categories"] = [
         {"kind": "foundation", "min_ects": 100, "groups": groups[:1]},
         {"kind": "programme", "min_ects": 100, "groups": groups[1:]},

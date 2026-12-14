@@ -260,11 +260,14 @@ def curriculum_from_dict(data: Mapping[str, Any]) -> Curriculum:
     ids = [g.id for c in categories for g in c.groups]
     if dupes := sorted({i for i in ids if ids.count(i) > 1}):
         raise ValueError(f"categories: duplicate group ids {dupes}")
+    total = _num(d["total_ects"], "total_ects")
+    if abs((parts := sum(c.min_ects for c in categories)) - total) > _EPS:
+        raise ValueError(f"categories: min_ects add up to {parts:g}, not total_ects {total:g}")
     return Curriculum(
         programme_code=_str(d["programme_code"], "programme_code"),
         name=_str(d["name"], "name"),
         level=_str(d["level"], "level"),
-        total_ects=_num(d["total_ects"], "total_ects"),
+        total_ects=total,
         intake_from=_term(d["intake_from"], "intake_from"),
         source_url=_str(d["source_url"], "source_url"),
         spec_url=_str(d["spec_url"], "spec_url"),
@@ -434,7 +437,7 @@ def evaluate(
         tuple(progress[k] for k in _ORDER),
         tuple(sorted(item_category, key=lambda x: index[x[0]])),
         tuple(sorted(not_counted, key=index.__getitem__)),
-        tuple(sorted(issues, key=lambda s: index[s.item_id or ""])),
+        tuple(sorted(issues, key=lambda s: index[s.item_id])),  # type: ignore[index]  # every issue here is on an item
         cur.notes_untrusted,
     )
 
