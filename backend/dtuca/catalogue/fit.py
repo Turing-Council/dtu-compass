@@ -35,6 +35,7 @@ def course_info(o: Offering) -> CourseInfo:
         exam_slot=o.exam_slot,
         point_locks=o.point_lock_codes,
         prereqs=tuple(PrereqGroup(tuple(sorted(c)), kinds[g]) for g, c in sorted(groups.items())),
+        levels=o.level,
     )
 
 

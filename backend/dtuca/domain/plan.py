@@ -96,6 +96,7 @@ class CourseInfo:
     exam_slot: str | None = None
     point_locks: tuple[str, ...] = ()
     prereqs: tuple[PrereqGroup, ...] = ()
+    levels: tuple[str, ...] = ()  # `MSc`, `BSc`, `BEng`, `PhD`; empty = unknown
 
 
 CatalogueView = Mapping[str, CourseInfo]
