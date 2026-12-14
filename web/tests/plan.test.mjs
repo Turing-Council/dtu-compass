@@ -16,6 +16,8 @@ import {
   fromAccount,
   gradeOps,
   importToAccount,
+  mainTerms,
+  nextOfferedTerm,
   KEY,
   loadStore,
   MAX_PLANS,
@@ -341,4 +343,13 @@ test("limits as the api's: spans up to 6, targets up to 100, item ids up to 32; 
   const sent = [];
   await importToAccount(newLocal({ ...plan(), ects_target: 22.5 }, "a", "new", 0), "Mine", async (path, body) => (sent.push(body), { plan_id: ACCT }));
   assert.equal(sent[0].from_plan_json.ects_target, 23);
+});
+
+test("start options: the next autumn and spring terms; a course is placed in its next term, never before the plan's first term", () => {
+  assert.deepEqual(mainTerms("2027-spring", 5), ["2027-spring", "2027-autumn", "2028-spring", "2028-autumn", "2029-spring"]);
+  const now = new Date(2026, 11, 14); // the coming term is spring 2027
+  assert.equal(nextOfferedTerm(["autumn"], now), "2027-autumn");
+  assert.equal(nextOfferedTerm(["autumn", "spring"], now, "2025-autumn"), "2027-spring"); // an intake in the past changes nothing
+  assert.equal(nextOfferedTerm(["spring"], now, "2027-autumn"), "2028-spring"); // a plan that starts later: no earlier than that
+  assert.equal(nextOfferedTerm([], now, "2027-autumn"), "2027-autumn");
 });

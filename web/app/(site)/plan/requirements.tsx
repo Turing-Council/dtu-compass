@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { ects } from "@/lib/format";
 import { type CategoryProgress, categoryName, type CodeStatus, FOLD_AFTER, filterCodes, type GroupProgress, groupRule, httpsUrl, type Requirements, say } from "@/lib/programme";
@@ -45,7 +45,8 @@ export function RequirementsPanel({
           </h3>
           {c.groups.length === 0 && c.kind === "thesis" && <p className="mt-3 text-caption text-muted-foreground">{s.prog_notPlaced}</p>}
           <ul className="divide-y">
-            {c.groups.map((g) => (
+            {/* What is still to do comes first. */}
+            {[...c.groups].sort((a, b) => Number(a.met) - Number(b.met)).map((g) => (
               <Group key={g.id} cat={c} g={g} s={s} locale={locale} titles={titles} status={status} onAdd={onAdd} />
             ))}
           </ul>
@@ -132,12 +133,23 @@ function Group({ cat, g, s, locale, titles, status, onAdd }: { cat: CategoryProg
 }
 
 function Chip({ code, title, state, s, onAdd }: { code: string; title?: string; state?: "passed" | "planned"; s: Record<string, string>; onAdd: (code: string) => void }) {
+  // "+ Plan" turns into the state text and the button is gone: focus moves to the chip, which then reads "… in plan".
+  const li = useRef<HTMLLIElement>(null);
+  const clicked = useRef(false);
+  useEffect(() => {
+    if (!state || !clicked.current) return;
+    clicked.current = false;
+    li.current?.focus();
+  }, [state]);
   return (
-    <li className="flex max-w-full items-center gap-2 rounded-md border px-2 py-1 text-caption">
+    <li ref={li} tabIndex={-1} className="flex max-w-full items-center gap-2 rounded-md border px-2 py-1 text-caption">
       <span className="font-mono text-label">{code}</span>
       {title && <span className="min-w-0 truncate text-muted-foreground">{title}</span>}
       {!state ? (
-        <button type="button" className={`${buttonVariants({ variant: "secondary", size: "xs" })} max-md:min-h-11`} aria-label={say(s, "prog_planAria", { course: title ? `${code} ${title}` : code })} onClick={() => onAdd(code)}>
+        <button type="button" className={`${buttonVariants({ variant: "secondary", size: "xs" })} max-md:min-h-11`} aria-label={say(s, "prog_planAria", { course: title ? `${code} ${title}` : code })} onClick={() => {
+            clicked.current = true;
+            onAdd(code);
+          }}>
           {s.prog_plan}
         </button>
       ) : (

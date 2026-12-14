@@ -523,7 +523,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
             <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[item.status]}`} />
             <span className="label-mono">{item.code}</span>
             {/* The programme category (PLAN-13) as a mono tag, never a colour: the dot is the status. */}
-            {ctx.category[item.item_id] && (
+            {s[`prog_tag_${ctx.category[item.item_id]}`] && (
               <span className="label-mono rounded-md border px-1.5 text-muted-foreground" title={s[`prog_${ctx.category[item.item_id]}`]}>
                 <span aria-hidden>{s[`prog_tag_${ctx.category[item.item_id]}`]}</span>
                 <span className="sr-only">{s[`prog_${ctx.category[item.item_id]}`]}</span>

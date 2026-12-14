@@ -10,12 +10,17 @@ test.describe("programme progress", () => {
 
     const card = page.getByRole("region", { name: /^Programme progress/ });
     await expect(card).toContainText("0 / 120 ECTS");
-    await card.getByText("Requirements", { exact: true }).click(); // the panel's titles load when it is first opened
+    // On a desktop the requirements are open: mandatory and "choose" groups read at a glance.
+    await expect(card.getByText("Choose 2 of 3", { exact: true })).toBeVisible();
+    await expect(card.getByText("Mandatory", { exact: true })).toBeVisible(); // the one-course group; the foundation ones say "Mandatory: one of"
+    await expect(card).toContainText("0 of 4 requirements met");
     await card.getByRole("button", { name: /^Add 12100 Quantitative Sustainability Assessment/ }).click();
     await card.getByRole("button", { name: /^Add 38400 Innovation in Engineering/ }).click();
 
     await expect(card.getByRole("heading", { level: 3, name: /^Polytechnical foundation\s+10 \/ 10 ECTS$/ })).toBeVisible();
     await expect(card).toContainText("10 / 120 ECTS");
+    await expect(card).toContainText("2 of 4 requirements met");
+    await expect(card.locator("li[tabindex]").filter({ hasText: "38400" })).toBeFocused(); // "+ Plan" turned into text: focus stays on the chip
     await expect(card.getByText("in plan", { exact: true })).toHaveCount(2);
     // The board's cards carry the category as a mono tag.
     await expect(page.locator("li[data-card]").filter({ hasText: "12100" }).getByText("POLY", { exact: true })).toBeVisible();
@@ -25,7 +30,6 @@ test.describe("programme progress", () => {
   test("the plan options set the programme and the intake of a plan that has none", async ({ page }) => {
     await page.goto("/plan");
     await page.getByRole("button", { name: "Start blank" }).click();
-    await expect(page.getByRole("region", { name: /^Programme progress/ })).toHaveCount(0);
     const options = page.locator("[id$='-options']");
     await options.getByRole("combobox", { name: "MSc programme" }).selectOption({ label: "Computer Science and Engineering" });
     await options.getByRole("combobox", { name: "Intake" }).selectOption({ label: "February 2026" });

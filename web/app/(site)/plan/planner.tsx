@@ -22,6 +22,7 @@ import {
   KEY,
   type LocalPlan,
   loadStore,
+  mainTerms,
   MAX_PLANS,
   newItemId,
   newLocal,
@@ -46,24 +47,17 @@ import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink,
 import { DISMISSED_KEY, type Me, progress, remember, REVIEWED_KEY, showSetup } from "@/lib/onboarding";
 import { Board } from "./board";
 import { ProgrammeFields, ProgressCard } from "./programme";
-import type { Programme } from "@/lib/programme";
+import { intakeName, type Programme, START_OPTIONS } from "@/lib/programme";
 import { Setup } from "./setup";
 import { BTN, BTN_PRIMARY, ectsText, FIELD, fill, type Info, issueText, plural, type S, SELECT, summary, termName } from "./shared";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
 const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
-export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited" };
+/** `key`: the plan (as posted) the result is for, so a result is never taken for another plan's. */
+export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited"; key?: string };
 
 /** Starts the student can pick: the next autumn and spring terms from today. */
-function starts(now: Date): string[] {
-  const first = defaultStart(now);
-  const out: string[] = [];
-  for (let n = 0; out.length < 5; n++) {
-    const t = addTerms(first, n);
-    if (t.endsWith("autumn") || t.endsWith("spring")) out.push(t);
-  }
-  return out;
-}
+const starts = (now: Date) => mainTerms(defaultStart(now), START_OPTIONS);
 
 /** The planner (PLAN-01…12): plan store, undo/redo, checks, start options and export. `mode="import"`: /plan/import. */
 export default function Planner({ s, a: as, locale, mode, programmes, onReady }: { s: S; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; programmes: Programme[]; onReady?: () => void }) {
@@ -284,7 +278,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
     const timer = setTimeout(async () => {
       const res = await checkPlan(JSON.parse(sharedKey)).catch((): Failed => ({ error: "unavailable" }));
       if (id !== seq.current) return;
-      if (!isFailed(res)) setCheck({ result: res, state: "idle" });
+      if (!isFailed(res)) setCheck({ result: res, state: "idle", key: sharedKey });
       else if (res.error === "limited") setCheck((c) => ({ ...c, state: "limited" }));
       else setCheck((c) => ({ ...c, state: navigator.onLine ? "paused" : "offline" }));
     }, 400);
@@ -463,9 +457,10 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
   const covered = programmes.some((p) => p.code === plan.programme);
   const requirements = check.result?.requirements ?? null;
   const req = requirements?.programme === plan.programme ? requirements : null;
+  const firstTerm = plan.start_term;
   /** "+ Plan" in the requirements: the term is chosen as Explore's "+ Plan" does, the next one the course runs in. */
   function addFromProgramme(code: string, periods: string[]) {
-    const term = nextOfferedTerm(periods, new Date());
+    const term = nextOfferedTerm(periods, new Date(), firstTerm); // the rules count only items from the intake on
     edit((p) => ({ ...p, items: [...p.items, { item_id: newItemId(p), code, start_term: term, status: "planned" }] }), `+ ${code} · ${tn(term)}`);
     say(fill(s.added, { code, term: tn(term) }));
   }
@@ -533,7 +528,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
           locale={locale}
           programmes={programmes}
         />
-        {covered && !req && check.result && note(s.prog_uncovered)}
+        {covered && !req && check.result && check.state === "idle" && check.key === sharedKey && note(s.prog_uncovered)}
         {req && <ProgressCard key={plan.programme} s={s} locale={locale} req={req} items={plan.items} onAdd={addFromProgramme} />}
         <Board
           s={s}
@@ -890,7 +885,12 @@ function Toolbar({
               programmes={programmes}
               programme={plan.programme ?? null}
               start={plan.start_term}
-              onChange={(v) => edit((p) => ({ ...p, programme: v.programme, start_term: v.start_term }), v.programme ? (programmes.find((x) => x.code === v.programme)?.name ?? v.programme) : s.prog_noProgramme)}
+              onChange={(v) =>
+                edit(
+                  (p) => ({ ...p, programme: v.programme, start_term: v.start_term }),
+                  v.programme === (plan.programme ?? null) ? intakeName(s, v.start_term) : v.programme ? (programmes.find((x) => x.code === v.programme)?.name ?? v.programme) : s.prog_noProgramme,
+                )
+              }
             />
           )}
         </div>

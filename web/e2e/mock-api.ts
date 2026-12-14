@@ -23,6 +23,7 @@ import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
 import type { components } from "../lib/api/schema";
 import { addTerms, ordinal, period, semesterOf, spanTerms } from "../lib/plan.ts";
+import { intakeOf } from "../lib/programme.ts";
 import { COURSES, CSE, DATA_AS_OF, DATASET, TEMPLATE, TOOLS } from "./fixtures.ts";
 
 type S = components["schemas"];
@@ -359,40 +360,38 @@ function moveFix(x: Item, others: Item[]): S["FixOpOut"][] {
 }
 
 /**
- * validate_plan's `requirements` for the one MSc programme the mock knows (PLAN-13, CAT-16), for plans taken from the
- * programme's first covered intake: the two mandatory foundation groups (5 ECTS each) count 12100 / 38400-style courses,
- * any other course counts as an elective. Null for any other programme or an earlier intake, like the real tool.
+ * validate_plan's `requirements` for the one MSc programme the mock knows (PLAN-13, CAT-16). The intake comes from the
+ * plan's first term by the PLAN-05 semester rule, items before it are not counted, and an intake before the programme's
+ * first covered one gets none, like the real tool. Foundation: two mandatory 5 ECTS groups; programme: "choose 2 of 3"
+ * and one mandatory course; any other course counts as an elective.
  */
 function requirements(plan: PlanIn, active: Item[]): S["RequirementsOut"] | null {
-  const start = plan.start_term ?? "";
-  if (plan.programme !== CSE.code || !(ordinal(start) >= ordinal(CSE.intake_from))) return null;
-  const counted = active.filter((i) => ordinal(i.start_term) >= ordinal(start));
-  const group = (id: string, label: string, codes: string[]): S["GroupProgressOut"] => {
-    const mine = counted.filter((i) => codes.includes(i.code)).slice(0, 1); // one course of 5 ECTS fills a group
-    const planned = mine.reduce((a, i) => a + Math.min(5, info(i.code)?.ects ?? 0), 0);
-    const passed = mine.filter((i) => i.status === "passed").reduce((a, i) => a + Math.min(5, info(i.code)?.ects ?? 0), 0);
-    return { id, label, codes, min_courses: 1, min_ects: null, max_ects: 5, planned_ects: planned, passed_ects: passed, courses: mine.map((i) => i.code), met: mine.length > 0 };
+  const intake = intakeOf(plan.start_term ?? "");
+  if (plan.programme !== CSE.code || !(ordinal(intake) >= ordinal(CSE.intake_from))) return null;
+  const counted = active.filter((i) => ordinal(i.start_term) >= ordinal(intake));
+  const ects = (i: Item) => info(i.code)?.ects ?? 0;
+  const group = (id: string, label: string, codes: string[], min_courses: number, max_ects: number | null): S["GroupProgressOut"] => {
+    const mine = counted.filter((i) => codes.includes(i.code)).slice(0, Math.max(min_courses, 1));
+    const cap = (i: Item) => Math.min(max_ects ?? Infinity, ects(i));
+    return { id, label, codes, min_courses, min_ects: null, max_ects, planned_ects: mine.reduce((a, i) => a + cap(i), 0), passed_ects: mine.filter((i) => i.status === "passed").reduce((a, i) => a + cap(i), 0), courses: mine.map((i) => i.code), met: mine.length >= min_courses };
   };
-  const foundation = [group("sustainability", "Quantitative sustainability", ["12100", "12101", "12105", "12106"]), group("innovation", "Innovation in engineering", ["38400", "38402", "38404"])];
-  const inGroups = new Set(foundation.flatMap((g) => g.courses));
+  const foundation = [group("sustainability", "Quantitative sustainability", ["12100", "12101", "12105", "12106"], 1, 5), group("innovation", "Innovation in engineering", ["38400", "38402", "38404"], 1, 5)];
+  const programme = [group("core", "Core courses", ["00101", "00102", "00110"], 2, null), group("project", "Project", ["00105"], 1, null)];
+  const inGroups = new Map([...foundation.map((g) => [g, "foundation"] as const), ...programme.map((g) => [g, "programme"] as const)].flatMap(([g, kind]) => g.courses.map((c) => [c, kind] as const)));
   const elective = counted.filter((i) => !inGroups.has(i.code));
-  const sum = (xs: Item[], only?: "passed") => xs.filter((i) => !only || i.status === only).reduce((a, i) => a + (info(i.code)?.ects ?? 0), 0);
-  const cat = (kind: S["CategoryProgressOut"]["kind"], required: number, groups: S["GroupProgressOut"][], planned: number, passed: number): S["CategoryProgressOut"] => ({ kind, required_ects: required, planned_ects: planned, passed_ects: passed, groups });
+  const sum = (gs: S["GroupProgressOut"][], k: "planned_ects" | "passed_ects") => gs.reduce((a, g) => a + g[k], 0);
+  const cat = (kind: S["CategoryProgressOut"]["kind"], required: number, groups: S["GroupProgressOut"][]): S["CategoryProgressOut"] => ({ kind, required_ects: required, planned_ects: sum(groups, "planned_ects"), passed_ects: sum(groups, "passed_ects"), groups });
+  const free = (k: "planned" | "passed") => elective.filter((i) => k === "planned" || i.status === "passed").reduce((a, i) => a + ects(i), 0);
   return {
     programme: CSE.code,
     programme_name: CSE.name,
-    intake: CSE.intake_from,
+    intake,
     total_ects: 120,
     source_url: CSE.source_url,
     spec_url: CSE.source_url,
-    categories: [
-      cat("foundation", 10, foundation, foundation.reduce((a, g) => a + g.planned_ects, 0), foundation.reduce((a, g) => a + g.passed_ects, 0)),
-      cat("programme", 50, [], 0, 0),
-      cat("elective", 30, [], sum(elective), sum(elective, "passed")),
-      cat("thesis", 30, [], 0, 0),
-    ],
-    item_category: counted.map((i) => ({ item_id: i.item_id, category: inGroups.has(i.code) ? "foundation" : "elective" })),
-    not_counted: [],
+    categories: [cat("foundation", 10, foundation), cat("programme", 50, programme), { kind: "elective", required_ects: 30, planned_ects: free("planned"), passed_ects: free("passed"), groups: [] }, cat("thesis", 30, [])],
+    item_category: counted.map((i) => ({ item_id: i.item_id, category: inGroups.get(i.code) ?? "elective" })),
+    not_counted: active.filter((i) => !counted.includes(i)).map((i) => i.item_id),
     notes_untrusted: [],
   };
 }
