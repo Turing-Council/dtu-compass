@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { arcPath, categoryName, type CategoryKind, num, type Requirements, ringArcs, ringCategories, ringSummary, say } from "@/lib/programme";
+import { ects } from "@/lib/format";
+import { arcPath, categoryName, type CategoryKind, type Requirements, ringArcs, ringCategories, ringSummary, say } from "@/lib/programme";
 
 const SIZE = 200;
 const R = 78;
@@ -43,14 +44,14 @@ export function ProgrammeRing({ req, s, locale, className }: { req: Requirements
           arc(a.start, a.plannedEnd, `url(#${id}-${a.kind})`, `${a.kind}-planned`),
           arc(a.start, a.passedEnd, v(a.kind), `${a.kind}-passed`),
         ])}
-        <text x={SIZE / 2} y={SIZE / 2 - 2} textAnchor="middle" className="fill-foreground font-mono text-[20px] font-medium tabular-nums">
-          {num(planned, locale)} / {num(req.total_ects, locale)}
+        <text x={SIZE / 2} y={SIZE / 2 - 2} textAnchor="middle" className="fill-foreground font-mono text-[18px] font-medium tabular-nums">
+          {ects(planned, locale)} / {ects(req.total_ects, locale)}
         </text>
         <text x={SIZE / 2} y={SIZE / 2 + 16} textAnchor="middle" className="fill-muted-foreground font-mono text-[11px] uppercase tracking-widest">
           {s.prog_centre}
         </text>
         <text x={SIZE / 2} y={SIZE / 2 + 34} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-          {say(s, { key: "prog_passedOf", vars: { passed: num(passed, locale) } })}
+          {say(s, "prog_passedOf", { passed: ects(passed, locale) })}
         </text>
       </svg>
       {/* The visible legend and the table say the same; screen readers get the table. */}
@@ -61,12 +62,13 @@ export function ProgrammeRing({ req, s, locale, className }: { req: Requirements
             <span className="min-w-0">
               <span className="block text-caption">{categoryName(s, c)}</span>
               <span className="block font-mono text-label tabular-nums text-muted-foreground">
-                {say(s, { key: "prog_legend", vars: { planned: num(c.planned_ects, locale), required: num(c.required_ects, locale) } })}
+                {say(s, "prog_legend", { planned: ects(c.planned_ects, locale), required: ects(c.required_ects, locale) })}
               </span>
-              <span className="block font-mono text-label tabular-nums text-muted-foreground">{say(s, { key: "prog_passedOf", vars: { passed: num(c.passed_ects, locale) } })}</span>
+              <span className="block font-mono text-label tabular-nums text-muted-foreground">{say(s, "prog_passedOf", { passed: ects(c.passed_ects, locale) })}</span>
             </span>
           </li>
         ))}
+        <li className="text-caption text-muted-foreground">{s.prog_key}</li>
       </ul>
       <div className="sr-only">
         <table>
@@ -83,9 +85,9 @@ export function ProgrammeRing({ req, s, locale, className }: { req: Requirements
             {cats.map((c) => (
               <tr key={c.kind}>
                 <th scope="row">{categoryName(s, c)}</th>
-                <td>{num(c.planned_ects, locale)}</td>
-                <td>{num(c.passed_ects, locale)}</td>
-                <td>{num(c.required_ects, locale)}</td>
+                <td>{ects(c.planned_ects, locale)}</td>
+                <td>{ects(c.passed_ects, locale)}</td>
+                <td>{ects(c.required_ects, locale)}</td>
               </tr>
             ))}
           </tbody>

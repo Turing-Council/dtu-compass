@@ -2,19 +2,16 @@
 // filtering, the ring's aria summary and geometry, and the category-colour tokens. Run: `pnpm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { EN, makeI18n } from "../lib/i18n.ts";
-import { arcPath, categoryName, chipState, filterCodes, folds, groupRule, httpsUrl, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
+import { arcPath, categoryName, filterCodes, FOLD_AFTER, groupRule, httpsUrl, ringArcs, ringCategories, ringSummary } from "../lib/programme.ts";
 
 const en = EN.t.plan.client;
 const da = makeI18n("da").t.plan.client;
 
 const g = (over = {}) => ({ id: "g", label: "G", codes: ["00001", "00002", "00003"], min_ects: null, max_ects: null, min_courses: null, planned_ects: 0, passed_ects: 0, courses: [], met: false, ...over });
 const cat = (groups, over = {}) => ({ kind: "programme", required_ects: 50, planned_ects: 0, passed_ects: 0, groups, ...over });
-const text = (c, grp, s = en, locale = "en") => {
-  const { rule, progress } = groupRule(c, grp, locale);
-  return [say(s, rule), say(s, progress)];
-};
+const text = (c, grp, s = en, locale = "en") => Object.values(groupRule(c, grp, s, locale));
 
 test("rule badge: one of / required / choose N of M", () => {
   assert.deepEqual(text(cat([]), g({ min_courses: 1, courses: ["00001"] })), ["Required: one of", "1 of 1 planned"]);
@@ -29,34 +26,45 @@ test("rule badge: ECTS rules", () => {
   assert.equal(text(cat([]), g({ max_ects: 5 }))[0], "Up to 5 ECTS");
 });
 
-test("rule badge: no minimum fills what the other groups leave", () => {
+// CSE's programme block: core is "choose 2" (no ECTS in the fields), innovation is 5 ECTS, the rest list has no minimum.
+const cseCat = (corePlanned, rest) =>
+  cat([g({ id: "core", min_courses: 2, planned_ects: corePlanned }), g({ id: "inno", min_ects: 5, max_ects: 5, planned_ects: 5 }), rest]);
+
+test("rule badge: no minimum fills what the other groups claim, planned ECTS included", () => {
   const rest = g({ id: "rest", planned_ects: 7.5 });
-  const c = cat([g({ id: "a", min_ects: 10 }), g({ id: "b", min_ects: 10, max_ects: 10 }), g({ id: "c", min_courses: 2 }), rest]);
-  assert.deepEqual(text(c, rest), ["Fill the remaining 30 ECTS", "7.5 of 30 ECTS"]);
-  assert.equal(text(cat([g({ id: "x", min_ects: 80 }), rest]), rest)[0], "Fill the remaining 0 ECTS");
+  assert.deepEqual(text(cseCat(0, rest), rest), ["Fill the remaining 45 ECTS", "7.5 of 45 ECTS"]); // core not planned yet
+  assert.deepEqual(text(cseCat(10, rest), rest), ["Fill the remaining 35 ECTS", "7.5 of 35 ECTS"]); // 2 core courses of 5 ECTS
+});
+
+test("rule badge: a group's claim is capped at its maximum", () => {
+  const rest = g({ id: "rest" });
+  const capped = cat([g({ id: "x", min_ects: 5, max_ects: 5, planned_ects: 20 }), rest]);
+  assert.equal(text(capped, rest)[0], "Fill the remaining 45 ECTS");
+});
+
+test("rule badge: nothing left reads as everything else, never 0 ECTS", () => {
+  const rest = g({ id: "rest", planned_ects: 5 });
+  const full = cat([g({ id: "a", min_ects: 50, max_ects: 60 }), rest]);
+  assert.deepEqual(text(full, rest), ["Everything else in this block", "5 ECTS planned"]);
+  assert.equal(text(full, rest, da, "da")[0], "Alt det øvrige i denne blok");
 });
 
 test("rule badge text comes from the fields, in Danish too", () => {
-  assert.equal(text(cat([]), g({ min_courses: 2 }), da)[0], "Vælg 2 af 3");
-  assert.equal(text(cat([]), g({ min_ects: 5, max_ects: 5 }), da)[1], "0 af 5 ECTS");
+  assert.equal(text(cat([]), g({ min_courses: 2 }), da, "da")[0], "Vælg 2 af 3");
+  assert.equal(text(cat([]), g({ min_ects: 5, max_ects: 5 }), da, "da")[1], "0 af 5 ECTS");
+  assert.equal(text(cat([]), g({ min_ects: 7.5, max_ects: 7.5 }), da, "da")[0], "Vælg 7,5 ECTS");
 });
 
 test("every key the helpers use exists in English and Danish", () => {
   const keys = Object.keys(en).filter((k) => k.startsWith("prog_"));
   assert.ok(keys.length > 30);
   assert.deepEqual(Object.keys(da).filter((k) => k.startsWith("prog_")).sort(), keys.sort());
-  for (const k of ["prog_ruleRequired", "prog_ruleOneOf", "prog_ruleChoose", "prog_ruleChooseEcts", "prog_ruleRangeEcts", "prog_ruleAtLeastEcts", "prog_ruleUpTo", "prog_ruleFill", "prog_progCourses", "prog_progEcts"]) assert.ok(en[k], k);
+  for (const k of ["prog_key", "prog_ruleRest", "prog_progPlanned", "prog_matches", "prog_ruleRequired", "prog_ruleOneOf", "prog_ruleChoose", "prog_ruleChooseEcts", "prog_ruleRangeEcts", "prog_ruleAtLeastEcts", "prog_ruleUpTo", "prog_ruleFill", "prog_progCourses", "prog_progEcts"]) assert.ok(en[k], k);
 });
 
-test("chip state: passed, in plan or not in the plan", () => {
-  const status = { "00001": "passed", "00002": "planned" };
-  assert.deepEqual(["00001", "00002", "00003"].map((c) => chipState(c, status)), ["passed", "planned", "none"]);
-});
-
-test("long lists fold after 8 codes and filter by code or title", () => {
+test("filter by code or title (lists over FOLD_AFTER fold away)", () => {
+  assert.equal(FOLD_AFTER, 8);
   const codes = Array.from({ length: 9 }, (_, i) => `0000${i + 1}`);
-  assert.equal(folds(codes.slice(0, 8)), false);
-  assert.equal(folds(codes), true);
   const titles = { "00003": "Algorithms and Data", "00004": "Databases" };
   assert.deepEqual(filterCodes(codes, "", titles), codes);
   assert.deepEqual(filterCodes(codes, "  00005 ", titles), ["00005"]);
@@ -140,4 +148,21 @@ test("category tokens: DTU's colours, and each tint differs from its solid in bo
     assert.ok(tint, `--cat-${kind}-tint`);
     for (const t of [tint[1], tint[2]]) assert.ok(ratio(hex, t) >= 1.4, `${kind} ${t} vs solid: ${ratio(hex, t).toFixed(2)}`);
   }
+});
+
+// DESIGN.md / ADR-014: the category colours live in the ring, its legend and the panel's heading dots, nowhere else.
+test("--cat- tokens are used only in the ring, the requirements panel, globals.css and this test", () => {
+  const root = new URL("../", import.meta.url);
+  const allowed = ["app/globals.css", "components/programme-ring.tsx", "app/(site)/plan/requirements.tsx", "tests/programme.test.mjs"];
+  const found = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(new URL(dir, root), { withFileTypes: true })) {
+      if (["node_modules", ".next", "e2e", "test-results"].includes(e.name)) continue;
+      const rel = dir + e.name;
+      if (e.isDirectory()) walk(rel + "/");
+      else if (/\.(tsx?|css|mjs)$/.test(e.name) && readFileSync(new URL(rel, root), "utf8").includes("--cat-")) found.push(rel);
+    }
+  };
+  walk("");
+  assert.deepEqual(found.sort(), allowed.sort());
 });

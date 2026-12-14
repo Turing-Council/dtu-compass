@@ -1,6 +1,7 @@
 // MSc programme progress (PLAN-13, CAT-16, ADR-014): the shape `validate_plan` returns as `requirements`, plus the pure
 // helpers behind the programme ring and the requirements panel. No React and no `@/` imports, so node:test loads it.
 // Swap the hand-written types for the generated API type once the backend has it.
+import { ects } from "./format.ts";
 
 export type CategoryKind = "foundation" | "programme" | "elective" | "thesis";
 export type GroupProgress = {
@@ -42,12 +43,10 @@ export const RING_ORDER: CategoryKind[] = ["programme", "thesis", "elective", "f
 export const FOLD_AFTER = 8;
 
 type Strings = Record<string, string>;
-type Msg = { key: string; vars?: Record<string, string | number> };
+type Vars = Record<string, string | number | null>;
 
-/** Fills `{x}` placeholders (same as the planner's `fill`; it lives in a file that imports `@/`). */
-export const say = (s: Strings, m: Msg) => (s[m.key] ?? m.key).replace(/\{(\w+)\}/g, (all, k: string) => (m.vars && k in m.vars ? String(m.vars[k]) : all));
-
-export const num = (n: number, locale: string) => n.toLocaleString(locale === "da" ? "da-DK" : "en", { maximumFractionDigits: 1 });
+/** Fills `{x}` placeholders in the string `key` (same as the planner's `fill`, which lives in a file that imports `@/`). */
+export const say = (s: Strings, key: string, vars: Vars = {}) => (s[key] ?? key).replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all));
 
 /** Only https links from the data become `href`s. */
 export const httpsUrl = (u: string) => (u.startsWith("https://") ? u : null);
@@ -56,31 +55,29 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 /**
  * The rule badge and the progress line of a group, built from its fields and never from DTU's wording.
- * The target of a "fill the rest" group is what the category needs beyond the other groups' minimum ECTS.
+ * A "fill the rest" group's target is what the category needs beyond the other groups: each counts its minimum ECTS or
+ * what is planned in it if that is more, capped at its maximum. Nothing left: "Everything else in this block", no number.
  */
-export function groupRule(cat: CategoryProgress, g: GroupProgress, locale: string): { rule: Msg; progress: Msg } {
+export function groupRule(cat: CategoryProgress, g: GroupProgress, s: Strings, locale: string): { rule: string; progress: string } {
   const { min_ects: min, max_ects: max, min_courses: mc } = g;
-  const msg = (key: string, vars: Record<string, number> = {}): Msg => ({ key, vars: Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, num(v, locale)])) });
-  const courses = (total: number) => msg("prog_progCourses", { n: g.courses.length, total });
-  const ects = (total: number) => msg("prog_progEcts", { n: g.planned_ects, total });
+  const e = (v: number) => ects(v, locale);
+  const courses = (total: number) => say(s, "prog_progCourses", { n: g.courses.length, total });
+  const inEcts = (total: number) => say(s, "prog_progEcts", { n: e(g.planned_ects), total: e(total) });
   if (mc != null && mc > 0) {
-    if (mc === 1) return { rule: msg(g.codes.length === 1 ? "prog_ruleRequired" : "prog_ruleOneOf"), progress: courses(1) };
-    return { rule: msg("prog_ruleChoose", { n: mc, count: g.codes.length }), progress: courses(mc) };
+    if (mc === 1) return { rule: say(s, g.codes.length === 1 ? "prog_ruleRequired" : "prog_ruleOneOf"), progress: courses(1) };
+    return { rule: say(s, "prog_ruleChoose", { n: mc, count: g.codes.length }), progress: courses(mc) };
   }
   if (min != null) {
-    if (max === min) return { rule: msg("prog_ruleChooseEcts", { n: min }), progress: ects(min) };
-    if (max != null) return { rule: msg("prog_ruleRangeEcts", { min, max }), progress: ects(min) };
-    return { rule: msg("prog_ruleAtLeastEcts", { n: min }), progress: ects(min) };
+    if (max === min) return { rule: say(s, "prog_ruleChooseEcts", { n: e(min) }), progress: inEcts(min) };
+    if (max != null) return { rule: say(s, "prog_ruleRangeEcts", { min: e(min), max: e(max) }), progress: inEcts(min) };
+    return { rule: say(s, "prog_ruleAtLeastEcts", { n: e(min) }), progress: inEcts(min) };
   }
-  if (max != null) return { rule: msg("prog_ruleUpTo", { max }), progress: ects(max) };
-  const rest = Math.max(0, cat.required_ects - sum(cat.groups.filter((o) => o !== g).map((o) => o.min_ects ?? 0)));
-  return { rule: msg("prog_ruleFill", { n: rest }), progress: ects(rest) };
+  if (max != null) return { rule: say(s, "prog_ruleUpTo", { max: e(max) }), progress: inEcts(max) };
+  const claimed = sum(cat.groups.filter((o) => o !== g).map((o) => Math.min(Math.max(o.min_ects ?? 0, o.planned_ects), o.max_ects ?? Infinity)));
+  const rest = cat.required_ects - claimed;
+  if (rest <= 0) return { rule: say(s, "prog_ruleRest"), progress: say(s, "prog_progPlanned", { n: e(g.planned_ects) }) };
+  return { rule: say(s, "prog_ruleFill", { n: e(rest) }), progress: inEcts(rest) };
 }
-
-export type ChipState = "passed" | "planned" | "none";
-export const chipState = (code: string, status: CodeStatus): ChipState => status[code] ?? "none";
-
-export const folds = (codes: string[]) => codes.length > FOLD_AFTER;
 
 /** Codes whose code or title contains `q` (case-insensitive); an empty query keeps all. */
 export function filterCodes(codes: string[], q: string, titles: Record<string, string>) {
@@ -93,15 +90,19 @@ export function categoryName(s: Strings, c: CategoryProgress) {
   return s[c.kind === "thesis" && c.planned_ects === 0 ? "prog_thesisUnplaced" : `prog_${c.kind}`];
 }
 
+export const ringCategories = (r: Requirements) => RING_ORDER.flatMap((k) => r.categories.filter((c) => c.kind === k));
+
 /** The ring's `aria-label`: totals first, then each category. */
 export function ringSummary(s: Strings, r: Requirements, locale: string) {
-  const planned = sum(r.categories.map((c) => c.planned_ects));
-  const passed = sum(r.categories.map((c) => c.passed_ects));
-  const parts = ringCategories(r).map((c) => say(s, { key: "prog_ariaPart", vars: { name: categoryName(s, c), planned: num(c.planned_ects, locale), required: num(c.required_ects, locale) } }));
-  return say(s, { key: "prog_aria", vars: { name: r.programme_name, planned: num(planned, locale), total: num(r.total_ects, locale), passed: num(passed, locale), parts: parts.join("; ") } });
+  const parts = ringCategories(r).map((c) => say(s, "prog_ariaPart", { name: categoryName(s, c), planned: ects(c.planned_ects, locale), required: ects(c.required_ects, locale) }));
+  return say(s, "prog_aria", {
+    name: r.programme_name,
+    planned: ects(sum(r.categories.map((c) => c.planned_ects)), locale),
+    total: ects(r.total_ects, locale),
+    passed: ects(sum(r.categories.map((c) => c.passed_ects)), locale),
+    parts: parts.join("; "),
+  });
 }
-
-export const ringCategories = (r: Requirements) => RING_ORDER.flatMap((k) => r.categories.filter((c) => c.kind === k));
 
 export type Arc = { kind: CategoryKind; start: number; end: number; plannedEnd: number; passedEnd: number };
 

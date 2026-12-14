@@ -62,7 +62,7 @@ These are the same values DESIGN.md uses as study-line accents (CSE, AS, HCAI) a
 
    Text taken from DTU pages is `*_untrusted` (SEC-06).
 4. **The programme ring uses DTU's four category colours**, as an exception to DESIGN.md lines 98, 144 and 184 that applies to this one component.
-   - The colours appear in the ring and its legend only. They are never used for other charts, the board or text.
+   - The colours appear in the ring, its legend and the requirements panel's category-heading dots only. They are never used for other charts, the board or text.
    - On the board, the category is a mono text tag (`POLY` / `PROG` / `ELEC`), not a dot, because the board's dot is the status dot.
    - Every segment has a text label (name and `planned / required`), 1–2 px separators, and a table fallback for screen readers. This keeps colour from being the only signal (UX-01, WCAG 1.4.11), because the raw colours fall below 3:1 in places:
 
@@ -85,7 +85,7 @@ These are the same values DESIGN.md uses as study-line accents (CSE, AS, HCAI) a
 
 - Adding a programme means writing and reviewing a file against its specification. Coverage grows by hand, programme by programme, starting with CSE.
 - When DTU changes a list, we find out from the pipeline warning (missing codes) or a reader's report. A drift check against the curriculum pages comes later, once several programmes are covered.
-- DESIGN.md gets one line pointing to this ADR. Reviewers must reject the category colours anywhere outside the programme ring.
+- DESIGN.md gets one line pointing to this ADR. Reviewers must reject the category colours anywhere outside the programme ring, its legend and the requirements panel's category-heading dots.
 - The rules are not tied to a release. A plan checked yesterday and today can differ after a merge, and that is intended.
 
 ## Revisit Trigger
