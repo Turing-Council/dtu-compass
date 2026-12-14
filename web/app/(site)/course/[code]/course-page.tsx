@@ -532,7 +532,7 @@ function Workload({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18
 
 /**
  * "Before you start": the prerequisite graph (courses only), then the no-double-credit courses and DTU's free-text
- * hints folded away. `titles` null renders placeholder bars for the node titles (the Suspense fallback).
+ * hints side by side. `titles` null renders placeholder bars for the node titles (the Suspense fallback).
  */
 function BeforePanel({ c, titles, i18n, i }: { c: Course; titles: Map<string, string> | null; i18n: I18n; i: number }) {
   const c18 = i18n.t.course;
@@ -540,19 +540,22 @@ function BeforePanel({ c, titles, i18n, i }: { c: Course; titles: Map<string, st
   return (
     <Panel id="before" title={c18.before} i={i} className="lg:col-span-12">
       <PrereqGraph c={c} titles={titles} i18n={i18n} title={title(c, i18n.locale)} />
-      {c.point_lock_codes.length > 0 && (
-        <div className="mt-5">
-          <p className="text-caption text-muted-foreground">{c18.pointLock}</p>
-          <Chips codes={c.point_lock_codes} titles={titles} i18n={i18n} />
+      {(c.point_lock_codes.length > 0 || hints.length > 0) && (
+        <div className="mt-6 grid gap-6 border-t pt-6 md:grid-cols-2">
+          {c.point_lock_codes.length > 0 && (
+            <section>
+              <h3 className="label-mono text-muted-foreground">{c18.pointLock}</h3>
+              <p className="mt-1 mb-3 text-caption text-muted-foreground">{c18.pointLockHint}</p>
+              <Chips codes={c.point_lock_codes} titles={titles} i18n={i18n} />
+            </section>
+          )}
+          {hints.length > 0 && (
+            <section>
+              <h3 className="label-mono mb-3 text-muted-foreground">{c18.priorNotes}</h3>
+              <BeforeYouStart c={c} titles={titles} i18n={i18n} hintsOnly />
+            </section>
+          )}
         </div>
-      )}
-      {hints.length > 0 && (
-        <details className="mt-5 border-t pt-4">
-          <summary className="min-h-6 cursor-pointer py-1 font-medium">{c18.priorNotes}</summary>
-          <div className="mt-3">
-            <BeforeYouStart c={c} titles={titles} i18n={i18n} hintsOnly />
-          </div>
-        </details>
       )}
     </Panel>
   );
