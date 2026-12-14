@@ -1,0 +1,143 @@
+// Programme ring and requirements panel logic (PLAN-13, ADR-014): rule badges built from fields, chip states, folding and
+// filtering, the ring's aria summary and geometry, and the category-colour tokens. Run: `pnpm test`.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { EN, makeI18n } from "../lib/i18n.ts";
+import { arcPath, categoryName, chipState, filterCodes, folds, groupRule, httpsUrl, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
+
+const en = EN.t.plan.client;
+const da = makeI18n("da").t.plan.client;
+
+const g = (over = {}) => ({ id: "g", label: "G", codes: ["00001", "00002", "00003"], min_ects: null, max_ects: null, min_courses: null, planned_ects: 0, passed_ects: 0, courses: [], met: false, ...over });
+const cat = (groups, over = {}) => ({ kind: "programme", required_ects: 50, planned_ects: 0, passed_ects: 0, groups, ...over });
+const text = (c, grp, s = en, locale = "en") => {
+  const { rule, progress } = groupRule(c, grp, locale);
+  return [say(s, rule), say(s, progress)];
+};
+
+test("rule badge: one of / required / choose N of M", () => {
+  assert.deepEqual(text(cat([]), g({ min_courses: 1, courses: ["00001"] })), ["Required: one of", "1 of 1 planned"]);
+  assert.equal(text(cat([]), g({ min_courses: 1, codes: ["00001"] }))[0], "Required");
+  assert.deepEqual(text(cat([]), g({ min_courses: 2, courses: ["00001"] })), ["Choose 2 of 3", "1 of 2 planned"]);
+});
+
+test("rule badge: ECTS rules", () => {
+  assert.deepEqual(text(cat([]), g({ min_ects: 5, max_ects: 5, planned_ects: 5 })), ["Choose 5 ECTS", "5 of 5 ECTS"]);
+  assert.equal(text(cat([]), g({ min_ects: 5, max_ects: 10 }))[0], "Choose 5–10 ECTS");
+  assert.equal(text(cat([]), g({ min_ects: 5 }))[0], "At least 5 ECTS");
+  assert.equal(text(cat([]), g({ max_ects: 5 }))[0], "Up to 5 ECTS");
+});
+
+test("rule badge: no minimum fills what the other groups leave", () => {
+  const rest = g({ id: "rest", planned_ects: 7.5 });
+  const c = cat([g({ id: "a", min_ects: 10 }), g({ id: "b", min_ects: 10, max_ects: 10 }), g({ id: "c", min_courses: 2 }), rest]);
+  assert.deepEqual(text(c, rest), ["Fill the remaining 30 ECTS", "7.5 of 30 ECTS"]);
+  assert.equal(text(cat([g({ id: "x", min_ects: 80 }), rest]), rest)[0], "Fill the remaining 0 ECTS");
+});
+
+test("rule badge text comes from the fields, in Danish too", () => {
+  assert.equal(text(cat([]), g({ min_courses: 2 }), da)[0], "Vælg 2 af 3");
+  assert.equal(text(cat([]), g({ min_ects: 5, max_ects: 5 }), da)[1], "0 af 5 ECTS");
+});
+
+test("every key the helpers use exists in English and Danish", () => {
+  const keys = Object.keys(en).filter((k) => k.startsWith("prog_"));
+  assert.ok(keys.length > 30);
+  assert.deepEqual(Object.keys(da).filter((k) => k.startsWith("prog_")).sort(), keys.sort());
+  for (const k of ["prog_ruleRequired", "prog_ruleOneOf", "prog_ruleChoose", "prog_ruleChooseEcts", "prog_ruleRangeEcts", "prog_ruleAtLeastEcts", "prog_ruleUpTo", "prog_ruleFill", "prog_progCourses", "prog_progEcts"]) assert.ok(en[k], k);
+});
+
+test("chip state: passed, in plan or not in the plan", () => {
+  const status = { "00001": "passed", "00002": "planned" };
+  assert.deepEqual(["00001", "00002", "00003"].map((c) => chipState(c, status)), ["passed", "planned", "none"]);
+});
+
+test("long lists fold after 8 codes and filter by code or title", () => {
+  const codes = Array.from({ length: 9 }, (_, i) => `0000${i + 1}`);
+  assert.equal(folds(codes.slice(0, 8)), false);
+  assert.equal(folds(codes), true);
+  const titles = { "00003": "Algorithms and Data", "00004": "Databases" };
+  assert.deepEqual(filterCodes(codes, "", titles), codes);
+  assert.deepEqual(filterCodes(codes, "  00005 ", titles), ["00005"]);
+  assert.deepEqual(filterCodes(codes, "DATA", titles), ["00003", "00004"]);
+  assert.deepEqual(filterCodes(codes, "nothing", titles), []);
+});
+
+const req = {
+  programme: "msc-x",
+  programme_name: "MSc X",
+  intake: "2025-autumn",
+  total_ects: 120,
+  source_url: "https://example.dk/",
+  spec_url: "https://example.dk/spec",
+  categories: [
+    cat([], { kind: "foundation", required_ects: 10, planned_ects: 10, passed_ects: 10 }),
+    cat([], { kind: "elective", required_ects: 30, planned_ects: 12.5, passed_ects: 0 }),
+    cat([], { kind: "programme", required_ects: 50, planned_ects: 30, passed_ects: 10 }),
+    cat([], { kind: "thesis", required_ects: 30, planned_ects: 0, passed_ects: 0 }),
+  ],
+  item_category: [],
+  not_counted: [],
+  notes_untrusted: [],
+};
+
+test("ring summary: totals first, then each category in DTU's order, thesis not placed", () => {
+  assert.deepEqual(ringCategories(req).map((c) => c.kind), ["programme", "thesis", "elective", "foundation"]);
+  assert.equal(
+    ringSummary(en, req, "en"),
+    "MSc X: 52.5 of 120 ECTS planned, 20 passed. Programme-specific courses 30 of 50; Thesis · not placed 0 of 30; Electives 12.5 of 30; Polytechnical foundation 10 of 10.",
+  );
+  assert.equal(categoryName(en, { ...req.categories[3], planned_ects: 5 }), "Thesis");
+  assert.equal(categoryName(da, req.categories[3]), "Speciale · ikke placeret");
+});
+
+test("ring arcs: sized by required ECTS, separated, passed within planned within the segment", () => {
+  const gap = 2.5;
+  const arcs = ringArcs(ringCategories(req), gap);
+  assert.equal(arcs.length, 4);
+  assert.ok(Math.abs(arcs[0].end - arcs[0].start - (360 * 50) / 120 + gap) < 1e-9);
+  for (const [i, a] of arcs.entries()) {
+    assert.ok(a.start <= a.passedEnd && a.passedEnd <= a.plannedEnd && a.plannedEnd <= a.end + 1e-9);
+    if (i > 0) assert.ok(Math.abs(a.start - arcs[i - 1].end - gap) < 1e-9, "neighbours are one gap apart");
+  }
+  assert.equal(arcs[1].plannedEnd, arcs[1].start); // thesis: nothing planned
+  assert.equal(arcs[3].plannedEnd, arcs[3].end); // foundation: full
+  const over = ringArcs([cat([], { required_ects: 10, planned_ects: 99, passed_ects: 99 })], 0);
+  assert.equal(over[0].plannedEnd, over[0].end); // clamped
+});
+
+test("arc path: starts at 12 o'clock and flags large arcs", () => {
+  assert.match(arcPath(100, 100, 50, 0, 90), /^M 100\.00 50\.00 A 50 50 0 0 1 150\.00 100\.00$/);
+  assert.match(arcPath(100, 100, 50, 0, 270), / 0 1 1 /);
+});
+
+test("only https links are linked", () => {
+  assert.equal(httpsUrl("https://student.dtu.dk/x"), "https://student.dtu.dk/x");
+  assert.equal(httpsUrl("javascript:alert(1)"), null);
+  assert.equal(httpsUrl("http://x.dk"), null);
+});
+
+// Colour tokens: the tint must read as a different colour from the solid, and the tokens stay in the one place DESIGN.md allows.
+const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const lum = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a, b) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test("category tokens: DTU's colours, and each tint differs from its solid in both themes", () => {
+  const solids = { programme: "#2f3eea", foundation: "#1fd082", elective: "#fc7634", thesis: "#e83f48" };
+  for (const [kind, hex] of Object.entries(solids)) {
+    assert.match(css, new RegExp(`--cat-${kind}:\\s*${hex};`));
+    const tint = css.match(new RegExp(`--cat-${kind}-tint:\\s*light-dark\\(\\s*(#[0-9a-f]{6})\\s*,\\s*(#[0-9a-f]{6})\\s*\\)`));
+    assert.ok(tint, `--cat-${kind}-tint`);
+    for (const t of [tint[1], tint[2]]) assert.ok(ratio(hex, t) >= 1.4, `${kind} ${t} vs solid: ${ratio(hex, t).toFixed(2)}`);
+  }
+});

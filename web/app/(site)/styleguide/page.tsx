@@ -18,6 +18,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { SAMPLE_COURSE } from "@/lib/sample-data";
+import { EN } from "@/lib/i18n";
+import { ProgrammeDemo } from "./programme-demo";
 
 export const metadata: Metadata = {
   title: "Styleguide",
@@ -350,6 +352,19 @@ export default function StyleguidePage() {
         <ThemePair>
           <Components />
         </ThemePair>
+      </Section>
+
+      <Section id="programme" title="Programme progress">
+        <p className="max-w-2xl text-muted-foreground">
+          The programme ring and the requirements panel (ADR-014). DTU&apos;s four category colours appear here and nowhere
+          else: solid is passed, hatched is planned, grey is still open, and every segment is also written out. Sample
+          data.
+        </p>
+        <div className="mt-6">
+          <ThemePair>
+            <ProgrammeDemo s={EN.t.plan.client} />
+          </ThemePair>
+        </div>
       </Section>
 
       <Section id="motion" title="Loading and motion">
