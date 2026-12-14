@@ -2930,7 +2930,7 @@ export interface components {
             items: components["schemas"]["PlanItemIn"][];
             /**
              * Programme
-             * @description Study line code.
+             * @description Study line code. A `get_dataset_info` `programmes` code enables `requirements`.
              */
             programme?: string | null;
             /**

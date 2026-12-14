@@ -5244,7 +5244,7 @@
                 "type": "null"
               }
             ],
-            "description": "Study line code.",
+            "description": "Study line code. A `get_dataset_info` `programmes` code enables `requirements`.",
             "title": "Programme"
           },
           "start_term": {

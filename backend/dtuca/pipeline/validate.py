@@ -162,7 +162,12 @@ def validate(rows: ReleaseRows, previous: PreviousRelease | None = None) -> Vali
     ]
 
     known = {c["code"] for c in rows.courses}
-    for code, cur in load_curricula().items():  # reviewed files: a gap hides the programme only
+    try:  # reviewed files: a gap hides the programme, a bad file is a warning; never a blocker
+        curricula = load_curricula()
+    except ValueError as e:
+        curricula = {}
+        warnings.append(f"curricula: {e}")
+    for code, cur in curricula.items():
         if missing := missing_codes(cur, known):
             warnings.append(
                 f"programme {code} is hidden: {len(missing)} curriculum course codes are not in "

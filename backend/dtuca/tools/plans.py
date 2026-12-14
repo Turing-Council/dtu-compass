@@ -98,7 +98,12 @@ class PlanJsonIn(_Model):
 
     title: str | None = Field(default=None, max_length=120, description="Plain text.")
     description: str | None = Field(default=None, max_length=2000, description="Plain text.")
-    programme: str | None = Field(default=None, max_length=80, description="Study line code.")
+    programme: str | None = Field(
+        default=None,
+        max_length=80,
+        description="Study line code. A `get_dataset_info` `programmes` code enables "
+        "`requirements`.",
+    )
     start_term: str | None = Field(
         default=None, max_length=12, description="First term of the plan (same format as items)."
     )
@@ -365,7 +370,7 @@ def check_plan(
         for group in info.prereqs:
             view.update({c: course_info(snap.latest[c]) for c in group.codes if c in snap.latest})
     report = validate(plan, view, groups)
-    if (found := evaluate_programme(snap, plan, programme, start)) is None:
+    if (found := evaluate_programme(snap, plan, view, programme, start)) is None:
         return report, None
     cur, progress = found
     return replace(report, issues=(*report.issues, *progress.issues)), requirements_out(

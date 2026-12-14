@@ -174,3 +174,14 @@ def test_missing_curriculum_codes_warn_but_never_block(rows: ReleaseRows) -> Non
         w.startswith("programme msc-computer-science-and-engineering is hidden")
         for w in report.warnings
     )
+
+
+def test_a_malformed_curriculum_file_warns_and_never_blocks(
+    rows: ReleaseRows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken() -> dict[str, Any]:
+        raise ValueError("x.json: categories: expected a list")
+
+    monkeypatch.setattr("dtuca.pipeline.validate.load_curricula", broken)
+    report = validate(rows)
+    assert report.ok and "curricula: x.json: categories: expected a list" in report.warnings

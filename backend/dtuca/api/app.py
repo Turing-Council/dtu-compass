@@ -19,7 +19,6 @@ from dtuca.api import account, assistant, clientip, observability, web_auth
 from dtuca.api.limits import BodyLimit
 from dtuca.api.mcp import McpEndpoint, security_from_env
 from dtuca.api.rest import NO_STORE, mount_rest
-from dtuca.catalogue.curricula import load_curricula
 from dtuca.catalogue.snapshot import Snapshot, SnapshotHolder
 from dtuca.db.session import database_url
 from dtuca.tools import feedback, ratelimit
@@ -89,7 +88,6 @@ def create_app(
         auth.check_env()
         web_auth.check_env()
         assistant.check_env()
-        load_curricula()  # a malformed rule file stops the server here, not a request
         owned = None
         if snapshots is None and os.environ.get("DATABASE_URL"):
             owned = SnapshotHolder.from_env()
@@ -167,7 +165,7 @@ def create_app(
         cache = {"Cache-Control": "public, max-age=300"} if auth.configured_origin() else NO_STORE
         return JSONResponse(auth.resource_metadata(auth.public_origin()), headers=cache)
 
-    mount_rest(app, registry)
+    mount_rest(app, registry)  # also loads the rule files: a malformed one stops the server here
     if web_auth.enabled():  # off: none of /api/auth/* exists
         app.include_router(web_auth.router)
     app.include_router(assistant.router)

@@ -11,10 +11,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from dtuca.catalogue.curricula import served
-from dtuca.catalogue.fit import course_info
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.domain.curriculum import Curriculum, Progress, covers, evaluate, intake_of
-from dtuca.domain.plan import Plan
+from dtuca.domain.plan import CatalogueView, Plan
 from dtuca.domain.terms import Term, parse_term
 from dtuca.tools.registry import ToolCtx, ToolError, tool
 
@@ -81,18 +80,18 @@ class RequirementsOut(_Model):
 
 
 def evaluate_programme(
-    snap: Snapshot, plan: Plan, programme: str | None, start: Term | None
+    snap: Snapshot, plan: Plan, view: CatalogueView, programme: str | None, start: Term | None
 ) -> tuple[Curriculum, Progress] | None:
     """Progress of ``plan`` in a served programme (exact code) for the intake of ``start`` (the
-    plan's start term, else its earliest item); None when the programme or intake is not covered."""
+    plan's start term, else its earliest item, else the newest rules); None when the programme
+    or intake is not covered."""
     cur = served(snap).get(programme or "")
     if cur is None:
         return None
     first = start or min((i.start_term for i in plan.items), default=None)
-    intake = intake_of(first) if first else cur.intake_from
+    intake = intake_of(first) if first else _newest_intake(cur)
     if not covers(cur, intake):
         return None
-    view = {i.code: course_info(snap.latest[i.code]) for i in plan.items if i.code in snap.latest}
     return cur, evaluate(plan, view, cur, intake)
 
 

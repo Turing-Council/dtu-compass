@@ -199,3 +199,8 @@ def test_signed_in_plans_get_the_same_requirements(cse: Snapshot) -> None:
     assert "beng_not_allowed" in {i.code for i in report.issues}
     no_programme, none = _checked(cse, Doc(Meta("t", None, None, None, (), 30), doc.items))
     assert none is None and "beng_not_allowed" not in {i.code for i in no_programme.issues}
+
+
+async def test_an_empty_plan_with_a_programme_gets_the_newest_rules(cse: Snapshot) -> None:
+    out = await call(cse, "validate_plan", plan_json=plan(programme=CSE))
+    assert out["requirements"]["intake"] == "2026-autumn"
