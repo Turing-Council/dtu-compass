@@ -226,6 +226,9 @@ test("the two programme issues and the picker are worded from facts in English a
 });
 
 test("requirements met: groups that are met out of all groups", () => {
-  assert.deepEqual(metCount({ categories: [cat([g({ met: true }), g()]), cat([g({ met: true })]), cat([], { kind: "thesis" })] }), { met: 2, total: 3 });
+  const need = { min_courses: 1 };
+  assert.deepEqual(metCount({ categories: [cat([g({ ...need, met: true }), g(need)]), cat([g({ ...need, met: true })]), cat([], { kind: "thesis" })] }), { met: 2, total: 3 });
+  // an open list without a minimum is not a requirement, even though the API says met
+  assert.deepEqual(metCount({ categories: [cat([g({ met: true }), g({ min_ects: 5 })])] }), { met: 0, total: 1 });
   assert.equal(say(en, "prog_metCount", { met: 2, total: 3 }), "2 of 3 requirements met");
 });

@@ -182,6 +182,7 @@ export const itemCategories = (r: Requirements | null | undefined): Record<strin
 
 /** How many of the programme's requirement groups are met. */
 export function metCount(r: Requirements) {
-  const groups = r.categories.flatMap((c) => c.groups);
+  // An open list ("fill the rest") has no requirement of its own, so it would count as met while empty.
+  const groups = r.categories.flatMap((c) => c.groups).filter((g) => g.min_ects != null || g.min_courses != null);
   return { met: groups.filter((g) => g.met).length, total: groups.length };
 }
