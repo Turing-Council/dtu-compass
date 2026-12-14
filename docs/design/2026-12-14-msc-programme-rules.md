@@ -210,7 +210,7 @@ Thesis red is also close to the `error` colour.
 
 | # | What | Done when |
 |---|---|---|
-| 0 | ADR-014 (drafted, Proposed): rule model, reviewed files in the package, colour exceptions. On acceptance: a DESIGN.md line pointing to it, and spec updates: CAT-16 (source is dtu.dk and student.dtu.dk, not the login-gated sdb.dtu.dk), PLAN-06 P2, and a new PLAN-13 (programme progress and requirements) | Maintainer approves |
+| 0 | ADR-014 (Accepted 2026-12-14): rule model, reviewed files in the package, colour exceptions. On acceptance: a DESIGN.md line pointing to it, and spec updates: CAT-16 (source is dtu.dk and student.dtu.dk, not the login-gated sdb.dtu.dk), PLAN-06 P2, and a new PLAN-13 (programme progress and requirements) | Maintainer approves |
 | 1 | `domain/curriculum.py`: model, `evaluate`, level rules, issues; `CourseInfo.levels`; the dedup fix | Tests above pass; ≥ 90% coverage |
 | 2 | CSE YAML (base plus 3 `also_before` steps), loader, CI schema check, pipeline warning on missing codes | The file loads, and a missing code hides CSE with a warning |
 | 3 | `get_curriculum`, `validate_plan.requirements`, `get_dataset_info.programmes`, capabilities row, regenerated client | REST and MCP parity tests; an agent gets rules and progress in 2 calls |

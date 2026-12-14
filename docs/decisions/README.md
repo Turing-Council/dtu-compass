@@ -18,4 +18,4 @@ Short, immutable records of significant technical choices made during DTU Compas
 | [011](011-frontier-redesign.md) | "Frontier" visual redesign replaces the calm timetable look | Proposed, partly superseded by 012 | 2026-12-06 |
 | [012](012-unslop-and-landing-3d.md) | Drop the "AI product" look; allow 3D on the landing page only | Accepted | 2026-12-11 |
 | [013](013-agent-parity.md) | Agents can do what the signed-in student does, except tokens and account deletion | Accepted | 2026-12-11 |
-| [014](014-msc-programme-rules.md) | MSc programme rules as reviewed files; DTU's category colours in the programme ring | Proposed | 2026-12-14 |
+| [014](014-msc-programme-rules.md) | MSc programme rules as reviewed files; DTU's category colours in the programme ring | Accepted | 2026-12-14 |
