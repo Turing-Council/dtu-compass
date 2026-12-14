@@ -5,6 +5,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { alternatives, assignAlternatives, HALVES, slotCell, slotTimes } from "@/lib/format";
 import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades, termAt } from "@/lib/plan";
+import { type CategoryKind, itemCategories } from "@/lib/programme";
 import { type CourseInfo, type Failed, fillTerm, findCourses, type Issue } from "./actions";
 import type { Check } from "./planner";
 import { BTN, ectsText, fill, HATCH, type Info, issueText, itemShares, itemTerms, PHONE, type S, SELECT, summary } from "./shared";
@@ -33,6 +34,8 @@ type Ctx = {
   reveal: (term: string) => void;
   /** The card was not on this plan's board last render: it was just added (or brought back by undo). */
   isNew: (id: string) => boolean;
+  /** Each item's programme category from the check (PLAN-13); empty without an MSc programme. */
+  category: Record<string, CategoryKind>;
 };
 
 // Motion (DESIGN.md § Motion): WAAPI, not classes, because the plan check re-renders the board right after every edit
@@ -140,7 +143,8 @@ export function Board({
     const g = semesters.find((x) => x.includes(term));
     if (g) fold(g[0], false);
   };
-  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }), reveal, isNew };
+  const requirements = check.result?.requirements;
+  const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }), reveal, isNew, category: itemCategories(requirements?.programme === plan.programme ? requirements : null) };
   /** The phone bar's "Jump to": unfold the semester, bring its heading under the bar and focus it. */
   function jump(key: string) {
     fold(key, false);
@@ -518,6 +522,13 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
             {!readOnly && <span className="sr-only">{s.edit} </span>}
             <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[item.status]}`} />
             <span className="label-mono">{item.code}</span>
+            {/* The programme category (PLAN-13) as a mono tag, never a colour: the dot is the status. */}
+            {ctx.category[item.item_id] && (
+              <span className="label-mono rounded-md border px-1.5 text-muted-foreground" title={s[`prog_${ctx.category[item.item_id]}`]}>
+                <span aria-hidden>{s[`prog_tag_${ctx.category[item.item_id]}`]}</span>
+                <span className="sr-only">{s[`prog_${ctx.category[item.item_id]}`]}</span>
+              </span>
+            )}
           </span>
           {c?.title && <span className="mt-1.5 line-clamp-2 block font-medium leading-snug [overflow-wrap:anywhere]">{c.title}</span>}
           {(share != null || slots.length > 0) && (

@@ -23,7 +23,9 @@ import {
   type LocalPlan,
   loadStore,
   MAX_PLANS,
+  newItemId,
   newLocal,
+  nextOfferedTerm,
   ordinal,
   parseStore,
   type Plan,
@@ -43,6 +45,8 @@ import {
 import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink, type Template, templatePlan, templates } from "./actions";
 import { DISMISSED_KEY, type Me, progress, remember, REVIEWED_KEY, showSetup } from "@/lib/onboarding";
 import { Board } from "./board";
+import { ProgrammeFields, ProgressCard } from "./programme";
+import type { Programme } from "@/lib/programme";
 import { Setup } from "./setup";
 import { BTN, BTN_PRIMARY, ectsText, FIELD, fill, type Info, issueText, plural, type S, SELECT, summary, termName } from "./shared";
 
@@ -62,7 +66,7 @@ function starts(now: Date): string[] {
 }
 
 /** The planner (PLAN-01…12): plan store, undo/redo, checks, start options and export. `mode="import"`: /plan/import. */
-export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; onReady?: () => void }) {
+export default function Planner({ s, a: as, locale, mode, programmes, onReady }: { s: S; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; programmes: Programme[]; onReady?: () => void }) {
   const [store, setStore] = useState<Store | null>(null);
   const [flags, setFlags] = useState({ unreadable: false, saveFailed: false, frozen: false, newer: false, addFailed: false });
   const [info, setInfo] = useState<Info>({});
@@ -449,9 +453,21 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
         {setup}
         {account}
         {notes}
-        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} setup={!!setup} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
+        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} setup={!!setup} programmes={programmes} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
       </>
     );
+  }
+
+  // PLAN-13: progress in the plan's MSc programme comes with the check (validate_plan `requirements`); a programme with
+  // no rules for this intake says so. `req.programme` guards against the previous plan's answer while the next one loads.
+  const covered = programmes.some((p) => p.code === plan.programme);
+  const requirements = check.result?.requirements ?? null;
+  const req = requirements?.programme === plan.programme ? requirements : null;
+  /** "+ Plan" in the requirements: the term is chosen as Explore's "+ Plan" does, the next one the course runs in. */
+  function addFromProgramme(code: string, periods: string[]) {
+    const term = nextOfferedTerm(periods, new Date());
+    edit((p) => ({ ...p, items: [...p.items, { item_id: newItemId(p), code, start_term: term, status: "planned" }] }), `+ ${code} · ${tn(term)}`);
+    say(fill(s.added, { code, term: tn(term) }));
   }
 
   return (
@@ -515,7 +531,10 @@ export default function Planner({ s, a: as, locale, mode, onReady }: { s: S; a?:
           info={info}
           check={check}
           locale={locale}
+          programmes={programmes}
         />
+        {covered && !req && check.result && note(s.prog_uncovered)}
+        {req && <ProgressCard key={plan.programme} s={s} locale={locale} req={req} items={plan.items} onAdd={addFromProgramme} />}
         <Board
           s={s}
           locale={locale}
@@ -672,6 +691,7 @@ function Toolbar({
   info,
   check,
   locale,
+  programmes,
 }: {
   s: S;
   store: Store;
@@ -691,6 +711,7 @@ function Toolbar({
   info: Info;
   check: Check;
   locale: "en" | "da";
+  programmes: Programme[];
 }) {
   const [title, setTitle] = useState(plan.title);
   const [link, setLink] = useState<{ url: string; msg: string } | null>(null);
@@ -862,6 +883,16 @@ function Toolbar({
                 ))}
             </select>
           </label>
+          {programmes.length > 0 && (
+            <ProgrammeFields
+              row
+              s={s}
+              programmes={programmes}
+              programme={plan.programme ?? null}
+              start={plan.start_term}
+              onChange={(v) => edit((p) => ({ ...p, programme: v.programme, start_term: v.start_term }), v.programme ? (programmes.find((x) => x.code === v.programme)?.name ?? v.programme) : s.prog_noProgramme)}
+            />
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Phones: Undo is in the sticky bar, Redo here (one toolbar row). */}
@@ -943,12 +974,13 @@ function Verdict({ warn, children }: { warn: boolean; children: React.ReactNode 
 }
 
 /** First visit and "New plan": from a programme template, blank, or an import (ACC-01: always a new plan). */
-function Start({ s, locale, tn, prefix, full, setup, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; setup: boolean; onCreate: (p: Plan, label: string) => boolean | Promise<boolean>; onCancel?: () => void }) {
+function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; setup: boolean; programmes: Programme[]; onCreate: (p: Plan, label: string) => boolean | Promise<boolean>; onCancel?: () => void }) {
   const options = useMemo(() => starts(new Date()), []);
   const [list, setList] = useState<Template[] | "failed" | null>(null);
   const [tpl, setTpl] = useState("");
   const [tplStart, setTplStart] = useState(options.find((t) => t.endsWith("autumn")) ?? options[0]);
   const [blankStart, setBlankStart] = useState(options[0]);
+  const [blankProgramme, setBlankProgramme] = useState<string | null>(null); // an MSc programme: its intake replaces the first term
   const [blankTitle, setBlankTitle] = useState("");
   const [preview, setPreview] = useState<{ plan: Plan; warnings: string[]; fromLink: boolean; label: string } | null>(null);
   const [msg, setMsg] = useState("");
@@ -1072,7 +1104,7 @@ function Start({ s, locale, tn, prefix, full, setup, onCreate, onCancel }: { s: 
           className={card}
           onSubmit={(e) => {
             e.preventDefault();
-            onCreate({ title: blankTitle.trim() || s.untitled, programme: null, start_term: blankStart, ects_target: 30, items: [] }, s.create);
+            onCreate({ title: blankTitle.trim() || s.untitled, programme: blankProgramme, start_term: blankStart, ects_target: 30, items: [] }, s.create);
           }}
         >
           <h3 className="font-semibold">{s.blank}</h3>
@@ -1081,7 +1113,19 @@ function Start({ s, locale, tn, prefix, full, setup, onCreate, onCancel }: { s: 
             <span className="label-mono text-muted-foreground">{s.planTitle}</span>
             <input id="start-blank" className={FIELD} value={blankTitle} maxLength={120} placeholder={s.untitled} onChange={(e) => setBlankTitle(e.target.value)} />
           </label>
-          <TermSelect s={s} tn={tn} options={options} value={blankStart} onChange={setBlankStart} />
+          {programmes.length > 0 && (
+            <ProgrammeFields
+              s={s}
+              programmes={programmes}
+              programme={blankProgramme}
+              start={blankStart}
+              onChange={(v) => {
+                setBlankProgramme(v.programme);
+                setBlankStart(v.programme || options.includes(v.start_term) ? v.start_term : options[0]);
+              }}
+            />
+          )}
+          {!blankProgramme && <TermSelect s={s} tn={tn} options={options} value={blankStart} onChange={setBlankStart} />}
           <button type="submit" className={`${BTN} mt-auto h-11 text-body`} disabled={full}>
             {s.blank}
           </button>

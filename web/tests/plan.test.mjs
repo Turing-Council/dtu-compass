@@ -295,6 +295,11 @@ test("account plans: a change is one edit_plan against the shown version; nothin
   // a span over the api's 6 is left out (the course's own is used); an item id as long as the api allows is kept
   const long = { ...saved, items: [item("i1", "01001", "2027-autumn", { span_periods: 8 }), item("x".repeat(32), "01002", "2027-autumn", { span_periods: 2 })] };
   assert.deepEqual(accountOps(saved, long)[0].items, [item("i1", "01001", "2027-autumn"), item("x".repeat(32), "01002", "2027-autumn", { span_periods: 2 })]);
+  // the MSc programme picker (PLAN-13): programme and intake go with set_meta; an empty programme removes it
+  const msc = { ...saved, programme: "msc-computer-science-and-engineering", start_term: "2025-autumn" };
+  assert.deepEqual(accountOps(saved, msc), [{ type: "set_meta", programme: "msc-computer-science-and-engineering", start_term: "2025-autumn" }]);
+  assert.deepEqual(accountOps(msc, { ...msc, programme: null }), [{ type: "set_meta", programme: "" }]);
+  assert.deepEqual(accountOps({ ...saved, programme: null }, { ...saved, programme: undefined }), []);
   const moved = { ...saved, ects_target: 25, items: [item("i1", "01001", "2028-spring", { grade: 7 })] };
   assert.deepEqual(accountOps(saved, moved), [
     { type: "set_meta", ects_target: 25 },

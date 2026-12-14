@@ -239,11 +239,17 @@ export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
 }
 
 /**
- * The edit_plan ops that turn the account's `saved` plan into `next`: changed title or target, then the whole item list
+ * The edit_plan ops that turn the account's `saved` plan into `next`: changed title, target, programme or first term, then the whole item list
  * (item ids kept; a span over the api's limit left out). An empty title is never sent (the api refuses it).
  */
 export function accountOps(saved: Plan, next: Plan): object[] {
-  const meta = { ...(next.title && next.title !== saved.title ? { title: next.title } : {}), ...(next.ects_target !== saved.ects_target ? { ects_target: Math.round(next.ects_target) } : {}) };
+  const meta = {
+    ...(next.title && next.title !== saved.title ? { title: next.title } : {}),
+    ...(next.ects_target !== saved.ects_target ? { ects_target: Math.round(next.ects_target) } : {}),
+    // The MSc programme picker (PLAN-13): an empty programme removes it.
+    ...((next.programme ?? "") !== (saved.programme ?? "") ? { programme: next.programme ?? "" } : {}),
+    ...(next.start_term !== saved.start_term ? { start_term: next.start_term } : {}),
+  };
   const items = JSON.stringify(next.items) === JSON.stringify(saved.items) ? null : next.items.map(({ span_periods, ...i }) => (span_periods != null && span_periods <= MAX_SPAN ? { ...i, span_periods } : i));
   return [...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []), ...(items ? [{ type: "replace_items", items }] : [])];
 }

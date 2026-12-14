@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { EN, makeI18n } from "../lib/i18n.ts";
-import { arcPath, categoryName, filterCodes, FOLD_AFTER, groupRule, httpsUrl, ringArcs, ringCategories, ringSummary } from "../lib/programme.ts";
+import { arcPath, categoryName, codeStatus, curriculumCodes, filterCodes, FOLD_AFTER, groupRule, httpsUrl, intakeName, intakeTerms, itemCategories, pickProgramme, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
 
 const en = EN.t.plan.client;
 const da = makeI18n("da").t.plan.client;
@@ -165,4 +165,54 @@ test("--cat- tokens are used only in the ring, the requirements panel, globals.c
   };
   walk("");
   assert.deepEqual(found.sort(), allowed.sort());
+});
+
+// --- the planner's picker, status, tags and issue wording (PLAN-13) ---------------------------------------------------
+
+const CSE = { code: "msc-cse", name: "Computer Science and Engineering", intake_from: "2024-autumn" };
+
+test("intakes: September and February from the first covered one to the next to come", () => {
+  assert.deepEqual(intakeTerms("2024-autumn", new Date(2026, 11, 14)), ["2024-autumn", "2025-spring", "2025-autumn", "2026-spring", "2026-autumn", "2027-spring"]);
+  assert.deepEqual(intakeTerms("2024-autumn", new Date(2026, 5, 1)), ["2024-autumn", "2025-spring", "2025-autumn", "2026-spring", "2026-autumn"]);
+  assert.deepEqual(intakeTerms("2030-autumn", new Date(2026, 5, 1)), ["2030-autumn"]); // a programme not started yet still lists its first intake
+  assert.equal(intakeName(en, "2025-autumn"), "September 2025");
+  assert.equal(intakeName(en, "2026-spring"), "February 2026");
+  assert.equal(intakeName(da, "2026-spring"), "Februar 2026");
+});
+
+test("picking a programme keeps a valid intake, else takes the coming one; none leaves the term alone", () => {
+  const now = new Date(2026, 11, 14);
+  assert.deepEqual(pickProgramme([CSE], "msc-cse", "2025-autumn", now), { programme: "msc-cse", start_term: "2025-autumn" });
+  assert.deepEqual(pickProgramme([CSE], "msc-cse", "2023-autumn", now), { programme: "msc-cse", start_term: "2027-spring" }); // before the first covered intake
+  assert.deepEqual(pickProgramme([CSE], "msc-cse", "2026-jan", now), { programme: "msc-cse", start_term: "2027-spring" }); // not a September or February
+  assert.deepEqual(pickProgramme([CSE], "", "2025-autumn", now), { programme: null, start_term: "2025-autumn" });
+  assert.deepEqual(pickProgramme([CSE], "unknown", "2025-autumn", now), { programme: null, start_term: "2025-autumn" });
+});
+
+test("course status: passed if any copy passed, else planned; a failed course can be planned again", () => {
+  const items = [
+    { code: "02105", status: "planned" },
+    { code: "02105", status: "passed" },
+    { code: "02105", status: "enrolled" },
+    { code: "01001", status: "enrolled" },
+    { code: "01002", status: "failed" },
+  ];
+  assert.deepEqual(codeStatus(items), { "02105": "passed", "01001": "planned" });
+});
+
+test("curriculum codes and item tags come from the check's requirements", () => {
+  const r = { categories: [cat([g({ codes: ["a", "b"] }), g({ codes: ["b", "c"] })]), cat([g({ codes: ["d"] })], { kind: "elective" })], item_category: [{ item_id: "i1", category: "programme" }] };
+  assert.deepEqual(curriculumCodes(r), ["a", "b", "c", "d"]);
+  assert.deepEqual(itemCategories(r), { i1: "programme" });
+  assert.deepEqual(itemCategories(null), {});
+});
+
+test("the two programme issues and the picker are worded from facts in English and Danish", () => {
+  for (const [s, cap, beng] of [[en, "ECTS of bachelor-level", "BEng"], [da, "ECTS bachelorkurser", "BEng"]]) {
+    const capped = say(s, "i_bsc_elective_cap", { code: "01005", n: 7.5, target: 10 });
+    assert.ok(capped.startsWith("01005 (7.5 ECTS)") && capped.includes(`10 ${cap}`), capped);
+    assert.ok(say(s, "i_beng_not_allowed", { code: "BE001" }).includes(beng));
+    for (const key of ["prog_mscProgramme", "prog_intake", "prog_noProgramme", "prog_uncovered", "prog_requirements"]) assert.ok(s[key], key);
+    for (const kind of ["foundation", "programme", "elective", "thesis"]) assert.ok(s[`prog_tag_${kind}`], kind);
+  }
 });

@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { api, ApiError, type Schemas } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 import { cleanPlan, type FixOp, type Plan, stripGrades, TERM } from "@/lib/plan";
+import type { Requirements } from "@/lib/programme";
 import { type Bucket, clientKey, inCidrs, take } from "@/lib/rate-limit";
 
 // SEC-03, interim: the same per-client limit and configuration as app/(search)/search/actions.tsx (see there),
@@ -67,7 +68,8 @@ export type Issue = {
   target: number | null;
   fix_ops: FixOp[];
 };
-export type Checked = { issues: Issue[]; ects: { term: string; ects: number }[]; truncated: boolean };
+/** `requirements`: progress in the plan's MSc programme (PLAN-13), null when the programme or intake has no rules. */
+export type Checked = { issues: Issue[]; ects: { term: string; ects: number }[]; truncated: boolean; requirements: Requirements | null };
 
 /** PLAN-05: every check on the plan as it is now (validate_plan). Grades are never sent. */
 export async function checkPlan(raw: unknown): Promise<Checked | Failed> {
@@ -93,6 +95,7 @@ export async function checkPlan(raw: unknown): Promise<Checked | Failed> {
       })),
       ects: out.ects_by_term.map((t) => ({ term: t.term, ects: t.ects })),
       truncated: out.issues_truncated,
+      requirements: out.requirements ?? null,
     };
   });
 }
