@@ -108,6 +108,19 @@
   --terrain-floor: light-dark(#e4e5ee, #0a1442);
   --terrain-edge: light-dark(#02092f33, #02092f80);
 
+  /* Programme-category colours (ADR-014, DESIGN.md "Programme ring"): DTU's own, the ONE exception to the study-line rules.
+     Use them only in components/programme-ring.tsx and the requirements panel's category dots; never for other charts, the
+     board or text. Solid = passed ECTS, tint = planned-but-not-passed (drawn hatched, so it also differs from the track
+     without colour). Raw hues are below 3:1 on some surfaces (ADR-014): text labels and the table carry the meaning. */
+  --cat-programme: #2f3eea;
+  --cat-programme-tint: light-dark(#a1a8f6, #1b29a4);
+  --cat-foundation: #1fd082;
+  --cat-foundation-tint: light-dark(#9aeac7, #12796b);
+  --cat-elective: #fc7634;
+  --cat-elective-tint: light-dark(#fec1a4, #8c4840);
+  --cat-thesis: #e83f48;
+  --cat-thesis-tint: light-dark(#f5a9ad, #81294b);
+
   /* Bit grid: navy home, so these never flip */
   --bit-0: #17225d;
 
