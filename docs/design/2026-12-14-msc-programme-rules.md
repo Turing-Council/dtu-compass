@@ -137,7 +137,7 @@ Group(id, label, codes: [str], also_before: {Term: [str]},   # older-intake addi
 
 ### Data: reviewed files in the package
 
-- **Files.** `backend/dtuca/curricula/<programme_code>.yaml`: the base lists plus `also_before` additions. They are written by hand from the specification and reviewed in a PR. A wrong rule would tell a student they're on track when they aren't, and the rules are prose, so we don't scrape them.
+- **Files.** `backend/dtuca/curricula/<programme_code>.json`: the base lists plus `also_before` additions. They are written by hand from the specification and reviewed in a PR. A wrong rule would tell a student they're on track when they aren't, and the rules are prose, so we don't scrape them.
 - **Loading.** The api loads the files at start-up into an immutable map, and they deploy on merge (ADR-008). There is no table and no migration: ADR-005 already rejected release-bound storage for reviewed content because fixes then wait for a release.
 - **Checks.**
   - CI validates each file against the domain model.
@@ -152,7 +152,7 @@ Group(id, label, codes: [str], also_before: {Term: [str]},   # older-intake addi
   - the categories, groups, codes, rule sentences and notes for that intake;
   - or "not covered for this intake".
 
-  It is public `GET`, cached with a short `s-maxage` and purged on deploy. It cannot use the `release` tag, because the rules are not release-bound.
+  It is public `GET` with the standard 5-minute `s-maxage`. The rules are not release-bound, so the ETag carries a fingerprint of the rule files and a fix shows within `s-maxage` of the deploy. The `release` cache tag stays on the response (a per-tool tag would need new REST plumbing).
 - **`validate_plan`** returns `requirements` (the progress above) when the plan's programme is covered.
   - Its description changes to: progress per category, not a graduation verdict.
   - The ad-hoc `groups` argument stays.
@@ -212,7 +212,7 @@ Thesis red is also close to the `error` colour.
 |---|---|---|
 | 0 | ADR-014 (Accepted 2026-12-14): rule model, reviewed files in the package, colour exceptions. On acceptance: a DESIGN.md line pointing to it, and spec updates: CAT-16 (source is dtu.dk and student.dtu.dk, not the login-gated sdb.dtu.dk), PLAN-06 P2, and a new PLAN-13 (programme progress and requirements) | Maintainer approves |
 | 1 | `domain/curriculum.py`: model, `evaluate`, level rules, issues; `CourseInfo.levels`; the dedup fix | Tests above pass; ≥ 90% coverage |
-| 2 | CSE YAML (base plus 3 `also_before` steps), loader, CI schema check, pipeline warning on missing codes | The file loads, and a missing code hides CSE with a warning |
+| 2 | CSE JSON file (base plus 3 `also_before` steps), loader, CI schema check, pipeline warning on missing codes | The file loads, and a missing code hides CSE with a warning |
 | 3 | `get_curriculum`, `validate_plan.requirements`, `get_dataset_info.programmes`, capabilities row, regenerated client | REST and MCP parity tests; an agent gets rules and progress in 2 calls |
 | 4 | Web: picker, ring, requirements panel, board tags, en/da | e2e: pick CSE (Sept 2025 intake), add 12100 + 38400, and foundation is full; check with 3 CSE students |
 | 5 | Other MSc programmes: DTU Compute's (MMC, HCAI, Business Analytics) first, then by size. Add `includes` for EE, "at least two groups" and packages only when needed. Build the drift check and draft generator here | Each file is reviewed against its specification by a person |

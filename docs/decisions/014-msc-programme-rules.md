@@ -44,7 +44,7 @@ These are the same values DESIGN.md uses as study-line accents (CSE, AS, HCAI) a
 
 ## Decision
 
-1. **Rules are hand-written, reviewed YAML files in the backend package** (`backend/dtuca/curricula/<study-line code>.yaml`). They are not scraped.
+1. **Rules are hand-written, reviewed JSON files in the backend package** (`backend/dtuca/curricula/<study-line code>.json`; the backend has no YAML library). They are not scraped.
    - Each file holds a base curriculum plus `also_before` additions for older intakes.
    - The api loads the files at start-up and they deploy on merge (ADR-008).
    - There is no table and no migration, so a correction doesn't wait for a release (the reason ADR-005 gives).

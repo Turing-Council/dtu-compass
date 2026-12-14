@@ -165,7 +165,7 @@ def create_app(
         cache = {"Cache-Control": "public, max-age=300"} if auth.configured_origin() else NO_STORE
         return JSONResponse(auth.resource_metadata(auth.public_origin()), headers=cache)
 
-    mount_rest(app, registry)
+    mount_rest(app, registry)  # also loads the rule files: a malformed one stops the server here
     if web_auth.enabled():  # off: none of /api/auth/* exists
         app.include_router(web_auth.router)
     app.include_router(assistant.router)
