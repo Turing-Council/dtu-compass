@@ -19,6 +19,12 @@ CAPABILITIES: dict[str, tuple[str, ...]] = {
     "Valid values for every filter": ("get_dataset_info",),
     "Recommender: basket, interests, breakdown, unlocked courses": ("recommend_courses",),
     "Studieplan paste import": ("parse_study_planner_text", "create_plan", "edit_plan"),
+    "MSc programme rules and progress ring, category of each course": (
+        "get_curriculum",
+        "validate_plan",
+        "get_plan",
+        "get_dataset_info",
+    ),
     "Local plan: checks, link export, link import": ("validate_plan", "make_plan_link"),
     "Create, duplicate, fork, start from a template": ("create_plan", "get_shared_plan"),
     "Add, move, remove, status, grade, suggested, title, tags, ECTS target": ("edit_plan",),

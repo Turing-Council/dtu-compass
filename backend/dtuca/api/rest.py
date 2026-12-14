@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, create_model
 
 from dtuca.api.clientip import client_ip
 from dtuca.api.web_auth import current_web_user, with_web_user
+from dtuca.catalogue.curricula import fingerprint
 from dtuca.tools.registry import (
     REGISTRY,
     CallerKind,
@@ -105,9 +106,13 @@ def _signature(**params: Any) -> inspect.Signature:
 def _get_route(defn: ToolDef) -> Any:
     flat, groups = flatten(defn.input_model, defn.post_fields)
 
-    # A response changes with the release or with the tool's published shape; the path and
-    # query are in the tag too so it stays correct where a tag is shared across URLs.
-    shape = f"{version('dtuca')}|{defn.input_schema()}|{defn.output_schema()}|{defn.description}"
+    # A response changes with the release or with the tool's published shape (or, for
+    # get_curriculum, the rule files, which change on deploy); the path and query are in the tag
+    # too so it stays correct where a tag is shared across URLs.
+    shape = (
+        f"{version('dtuca')}|{fingerprint()}|{defn.input_schema()}|{defn.output_schema()}|"
+        f"{defn.description}"
+    )
 
     async def endpoint(request: Request, params: BaseModel) -> Response:
         ctx = _context(request)
