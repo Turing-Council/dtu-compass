@@ -600,6 +600,18 @@ def test_group_sums_count_every_non_failed_item_once() -> None:
     assert got["low"] == (5.0, 5.0, ("01001",))
 
 
+def test_group_sums_count_a_duplicate_code_once_keeping_the_passed_copy() -> None:
+    v = view(info("01001"), info("01002"))
+    items = [
+        item("a", "01001", "2027-autumn"),
+        item("b", "01001", "2028-autumn", status=Status.PASSED),
+        item("c", "01002", "2027-autumn"),
+        item("d", "01002", "2028-autumn"),
+    ]
+    got = run(items, v, groups={"g": ["01001", "01002"]}).ects_by_group[0]
+    assert (got.ects, got.passed_ects, got.codes_in_plan) == (10.0, 5.0, ("01001", "01002"))
+
+
 def test_issues_come_in_term_order() -> None:
     v = view(info("01001", offered=(A,), slots=("E1A",)))
     items = [item("late", "01001", "2029-spring"), item("early", "01001", "2027-spring")]
