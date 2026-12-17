@@ -93,11 +93,13 @@ test("the bare page opens with a row that says why; cards keep n in each value's
 test("+ Plan adds the course to a plan in one tap; More like this fills the basket row", async ({ page }) => {
   await hydrated(page, "/search?q=00105");
   const card = results(page).locator("li", { hasText: "00105" }).first();
-  await card.getByRole("link", { name: "+ Plan" }).click();
+  const plan = card.getByRole("link", { name: "Plan", exact: true });
+  await plan.click();
+  await expect(plan).toHaveAttribute("data-done", ""); // T1: "+" became a check, one pulse
   await expect(page.getByText(/^Added 00105 to “My plan”, \w+ \d{4}\./)).toBeVisible();
   const items = await page.evaluate(() => JSON.parse(localStorage.getItem("plans") ?? "{}").plans?.[0]?.versions?.at(-1)?.plan?.items?.map((i: { code: string }) => i.code));
   expect(items).toEqual(["00105"]);
-  await card.getByRole("link", { name: "+ Plan" }).click();
+  await plan.click();
   await expect(page.getByText("00105 is already in “My plan”.")).toBeVisible();
 
   await card.getByRole("link", { name: "More like this" }).click();
@@ -111,14 +113,18 @@ test("+ Plan adds the course to a plan in one tap; More like this fills the bask
 test("+ Compare fills a tray that survives a reload and links to /compare", async ({ page }) => {
   await hydrated(page, "/search");
   const cards = results(page).locator("ol > li");
-  await cards.nth(0).getByRole("link", { name: "+ Compare" }).click();
-  await cards.nth(1).getByRole("link", { name: "+ Compare" }).click();
+  const first = cards.nth(0).getByRole("link", { name: "Compare", exact: true });
+  await first.click();
+  await cards.nth(1).getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(first).toHaveAttribute("data-done", "");
   const tray = page.getByRole("region", { name: "Compare tray" });
   await expect(tray.getByRole("link", { name: "Compare 2" })).toHaveAttribute("href", /^\/compare\?c=\w+,\w+$/);
   await page.reload({ waitUntil: "networkidle" });
   await expect(tray.getByRole("link", { name: "Compare 2" })).toBeVisible();
+  await expect(first).toHaveAttribute("data-done", "still"); // already in the tray at load: a check, no pulse
   await tray.getByRole("button", { name: "Clear" }).click();
   await expect(tray.getByRole("link", { name: /^Compare \d/ })).toHaveCount(0);
+  await expect(first).not.toHaveAttribute("data-done"); // back to "+"
 });
 
 test("Not this hides a course and is a removable chip", async ({ page }) => {
@@ -152,4 +158,17 @@ test("rendering Explore logs no server-action serialisation error", async ({ req
   test.skip(!existsSync(log), "the web server was started outside this config");
   for (const path of ["/search", "/search?q=algorithms", "/search?like=00105", "/da/search"]) expect((await request.get(path)).status()).toBe(200);
   expect(readFileSync(log, "utf8")).not.toContain("Failed to serialize");
+});
+
+test("Hick (T9): the order shows once a sort is chosen; ECTS and department sit under More filters", async ({ page }) => {
+  await hydrated(page, "/search?q=algorithms");
+  await expect(page.getByLabel("Order")).toHaveCount(0);
+  await page.getByLabel("Sort by").selectOption("title");
+  await expect(page).toHaveURL(/sort=title/);
+  await expect(page.getByLabel("Order")).toBeVisible();
+  const more = page.locator("#filters details"); // More filters
+  await expect(more).not.toHaveAttribute("open");
+  await expect(more.getByRole("group", { name: "Department" })).toBeAttached();
+  await page.goto("/search?q=algorithms&ects_min=5");
+  await expect(more).toHaveAttribute("open", ""); // a set filter inside keeps it open
 });

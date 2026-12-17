@@ -11,7 +11,7 @@ import { readState, searchHref, type SearchState } from "@/lib/search-params";
 import { interpret, personalRows } from "./actions";
 
 const TRAY_KEY = "compare";
-const DEBOUNCE_MS = 400;
+const DEBOUNCE_MS = 250; // T10: short enough to feel live; the field shows a spinner from the first keystroke
 
 const record = (sp: URLSearchParams) => {
   const out: Record<string, string[]> = {};
@@ -37,6 +37,8 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
   const router = useRouter();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
+  // Typed words waiting for the debounce or for parse_search_intent (before the navigation's own `pending`).
+  const [reading, setReading] = useState(false);
   const [note, setNote] = useState<{ read: string[]; unused: string[]; plan: boolean } | null>(null);
   const [status, setStatus] = useState<ReactNode>(null);
   const [tray, setTray] = useState<string[]>([]);
@@ -59,6 +61,10 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
     results?.setAttribute("aria-busy", String(pending));
     results?.toggleAttribute("data-pending", pending);
   }, [pending]);
+  // The field's magnifier becomes a spinner while words are read or results load (IconSwap in page.tsx).
+  useEffect(() => {
+    document.querySelector("#search-form label .icon-swap")?.toggleAttribute("data-on", pending || reading);
+  }, [pending, reading]);
 
   // The form follows the URL after a soft navigation (its fields are uncontrolled server markup).
   const query = params.toString();
@@ -94,6 +100,14 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
 
     async function read(text: string) {
       const id = ++latest.current;
+      setReading(true);
+      try {
+        await understand(text, id);
+      } finally {
+        if (id === latest.current) setReading(false);
+      }
+    }
+    async function understand(text: string, id: number) {
       if (!text.trim()) {
         const { state } = applyIntent(stateNow(), fromText.current, { query: null, chips: [] });
         fromText.current = [];
@@ -115,6 +129,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onInput = () => {
+      setReading(true);
       clearTimeout(timer);
       timer = setTimeout(() => void read(box.value), DEBOUNCE_MS);
     };
@@ -154,7 +169,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
 
   // + Plan, + Compare and More like this, on any card (results and rows alike): one listener for the whole page.
   useEffect(() => {
-    function addToPlan(code: string, periods: string[]) {
+    function addToPlan(code: string, periods: string[], a: HTMLElement) {
       const { store, newer } = loadStore(localStorage);
       if (newer) return setStatus(s.newer);
       const active = store.plans.find((p) => p.id === store.active) ?? null;
@@ -164,6 +179,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
       const res = addCourse(store, active?.id ?? null, code, term, `+ ${code} · ${termName(term, locale)}`, { id: crypto.randomUUID(), title: s.untitled, label: s.create }, Date.now());
       if (!res) return setStatus(s.tooMany);
       if (!saveStore(localStorage, res.store)) return setStatus(s.saveError);
+      a.dataset.done = ""; // T1: "+" turns into a drawn check and the button pulses once
       setStatus(
         <>
           {fill(s.added, { code, plan: title, term: termName(term, locale) })}{" "}
@@ -173,9 +189,10 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
         </>,
       );
     }
-    function addToTray(code: string) {
+    function addToTray(code: string, a: HTMLElement) {
       const { codes, full } = addCompare(readTray(localStorage.getItem(TRAY_KEY)), code);
       if (full) return setStatus(s.full);
+      if (!a.dataset.done) a.dataset.done = "";
       setStatus(null);
       setTray(codes);
       try {
@@ -189,6 +206,10 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
       const a = e.target instanceof Element ? e.target.closest<HTMLElement>("a[data-plan], a[data-compare], a[data-like]") : null;
       if (!a) return;
       if (a.dataset.like) {
+        // T20: the thumb fills and squashes while the next results load (the old page stays up during the transition).
+        a.dataset.on = "";
+        a.dataset.pop = "";
+        a.addEventListener("animationend", () => delete a.dataset.pop, { once: true });
         // The link itself navigates (next/link); keep the course in the basket for "More like your basket" (REC-07).
         try {
           const next = withBasketCode(localStorage.getItem(BASKET_KEY), a.dataset.like);
@@ -199,12 +220,24 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
         return;
       }
       e.preventDefault();
-      if (a.dataset.compare) addToTray(a.dataset.compare);
-      else if (a.dataset.plan) addToPlan(a.dataset.plan, (a.dataset.periods ?? "").split(" ").filter(Boolean));
+      if (a.dataset.compare) addToTray(a.dataset.compare, a);
+      else if (a.dataset.plan) addToPlan(a.dataset.plan, (a.dataset.periods ?? "").split(" ").filter(Boolean), a);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   }, [s, locale, prefix]);
+
+  // + Plan / + Compare show what is already in the plan or the tray as done, without the pulse ("still"); a course
+  // taken out of the tray goes back to "+". Again after each navigation (new cards).
+  useEffect(() => {
+    const { store } = loadStore(localStorage);
+    const active = store.plans.find((p) => p.id === store.active);
+    const inPlan = new Set(active ? current(active).items.map((i) => i.code) : []);
+    for (const a of document.querySelectorAll<HTMLElement>("a[data-plan], a[data-compare]")) {
+      if (a.dataset.plan ? inPlan.has(a.dataset.plan) : tray.includes(a.dataset.compare ?? "")) a.dataset.done ??= "still";
+      else delete a.dataset.done;
+    }
+  }, [tray, query]);
 
   // Above the assistant dock when the page has one.
   const shown = tray.length > 0 || status !== null;
@@ -244,7 +277,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
         <div
           ref={trayBox}
           hidden={!shown}
-          className="pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg transition-[opacity,transform] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0"
+          className="pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-float transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0"
         >
           <p aria-live="polite" className="basis-full text-caption empty:hidden">
             {status}
@@ -253,13 +286,13 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
             <>
               <ul className="flex min-w-0 flex-1 flex-wrap gap-2">
                 {tray.map((code) => (
-                  <li key={code} className="inline-flex h-11 items-center gap-1 rounded-full border pl-3 sm:h-9">
+                  <li key={code} className="inline-flex h-11 items-center gap-1 rounded-full border pl-3 tabular-nums sm:pointer-fine:h-9">
                     <span className="label-mono">{code}</span>
                     <button
                       type="button"
                       onClick={() => saveTray(tray.filter((c) => c !== code))}
                       aria-label={fill(s.remove, { code })}
-                      className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground sm:size-9"
+                      className="tactile-sm inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground sm:pointer-fine:size-9"
                     >
                       <span aria-hidden>×</span>
                     </button>
