@@ -106,6 +106,9 @@ test("phone: moving a card into a folded semester unfolds it and focuses the car
   await expect(first).toHaveAttribute("aria-expanded", "false");
 
   await page.getByRole("button", { name: /^Edit 00102/ }).click();
+  // The sheet lists the card's term and the next three; earlier and later terms are behind "More terms" (T9).
+  await expect(page.getByRole("dialog").getByRole("button", { name: new RegExp(`^Autumn ${y}`) })).toBeHidden();
+  await page.getByRole("dialog").getByText(/^More terms \(\d+\)$/).click();
   await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^Autumn ${y}`) }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(first).toHaveAttribute("aria-expanded", "true");

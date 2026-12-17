@@ -205,6 +205,42 @@ test.describe("planner", () => {
     await expect(page.getByText("This link has no plan in it.")).toBeVisible();
   });
 
+  test("the summer switch, a keyboard-opened Add panel that doesn't animate, and a Move under reduced motion (T7, T11, T2)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/plan");
+    await page.getByRole("button", { name: "Start blank" }).click();
+    // "Show July and August" is a switch now (it was a pressed button).
+    const summer = page.getByRole("switch", { name: "Show July and August" });
+    await expect(summer).not.toBeChecked();
+    await expect(page.locator("[data-term$='-jul']")).toHaveCount(0);
+    await summer.click();
+    await expect(summer).toBeChecked();
+    await expect(page.locator("[data-term$='-jul']").first()).toBeAttached();
+    await summer.click();
+    await expect(page.locator("[data-term$='-jul']")).toHaveCount(0);
+
+    // Opened from the keyboard, the Add panel just appears: no entry animation on it or on its field.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const firstTerm = page.locator("[data-term]").first();
+    await firstTerm.getByRole("button", { name: /^Add course to/ }).focus();
+    await page.keyboard.press("Enter");
+    const search = page.getByRole("combobox", { name: /^Add course to/ });
+    await expect(search).toBeFocused();
+    expect(await search.evaluate((el) => el.closest(".bg-popover")!.getAnimations({ subtree: true }).length)).toBe(0);
+    await search.fill("algo");
+    await page.getByRole("option", { name: /00105/ }).click();
+
+    // Reduced motion: Move still moves the card and focus follows it; nothing glides.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByRole("button", { name: /^Edit 00105/ }).click();
+    const move = page.getByRole("combobox", { name: "Move to…" });
+    const next = await move.locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).find((v) => v.endsWith("-jan")));
+    await move.selectOption(next!);
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    const moved = page.locator("[data-term$='-jan']").first().getByRole("button", { name: /^Edit 00105/ });
+    await expect(moved).toBeFocused();
+  });
+
   test("API down: the plan stays editable and the checks say they are paused", async ({ page }) => {
     await page.goto(`${DOWN}/plan`);
     await expect(page.getByText("Checks paused").first()).toBeVisible(); // template list unavailable: the card stays, with the paused message
