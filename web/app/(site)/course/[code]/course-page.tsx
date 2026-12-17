@@ -6,6 +6,9 @@ import { type CSSProperties, type ReactNode, Suspense } from "react";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution } from "@/components/grade-distribution";
 import { JsonLd } from "@/components/json-ld";
+import { LinkPending } from "@/components/link-pending";
+import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
+import { RevealOnce } from "@/components/reveal-once";
 import { SafeHtml } from "@/components/safe-html";
 import { SampleSize } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
@@ -146,22 +149,27 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
               <nav aria-label={c18.crumbs}>
                 <ol className="label-mono flex items-center gap-2 text-muted-foreground">
                   <li className="inline-flex items-center gap-2">
-                    <Link href={href("/search")} className="inline-flex min-h-6 items-center hover:text-foreground">
+                    <Link href={href("/search")} className="inline-flex min-h-6 items-center hover:text-foreground pointer-coarse:min-h-11">
                       {c18.courses}
                     </Link>
                   </li>
                   <li aria-hidden>/</li>
                   <li aria-current="page" className="text-foreground">
-                    {c.code}
+                    {/* T2: the card's code chip and title morph into these (Link transitionTypes={[TO_COURSE]} on the card). */}
+                    <CourseTransition code={c.code} part="code">
+                      <span className="inline-block">{c.code}</span>
+                    </CourseTransition>
                   </li>
                 </ol>
               </nav>
               <span className="label-mono text-muted-foreground">{c.academic_year}</span>
               {c.discontinued && <Badge variant="warning">{c18.discontinued}</Badge>}
             </div>
-            <h1 className="mt-3 text-h1 text-balance hyphens-auto [overflow-wrap:anywhere]" lang={primaryLang}>
-              {primary}
-            </h1>
+            <CourseTransition code={c.code} part="title">
+              <h1 className="mt-3 w-fit text-h1 text-balance hyphens-auto [overflow-wrap:anywhere]" lang={primaryLang}>
+                {primary}
+              </h1>
+            </CourseTransition>
             {secondary && secondary !== primary && (
               <p lang={secondaryLang} className="mt-1 text-muted-foreground hyphens-auto [overflow-wrap:anywhere]">
                 {secondary}
@@ -224,7 +232,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         {plainText(text?.description_untrusted) && (
           <p className="mt-6 max-w-3xl text-pretty text-muted-foreground">
             {plainText(text?.description_untrusted, 280)}{" "}
-            <a href="#official" className="inline-flex min-h-6 items-center text-link underline">
+            <a href="#official" className="hit-pad inline-flex min-h-6 items-center text-link underline">
               {c18.readFull}
             </a>
           </p>
@@ -244,10 +252,10 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         <Suspense fallback={<BeforePanel c={c} titles={null} i18n={i18n} i={tile} />}>
           <StreamedBefore c={c} titles={titlesCall} i18n={i18n} i={tile++} />
         </Suspense>
-        <Panel id="week" title={c18.week} i={tile++} className="lg:col-span-8">
-          <Week c={c} i18n={i18n} />
+        <Panel id="week" code={c.code} title={c18.week} i={tile++} className="lg:col-span-8">
+          <Week c={c} i18n={i18n} revealKey={`week:${c.code}`} />
         </Panel>
-        <Panel id="details" title={c18.details} i={tile++} className="lg:col-span-4">
+        <Panel id="details" code={c.code} title={c18.details} i={tile++} className="lg:col-span-4">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
             <Fact label={c18.exam}>
               {c.exam_forms.length ? c.exam_forms.map(label).join(", ") : null}
@@ -267,26 +275,27 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
         {hasGrades && (
           <Panel
             id="grades"
+            code={c.code}
             title={c18.grades}
             i={tile++}
             className={hasWorkload ? "lg:col-span-8" : "lg:col-span-12"}
             meta={<TermPicker history={history} selected={term} base={href(`/course/${c.code}${yearPath}`)} i18n={i18n} />}
           >
-            <Grades history={history} selected={term} i18n={i18n} thresholds={thresholds} />
+            <Grades code={c.code} history={history} selected={term} i18n={i18n} thresholds={thresholds} />
           </Panel>
         )}
         {hasWorkload && (
-          <Panel id="workload" title={c18.workload} i={tile++} className={hasGrades ? "lg:col-span-4" : "lg:col-span-12"}>
+          <Panel id="workload" code={c.code} title={c18.workload} i={tile++} className={hasGrades ? "lg:col-span-4" : "lg:col-span-12"}>
             <Workload ev={ev} i18n={i18n} thresholds={thresholds} />
           </Panel>
         )}
         {hasEvals && (
-          <Panel id="evaluations" title={c18.evaluations} i={tile++} className="lg:col-span-12">
-            <Evaluations ev={ev} i18n={i18n} thresholds={thresholds} />
+          <Panel id="evaluations" code={c.code} title={c18.evaluations} i={tile++} className="lg:col-span-12">
+            <Evaluations code={c.code} ev={ev} i18n={i18n} thresholds={thresholds} />
           </Panel>
         )}
         {hasGrades && (
-          <Panel id="terms" title={c18.allTerms} i={tile++} className="lg:col-span-12">
+          <Panel id="terms" code={c.code} title={c18.allTerms} i={tile++} className="lg:col-span-12">
             <HistoryTable history={history} i18n={i18n} thresholds={thresholds} />
           </Panel>
         )}
@@ -312,7 +321,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
                   </p>
                   <p className="text-caption font-normal text-muted-foreground">
                     {tc.role === "main" ? c18.responsible : c18.coResponsible} ·{" "}
-                    <Link href={href(`/search?${new URLSearchParams({ teacher: tc.person_id, tname: tc.name })}`)} className="inline-flex min-h-6 items-center text-link underline">
+                    <Link href={href(`/search?${new URLSearchParams({ teacher: tc.person_id, tname: tc.name })}`)} className="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11">
                       {c18.theirCourses}
                     </Link>
                   </p>
@@ -344,19 +353,19 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       <Section id="sources" title={c18.sources}>
         <ul className="flex flex-col gap-2">
           <li>
-            <a href={c.links.kurser_url} className="inline-flex min-h-6 items-center text-link underline">
+            <a href={c.links.kurser_url} className="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11">
               {c18.srcKurser}
             </a>
           </li>
           {c.links.grades_url && (
             <li>
-              <a href={c.links.grades_url} className="inline-flex min-h-6 items-center text-link underline">
+              <a href={c.links.grades_url} className="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11">
                 {c18.srcGrades}
               </a>
             </li>
           )}
           <li>
-            <a href="https://evaluering.dtu.dk/CourseSearch" className="inline-flex min-h-6 items-center text-link underline">
+            <a href="https://evaluering.dtu.dk/CourseSearch" className="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11">
               {c18.srcEvals}
             </a>{" "}
             <span className="text-caption text-muted-foreground">{c18.srcEvalsHint(c.code)}</span>
@@ -377,25 +386,28 @@ async function Similar({ call, code, i18n, thresholds }: { call: Promise<Recomme
   const { t, locale, tag, href } = i18n;
   const c18 = t.course;
   return (
-    <Section id="similar" title={c18.similar}>
+    // Streamed in over SimilarSkeleton's space (T15 handoff). Only the wide-screen rows are named for the row → course
+    // morph (T2): the phone list renders the same codes (hidden), and a name may be used once per page.
+    <Section id="similar" title={c18.similar} className="handoff">
       <p className="text-caption font-normal text-muted-foreground">{c18.similarHint}</p>
       {/* Wide screens: search rows. Phones: two compact lines each (a search row is about six lines there). */}
       <div className="mt-4 hidden lg:block">
         <CourseRowHeader i18n={i18n} />
         <ol>
           {similar.map((s) => (
-            <CourseRow key={s.code} c={s} i18n={i18n} thresholds={thresholds} plainLink />
+            <CourseRow key={s.code} c={s} i18n={i18n} thresholds={thresholds} transitionName />
           ))}
         </ol>
       </div>
       <ol className="mt-3 lg:hidden">
         {similar.map((s) => (
-          <li key={s.code} className="border-b py-2.5">
-            <a href={href(`/course/${s.code}`)} className="group block text-pretty">
+          <li key={s.code} className="relative border-b py-2.5">
+            <Link prefetch={false} href={href(`/course/${s.code}`)} transitionTypes={[TO_COURSE]} className="group block text-pretty pointer-coarse:min-h-11">
               <span className="label-mono mr-2 text-muted-foreground">{s.code}</span>
               <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">{pick(locale, s.title_en, s.title_da) ?? s.code}</span>
-            </a>
-            <span className="mt-0.5 block text-caption font-normal text-muted-foreground">
+              <LinkPending className="inset-x-0 bottom-0" />
+            </Link>
+            <span className="mt-0.5 block text-caption font-normal text-muted-foreground tabular-nums">
               {[
                 s.ects != null && `${ects(s.ects, tag)} ECTS`,
                 s.offered_periods.map((p) => periodLabel(p, t.periods)).join(", "),
@@ -408,7 +420,7 @@ async function Similar({ call, code, i18n, thresholds }: { call: Promise<Recomme
         ))}
       </ol>
       <p className="mt-4">
-        <Link href={`${href("/search")}?like=${code}`} className="inline-flex min-h-6 items-center text-link underline">
+        <Link href={`${href("/search")}?like=${code}`} className="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11">
           {c18.moreLikeThis(code)}
         </Link>
       </p>
@@ -434,9 +446,9 @@ function SimilarSkeleton() {
   );
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Section({ id, title, className, children }: { id: string; title: string; className?: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="mt-12 scroll-mt-4 border-t pt-6">
+    <section id={id} aria-labelledby={`${id}-h`} className={cn("mt-12 scroll-mt-4 border-t pt-6", className)}>
       <h2 id={`${id}-h`} className="mb-5 text-h2">
         {title}
       </h2>
@@ -445,10 +457,26 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-/** A bento tile: a section under a hairline (no card: I-2), its heading with optional controls on the right (`meta`), revealed `i`-th in the stagger. */
-function Panel({ id, title, meta, i, className, children }: { id: string; title: string; meta?: ReactNode; i: number; className?: string; children: ReactNode }) {
+/**
+ * A bento tile: a section under a hairline (no card: I-2), its heading with optional controls on the right (`meta`),
+ * revealed `i`-th in the stagger. Below the fold its hairline draws left to right once when it scrolls in (T5).
+ * `still`: no entrance (a streamed tile replacing its fallback, which already revealed).
+ */
+function Panel({ id, code, title, meta, i, still, className, children }: { id: string; code: string; title: string; meta?: ReactNode; i: number; still?: boolean; className?: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className={cn("reveal min-w-0 scroll-mt-4 border-t pt-5", className)} style={{ "--i": i } as CSSProperties}>
+    <RevealOnce
+      as="section"
+      k={`line:${code}:${id}`}
+      attr="data-line"
+      id={id}
+      aria-labelledby={`${id}-h`}
+      className={cn(
+        "relative min-w-0 scroll-mt-4 pt-5 before:absolute before:inset-x-0 before:top-0 before:h-px before:origin-left before:bg-border before:transition-[scale] before:duration-400 data-[line=pending]:before:scale-x-0",
+        !still && "reveal",
+        className,
+      )}
+      style={{ "--i": i } as CSSProperties}
+    >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h2 id={`${id}-h`} className="text-xl font-semibold tracking-[-0.01em]">
           {title}
@@ -456,7 +484,7 @@ function Panel({ id, title, meta, i, className, children }: { id: string; title:
         {meta}
       </div>
       {children}
-    </section>
+    </RevealOnce>
   );
 }
 
@@ -469,13 +497,26 @@ const percent = (value: string | null, i18n: I18n) => `${value}${i18n.locale ===
 
 function Ring({ value, className, children }: { value: number | null; className?: string; children: ReactNode }) {
   const r = 42;
-  const around = 2 * Math.PI * r;
+  const v = value == null ? 0 : Math.min(1, value);
   return (
     <div className={cn("relative shrink-0", className)}>
       <svg viewBox="0 0 100 100" aria-hidden className="size-full -rotate-90">
         <circle cx="50" cy="50" r={r} fill="none" strokeWidth="6" className="stroke-chart-track" />
         {value != null && value > 0 && (
-          <circle cx="50" cy="50" r={r} fill="none" strokeWidth="6" strokeLinecap="round" className="stroke-chart-bar" strokeDasharray={`${Math.min(1, value) * around} ${around}`} />
+          // pathLength 1: the dash is the share. While its list waits below the fold ([data-draw=pending]) the dash is
+          // pushed out of view, then slides in (stroke-dashoffset: paint only, on a tiny SVG, once).
+          <circle
+            cx="50"
+            cy="50"
+            r={r}
+            fill="none"
+            strokeWidth="6"
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray={`${v} 1`}
+            style={{ "--v": v } as CSSProperties}
+            className="stroke-chart-bar transition-[stroke-dashoffset,opacity] duration-400 in-data-[draw=pending]:[stroke-dashoffset:var(--v)] in-data-[draw=pending]:opacity-0"
+          />
         )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
@@ -534,19 +575,19 @@ function Workload({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18
  * "Before you start": the prerequisite graph (courses only), then the no-double-credit courses and DTU's free-text
  * hints side by side. `titles` null renders placeholder bars for the node titles (the Suspense fallback).
  */
-function BeforePanel({ c, titles, i18n, i }: { c: Course; titles: Map<string, string> | null; i18n: I18n; i: number }) {
+function BeforePanel({ c, titles, i18n, i, streamed }: { c: Course; titles: Map<string, string> | null; i18n: I18n; i: number; streamed?: boolean }) {
   const c18 = i18n.t.course;
   const hints = c.prerequisite_hints ?? [];
   return (
-    <Panel id="before" title={c18.before} i={i} className="lg:col-span-12">
-      <PrereqGraph c={c} titles={titles} i18n={i18n} title={title(c, i18n.locale)} />
+    <Panel id="before" code={c.code} title={c18.before} i={i} still={streamed} className="lg:col-span-12">
+      <PrereqGraph c={c} titles={titles} fade={streamed} i18n={i18n} title={title(c, i18n.locale)} />
       {(c.point_lock_codes.length > 0 || hints.length > 0) && (
         <div className="mt-6 grid gap-6 border-t pt-6 md:grid-cols-2">
           {c.point_lock_codes.length > 0 && (
             <section>
               <h3 className="label-mono text-muted-foreground">{c18.pointLock}</h3>
               <p className="mt-1 mb-3 text-caption text-muted-foreground">{c18.pointLockHint}</p>
-              <Chips codes={c.point_lock_codes} titles={titles} i18n={i18n} />
+              <Chips codes={c.point_lock_codes} titles={titles} fade={streamed} i18n={i18n} />
             </section>
           )}
           {hints.length > 0 && (
@@ -562,11 +603,12 @@ function BeforePanel({ c, titles, i18n, i }: { c: Course; titles: Map<string, st
 }
 
 async function StreamedBefore({ titles, ...rest }: { c: Course; titles: Promise<Map<string, string>>; i18n: I18n; i: number }) {
-  return <BeforePanel {...rest} titles={await titles} />;
+  // Replaces the fallback in place: no second entrance, only the titles fade in over their placeholder bars (T15).
+  return <BeforePanel {...rest} titles={await titles} streamed />;
 }
 
 async function StreamedChips({ codes, titles, i18n }: { codes: string[]; titles: Promise<Map<string, string>>; i18n: I18n }) {
-  return <Chips codes={codes} titles={await titles} i18n={i18n} inline />;
+  return <Chips codes={codes} titles={await titles} fade i18n={i18n} inline />;
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -575,7 +617,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="label-mono text-muted-foreground">{label}</dt>
-      <dd className="mt-1 [overflow-wrap:anywhere]">{children}</dd>
+      <dd className="mt-1 tabular-nums [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
@@ -638,12 +680,13 @@ function islandStrings({ t }: I18n): Record<string, string> {
   return {
     ...Object.fromEntries((["addToPlan", "choosePlan", "chooseTerm", "newPlanOption", "add", "addedTo", "openPlan", "alreadyIn", "saved", "untitled", "create", "notOffered", "saveError", "newerStore"] as const).map((k) => [k, p[k]])),
     inPlan: t.plan.inPlan,
+    added: t.common.added,
     passedChip: t.plan.passedChip,
   };
 }
 
 /** Prerequisite-graph nodes: glass chips with the code and title. `titles` null: a placeholder bar while titles load. */
-function Chips({ codes, titles, inline, joiner, i18n }: { codes: string[]; titles: Map<string, string> | null; inline?: boolean; joiner?: string; i18n: I18n }) {
+function Chips({ codes, titles, inline, joiner, fade, i18n }: { codes: string[]; titles: Map<string, string> | null; inline?: boolean; joiner?: string; fade?: boolean; i18n: I18n }) {
   const chips = codes.map((code, i) => {
     const t = titles?.get(code);
     return (
@@ -653,11 +696,12 @@ function Chips({ codes, titles, inline, joiner, i18n }: { codes: string[]; title
           href={i18n.href(`/course/${code}`)}
           title={t ? `${code} ${t}` : code}
           data-plan-chip={code}
-          className="inline-flex min-w-0 max-w-full items-baseline gap-2 rounded-md border bg-glass px-2.5 py-1.5 text-caption transition-colors hover:border-border-hover hover:bg-glass-hover"
+          className="tactile-sm relative inline-flex min-w-0 max-w-full items-baseline gap-2 rounded-md border bg-glass px-2.5 py-1.5 text-caption hover:border-border-hover hover:bg-glass-hover pointer-coarse:min-h-11 pointer-coarse:items-center"
         >
           <span className="label-mono">{code}</span>
-          {t && <span className="min-w-0 truncate font-normal">{t}</span>}
+          {t && <span className={cn("min-w-0 truncate font-normal", fade && "handoff")}>{t}</span>}
           {!titles && <span aria-hidden className="skeleton h-3 w-24 self-center" />}
+          <LinkPending className="inset-x-2 bottom-0" />
         </Link>
       </span>
     );
@@ -695,47 +739,59 @@ function LinkPicker({ label, items, current, align, page, i18n }: { label: strin
   const c18 = i18n.t.course;
   const earlier = items[current + 1];
   const later = items[current - 1];
-  const step = "inline-flex size-9 shrink-0 items-center justify-center rounded-full border transition-colors hover:bg-glass-hover";
-  const stepLink = (it: (typeof items)[number] | undefined, word: string, Icon: typeof ChevronLeft) =>
+  const step = "inline-flex size-9 shrink-0 items-center justify-center rounded-full border hover:bg-glass-hover pointer-coarse:size-11";
+  // T22: a chevron's tip carries less mass than its tails, so it sits half a pixel toward the side it points to.
+  const stepLink = (it: (typeof items)[number] | undefined, word: string, Icon: typeof ChevronLeft, nudge: string) =>
     it ? (
-      <Link href={it.href} scroll={!!page} aria-label={`${word}: ${it.label}`} title={it.label} className={step}>
-        <Icon aria-hidden className="size-4" />
+      <Link href={it.href} scroll={!!page} aria-label={`${word}: ${it.label}`} title={it.label} className={cn(step, "tactile-sm")}>
+        <Icon aria-hidden className={cn("size-4", nudge)} />
       </Link>
     ) : (
       <span aria-hidden className={cn(step, "opacity-35")}>
-        <Icon className="size-4" />
+        <Icon className={cn("size-4", nudge)} />
       </span>
     );
   return (
     <nav aria-label={label} className="flex items-center gap-1.5">
-      {stepLink(earlier, c18.earlier, ChevronLeft)}
-      <details key={items[current]?.key} className="group relative">
-        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border bg-glass px-3.5 text-caption whitespace-nowrap transition-colors hover:bg-glass-hover [&::-webkit-details-marker]:hidden">
-          {items[current]?.label}
-          <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+      {stepLink(earlier, c18.earlier, ChevronLeft, "-translate-x-[0.5px]")}
+      {/* Opened from the keyboard (summary :focus-visible; a mouse click doesn't set it) the menu just appears. */}
+      <details key={items[current]?.key} className="group relative [&:has(>summary:focus-visible)>div]:animate-none">
+        <summary className="tactile-sm inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border bg-glass px-3.5 text-caption whitespace-nowrap hover:bg-glass-hover pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+          <span className="tabular-nums">{items[current]?.label}</span>
+          {/* `rotate`, not `transform`: Tailwind 4's rotate-* sets the rotate property (T27). Nudged toward its tip (T22). */}
+          <ChevronDown aria-hidden className="size-4 translate-y-[0.5px] transition-[rotate,translate] duration-150 group-open:rotate-180 group-open:-translate-y-[0.5px]" />
         </summary>
-        <ul className={cn("absolute z-20 mt-2 max-h-72 w-max overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg", align === "right" ? "right-0" : "left-0")}>
-          {items.map((it, i) => (
-            <li key={it.key}>
-              <Link
-                href={it.href}
-                scroll={!!page}
-                aria-current={i === current ? (page ? "page" : "true") : undefined}
-                className="flex min-h-9 items-center rounded-md px-3 text-caption hover:bg-glass-hover aria-[current]:bg-primary aria-[current]:text-primary-foreground"
-              >
-                {it.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {/* T17: grows out of the summary (origin on its side), 150 ms, closes instantly. The panel pops; the list inside
+            scrolls with faded edges (T28) — two elements, because both are `animation`s. Items: 16 − 4 = 12 px (T23). */}
+        <div
+          className={cn(
+            "absolute z-20 mt-2 w-max rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg group-open:animate-in group-open:fade-in-0 group-open:zoom-in-95 group-open:duration-150",
+            align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left",
+          )}
+        >
+          <ul className="edge-fade-y max-h-72 overflow-y-auto">
+            {items.map((it, i) => (
+              <li key={it.key}>
+                <Link
+                  href={it.href}
+                  scroll={!!page}
+                  aria-current={i === current ? (page ? "page" : "true") : undefined}
+                  className="flex min-h-9 items-center rounded-[12px] px-3 text-caption tabular-nums hover:bg-glass-hover aria-[current]:bg-primary aria-[current]:text-primary-foreground pointer-coarse:min-h-11"
+                >
+                  {it.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       </details>
-      {stepLink(later, c18.later, ChevronRight)}
+      {stepLink(later, c18.later, ChevronRight, "translate-x-[0.5px]")}
     </nav>
   );
 }
 
 /** CRS-04: the distribution of the picked term, with the term before it (same kind: exam or re-exam) as ghost bars. */
-function Grades({ history, selected, i18n, thresholds }: { history: Term[]; selected?: string; i18n: I18n; thresholds: Thresholds }) {
+function Grades({ code, history, selected, i18n, thresholds }: { code: string; history: Term[]; selected?: string; i18n: I18n; thresholds: Thresholds }) {
   const { t, tag } = i18n;
   const current = currentTerm(history, selected);
   const gc = current.grade_counts;
@@ -750,6 +806,7 @@ function Grades({ history, selected, i18n, thresholds }: { history: Term[]; sele
         previous={prev?.grade_counts ? { label: termName(prev, i18n), grades: prev.grade_counts } : null}
         i18n={i18n}
         thresholds={thresholds}
+        revealKey={`grades:${code}`}
       />
       {gc && gc.absent > 0 && (
         <p className="mt-2 text-caption font-normal text-muted-foreground">
@@ -832,7 +889,7 @@ const QUESTION_KEYS = ["learning", "motivation", "feedback", "workload"] as cons
  * CRS-05: an arc per question (the share who answered 4 or 5, with its n and average), then the distribution of
  * answers per question, its average and a warning below `fewResponses`, in a disclosure. Workload has its own tile.
  */
-function Evaluations({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18n; thresholds: Thresholds }) {
+function Evaluations({ code, ev, i18n, thresholds }: { code: string; ev: Schemas["EvalInfo"]; i18n: I18n; thresholds: Thresholds }) {
   const { t, tag } = i18n;
   const rows = QUESTION_KEYS.map((key) => {
     const [label, question, ends] = t.course.questions[key];
@@ -843,7 +900,8 @@ function Evaluations({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: 
   return (
     <>
       {arcs.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
+        // T5: below the fold, each ring's stroke draws from 12 o'clock to its value once when the row scrolls in.
+        <RevealOnce as="ul" k={`evals:${code}`} attr="data-draw" className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           {arcs.map(({ key, label, m }) => {
             // Shares only from `minShareN` responses, as in Answers; below it the ring stays empty and shows the average.
             const share = m.votes >= thresholds.minShareN ? m.share_4_5_pct : null;
@@ -861,12 +919,12 @@ function Evaluations({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: 
               </li>
             );
           })}
-        </ul>
+        </RevealOnce>
       )}
       {totalVotes < thresholds.fewResponses && <p className="mt-3 text-caption font-normal text-muted-foreground">{t.course.fewVotes(thresholds.fewResponses)}</p>}
       {/* CRS-05: the distributions themselves, open by default; the disclosure only lets a reader fold them away. */}
       <details open className="mt-5 border-t pt-4">
-        <summary className="min-h-6 cursor-pointer py-1 font-medium">{t.course.allAnswers}</summary>
+        <summary className="min-h-6 cursor-pointer py-1 font-medium pointer-coarse:min-h-11">{t.course.allAnswers}</summary>
         <ul className="mt-4 grid gap-x-10 gap-y-8 lg:grid-cols-2">
           {rows.map(({ key, label, question, ends, m, counts }) => (
             <li key={key} className="min-w-0">
