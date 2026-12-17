@@ -241,6 +241,23 @@ test.describe("planner", () => {
     await expect(moved).toBeFocused();
   });
 
+  test("Move to a term far down the page: focus follows the card, which is brought into view (UX-01)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto("/plan");
+    await page.getByRole("button", { name: "Start blank" }).click();
+    await page.locator("[data-term]").first().getByRole("button", { name: /^Add course to/ }).click();
+    await page.getByRole("combobox", { name: /^Add course to/ }).fill("algo");
+    await page.getByRole("option", { name: /00105/ }).click();
+    await page.getByRole("button", { name: /^Edit 00105/ }).click();
+    const move = page.getByRole("combobox", { name: "Move to…" });
+    const last = await move.locator("option").evaluateAll((os) => (os.at(-1) as HTMLOptionElement).value);
+    await move.selectOption(last);
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    const moved = page.locator(`[data-term="${last}"]`).getByRole("button", { name: /^Edit 00105/ });
+    await expect(moved).toBeFocused();
+    await expect(moved).toBeInViewport();
+  });
+
   test("API down: the plan stays editable and the checks say they are paused", async ({ page }) => {
     await page.goto(`${DOWN}/plan`);
     await expect(page.getByText("Checks paused").first()).toBeVisible(); // template list unavailable: the card stays, with the paused message

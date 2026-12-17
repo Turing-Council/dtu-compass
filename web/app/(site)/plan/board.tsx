@@ -200,8 +200,9 @@ export function Board({
           )}
         </div>
       )}
-      {/* While an Add/Fill panel is open, the other terms and the checks step back (T6; 75 %, so muted text keeps 4.5:1). */}
-      <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 [&:has([data-panel])_[data-checks]]:opacity-75 [&:has([data-panel])_[data-term]:not([data-panel])]:opacity-75 ${readOnly ? "" : "lg:grid-cols-[minmax(0,1fr)_20rem]"}`}>
+      {/* While an Add/Fill panel is open, the other terms and the checks step back; otherwise, while a card is open, the
+          other cards in its term do (T6). 75 %, so muted text keeps 4.5:1; never both at once (56 % would fail it). */}
+      <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 [&:has([data-panel])_[data-checks]]:opacity-75 [&:has([data-panel])_[data-term]:not([data-panel])]:opacity-75 [&:not(:has([data-panel]))_ul:has(>[data-focus])>:not([data-focus])]:opacity-75 ${readOnly ? "" : "lg:grid-cols-[minmax(0,1fr)_20rem]"}`}>
         <div className="flex min-w-0 flex-col gap-10 max-md:gap-8">
           {semesters.map((group) => (
             <Semester
@@ -220,7 +221,7 @@ export function Board({
               <button type="button" className={BTN} onClick={() => setView({ until: nextSemesterEnd(terms.at(-1)!) })}>
                 <Plus aria-hidden className="size-3.5" /> {s.addTerm}
               </button>
-              <label className="inline-flex min-h-9 cursor-pointer items-center gap-2.5 text-caption font-medium select-none max-md:min-h-11">
+              <label className="inline-flex min-h-9 cursor-pointer items-center gap-2.5 text-caption font-medium select-none max-md:min-h-11 pointer-coarse:min-h-11">
                 <Switch checked={!!local.summer} onCheckedChange={(on) => setView({ summer: on })} />
                 {s.showSummer}
               </label>
@@ -287,8 +288,8 @@ function Semester({
   // `wipe`: opened by a click, so the grid wipes in once (keyboard-opened UI doesn't animate, DESIGN.md § Motion).
   const [week, setWeek] = useState<{ wipe: boolean } | null>(null);
   // `at`: a pointer opened it from the trigger at this x (px from the body's left), so it grows from there; null from the
-  // keyboard, so it just appears. `w`: the trigger's width, which the add field unrolls from.
-  const [panel, setPanel] = useState<{ kind: "add" | "fill"; term: string; at: number | null; w: number } | null>(null);
+  // keyboard, so it just appears. `from`: the trigger's box (viewport x and width), which the add field unrolls from.
+  const [panel, setPanel] = useState<{ kind: "add" | "fill"; term: string; at: number | null; from: { left: number; w: number } } | null>(null);
   // null while the suggestions load.
   const [suggest, setSuggest] = useState<{ list: CourseInfo[]; over: number } | string | null>(null);
   const main = group.find(isMain);
@@ -309,7 +310,7 @@ function Semester({
     const r = e.currentTarget.getBoundingClientRect();
     const left = body.current?.getBoundingClientRect().left ?? r.left;
     // e.detail is 0 for a click synthesised from Enter or Space.
-    setPanel({ kind, term, at: e.detail > 0 ? r.left + r.width / 2 - left : null, w: r.width });
+    setPanel({ kind, term, at: e.detail > 0 ? r.left + r.width / 2 - left : null, from: { left: r.left, w: r.width } });
     if (kind !== "fill") return;
     if (!plan.items.length) return setSuggest(s.fillNeedCourses);
     setSuggest(null);
@@ -381,7 +382,7 @@ function Semester({
           style={panel.at == null ? undefined : { transformOrigin: `${panel.at}px top` }}
         >
           {panel.kind === "add" ? (
-            <AddCourse s={s} label={fill(s.addLabel, { term: tn(panel.term) })} unroll={panel.at == null ? 0 : panel.w} onPick={(c) => add(c, panel.term)} onClose={() => setPanel(null)} />
+            <AddCourse s={s} label={fill(s.addLabel, { term: tn(panel.term) })} unroll={panel.at == null ? null : panel.from} onPick={(c) => add(c, panel.term)} onClose={() => setPanel(null)} />
           ) : (
             <div aria-live="polite">
               <div className="flex items-baseline justify-between gap-3">
@@ -448,10 +449,12 @@ function FillAdd({ s, code, inPlan, onAdd }: { s: S; code: string; inPlan: boole
   return (
     <button
       type="button"
-      className={`${BTN} confirm-host h-9 pointer-coarse:min-h-11 disabled:data-done:opacity-100`}
-      disabled={inPlan}
+      // aria-disabled, not disabled: focus stays on the button and it reads "Added".
+      className={`${BTN} confirm-host h-9 pointer-coarse:min-h-11 aria-disabled:cursor-default aria-disabled:hover:bg-glass`}
+      aria-disabled={inPlan || undefined}
       data-done={inPlan ? (clicked ? "" : "still") : undefined}
       onClick={() => {
+        if (inPlan) return;
         setClicked(true);
         onAdd();
       }}
@@ -487,8 +490,7 @@ function Term({ ctx, term, panel, onOpen, week }: { ctx: Ctx; term: string; pane
       {here.length === 0 ? (
         <p className="mt-4 rounded-lg border border-dashed px-3 py-4 text-caption font-normal text-muted-foreground max-md:mt-2 max-md:border-0 max-md:p-0">{s.emptyTerm}</p>
       ) : (
-        // While a card is open, its siblings step back to 75 % (T6; muted text keeps 4.5:1, the 60 % of dim-siblings doesn't).
-        <ul className={`relative mt-4 flex flex-col gap-3 [&:has(>[data-focus])>:not([data-focus])]:opacity-75 ${isMain(term) ? "max-md:mt-0" : ""}`}>
+        <ul className={`relative mt-4 flex flex-col gap-3 ${isMain(term) ? "max-md:mt-0" : ""}`}>
           {here.map((i) => (
             <ItemCard key={i.item_id} ctx={ctx} item={i} term={term} />
           ))}
@@ -541,10 +543,14 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   useEffect(() => {
     const hit = k === 0 && claim({ item: item.item_id });
     if (!hit) return;
-    button.current?.focus();
-    // A Move glides the card in a view transition; the ring pulse is the fallback (no View Transitions, reduced motion,
-    // or a move that didn't glide: Apply fix, undo).
-    if (!hit.glide || still() || typeof document.startViewTransition !== "function") pulse(self.current);
+    // A Move glides the card in a view transition, but only on screen (React names only boundaries in the viewport).
+    // Off screen, bring it in gently instead of letting focus() jump the page, and pulse the ring where it landed; the
+    // pulse is also the fallback without View Transitions, under reduced motion, and for moves that don't glide (Apply fix).
+    const r = self.current?.getBoundingClientRect();
+    const seen = !!r && r.top >= 0 && r.bottom <= innerHeight;
+    button.current?.focus({ preventScroll: true });
+    if (!seen) self.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
+    if (!hit.glide || !seen || still() || typeof document.startViewTransition !== "function") pulse(self.current);
   });
   // Decided once, at mount, before the board records this render's ids.
   useLayoutEffect(() => {
@@ -735,7 +741,15 @@ function ItemActions({ ctx, item, onRemove }: { ctx: Ctx; item: Item; onRemove: 
 function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: string } | null; onClose: () => void }) {
   const { s, plan, info, tn, terms } = ctx;
   const after = useRef<Target | null>(null);
-  const item = at ? plan.items.find((i) => i.item_id === at.item) : undefined;
+  const live = at ? plan.items.find((i) => i.item_id === at.item) : undefined;
+  // The last card shown stays in the sheet until its exit has finished, so the content doesn't vanish as it slides away.
+  const [kept, setKept] = useState<{ at: { item: string; term: string }; item: Item } | null>(null);
+  const [showMore, setShowMore] = useState(false);
+  if (at && live && (kept?.at !== at || kept.item !== live)) {
+    if (kept?.at !== at) setShowMore(false);
+    setKept({ at, item: live });
+  }
+  const item = kept?.item;
   const c = item && info[item.code];
   function finalFocus() {
     const t = after.current;
@@ -755,10 +769,12 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
     return (isMain(t.term ?? "") ? term?.closest("section")?.querySelector<HTMLElement>("h2 > button") : term?.querySelector<HTMLElement>("h3")) ?? true;
   }
   const all = item ? [...new Set([item.start_term, ...terms])].sort((x, y) => ordinal(x) - ordinal(y)) : [];
-  // Its own term and the next three in reach; the rest behind "More terms" (T9).
-  const here = item ? all.indexOf(item.start_term) : 0;
-  const near = all.slice(here, here + 4);
-  const more = all.filter((t) => !near.includes(t));
+  // The term before, its own and the next two in reach; the rest behind "More terms", in time order around them (T9).
+  const here = item ? Math.max(all.indexOf(item.start_term), 0) : 0;
+  const lo = Math.max(0, here - 1);
+  const earlier = all.slice(0, lo);
+  const near = all.slice(lo, here + 3);
+  const later = all.slice(here + 3);
   const row = (t: string) =>
     item && (
       <li key={t}>
@@ -782,7 +798,7 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
   // Base UI Drawer: a Dialog that also closes on a downward swipe; dragged up, it resists (rubber band), and on release
   // it settles or leaves at the swipe's speed. Reduced motion: it fades instead of sliding; the finger still moves it.
   return (
-    <Drawer.Root open={!!item} onOpenChange={(o) => !o && onClose()}>
+    <Drawer.Root open={!!(at && live)} onOpenChange={(o) => !o && onClose()} onOpenChangeComplete={(o) => !o && setKept(null)}>
       <Drawer.Portal>
         <Drawer.Backdrop className="fixed inset-0 z-50 bg-background/70 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 data-swiping:duration-0" />
         <Drawer.Viewport className="fixed inset-0 z-50">
@@ -792,7 +808,7 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
           >
             {/* The grab handle: says the sheet can be swiped away. */}
             <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong" />
-            {item && at && (
+            {item && kept && (
               <div className="edge-fade-y flex flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
                 <div className="flex items-start gap-3">
                   <Drawer.Title className="min-w-0 flex-1">
@@ -804,15 +820,18 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
                 <section aria-label={s.moveTo}>
                   <h3 className="label-mono text-muted-foreground">{s.moveTo}</h3>
                   <p className="mt-1 text-caption font-normal text-muted-foreground">{s.moveHint}</p>
-                  <ul className="mt-2 flex flex-col">{near.map(row)}</ul>
-                  {more.length > 0 && (
-                    <details className="group">
-                      <summary className="tactile-card flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 border-b px-1 text-caption text-link select-none [&::-webkit-details-marker]:hidden">
-                        <span className="tabular-nums">{fill(s.moreTerms, { n: more.length })}</span>
-                        <ChevronDown aria-hidden className="size-4 shrink-0 translate-y-px text-muted-foreground transition-[rotate,translate] duration-150 group-open:-translate-y-px group-open:rotate-180" />
-                      </summary>
-                      <ul className="flex flex-col">{more.map(row)}</ul>
-                    </details>
+                  {/* A button, not <details>: the drawer's touch handling kept a summary tap from toggling it. */}
+                  <ul className="mt-2 flex flex-col">{(showMore ? [...earlier, ...near, ...later] : near).map(row)}</ul>
+                  {earlier.length + later.length > 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={showMore}
+                      onClick={() => setShowMore(!showMore)}
+                      className="tactile-card flex min-h-11 w-full items-center justify-between gap-3 border-b px-1 text-left text-caption text-link select-none"
+                    >
+                      <span className="tabular-nums">{fill(s.moreTerms, { n: earlier.length + later.length })}</span>
+                      <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-[rotate,translate] duration-150 ${showMore ? "-translate-y-px rotate-180" : "translate-y-px"}`} />
+                    </button>
                   )}
                 </section>
                 <div className="flex flex-col gap-2">
@@ -820,7 +839,7 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
                     ctx={ctx}
                     item={item}
                     onRemove={() => {
-                      after.current = { term: at.term };
+                      after.current = { term: kept.at.term };
                       onClose();
                     }}
                   />
@@ -895,8 +914,8 @@ function ClashLinks({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
   );
 }
 
-/** Search-to-add (search_courses `auto`), as a combobox. `unroll`: the width of the button that opened it by a pointer. */
-function AddCourse({ s, label, unroll, onPick, onClose }: { s: S; label: string; unroll: number; onPick: (c: CourseInfo) => void; onClose: () => void }) {
+/** Search-to-add (search_courses `auto`), as a combobox. `unroll`: the box of the button that opened it by a pointer. */
+function AddCourse({ s, label, unroll, onPick, onClose }: { s: S; label: string; unroll: { left: number; w: number } | null; onPick: (c: CourseInfo) => void; onClose: () => void }) {
   const id = useId();
   const [q, setQ] = useState("");
   const [options, setOptions] = useState<CourseInfo[] | null>(null);
@@ -905,11 +924,14 @@ function AddCourse({ s, label, unroll, onPick, onClose }: { s: S; label: string;
   const input = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLDivElement>(null);
   useEffect(() => input.current?.focus(), []);
-  // The field unrolls from the Add course button's width to its own (T18), once, when a pointer opened it. WAAPI: the
-  // check re-renders the board after every edit. Reduced motion: it is just there.
+  // The field unrolls from where the Add course button is, at its width, to its own (T18), once, when a pointer opened
+  // it. WAAPI: the check re-renders the board after every edit. Reduced motion: it is just there.
   useLayoutEffect(() => {
-    if (!unroll || still()) return;
-    field.current?.animate?.({ clipPath: [`inset(0 calc(100% - ${unroll}px) 0 0 round 4px)`, "inset(0 0 0 0 round 4px)"] }, { duration: 200, easing: EASE });
+    const f = field.current?.getBoundingClientRect();
+    if (!unroll || !f || still()) return;
+    const l = Math.min(Math.max(unroll.left - f.left, 0), f.width);
+    const r = Math.max(f.width - l - unroll.w, 0);
+    field.current?.animate?.({ clipPath: [`inset(0 ${r}px 0 ${l}px round 4px)`, "inset(0 0 0 0 round 4px)"] }, { duration: 200, easing: EASE });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const query = q.trim();
