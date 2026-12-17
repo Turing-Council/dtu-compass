@@ -23,7 +23,7 @@ export default async function AccountPage() {
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 md:py-14">
       <h1 className="text-h1 text-balance">{t.account.title}</h1>
       <p className="mt-2 text-muted-foreground">{t.account.description}</p>
-      <Account s={t.account.client} locale={locale} periods={t.periods} lines={lines} links={{ approvals: href("/approvals"), privacy: href("/privacy#account") }} />
+      <Account s={{ ...t.account.client, working: t.common.working, holding: t.common.holding, holdCancelled: t.common.holdCancelled, pressAgain: t.common.pressAgain }} locale={locale} periods={t.periods} lines={lines} links={{ approvals: href("/approvals"), privacy: href("/privacy#account") }} />
     </div>
   );
 }

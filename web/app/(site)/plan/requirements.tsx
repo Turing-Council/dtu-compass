@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
+import { ConfirmCheck } from "@/components/motion/confirm-check";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { ects } from "@/lib/format";
 import { type CategoryProgress, categoryName, type CodeStatus, FOLD_AFTER, filterCodes, type GroupProgress, groupRule, httpsUrl, type Requirements, say } from "@/lib/programme";
@@ -91,6 +93,16 @@ export function RequirementsPanel({
 
 function Group({ cat, g, s, locale, titles, status, onAdd }: { cat: CategoryProgress; g: GroupProgress; s: Record<string, string>; locale: string; titles: Record<string, string>; status: CodeStatus; onAdd: (code: string) => void }) {
   const [q, setQ] = useState("");
+  // The filter field unrolls from the "Show n courses" link's width when a pointer opens the list (T18); from the
+  // keyboard, or with reduced motion, it is just there. WAAPI, once per open.
+  const unroll = useRef(0);
+  const field = useRef<HTMLSpanElement>(null);
+  const toggled = (open: boolean) => {
+    const w = unroll.current;
+    unroll.current = 0;
+    if (!open || !w || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    field.current?.animate?.({ clipPath: [`inset(0 calc(100% - ${w}px) 0 0 round 4px)`, "inset(0 0 0 0 round 4px)"] }, { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  };
   const { rule, progress } = groupRule(cat, g, s, locale);
   const long = g.codes.length > FOLD_AFTER;
   const shown = filterCodes(g.codes, q, titles);
@@ -114,11 +126,19 @@ function Group({ cat, g, s, locale, titles, status, onAdd }: { cat: CategoryProg
       {g.codes.length === 0 ? (
         <p className="mt-2 text-caption text-muted-foreground">{s.prog_noList}</p>
       ) : long ? (
-        <details className="mt-2">
-          <summary className="cursor-pointer py-1 text-caption text-link underline underline-offset-4 max-md:min-h-11 max-md:py-2.5">{say(s, "prog_show", { n: g.codes.length })}</summary>
+        <details className="mt-2" onToggle={(e) => toggled(e.currentTarget.open)}>
+          <summary
+            className="w-fit cursor-pointer py-1 text-caption text-link underline underline-offset-4 max-md:min-h-11 max-md:py-2.5 pointer-coarse:min-h-11"
+            onClick={(e: MouseEvent<HTMLElement>) => (unroll.current = e.detail > 0 ? e.currentTarget.offsetWidth : 0)}
+          >
+            {say(s, "prog_show", { n: g.codes.length })}
+          </summary>
           <label className="mt-2 flex flex-col gap-1.5">
             <span className="text-caption">{s.prog_filter}</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.prog_filterPlaceholder} className={`${FIELD} max-w-sm max-md:text-base`} />
+            <span ref={field} className="relative block max-w-sm">
+              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.prog_filterPlaceholder} className={`${FIELD} pl-9 max-md:text-base`} />
+            </span>
           </label>
           <p aria-live="polite" className="mt-2 text-caption text-muted-foreground empty:hidden">
             {count}
@@ -136,13 +156,16 @@ function Chip({ code, title, state, s, onAdd }: { code: string; title?: string; 
   // "+ Plan" turns into the state text and the button is gone: focus moves to the chip, which then reads "… in plan".
   const li = useRef<HTMLLIElement>(null);
   const clicked = useRef(false);
+  // The chip pulses once with a drawn check when this "+ Plan" put it in the plan (T1); chips already in plan show it still.
+  const [pulse, setPulse] = useState(false);
   useEffect(() => {
     if (!state || !clicked.current) return;
     clicked.current = false;
+    setPulse(true);
     li.current?.focus();
   }, [state]);
   return (
-    <li ref={li} tabIndex={-1} className="flex max-w-full items-center gap-2 rounded-md border px-2 py-1 text-caption">
+    <li ref={li} tabIndex={-1} data-done={state ? (pulse ? "" : "still") : undefined} className="confirm-host flex max-w-full items-center gap-2 rounded-md border px-2 py-1 text-caption">
       <span className="font-mono text-label">{code}</span>
       {title && <span className="min-w-0 truncate text-muted-foreground">{title}</span>}
       {!state ? (
@@ -153,7 +176,10 @@ function Chip({ code, title, state, s, onAdd }: { code: string; title?: string; 
           {s.prog_plan}
         </button>
       ) : (
-        <span className="shrink-0 font-mono text-label uppercase">{state === "passed" ? s.prog_passed : s.prog_inPlan}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-label uppercase">
+          <ConfirmCheck className="size-3.5" />
+          {state === "passed" ? s.prog_passed : s.prog_inPlan}
+        </span>
       )}
     </li>
   );
