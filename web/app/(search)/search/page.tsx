@@ -89,7 +89,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/search">
             {/* T10: the island turns the glass into a spinner while it reads the words or loads results (data-on). */}
             <IconSwap
               from={<SearchIcon className="size-5" />}
-              to={<LoaderCircleIcon className="size-5 animate-spin motion-reduce:animate-none" />}
+              to={<LoaderCircleIcon className="size-5 motion-safe:[.icon-swap[data-on]_&]:animate-spin" />}
               on={false}
               className="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-muted-foreground"
             />
@@ -433,7 +433,7 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
                   </span>
                 </summary>
                 {/* T17: grows from its chip (top left), 150 ms; opened from the keyboard it just appears. Items 16 − 4 = 12 px (T23). */}
-                <ul className="absolute top-full left-0 z-20 mt-1 min-w-40 origin-top-left rounded-lg border bg-popover p-1 text-popover-foreground shadow-float group-open/chip:animate-in group-open/chip:fade-in-0 group-open/chip:zoom-in-95 group-open/chip:duration-150 group-has-[>summary:focus-visible]/chip:animate-none">
+                <ul className="absolute top-full left-0 z-20 mt-1 min-w-40 origin-top-left rounded-lg border bg-popover p-1 text-popover-foreground shadow-float group-open/chip:animate-in group-open/chip:fade-in-0 group-open/chip:zoom-in-95 group-open/chip:duration-150 group-open/chip:ease-out group-has-[>summary:focus-visible]/chip:animate-none">
                   {options.map((v) => (
                     <li key={v}>
                       <Link
@@ -519,21 +519,24 @@ function chipLabel(key: string, value: string, info: DatasetInfo, tname: string 
 async function ZeroResults({ state, info, i18n }: { state: SearchState; info: DatasetInfo; i18n: I18n }) {
   const { t, tag, href } = i18n;
   const s18 = t.searchPage;
-  const options: [string, SearchState][] = activeFilters(state)
+  const filters: [string, SearchState][] = activeFilters(state)
     .filter(([key]) => key !== "not")
     .slice(0, 8)
     .map(([key, value]) => [
       chipLabel(key, value, info, null, i18n),
       key === "teacher" ? { ...without(state, key), tname: [] } : without(state, key, value),
     ]);
-  if (state.q && options.length) options.push([s18.searchWords(state.q[0]), without(state, "q")]);
+  const words: [string, SearchState][] = state.q && filters.length ? [[s18.searchWords(state.q[0]), without(state, "q")]] : [];
+  const options = [...filters, ...words];
   const totals = await Promise.all(options.map(([, s]) => search(s, 1).then((r) => r.total, () => 0)));
-  // Hick (T9): only the three ways out that give the most courses.
-  const ways = options
-    .map(([label, s], i) => ({ label, href: href(searchHref(s)), total: totals[i] }))
+  const way = (i: number) => ({ label: options[i][0], href: href(searchHref(options[i][1])), total: totals[i] });
+  // Hick (T9): at most three ways out, the filters that give the most courses first; dropping the words only if room is left.
+  const ways = filters
+    .map((_, i) => way(i))
     .filter((w) => w.total > 0)
     .sort((a, b) => b.total - a.total)
     .slice(0, 3);
+  if (ways.length < 3 && words.length && totals[filters.length] > 0) ways.push(way(filters.length));
   return (
     <Notice>
       <p className="font-medium text-foreground">{s18.zeroTitle}</p>

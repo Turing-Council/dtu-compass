@@ -110,8 +110,9 @@ function Facet({
               {/* Long names (departments, in the scrolling list) get full-width rows: a wrapped pill reads as a blob. */}
               <label className={`group/pill relative min-h-9 max-w-full items-center gap-1.5 border px-3 text-caption pointer-coarse:min-h-11 ${scroll ? "flex w-full rounded-lg py-1.5" : "inline-flex rounded-full"} has-checked:border-glow/70 has-checked:bg-glow/20 ${n === 0 && !on ? "border-border text-muted-foreground opacity-60" : `cursor-pointer border-border-strong hover:bg-glass-hover ${scroll ? "transition-colors" : "tactile-sm"}`}`}>
                 <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className={`absolute inset-0 size-full cursor-[inherit] appearance-none ${scroll ? "rounded-lg" : "rounded-full"}`} />
-                {/* T3: the tick grows in from .25 and a 4px blur when the pill is checked (it is new to the layout, hence @starting-style). */}
-                <span aria-hidden className="hidden shrink-0 transition-[opacity,scale,filter] duration-200 group-has-checked/pill:inline starting:scale-25 starting:opacity-0 starting:blur-[4px]">
+                {/* T3: once the island is live, a tick fades in (120 ms: filters are frequent) when the pill is checked; it is new to
+                    the layout, hence @starting-style. Server-rendered ticks never animate. */}
+                <span aria-hidden className="hidden shrink-0 group-has-checked/pill:inline [[data-live]_&]:transition-opacity [[data-live]_&]:duration-120 [[data-live]_&]:starting:opacity-0">
                   ✓
                 </span>
                 <span className={`min-w-0 ${columns ? "font-mono" : ""}`}>{label(v)}</span>

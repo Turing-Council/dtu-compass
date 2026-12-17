@@ -52,6 +52,10 @@
   .confirm-host[data-done]:not([data-done="still"]) {
     animation: confirm-pulse 260ms var(--ease-out);
   }
+  /* "still" (already done at load): the check is simply there, no crossfade or draw. Removing it animates back. */
+  .confirm-host[data-done="still"] :is(.icon-swap > [data-icon], .confirm-check path) {
+    transition: none;
+  }
 
   /* ---- T20 Liquid toggle: fill rises from the bottom (data-on), squash-overshoot-settle on a user's toggle-on (data-pop). ---- */
   .liquid-icon {

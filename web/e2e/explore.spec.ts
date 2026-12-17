@@ -168,7 +168,14 @@ test("Hick (T9): the order shows once a sort is chosen; ECTS and department sit 
   await expect(page.getByLabel("Order")).toBeVisible();
   const more = page.locator("#filters details"); // More filters
   await expect(more).not.toHaveAttribute("open");
-  await expect(more.getByRole("group", { name: "Department" })).toBeAttached();
-  await page.goto("/search?q=algorithms&ects_min=5");
+  await more.locator("summary").click(); // closed content is out of the accessibility tree: open it first
+  await expect(more.getByRole("group", { name: "Department" })).toBeVisible();
+  await hydrated(page, "/search?q=algorithms&ects_min=5");
   await expect(more).toHaveAttribute("open", ""); // a set filter inside keeps it open
+  // Clearing the last filter inside doesn't fold it away under the student's focus.
+  const min = page.getByLabel("Minimum ECTS");
+  await min.fill("");
+  await min.press("Tab");
+  await expect(page).not.toHaveURL(/ects_min/);
+  await expect(more).toHaveAttribute("open", "");
 });

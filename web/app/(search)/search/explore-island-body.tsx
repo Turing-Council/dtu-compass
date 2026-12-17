@@ -24,6 +24,21 @@ const queryOf = (url: string) => new URLSearchParams(url.split("?")[1] ?? "").to
 const quote = (words: string[]) => words.map((w) => `“${w}”`).join(", ");
 
 /**
+ * + Plan / + Compare show what is already in the active plan or the compare tray as done, without the pulse ("still");
+ * a course taken out goes back to "+". Run after anything that renders cards (navigation, tray, personal rows).
+ */
+function markDone() {
+  const { store } = loadStore(localStorage);
+  const active = store.plans.find((p) => p.id === store.active);
+  const inPlan = new Set(active ? current(active).items.map((i) => i.code) : []);
+  const tray = readTray(localStorage.getItem(TRAY_KEY));
+  for (const a of document.querySelectorAll<HTMLElement>("a[data-plan], a[data-compare]")) {
+    if (a.dataset.plan ? inPlan.has(a.dataset.plan) : tray.includes(a.dataset.compare ?? "")) a.dataset.done ??= "still";
+    else delete a.dataset.done;
+  }
+}
+
+/**
  * The live part of Explore (I-4). It works on the server-rendered GET form (#search-form) rather than replacing it:
  * - the intent box: typing (debounced) or Enter reads the sentence with parse_search_intent and puts the filters it
  *   found in the URL as chips, the topic as `q` (the student's own words stay in the box); the results re-render
@@ -49,10 +64,14 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
   // commits, so two quick changes built on them would drop the first; ours are remembered until they land.
   const wanted = useRef<SearchState | null>(null);
   const ours = useRef(new Set<string>());
+  // The filter control the student last changed: if its "More filters" disclosure re-renders closed, it is reopened.
+  const changed = useRef<HTMLElement | null>(null);
   const prefix = locale === "da" ? "/da" : "";
 
   useEffect(() => {
     setTray(readTray(localStorage.getItem(TRAY_KEY))); // eslint-disable-line react-hooks/set-state-in-effect -- storage is readable only after hydration
+    // Live: from now on a ticked filter's ✓ fades in (server-rendered ticks never animate).
+    document.getElementById("search-form")?.setAttribute("data-live", "");
   }, []);
 
   // While the next results load, the old ones stay in place, dimmed: no skeleton, no jump.
@@ -70,8 +89,16 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
   const query = params.toString();
   useEffect(() => {
     // One of ours landing: keep the newer state we may already want. Anything else (a chip link, Back) wins.
-    if (ours.current.has(query)) ours.current.delete(query);
-    else {
+    if (ours.current.has(query)) {
+      ours.current.delete(query);
+      // Clearing the last filter inside "More filters" re-renders it closed (its server `open`): keep it open, focus kept.
+      const el = changed.current;
+      const box = el?.isConnected ? el.closest("details") : null;
+      if (el && box && !box.open) {
+        box.open = true;
+        el.focus({ preventScroll: true });
+      }
+    } else {
       ours.current.clear();
       wanted.current = stateOf(query);
     }
@@ -100,6 +127,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
 
     async function read(text: string) {
       const id = ++latest.current;
+      changed.current = null; // typing isn't a filter control
       setReading(true);
       try {
         await understand(text, id);
@@ -146,6 +174,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
     const onChange = (e: Event) => {
       const t = e.target;
       if (!(t instanceof HTMLInputElement || t instanceof HTMLSelectElement) || !t.name || t.name === "q") return;
+      changed.current = t;
       const st = stateNow();
       if (t instanceof HTMLInputElement && t.type === "checkbox") {
         const rest = (st[t.name] ?? []).filter((v) => v !== t.value);
@@ -227,17 +256,12 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
     return () => document.removeEventListener("click", onClick);
   }, [s, locale, prefix]);
 
-  // + Plan / + Compare show what is already in the plan or the tray as done, without the pulse ("still"); a course
-  // taken out of the tray goes back to "+". Again after each navigation (new cards).
+  // Done states after each navigation (new cards) and tray change (tray is written to storage before it is set).
+  useEffect(markDone, [tray, query]);
+  // A thumb that filled on click but whose navigation didn't land as expected (another change won) drains again.
   useEffect(() => {
-    const { store } = loadStore(localStorage);
-    const active = store.plans.find((p) => p.id === store.active);
-    const inPlan = new Set(active ? current(active).items.map((i) => i.code) : []);
-    for (const a of document.querySelectorAll<HTMLElement>("a[data-plan], a[data-compare]")) {
-      if (a.dataset.plan ? inPlan.has(a.dataset.plan) : tray.includes(a.dataset.compare ?? "")) a.dataset.done ??= "still";
-      else delete a.dataset.done;
-    }
-  }, [tray, query]);
+    for (const a of document.querySelectorAll<HTMLElement>("a[data-like][data-on]")) delete a.dataset.on;
+  }, [query]);
 
   // Above the assistant dock when the page has one.
   const shown = tray.length > 0 || status !== null;
@@ -337,6 +361,10 @@ export function PersonalRowsIsland({ not }: { not: string[] }) {
       live = false;
     };
   }, [key]);
+  // Their cards render after the page's: mark what is already in the plan or tray.
+  useEffect(() => {
+    if (rows && rows !== "loading") markDone();
+  }, [rows]);
   if (rows === "loading")
     return (
       <div aria-hidden className="flex flex-col gap-3">
