@@ -16,7 +16,7 @@ export default async function PrivacyPage() {
   return (
     <InfoPage eyebrow={i18n.t.info.updated} title={p.h1} lead={p.lead}>
       <Sections sections={p.sections} />
-      <AccountIsland s={p.account} />
+      <AccountIsland s={{ ...p.account, holding: i18n.t.common.holding, holdCancelled: i18n.t.common.holdCancelled, pressAgain: i18n.t.common.pressAgain }} />
       <SeeAlso current="privacy" i18n={i18n} />
     </InfoPage>
   );

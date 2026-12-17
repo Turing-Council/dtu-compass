@@ -108,7 +108,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await signIn(p);
       await p.goto("/privacy");
-      await expect(p.getByRole("button", { name: "Delete my account" })).toBeVisible();
+      await expect(p.getByRole("button", { name: "Hold to delete my account" })).toBeVisible();
     },
   },
   { name: "not found", run: (p) => p.goto("/no-such-page") },
