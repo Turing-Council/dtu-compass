@@ -52,6 +52,8 @@ test("the shortcut opens the palette at once; a click grows it from the pill", a
   });
   await pill.click();
   await expect(dialog).toBeVisible();
+  // Mid-grow the box is still scaled around the origin (and it is visibly smaller): wait until it has grown.
+  await expect.poll(() => dialog.evaluate((el) => Math.round(el.getBoundingClientRect().width) === el.offsetWidth)).toBe(true);
   const origin = await dialog.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const [x, y] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
