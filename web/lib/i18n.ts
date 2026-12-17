@@ -66,6 +66,16 @@ const en = {
   common: {
     noData: "No data",
     unknown: "Not published",
+    // Shared motion primitives (components/motion/*): hold to confirm, success confirmations, progress.
+    holdToDelete: "Hold to delete",
+    holdHint: "Press and hold to confirm.",
+    holding: "Keep holding",
+    holdCancelled: "Cancelled",
+    pressAgain: "Press again to confirm",
+    copied: "Copied",
+    added: "Added",
+    saved: "Saved",
+    working: "Working…",
   },
   units: {
     student: ["student", "students"] as Unit,
@@ -1269,6 +1279,15 @@ const da: Dict = {
   common: {
     noData: "Ingen data",
     unknown: "Ikke offentliggjort",
+    holdToDelete: "Hold for at slette",
+    holdHint: "Tryk og hold for at bekræfte.",
+    holding: "Bliv ved med at holde",
+    holdCancelled: "Annulleret",
+    pressAgain: "Tryk igen for at bekræfte",
+    copied: "Kopieret",
+    added: "Tilføjet",
+    saved: "Gemt",
+    working: "Arbejder…",
   },
   units: {
     student: ["studerende", "studerende"],
