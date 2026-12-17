@@ -46,7 +46,7 @@ export function GradeTerrainLive({ rows, termLabels, hint }: TerrainProps) {
     };
     // Runs after input and keeps going only while something still moves: the pointer tilt, a coast or spring-back, the hint.
     const frame = (now: number) => {
-      const dt = Math.min(50, now - last);
+      const dt = Math.max(0, Math.min(50, now - last));
       last = now;
       const k = 1 - Math.exp(-dt / 180);
       off.yaw += (aim.yaw - off.yaw) * k;

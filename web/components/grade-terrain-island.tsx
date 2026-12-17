@@ -40,7 +40,7 @@ export function GradeTerrainIsland({ children, ...props }: TerrainProps & { chil
     };
   }, [box]);
   return (
-    <div ref={box} data-reveal={reveal} data-reveal-dir="up" className="[animation-duration:650ms]">
+    <div ref={box} data-reveal={reveal} data-reveal-dir="up">
       {Live ? <Live {...props} /> : children}
     </div>
   );

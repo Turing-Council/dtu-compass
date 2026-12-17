@@ -31,7 +31,7 @@ export const VIEW: View = { yaw: -30, pitch: 26 };
 /** How far the live version may be turned (and what the still is sized for). */
 export const LIMITS = { yaw: [-46, -14], pitch: [18, 36] } as const;
 /** How far past LIMITS a pull may stretch it (rubber band, T4); the viewBox has room for it, so no bar ever clips. */
-export const OVERSHOOT = { yaw: 8, pitch: 4 } as const;
+export const OVERSHOOT = { yaw: 5, pitch: 3 } as const;
 type Axis = keyof typeof LIMITS;
 
 /** The angle shown for a pulled angle `v`: itself inside LIMITS, past them it gives way less and less (never OVERSHOOT). */

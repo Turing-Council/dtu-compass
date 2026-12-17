@@ -36,7 +36,7 @@ export function SearchSubmit({ children }: { children: ReactNode }) {
     <button ref={ref} type="submit" aria-busy={pending || undefined} data-pending={pending ? "" : undefined} className={`${buttonVariants({ size: "lg" })} relative h-14! overflow-hidden px-6!`}>
       {children}
       <span aria-hidden className="pointer-events-none absolute inset-x-4 bottom-2 h-0.5 overflow-hidden rounded-full opacity-0 transition-opacity group-data-[pending]/button:opacity-100">
-        <span className="block size-full origin-left rounded-full bg-current [scale:0.35_1] group-data-[pending]/button:animate-[pb-sweep_1.1s_var(--ease-out)_infinite] motion-reduce:[scale:1] motion-reduce:opacity-60" />
+        <span className="block size-full origin-left rounded-full bg-current [scale:0.35_1] group-data-[pending]/button:animate-[pb-sweep_1.1s_var(--ease-out)_infinite] motion-reduce:animate-none motion-reduce:[scale:1] motion-reduce:opacity-60" />
       </span>
     </button>
   );

@@ -100,10 +100,11 @@ export default async function Home() {
           {/* Everything under the headline rises in, one after another (T5); the h1 itself never animates (it is the LCP). */}
           <p className="reveal mt-6 max-w-xl text-body text-muted-foreground [--i:1]">{h.lead}</p>
           <SearchForm size="lg" className="reveal mt-8 max-w-xl [--i:2]" i18n={i18n} />
-          <div className="reveal mt-5 flex flex-wrap items-center gap-x-2 gap-y-3 [--i:3]">
+          <div className="reveal mt-5 flex flex-wrap items-center gap-x-2 gap-y-4 [--i:3]">
             <span className="label-mono text-muted-foreground">{h.try}</span>
             {EXAMPLES.map((code) => (
-              // Plain links: nothing is prefetched, so the home page ships no router code for them. hit-pad: 44 px on touch (T8).
+              // Plain links: nothing is prefetched, so the home page ships no router code for them. hit-pad: 44 px on touch (T8);
+              // gap-y-4 ≥ the pads' overhangs (6 + 10 px), so wrapped rows never overlap.
               <Badge key={code} variant="neutral" render={<a href={href(`/search?q=${code}`)} />} className="hit-pad h-8 overflow-visible px-2.5">
                 {code}
               </Badge>
@@ -160,7 +161,7 @@ export default async function Home() {
 
 /**
  * The hero figure's space while it streams in (`loading`: a skeleton of the picture and its caption, T15), and for good,
- * empty, if there is no course: the terrain (viewBox height 426–473 for 8–3 terms) and its caption (margin, course,
+ * empty, if there is no course: the terrain (viewBox height 425–463 for 3–8 terms) and its caption (margin, course,
  * caption text: about 128 px at 375 px wide, 104 px from 640; on phones the caption comes first, as in the figure).
  */
 function HeroReserve({ loading = false }: { loading?: boolean }) {
@@ -337,7 +338,7 @@ function Prerequisites({ c, i18n }: { c: Course; i18n: I18n }) {
       {lists.map(([label, codes, or], i) => (
         <div key={i}>
           <dt className="font-medium">{label}</dt>
-          <dd className="mt-2 flex flex-wrap items-center gap-2">
+          <dd className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-3">
             {codes.map((code, j) => (
               <span key={code} className="inline-flex items-center gap-2">
                 {or && j > 0 && <span className="text-caption text-muted-foreground">{t.course.or}</span>}
@@ -395,7 +396,7 @@ async function StarterPlan({ i18n }: { i18n: I18n }) {
                         {[i.suggested && t.landing.elective, i.ects != null && `${ects(i.ects, tag)} ECTS`].filter(Boolean).join(" · ")}
                       </span>
                     </p>
-                    <a href={href(`/course/${i.code}`)} className="mt-1 block font-medium after:absolute after:inset-0 after:rounded-lg">
+                    <a href={href(`/course/${i.code}`)} className="mt-1 block font-medium focus-visible:shadow-none focus-visible:outline-none after:absolute after:inset-0 after:rounded-lg">
                       {i.title_untrusted ?? i.code}
                     </a>
                   </li>
