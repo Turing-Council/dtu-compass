@@ -13,6 +13,7 @@ import { alternatives, assignAlternatives, HALVES, slotCell, slotTimes } from "@
 import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades, termAt } from "@/lib/plan";
 import { type CategoryKind, itemCategories } from "@/lib/programme";
 import { type CourseInfo, type Failed, fillTerm, findCourses, type Issue } from "./actions";
+import { DRAG_CSS, dragCard } from "./board-drag";
 import type { Check } from "./planner";
 import { BTN, ectsText, fill, HATCH, type Info, issueText, itemShares, itemTerms, PHONE, type S, SELECT, summary } from "./shared";
 
@@ -152,6 +153,15 @@ export function Board({
   };
   const requirements = check.result?.requirements;
   const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }), reveal, isNew, category: itemCategories(requirements?.programme === plan.programme ? requirements : null) };
+  const byId = (id: string) => plan.items.find((i) => i.item_id === id)!;
+  const drag = {
+    lift: (id: string) => say(fill(s.dragLifted, { code: byId(id).code })),
+    drop: (id: string, term: string) => {
+      aim({ item: id, glide: true });
+      startMove(() => moveItem(ctx, byId(id), term));
+    },
+    cancel: (id: string) => say(fill(s.dragCancelled, { code: byId(id).code, term: tn(byId(id).start_term) })),
+  };
   /** The phone bar's "Jump to": unfold the semester, bring its heading under the bar and focus it. */
   function jump(key: string) {
     fold(key, false);
@@ -203,7 +213,8 @@ export function Board({
       {/* While an Add/Fill panel is open, the other terms and the checks step back; otherwise, while a card is open, the
           other cards in its term do (T6). 75 %, so muted text keeps 4.5:1; never both at once (56 % would fail it). */}
       <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 [&:has([data-panel])_[data-checks]]:opacity-75 [&:has([data-panel])_[data-term]:not([data-panel])]:opacity-75 [&:not(:has([data-panel]))_ul:has(>[data-focus])>:not([data-focus])]:opacity-75 ${readOnly ? "" : "lg:grid-cols-[minmax(0,1fr)_20rem]"}`}>
-        <div className="flex min-w-0 flex-col gap-10 max-md:gap-8">
+        {/* A mouse can also drag a card to another term (PLAN-02): the same move as "Move to…", which stays the way for keys, touch and AT. */}
+        <div className={`flex min-w-0 flex-col gap-10 max-md:gap-8 ${DRAG_CSS}`} onPointerDown={readOnly ? undefined : (e) => dragCard(e, drag)}>
           {semesters.map((group) => (
             <Semester
               key={group[0]}
@@ -569,7 +580,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
       ref={self}
       data-card={item.item_id}
       data-focus={open ? "" : undefined}
-      className={`relative rounded-lg border bg-glass p-3 transition-[color,background-color,border-color,opacity] duration-150 ${readOnly ? "" : "hover:bg-glass-hover"} ${clash ? "border-warning" : worst === "error" ? "border-destructive" : ""} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}
+      className={`relative rounded-lg border bg-glass p-3 transition-[color,background-color,border-color,opacity] duration-150 data-dragged:z-20 data-dragged:bg-popover data-dragged:shadow-float ${readOnly ? "" : "hover:bg-glass-hover"} ${clash ? "border-warning" : worst === "error" ? "border-destructive" : ""} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}
     >
       <span data-ring aria-hidden className="pointer-events-none absolute -inset-px rounded-lg opacity-0 ring-2 ring-chart-bar" />
       {/* A clash: an orange edge plus "Clash · slot" in words, never colour alone (UX-01). The example is read-only: a div. */}
