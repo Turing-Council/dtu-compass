@@ -44,7 +44,7 @@ export async function SiteHeader() {
           controls={
             <>
               <CommandPill href={href("/search")} text={t.header.command} label={t.header.commandLabel} palette={t.header.palette} />
-              <AccountControl texts={{ signIn: t.header.signIn, signOut: t.header.signOut, signedInAs: t.header.signedInAs, account: t.header.account }} accountHref={href("/account")} />
+              <AccountControl texts={{ signIn: t.header.signIn, signOut: t.header.signOut, signingOut: t.header.signingOut, signedInAs: t.header.signedInAs, account: t.header.account }} accountHref={href("/account")} />
             </>
           }
         />

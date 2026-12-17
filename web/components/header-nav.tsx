@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { MenuIcon, SearchIcon, XIcon } from "lucide-react";
-import type { PaletteStrings } from "./command-palette";
+import { IconSwap } from "@/components/motion/icon-swap";
+import type { PaletteOrigin, PaletteStrings } from "./command-palette";
 
 const unprefixed = (path: string) => path.replace(/^\/da(?=\/|$)/, "") || "/";
 
@@ -25,9 +26,12 @@ export function HeaderNav({ label, items }: { label: string; items: { href: stri
             key={href}
             href={href}
             aria-current={current ? "page" : undefined}
-            className="relative inline-flex min-h-8 shrink-0 max-lg:min-h-11 max-lg:self-start items-center text-caption text-muted-foreground transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:scale-x-0 after:rounded-full after:bg-foreground after:transition-transform hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:after:scale-x-100"
+            className="relative inline-flex min-h-8 shrink-0 max-lg:min-h-11 max-lg:self-start items-center text-caption text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground"
           >
             {text}
+            {/* A real element, not ::after, so the current one can carry the view-transition name: the underline glides
+                to the new section across the (hard) navigation (docs/design/view-transitions.md). */}
+            {current && <span aria-hidden className="vt-nav-current absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-foreground" />}
           </a>
         );
       })}
@@ -37,17 +41,20 @@ export function HeaderNav({ label, items }: { label: string; items: { href: stri
 
 /**
  * Below lg (phones, tablets, 200 % zoom): `menu` (the nav, language and theme) folds behind a burger button placed after `controls`, and
- * opens as a panel under the header; Escape, a click outside or a soft navigation closes it. From lg up the button
- * is gone and the panel is `display: contents`, so its children sit in the header row as before.
+ * opens as a panel under the header over a scrim; Escape, a tap outside (the scrim is the big target: a tap on it only
+ * closes, it never reaches the page under it) or a soft navigation closes it. From lg up the button is gone and the panel is `display: contents`, so its
+ * children sit in the header row as before.
+ * Motion: a pointer open pops in from the burger's corner (150 ms); a keyboard open and every close are instant.
  */
 export function HeaderMenu({ label, menu, controls }: { label: string; menu: ReactNode; controls: ReactNode }) {
   const path = usePathname();
   // The path it was opened on: navigating elsewhere closes it without an effect.
   const [openOn, setOpenOn] = useState<string | null>(null);
+  const [animate, setAnimate] = useState(false);
   const open = openOn === path;
-  const setOpen = (v: boolean) => setOpenOn(v ? path : null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -57,7 +64,8 @@ export function HeaderMenu({ label, menu, controls }: { label: string; menu: Rea
     };
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!panel.current?.contains(t) && !button.current?.contains(t)) setOpenOn(null);
+      // The scrim closes on its own click: closing here would unmount it before the click, which would then land on the page.
+      if (!panel.current?.contains(t) && !button.current?.contains(t) && t !== scrim.current) setOpenOn(null);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
@@ -66,12 +74,19 @@ export function HeaderMenu({ label, menu, controls }: { label: string; menu: Rea
       document.removeEventListener("pointerdown", onDown);
     };
   }, [open]);
+
   return (
     <>
+      {/* Scrim: dims the page behind (stage the focus) and is one big tap target to close. */}
+      {open && <div ref={scrim} aria-hidden onClick={() => setOpenOn(null)} className={`absolute inset-x-0 top-full z-30 h-dvh bg-background/50 lg:hidden ${animate ? "transition-opacity duration-150 starting:opacity-0" : ""}`} />}
       <div
         ref={panel}
         id="site-menu"
-        className={`lg:contents ${open ? "absolute inset-x-0 top-full z-40 flex flex-col gap-3 border-b bg-background px-4 pt-3 pb-4 shadow-lg sm:px-6" : "max-lg:hidden"}`}
+        className={`lg:contents ${
+          open
+            ? `max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:z-40 max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:border-b max-lg:bg-background max-lg:px-4 max-lg:pt-3 max-lg:pb-4 max-lg:shadow-float sm:max-lg:px-6 ${animate ? "origin-top-right transition-[opacity,scale] duration-150 starting:scale-[0.97] starting:opacity-0" : ""}`
+            : "max-lg:hidden"
+        }`}
       >
         {menu}
       </div>
@@ -83,10 +98,20 @@ export function HeaderMenu({ label, menu, controls }: { label: string; menu: Rea
           aria-expanded={open}
           aria-controls="site-menu"
           aria-label={label}
-          onClick={() => setOpen(!open)}
-          className="-mr-2 inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-accent lg:hidden [&_svg]:size-5"
+          // detail 0: Enter or Space, not a pointer. Nothing opened from the keyboard animates (DESIGN.md).
+          onClick={(e) => {
+            setAnimate(e.detail > 0);
+            setOpenOn(open ? null : path);
+          }}
+          className="group/burger tactile-sm hit-pad -mr-2 inline-flex size-10 items-center justify-center rounded-md hover:bg-accent lg:hidden [&_svg]:size-5"
         >
-          {open ? <XIcon aria-hidden /> : <MenuIcon aria-hidden />}
+          <IconSwap
+            on={open}
+            from={<MenuIcon aria-hidden />}
+            to={<XIcon aria-hidden className="-rotate-90 transition-[rotate] duration-200 group-aria-expanded/burger:rotate-0" />}
+            // Opened from the keyboard: the icons swap at once, like the panel.
+            className={animate ? "" : "[&_*]:transition-none"}
+          />
         </button>
       </div>
     </>
@@ -110,20 +135,25 @@ export function KeyHint({ className }: { className?: string }) {
   return hint && <kbd aria-hidden className={className}>{hint}</kbd>;
 }
 
-// Its own chunk, fetched the first time the palette opens, so no route's first-load JS grows (PERF-03).
+// Its own chunk, fetched when the pointer reaches the pill (or it gets focus) or else on first open, so no route's
+// first-load JS grows (PERF-03) and the first click doesn't wait for it (Doherty, T10).
 const Palette = dynamic(() => import("./command-palette"), { ssr: false });
+const prefetch = () => void import("./command-palette").catch(() => {});
 
 /**
  * "Command ⌘K" pill: ⌘K / Ctrl+K or a click opens the search palette, a modal over the page. A plain link
- * underneath, so without JS it still goes to /search.
+ * underneath, so without JS it still goes to /search. Opened with the pointer, the palette grows out of the pill;
+ * opened from the keyboard (the shortcut, or Enter on the pill) it appears at once (DESIGN.md: frequent, keyboard).
  */
 export function CommandPill({ href, text, label, palette }: { href: string; text: string; label: string; palette: PaletteStrings }) {
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
+  const [origin, setOrigin] = useState<PaletteOrigin>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || typingElsewhere(e.target)) return;
       e.preventDefault();
+      setOrigin(null);
       setLoaded(true);
       setOpen(true);
     };
@@ -136,19 +166,25 @@ export function CommandPill({ href, text, label, palette }: { href: string; text
         href={href}
         aria-keyshortcuts="Meta+K Control+K"
         aria-haspopup="dialog"
+        onPointerEnter={prefetch}
+        onFocus={prefetch}
         onClick={(e) => {
           e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          // detail 0: Enter on the focused pill.
+          setOrigin(e.detail > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
           setLoaded(true);
           setOpen(true);
         }}
-        className="glass inline-flex size-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border-strong text-caption text-muted-foreground transition-colors hover:bg-glass-hover hover:text-foreground lg:w-auto lg:pr-1.5 lg:pl-3"
+        className="glass hit-pad inline-flex size-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border-strong text-caption text-muted-foreground transition-colors hover:bg-glass-hover hover:text-foreground lg:w-auto lg:pr-1.5 lg:pl-3"
       >
-        <SearchIcon aria-hidden className="size-4 shrink-0" />
+        {/* Optical centre: the lens is heavier than the handle, so the icon alone (phones) sits half a pixel down-right. */}
+        <SearchIcon aria-hidden className="size-4 shrink-0 max-lg:translate-x-[0.5px] max-lg:translate-y-[0.5px]" />
         <span className="hidden lg:inline">{text}</span>
         <KeyHint className="hidden rounded-full border px-2 py-0.5 font-mono text-label lg:inline" />
         <span className="sr-only">{label}</span>
       </a>
-      {loaded && <Palette open={open} onOpenChange={setOpen} action={href} s={palette} />}
+      {loaded && <Palette open={open} onOpenChange={setOpen} origin={origin} action={href} s={palette} />}
     </>
   );
 }
