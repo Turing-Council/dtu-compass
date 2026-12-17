@@ -52,6 +52,10 @@
   .confirm-host[data-done]:not([data-done="still"]) {
     animation: confirm-pulse 260ms var(--ease-out);
   }
+  /* "still" (already done at load): the check is simply there, no crossfade or draw. Removing it animates back. */
+  .confirm-host[data-done="still"] :is(.icon-swap > [data-icon], .confirm-check path) {
+    transition: none;
+  }
 
   /* ---- T20 Liquid toggle: fill rises from the bottom (data-on), squash-overshoot-settle on a user's toggle-on (data-pop). ---- */
   .liquid-icon {
@@ -334,10 +338,10 @@
     mask-size: 100% 0%;
   }
   [data-reveal="in"] {
-    animation: reveal-wipe 400ms var(--ease-out) backwards;
+    animation: reveal-mask 400ms var(--ease-out) backwards;
   }
   [data-reveal="in"][data-reveal-dir="up"] {
-    animation-name: reveal-wipe-up;
+    animation-name: reveal-mask-up;
   }
 
   /* The tab list positions the glide indicator. */
@@ -397,7 +401,7 @@
     scale: 1.18 1;
   }
 }
-@keyframes reveal-wipe {
+@keyframes reveal-mask {
   from {
     mask-image: linear-gradient(#000 0 0);
     mask-size: 0% 100%;
@@ -407,7 +411,7 @@
     mask-size: 100% 100%;
   }
 }
-@keyframes reveal-wipe-up {
+@keyframes reveal-mask-up {
   from {
     mask-image: linear-gradient(#000 0 0);
     mask-size: 100% 0%;

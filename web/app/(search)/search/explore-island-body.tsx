@@ -11,7 +11,7 @@ import { readState, searchHref, type SearchState } from "@/lib/search-params";
 import { interpret, personalRows } from "./actions";
 
 const TRAY_KEY = "compare";
-const DEBOUNCE_MS = 400;
+const DEBOUNCE_MS = 250; // T10: short enough to feel live; the field shows a spinner from the first keystroke
 
 const record = (sp: URLSearchParams) => {
   const out: Record<string, string[]> = {};
@@ -22,6 +22,21 @@ const stateOf = (query: string): SearchState => readState(record(new URLSearchPa
 /** A URL's query in URLSearchParams' own encoding, to compare with useSearchParams(). */
 const queryOf = (url: string) => new URLSearchParams(url.split("?")[1] ?? "").toString();
 const quote = (words: string[]) => words.map((w) => `“${w}”`).join(", ");
+
+/**
+ * + Plan / + Compare show what is already in the active plan or the compare tray as done, without the pulse ("still");
+ * a course taken out goes back to "+". Run after anything that renders cards (navigation, tray, personal rows).
+ */
+function markDone() {
+  const { store } = loadStore(localStorage);
+  const active = store.plans.find((p) => p.id === store.active);
+  const inPlan = new Set(active ? current(active).items.map((i) => i.code) : []);
+  const tray = readTray(localStorage.getItem(TRAY_KEY));
+  for (const a of document.querySelectorAll<HTMLElement>("a[data-plan], a[data-compare]")) {
+    if (a.dataset.plan ? inPlan.has(a.dataset.plan) : tray.includes(a.dataset.compare ?? "")) a.dataset.done ??= "still";
+    else delete a.dataset.done;
+  }
+}
 
 /**
  * The live part of Explore (I-4). It works on the server-rendered GET form (#search-form) rather than replacing it:
@@ -37,6 +52,8 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
   const router = useRouter();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
+  // Typed words waiting for the debounce or for parse_search_intent (before the navigation's own `pending`).
+  const [reading, setReading] = useState(false);
   const [note, setNote] = useState<{ read: string[]; unused: string[]; plan: boolean } | null>(null);
   const [status, setStatus] = useState<ReactNode>(null);
   const [tray, setTray] = useState<string[]>([]);
@@ -47,10 +64,14 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
   // commits, so two quick changes built on them would drop the first; ours are remembered until they land.
   const wanted = useRef<SearchState | null>(null);
   const ours = useRef(new Set<string>());
+  // The filter control the student last changed: if its "More filters" disclosure re-renders closed, it is reopened.
+  const changed = useRef<HTMLElement | null>(null);
   const prefix = locale === "da" ? "/da" : "";
 
   useEffect(() => {
     setTray(readTray(localStorage.getItem(TRAY_KEY))); // eslint-disable-line react-hooks/set-state-in-effect -- storage is readable only after hydration
+    // Live: from now on a ticked filter's ✓ fades in (server-rendered ticks never animate).
+    document.getElementById("search-form")?.setAttribute("data-live", "");
   }, []);
 
   // While the next results load, the old ones stay in place, dimmed: no skeleton, no jump.
@@ -59,13 +80,25 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
     results?.setAttribute("aria-busy", String(pending));
     results?.toggleAttribute("data-pending", pending);
   }, [pending]);
+  // The field's magnifier becomes a spinner while words are read or results load (IconSwap in page.tsx).
+  useEffect(() => {
+    document.querySelector("#search-form label .icon-swap")?.toggleAttribute("data-on", pending || reading);
+  }, [pending, reading]);
 
   // The form follows the URL after a soft navigation (its fields are uncontrolled server markup).
   const query = params.toString();
   useEffect(() => {
     // One of ours landing: keep the newer state we may already want. Anything else (a chip link, Back) wins.
-    if (ours.current.has(query)) ours.current.delete(query);
-    else {
+    if (ours.current.has(query)) {
+      ours.current.delete(query);
+      // Clearing the last filter inside "More filters" re-renders it closed (its server `open`): keep it open, focus kept.
+      const el = changed.current;
+      const box = el?.isConnected ? el.closest("details") : null;
+      if (el && box && !box.open) {
+        box.open = true;
+        el.focus({ preventScroll: true });
+      }
+    } else {
       ours.current.clear();
       wanted.current = stateOf(query);
     }
@@ -94,6 +127,15 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
 
     async function read(text: string) {
       const id = ++latest.current;
+      changed.current = null; // typing isn't a filter control
+      setReading(true);
+      try {
+        await understand(text, id);
+      } finally {
+        if (id === latest.current) setReading(false);
+      }
+    }
+    async function understand(text: string, id: number) {
       if (!text.trim()) {
         const { state } = applyIntent(stateNow(), fromText.current, { query: null, chips: [] });
         fromText.current = [];
@@ -115,6 +157,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onInput = () => {
+      setReading(true);
       clearTimeout(timer);
       timer = setTimeout(() => void read(box.value), DEBOUNCE_MS);
     };
@@ -131,6 +174,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
     const onChange = (e: Event) => {
       const t = e.target;
       if (!(t instanceof HTMLInputElement || t instanceof HTMLSelectElement) || !t.name || t.name === "q") return;
+      changed.current = t;
       const st = stateNow();
       if (t instanceof HTMLInputElement && t.type === "checkbox") {
         const rest = (st[t.name] ?? []).filter((v) => v !== t.value);
@@ -154,7 +198,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
 
   // + Plan, + Compare and More like this, on any card (results and rows alike): one listener for the whole page.
   useEffect(() => {
-    function addToPlan(code: string, periods: string[]) {
+    function addToPlan(code: string, periods: string[], a: HTMLElement) {
       const { store, newer } = loadStore(localStorage);
       if (newer) return setStatus(s.newer);
       const active = store.plans.find((p) => p.id === store.active) ?? null;
@@ -164,6 +208,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
       const res = addCourse(store, active?.id ?? null, code, term, `+ ${code} · ${termName(term, locale)}`, { id: crypto.randomUUID(), title: s.untitled, label: s.create }, Date.now());
       if (!res) return setStatus(s.tooMany);
       if (!saveStore(localStorage, res.store)) return setStatus(s.saveError);
+      a.dataset.done = ""; // T1: "+" turns into a drawn check and the button pulses once
       setStatus(
         <>
           {fill(s.added, { code, plan: title, term: termName(term, locale) })}{" "}
@@ -173,9 +218,10 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
         </>,
       );
     }
-    function addToTray(code: string) {
+    function addToTray(code: string, a: HTMLElement) {
       const { codes, full } = addCompare(readTray(localStorage.getItem(TRAY_KEY)), code);
       if (full) return setStatus(s.full);
+      if (!a.dataset.done) a.dataset.done = "";
       setStatus(null);
       setTray(codes);
       try {
@@ -189,6 +235,10 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
       const a = e.target instanceof Element ? e.target.closest<HTMLElement>("a[data-plan], a[data-compare], a[data-like]") : null;
       if (!a) return;
       if (a.dataset.like) {
+        // T20: the thumb fills and squashes while the next results load (the old page stays up during the transition).
+        a.dataset.on = "";
+        a.dataset.pop = "";
+        a.addEventListener("animationend", () => delete a.dataset.pop, { once: true });
         // The link itself navigates (next/link); keep the course in the basket for "More like your basket" (REC-07).
         try {
           const next = withBasketCode(localStorage.getItem(BASKET_KEY), a.dataset.like);
@@ -199,12 +249,19 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
         return;
       }
       e.preventDefault();
-      if (a.dataset.compare) addToTray(a.dataset.compare);
-      else if (a.dataset.plan) addToPlan(a.dataset.plan, (a.dataset.periods ?? "").split(" ").filter(Boolean));
+      if (a.dataset.compare) addToTray(a.dataset.compare, a);
+      else if (a.dataset.plan) addToPlan(a.dataset.plan, (a.dataset.periods ?? "").split(" ").filter(Boolean), a);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   }, [s, locale, prefix]);
+
+  // Done states after each navigation (new cards) and tray change (tray is written to storage before it is set).
+  useEffect(markDone, [tray, query]);
+  // A thumb that filled on click but whose navigation didn't land as expected (another change won) drains again.
+  useEffect(() => {
+    for (const a of document.querySelectorAll<HTMLElement>("a[data-like][data-on]")) delete a.dataset.on;
+  }, [query]);
 
   // Above the assistant dock when the page has one.
   const shown = tray.length > 0 || status !== null;
@@ -244,7 +301,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
         <div
           ref={trayBox}
           hidden={!shown}
-          className="pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg transition-[opacity,transform] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0"
+          className="pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-float transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0"
         >
           <p aria-live="polite" className="basis-full text-caption empty:hidden">
             {status}
@@ -253,13 +310,13 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
             <>
               <ul className="flex min-w-0 flex-1 flex-wrap gap-2">
                 {tray.map((code) => (
-                  <li key={code} className="inline-flex h-11 items-center gap-1 rounded-full border pl-3 sm:h-9">
+                  <li key={code} className="inline-flex h-11 items-center gap-1 rounded-full border pl-3 tabular-nums sm:pointer-fine:h-9">
                     <span className="label-mono">{code}</span>
                     <button
                       type="button"
                       onClick={() => saveTray(tray.filter((c) => c !== code))}
                       aria-label={fill(s.remove, { code })}
-                      className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground sm:size-9"
+                      className="tactile-sm inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground sm:pointer-fine:size-9"
                     >
                       <span aria-hidden>×</span>
                     </button>
@@ -304,6 +361,10 @@ export function PersonalRowsIsland({ not }: { not: string[] }) {
       live = false;
     };
   }, [key]);
+  // Their cards render after the page's: mark what is already in the plan or tray.
+  useEffect(() => {
+    if (rows && rows !== "loading") markDone();
+  }, [rows]);
   if (rows === "loading")
     return (
       <div aria-hidden className="flex flex-col gap-3">
