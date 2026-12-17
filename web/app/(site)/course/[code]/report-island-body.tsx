@@ -1,7 +1,10 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import { BTN, BTN_PRIMARY, FIELD, fill } from "@/app/(site)/plan/shared";
+import { useEffect, useId, useRef, useState } from "react";
+import { FIELD, fill } from "@/app/(site)/plan/shared";
+import { ConfirmCheck } from "@/components/motion/confirm-check";
+import { ProgressButton } from "@/components/motion/progress-button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import type { Dict } from "@/lib/i18n";
 import { KINDS, type Kind, MAX_NOTE_BYTES, noteBytes } from "@/lib/report";
 import { reportIssue } from "./report-actions";
@@ -21,6 +24,8 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ text: string; field: "kind" | "note" | null } | null>(null);
   const [thanks, setThanks] = useState(false);
+  const [sent, setSent] = useState(false); // T16: the submit button shows "Sent" with a check for a moment before the form closes
+  const [pop, setPop] = useState(false); // the form grows out of its toggle when opened by a pointer, not by keyboard (T17)
   const toggle = useRef<HTMLButtonElement>(null);
   const firstKind = useRef<HTMLInputElement>(null);
   const noteField = useRef<HTMLTextAreaElement>(null);
@@ -28,9 +33,22 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
   const bytes = noteBytes(note);
   const over = bytes - MAX_NOTE_BYTES;
 
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => {
+      setSent(false);
+      setKind(null);
+      setNote("");
+      setOpen(false);
+      setThanks(true);
+      toggle.current?.focus(); // the submit button is gone: keep keyboard focus where it was
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [sent]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || sent) return;
     if (!kind) {
       setError({ text: s.needKind, field: "kind" });
       return firstKind.current?.focus();
@@ -43,13 +61,7 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
     setPending(true);
     const res = await reportIssue({ code, kind, note, hp_field: trap }).catch(() => ({ ok: false as const, error: "unavailable" as const, retryAfter: undefined }));
     setPending(false);
-    if (res.ok) {
-      setKind(null);
-      setNote("");
-      setOpen(false);
-      setThanks(true);
-      return toggle.current?.focus(); // the submit button is gone: keep keyboard focus where it was
-    }
+    if (res.ok) return setSent(true); // closes after the button's check (effect above)
     const text = res.error === "limited" ? (res.retryAfter ? fill(s.limitedAfter, { n: Math.ceil(res.retryAfter / 60) }) : s.limited) : res.error === "invalid" ? s.invalid : s.unavailable;
     setError({ text, field: null });
   }
@@ -61,22 +73,34 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
         <button
           ref={toggle}
           type="button"
-          className={BTN}
+          className={`${buttonVariants({ variant: "secondary" })} max-md:min-h-11`}
           aria-expanded={open}
           aria-controls={id}
-          onClick={() => {
+          onClick={(e) => {
+            setPop(e.detail > 0); // detail 0: Enter/Space (keyboard-opened UI doesn't animate)
             setOpen(!open);
             setThanks(false);
           }}
         >
           {s.open}
         </button>
-        <span aria-live="polite" className="text-caption font-medium empty:hidden">
-          {thanks && s.thanks}
+        {/* T1: the morph ends here: the check is already drawn (it pulsed in the button), the text says it. */}
+        <span aria-live="polite" data-done={thanks ? "still" : undefined} className="confirm-host inline-flex items-center gap-1.5 text-caption font-medium empty:hidden">
+          {thanks && (
+            <>
+              <ConfirmCheck />
+              {s.thanks}
+            </>
+          )}
         </span>
       </div>
       {open && (
-        <form id={id} onSubmit={submit} noValidate className="relative flex max-w-2xl flex-col gap-5 rounded-md border p-4">
+        <form
+          id={id}
+          onSubmit={submit}
+          noValidate
+          className={`relative flex max-w-2xl flex-col gap-5 rounded-md border p-4 ${pop ? "origin-top-left animate-in fade-in-0 zoom-in-95 duration-150" : ""}`}
+        >
           <fieldset className="flex flex-col gap-2" aria-describedby={error?.field === "kind" ? `${id}-err` : undefined}>
             <legend className="label-mono mb-1 text-muted-foreground">{s.kind}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -137,9 +161,10 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
             </p>
           )}
           <div>
-            <button type="submit" className={`${BTN_PRIMARY} aria-disabled:pointer-events-none aria-disabled:opacity-50`} aria-disabled={pending}>
-              {pending ? s.sending : s.send}
-            </button>
+            {/* T16: the pill flattens into an indeterminate bar while the report is sent, then grows back with a check. */}
+            <ProgressButton type="submit" pending={pending} done={sent} pendingLabel={s.sending} doneLabel={s.sent} className="h-11 px-5 text-body">
+              {s.send}
+            </ProgressButton>
           </div>
         </form>
       )}
