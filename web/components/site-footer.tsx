@@ -1,18 +1,45 @@
+import { FooterStrip } from "@/components/footer-strip";
 import { TourIsland } from "@/components/tour-island";
 import { getI18n } from "@/lib/i18n-server";
 
-const LINES = ["bg-accent-hcai", "bg-accent-mmc", "bg-accent-as", "bg-accent-cse"];
-
 /**
  * Global footer: always navy (`scheme-dark`, the kit only has the TC lockup for dark backgrounds). Wordmark and
- * tagline, links, the Turing Council endorsement (the real kit lockup), data freshness, and a thin four-band
+ * tagline, links in three labelled groups, the Turing Council endorsement (the real kit lockup), data freshness, and a thin four-band
  * study-line strip along the bottom edge (whole-council motif).
  * `dataAsOf` is the dataset's ISO date (`get_dataset_info`); `null` hides the line until data exists.
  */
 export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
   const { t, locale, href } = await getI18n();
   const date = new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  const link = "inline-flex min-h-6 items-center justify-self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"; // 24 px high: WCAG 2.5.8
+  const groups: [string, [string, string][]][] = [
+    [
+      t.footer.groups.start,
+      [
+        [href("/help"), t.help.nav],
+        // #tour starts the tour (components/tour-welcome.tsx).
+        [`${href("/search")}#tour`, t.tour.replay],
+        [href("/connect"), t.footer.connect],
+      ],
+    ],
+    [
+      t.footer.groups.about,
+      [
+        [href("/about"), t.footer.pages.about],
+        [href("/faq"), t.footer.pages.faq],
+        [href("/methodology"), t.footer.pages.methodology],
+        [href("/data"), t.footer.pages.data],
+        [href("/privacy"), t.footer.pages.privacy],
+      ],
+    ],
+    [
+      t.footer.groups.elsewhere,
+      [
+        ["https://github.com/Turing-Council/dtu-compass", t.footer.github],
+        ["https://kurser.dtu.dk", t.footer.dtu],
+      ],
+    ],
+  ];
+  const link = "inline-flex min-h-6 items-center self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"; // 24 px high: WCAG 2.5.8
   return (
     <>
     <footer className="scheme-dark mt-auto border-t bg-background text-foreground">
@@ -28,32 +55,28 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
           <img src="/brand/tc-lockup-horizontal-dark.svg" alt="Turing Council" width={140} height={60} />
           <p className="max-w-md text-caption font-normal text-muted-foreground">{t.footer.blurb}</p>
         </div>
-        <nav aria-label={t.footer.nav} className="grid grid-cols-2 gap-x-10 gap-y-2 text-caption md:grid-cols-1">
-          <a href={href("/about")} className={link}>{t.footer.pages.about}</a>
-          <a href={href("/faq")} className={link}>{t.footer.pages.faq}</a>
-          <a href={href("/methodology")} className={link}>{t.footer.pages.methodology}</a>
-          <a href={href("/data")} className={link}>{t.footer.pages.data}</a>
-          <a href={href("/privacy")} className={link}>{t.footer.pages.privacy}</a>
-          <a href={href("/connect")} className={link}>{t.footer.connect}</a>
-          <a href={href("/help")} className={link}>{t.help.nav}</a>
-          {/* #tour starts the tour (components/tour-welcome.tsx). */}
-          <a href={`${href("/search")}#tour`} className={link}>{t.tour.replay}</a>
-          <a href="https://github.com/Turing-Council/dtu-compass" className={link}>{t.footer.github}</a>
-          <a href="https://kurser.dtu.dk" className={link}>{t.footer.dtu}</a>
+        {/* Hick (T9): ten links read faster as three short labelled groups than as one list. */}
+        <nav aria-label={t.footer.nav} className="grid grid-cols-2 gap-x-10 gap-y-8 text-caption sm:grid-cols-3">
+          {groups.map(([title, links]) => (
+            <div key={title} className="flex flex-col gap-2">
+              <h2 className="label-mono text-muted-foreground">{title}</h2>
+              {links.map(([to, text]) => (
+                <a key={to} href={to} className={link}>
+                  {text}
+                </a>
+              ))}
+            </div>
+          ))}
         </nav>
       </div>
       {dataAsOf && (
         <div className="border-t">
           <p className="label-mono mx-auto max-w-7xl px-4 py-4 text-muted-foreground sm:px-6">
-            {t.footer.dataAsOf} <time dateTime={dataAsOf}>{date.format(new Date(dataAsOf))}</time>
+            {t.footer.dataAsOf} <time dateTime={dataAsOf} className="tabular-nums">{date.format(new Date(dataAsOf))}</time>
           </p>
         </div>
       )}
-      <div aria-hidden className="flex h-1">
-        {LINES.map((c) => (
-          <div key={c} className={`flex-1 ${c}`} />
-        ))}
-      </div>
+      <FooterStrip />
     </footer>
     {/* I-6: outside <footer>, whose last children globals.css counts. The demo course 02105 has grades and
         evaluations in production; e2e sets TOUR_COURSE to a fictional one. */}

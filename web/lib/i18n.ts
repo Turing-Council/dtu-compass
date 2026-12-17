@@ -31,6 +31,7 @@ const en = {
     themeTitle: "Theme: {cur}. Click for {next}.",
     signIn: "Sign in",
     signOut: "Sign out",
+    signingOut: "Signing out…",
     signedInAs: "Signed in as {name}",
     account: "Account",
   },
@@ -44,6 +45,7 @@ const en = {
     dtu: "kurser.dtu.dk",
     dataAsOf: "Data as of",
     pages: { about: "About", faq: "FAQ", methodology: "How it's calculated", data: "Data", privacy: "Privacy" },
+    groups: { start: "Get started", about: "How it works", elsewhere: "Elsewhere" },
   },
   search: {
     label: "Search courses",
@@ -1245,6 +1247,7 @@ const da: Dict = {
     themeTitle: "Tema: {cur}. Klik for {next}.",
     signIn: "Log ind",
     signOut: "Log ud",
+    signingOut: "Logger ud…",
     signedInAs: "Logget ind som {name}",
     account: "Konto",
   },
@@ -1258,6 +1261,7 @@ const da: Dict = {
     dtu: "kurser.dtu.dk",
     dataAsOf: "Data fra",
     pages: { about: "Om", faq: "FAQ", methodology: "Sådan regner vi", data: "Data", privacy: "Privatliv" },
+    groups: { start: "Kom i gang", about: "Sådan virker det", elsewhere: "Andre steder" },
   },
   search: {
     label: "Søg i kurser",
