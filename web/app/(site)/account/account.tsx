@@ -9,7 +9,7 @@ import { useConfirm } from "@/components/motion/use-confirm";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { formOf, profileChanges, type ProfileForm, startTerms } from "@/lib/account";
 import type { components } from "@/lib/api/schema";
-import { Confirmed } from "./confirmed";
+import { Confirmed } from "@/components/confirmed";
 
 type S = Record<string, string>;
 type Me = components["schemas"]["GetMeOut"];
@@ -120,7 +120,7 @@ export function Account({
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
-    if (busy === "save") return;
+    if (busy) return; // one action at a time, as each answer updates the page
     setBusy("save");
     setProfileNote("");
     const change = profileChanges(me, form);
@@ -143,7 +143,7 @@ export function Account({
     setBusy(null);
     setSaveProgress(null);
     setProfileNote(ok ? "" : s.saveFailed); // success: the button itself says Saved
-    setState({ ...loaded, me: next });
+    setState((p) => (typeof p === "object" ? { ...p, me: next } : p)); // functional: a revoke may have finished meanwhile
     if (ok) {
       setForm(formOf(next));
       confirmSaved();
@@ -152,7 +152,7 @@ export function Account({
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    if (busy === "create") return;
+    if (busy) return;
     setBusy("create");
     setTokenNote("");
     setFresh(null);
@@ -164,12 +164,13 @@ export function Account({
       setFresh({ name: row.name_untrusted, token });
       setTokenName("");
       setCreating(false);
-      setState({ ...loaded, tokens: [row, ...tokens] });
+      setState((p) => (typeof p === "object" ? { ...p, tokens: [row, ...p.tokens] } : p));
     } else setTokenNote(code === "recent_sign_in_required" ? "reauth" : code === "too_many_tokens" ? fill(s.max, { max }) : code === "token_rate_limited" ? s.perDay : s.failed);
   }
 
   /** Confirmed by holding (HoldButton). Its row goes at once, so focus moves to the note that reports the result. */
   function revoke(t: Token) {
+    if (busy) return;
     flushSync(() => {
       setBusy("revoke");
       setTokenNote(s.working);
@@ -180,7 +181,7 @@ export function Account({
       const r = await post("/api/v1/revoke_personal_token", { token_id: t.token_id });
       setBusy(null);
       setTokenNote(r.status === 200 ? s.revoked : s.failed);
-      if (r.status === 200) setState({ ...loaded, tokens: tokens.filter((x) => x.token_id !== t.token_id) });
+      if (r.status === 200) setState((p) => (typeof p === "object" ? { ...p, tokens: p.tokens.filter((x) => x.token_id !== t.token_id) } : p));
     });
   }
 
@@ -232,7 +233,7 @@ export function Account({
             </select>
           </label>
           <div className="flex items-center gap-4 sm:col-span-2">
-            <ProgressButton type="submit" pending={busy === "save"} done={saved} value={saveProgress} pendingLabel={s.saving} doneLabel={s.saved} className="h-11 px-5 text-body">
+            <ProgressButton type="submit" pending={busy === "save"} disabled={busy !== null && busy !== "save"} done={saved} value={saveProgress} pendingLabel={s.saving} doneLabel={s.saved} className="h-11 px-5 text-body">
               {s.save}
             </ProgressButton>
             <p role="status" className="text-caption">
@@ -292,7 +293,7 @@ export function Account({
                   onConfirm={() => revoke(t)}
                   disabled={busy !== null}
                   className={buttonVariants({ variant: "destructive", size: "lg" })}
-                  strings={{ label: s.revoke, hint: s.revokeHint, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.working }}
+                  strings={{ label: s.revoke, hint: s.revokeHint, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: "" }}
                 />
               </li>
             ))}
@@ -300,7 +301,7 @@ export function Account({
         )}
         {!creating ? (
           <div className="mt-6 flex flex-col items-start gap-4 border-t pt-6">
-            <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} disabled={tokens.length >= max} onClick={() => setCreating(true)}>
+            <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} disabled={busy !== null || tokens.length >= max} onClick={() => setCreating(true)}>
               {s.createOpen}
             </button>
             {tokens.length >= max && <p className="text-caption">{fill(s.max, { max })}</p>}
@@ -331,12 +332,18 @@ export function Account({
                 </label>
               ))}
             </fieldset>
-            {/* A fieldset, because ProgressButton has no `disabled`: a disabled fieldset disables the button inside. */}
-            <fieldset disabled={scopes.size === 0 || tokens.length >= max}>
-              <ProgressButton type="submit" pending={busy === "create"} pendingLabel={s.creating} doneLabel={s.createDone} className="h-11 px-5 text-body disabled:cursor-not-allowed disabled:opacity-50">
+            <div>
+              <ProgressButton
+                type="submit"
+                pending={busy === "create"}
+                disabled={(busy !== null && busy !== "create") || scopes.size === 0 || tokens.length >= max}
+                pendingLabel={s.creating}
+                doneLabel={s.createDone}
+                className="h-11 px-5 text-body"
+              >
                 {s.create}
               </ProgressButton>
-            </fieldset>
+            </div>
             {tokens.length >= max && <p className="text-caption">{fill(s.max, { max })}</p>}
           </form>
         )}

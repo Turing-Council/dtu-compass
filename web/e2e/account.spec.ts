@@ -38,6 +38,22 @@ test("account: a click doesn't revoke a token; holding does, the row goes and fo
   expect(sent).toEqual([{ token_id: "t1" }]);
 });
 
+test("account: while a revoke runs, Save and Create a token wait; the revoked token stays gone", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/v1/revoke_personal_token", async (r) => {
+    await new Promise((f) => setTimeout(f, 1000));
+    await r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+  await page.goto("/account");
+  await hold(page, page.getByRole("button", { name: "Hold to revoke" }));
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Create a token" })).toBeDisabled();
+  await expect(page.getByText("Revoked. Agents using it have lost access.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Claude Code on my laptop")).toHaveCount(0);
+});
+
 test("account: when revoking fails the token comes back", async ({ page }) => {
   await signIn(page);
   await answer(page, "/api/v1/revoke_personal_token", { code: "internal" }, 500);
@@ -66,6 +82,8 @@ test("privacy: holding Enter on Delete my account deletes it with the same reque
   const sent = await answer(page, "/api/account/delete", { redirect_to: "/" });
   await page.goto("/privacy");
   const del = page.getByRole("button", { name: "Hold to delete my account" });
+  await expect(del).toBeDisabled(); // the consent box first, then the hold
+  await page.getByRole("checkbox", { name: /^I understand/ }).check();
   await del.focus();
   await page.keyboard.down("Enter");
   await page.waitForTimeout(1500);
@@ -102,6 +120,7 @@ test.describe("reduced motion", () => {
     const sent = await answer(page, "/api/account/delete", { redirect_to: "/" });
     await page.goto("/privacy");
     const del = page.getByRole("button", { name: "Hold to delete my account" });
+    await page.getByRole("checkbox", { name: /^I understand/ }).check();
     await del.click();
     await page.waitForTimeout(300);
     expect(sent).toEqual([]);

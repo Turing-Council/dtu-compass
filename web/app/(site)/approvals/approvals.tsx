@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { HoldButton } from "@/components/motion/hold-button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import type { components } from "@/lib/api/schema";
-import { Confirmed } from "../account/confirmed";
+import { Confirmed } from "@/components/confirmed";
 
 type S = Record<string, string>;
 const fill = (t: string, vars: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
@@ -99,7 +99,7 @@ export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; foc
     <>
       {status}
       {focus && !list.some((a) => a.approval_id === focus) && <p className="glass mt-6 rounded-lg border border-dashed px-5 py-4">{s.notOpen}</p>}
-      {list.length === 0 && <p className={`${CARD} text-muted-foreground`}>{s.empty}</p>}
+      {shown.length === 0 && <p className={`${CARD} text-muted-foreground`}>{s.empty}</p>}
       <ul className="mt-6 flex flex-col gap-4">
         {sorted.map((a) => (
           <li key={a.approval_id} className={`glass handoff rounded-lg border p-5 sm:p-6 ${a.approval_id === focus ? "border-ring" : ""}`}>
@@ -124,7 +124,7 @@ export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; foc
                   onConfirm={() => decide(a, "approve")}
                   disabled={busy}
                   className={buttonVariants({ variant: "destructive", size: "lg" })}
-                  strings={{ label: s.approveHold, hint: s.approveHoldHint, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.working }}
+                  strings={{ label: s.approveHold, hint: s.approveHoldHint, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: "" }}
                 />
               ) : (
                 <button type="button" className={buttonVariants({ size: "lg" })} disabled={busy} onClick={() => decide(a, "approve")}>

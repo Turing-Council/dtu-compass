@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { HoldButton } from "@/components/motion/hold-button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import type { components } from "@/lib/api/schema";
@@ -15,14 +15,16 @@ const LINK = "text-link underline";
 /**
  * Export my data and delete my account (ACC-04). Web-only (02-architecture §5.3): /api/account/* takes only the session
  * cookie, so no agent or the assistant can reach it. Deleting asks, per public or link-only plan, whether to keep it
- * online without the owner's name (default: delete), is confirmed by holding the button (T12), and needs a recent sign-in: on `reauth_required` it offers a
+ * online without the owner's name (default: delete), needs the consent box ticked and then the button held (T12), and needs a recent sign-in: on `reauth_required` it offers a
  * fresh sign-in back to this section. The council account and agent consents live in Keycloak, linked from here.
  */
 export default function AccountIslandBody({ s }: { s: Strings }) {
   const [state, setState] = useState<State | undefined>(undefined);
   const [keep, setKeep] = useState<Set<string>>(new Set());
+  const [sure, setSure] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"reauth" | "failed" | null>(null);
+  const id = useId();
 
   useEffect(() => {
     (async () => {
@@ -41,7 +43,7 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
   const shared = state.plans?.filter((p) => p.visibility !== "private") ?? [];
 
   async function remove() {
-    if (pending) return;
+    if (pending || !sure) return;
     setPending(true);
     setError(null);
     const r = await fetch("/api/account/delete", {
@@ -110,8 +112,12 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
                 ))}
               </fieldset>
             )}
+            <label className="flex cursor-pointer items-start gap-3 text-caption font-medium text-foreground">
+              <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} aria-describedby={error ? `${id}-err` : undefined} className="mt-0.5 size-4 shrink-0 accent-primary" />
+              {s.confirm}
+            </label>
             {error && (
-              <p role="alert" className="border-l-2 border-destructive pl-3 text-caption font-medium text-foreground">
+              <p id={`${id}-err`} role="alert" className="border-l-2 border-destructive pl-3 text-caption font-medium text-foreground">
                 {error === "reauth" ? (
                   <>
                     {s.reauth}{" "}
@@ -127,9 +133,9 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
             <div>
               <HoldButton
                 onConfirm={remove}
-                disabled={pending}
+                disabled={!sure || pending}
                 className={buttonVariants({ variant: "destructive", size: "lg" })}
-                strings={{ label: pending ? s.deleting : s.deleteButton, hint: s.deleteHint, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.deleting }}
+                strings={{ label: pending ? s.deleting : s.deleteButton, hint: `${s.deleteText} ${s.agentsText} ${s.deleteHint}`, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.deleting }}
               />
             </div>
           </div>

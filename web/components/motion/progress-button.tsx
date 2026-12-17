@@ -21,6 +21,7 @@ export function ProgressButton({
   doneLabel,
   tone = "primary",
   type = "button",
+  disabled,
   className = "",
 }: {
   pending: boolean;
@@ -35,6 +36,8 @@ export function ProgressButton({
   doneLabel: string;
   tone?: "primary" | "secondary";
   type?: "button" | "submit";
+  /** Not while pending (it stays focusable then): for when the action can't run at all. */
+  disabled?: boolean;
   className?: string;
 }) {
   const state = pending ? "pending" : done ? "done" : "idle";
@@ -43,12 +46,13 @@ export function ProgressButton({
     <>
       <button
         type={type}
+        disabled={disabled}
         aria-busy={pending || undefined}
         aria-disabled={pending || undefined}
         data-state={state}
         data-tone={tone}
         data-done={state === "done" ? "" : undefined}
-        className={`progress-button confirm-host ${className}`}
+        className={`progress-button confirm-host disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
         onClick={(e) => {
           if (pending) e.preventDefault();
           else onClick?.(e);

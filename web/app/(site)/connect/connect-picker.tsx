@@ -1,8 +1,7 @@
 "use client";
 
 import { Tabs } from "@base-ui/react/tabs";
-import { createContext, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
-import { SegmentedControl } from "@/components/motion/segmented-control";
+import { createContext, type CSSProperties, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { TabsGlide } from "@/components/motion/tabs-glide";
 import { getMe } from "@/lib/me";
 
@@ -30,12 +29,18 @@ export function ConnectPicker({
   accessNames: Record<Access, string>;
   connected: string;
 }) {
-  const [access, setAccess] = useState<Access>("account");
+  const [access, setAccessNow] = useState<Access>("account");
+  const [dir, setDir] = useState<"left" | "right" | null>(null); // the pill's direction of travel (leading edge first)
+  const ORDER = ["account", "public"] as const;
+  const setAccess = (a: Access) => {
+    if (a !== access) setDir(ORDER.indexOf(a) > ORDER.indexOf(access) ? "right" : "left");
+    setAccessNow(a);
+  };
   const [agent, setAgent] = useState(false);
   useEffect(() => {
     // Signed in only (get_me is 401 otherwise). `agent_connected` may be missing from an older api.
     getMe().then(async (me) => {
-      if (!me) return setAccess("public"); // no web sign-in on this api, so no account to connect
+      if (!me) return setAccessNow("public"); // no web sign-in on this api, so no account to connect
       if (!me.user) return;
       const r = await fetch("/api/v1/get_me", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
       const body = r?.ok ? await r.json().catch(() => null) : null;
@@ -64,14 +69,22 @@ export function ConnectPicker({
               <TabsGlide />
             </Tabs.List>
           </div>
-          {/* Radio semantics (arrow keys move and pick); a pill glides to the choice (T14). Narrow segments below 360 px fit 320 px screens. */}
-          <SegmentedControl
-            aria-label={accessLabel}
-            value={access}
-            onValueChange={setAccess}
-            options={(["account", "public"] as const).map((a) => ({ value: a, label: accessNames[a] }))}
-            className="access-switch shrink-0 bg-background [&_.segmented-option]:px-1.5 min-[360px]:[&_.segmented-option]:px-3"
-          />
+          {/* Native radios (arrow keys move and pick) with the segmented control's gliding pill (T14, app/motion.css). Narrow
+              segments below 360 px fit 320 px screens. */}
+          <fieldset className="shrink-0">
+            <legend className="sr-only">{accessLabel}</legend>
+            <div className="segmented bg-background" style={{ "--i": ORDER.indexOf(access), "--n": ORDER.length } as CSSProperties}>
+              <span className="segmented-pill" aria-hidden>
+                <span key={access} className="segmented-bar" data-dir={dir ?? undefined} />
+              </span>
+              {ORDER.map((a) => (
+                <label key={a} data-checked={access === a ? "" : undefined} className="segmented-option px-1.5 min-[360px]:px-3 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+                  <input type="radio" name="access" value={a} checked={access === a} onChange={() => setAccess(a)} className="sr-only" />
+                  {accessNames[a]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </div>
         {agent && <p className="mt-3 text-caption font-normal text-muted-foreground"><span aria-hidden>✓</span> {connected}</p>}
         {clients.map((c) => (
@@ -94,7 +107,7 @@ export function UseAccount({ children }: { children: ReactNode }) {
       onClick={() => {
         setAccess("account");
         // This button unmounts with the panel; keep keyboard focus on the switch.
-        setTimeout(() => document.querySelector<HTMLElement>(".access-switch [role=radio]")?.focus()); // the first: With my plans
+        setTimeout(() => document.querySelector<HTMLInputElement>("input[name=access][value=account]")?.focus());
       }}
       className="cursor-pointer text-left text-link underline">
       {children}
