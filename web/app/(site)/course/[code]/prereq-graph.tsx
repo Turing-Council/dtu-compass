@@ -20,7 +20,7 @@ const colH = (boxes: Box[]) => (boxes.length ? boxes.reduce((s, b) => s + boxH(b
 /**
  * T6 stage the focus: hovering (fine pointers) or focusing a node brings its box and its arc forward and steps the
  * others back. Plain CSS keyed on data attributes (`l0`, `r2`: side and box index), so the graph stays server-rendered.
- * Dimmed boxes keep their text ≥ 4.5:1 at 0.6; the arcs carry no text.
+ * Dimmed boxes stay at 0.75 so muted text (the "one of" legend, the plan island's IN PLAN/PASSED marks) keeps ≥ 5.3:1 light, 6.4:1 dark; the arcs carry no text.
  */
 function stageCss(left: number, right: number) {
   const ids = [...Array.from({ length: left }, (_, i) => `l${i}`), ...Array.from({ length: right }, (_, i) => `r${i}`)];
@@ -28,7 +28,7 @@ function stageCss(left: number, right: number) {
   const any = `:is(${ids.map((id) => `[data-pg=${id}]`).join(",")})`;
   // :has() can't nest, so hover and keyboard focus are separate selectors: `X:hover` and `X :focus-visible`.
   const rules = (on: (sel: string) => string) =>
-    `.prereq-graph:has(${on(any)}) [data-pg]{opacity:.6}.prereq-graph:has(${on(any)}) [data-pg-e]{opacity:.35}` +
+    `.prereq-graph:has(${on(any)}) [data-pg]{opacity:.75}.prereq-graph:has(${on(any)}) [data-pg-e]{opacity:.35}` +
     ids
       .map((id) => {
         const has = `.prereq-graph:has(${on(`[data-pg=${id}]`)})`;

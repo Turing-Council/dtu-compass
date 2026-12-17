@@ -754,11 +754,12 @@ function LinkPicker({ label, items, current, align, page, i18n }: { label: strin
   return (
     <nav aria-label={label} className="flex items-center gap-1.5">
       {stepLink(earlier, c18.earlier, ChevronLeft, "-translate-x-[0.5px]")}
-      <details key={items[current]?.key} className="group relative">
+      {/* Opened from the keyboard (summary :focus-visible; a mouse click doesn't set it) the menu just appears. */}
+      <details key={items[current]?.key} className="group relative [&:has(>summary:focus-visible)>div]:animate-none">
         <summary className="tactile-sm inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border bg-glass px-3.5 text-caption whitespace-nowrap hover:bg-glass-hover pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
           <span className="tabular-nums">{items[current]?.label}</span>
           {/* `rotate`, not `transform`: Tailwind 4's rotate-* sets the rotate property (T27). Nudged toward its tip (T22). */}
-          <ChevronDown aria-hidden className="size-4 translate-y-[0.5px] transition-[rotate] duration-150 group-open:rotate-180 group-open:-translate-y-[0.5px]" />
+          <ChevronDown aria-hidden className="size-4 translate-y-[0.5px] transition-[rotate,translate] duration-150 group-open:rotate-180 group-open:-translate-y-[0.5px]" />
         </summary>
         {/* T17: grows out of the summary (origin on its side), 150 ms, closes instantly. The panel pops; the list inside
             scrolls with faded edges (T28) — two elements, because both are `animation`s. Items: 16 − 4 = 12 px (T23). */}

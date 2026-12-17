@@ -29,6 +29,7 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
   const toggle = useRef<HTMLButtonElement>(null);
   const firstKind = useRef<HTMLInputElement>(null);
   const noteField = useRef<HTMLTextAreaElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const id = useId();
   const bytes = noteBytes(note);
   const over = bytes - MAX_NOTE_BYTES;
@@ -41,7 +42,9 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
       setNote("");
       setOpen(false);
       setThanks(true);
-      toggle.current?.focus(); // the submit button is gone: keep keyboard focus where it was
+      // The form is gone: keep keyboard focus nearby, unless the user has already moved it elsewhere.
+      const at = document.activeElement;
+      if (!at || at === document.body || form.current?.contains(at)) toggle.current?.focus();
     }, 900);
     return () => clearTimeout(timer);
   }, [sent]);
@@ -96,6 +99,7 @@ export default function ReportIslandBody({ code, s }: { code: string; s: Strings
       </div>
       {open && (
         <form
+          ref={form}
           id={id}
           onSubmit={submit}
           noValidate

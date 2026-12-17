@@ -7,7 +7,7 @@ import { ConfirmCheck } from "@/components/motion/confirm-check";
 import { IconSwap } from "@/components/motion/icon-swap";
 import { useConfirm } from "@/components/motion/use-confirm";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { PlanSkeleton } from "./plan-island";
+import { PlanSkeleton } from "./plan-island"; // intentional cycle: plan-island only imports this file lazily (dynamic)
 import { addCourse, addTerms, current, defaultStart, KEY, loadStore, MAX_PLANS, parseStore, period, saveStore, type Store } from "@/lib/plan";
 
 const CODE = /^[A-Z0-9]{1,10}$/;
