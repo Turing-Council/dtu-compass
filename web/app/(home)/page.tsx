@@ -20,7 +20,7 @@ import { alternates } from "@/lib/seo";
 import { scene, type TerrainRow, terrainRows, VIEW } from "@/lib/terrain";
 import { thresholdsFresh } from "@/lib/thresholds";
 import { cn } from "@/lib/utils";
-import { RevealOnce } from "./reveal-once";
+import { RevealOnce } from "@/components/reveal-once";
 
 const EXAMPLES = ["02105", "01005", "02450"];
 const MIN_TERMS = 3; // fewer terms make a row of bars, not a terrain
@@ -301,7 +301,7 @@ async function CourseSection({ i18n }: { i18n: I18n }) {
           </h2>
           <p className="text-muted-foreground">{t.landing.courseLead(course.code)}</p>
         </div>
-        <RevealOnce id="home-glance" className="mt-8">
+        <RevealOnce k="home-glance" className="mt-8">
           <AtAGlance c={course} i18n={i18n} thresholds={thresholds} idPrefix="home-" hideSample className="grid grid-cols-2 gap-3 lg:grid-cols-4" />
         </RevealOnce>
         <div className="mt-10 grid gap-10 md:grid-cols-2 md:gap-12">
@@ -369,7 +369,7 @@ async function StarterPlan({ i18n }: { i18n: I18n }) {
         <Badge variant="neutral">{h.plannerTotal.replace("{n}", ects(s.summary.ects_total, tag) ?? "")}</Badge>
       </div>
       {/* The rail draws in once (T5). Hovering a course steps the other terms back to 75 % (T6: muted text stays ≥ 4.5:1). */}
-      <RevealOnce id="home-starter" className="mt-6">
+      <RevealOnce k="home-starter" className="mt-6">
         <ol className="relative grid gap-8 md:auto-cols-fr md:grid-flow-col md:gap-6 pointer-fine:[&:has(a:hover)>li:not(:has(a:hover))]:opacity-75">
           <span aria-hidden className="absolute top-[0.4375rem] right-0 left-0 h-px bg-border-strong max-md:hidden" />
           {s.terms.map(({ term, items }) => (
