@@ -72,3 +72,25 @@ reduced motion means no movement.
 Revisit if a route's first-load JS exceeds the budget because of `motion`, if the View Transitions
 API covers shared-element and spring needs in all supported browsers, or if usability feedback
 says the playful interactions get in the way.
+
+## Addendum (2026-12-17)
+
+While applying the guidelines (`feat(web): UI craft foundation`), `DESIGN.md` gained these rules, all within the
+decision above:
+
+- Colour changes (hover, state) may transition for 150 ms; Tailwind's default timing function is the house ease-out.
+- Indeterminate progress only while a request is pending, never at rest.
+- Hold-to-confirm fills and one-shot chart draws or mask reveals on first view are exempt from the 300 ms cap (≤ 400 ms
+  for draws).
+- The 1px inner top highlight on filled buttons (press depth) is feedback, not decoration (ADR-012).
+- `clip-path` may animate tab and segmented-control indicators as well as reveals.
+- Shared-element view transitions may carry one element across routes (card → course hero, planner Move).
+- Stage the focus: the page behind a modal dims (and may step back slightly); siblings of an edited or dragged item dim
+  to 60%. Dims apply to non-text or keep text at 4.5:1; no hover dims on frequently scanned lists.
+- Stale lines fixed: the header is not sticky (it scrolls away), planner semesters stack vertically (the rail runs
+  inside a semester), and the grade chart uses an exam-term picker, not term tabs (maintainer decision, 2026-12-12).
+
+The shared utilities live in `web/app/globals.css`: `tactile` / `tactile-sm` / `tactile-card`, `press-highlight`,
+`hit-pad`, `edge-fade-x` / `edge-fade-y` (named apart from shadcn's `scroll-fade-*`, which fades statically where
+scroll-driven animations are missing), `rounded-inner`, `reveal-wipe` / `reveal-wipe-up`, `handoff`, `dim-siblings` /
+`dim-siblings-hover`, the `week-wipe` keyframes, and the `--shadow-sm/md/lg/float` tokens.
