@@ -37,7 +37,8 @@ export function useInViewOnce<T extends Element>(key: string | null): [RefObject
         setState("in");
         io.disconnect();
       },
-      { threshold: 0.15 },
+      // Any pixel 15 % above the bottom edge: works for elements taller than the viewport too.
+      { threshold: 0, rootMargin: "0px 0px -15% 0px" },
     );
     io.observe(el);
     return () => io.disconnect();

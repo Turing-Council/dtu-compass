@@ -31,11 +31,19 @@ const eslintConfig = defineConfig([
           patterns: [
             {
               // The package (and framer-motion under it), and the island wrapper that imports it.
-              regex: "^(motion|framer-motion)(/.*)?$|/motion/lazy(/.*)?$",
+              regex: "^(motion|framer-motion)(/.*)?$|(^|/)lazy/(island|features(-max)?)$",
               message:
                 "`motion` loads only inside lazy islands (ADR-015): use components/motion/* (CSS/rAF) here, or add an already-lazy chunk to MOTION_ALLOWED in eslint.config.mjs.",
             },
           ],
+        },
+      ],
+      // no-restricted-imports doesn't see dynamic import(): same rule for `import("motion…")`.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportExpression[source.value=/^(motion|framer-motion)(\\/.*)?$|(^|\\/)lazy\\/(island|features(-max)?)$/]",
+          message: "`motion` loads only inside lazy islands (ADR-015): import it from an allowed file (MOTION_ALLOWED in eslint.config.mjs).",
         },
       ],
     },

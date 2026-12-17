@@ -1,10 +1,12 @@
 "use client";
 
 import { Tabs } from "@base-ui/react/tabs";
+import { useLayoutEffect, useRef } from "react";
 
 /**
  * Tab pill glide (T14, guidelines §1.5) for Base UI Tabs (horizontal): one indicator that slides to the active tab,
- * transform only (a 1px span moved with translateX and stretched with scaleX), its leading edge first (a short stretch
+ * transform only (a 1px span moved with translate and stretched with scaleX; placed by the tab's top too, so a wrapping
+ * tab list works), its leading edge first (a short stretch
  * towards the direction of travel, from Base UI's `data-activation-direction`, then it contracts on arrival).
  * Put it inside the Tabs list, after the tabs: `<Tabs.List>…tabs…<TabsGlide /></Tabs.List>`.
  *
@@ -18,13 +20,30 @@ export function TabsGlide({ className = "" }: { className?: string }) {
   return (
     <Tabs.Indicator
       className={`tab-glide ${className}`}
-      style={({ activeTabPosition: p, activeTabSize: s }) => (p && s ? { transform: `translateX(${p.left}px) scaleX(${s.width})` } : undefined)}
-      // Keyed by position, the bar remounts on every change, so its stretch keyframe plays each time.
-      render={(props, { activeTabPosition }) => (
+      // Along the active tab's bottom edge, over its 2px underline.
+      style={({ activeTabPosition: p, activeTabSize: s }) => (p && s ? { transform: `translate(${p.left}px, ${p.top + s.height - 2}px) scaleX(${s.width})` } : undefined)}
+      render={(props) => (
         <span {...props}>
-          <span key={activeTabPosition?.left} className="tab-glide-bar" />
+          <GlideBar />
         </span>
       )}
     />
   );
+}
+
+/** The bar replays its stretch when the active tab changes, not when the list resizes (the indicator only moves then). */
+function GlideBar() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const tab = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const active = el?.closest('[role="tablist"]')?.querySelector('[role="tab"][data-active]') ?? null;
+    if (el && tab.current && active !== tab.current) {
+      el.style.animation = "none";
+      void el.offsetWidth; // restart the CSS animation
+      el.style.animation = "";
+    }
+    tab.current = active;
+  });
+  return <span ref={ref} className="tab-glide-bar" />;
 }

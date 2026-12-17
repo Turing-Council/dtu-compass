@@ -29,11 +29,6 @@ export default function TransitionSpike() {
           The code chip and the title came from the card: same element names, a `to-course` transition type on the link. Any other
           navigation (browser back, a plain link) just swaps the page.
         </p>
-        {/* Cross-document view transition (a hard navigation): the bar under this link glides to the one on /styleguide. */}
-        <a href="/styleguide#motion-primitives" className="relative w-fit text-caption text-link">
-          Hard navigation back (plain &lt;a&gt;)
-          <span aria-hidden className="vt-nav-current absolute inset-x-0 -bottom-1 h-0.5 bg-foreground" />
-        </a>
       </div>
     </div>
   );
