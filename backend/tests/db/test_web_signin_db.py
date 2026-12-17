@@ -320,7 +320,8 @@ def test_the_login_cookie_lasts_30_minutes(
     # registering includes verifying the email, which easily takes more than 10 minutes
     assert any("max-age=1800" in h.lower() for h in r.headers.get_list("set-cookie"))
     url, q = r.headers["location"], query(r.headers["location"])
-    pending = Fernet(KEY).decrypt(client.cookies["__Host-dtuca_login"])
+    # the jar keeps the cookie quoted (it has "="); cryptography >= 51 rejects the quotes
+    pending = Fernet(KEY).decrypt(client.cookies["__Host-dtuca_login"].strip('"'))
     old = Fernet(KEY).encrypt_at_time(pending, int(time.time()) - age)
     client.cookies.clear()  # else the jar keeps the fresh one too
     client.cookies.set("__Host-dtuca_login", old.decode())

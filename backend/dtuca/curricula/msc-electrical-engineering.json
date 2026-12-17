@@ -1,0 +1,103 @@
+{
+  "programme_code": "msc-electrical-engineering",
+  "name": "Electrical Engineering",
+  "level": "MSc",
+  "total_ects": 120,
+  "intake_from": "2024-autumn",
+  "source_url": "https://www.dtu.dk/english/education/graduate/msc-programmes/electrical-engineering/curriculum",
+  "spec_url": "https://student.dtu.dk/en/programme-specifications/master-of-science-in-engineering/electrical-engineering",
+  "checked_on": "2026-12-14",
+  "bsc_cap_ects": 10,
+  "notes_untrusted": [
+    "The 38401, 38403 and 38405 courses (Facilitating Innovation in Multidisciplinary Teams) are an alternative to 38400, 38402 and 38404 only for students with advanced innovation competences. They are listed as eligible here; whether you qualify is not checked.",
+    "Courses in CORE 1 also count towards CORE 2, and courses in INNO, CORE 1 and CORE 2 also count towards AVANC, but not the other way round. The CORE 2 and AVANC lists here include those courses.",
+    "The schedules of 34658 and 34659 (Research immersion) are flexible and agreed with the course responsible.",
+    "Programme-specific courses beyond the 50 ECTS minimum count as electives.",
+    "Electives: any MSc course at DTU, and special courses whose topic and level are approved by DTU supervisors. Up to 10 ECTS may be bachelor-level courses (at DTU or at an equivalent level elsewhere). The specification also allows up to 10 ECTS of general engineering courses, but bachelor-level and general engineering courses together may not exceed 10 ECTS.",
+    "The master's thesis is 30 ECTS; 32.5 or 35 ECTS is also allowed. Since the total stays 120 ECTS, a larger thesis reduces the electives needed (derived, not stated on the page).",
+    "BEng-level courses cannot be taken by MSc students and do not count.",
+    "The Industry MSc Eng variant of this programme (part-time over four years) has its own rules and is not covered.",
+    "Not covered: the September 2023 and spring 2024 intakes (polytechnical foundation 5 ECTS and programme-specific 55 ECTS, and 30420, 34330, 38108 and 46710 as programme-specific courses) and earlier intakes."
+  ],
+  "categories": [
+    {
+      "kind": "foundation",
+      "min_ects": 10,
+      "groups": [
+        {
+          "id": "sustainability",
+          "label": "Quantitative sustainability",
+          "codes": ["12100", "12101", "12105", "12106"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one of the Quantitative methods to assess sustainability courses (5 ECTS)."
+        },
+        {
+          "id": "innovation",
+          "label": "Innovation in engineering",
+          "codes": ["38400", "38402", "38404", "38401", "38403", "38405"],
+          "also_before": {
+            "2026-autumn": ["42500", "42501", "42504", "42502", "42503", "42505"]
+          },
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one Innovation in Engineering course (5 ECTS). Students with advanced innovation competences may take Facilitating Innovation in Multidisciplinary Teams instead."
+        }
+      ]
+    },
+    {
+      "kind": "programme",
+      "min_ects": 50,
+      "groups": [
+        {
+          "id": "inno",
+          "label": "Innovation course II (INNO)",
+          "codes": ["30310", "30428", "34658", "34755", "34848", "38106", "46745"],
+          "min_ects": 5,
+          "rule_text_untrusted": "Innovation course II (INNO): mandatory, choose 5 ECTS among these courses."
+        },
+        {
+          "id": "core-1",
+          "label": "Core competence I (CORE 1)",
+          "codes": ["30300", "30430", "34652", "34745", "34870", "46700"],
+          "min_ects": 10,
+          "rule_text_untrusted": "Core competence I (CORE 1): mandatory, choose 10 ECTS among these courses."
+        },
+        {
+          "id": "core-2",
+          "label": "Core competence II (CORE 2)",
+          "codes": [
+            "30300", "30430", "34652", "34745", "34870", "46700", "30320", "30330", "30350", "30415",
+            "30421", "34366", "34367", "34374", "34653", "34654", "34655", "34656", "34746", "34764",
+            "34765", "34846", "34865", "46705", "46711", "46720", "46740", "46755"
+          ],
+          "min_ects": 20,
+          "rule_text_untrusted": "Core competence II (CORE 2): choose 20 ECTS among these courses. Courses in CORE 1 can be counted towards CORE 2, but not vice versa."
+        },
+        {
+          "id": "avanc",
+          "label": "Advanced programme-specific courses (AVANC)",
+          "codes": [
+            "30310", "30428", "34658", "34755", "34848", "38106", "46745", "30300", "30430", "34652",
+            "34745", "34870", "46700", "30320", "30330", "30350", "30415", "30421", "34366", "34367",
+            "34374", "34653", "34654", "34655", "34656", "34746", "34764", "34765", "34846", "34865",
+            "46705", "46711", "46720", "46740", "46755", "02203", "02205", "02209", "02421", "22001",
+            "22003", "30021", "30340", "34349", "34365", "34373", "34540", "34542", "34552", "34657",
+            "34659", "34748", "34752", "34753", "34760", "34840", "34850", "34860", "34871", "34880",
+            "46550", "46715", "46725", "46735", "46750", "46765", "46770", "46775"
+          ],
+          "min_ects": 15,
+          "rule_text_untrusted": "Advanced programme-specific courses (AVANC): choose 15 ECTS among the rest of the programme-specific courses. Courses in INNO, CORE 1 and CORE 2 can be counted towards AVANC, but not vice versa."
+        }
+      ]
+    },
+    {
+      "kind": "elective",
+      "min_ects": 30
+    },
+    {
+      "kind": "thesis",
+      "min_ects": 30
+    }
+  ]
+}

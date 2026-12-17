@@ -58,9 +58,8 @@ const pairs = [
   ]),
   // Focus ring on every surface a focusable element can sit on.
   ...["background", "card", "popover", "muted", "secondary", "glass", "glass-hover", "surface-raised"].map((bg) => ["ring", bg, UI]),
-  ["input", "background", UI],
-  ["input", "card", UI],
-  ["input", "glass", UI],
+  // Input edges are alpha (guidelines 5.4): 3:1 on every surface an input can sit on, in both themes.
+  ...["background", "card", "popover", "glass", "glass-hover", "surface-raised"].map((bg) => ["input", bg, UI]),
   ["chart-bar", "card", UI],
   ["chart-fail", "card", UI],
   ["chart-bar", "background", UI],
@@ -122,11 +121,18 @@ test("cn (lib/utils.ts) knows every type-scale size defined in globals.css", () 
 });
 
 // Light theme: glass is white like the card, so the pill edge (secondary button, ⌘K pill) is what shows the control.
-test("light: --border-strong on --card, --glass and --background >= 3:1", () => {
-  for (const bg of ["card", "glass", "background"]) {
-    const ratio = contrast(tokens["border-strong"].light, solid(bg, "light"));
+// Dark keeps a 15% white pill edge: there the glass fill and surface steps show the control (DESIGN.md "Buttons").
+test("light: --border-strong >= 3:1 on canvas, card, glass, popover and surface-raised", () => {
+  for (const bg of ["card", "glass", "background", "popover", "surface-raised"]) {
+    const ratio = contrast(over(tokens["border-strong"].light, solid(bg, "light")), solid(bg, "light"));
     assert.ok(ratio >= UI, `border-strong on ${bg}: ${ratio.toFixed(2)}:1`);
   }
+});
+
+test("--input and --border-strong (light) are alpha, so they blend with the surface", () => {
+  assert.equal(tokens.input.light.length, 9);
+  assert.equal(tokens.input.dark.length, 9);
+  assert.equal(tokens["border-strong"].light.length, 9);
 });
 
 test("over() composites translucent colours", () => {

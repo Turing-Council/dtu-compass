@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 async function templatePlan(page: Page) {
   await page.goto("/plan");
-  await expect(page.getByRole("combobox", { name: "Programme" })).toHaveValue("bsc-example-2026");
+  await expect(page.getByRole("combobox", { name: "Programme", exact: true })).toHaveValue("bsc-example-2026");
   await page.getByRole("button", { name: "Preview" }).first().click();
   await page.getByRole("button", { name: "Add as new plan" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();

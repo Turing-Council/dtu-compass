@@ -92,7 +92,7 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 ## Colors
 
 - **Canvas:** flat `background` (TC Navy 900). No aurora, radial glow or dot grid.
-- **Surfaces:** cards and panels are solid `surface` or `surface-raised` with a 1px white-10% hairline. Translucency (`backdrop-filter`) is only for chrome that floats over scrolling content: the sticky header, the command palette and the assistant dock. Never stack translucent layers. Under `prefers-reduced-transparency` they become solid.
+- **Surfaces:** cards and panels are solid `surface` or `surface-raised` with a 1px white-10% hairline. Translucency (`backdrop-filter`) is only for chrome that floats over scrolling content: the command palette and the assistant dock (the header scrolls away with the page; its 60% tint and the MCP banner's sit on the plain canvas). Never stack translucent layers. Under `prefers-reduced-transparency` all of them become solid (`globals.css` keys this on the utilities they use).
 - **Text:** `on-surface` (white) for primary text, `on-surface-variant` (TC lilac) for secondary text.
 - **Primary action:** solid `primary` (white) with `on-primary` text. There is no brand-coloured primary button.
 - **Study-line accents:** `accent-hcai` (orange), `accent-mmc` (purple), `accent-as` (green) and `accent-cse` (blue). Use them only for tags, chart bars, status dots and the bit-grid motif. One accent per element.
@@ -105,6 +105,8 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - **Poppins** for everything people read. Headlines are bold with tight negative tracking; body is regular at 16/26 with no tracking.
 - **JetBrains Mono** (Medium, uppercase, +10% tracking) only for labels, course codes, ECTS, dates, schedule slots, sample sizes and keyboard hints (`⌘K`). Numbers in tables and tiles use tabular figures.
 - Hierarchy from size, weight and spacing as a set; emphasise with weight, not colour.
+- Headings and short centred lines use `text-wrap: balance`; paragraphs, list items and captions use `text-wrap: pretty` (both global in `globals.css`; streamed assistant text opts out so lines don't re-wrap per token).
+- Every number in a column, table, tile, meter or counter, or that changes in place (ECTS totals, counts, `n = 214`, "Showing 25 of 1,204", step counters), uses tabular figures: add Tailwind's `tabular-nums` to that element. Body text stays proportional; there is no global or `.num` class. Mono text is already fixed-width.
 - Sentence case for headings, buttons and navigation. Uppercase is reserved for mono labels.
 - Left-aligned. Centre only short hero or empty-state lines.
 
@@ -116,13 +118,18 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - Search is a command palette: a large field with a `⌘K` keycap, opening a centred modal on focus or shortcut.
 - **Home** is the one expressive page (ADR-012); its design is free and is reviewed against the anti-slop list afterwards. A 3D hero needs a static fallback, and phones get a real visual too. Today the hero is the **grade terrain** (`lib/terrain.ts`): one real, large course's grade distribution per exam term as 3D bars (grade across, term in depth, share up), server-rendered as SVG and made turnable after idle. Below it, that course's own metric row, week and prerequisites, then a real starter template on the planner rail. No sample or invented data on Home.
 - **Course page (bento):** a hero (title, tags, actions, a year picker, a two-line description teaser) and a row of four metric tiles (rating, workload, pass rate, average grade), over a 12-column grid ordered by what a student asks first: "Before you start" (12), then the week (8) and course details with the exam (4), then grades (8) and workload (4), evaluations (12) and the all-terms table (12). Teachers, the official text, similar courses and sources follow. "Before you start" is a graph of courses only: prerequisites → this course → what it leads to, with arcs on wide screens (solid = required, dashed = recommended, "one of" groups boxed) and a stacked list on phones; DTU's free-text hints fold away under it. Many years or exam terms use one picker ("‹ current ▾ ›": step arrows plus a dropdown of plain links), never a row of chips (maintainer decision, 2026-12-12). A tile without data keeps its size and says "No data yet".
-- **Planner (timeline):** semesters sit on a horizontal rail. Course cards hang below their semester, with plain 1px lines for prerequisites and a dashed orange line between clashing courses.
+- **Planner (timeline):** semesters stack vertically. Inside each, the semester and its three-week periods (January, June …) sit side by side on a 1px rail on wide screens and stack on phones. Course cards hang below their term, with plain 1px lines for prerequisites and a dashed orange line between clashing courses.
 - **Search:** a large command bar, a row of filter pills, results in a two-column card grid. A plain "Ask about these results" link opens the assistant; no generated overview card.
 - **The assistant** is a floating, centred dock at the bottom of the viewport. It never covers content: pages reserve its height as bottom padding.
 
 ## Elevation & Depth
 
 - Depth comes from surface steps (`surface` → `surface-raised` → `surface-high`) and hairlines. No glow shadows, no coloured shadows.
+- Floating elements (popovers, menus, the dragged planner card, the assistant dock, modals) may add a layered neutral shadow from the `--shadow-*` tokens: three or four faint stacked shadows, navy in the dark theme, never one big blur (ADR-015). Tailwind's `shadow-sm`, `shadow-md` and `shadow-lg` are these tokens; `shadow-float` is for chrome floating over scrolling content (dock, palette, tour card). Cards on the canvas get none.
+- Filled buttons carry a 1px inner top highlight (`press-highlight`): it shows the button is raised and pressable, so it is feedback, not decoration.
+- Borders and dividers are always translucent (white or navy at 10–18%), never an opaque grey, so they blend on any surface.
+- Nested rounded shapes are concentric: inner radius = outer radius − padding.
+- Inputs and the strong pill edge are alpha too (`--input`, `--border-strong`: navy 50% on paper, white 45% on navy for inputs) `--input` clears 3:1 on every surface in both themes and `--border-strong` does in light (`tests/tokens.test.mjs`); in dark the pill's fill, not its 15% edge, shows the control.
 - Hover raises the hairline to 18% (gated behind `@media (hover: hover) and (pointer: fine)`).
 - Focus uses a 2px `focus` ring plus a soft navy shadow: `0 0 0 2px #6F7BFF66, 0 8px 24px #02092F99`. Focus must always be visible.
 - Modals and the command palette sit on a `background` scrim at 70%.
@@ -140,8 +147,9 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - **Buttons:** primary is a white pill with navy text. Secondary is a solid `surface-raised` pill with a white-15% border. Assistant actions are secondary pills with a specific label ("Ask about this course", "Ask about my plan"). No sparkle or "AI" icon, no glow.
 - **Course card / row:** mono code chip, Poppins title, a one-line description, an ECTS tag, and a `+ Plan` ghost button. The card shows four numbers, each with a small meter: average grade, pass rate, rating (five steps) and workload in words ("Higher", five steps on the orange ramp). Cards do not print `n` (maintainer decision, 2026-12-12): it is in each value's tooltip and screen-reader text, and a value from a small sample is muted. The course page and rows still show `n`. The study line is a small solid dot before the code. Never use coloured side or left-border bars on cards.
 - **Metric tile:** a mono label with its `n` at the top right, a large Poppins value, and a caption underneath.
-- **Grade distribution:** solid bars on the 7-step scale (−3, 00, 02, 4, 7, 10, 12) on a lilac→white ramp, % labels above, term tabs (F24, F23 …), an optional 6-term sparkline. The previous term can show as faint outlined bars behind. Bars fill about 85% of the tile height.
+- **Grade distribution:** solid bars on the 7-step scale (−3, 00, 02, 4, 7, 10, 12) on a lilac→white ramp, % labels above, an exam-term picker ("‹ F24 ▾ ›", the one-picker rule under Layout; maintainer decision 2026-12-12), an optional 6-term sparkline. The previous term can show as faint outlined bars behind. Bars fill about 85% of the tile height.
 - **Evaluation meter / arcs:** label, `n`, %, and a thin bar or one ring per metric on a single lilac ramp. Never use study-line colours here.
+- **Programme ring (exception, ADR-014):** the one place DTU's category colours appear (the ring, its legend and the requirements panel's category-heading dots): programme-specific `#2F3EEA`, polytechnical foundation `#1FD082`, electives `#FC7634`, thesis `#E83F48`, with a tint for planned ECTS. Text labels, 1–2 px separators and a table fallback carry the meaning. Never use these colours anywhere else; on the board the category is a mono text tag.
 - **Recommend dot matrix:** 100 dots, filled in lilac and empty in dim navy, labelled `82% · n = 88`.
 - **Workload strip:** a heat strip on a single orange ramp with the value in hours per week.
 - **Prerequisite graph:** small solid nodes (mono code and title) with the current course highlighted by a 2px outline, laid out from "prior knowledge" to "leads to".
@@ -158,12 +166,20 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 
 ## Motion
 
-- Animate only `transform` and `opacity`. Name the properties; never `transition: all`.
-- Every animation has a purpose: feedback (buttons scale to 0.97 on press, 150 ms), spatial origin (popovers scale from 0.95 at their trigger), or avoiding a jarring change. "It looks nice" is not a purpose on a page people use daily.
-- UI transitions stay under 300 ms and ease out (`cubic-bezier(0.23, 1, 0.32, 1)`). Never ease-in. Exits are faster than entries.
-- Nothing opened from the keyboard animates (⌘K palette, shortcuts).
+The detailed rules, with the reasoning behind them, are in [`docs/design/ui-craft-guidelines.md`](docs/design/ui-craft-guidelines.md) (ADR-015).
+
+- Animate `transform` and `opacity`. `filter: blur()` is allowed on small elements (icons, labels) for at most 200 ms, `clip-path` / `mask` for reveals and for tab and segmented-control indicators, and layout animations through the `motion` library (they become transforms). Colour changes (background, border, text on hover or state) may transition for 150 ms. Name the properties; never `transition: all`.
+- Shared-element view transitions may carry an element across routes (a course card growing into the course page's hero, a planner card moving between terms): one named element per transition, off under reduced motion.
+- Every animation has a purpose: feedback (buttons scale to 0.97 on press, 150 ms; small icon buttons and chips to 0.96), spatial origin (popovers and menus scale from 0.95 at their trigger), continuity (the same element grows, morphs or hands off instead of being swapped), or avoiding a jarring change. "It looks nice" is not a purpose on a page people use daily.
+- UI transitions stay under 300 ms and ease out (`cubic-bezier(0.23, 1, 0.32, 1)`; it is Tailwind's default timing function here, and `ease-out` means this curve). Exempt from the 300 ms cap: hold-to-confirm fills (they track the hold), one-shot chart draws and mask reveals on first view (up to 400 ms). Pointer-driven motion (drag, magnetic pull, tilt, squash) uses springs that settle within ~400 ms. Never ease-in; `linear` only for progress that tracks real time. Exits are faster than entries.
+- Indeterminate progress (a moving bar, a shimmer on a pending label) runs only while a request is actually pending, never as a resting state.
+- Successes confirm physically: a check draws and the control pulses once. Icon swaps crossfade with scale and blur.
+- Destructive, irreversible actions use hold to confirm (the fill drains back if released early), with a non-timed alternative for keyboard and assistive tech.
+- Delight interactions are allowed where the guidelines place them (toggle squash, magnetic primary CTA, velocity tilt, liquid save toggle, rubber-band at drag limits, button to progress, search expand). Hover-driven ones only for `(hover: hover) and (pointer: fine)`.
+- Stage the focus: while a modal or palette is open the page behind dims (and may step back to ~0.985 scale); while one item is edited or dragged its siblings dim to 60%. Dim only non-text, or check the dimmed text still meets 4.5:1; never hover-dim frequently scanned lists (search results).
+- Nothing opened from the keyboard animates (⌘K palette, shortcuts). The more often something is used, the less it animates.
 - No looping or ambient motion outside the landing page. One exception (maintainer decision, 2026-12-12): the client logos in the MCP banner under the header lift one at a time on a 3.7 s loop, and are still under reduced motion.
-- `prefers-reduced-motion: reduce`: no movement, shimmer, stagger, chart draw or 3D; short opacity fades may stay.
+- `prefers-reduced-motion: reduce`: no movement, shimmer, stagger, chart draw, spring or 3D; short opacity fades may stay, and state (a check, a hold fill) stays visible.
 
 ## Do's and Don'ts
 

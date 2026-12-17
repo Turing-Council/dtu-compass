@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { HoldButton } from "@/components/motion/hold-button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import type { components } from "@/lib/api/schema";
 import type { Dict } from "@/lib/i18n";
 
-type Strings = Dict["info"]["privacy"]["account"];
+type Strings = Dict["info"]["privacy"]["account"] & { holding: string; holdCancelled: string; pressAgain: string };
 type Plan = components["schemas"]["PlanSummaryOut"];
 type State = { accountUrl: string; plans: Plan[] | null } | null; // plans null: get_me failed
 
@@ -14,7 +15,7 @@ const LINK = "text-link underline";
 /**
  * Export my data and delete my account (ACC-04). Web-only (02-architecture §5.3): /api/account/* takes only the session
  * cookie, so no agent or the assistant can reach it. Deleting asks, per public or link-only plan, whether to keep it
- * online without the owner's name (default: delete), and needs a recent sign-in: on `reauth_required` it offers a
+ * online without the owner's name (default: delete), needs the consent box ticked and then the button held (T12), and needs a recent sign-in: on `reauth_required` it offers a
  * fresh sign-in back to this section. The council account and agent consents live in Keycloak, linked from here.
  */
 export default function AccountIslandBody({ s }: { s: Strings }) {
@@ -41,8 +42,7 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
   if (!state) return null;
   const shared = state.plans?.filter((p) => p.visibility !== "private") ?? [];
 
-  async function remove(e: React.FormEvent) {
-    e.preventDefault();
+  async function remove() {
     if (pending || !sure) return;
     setPending(true);
     setError(null);
@@ -86,7 +86,7 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
             {s.plansFailed}
           </p>
         ) : (
-          <form onSubmit={remove} className="flex max-w-2xl flex-col gap-4 rounded-lg border p-5">
+          <div className="flex max-w-2xl flex-col gap-4 rounded-lg border p-5">
             {shared.length > 0 && (
               <fieldset className="flex flex-col gap-2">
                 <legend className="label-mono mb-1">{s.sharedTitle}</legend>
@@ -131,11 +131,14 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
               </p>
             )}
             <div>
-              <button type="submit" className={buttonVariants({ variant: "destructive", size: "lg" })} disabled={!sure || pending}>
-                {pending ? s.deleting : s.deleteButton}
-              </button>
+              <HoldButton
+                onConfirm={remove}
+                disabled={!sure || pending}
+                className={buttonVariants({ variant: "destructive", size: "lg" })}
+                strings={{ label: pending ? s.deleting : s.deleteButton, hint: `${s.deleteText} ${s.agentsText} ${s.deleteHint}`, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.deleting }}
+              />
             </div>
-          </form>
+          </div>
         )}
       </div>
     </section>

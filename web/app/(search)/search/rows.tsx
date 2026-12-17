@@ -1,7 +1,10 @@
-import { ThumbsDown, ThumbsUp } from "lucide-react";
+import { PlusIcon, ThumbsDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { termName } from "@/app/(site)/plan/shared";
 import { CourseCard } from "@/components/course-card";
+import { ConfirmCheck } from "@/components/motion/confirm-check";
+import { IconSwap } from "@/components/motion/icon-swap";
+import { LiquidIcon } from "@/components/motion/liquid-icon";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { api, type CourseHit, type DatasetInfo, getThresholds, type Schemas } from "@/lib/api/client";
 import { type Reason, whyLine } from "@/lib/explore";
@@ -36,7 +39,8 @@ export function why(c: CourseHit, i18n: I18n, info: DatasetInfo | null): string 
 /**
  * + Plan, + Compare, then thumbs up (More like this) and down (Not this) at the row's end: icon links named by the
  * words. No "liked" look: a course in More like this is never in its own results. Plain links underneath: without JS
- * they open the course page and /compare.
+ * they open the course page and /compare. The island marks + Plan / + Compare done (`data-done`: "+" crossfades to a
+ * drawn check, one pulse; "still" for what was already in the plan or tray) and squashes the thumb up as it goes (T1, T20).
  */
 export function Actions({ c, i18n, state }: { c: CourseHit; i18n: I18n; state: SearchState }) {
   const { t, href } = i18n;
@@ -47,15 +51,17 @@ export function Actions({ c, i18n, state }: { c: CourseHit; i18n: I18n; state: S
   const thumb = `${buttonVariants({ variant: "ghost", size: "icon-sm" })} text-muted-foreground hover:text-foreground max-sm:size-11`;
   return (
     <div role="group" aria-label={e.actionsLabel(c.code)} className="relative z-10 flex flex-wrap items-center gap-2 border-t pt-3">
-      <a href={href(`/course/${c.code}`)} data-plan={c.code} data-periods={c.offered_periods.join(" ")} className={solid}>
-        + {e.plan}
+      <a href={href(`/course/${c.code}`)} data-plan={c.code} data-periods={c.offered_periods.join(" ")} className={`confirm-host ${solid}`}>
+        <IconSwap from={<PlusIcon />} to={<ConfirmCheck className="size-3.5" />} on={false} />
+        {e.plan}
       </a>
-      <a href={`${href("/compare")}?c=${c.code}`} data-compare={c.code} className={solid}>
-        + {e.compare}
+      <a href={`${href("/compare")}?c=${c.code}`} data-compare={c.code} className={`confirm-host ${solid}`}>
+        <IconSwap from={<PlusIcon />} to={<ConfirmCheck className="size-3.5" />} on={false} />
+        {e.compare}
       </a>
       <span className="ml-auto flex gap-1">
-        <Link prefetch={false} scroll={false} href={href(searchHref({}, { ...state, like: [...like, c.code], not, cursor: [] }))} data-like={c.code} aria-label={e.like} title={e.like} className={thumb}>
-          <ThumbsUp aria-hidden />
+        <Link prefetch={false} scroll={false} href={href(searchHref({}, { ...state, like: [...like, c.code], not, cursor: [] }))} data-like={c.code} aria-label={e.like} title={e.like} className={`liquid ${thumb}`}>
+          <LiquidIcon icon={<ThumbsUp />} filled={<ThumbsUp fill="currentColor" />} />
         </Link>
         <Link prefetch={false} scroll={false} href={href(searchHref({}, { ...state, like, not: [...not, c.code], cursor: [] }))} aria-label={e.not} title={e.not} className={thumb}>
           <ThumbsDown aria-hidden />
@@ -65,10 +71,27 @@ export function Actions({ c, i18n, state }: { c: CourseHit; i18n: I18n; state: S
   );
 }
 
-export function Card({ c, i18n, thresholds, state, info, children }: { c: CourseHit; i18n: I18n; thresholds: Thresholds; state: SearchState; info: DatasetInfo | null; children?: React.ReactNode }) {
+export function Card({
+  c,
+  i18n,
+  thresholds,
+  state,
+  info,
+  children,
+  transitionName,
+}: {
+  c: CourseHit;
+  i18n: I18n;
+  thresholds: Thresholds;
+  state: SearchState;
+  info: DatasetInfo | null;
+  children?: React.ReactNode;
+  /** Only Explore's main results list: names must be unique on the page (CourseCard). */
+  transitionName?: boolean;
+}) {
   const line = why(c, i18n, info);
   return (
-    <CourseCard c={c} i18n={i18n} thresholds={thresholds} actions={<Actions c={c} i18n={i18n} state={state} />}>
+    <CourseCard c={c} i18n={i18n} thresholds={thresholds} transitionName={transitionName} actions={<Actions c={c} i18n={i18n} state={state} />}>
       {line && <p className="text-caption text-muted-foreground">{line}</p>}
       {children}
     </CourseCard>
@@ -166,5 +189,6 @@ export async function PersonalRows({ plan, basket, not }: { plan: Plan | null; b
       </Row>
     ),
   ].filter(Boolean);
-  return rows.length ? <div className="flex flex-col gap-10">{rows}</div> : null;
+  // handoff (T15): they replace a skeleton of the same size, so they fade in over it instead of snapping.
+  return rows.length ? <div className="handoff flex flex-col gap-10">{rows}</div> : null;
 }

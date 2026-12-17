@@ -16,6 +16,8 @@ import {
   fromAccount,
   gradeOps,
   importToAccount,
+  mainTerms,
+  nextOfferedTerm,
   KEY,
   loadStore,
   MAX_PLANS,
@@ -295,6 +297,11 @@ test("account plans: a change is one edit_plan against the shown version; nothin
   // a span over the api's 6 is left out (the course's own is used); an item id as long as the api allows is kept
   const long = { ...saved, items: [item("i1", "01001", "2027-autumn", { span_periods: 8 }), item("x".repeat(32), "01002", "2027-autumn", { span_periods: 2 })] };
   assert.deepEqual(accountOps(saved, long)[0].items, [item("i1", "01001", "2027-autumn"), item("x".repeat(32), "01002", "2027-autumn", { span_periods: 2 })]);
+  // the MSc programme picker (PLAN-13): programme and intake go with set_meta; an empty programme removes it
+  const msc = { ...saved, programme: "msc-computer-science-and-engineering", start_term: "2025-autumn" };
+  assert.deepEqual(accountOps(saved, msc), [{ type: "set_meta", programme: "msc-computer-science-and-engineering", start_term: "2025-autumn" }]);
+  assert.deepEqual(accountOps(msc, { ...msc, programme: null }), [{ type: "set_meta", programme: "" }]);
+  assert.deepEqual(accountOps({ ...saved, programme: null }, { ...saved, programme: undefined }), []);
   const moved = { ...saved, ects_target: 25, items: [item("i1", "01001", "2028-spring", { grade: 7 })] };
   assert.deepEqual(accountOps(saved, moved), [
     { type: "set_meta", ects_target: 25 },
@@ -336,4 +343,13 @@ test("limits as the api's: spans up to 6, targets up to 100, item ids up to 32; 
   const sent = [];
   await importToAccount(newLocal({ ...plan(), ects_target: 22.5 }, "a", "new", 0), "Mine", async (path, body) => (sent.push(body), { plan_id: ACCT }));
   assert.equal(sent[0].from_plan_json.ects_target, 23);
+});
+
+test("start options: the next autumn and spring terms; a course is placed in its next term, never before the plan's first term", () => {
+  assert.deepEqual(mainTerms("2027-spring", 5), ["2027-spring", "2027-autumn", "2028-spring", "2028-autumn", "2029-spring"]);
+  const now = new Date(2026, 11, 14); // the coming term is spring 2027
+  assert.equal(nextOfferedTerm(["autumn"], now), "2027-autumn");
+  assert.equal(nextOfferedTerm(["autumn", "spring"], now, "2025-autumn"), "2027-spring"); // an intake in the past changes nothing
+  assert.equal(nextOfferedTerm(["spring"], now, "2027-autumn"), "2028-spring"); // a plan that starts later: no earlier than that
+  assert.equal(nextOfferedTerm([], now, "2027-autumn"), "2027-autumn");
 });
