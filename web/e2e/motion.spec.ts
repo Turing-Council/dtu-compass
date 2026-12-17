@@ -27,3 +27,16 @@ test("hold to delete: holding Enter right after focus confirms; a synthetic clic
   await srClick();
   await expect(count).toHaveText("Deleted 2×");
 });
+
+// Home (T5, T8, T30): reduced motion never hides anything for a reveal, and every starter-plan course opens its page.
+test("home under reduced motion: the terrain and the rail show without a reveal; starter courses are links", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 375, height: 700 }); // the terrain mounts below the fold
+  await page.goto("/");
+  await expect(page.locator('figure [data-reveal-dir="up"]')).toHaveAttribute("data-reveal", "idle");
+  await expect(page.getByRole("searchbox", { name: "Search courses" })).toBeVisible();
+  const course = page.getByRole("link", { name: "Introduction to Programming", exact: true });
+  await course.scrollIntoViewIfNeeded();
+  await expect(course).toHaveAttribute("href", "/course/00101");
+  await expect(page.locator("[data-reveal=pending]")).toHaveCount(0);
+});

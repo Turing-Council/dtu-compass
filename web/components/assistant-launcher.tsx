@@ -16,10 +16,12 @@ export type AssistantProps = {
   planId?: string;
   onEvent?: (e: AssistantEvent) => void;
 };
-type PanelType = ComponentType<AssistantProps & { open: boolean; onClose: () => void }>;
+/** `from`: the dock button's rect when a pointer opened the panel (it grows from there); null when opened by keyboard. */
+export type PanelProps = AssistantProps & { open: boolean; onClose: () => void; from: DOMRect | null };
+type PanelType = ComponentType<PanelProps>;
 
-/** The dock's surface: floating chrome, so frosted and opaque enough for text over any page, with a plain drop shadow. */
-export const DOCK = "pointer-events-auto w-full rounded-lg border border-border-strong bg-popover/90 text-popover-foreground shadow-[0_8px_24px_var(--focus-shadow)] backdrop-blur-xl";
+/** The dock's surface: floating chrome, so frosted and opaque enough for text over any page, with the floating shadow. */
+export const DOCK = "pointer-events-auto w-full rounded-lg border border-border-strong bg-popover/90 text-popover-foreground shadow-float backdrop-blur-xl";
 
 /**
  * The built-in assistant (AGT-06) for a signed-in student, when the api has it on: `/api/auth/me` says both, and that
@@ -34,6 +36,7 @@ export function AssistantLauncher(props: AssistantProps) {
   const [on, setOn] = useState(false);
   const [open, setOpen] = useState(false);
   const [Panel, setPanel] = useState<PanelType | null>(null);
+  const [from, setFrom] = useState<DOMRect | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     void getMe().then((me) => setOn(!!me?.user && me.assistant === true));
@@ -49,7 +52,7 @@ export function AssistantLauncher(props: AssistantProps) {
   return createPortal(
     <div id="assistant-dock" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center px-4 pb-4">
       {/* Until its code is here the panel is an empty placeholder, so aria-controls always names an element. */}
-      {Panel ? <Panel {...props} open={open} onClose={close} /> : <div id="assistant-panel" hidden />}
+      {Panel ? <Panel {...props} open={open} onClose={close} from={from} /> : <div id="assistant-panel" hidden />}
       {/* While warming up the button stays, focused and busy; Escape cancels. It hides once the panel shows. */}
       <button
         ref={button}
@@ -60,16 +63,23 @@ export function AssistantLauncher(props: AssistantProps) {
         aria-busy={warming}
         onPointerEnter={load}
         onFocus={load}
-        onClick={() => {
+        onClick={(e) => {
           load();
+          setFrom(e.detail ? e.currentTarget.getBoundingClientRect() : null); // detail 0: Enter, Space or a script
           setOpen(true);
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape" && warming) setOpen(false);
         }}
-        className={`${DOCK} flex h-12 max-w-md items-center justify-center gap-3 rounded-full px-5 text-body transition-[transform,background-color] duration-150 ease-out hover:bg-popover active:scale-[0.98]`}
+        className={`${DOCK} tactile relative flex h-12 max-w-md items-center justify-center gap-3 rounded-full px-5 text-body hover:bg-popover`}
       >
         {warming ? props.s.warming : props.s.open}
+        {/* Warming up (T16): an indeterminate sweep along the pill's bottom edge; the chunk can't report real progress. */}
+        {warming && (
+          <span aria-hidden className="absolute inset-x-6 bottom-1 h-0.5 overflow-hidden rounded-full motion-reduce:hidden">
+            <span className="block h-full origin-left scale-x-35 rounded-full bg-foreground/50 animate-[pb-sweep_1.1s_var(--ease-out)_infinite]" />
+          </span>
+        )}
       </button>
     </div>,
     document.body,
