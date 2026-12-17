@@ -109,3 +109,23 @@ test("the dock: a failed download can be retried; while the panel loads it keeps
   await dock.click(); // the retry works: the panel opens with its question box focused
   await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
 });
+
+test("the dock: a keyboard open is instant; on phones the page dims and a tap on it closes", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/course/00105");
+  const dock = page.locator('button[aria-controls="assistant-panel"]');
+  await dock.focus();
+  await page.keyboard.press("Enter");
+  const box = page.getByRole("textbox", { name: "Your question" });
+  await expect(box).toBeFocused();
+  expect(await page.locator("#assistant-panel").evaluate((el) => el.getAnimations().length)).toBe(0); // no grow from the dock
+  await box.press("Escape");
+  await expect(dock).toBeFocused();
+
+  await page.setViewportSize({ width: 375, height: 700 });
+  await dock.click();
+  await expect(box).toBeFocused();
+  await page.mouse.click(20, 20); // the scrim over the page
+  await expect(page.locator("#assistant-panel")).toBeHidden();
+  await expect(dock).toBeFocused();
+});
