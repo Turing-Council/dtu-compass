@@ -50,6 +50,7 @@ import { ProgrammeFields, ProgressCard } from "./programme";
 import { intakeName, type Programme, START_OPTIONS } from "@/lib/programme";
 import { Setup } from "./setup";
 import { BTN, BTN_PRIMARY, ectsText, FIELD, fill, type Info, issueText, plural, type S, SELECT, summary, termName } from "./shared";
+import EXAMPLE from "@/lib/example-plan.json";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
 const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
@@ -1182,17 +1183,12 @@ function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCan
  * no API call, so it shows when no template is approved (production today) and when the API is down. "Start from
  * this" adds it as a new plan, moved by whole years to the coming autumn; "Start blank" and "Import" go to those forms.
  */
-type ExampleData = typeof import("@/lib/example-plan.json");
+type ExampleData = typeof EXAMPLE;
 type ExampleProps = { s: S; locale: "en" | "da"; tn: (t: string) => string; start: string; full: boolean; onCreate: (p: Plan, label: string) => boolean | Promise<boolean> };
 
-function Example(props: ExampleProps) {
-  // Loaded on demand: only the empty state needs it, and it keeps 7 KB out of the planner chunk.
-  const [example, setExample] = useState<ExampleData | null>(null);
-  useEffect(() => {
-    import("@/lib/example-plan.json").then((m) => setExample(m.default));
-  }, []);
-  return example && <ExampleBoard {...props} example={example} />;
-}
+// Bundled with the planner (about 1.2 KB gzip), not fetched on demand: a late example board appeared above "Start a
+// plan" and pushed it down the page after first paint (a layout shift, e2e plan.spec "nothing moves").
+const Example = (props: ExampleProps) => <ExampleBoard {...props} example={EXAMPLE} />;
 
 function ExampleBoard({ s, locale, tn, start, full, onCreate, example }: ExampleProps & { example: ExampleData }) {
   const years = Number(start.slice(0, 4)) - Number(example.plan.start_term.slice(0, 4));
