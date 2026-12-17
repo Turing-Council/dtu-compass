@@ -341,18 +341,7 @@
     mask-image: none;
   }
 
-  /* ---- T15 Skeleton handoff: streamed content fades and un-blurs in place of its skeleton (~200 ms). ---- */
-  .handoff {
-    animation: handoff 200ms var(--ease-out) both;
-  }
-
-  /* ---- T6 Stage the focus: inside a [data-staging] container, children not marked [data-staged] dim. ---- */
-  .stage > * {
-    transition: opacity 200ms var(--ease-out);
-  }
-  .stage[data-staging] > :not([data-staged]) {
-    opacity: 0.6;
-  }
+  /* T15 skeleton handoff and T6 stage-the-focus live in globals.css: `handoff`, `dim-siblings`. */
 }
 
 /* Unlayered on purpose: must beat the active tab's own underline utility (`data-active:border-foreground`) once the
@@ -423,12 +412,6 @@
     mask-size: 100% 100%;
   }
 }
-@keyframes handoff {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-  }
-}
 
 /* ---- View transitions (T2; docs/design/view-transitions.md). React's <ViewTransition> sets the classes. ---- */
 /* Hard (cross-document) navigations, e.g. the header's plain links: only elements named here animate; the root is
@@ -494,8 +477,7 @@
   .switch-thumb,
   .tab-glide-bar,
   .segmented-bar,
-  [data-reveal],
-  .handoff {
+  [data-reveal] {
     animation: none !important;
   }
   .switch:active .switch-thumb {
@@ -503,9 +485,6 @@
   }
   [data-reveal] {
     mask-image: none;
-  }
-  .handoff {
-    filter: none;
   }
   /* The pill stays a pill: progress shows as a strip along its bottom, and the label stays. */
   .progress-button[data-state="pending"] .pb-track {
