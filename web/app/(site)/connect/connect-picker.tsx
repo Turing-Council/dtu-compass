@@ -2,6 +2,8 @@
 
 import { Tabs } from "@base-ui/react/tabs";
 import { createContext, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
+import { SegmentedControl } from "@/components/motion/segmented-control";
+import { TabsGlide } from "@/components/motion/tabs-glide";
 import { getMe } from "@/lib/me";
 
 export type Access = "public" | "account";
@@ -51,27 +53,25 @@ export function ConnectPicker({
                 <Tabs.Tab
                   key={c.id}
                   value={c.id}
-                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-transparent px-3 text-caption whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground data-active:border-border data-active:bg-background data-active:text-foreground"
+                  // The underline is the fallback until the glide indicator shows (T14); app/motion.css hides it then.
+                  className="tactile-sm inline-flex h-9 shrink-0 items-center gap-2 border-b-2 border-transparent px-2 text-caption whitespace-nowrap text-muted-foreground hover:text-foreground data-active:border-foreground data-active:text-foreground pointer-coarse:h-11"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG mark */}
                   <img src={c.icon} alt="" width={20} height={20} className="size-5" />
                   {c.name}
                 </Tabs.Tab>
               ))}
+              <TabsGlide />
             </Tabs.List>
           </div>
-          <fieldset className="flex shrink-0 rounded-full border bg-background p-0.5">
-            <legend className="sr-only">{accessLabel}</legend>
-            {(["account", "public"] as const).map((a) => (
-              <label
-                key={a}
-                className="relative inline-flex h-8 cursor-pointer items-center rounded-full px-1.5 text-caption whitespace-nowrap text-muted-foreground transition-colors min-[360px]:px-3 has-checked:bg-foreground has-checked:text-background has-focus-visible:ring-2 has-focus-visible:ring-ring"
-              >
-                <input type="radio" name="access" value={a} checked={access === a} onChange={() => setAccess(a)} className="sr-only" />
-                {accessNames[a]}
-              </label>
-            ))}
-          </fieldset>
+          {/* Radio semantics (arrow keys move and pick); a pill glides to the choice (T14). Narrow segments below 360 px fit 320 px screens. */}
+          <SegmentedControl
+            aria-label={accessLabel}
+            value={access}
+            onValueChange={setAccess}
+            options={(["account", "public"] as const).map((a) => ({ value: a, label: accessNames[a] }))}
+            className="access-switch shrink-0 bg-background [&_.segmented-option]:px-1.5 min-[360px]:[&_.segmented-option]:px-3"
+          />
         </div>
         {agent && <p className="mt-3 text-caption font-normal text-muted-foreground"><span aria-hidden>✓</span> {connected}</p>}
         {clients.map((c) => (
@@ -94,7 +94,7 @@ export function UseAccount({ children }: { children: ReactNode }) {
       onClick={() => {
         setAccess("account");
         // This button unmounts with the panel; keep keyboard focus on the switch.
-        setTimeout(() => document.querySelector<HTMLInputElement>("input[name=access][value=account]")?.focus());
+        setTimeout(() => document.querySelector<HTMLElement>(".access-switch [role=radio]")?.focus()); // the first: With my plans
       }}
       className="cursor-pointer text-left text-link underline">
       {children}
@@ -118,7 +118,7 @@ export function SignInFirst({ text, badge }: { text: string; badge: string }) {
   return (
     <li className="flex gap-3">
       <span aria-hidden className={badge} />
-      <a href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`} className="text-link underline">
+      <a href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`} className="hit-pad text-link underline">
         {text}
       </a>
     </li>

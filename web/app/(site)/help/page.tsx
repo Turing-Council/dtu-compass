@@ -40,7 +40,7 @@ export default async function HelpPage() {
             {sec.title}
           </h2>
           <p className="mt-4 text-muted-foreground">{sec.body}</p>
-          <Link href={href(sec.link[0])} className="mt-3 inline-flex min-h-6 items-center text-link underline">
+          <Link href={href(sec.link[0])} className="mt-3 inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11">
             {sec.link[1]}
           </Link>
         </section>
