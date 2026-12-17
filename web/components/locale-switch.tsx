@@ -26,7 +26,7 @@ export function LocaleSwitch({ to, text, label }: { to: "en" | "da"; text: strin
           // Storage blocked: the switch still works, it just isn't remembered.
         }
       }}
-      className="-m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline"
+      className="hit-pad -m-1 rounded-md p-1 text-caption underline-offset-4 hover:underline"
     >
       {text}
     </a>
