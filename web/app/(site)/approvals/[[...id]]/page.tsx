@@ -19,7 +19,7 @@ export default async function ApprovalsPage(props: PageProps<"/approvals/[[...id
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 md:py-14">
       <h1 className="text-h1 text-balance">{t.approvals.title}</h1>
       <p className="mt-2 text-muted-foreground">{t.approvals.client.lead}</p>
-      <Approvals s={t.approvals.client} locale={locale} focus={id?.[0] ?? null} />
+      <Approvals s={{ ...t.approvals.client, working: t.common.working, holding: t.common.holding, holdCancelled: t.common.holdCancelled, pressAgain: t.common.pressAgain }} locale={locale} focus={id?.[0] ?? null} />
     </div>
   );
 }

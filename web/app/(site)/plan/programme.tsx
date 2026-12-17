@@ -2,6 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useInViewOnce } from "@/components/motion/use-in-view-once";
 import { ProgrammeRing } from "@/components/programme-ring";
 import { ects } from "@/lib/format";
 import { ordinal } from "@/lib/plan";
@@ -83,6 +84,9 @@ export function ProgressCard({ s, locale, req, items, onAdd }: { s: S; locale: "
   }, [reqOpen, codes]);
   const titles = useMemo(() => Object.fromEntries(Object.values(courses).flatMap((c) => (c.title ? [[c.code, c.title]] : []))), [courses]);
   const planned = req.categories.reduce((a, c) => a + c.planned_ects, 0);
+  // The ring wipes in clockwise the first time it scrolls into view (or is unfolded on a phone); never on a data change.
+  // Keyed by programme and intake: the planner doesn't pass the plan's id here.
+  const [ring, wipe] = useInViewOnce<HTMLDivElement>(`ring:${req.programme}:${req.intake}`);
 
   /** "+ Plan": the course's periods decide its term; if they haven't loaded yet, they are asked for first. */
   async function add(code: string) {
@@ -102,7 +106,7 @@ export function ProgressCard({ s, locale, req, items, onAdd }: { s: S; locale: "
   return (
     <section aria-labelledby={`${id}-h`} className="glass mt-6 rounded-lg border p-5 max-md:p-4">
       <h2 id={`${id}-h`}>
-        <button type="button" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center gap-3 text-left select-none">
+        <button type="button" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(!open)} className="tactile-card flex min-h-11 w-full items-center gap-3 text-left select-none">
           <span className="mr-auto min-w-0">
             <span className="font-semibold">{s.prog_ringTitle}</span>
             <span className="block truncate text-caption font-normal text-muted-foreground">
@@ -113,13 +117,15 @@ export function ProgressCard({ s, locale, req, items, onAdd }: { s: S; locale: "
             {ects(planned, locale)} / {ects(req.total_ects, locale)}
             <span className="max-md:sr-only"> ECTS</span>
           </span>
-          <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+          <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-[rotate,translate] duration-150 ${open ? "-translate-y-px rotate-180" : "translate-y-px"}`} />
         </button>
       </h2>
       <div id={`${id}-body`} className={`${open ? "flex" : "hidden"} mt-4 flex-col gap-6`}>
-        <ProgrammeRing req={req} s={s} locale={locale} />
+        <div ref={ring}>
+          <ProgrammeRing req={req} s={s} locale={locale} wipe={wipe} />
+        </div>
         <details open={reqOpen} onToggle={(e) => setReqOpen(e.currentTarget.open)}>
-          <summary className="cursor-pointer py-1 text-caption text-link underline underline-offset-4 max-md:min-h-11 max-md:py-2.5">{s.prog_requirements}</summary>
+          <summary className="cursor-pointer py-1 text-caption text-link underline underline-offset-4 max-md:min-h-11 max-md:py-2.5 pointer-coarse:min-h-11">{s.prog_requirements}</summary>
           <div className="mt-4">
             <RequirementsPanel req={req} s={s} locale={locale} titles={titles} status={codeStatus(items, req.not_counted)} onAdd={add} />
           </div>

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LinkPending } from "@/components/link-pending";
+import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
 import { Badge } from "@/components/ui/badge";
 import type { CourseHit } from "@/lib/api/client";
 import { ects, fixed, periodLabel, slotTimes } from "@/lib/format";
@@ -18,6 +20,7 @@ export function CourseCard({
   thresholds,
   children,
   actions,
+  transitionName = false,
 }: {
   c: CourseHit;
   i18n: I18n;
@@ -26,6 +29,9 @@ export function CourseCard({
   children?: ReactNode;
   /** A row of controls at the bottom (Explore: + Plan, + Compare, More like this, Not this), above the stretched link. */
   actions?: ReactNode;
+  /** Name the code chip and title for the card → course morph (T2). Only ONE list per page may opt in: the same
+   * course in two named lists makes the browser skip the transition (docs/design/view-transitions.md). */
+  transitionName?: boolean;
 }) {
   const { t, tag, href } = i18n;
   const r = t.searchPage.row;
@@ -40,16 +46,21 @@ export function CourseCard({
     n == null ? undefined : { text: (n < thresholds.smallSample ? r.basedOnSmall : r.basedOn)(n.toLocaleString(tag), unit), small: n < thresholds.smallSample };
   const grades = sample(c.students_per_term, r.studentsFull);
   const evals = sample(c.votes, r.responsesFull);
+  const vt = (part: "code" | "title", node: ReactNode) => (transitionName ? <CourseTransition code={c.code} part={part}>{node}</CourseTransition> : node);
   return (
-    <li className="glass @container relative flex flex-col gap-3 rounded-lg border p-5 transition-colors hover:border-border-hover hover:bg-glass-hover has-[a:focus-visible]:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+    // Press (T29): the card shrinks only while its title link is pressed, never for the inner + Plan / thumbs. On the li,
+    // not as `tactile-card` on the link: a scale on the link would make it the containing block of its stretched
+    // ::after mid-press, so a press outside the title would release outside the link and lose the click.
+    <li className="glass @container relative flex flex-col gap-3 rounded-lg border p-5 transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover hover:bg-glass-hover has-[a:focus-visible]:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring motion-safe:has-[>a:active]:scale-[.985]">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
+        {vt("code", <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>)}
         {c.ects != null ? <Badge variant="neutral">{ects(c.ects, tag)} ECTS</Badge> : <span className="text-caption text-muted-foreground">{t.common.noData}</span>}
         {c.discontinued && <span className="label-mono text-muted-foreground">{t.course.discontinued}</span>}
       </div>
       {/* No prefetch: the link is stretched over the card, so a hover anywhere on it would render the course page server-side. */}
-      <Link prefetch={false} href={href(`/course/${c.code}`)} className="rounded-sm text-lg leading-snug font-semibold tracking-[-0.01em] text-pretty [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg hover:underline">
-        {title.replace(/ (\S{1,3})$/, " $1") /* a short last word ("1", "II") stays with the word before it */}
+      <Link prefetch={false} href={href(`/course/${c.code}`)} transitionTypes={[TO_COURSE]} className="group/title rounded-sm text-lg leading-snug font-semibold tracking-[-0.01em] text-pretty [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg">
+        {vt("title", <span className="block w-fit group-hover/title:underline">{title.replace(/ (\S{1,3})$/, " $1") /* a short last word ("1", "II") stays with the word before it */}</span>)}
+        <LinkPending />
       </Link>
       {children}
       <p className="text-caption text-muted-foreground">

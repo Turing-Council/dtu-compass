@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
-import { BTN, fill, SELECT, termName } from "@/app/(site)/plan/shared";
-import { buttonVariants } from "@/components/ui/button";
+import { PlusIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { fill, SELECT, termName } from "@/app/(site)/plan/shared";
+import { ConfirmCheck } from "@/components/motion/confirm-check";
+import { IconSwap } from "@/components/motion/icon-swap";
+import { useConfirm } from "@/components/motion/use-confirm";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { PlanSkeleton } from "./plan-island"; // intentional cycle: plan-island only imports this file lazily (dynamic)
 import { addCourse, addTerms, current, defaultStart, KEY, loadStore, MAX_PLANS, parseStore, period, saveStore, type Store } from "@/lib/plan";
 
 const CODE = /^[A-Z0-9]{1,10}$/;
@@ -13,13 +18,16 @@ const CODE = /^[A-Z0-9]{1,10}$/;
  * attribute so the server-rendered chips are never touched.
  */
 export default function PlanIslandBody({ code, periods, s, locale }: { code: string; periods: string[]; s: Record<string, string>; locale: "en" | "da" }) {
-  const [store, setStore] = useState<Store | null>(null);
+  const [store, setStore] = useState<Store | null | undefined>(undefined); // undefined: not read yet; null: unreadable
   const [open, setOpen] = useState(false);
   const [planId, setPlanId] = useState("new");
   const [term, setTerm] = useState("");
   const [done, setDone] = useState<{ title: string; created: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   const [newer, setNewer] = useState(false); // plans saved by a newer planner: never written from here
+  const [pop, setPop] = useState(false); // the picker grows out of the button when opened by a pointer, not by keyboard (T17)
+  const [added, confirmAdded] = useConfirm(); // T1: the button itself says "Added" with a drawn check for 1.5 s
+  const toggle = useRef<HTMLButtonElement>(null);
   const id = useId();
   const prefix = locale === "da" ? "/da" : "";
 
@@ -45,6 +53,7 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
   const offered = periods.length ? all.filter((t) => periods.includes(period(t))) : all.filter((t) => /(autumn|spring)$/.test(t));
   const choice = term || offered[0] || all[0];
 
+  if (store === undefined) return <PlanSkeleton />;
   if (!store) return null;
   const active = store.plans.find((p) => p.id === store.active);
   const mine = active ? current(active).items.filter((i) => i.status !== "failed" && CODE.test(i.code)) : [];
@@ -63,15 +72,33 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
     setPlanId(res.planId);
     setOpen(false);
     setDone({ title: current(res.store.plans.find((p) => p.id === res.planId)!).title || s.untitled, created: res.created });
+    confirmAdded();
+    toggle.current?.focus(); // the picker (and its Add button) is gone: keep keyboard focus on the toggle
   }
 
   return (
     <>
       {css && <style>{css}</style>}
-      <div className="flex flex-col gap-3">
+      <div className="handoff flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={buttonVariants({ size: "lg" })} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-            + {s.addToPlan}
+          <button
+            ref={toggle}
+            type="button"
+            className={`${buttonVariants({ size: "lg" })} confirm-host`}
+            data-done={added ? "" : undefined}
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={(e) => {
+              setPop(e.detail > 0); // detail 0: Enter/Space (keyboard-opened UI doesn't animate)
+              setOpen(!open);
+            }}
+          >
+            <IconSwap from={<PlusIcon />} to={<ConfirmCheck />} on={added} />
+            {/* Both labels in one cell so the pill keeps its width; the hidden one is out of the accessible name. */}
+            <span className="inline-grid">
+              <span className={`[grid-area:1/1] ${added ? "invisible" : ""}`}>{s.addToPlan}</span>
+              <span className={`[grid-area:1/1] ${added ? "" : "invisible"}`}>{s.added}</span>
+            </span>
           </button>
           <span aria-live="polite" className="text-caption font-normal empty:hidden">
             {done && (
@@ -86,7 +113,8 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
         </div>
         {done?.created && <p className="text-caption font-normal text-muted-foreground">{s.saved}</p>}
         {open && (
-          <div id={id} className="flex flex-wrap items-end gap-3 rounded-lg border bg-glass p-3">
+          // T17: grows out of the button above it (origin top left), 150 ms; closes instantly. T23: 20 px = the selects' 8 px + 12 px padding.
+          <div id={id} className={`flex flex-wrap items-end gap-3 rounded-[20px] border bg-glass p-3 ${pop ? "origin-top-left animate-in fade-in-0 zoom-in-95 duration-150" : ""}`}>
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label-mono text-muted-foreground">{s.choosePlan}</span>
               <select className={`${SELECT} h-11 max-w-60`} value={planId} onChange={(e) => setPlanId(e.target.value)}>
@@ -109,7 +137,7 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
                 ))}
               </select>
             </label>
-            <button type="button" className={`${BTN} h-11`} onClick={add}>
+            <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} onClick={add}>
               {s.add}
             </button>
             {failed && (

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { ArrowRightIcon, InfoIcon, LinkIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { BitGridStrip } from "@/components/bit-grid-strip";
 import { CompassMark } from "@/components/compass-mark";
@@ -19,6 +20,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { SAMPLE_COURSE } from "@/lib/sample-data";
 import { EN } from "@/lib/i18n";
+import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
+import { MotionDemo } from "./motion-demo";
 import { ProgrammeDemo } from "./programme-demo";
 
 export const metadata: Metadata = {
@@ -416,6 +419,28 @@ export default function StyleguidePage() {
               <BitGridStrip key={l} line={l} className="rounded-md" />
             ))}
           </div>
+        </div>
+      </Section>
+
+      <Section id="motion-primitives" title="Motion">
+        <p className="mb-6 max-w-prose text-muted-foreground">
+          The primitives in components/motion (ADR-015, docs/design/ui-craft-guidelines.md). All of them are CSS, rAF or WAAPI, so they
+          are safe on first-load routes; `motion` itself only loads inside lazy islands. Turn on reduced motion to check that nothing
+          moves while every state still shows.
+        </p>
+        <MotionDemo t={EN.t.common} />
+        <div className="mt-4 flex flex-col gap-3 rounded-lg border p-4">
+          <p className="label-mono text-muted-foreground">T2 View transition: card → course hero</p>
+          {/* The spike for docs/design/view-transitions.md: a soft navigation with the `to-course` type morphs these two parts. */}
+          <Link href="/styleguide/transition" transitionTypes={[TO_COURSE]} className="flex w-fit flex-col gap-1 rounded-lg border bg-card p-4 hover:border-border-strong">
+            <CourseTransition code={SAMPLE_COURSE.code} part="code">
+              <span className="label-mono w-fit rounded-md bg-muted px-2 py-1 text-muted-foreground">{SAMPLE_COURSE.code}</span>
+            </CourseTransition>
+            <CourseTransition code={SAMPLE_COURSE.code} part="title">
+              <span className="w-fit text-body font-medium">{SAMPLE_COURSE.title}</span>
+            </CourseTransition>
+          </Link>
+          <p className="text-caption text-muted-foreground">Open it: the code chip and the title grow into the hero. Under reduced motion the page just swaps.</p>
         </div>
       </Section>
     </div>
