@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LinkPending } from "@/components/link-pending";
+import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,14 +83,20 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
         <ul className={`mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 ${LARGE[courses.length]}`}>
           {courses.map((c) => (
             <li key={c.code} aria-label={x18.column(c.code)} className="flex min-w-0 flex-col gap-4">
-              <header className="glass rounded-lg border p-5">
+              {/* T2: each course is on the page once (readCodes drops repeats), so its chip and title can morph into its page. */}
+              <header className="glass relative rounded-lg border p-5">
                 <p className="flex flex-wrap items-center gap-2">
-                  <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
+                  <CourseTransition code={c.code} part="code">
+                    <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
+                  </CourseTransition>
                   <span className="label-mono text-muted-foreground">{c.academic_year}</span>
                 </p>
                 <h2 className="mt-3 text-h2 text-balance [overflow-wrap:anywhere]">
-                  <Link href={href(`/course/${c.code}`)} className="hover:underline">
-                    {title(c, locale)}
+                  <Link href={href(`/course/${c.code}`)} transitionTypes={[TO_COURSE]} className="group">
+                    <CourseTransition code={c.code} part="title">
+                      <span className="inline-block group-hover:underline">{title(c, locale)}</span>
+                    </CourseTransition>
+                    <LinkPending />
                   </Link>
                 </h2>
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-muted-foreground">

@@ -251,7 +251,7 @@ test.describe("planner", () => {
     const html = await (await request.get("/course/00110")).text();
     expect(html).not.toContain("[data-plan-chip="); // the cached page never carries plan state (§4.6): no ✓ rules
     await page.goto("/course/00105");
-    await page.getByRole("button", { name: "+ Add to plan" }).click();
+    await page.getByRole("button", { name: "Add to plan", exact: true }).click();
     await expect(page.getByRole("combobox", { name: "Plan" })).toHaveValue("new");
     await expect(page.getByRole("combobox", { name: "Term" })).toHaveValue(/spring$/); // next term it's offered in
     await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -298,7 +298,7 @@ test.describe("planner", () => {
     await page.getByRole("button", { name: "Start blank" }).click();
     expect(await page.evaluate(() => localStorage.getItem("plans"))).toBe(future);
     await page.goto("/course/00105");
-    await page.getByRole("button", { name: "+ Add to plan" }).click();
+    await page.getByRole("button", { name: "Add to plan", exact: true }).click();
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "newer version" })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("plans"))).toBe(future);
