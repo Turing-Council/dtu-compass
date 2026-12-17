@@ -30,7 +30,11 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
  * because it tracks time; JS-timed so reduced motion still shows it); releasing early drains it back in 300 ms.
  * Keyboard: Enter or Space held down. A click with no press before it (screen readers, voice control) arms the button
  * ("Press again to confirm", via aria-describedby and a live region); a second click confirms. Pointercancel, leaving,
- * scrolling, the context menu and blur drain it. Announces start, cancel, armed and done; never progress.
+ * scrolling, blur and becoming disabled drain it (the context menu is only suppressed: Android fires it on a touch
+ * long-press). Announces start, cancel, armed and done; never progress.
+ *
+ * Focus: if `onConfirm` removes the button (deleting the row it sits in), move focus yourself, e.g. to the list
+ * heading or the next row, or keyboard and screen-reader users are dropped on <body>.
  *
  * CSS hooks: `.hold-button` (the button), `--hold` (0–1, the fill), `data-phase` (idle|holding|draining|armed|done).
  */
@@ -48,11 +52,14 @@ export function HoldButton({
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<HoldPhase>("idle");
-  const [said, setSaid] = useState("");
+  // n remounts the live region's text, so the same message (a second "Press again to confirm") is announced again.
+  const [said, setSaid] = useState({ text: "", n: 0 });
   const phaseRef = useRef<HoldPhase>("idle");
   const progress = useRef(0);
   const frame = useRef(0);
   const engaged = useRef(false);
+  // The last press started from armed (see the click event in hold.ts); used up by the next click, cleared on disarm.
+  const armedPress = useRef(false);
   const reduced = useReducedMotion();
   // rAF callbacks outlive renders: they read the latest props from here.
   const live = useRef({ onConfirm, strings, reduced });
@@ -70,11 +77,12 @@ export function HoldButton({
     const from = phaseRef.current;
     const to = holdReducer(from, e);
     if (to === from) return;
+    if (from === "armed") armedPress.current = to === "holding";
     phaseRef.current = to;
     setPhase(to);
     const say = holdAnnouncement(from, to);
     const { strings: t } = live.current;
-    if (say) setSaid(say === "start" ? t.holding : say === "cancel" ? t.cancelled : say === "armed" ? t.armed : t.done);
+    if (say) setSaid(({ n }) => ({ text: say === "start" ? t.holding : say === "cancel" ? t.cancelled : say === "armed" ? t.armed : t.done, n: n + 1 }));
     cancelAnimationFrame(frame.current);
     if (to === "holding") {
       // Start from the frame's own timestamp (resuming a partial fill after a drain was interrupted).
@@ -119,14 +127,21 @@ export function HoldButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- send reads refs only
   }, [phase]);
 
-  // While holding, any scroll abandons the hold (a finger that scrolls was not meant as a hold).
+  // While a pointer holds, a scroll abandons the hold (a finger that scrolls was not meant as a hold). Not for keys:
+  // focusing the button can start a smooth scroll that would cancel an Enter hold that just began.
   useEffect(() => {
     if (phase !== "holding") return;
-    const cancel = () => send({ type: "cancel" });
+    const cancel = () => engaged.current && send({ type: "cancel" });
     addEventListener("scroll", cancel, { capture: true, passive: true });
     return () => removeEventListener("scroll", cancel, { capture: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- send reads refs only
   }, [phase]);
+
+  // Disabled mid-hold (e.g. the parent started saving): abandon the hold.
+  useEffect(() => {
+    if (disabled) send({ type: "cancel" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- send reads refs only
+  }, [disabled]);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
@@ -153,10 +168,8 @@ export function HoldButton({
         }}
         onPointerLeave={() => send({ type: "cancel" })}
         onPointerCancel={() => send({ type: "cancel" })}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          send({ type: "cancel" });
-        }}
+        // No cancel: Android Chrome fires contextmenu on a touch long-press (~450 ms), mid-hold.
+        onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (!isKey(e.key)) return;
           e.preventDefault(); // Enter would click on keydown, Space on keyup: the hold decides instead.
@@ -168,10 +181,13 @@ export function HoldButton({
           send({ type: "release" });
         }}
         onBlur={() => send({ type: phaseRef.current === "armed" ? "disarm" : "cancel" })}
-        onClick={() => {
+        onClick={(e) => {
           const was = engaged.current;
           engaged.current = false;
-          send({ type: "click", engaged: was });
+          // detail 0: a synthetic click (screen readers also fake pointer events before it), so it may arm.
+          const armed = armedPress.current;
+          armedPress.current = false;
+          send({ type: "click", engaged: was && e.detail !== 0, armed });
         }}
       >
         <span aria-hidden className="hold-fill" />
@@ -182,7 +198,7 @@ export function HoldButton({
       </button>
       {/* Outside the button, so the announcement is not part of its name. */}
       <span role="status" className="sr-only">
-        {said}
+        <span key={said.n}>{said.text}</span>
       </span>
     </>
   );

@@ -45,7 +45,8 @@ All helpers are in `web/components/motion/view-transition.tsx` (server-safe) and
   every React same-document transition (it showed up as a `nav-current` group during `move` and `to-course`), which
   costs a snapshot and blocks clicks on it for the duration. With the guard, React's transitions and the cross-document
   one don't touch each other. React sets `view-transition-name: none` on the root itself when the root is unaffected,
-  so the global `:root { view-transition-name: none }` changes nothing for React.
+  so the global `:root { view-transition-name: none }` changes nothing for React. The spike proved it with a demo bar
+  on the styleguide; that bar was removed so the header's active link stays the only `vt-nav-current` on any page.
 - **No console errors, no hydration warnings** in the spike (React adds `view-transition-name` styles only during a
   transition, never in server HTML).
 - `::view-transition { pointer-events: none }` lets clicks during a transition reach the live page.
@@ -68,6 +69,7 @@ All helpers are in `web/components/motion/view-transition.tsx` (server-safe) and
    around each card. If drag (WP7) also moves cards, reset the drag transform inside the same update so the card does
    not animate back.
 5. Header (WP3): put `vt-nav-current` on the active link's underline element only (one per page), keep the links plain
-   `<a>` (hard navigations). Nothing else needs a name.
+   `<a>` (hard navigations). Nothing else needs a name, and nothing else may use the class: two on one page make
+   Chrome log an error and skip the transition.
 6. Don't call `document.startViewTransition` yourself: React runs one transition at a time and starts its own for any
    transition that touches a `<ViewTransition>`.

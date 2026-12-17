@@ -30,9 +30,12 @@ export function SegmentedControl<T extends string>({
   className?: string;
 } & ({ "aria-label": string } | { "aria-labelledby": string })) {
   const [own, setOwn] = useState<T>(defaultValue ?? options[0].value);
-  const [dir, setDir] = useState<"left" | "right" | null>(null);
   const value = controlled ?? own;
   const i = Math.max(0, options.findIndex((o) => o.value === value));
+  // Direction of the last move, whoever changed the value (a click here or the parent): adjusted during render.
+  const [last, setLast] = useState({ i, dir: null as "left" | "right" | null });
+  if (last.i !== i) setLast({ i, dir: i > last.i ? "right" : "left" });
+  const dir = last.dir;
   return (
     <RadioGroup
       {...aria}
@@ -40,7 +43,6 @@ export function SegmentedControl<T extends string>({
       value={value}
       onValueChange={(v) => {
         const next = v as T;
-        setDir(options.findIndex((o) => o.value === next) > i ? "right" : "left");
         setOwn(next);
         onValueChange?.(next);
       }}

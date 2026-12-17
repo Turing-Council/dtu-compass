@@ -68,6 +68,15 @@ test("hold: a click with no press (assistive tech) arms, a second confirms; time
   assert.equal(run([{ type: "click", engaged: false }, { type: "click", engaged: false }]), "done");
   assert.equal(run([{ type: "click", engaged: false }, { type: "disarm" }]), "idle");
   assert.equal(run([{ type: "click", engaged: false }, { type: "cancel" }]), "idle");
+  // Screen readers fake a pointerdown/up before their click (detail 0, so the component sends it unengaged): it still arms.
+  assert.equal(run([{ type: "press" }, { type: "release" }, { type: "click", engaged: false }]), "armed");
+  // …and its second activation (fake press and release from armed, then the click) confirms.
+  const fake = [{ type: "press" }, { type: "release" }];
+  assert.equal(run([...fake, { type: "click", engaged: false }, ...fake, { type: "click", engaged: false, armed: true }]), "done");
+  assert.equal(run([...fake, { type: "click", engaged: false, armed: true }], "armed"), "done");
+  assert.equal(run([{ type: "drained" }, { type: "click", engaged: false, armed: true }], "draining"), "done"); // reduced motion: already idle
+  // An engaged click never confirms, armed or not.
+  assert.equal(run([{ type: "click", engaged: true, armed: true }], "draining"), "draining");
   // Armed, then a real hold also works.
   assert.equal(run([{ type: "click", engaged: false }, { type: "press" }, { type: "complete" }]), "done");
   // A stray complete or drained never fires from the wrong phase.

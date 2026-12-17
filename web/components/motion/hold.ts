@@ -7,7 +7,7 @@ export type HoldEvent =
   | { type: "press" }
   /** pointerup or keyup before the fill completed. */
   | { type: "release" }
-  /** pointercancel, pointerleave, scroll, contextmenu or blur: the hold is abandoned. */
+  /** pointercancel, pointerleave, scroll, blur or becoming disabled: the hold is abandoned. */
   | { type: "cancel" }
   /** The fill reached 100 %. */
   | { type: "complete" }
@@ -16,8 +16,10 @@ export type HoldEvent =
   /**
    * A click. `engaged` = it ends a press this button already saw (pointer or key): ignore it. Otherwise it is a click
    * with no press before it (a screen reader's synthetic click, voice control): the first one arms, the second confirms.
+   * `armed` = the press this click ends started from armed: screen readers fake pointerdown/up before their click, which
+   * takes the button from armed to holding to draining, so the second click must still confirm.
    */
-  | { type: "click"; engaged: boolean }
+  | { type: "click"; engaged: boolean; armed?: boolean }
   /** The armed state timed out or focus left. */
   | { type: "disarm" }
   /** After the success has been shown. */
@@ -37,7 +39,8 @@ export function holdReducer(phase: HoldPhase, e: HoldEvent): HoldPhase {
       return phase === "draining" ? "idle" : phase;
     case "click":
       if (e.engaged) return phase;
-      return phase === "armed" ? "done" : phase === "idle" || phase === "draining" ? "armed" : phase;
+      if (phase === "armed" || (e.armed && (phase === "draining" || phase === "idle"))) return "done";
+      return phase === "idle" || phase === "draining" ? "armed" : phase;
     case "disarm":
       return phase === "armed" ? "idle" : phase;
     case "reset":

@@ -69,10 +69,10 @@
   }
   .liquid[data-on] .liquid-icon > [data-fill] {
     clip-path: inset(0);
-    transition-duration: 360ms;
+    transition-duration: 300ms;
   }
   .liquid[data-pop] .liquid-icon {
-    animation: liquid-squash 480ms var(--ease-out);
+    animation: liquid-squash 400ms var(--ease-out);
   }
 
   /* ---- T12 HoldButton: the fill tracks --hold (0–1), set per frame by the component; no CSS transition. ---- */
@@ -244,7 +244,7 @@
   .tab-glide {
     position: absolute;
     left: 0;
-    bottom: -1px;
+    top: 0;
     width: 1px;
     height: 2px;
     color: var(--foreground);
@@ -320,25 +320,29 @@
 
   /* ---- T5 Reveal once (useInViewOnce): wipe in the reading direction, or bottom up for bars. A mask, not clip-path:
      Chromium's IntersectionObserver clips the target by its own clip-path, so a clipped element would never "enter". ---- */
-  [data-reveal] {
-    mask-image: linear-gradient(#000 0 0);
+  /* The mask exists only while hidden or wiping (not after), so it never clips focus rings, shadows or popovers. */
+  [data-reveal="pending"],
+  [data-reveal="in"] {
     mask-repeat: no-repeat;
     mask-position: left bottom;
   }
   [data-reveal="pending"] {
+    mask-image: linear-gradient(#000 0 0);
     mask-size: 0% 100%;
   }
   [data-reveal="pending"][data-reveal-dir="up"] {
     mask-size: 100% 0%;
   }
   [data-reveal="in"] {
-    animation: reveal-wipe 400ms var(--ease-out) both;
+    animation: reveal-wipe 400ms var(--ease-out) backwards;
   }
   [data-reveal="in"][data-reveal-dir="up"] {
     animation-name: reveal-wipe-up;
   }
-  [data-reveal="idle"] {
-    mask-image: none;
+
+  /* The tab list positions the glide indicator. */
+  [role="tablist"]:has(> .tab-glide) {
+    position: relative;
   }
 
   /* T15 skeleton handoff and T6 stage-the-focus live in globals.css: `handoff`, `dim-siblings`. */
@@ -346,9 +350,6 @@
 
 /* Unlayered on purpose: must beat the active tab's own underline utility (`data-active:border-foreground`) once the
    glide indicator is showing. Until hydration the indicator is hidden and the tab's own underline is the fallback. */
-[role="tablist"]:has(> .tab-glide) {
-  position: relative;
-}
 [role="tablist"]:has(> .tab-glide:not([hidden])) > [role="tab"][data-active] {
   border-color: transparent;
 }
@@ -398,17 +399,21 @@
 }
 @keyframes reveal-wipe {
   from {
+    mask-image: linear-gradient(#000 0 0);
     mask-size: 0% 100%;
   }
   to {
+    mask-image: linear-gradient(#000 0 0);
     mask-size: 100% 100%;
   }
 }
 @keyframes reveal-wipe-up {
   from {
+    mask-image: linear-gradient(#000 0 0);
     mask-size: 100% 0%;
   }
   to {
+    mask-image: linear-gradient(#000 0 0);
     mask-size: 100% 100%;
   }
 }
@@ -483,7 +488,7 @@
   .switch:active .switch-thumb {
     scale: 1;
   }
-  [data-reveal] {
+  [data-reveal="pending"] {
     mask-image: none;
   }
   /* The pill stays a pill: progress shows as a strip along its bottom, and the label stays. */
