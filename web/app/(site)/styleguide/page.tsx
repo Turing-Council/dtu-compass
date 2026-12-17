@@ -441,11 +441,6 @@ export default function StyleguidePage() {
             </CourseTransition>
           </Link>
           <p className="text-caption text-muted-foreground">Open it: the code chip and the title grow into the hero. Under reduced motion the page just swaps.</p>
-          {/* Cross-document view transition: the bar under this link glides to the one on the other page (Chromium, Safari 18.2+). */}
-          <a href="/styleguide/transition" className="relative mt-2 w-fit self-end text-caption text-link">
-            Hard navigation (plain &lt;a&gt;)
-            <span aria-hidden className="vt-nav-current absolute inset-x-0 -bottom-1 h-0.5 bg-foreground" />
-          </a>
         </div>
       </Section>
     </div>
