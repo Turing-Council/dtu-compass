@@ -334,10 +334,10 @@
     mask-size: 100% 0%;
   }
   [data-reveal="in"] {
-    animation: reveal-wipe 400ms var(--ease-out) backwards;
+    animation: reveal-mask 400ms var(--ease-out) backwards;
   }
   [data-reveal="in"][data-reveal-dir="up"] {
-    animation-name: reveal-wipe-up;
+    animation-name: reveal-mask-up;
   }
 
   /* The tab list positions the glide indicator. */
@@ -397,7 +397,7 @@
     scale: 1.18 1;
   }
 }
-@keyframes reveal-wipe {
+@keyframes reveal-mask {
   from {
     mask-image: linear-gradient(#000 0 0);
     mask-size: 0% 100%;
@@ -407,7 +407,7 @@
     mask-size: 100% 100%;
   }
 }
-@keyframes reveal-wipe-up {
+@keyframes reveal-mask-up {
   from {
     mask-image: linear-gradient(#000 0 0);
     mask-size: 100% 0%;
