@@ -58,9 +58,9 @@ export function summary(plan: Plan, local: LocalPlan, info: Info, checked: Check
 // board's `h-8`/`h-9` overrides. Desktop density is unchanged.
 export const PHONE = "(max-width: 767.98px)";
 export const BTN =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-strong bg-glass px-3.5 text-caption font-medium text-foreground transition-[transform,background-color] duration-150 ease-out select-none hover:bg-glass-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 max-md:min-h-11 max-md:px-4";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-strong bg-glass px-3.5 text-caption font-medium text-foreground transition-[scale,background-color] duration-150 ease-out select-none hover:bg-glass-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 max-md:min-h-11 max-md:px-4";
 export const BTN_PRIMARY =
-  "inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-5 text-body font-medium text-primary-foreground transition-transform duration-150 ease-out hover:bg-primary/90 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-5 text-body font-medium text-primary-foreground transition-[scale] duration-150 ease-out hover:bg-primary/90 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
 export const FIELD = "h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-body text-card-foreground focus-visible:border-ring";
 export const SELECT = "h-9 min-w-0 rounded-md border border-input bg-card px-2 text-caption text-card-foreground focus-visible:border-ring max-md:min-h-11 max-md:text-base";
 /** Hatched background: clashes are never colour alone (UX-01); the text "Clash" goes with it. */

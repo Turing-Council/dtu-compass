@@ -102,10 +102,14 @@ test("phone: moving a card into a folded semester unfolds it and focuses the car
   const plan = { title: "Long", programme: null, start_term: `${y}-autumn`, ects_target: 30, items };
   await page.addInitScript((store) => localStorage.setItem("plans", store), JSON.stringify({ v: 1, active: "p", plans: [{ id: "p", versions: [{ plan, label: "Created", at: 1 }], cursor: 0, until: `${y + 3}-jan` }] }));
   await page.goto("/plan");
-  const first = page.getByRole("button", { name: new RegExp(`^Autumn ${y}\\s`) });
+  // The semester's own fold row (the move adds a Checks group of the same name).
+  const first = page.locator(`#sem-${y}-autumn`);
   await expect(first).toHaveAttribute("aria-expanded", "false");
 
   await page.getByRole("button", { name: /^Edit 00102/ }).click();
+  // The sheet lists the card's term and the next three; earlier and later terms are behind "More terms" (T9).
+  await expect(page.getByRole("dialog").getByRole("button", { name: new RegExp(`^Autumn ${y}`) })).toBeHidden();
+  await page.getByRole("dialog").getByText(/^More terms \(\d+\)$/).click();
   await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^Autumn ${y}`) }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(first).toHaveAttribute("aria-expanded", "true");
