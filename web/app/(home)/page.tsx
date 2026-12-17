@@ -386,7 +386,7 @@ async function StarterPlan({ i18n }: { i18n: I18n }) {
                   <li
                     key={i.item_id}
                     className={cn(
-                      "relative rounded-lg border p-3.5 transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover has-[a:focus-visible]:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring motion-safe:has-[a:active]:scale-[.985]",
+                      "relative rounded-lg border p-3.5 transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover motion-safe:has-[a:active]:scale-[.985]",
                       i.suggested ? "border-dashed" : "bg-card",
                     )}
                   >
@@ -396,7 +396,7 @@ async function StarterPlan({ i18n }: { i18n: I18n }) {
                         {[i.suggested && t.landing.elective, i.ects != null && `${ects(i.ects, tag)} ECTS`].filter(Boolean).join(" · ")}
                       </span>
                     </p>
-                    <a href={href(`/course/${i.code}`)} className="mt-1 block font-medium focus-visible:shadow-none focus-visible:outline-none after:absolute after:inset-0 after:rounded-lg">
+                    <a href={href(`/course/${i.code}`)} className="mt-1 block font-medium after:absolute after:inset-0 after:rounded-lg">
                       {i.title_untrusted ?? i.code}
                     </a>
                   </li>
