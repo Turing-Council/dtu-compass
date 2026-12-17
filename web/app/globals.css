@@ -356,6 +356,8 @@
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
+      /* An infinite loop at 0.01ms would strobe: one pass, then it rests on its last frame. */
+      animation-iteration-count: 1 !important;
       animation-delay: 0s !important;
       transition-duration: 0.01ms !important;
       transition-delay: 0s !important;
@@ -653,12 +655,12 @@
   }
   .info-popover:not(:popover-open) {
     opacity: 0;
-    transform: scale(0.97);
+    transform: scale(0.95);
   }
   @starting-style {
     .info-popover:popover-open {
       opacity: 0;
-      transform: scale(0.97);
+      transform: scale(0.95);
     }
   }
   @supports (position-area: bottom) {
