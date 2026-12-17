@@ -1,13 +1,14 @@
 import { SearchIcon } from "lucide-react";
 import { KeyHint } from "@/components/header-nav";
-import { Button } from "@/components/ui/button";
+import { SearchSubmit } from "@/components/search-form-submit";
 import { Input } from "@/components/ui/input";
 import { EN, type I18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
  * Course search box. A plain GET form to `/search?q=…` (no client JS, no prefetch).
- * `size="lg"` is the home-page hero version with a visible "Search" button.
+ * `size="lg"` is the home-page hero version with a visible "Search" button (pending line: SearchSubmit) and a ⌘K
+ * keycap that fades out while the box has focus (T16).
  */
 export function SearchForm({
   size = "default",
@@ -40,14 +41,15 @@ export function SearchForm({
           placeholder={lg ? t.search.lgPlaceholder : t.search.label}
           autoComplete="off"
           enterKeyHint="search"
-          className={cn(lg ? "h-14 rounded-lg pl-12 text-body sm:pr-20" : "h-9 pl-9")}
+          className={cn("peer", lg ? "h-14 rounded-lg pl-12 text-body sm:pr-20" : "h-9 pl-9")}
         />
-        {lg && <KeyHint className="pointer-events-none absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 rounded-md border px-2 py-0.5 font-mono text-label text-muted-foreground sm:block" />}
+        {/* Concentric with the box: its radius less the 12 px inset (T23). */}
+        {lg && (
+          <KeyHint className="rounded-inner pointer-events-none absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 border px-2 py-0.5 font-mono text-label text-muted-foreground transition-opacity duration-150 peer-focus:opacity-0 sm:block [--pad:--spacing(3)]" />
+        )}
       </label>
       {lg && (
-        <Button type="submit" size="lg" className="h-14 px-6">
-          {t.search.button}
-        </Button>
+        <SearchSubmit>{t.search.button}</SearchSubmit>
       )}
     </form>
   );
