@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { RevealOnce } from "@/components/reveal-once";
 import { SampleSize } from "@/components/sample-size";
 import { EN, type I18n } from "@/lib/i18n";
 import type { Thresholds } from "@/lib/thresholds";
@@ -38,6 +39,7 @@ export function GradeDistribution({
   className,
   i18n = EN,
   thresholds,
+  revealKey,
 }: {
   grades?: Partial<Record<Grade, number>> | null;
   passFail?: { passed: number; failed: number } | null;
@@ -49,6 +51,9 @@ export function GradeDistribution({
   className?: string;
   i18n?: I18n;
   thresholds: Thresholds;
+  /** T5: below the fold, the bars draw bottom-up once when they scroll in (keyed per chart, e.g. `grades:02450`: picking
+   * another term never replays it). Omit for no reveal. */
+  revealKey?: string;
 }) {
   const hatch = useId();
   const dots = useId();
@@ -95,11 +100,7 @@ export function GradeDistribution({
             <span className="text-caption">{group.name}</span>
             <SampleSize n={n} one={i18n.t.units.student[0]} other={i18n.t.units.student[1]} i18n={i18n} thresholds={thresholds} />
           </div>
-          <div
-            aria-hidden
-            className={cn("grid gap-1 sm:gap-2", !grades && "max-w-48")}
-            style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-          >
+          <Bars revealKey={revealKey && `${revealKey}:${group.name}`} className={cn("grid gap-1 sm:gap-2", !grades && "max-w-48")} cols={cols}>
             {group.bars.map((b, i) => {
               const h = b.count === 0 ? 0 : Math.max((unit(b.count) / max) * 100, b.fail ? MIN_FAIL_BAR : MIN_BAR);
               const g = ghosts ? (ghosts[i] / max) * 100 : 0;
@@ -127,7 +128,7 @@ export function GradeDistribution({
                 </div>
               );
             })}
-          </div>
+          </Bars>
         </div>
       );
     });
@@ -216,6 +217,20 @@ export function GradeDistribution({
         </div>
       )}
     </figure>
+  );
+}
+
+/** The bars of one group (decorative: the sr-only table carries the numbers), wiped in bottom-up once with a `revealKey`. */
+function Bars({ revealKey, className, cols, children }: { revealKey?: string; className: string; cols: number; children: ReactNode }) {
+  const style = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` };
+  return revealKey ? (
+    <RevealOnce k={revealKey} data-reveal-dir="up" aria-hidden className={className} style={style}>
+      {children}
+    </RevealOnce>
+  ) : (
+    <div aria-hidden className={className} style={style}>
+      {children}
+    </div>
   );
 }
 

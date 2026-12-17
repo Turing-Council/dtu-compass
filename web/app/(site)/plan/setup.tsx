@@ -5,7 +5,7 @@ import { CopyButton } from "@/components/copy-button";
 import { type progress, STEP_IDS, type StepId } from "@/lib/onboarding";
 import { BTN, fill, type S } from "./shared";
 
-const LINK = "inline-flex min-h-9 items-center px-1 text-caption text-link underline underline-offset-4 hover:no-underline max-md:min-h-11";
+const LINK = "inline-flex min-h-9 items-center px-1 text-caption text-link underline underline-offset-4 hover:no-underline max-md:min-h-11 pointer-coarse:min-h-11";
 
 /**
  * "Get set up" (PLAN-08, AGT-12): a signed-in student's three steps to use the planner through their own AI. Only the
@@ -35,13 +35,13 @@ export function Setup({
   return (
     <section data-setup-card aria-labelledby="setup-h" className="glass mt-6 rounded-lg border p-4 md:px-5">
       <div className="flex items-center gap-3">
-        <h2 id="setup-h" className="min-w-0 font-semibold">
+        <h2 id="setup-h" className="min-w-0 font-semibold tabular-nums">
           {fill(s.setupH, { n: count, total: STEP_IDS.length })}
         </h2>
         <div aria-hidden className="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-primary" style={{ width: `${(count / STEP_IDS.length) * 100}%` }} />
         </div>
-        <button type="button" aria-label={s.dismiss} title={s.dismiss} onClick={onDismiss} className="-my-2 -mr-2 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-glass-hover hover:text-foreground max-md:size-11">
+        <button type="button" aria-label={s.dismiss} title={s.dismiss} onClick={onDismiss} className="-my-2 -mr-2 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground tactile-sm hover:bg-glass-hover hover:text-foreground max-md:size-11 pointer-coarse:size-11">
           <X aria-hidden className="size-4" />
         </button>
       </div>

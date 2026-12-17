@@ -29,7 +29,7 @@ for (const scheme of ["light", "dark"]) {
     await page.getByRole("button", { name: /^Add 009/ }).first().waitFor();
     await shot("fill");
     await page.goto(`${base}/course/00105`);
-    await page.getByRole("button", { name: "+ Add to plan" }).click();
+    await page.getByRole("button", { name: "Add to plan", exact: true }).click();
     await shot("course");
     await page.close();
   }

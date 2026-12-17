@@ -1,10 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./motion.css";
 
 /*
  * DTU Compass design tokens: DESIGN.md (the "frontier" spec, ADR-011), brand rules in docs/design/README.md.
- * Dark is the reference theme: navy 900 canvas, glass surfaces, white and lilac text. Light: paper, white cards, navy text.
+ * Dark is the reference theme: navy 900 canvas, solid navy surfaces with white hairlines, white and lilac text. Light: paper,
+ * white cards, navy text. Translucency only on floating chrome (palette, assistant dock), solid under reduced transparency.
  *
  * Every semantic colour is `light-dark(<light>, <dark>)`, so the theme follows `color-scheme`:
  * - system default: `color-scheme: light dark` on :root, no JS needed;
@@ -69,13 +71,20 @@
   --skeleton: light-dark(#dcdde6, #ffffff14);
 
   /* Lines and focus (non-text: need 3:1). Border is the hairline; border-strong the pill edge (secondary button,
-     ⌘K pill, neutral tag), 3:1 in light where the glass fill is white like the card. */
+     ⌘K pill, neutral tag), 3:1 in light where the glass fill is white like the card. All lines are alpha (navy on paper,
+     white on navy) so they take the hue of whatever surface they sit on (guidelines 5.4); tokens.test.mjs checks 3:1 for --input in both themes and
+     --border-strong in light (dark --border-strong is a 15% pill edge; the pill's fill shows the control). */
   --border: light-dark(#030f4f1a, #ffffff1a);
   --border-hover: light-dark(#030f4f2e, #ffffff2e);
-  --border-strong: light-dark(#8187a7, #ffffff26);
-  --input: light-dark(#8187a7, #8187a7);
+  --border-strong: light-dark(#030f4f80, #ffffff26);
+  --input: light-dark(#030f4f80, #ffffff73);
   --ring: light-dark(#2f3eea, #6f7bff);
   --focus-shadow: light-dark(#030f4f1f, #02092f99);
+  /* Layered shadow inks (guidelines 5.5): contact, mid and ambient layers. Navy, never black or coloured; stronger in
+     dark, where the canvas is navy already. Used by --shadow-sm/md/lg/float below. */
+  --shadow-ink-1: light-dark(#030f4f0f, #00051466);
+  --shadow-ink-2: light-dark(#030f4f0b, #0005144d);
+  --shadow-ink-3: light-dark(#030f4f08, #00051433);
 
   /* Links. Brand contrast rules: blue/purple never as text on navy, orange/green/lilac never as
      text on white. */
@@ -108,6 +117,19 @@
   --terrain-floor: light-dark(#e4e5ee, #0a1442);
   --terrain-edge: light-dark(#02092f33, #02092f80);
 
+  /* Programme-category colours (ADR-014, DESIGN.md "Programme ring"): DTU's own, the ONE exception to the study-line rules.
+     Use them only in components/programme-ring.tsx and the requirements panel's category dots; never for other charts, the
+     board or text. Solid = passed ECTS, tint = planned-but-not-passed (drawn hatched, so it also differs from the track
+     without colour). Raw hues are below 3:1 on some surfaces (ADR-014): text labels and the table carry the meaning. */
+  --cat-programme: #2f3eea;
+  --cat-programme-tint: light-dark(#a1a8f6, #1b29a4);
+  --cat-foundation: #1fd082;
+  --cat-foundation-tint: light-dark(#9aeac7, #12796b);
+  --cat-elective: #fc7634;
+  --cat-elective-tint: light-dark(#fec1a4, #8c4840);
+  --cat-thesis: #e83f48;
+  --cat-thesis-tint: light-dark(#f5a9ad, #81294b);
+
   /* Bit grid: navy home, so these never flip */
   --bit-0: #17225d;
 
@@ -139,9 +161,20 @@
   color-scheme: dark;
 }
 /* No visible horizontal scrollbars (maintainer decision, 2026-12-12): sideways areas (Explore rows on phones, the
-   header nav, the grade table, code boxes) still scroll by touch, trackpad and keyboard. */
+   header nav, the grade table, code boxes) still scroll by touch, trackpad and keyboard. With the scrollbar gone, the
+   faded edge (edge-fade-x) is what says "more this way", so every one of them gets it. */
 [class*="overflow-x-auto"] {
   scrollbar-width: none;
+}
+/* In the base layer, so an animation utility on the same element still wins. */
+@layer base {
+  [class*="overflow-x-auto"] {
+    @apply edge-fade-x;
+  }
+  /* The mask would also fade a focusable scroller's own focus ring (the grade table region). */
+  [class*="overflow-x-auto"]:focus-visible {
+    mask-image: none;
+  }
 }
 [class*="overflow-x-auto"]::-webkit-scrollbar {
   display: none;
@@ -223,6 +256,14 @@
   --radius-2xl: 1.5rem;
   --radius-3xl: 2rem;
   --radius-4xl: 2.5rem;
+
+  /* Layered neutral shadows (DESIGN.md "Elevation", ADR-015): 3–4 faint stacked layers with doubling offsets, replacing
+     Tailwind's single-blur defaults. Inline so the inks resolve per element (scheme-dark regions). Floating things only. */
+  --shadow-sm: 0 1px 1px var(--shadow-ink-1), 0 2px 4px var(--shadow-ink-2), 0 4px 8px var(--shadow-ink-3);
+  --shadow-md: 0 1px 2px var(--shadow-ink-1), 0 2px 4px var(--shadow-ink-2), 0 8px 16px var(--shadow-ink-2), 0 16px 32px var(--shadow-ink-3);
+  --shadow-lg: 0 1px 2px var(--shadow-ink-1), 0 4px 8px var(--shadow-ink-2), 0 12px 24px var(--shadow-ink-2), 0 24px 48px var(--shadow-ink-3);
+  /* Chrome that floats over scrolling content (assistant dock, command palette, tour card). */
+  --shadow-float: 0 1px 2px var(--shadow-ink-1), 0 4px 8px var(--shadow-ink-1), 0 16px 32px var(--shadow-ink-2), 0 32px 64px var(--shadow-ink-3);
 }
 
 /* Type scale (08-type): text-display, text-h1, text-h2, text-body, text-caption, text-label */
@@ -250,6 +291,8 @@
   --text-label--font-weight: 500;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Every bare `transition` / `transition-colors` eases out with the house curve (guidelines 3.1), not Tailwind's ease-in-out. */
+  --default-transition-timing-function: var(--ease-out);
 }
 
 /* JetBrains Mono label: dates, codes, numbers. `label-mono` = font, size, caps, tracking. */
@@ -286,6 +329,24 @@
   a {
     text-underline-offset: 0.2em;
   }
+  /* Guidelines 5.6: no lonely last word. Inherits, so streamed assistant text (li > p.whitespace-pre-wrap) opts out below:
+     re-balancing on every token would make the lines jump. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  dd,
+  blockquote,
+  figcaption {
+    text-wrap: pretty;
+  }
+  .whitespace-pre-wrap {
+    text-wrap-style: auto;
+  }
   ::selection {
     background: var(--tc-lilac);
     color: var(--tc-navy);
@@ -295,7 +356,12 @@
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
+      /* An infinite loop at 0.01ms would strobe: one pass, then it rests on its last frame. */
+      animation-iteration-count: 1 !important;
+      animation-delay: 0s !important;
       transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
     }
   }
 }
@@ -327,31 +393,237 @@
   }
 }
 
-/* Stagger reveal: add `reveal` and set `--i` (0, 1, 2 …) per item; 60 ms apart. */
+/* Stagger reveal: add `reveal` and set `--i` (0, 1, 2 …) per item; 35 ms apart, capped after the sixth item so a long
+   list never waits (guidelines 3.2). */
 @utility reveal {
-  animation: reveal 400ms var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 60ms);
+  animation: reveal 240ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 5) * 35ms);
 }
 @keyframes reveal {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
 }
-/* Faster stagger for lists inside a working page (planner: Fill suggestions): 200 ms, 40 ms apart. */
+/* Faster stagger for lists inside a working page (planner: Fill suggestions): 200 ms, 40 ms apart, capped the same way. */
 @utility reveal-fast {
   animation: reveal 200ms var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
+  animation-delay: calc(min(var(--i, 0), 5) * 40ms);
 }
 
-/* Reduced motion: no shimmer, no stagger (content shows at once). */
+/* Mask reveal (guidelines 4.5): a one-shot clip-path wipe for large or meaningful entrances (a chart on first view, a
+   section just expanded). `reveal-wipe` runs left to right, `reveal-wipe-up` bottom up (bars). The caller decides when
+   (useInViewOnce): never on re-render, never on server-rendered above-the-fold content. Up to 400 ms (one-shot draw). */
+@utility reveal-wipe {
+  animation: reveal-wipe 400ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 5) * 35ms);
+}
+@utility reveal-wipe-up {
+  animation: reveal-wipe-up 400ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 5) * 35ms);
+}
+@keyframes reveal-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes reveal-wipe-up {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+}
+/* Week grid (components/week-grid.tsx, the planner's Week): booked cells wipe in from the left once. Keyframes only;
+   area code adds e.g. `animate-[week-wipe_220ms_var(--ease-out)_both]` on the cells when the grid is opened by a click. */
+@keyframes week-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+/* Skeleton handoff (guidelines 1.2): a streamed Suspense root fades in over the space its skeleton kept, so the swap
+   reads as the same tile filling in. Opacity only: blur is for small elements (guidelines, "Properties"). */
+@utility handoff {
+  animation: handoff 200ms var(--ease-out) both;
+}
+@keyframes handoff {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Stage the focus (guidelines 4.1): on a list, while one child has [data-focus] (being edited or dragged), the others
+   step back to 60%. `dim-siblings-hover` does the same on hover, fine pointers only. Put it on lists whose children are
+   plain wrappers (it sets their opacity transition). Dim non-text, or check the dimmed text still meets 4.5:1. */
+@utility dim-siblings {
+  & > * {
+    transition: opacity 150ms var(--ease-out);
+  }
+  &:has(> [data-focus]) > :not([data-focus]) {
+    opacity: 0.6;
+  }
+}
+@utility dim-siblings-hover {
+  & > * {
+    transition: opacity 150ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:has(> :hover) > :not(:hover) {
+      opacity: 0.6;
+    }
+  }
+}
+
+/* Tactile press (guidelines 2.2): pressables shrink on :active, 150 ms ease-out. Uses the individual `scale` property so
+   it never fights a `transform`/`translate` on the same element (don't combine with Tailwind `scale-*`), and sets the
+   transition list (colours, focus halo, opacity, scale): don't add another transition-* utility next to it.
+   Popup triggers ([aria-haspopup]) and disabled controls don't press. `tactile-sm` (0.96) for icon buttons and chips,
+   `tactile-card` (0.985) for whole cards: put it on the stretched link, not the card, so inner buttons don't press it. */
+@utility tactile {
+  transition-property: color, background-color, border-color, outline-color, box-shadow, opacity, scale;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled, [aria-disabled="true"], [data-disabled], [aria-haspopup]) {
+    scale: var(--press-scale, 0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active {
+      scale: none !important;
+    }
+  }
+}
+@utility tactile-sm {
+  @apply tactile;
+  --press-scale: 0.96;
+}
+@utility tactile-card {
+  @apply tactile;
+  --press-scale: 0.985;
+}
+/* Press depth: a 1px inner top highlight on filled buttons, so they read as raised (guidelines 2.2; not decoration). A
+   background-image, not an inset box-shadow, so it never overrides the :focus-visible halo (a box-shadow, base layer).
+   Paints inside the border (pair with bg-clip-padding). */
+@utility press-highlight {
+  background-image: linear-gradient(to bottom, var(--press-highlight, rgb(255 255 255 / 0.2)) 1px, transparent 1px);
+}
+
+/* Fitts (guidelines 4.3): on touch screens a small control gets an invisible hit area of at least 44 × 44 px, centred on
+   it; the visible size stays. Uses ::after. Positions the element only if nothing else does (`:where`, so `absolute`
+   etc. win). A parent with overflow-hidden clips the pad; keep pads from overlapping in tight rows (gap ≥ the overhang). */
+@utility hit-pad {
+  @media (pointer: coarse) {
+    :where(&) {
+      position: relative;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      translate: -50% -50%;
+    }
+  }
+}
+
+/* Concentric radius (guidelines 5.3): inner radius = outer radius − padding, never below 4 px. Set --outer-r (default
+   the card radius) and --pad on the element or a parent, e.g. `rounded-inner [--pad:--spacing(1.5)]`. */
+@utility rounded-inner {
+  border-radius: max(--theme(--radius-sm), calc(var(--outer-r, var(--radius)) - var(--pad, 0px)));
+}
+
+/* Masked scroll edges (guidelines 4.4): a scroller fades only the edge that can still scroll; at rest at the start the
+   leading edge is hard. The start fade grows over the first 6rem of scroll, the end fade shrinks over the last 6rem.
+   Scroll-driven, no JS, and no static fallback: without scroll-driven animations (Firefox today) there is no mask.
+   With nothing to scroll the timeline is inactive and both fades stay 0 (an opaque mask, repeated past the box with
+   `no-clip`, so a row that only scrolls on phones still shows its children's halos on wide screens).
+   Not shadcn's `scroll-fade-x/y` (shadcn/tailwind.css), which fades both edges statically where unsupported.
+   The fade also hides a focused child's ring at the edge: give the scroller inline padding (`p-1` or more) and
+   `scroll-px-*`. Every `overflow-x-auto` gets `edge-fade-x` automatically (see the scrollbar rule). */
+@utility edge-fade-x {
+  overscroll-behavior-x: contain;
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade-start), #000 calc(100% - var(--edge-fade-end)), transparent);
+    mask-clip: no-clip;
+    animation:
+      edge-fade-start linear both,
+      edge-fade-end linear both;
+    animation-timeline: scroll(self x), scroll(self x);
+    animation-range:
+      0 6rem,
+      calc(100% - 6rem) 100%;
+  }
+}
+@utility edge-fade-y {
+  overscroll-behavior-y: contain;
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--edge-fade-start), #000 calc(100% - var(--edge-fade-end)), transparent);
+    mask-clip: no-clip;
+    animation:
+      edge-fade-start linear both,
+      edge-fade-end linear both;
+    animation-timeline: scroll(self y), scroll(self y);
+    animation-range:
+      0 6rem,
+      calc(100% - 6rem) 100%;
+  }
+}
+@property --edge-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --edge-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes edge-fade-start {
+  from {
+    --edge-fade-start: 0px;
+  }
+  to {
+    --edge-fade-start: var(--edge-fade, 1.5rem);
+  }
+}
+@keyframes edge-fade-end {
+  from {
+    --edge-fade-end: var(--edge-fade, 1.5rem);
+  }
+  to {
+    --edge-fade-end: 0px;
+  }
+}
+
+/* Reduced motion: no shimmer, no stagger, no wipe (content shows at once). */
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after {
     display: none;
   }
   .reveal,
-  .reveal-fast {
+  .reveal-fast,
+  .reveal-wipe,
+  .reveal-wipe-up {
     animation: none !important;
+  }
+}
+
+/* Reduced transparency (DESIGN.md "Colors"): translucent chrome turns solid. Keyed on the utilities those surfaces use
+   (palette and dock: bg-popover/90 + backdrop-blur-xl; header: bg-background/60; MCP banner: bg-card/60), so no component
+   needs to know. Unlayered, so it beats the utilities. */
+@media (prefers-reduced-transparency: reduce) {
+  .bg-popover\/90 {
+    background-color: var(--popover);
+  }
+  .bg-background\/60 {
+    background-color: var(--background);
+  }
+  .bg-card\/60 {
+    background-color: var(--card);
+  }
+  .backdrop-blur-xl {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
@@ -383,12 +655,12 @@
   }
   .info-popover:not(:popover-open) {
     opacity: 0;
-    transform: scale(0.97);
+    transform: scale(0.95);
   }
   @starting-style {
     .info-popover:popover-open {
       opacity: 0;
-      transform: scale(0.97);
+      transform: scale(0.95);
     }
   }
   @supports (position-area: bottom) {

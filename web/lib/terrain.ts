@@ -2,6 +2,7 @@
 // (grade across, term in depth, share of the term's students up). Pure: no framework imports, so node:test can load it,
 // and the same code draws the server-rendered still and the live, turnable version (components/grade-terrain*).
 import type { components } from "./api/schema";
+import { rubberBand } from "../components/motion/math.ts";
 import { GRADE_STEPS } from "./grades.ts";
 
 type TermHistory = components["schemas"]["TermHistory"];
@@ -29,6 +30,35 @@ export type View = { yaw: number; pitch: number };
 export const VIEW: View = { yaw: -30, pitch: 26 };
 /** How far the live version may be turned (and what the still is sized for). */
 export const LIMITS = { yaw: [-46, -14], pitch: [18, 36] } as const;
+/** How far past LIMITS a pull may stretch it (rubber band, T4); the viewBox has room for it, so no bar ever clips. */
+export const OVERSHOOT = { yaw: 5, pitch: 3 } as const;
+type Axis = keyof typeof LIMITS;
+
+/** The angle shown for a pulled angle `v`: itself inside LIMITS, past them it gives way less and less (never OVERSHOOT). */
+export function band(v: number, axis: Axis): number {
+  const [lo, hi] = LIMITS[axis];
+  const edge = Math.min(hi, Math.max(lo, v));
+  return edge + rubberBand(v - edge, OVERSHOOT[axis]);
+}
+
+/**
+ * One frame (`dt` ms) after a drag is let go: the angle `v` coasts on at `vel` (°/ms), which decays (0.94 per 60 Hz frame);
+ * past a limit the flick dies fast and the angle springs back to the limit. Returns [angle, velocity]; at rest when the
+ * velocity is 0 and the angle is inside LIMITS.
+ */
+export function coast(v: number, vel: number, dt: number, axis: Axis): [number, number] {
+  const [lo, hi] = LIMITS[axis];
+  const frames = dt / (1000 / 60);
+  let x = v + vel * dt;
+  let nv = vel * 0.94 ** frames;
+  const edge = Math.min(hi, Math.max(lo, x));
+  if (x !== edge) {
+    nv *= 0.6 ** frames;
+    x = edge + (x - edge) * Math.exp(-dt / 140);
+    if (Math.abs(x - edge) < 0.01) x = edge;
+  }
+  return [x, Math.abs(nv) < 1e-3 ? 0 : nv];
+}
 
 /** The SVG viewBox width; its height follows the data (`Scene.h`). */
 export const WIDTH = 640;
@@ -77,15 +107,15 @@ function layout(rows: number) {
   return { x, z, halfW: (GRADE_STEPS.length * GAP) / 2, halfD: (rows * ROW_GAP) / 2 };
 }
 
-/** Scale and offset that fit the terrain, at every allowed angle, into the viewBox with room for labels. */
+/** Scale and offset that fit the terrain, at every allowed angle (overshoot included), into the viewBox with room for labels. */
 function fit(rows: readonly TerrainRow[]) {
   const { halfW, halfD } = layout(rows.length);
   const top = HEIGHT * 1.02;
   const corners: V3[] = [];
   for (const x of [-halfW, halfW]) for (const y of [0, top]) for (const z of [-halfD, halfD]) corners.push([x, y, z]);
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const yaw of [LIMITS.yaw[0], VIEW.yaw, LIMITS.yaw[1]]) {
-    for (const pitch of [LIMITS.pitch[0], VIEW.pitch, LIMITS.pitch[1]]) {
+  for (const yaw of [LIMITS.yaw[0] - OVERSHOOT.yaw, VIEW.yaw, LIMITS.yaw[1] + OVERSHOOT.yaw]) {
+    for (const pitch of [LIMITS.pitch[0] - OVERSHOOT.pitch, VIEW.pitch, LIMITS.pitch[1] + OVERSHOOT.pitch]) {
       const cam = camera({ yaw, pitch });
       for (const p of corners) {
         const [sx, sy] = cam.project(p);

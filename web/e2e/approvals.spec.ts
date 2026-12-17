@@ -48,6 +48,24 @@ test("signed in with a local plan: import it without grades, then the grades in 
   await expect(page.getByRole("heading", { name: "Thesis track" })).toBeVisible(); // the account's plan opens in its place
 });
 
+test("signed in with a local plan: Discard is hold to confirm (T12), and says what it did", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/plan");
+  const local = { title: "Mine", programme: null, start_term: "2027-autumn", ects_target: 30, items: [] };
+  await page.evaluate((plan) => localStorage.setItem("plans", JSON.stringify({ v: 1, active: "a", plans: [{ id: "a", versions: [{ plan, label: "x", at: 0 }], cursor: 0 }] })), local);
+  await page.reload();
+  const hold = page.getByRole("button", { name: "Hold to discard" });
+  await expect(hold).toHaveAccessibleDescription("Discard “Mine” from this browser? It is not in your account.");
+  await hold.click(); // a short press is not a discard
+  await expect(page.getByRole("heading", { name: "Save your plans to your account" })).toBeVisible();
+  await hold.focus();
+  await page.keyboard.down("Enter");
+  await expect(page.getByText("“Mine” was discarded from this browser.")).toBeVisible({ timeout: 5000 }); // held until it fires
+  await page.keyboard.up("Enter");
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem("plans"))) ?? "{}").plans).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("plans-deleted"))).toContain("Mine"); // still recoverable by hand
+});
+
 test("signed in: the account's plan opens in the planner with the agent's change and its open request; edits go to edit_plan", async ({ page }) => {
   await signIn(page);
   await page.goto("/plan");

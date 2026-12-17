@@ -96,6 +96,7 @@ class CourseInfo:
     exam_slot: str | None = None
     point_locks: tuple[str, ...] = ()
     prereqs: tuple[PrereqGroup, ...] = ()
+    levels: tuple[str, ...] = ()  # `MSc`, `BSc`, `BEng`, `PhD`; empty = unknown
 
 
 CatalogueView = Mapping[str, CourseInfo]
@@ -578,14 +579,14 @@ def validate(
     by_group = []
     for label, codes in (groups or {}).items():
         wanted = {c.upper() for c in codes}
-        hit = [i for i in active if i.code in wanted]
+        hit = [same[0] for code, same in by_code.items() if code in wanted]  # a code counts once
         ects = [(view[i.code].ects or 0.0, i.status is Status.PASSED) for i in hit]
         by_group.append(
             GroupEcts(
                 label,
                 round(sum(e for e, _ in ects), 2),
                 round(sum(e for e, p in ects if p), 2),
-                tuple(dict.fromkeys(i.code for i in hit)),
+                tuple(dict.fromkeys(i.code for i in active if i.code in wanted)),
             )
         )
     start = {i.item_id: i.start_term.ordinal for i in plan.items}

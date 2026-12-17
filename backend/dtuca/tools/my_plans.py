@@ -54,6 +54,7 @@ from dtuca.tools.plans import (
     issue_out,
     normalise_plan,
 )
+from dtuca.tools.programmes import RequirementsOut
 from dtuca.tools.registry import CallerKind, ToolCtx, ToolError, missing_scope_fix, tool
 from dtuca.tools.templates import GetSharedPlanIn, GetSharedPlanOut, get_shared_plan
 
@@ -157,6 +158,11 @@ class GetPlanOut(PlanDetailOut):
     issues: list[IssueOut] = Field(description="Validation of the plan as it is now.")
     issue_counts: dict[str, int]
     ects_by_term: list[TermEctsOut]
+    requirements: RequirementsOut | None = Field(
+        default=None,
+        description="Progress in the plan's MSc programme, as in validate_plan; null when its "
+        "programme is not a programme with rules or the intake is not covered.",
+    )
     pending_approvals: list[PendingOut]
     history: list[VersionOut] | None = Field(
         default=None, exclude_if=lambda v: v is None, description="history=true: newest first."
@@ -176,8 +182,13 @@ def _plan(doc: Doc) -> Plan:
     return Plan(doc.items, float(doc.meta.ects_target))
 
 
+def _checked(snap: Snapshot, doc: Doc) -> tuple[PlanReport, RequirementsOut | None]:
+    start = parse_term(doc.meta.start_term) if doc.meta.start_term else None
+    return check_plan(snap, _plan(doc), None, doc.meta.programme, start)
+
+
 def _report(snap: Snapshot, doc: Doc) -> PlanReport:
-    return check_plan(snap, _plan(doc))
+    return _checked(snap, doc)[0]
 
 
 def _key(i: Issue) -> tuple[str, str | None, tuple[str, ...], str | None]:
@@ -280,7 +291,7 @@ def _pending(session: Session, plan: m.Plan) -> list[PendingOut]:
 def _get_plan_out(
     ctx: ToolCtx, session: Session, plan: m.Plan, doc: Doc, steps: list[str] | None = None
 ) -> GetPlanOut:
-    report = _report(ctx.snapshot, doc)
+    report, requirements = _checked(ctx.snapshot, doc)
     return GetPlanOut(
         **_detail(plan, doc),
         release_id=ctx.snapshot.release_id,
@@ -291,6 +302,7 @@ def _get_plan_out(
             TermEctsOut(term=t.term, ects=t.ects, passed_ects=t.passed_ects)
             for t in report.ects_by_term
         ],
+        requirements=requirements,
         pending_approvals=_pending(session, plan),
         next_steps=steps
         or [
@@ -551,9 +563,11 @@ class GetPlanIn(_Model):
     f"""
     Read one of your plans: details, items (with item_id, grades included: they are private), the
     validation `issues` as they are now (each with `fix_ops` you can pass to edit_plan), ECTS per
-    term and `pending_approvals` (sharing or delete requests waiting for the student).
-    `history=true` lists versions (who changed what, when). `diff_against_version=N` shows what
-    changed from version N to now; `diff_against_plan_id` compares with another of your plans.
+    term, `requirements` (progress in the plan's MSc programme when its `programme` is a code from
+    get_dataset_info `programmes`, as in validate_plan; else null) and `pending_approvals`
+    (sharing or delete requests waiting for the student). `history=true` lists versions (who
+    changed what, when). `diff_against_version=N` shows what changed from version N to now;
+    `diff_against_plan_id` compares with another of your plans.
     Use `version` as `expect_version` when you edit. Needs `plans:read`.
     Typical sequence: get_me -> get_plan -> edit_plan -> get_plan(history=true) to review.
     {_UNTRUSTED}

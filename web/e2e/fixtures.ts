@@ -456,6 +456,18 @@ COURSES.push(
   }),
 );
 
+// MSc programme progress (e2e/programme.spec.ts): the programme the mock has rules for, and two courses of its foundation block.
+export const CSE = {
+  code: "msc-computer-science-and-engineering",
+  name: "Computer Science and Engineering",
+  intake_from: "2024-autumn",
+  source_url: "https://www.dtu.dk/english/education/graduate/msc-programmes/computer-science-and-engineering/curriculum",
+};
+COURSES.push(
+  course({ code: "12100", title_en: "Quantitative Sustainability Assessment", levels: ["MSc"], offered_periods: ["autumn", "spring"], slots: [] }),
+  course({ code: "38400", title_en: "Innovation in Engineering", levels: ["MSc"], offered_periods: ["autumn", "spring"], slots: [] }),
+);
+
 /**
  * A starter template (ADR-005) for get_shared_plan, stored for a 2026 autumn start. Its first autumn has a schedule
  * clash on purpose (00101 and the suggested 00700 share E1A), so a test can fix it.
@@ -485,6 +497,7 @@ export const DATASET: S["GetDatasetInfoOut"] = {
   counts: { courses: COURSES.length, current_courses: COURSES.length - 1, offerings: COURSES.length, study_lines: 0, teachers: 2 },
   academic_years: ["2026-2027", "2025-2026", "2024-2025"],
   study_lines: [],
+  programmes: [{ code: CSE.code, name: CSE.name, level: "MSc", intake_from: CSE.intake_from, source_url: CSE.source_url }],
   departments: [
     { code: "00", name: "Example Department of Computing" },
     { code: "01", name: "Example Department" },
