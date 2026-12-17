@@ -5,28 +5,38 @@ import { SearchIcon } from "lucide-react";
 import type { Dict } from "@/lib/i18n";
 
 export type PaletteStrings = Dict["header"]["palette"];
+/** Where a pointer opened it (the pill's centre, viewport px); null when opened from the keyboard. */
+export type PaletteOrigin = { x: number; y: number } | null;
 
 /**
- * The ⌘K search palette: a centred glass modal on a 70% navy scrim (DESIGN.md). Base UI's Dialog traps focus,
- * closes on Esc and returns focus to where it was. The field is a plain GET form, so Enter goes to
- * `/search?q=…` with no router code.
+ * The ⌘K search palette: a centred solid modal on a 70% navy scrim that dims the page (DESIGN.md: no translucent
+ * layer over another). Base UI's Dialog traps focus, closes on Esc and returns focus to where it was. The field is a
+ * plain GET form, so Enter goes to `/search?q=…` with no router code.
+ * Motion: opened with the pointer it grows out of the pill (`origin`), the pill's round ends straightening into the
+ * panel, 150 ms. From the keyboard, and on every close, nothing animates (DESIGN.md: frequent, keyboard).
  */
 export default function CommandPalette({
   open,
   onOpenChange,
+  origin,
   action,
   s,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  origin: PaletteOrigin;
   action: string;
   s: PaletteStrings;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-background/70 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-        <Dialog.Popup className="fixed top-[16vh] left-1/2 z-50 w-[min(38rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border border-border-strong bg-popover/90 text-popover-foreground shadow-[0_24px_64px_-16px_var(--focus-shadow)] backdrop-blur-xl transition-[opacity,transform] duration-150 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0">
+        <Dialog.Backdrop className={`fixed inset-0 z-50 bg-background/70 ${origin ? "transition-opacity duration-150 data-starting-style:opacity-0" : ""}`} />
+        <Dialog.Popup
+          // The pill's centre in the popup's own box: it is centred (left 50%, translated back by half its width), 16vh down.
+          style={origin ? { transformOrigin: `calc(${origin.x}px - 50vw + min(38rem, 100vw - 2rem) / 2) calc(${origin.y}px - 16vh)` } : undefined}
+          className={`fixed top-[16vh] left-1/2 z-50 w-[min(38rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border border-border-strong bg-popover text-popover-foreground shadow-float ${origin ? "transition-[opacity,scale,border-radius] duration-150 data-starting-style:scale-[0.4] data-starting-style:rounded-[3rem] data-starting-style:opacity-0" : ""}`}
+        >
           <Dialog.Title className="sr-only">{s.title}</Dialog.Title>
           <form action={action} method="get" role="search">
             <label className="flex items-center gap-3 px-4">

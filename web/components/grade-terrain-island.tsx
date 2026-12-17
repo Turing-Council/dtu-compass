@@ -1,6 +1,7 @@
 "use client";
 
-import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
+import { useInViewOnce } from "@/components/motion/use-in-view-once";
 import type { TerrainRow } from "@/lib/terrain";
 
 export type TerrainProps = { rows: TerrainRow[]; termLabels: string[]; hint: string };
@@ -9,10 +10,12 @@ export type TerrainProps = { rows: TerrainRow[]; termLabels: string[]; hint: str
  * Swaps the server-rendered still of the grade terrain for the live, turnable one (ADR-012): only once it is on screen
  * and the page is idle, as its own chunk (outside first-load JS), and never under reduced motion, Save-Data or on a low-end device,
  * where the still stays. The live version starts from the still's exact pose, so the swap does not show.
+ * If the picture mounts below the fold (phones), it rises into view once, bottom up, when first scrolled to (T5); the
+ * wrapper outlives the still → live swap, so that never replays.
  */
 export function GradeTerrainIsland({ children, ...props }: TerrainProps & { children: ReactNode }) {
   const [Live, setLive] = useState<ComponentType<TerrainProps> | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const [box, reveal] = useInViewOnce<HTMLDivElement>("home-terrain");
   useEffect(() => {
     const nav = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
     const lowEnd = (nav.hardwareConcurrency || 8) < 4 || (nav.deviceMemory ?? 8) < 4;
@@ -35,6 +38,10 @@ export function GradeTerrainIsland({ children, ...props }: TerrainProps & { chil
       if (idle) cancelIdleCallback(id);
       else clearTimeout(id);
     };
-  }, []);
-  return <div ref={box}>{Live ? <Live {...props} /> : children}</div>;
+  }, [box]);
+  return (
+    <div ref={box} data-reveal={reveal} data-reveal-dir="up">
+      {Live ? <Live {...props} /> : children}
+    </div>
+  );
 }
