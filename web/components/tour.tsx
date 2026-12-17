@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { ConfirmCheck } from "@/components/motion/confirm-check";
+import { IconSwap } from "@/components/motion/icon-swap";
+import { useConfirm } from "@/components/motion/use-confirm";
 import { createPortal } from "react-dom";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { STEPS } from "@/lib/tour";
@@ -33,7 +36,15 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
   const def = STEPS[step];
   const text = s.steps[def.id];
   const last = step === STEPS.length - 1;
-  const next = () => (last ? onEnd("done") : onGo(step + 1));
+  const [finished, finish] = useConfirm(1000);
+  const next = () => {
+    if (!last) return onGo(step + 1);
+    if (finished) return;
+    // Done: the button pulses and its check draws (T1), then the tour closes. Reduced motion: it closes at once.
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return onEnd("done");
+    finish();
+    setTimeout(() => onEnd("done"), 320);
+  };
 
   useEffect(() => {
     const before = document.activeElement;
@@ -67,6 +78,8 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
         }
         const r = el.getBoundingClientRect();
         sp.hidden = false;
+        // Concentric (T23): the cut-out's corners follow the zone's own, `pad` further out.
+        sp.style.borderRadius = `${(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) + pad}px`;
         Object.assign(sp.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + 2 * pad}px`, height: `${r.height + 2 * pad}px` });
         let top = r.bottom + pad + m; // below the zone
         let left = Math.min(Math.max(m, r.left), vw - cw - m);
@@ -99,7 +112,7 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
   return createPortal(
     <>
       {/* The cut-out: one huge shadow dims everything around it; clicks go through to the page. */}
-      <div ref={spot} hidden aria-hidden className="pointer-events-none fixed z-[60] rounded-lg shadow-[0_0_0_200vmax_rgb(2_9_47/0.55)] ring-2 ring-ring motion-safe:transition-[top,left,width,height] motion-safe:duration-200" />
+      <div ref={spot} hidden aria-hidden className="pointer-events-none fixed z-[60] shadow-[0_0_0_200vmax_rgb(2_9_47/0.55)] ring-2 ring-ring motion-safe:transition-[top,left,width,height] motion-safe:duration-200" />
       <div
         ref={card}
         role="dialog"
@@ -117,10 +130,10 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
           e.preventDefault();
         }}
         style={{ top: 12, left: 12 }}
-        className="fixed z-[61] w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-border-strong bg-popover p-4 text-popover-foreground shadow-[0_8px_24px_var(--focus-shadow)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="fixed z-[61] w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-border-strong bg-popover p-4 text-popover-foreground shadow-float outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="flex items-center justify-between gap-3">
-          <p className="label-mono text-muted-foreground">{s.count.replace("{n}", String(step + 1)).replace("{total}", String(STEPS.length))}</p>
+          <p className="label-mono text-muted-foreground tabular-nums">{s.count.replace("{n}", String(step + 1)).replace("{total}", String(STEPS.length))}</p>
           <button type="button" className={buttonVariants({ variant: "ghost", size: "sm" })} onClick={() => onEnd("skipped")}>
             {s.skip}
           </button>
@@ -140,8 +153,16 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
               {s.back}
             </button>
           )}
-          <button type="button" className={buttonVariants()} onClick={next}>
-            {last ? s.done : s.next}
+          <button type="button" data-done={finished ? "" : undefined} className={`confirm-host ${buttonVariants()}`} onClick={next}>
+            {last ? (
+              <>
+                {/* "Done" turns into the check in place; the name stays in text (IconSwap is aria-hidden). */}
+                <IconSwap on={finished} from={s.done} to={<ConfirmCheck />} />
+                <span className="sr-only">{s.done}</span>
+              </>
+            ) : (
+              s.next
+            )}
           </button>
         </div>
       </div>

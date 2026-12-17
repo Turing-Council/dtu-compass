@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
+import { Magnetic } from "@/components/motion/magnetic";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -17,9 +18,12 @@ export default async function NotFound() {
           title={t.notFound.h1Generic}
           actions={
             <>
-              <Link href={href("/")} className={buttonVariants({ size: "lg" })}>
-                {t.notFound.home}
-              </Link>
+              {/* The page's one primary action leans towards the pointer (T13; fine pointers, not under reduced motion). */}
+              <Magnetic>
+                <Link href={href("/")} className={buttonVariants({ size: "lg" })}>
+                  <span data-magnetic-label>{t.notFound.home}</span>
+                </Link>
+              </Magnetic>
               <Link href={href("/search")} className={buttonVariants({ variant: "secondary", size: "lg" })}>
                 {t.notFound.searchCatalogue}
               </Link>
