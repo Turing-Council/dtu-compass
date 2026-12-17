@@ -102,7 +102,7 @@ function alternativeTimes(c: Course, season: "E" | "F", t: I18n["t"]): string[] 
 }
 
 /** One line per period, so a two-period course says which days belong to which: "Autumn: Mon 8–12, Thu 13–17". */
-export function Week({ c, i18n }: { c: Course; i18n: I18n }) {
+export function Week({ c, i18n, revealKey }: { c: Course; i18n: I18n; revealKey?: string }) {
   const { t } = i18n;
   const times: Record<string, string[]> = {
     autumn: alternativeTimes(c, "E", t),
@@ -127,7 +127,7 @@ export function Week({ c, i18n }: { c: Course; i18n: I18n }) {
           ))}
         </ul>
       )}
-      <WeekGrid slots={c.slots} groups={c.schedule_groups} i18n={i18n} />
+      <WeekGrid slots={c.slots} groups={c.schedule_groups} i18n={i18n} revealKey={revealKey} />
       {c.exam_forms.length > 0 && (
         <p className="text-caption text-muted-foreground">
           {t.course.exam1}: {c.exam_forms.map(i18n.label).join(", ")}
