@@ -45,19 +45,18 @@ test("the shortcut opens the palette at once; a click grows it from the pill", a
   await page.keyboard.press("Escape");
 
   const pill = page.getByRole("link", { name: "Search courses" }).first();
+  // Measured before opening: with the modal open the page behind is inert, so the role locator no longer finds it.
+  const centre = await pill.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  });
   await pill.click();
   await expect(dialog).toBeVisible();
-  const [origin, centre] = await Promise.all([
-    dialog.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const [x, y] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
-      return [r.left + x, r.top + y];
-    }),
-    pill.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return [r.left + r.width / 2, r.top + r.height / 2];
-    }),
-  ]);
+  const origin = await dialog.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const [x, y] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
+    return [r.left + x, r.top + y];
+  });
   expect(Math.abs(origin[0] - centre[0])).toBeLessThan(2);
   expect(Math.abs(origin[1] - centre[1])).toBeLessThan(2);
 });
