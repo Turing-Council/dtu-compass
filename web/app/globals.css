@@ -71,7 +71,8 @@
 
   /* Lines and focus (non-text: need 3:1). Border is the hairline; border-strong the pill edge (secondary button,
      ⌘K pill, neutral tag), 3:1 in light where the glass fill is white like the card. All lines are alpha (navy on paper,
-     white on navy) so they take the hue of whatever surface they sit on (guidelines 5.4); tokens.test.mjs checks 3:1. */
+     white on navy) so they take the hue of whatever surface they sit on (guidelines 5.4); tokens.test.mjs checks 3:1 for --input in both themes and
+     --border-strong in light (dark --border-strong is a 15% pill edge; the pill's fill shows the control). */
   --border: light-dark(#030f4f1a, #ffffff1a);
   --border-hover: light-dark(#030f4f2e, #ffffff2e);
   --border-strong: light-dark(#030f4f80, #ffffff26);
@@ -168,6 +169,10 @@
 @layer base {
   [class*="overflow-x-auto"] {
     @apply edge-fade-x;
+  }
+  /* The mask would also fade a focusable scroller's own focus ring (the grade table region). */
+  [class*="overflow-x-auto"]:focus-visible {
+    mask-image: none;
   }
 }
 [class*="overflow-x-auto"]::-webkit-scrollbar {

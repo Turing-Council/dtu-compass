@@ -129,7 +129,7 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - Filled buttons carry a 1px inner top highlight (`press-highlight`): it shows the button is raised and pressable, so it is feedback, not decoration.
 - Borders and dividers are always translucent (white or navy at 10–18%), never an opaque grey, so they blend on any surface.
 - Nested rounded shapes are concentric: inner radius = outer radius − padding.
-- Inputs and the strong pill edge are alpha too (`--input`, `--border-strong`: navy 50% on paper, white 45% on navy for inputs) and still clear 3:1 on every surface (`tests/tokens.test.mjs`).
+- Inputs and the strong pill edge are alpha too (`--input`, `--border-strong`: navy 50% on paper, white 45% on navy for inputs) `--input` clears 3:1 on every surface in both themes and `--border-strong` does in light (`tests/tokens.test.mjs`); in dark the pill's fill, not its 15% edge, shows the control.
 - Hover raises the hairline to 18% (gated behind `@media (hover: hover) and (pointer: fine)`).
 - Focus uses a 2px `focus` ring plus a soft navy shadow: `0 0 0 2px #6F7BFF66, 0 8px 24px #02092F99`. Focus must always be visible.
 - Modals and the command palette sit on a `background` scrim at 70%.
