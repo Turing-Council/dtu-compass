@@ -41,12 +41,12 @@ export default async function DataPage() {
               ).map(([label, iso]) => (
                 <div key={label} className="grid gap-1 border-b py-3 sm:grid-cols-[12rem_1fr] sm:gap-6">
                   <dt className="label-mono pt-1 text-muted-foreground">{label}</dt>
-                  <dd>{when(iso)}</dd>
+                  <dd className="tabular-nums">{when(iso)}</dd>
                 </div>
               ))}
             </dl>
             <h3 className="mt-8 font-semibold">{d.contains}</h3>
-            <p className="mt-2 text-muted-foreground">
+            <p className="mt-2 text-muted-foreground tabular-nums">
               {d.counts(n(info.counts.current_courses), n(info.counts.courses), n(info.counts.offerings), n(info.counts.teachers))}
             </p>
             <p className="mt-2 text-muted-foreground">{d.years(info.academic_years.join(", "))}</p>
@@ -64,7 +64,7 @@ export default async function DataPage() {
           {d.sources.map(([name, url, text]) => (
             <div key={name} className="grid gap-1 border-b py-3 sm:grid-cols-[12rem_1fr] sm:gap-6">
               <dt className="font-mono text-caption">
-                <a href={url} className="text-link underline">
+                <a href={url} className="hit-pad text-link underline">
                   {name}
                 </a>
               </dt>

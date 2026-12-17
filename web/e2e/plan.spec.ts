@@ -156,6 +156,54 @@ test.describe("planner", () => {
     await expect(page.getByRole("button", { name: /^Edit 009/ }).first()).toBeVisible();
   });
 
+  for (const reducedMotion of ["no-preference", "reduce"] as const)
+    test(`a mouse drags a card to another term: the same move as Move to…, kept on reload; Escape puts it back (PLAN-02, ${reducedMotion})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await fromTemplate(page);
+      const card = page.getByRole("button", { name: /^Edit 00102/ });
+      const jan = page.locator("[data-term$='-jan']").first();
+      // Press on the card, pass the 4 px threshold, then travel to the January column beside it.
+      async function lift() {
+        await card.evaluate((el) => el.scrollIntoView({ block: "center" })); // mid-screen, so auto-scroll stays off
+        const from = (await card.boundingBox())!;
+        const to = (await jan.boundingBox())!;
+        await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2, { steps: 3 });
+        await expect(page.getByText(/^Picked up 00102\./)).toBeAttached(); // announced
+        await page.mouse.move(to.x + to.width / 2, from.y + from.height / 2, { steps: 10 });
+        await expect(jan).toHaveAttribute("data-drop", "");
+        return from;
+      }
+
+      // Escape cancels: the card goes back, nothing moves, and letting go afterwards doesn't open it.
+      // Released over the card's own spot, which would click it: the release is swallowed.
+      const from = await lift();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-dragged]")).toHaveCount(0); // back in place and hittable again
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await expect(page.getByText(/^00102 is back in Autumn \d{4}\.$/)).toBeAttached();
+      await expect(jan.getByRole("button", { name: /^Edit 00102/ })).toHaveCount(0);
+      await expect(page.locator("[data-term$=autumn]").first().getByRole("button", { name: /^Edit 00102/ })).toHaveAttribute("aria-expanded", "false");
+
+      // Dropped on January: moved, announced, focus follows it, the card isn't opened by the release, and it's saved.
+      await lift();
+      await page.mouse.up();
+      const moved = jan.getByRole("button", { name: /^Edit 00102/ });
+      await expect(moved).toBeVisible();
+      await expect(moved).toBeFocused();
+      await expect(moved).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByText(/^Moved 00102 to January \d{4}\.$/)).toBeAttached();
+      await expect(page.locator("[data-dragging], [data-dragged], [data-drop]")).toHaveCount(0);
+      await page.reload();
+      await expect(page.locator("[data-term$='-jan']").first().getByRole("button", { name: /^Edit 00102/ })).toBeVisible();
+
+      // A plain click still opens the card (no drag below the threshold).
+      await page.locator("[data-term$='-jan']").first().getByRole("button", { name: /^Edit 00102/ }).click();
+      await expect(page.getByRole("combobox", { name: "Move to…" })).toBeVisible();
+    });
+
   test("phones get a per-day list instead of the week grid, with clashes in words (UX-02)", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await fromTemplate(page);
@@ -203,6 +251,59 @@ test.describe("planner", () => {
     expect(await page.evaluate(() => localStorage.getItem("plans-backup"))).toBe("{oops");
     await page.goto("/plan/import#v1.garbage!");
     await expect(page.getByText("This link has no plan in it.")).toBeVisible();
+  });
+
+  test("the summer switch, a keyboard-opened Add panel that doesn't animate, and a Move under reduced motion (T7, T11, T2)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/plan");
+    await page.getByRole("button", { name: "Start blank" }).click();
+    // "Show July and August" is a switch now (it was a pressed button).
+    const summer = page.getByRole("switch", { name: "Show July and August" });
+    await expect(summer).not.toBeChecked();
+    await expect(page.locator("[data-term$='-jul']")).toHaveCount(0);
+    await summer.click();
+    await expect(summer).toBeChecked();
+    await expect(page.locator("[data-term$='-jul']").first()).toBeAttached();
+    await summer.click();
+    await expect(page.locator("[data-term$='-jul']")).toHaveCount(0);
+
+    // Opened from the keyboard, the Add panel just appears: no entry animation on it or on its field.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const firstTerm = page.locator("[data-term]").first();
+    await firstTerm.getByRole("button", { name: /^Add course to/ }).focus();
+    await page.keyboard.press("Enter");
+    const search = page.getByRole("combobox", { name: /^Add course to/ });
+    await expect(search).toBeFocused();
+    expect(await search.evaluate((el) => el.closest(".bg-popover")!.getAnimations({ subtree: true }).length)).toBe(0);
+    await search.fill("algo");
+    await page.getByRole("option", { name: /00105/ }).click();
+
+    // Reduced motion: Move still moves the card and focus follows it; nothing glides.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByRole("button", { name: /^Edit 00105/ }).click();
+    const move = page.getByRole("combobox", { name: "Move to…" });
+    const next = await move.locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).find((v) => v.endsWith("-jan")));
+    await move.selectOption(next!);
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    const moved = page.locator("[data-term$='-jan']").first().getByRole("button", { name: /^Edit 00105/ });
+    await expect(moved).toBeFocused();
+  });
+
+  test("Move to a term far down the page: focus follows the card, which is brought into view (UX-01)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto("/plan");
+    await page.getByRole("button", { name: "Start blank" }).click();
+    await page.locator("[data-term]").first().getByRole("button", { name: /^Add course to/ }).click();
+    await page.getByRole("combobox", { name: /^Add course to/ }).fill("algo");
+    await page.getByRole("option", { name: /00105/ }).click();
+    await page.getByRole("button", { name: /^Edit 00105/ }).click();
+    const move = page.getByRole("combobox", { name: "Move to…" });
+    const last = await move.locator("option").evaluateAll((os) => (os.at(-1) as HTMLOptionElement).value);
+    await move.selectOption(last);
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    const moved = page.locator(`[data-term="${last}"]`).getByRole("button", { name: /^Edit 00105/ });
+    await expect(moved).toBeFocused();
+    await expect(moved).toBeInViewport();
   });
 
   test("API down: the plan stays editable and the checks say they are paused", async ({ page }) => {

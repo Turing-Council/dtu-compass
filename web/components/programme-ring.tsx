@@ -1,4 +1,5 @@
 import { useId } from "react";
+import type { RevealState } from "@/components/motion/use-in-view-once";
 import { ects } from "@/lib/format";
 import { arcPath, categoryName, type CategoryKind, type Requirements, ringArcs, ringCategories, ringSummary, say } from "@/lib/programme";
 
@@ -13,11 +14,13 @@ const GAP = 2.5; // degrees between segments: about 3.4 px at the arc's middle
  * same hue's tint, the rest track. The category colours are the one exception to DESIGN.md's accent rules and live here
  * and in the requirements panel's dots only (`--cat-*` tokens). Colour is never the only signal (UX-01, WCAG 1.4.11):
  * the legend gives every segment's name and `planned / required`, the tint is hatched, and a table repeats it for
- * screen readers. Static, so nothing to switch off under reduced motion.
+ * screen readers. `wipe` (from useInViewOnce, in a client parent): "pending" hides the arcs, "in" wipes them in clockwise
+ * from 12 o'clock once (a stroke-dashoffset transition on an SVG mask: CSS only, so this stays a server-safe component).
+ * Without it, or "idle" (reduced motion, on screen at mount, seen before), the ring is static.
  *
  * <ProgrammeRing req={requirements} s={t.plan.client} locale="en" />
  */
-export function ProgrammeRing({ req, s, locale, className }: { req: Requirements; s: Record<string, string>; locale: string; className?: string }) {
+export function ProgrammeRing({ req, s, locale, className, wipe }: { req: Requirements; s: Record<string, string>; locale: string; className?: string; wipe?: RevealState }) {
   const id = useId();
   const cats = ringCategories(req);
   const arcs = ringArcs(cats, GAP);
@@ -38,12 +41,31 @@ export function ProgrammeRing({ req, s, locale, className }: { req: Requirements
               <rect width="2.5" height="7" fill={v(c.kind)} />
             </pattern>
           ))}
+          {wipe && (
+            <mask id={`${id}-wipe`} maskUnits="userSpaceOnUse" x="0" y="0" width={SIZE} height={SIZE}>
+              <circle
+                cx={SIZE / 2}
+                cy={SIZE / 2}
+                r={R}
+                fill="none"
+                stroke="#fff"
+                strokeWidth={STROKE + 4}
+                pathLength={1}
+                strokeDasharray="1.02 1"
+                transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
+                className={wipe === "in" ? "transition-[stroke-dashoffset] duration-400 ease-out" : ""}
+                style={{ strokeDashoffset: wipe === "pending" ? 1.02 : 0 }}
+              />
+            </mask>
+          )}
         </defs>
-        {arcs.map((a) => [
-          arc(a.start, a.end, "var(--chart-track)", `${a.kind}-track`),
-          arc(a.start, a.plannedEnd, `url(#${id}-${a.kind})`, `${a.kind}-planned`),
-          arc(a.start, a.passedEnd, v(a.kind), `${a.kind}-passed`),
-        ])}
+        <g mask={wipe ? `url(#${id}-wipe)` : undefined}>
+          {arcs.map((a) => [
+            arc(a.start, a.end, "var(--chart-track)", `${a.kind}-track`),
+            arc(a.start, a.plannedEnd, `url(#${id}-${a.kind})`, `${a.kind}-planned`),
+            arc(a.start, a.passedEnd, v(a.kind), `${a.kind}-passed`),
+          ])}
+        </g>
         <text x={SIZE / 2} y={SIZE / 2 - 2} textAnchor="middle" className="fill-foreground font-mono text-[18px] font-medium tabular-nums">
           {ects(planned, locale)} / {ects(req.total_ects, locale)}
         </text>

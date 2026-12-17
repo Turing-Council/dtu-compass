@@ -1,12 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import { IconSwap } from "@/components/motion/icon-swap";
 import { THEME_KEY as KEY } from "@/components/theme-script";
 
 type Theme = "system" | "light" | "dark";
 const NEXT: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
-const ICON = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
 type Texts = { names: Record<Theme, string>; label: string; title: string };
 const fill = (tpl: string, cur: string, next: string) => tpl.replace("{cur}", cur).replace("{next}", next);
 
@@ -57,18 +57,23 @@ export function ThemeToggle({ texts }: { texts: Texts }) {
   const theme = useSyncExternalStore(subscribe, read, () => "system" as Theme);
   // If hydration fails React re-renders the whole document, which drops the attribute the head script set; put it back.
   useLayoutEffect(() => setAttr(read()), []);
-  const Icon = ICON[theme];
+  // The icons crossfade only after a click: the stored theme arriving after hydration just shows.
+  const [clicked, setClicked] = useState(false);
   const [cur, next] = [texts.names[theme], texts.names[NEXT[theme]]];
   return (
     <button
       type="button"
       // Ghost button look, written out: importing Button/cn here would ship ~30 KB of client JS.
-      className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-caption font-medium transition-[transform,background-color] duration-150 ease-out select-none hover:bg-accent active:scale-[0.97] sm:px-3 [&_svg]:size-4"
-      onClick={() => apply(NEXT[theme])}
+      className={`tactile-sm inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-caption font-medium select-none hover:bg-accent max-lg:h-11 sm:px-3 [&_svg]:size-4 ${clicked ? "" : "[&_[data-icon]]:transition-none"}`}
+      onClick={() => {
+        setClicked(true);
+        apply(NEXT[theme]);
+      }}
       aria-label={fill(texts.label, cur, next)}
       title={fill(texts.title, cur, next)}
     >
-      <Icon aria-hidden />
+      {/* Three icons in one place (T3): Monitor ↔ (Sun ↔ Moon), each change a scale-and-blur crossfade. */}
+      <IconSwap on={theme !== "system"} from={<MonitorIcon />} to={<IconSwap on={theme === "dark"} from={<SunIcon />} to={<MoonIcon />} />} />
       <span aria-hidden className="hidden sm:inline">
         {cur}
       </span>
