@@ -356,6 +356,8 @@
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
+      /* An infinite loop at 0.01ms would strobe: one pass, then it rests on its last frame. */
+      animation-iteration-count: 1 !important;
       animation-delay: 0s !important;
       transition-duration: 0.01ms !important;
       transition-delay: 0s !important;
