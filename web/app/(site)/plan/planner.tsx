@@ -318,6 +318,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
   async function deleteAccount(id: string) {
     const r = await call("/api/v1/delete_plan", { plan_id: id });
     if (r.status !== 200 && r.status !== 404) return setSync({ id: null, state: "unavailable" });
+    say(s.deleted); // only now: the hold itself said "Deleting…"
     setOpen(null);
     const plans = await loadAccount();
     if (plans?.[0]) await load(plans[0].plan_id);
@@ -451,9 +452,16 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
     />
   );
   // `assistant` and `account` keep their places in both views: the conversation and the import message survive a switch.
+  // What an action just did; outside both views, so a message survives the switch (the last plan deleted).
+  const live = (
+    <p aria-live="polite" className="sr-only">
+      {said}
+    </p>
+  );
   if (empty) {
     return (
       <>
+        {live}
         {assistant}
         {setup}
         {account}
@@ -478,14 +486,12 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
 
   return (
     <>
+      {live}
       {assistant}
       {setup}
       {account}
       <div className="mt-6 outline-none" ref={area} tabIndex={-1}>
         {notes}
-        <p aria-live="polite" className="sr-only">
-          {said}
-        </p>
         {open && (open.a.by || open.a.pending.length > 0) && (
           <div role="status" className="mb-4 flex flex-col gap-1 rounded-lg border border-border-strong bg-glass px-4 py-3 text-caption font-normal">
             {/* Undo only while the plan is still as the assistant left it: an edit since moves the version on. */}
@@ -634,7 +640,7 @@ function AccountImport({
   if (!signedIn || (plans.length === 0 && !msg)) return null;
 
   async function importPlan(p: LocalPlan) {
-    if (busy) return; // one at a time: the other rows' buttons stay pressable (a ProgressButton has no disabled state)
+    if (busy) return; // one at a time
     const title = current(p).title || s.untitled;
     setBusy(p.id);
     const { accountId, done } = await importToAccount(p, title, postJson);
@@ -662,9 +668,16 @@ function AccountImport({
             {plans.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2">
                 <span className="mr-auto min-w-0 [overflow-wrap:anywhere]">{current(p).title || s.untitled}</span>
-                <ProgressButton pending={busy === p.id} pendingLabel={s.importing} doneLabel="" className="h-11 px-5 text-body" onClick={() => importPlan(p)}>
-                  {s.importToAccount}
-                </ProgressButton>
+                {busy && busy !== p.id ? (
+                  // Another plan is importing: one at a time (a ProgressButton has no disabled state).
+                  <button type="button" className={BTN_PRIMARY} disabled>
+                    {s.importToAccount}
+                  </button>
+                ) : (
+                  <ProgressButton pending={busy === p.id} pendingLabel={s.importing} doneLabel="" className="h-11 px-5 text-body" onClick={() => importPlan(p)}>
+                    {s.importToAccount}
+                  </ProgressButton>
+                )}
                 <HoldButton
                   className={`${buttonVariants({ variant: "destructive" })} max-md:min-h-11 pointer-coarse:min-h-11`}
                   disabled={busy !== null}
@@ -718,7 +731,7 @@ function Toolbar({
   choices: ReturnType<typeof planChoices>;
   pick: (key: string) => void;
   /** The open plan is an account plan (not saved in this browser). */
-  account: { saving: boolean; onDelete: () => void } | null;
+  account: { saving: boolean; onDelete: () => Promise<void> } | null;
   info: Info;
   check: Check;
   locale: "en" | "da";
@@ -755,7 +768,7 @@ function Toolbar({
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      // the link is shown below to copy by hand
+      return setLink({ url, msg: s.copyByHand }); // the link is shown below to copy by hand: no "Copied"
     }
     setLink({ url, msg: s.copied });
     linkConfirm();
@@ -771,11 +784,18 @@ function Toolbar({
     URL.revokeObjectURL(a.href);
   }
 
-  /** "Hold to delete plan" (T12) confirmed: the menu closes and focus goes to the next plan's name, or the start form. */
-  function remove() {
+  /**
+   * "Hold to delete plan" (T12) confirmed: the menu closes and focus goes to the next plan's name, or the start card's
+   * heading. Never a field: a held Enter's key repeat would land in it (and submit "Start blank").
+   */
+  async function remove() {
     document.getElementById(`${id}-more`)?.hidePopover();
-    requestAnimationFrame(() => (heading.current?.isConnected ? heading.current : document.getElementById("start-blank"))?.focus());
-    if (account) return account.onDelete();
+    const refocus = () => requestAnimationFrame(() => (heading.current?.isConnected ? heading.current : document.getElementById("start-h"))?.focus());
+    if (account) {
+      await account.onDelete(); // the next plan (or the start card) is on screen only once the account has answered
+      return refocus();
+    }
+    refocus();
     backup(localStorage, JSON.stringify(store), DELETED_KEY); // the last deletion can still be recovered by hand
     const plans = store.plans.filter((p) => p.id !== active.id);
     setStore({ ...store, plans, active: plans[0]?.id ?? null });
@@ -812,7 +832,7 @@ function Toolbar({
           <button type="button" className={`${BTN} max-md:hidden`} onClick={() => setActive(redo)} disabled={!canRedo(active)} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">
             <span aria-hidden className="-translate-y-px">↷</span> {s.redo}
           </button>
-          <button type="button" className={BTN} popoverTarget={`${id}-history`} onClick={instant}>
+          <button type="button" className={BTN} popoverTarget={`${id}-history`} aria-haspopup="dialog" onClick={instant}>
             {s.history}
           </button>
           <button type="button" className={`${BTN} lg:hidden`} aria-expanded={options} aria-controls={`${id}-options`} onClick={() => setOptions(!options)}>
@@ -929,34 +949,26 @@ function Toolbar({
             {s.download}
           </button>
           <span className="flex-1" />
-          {/* Hick (T9): the rare actions, new and delete, wait in one menu. */}
-          <button type="button" className={BTN} popoverTarget={`${id}-more`} onClick={instant}>
+          <button type="button" className={BTN} onClick={onNew} disabled={full} title={full ? s.full : undefined}>
+            + {s.newPlan}
+          </button>
+          {/* Hick (T9): the rare, destructive action waits in a menu of its own. */}
+          <button type="button" className={BTN} popoverTarget={`${id}-more`} aria-haspopup="dialog" onClick={instant}>
             {s.more}
           </button>
           <div id={`${id}-more`} popover="auto" className={`${MENU} w-max max-w-[calc(100vw-2rem)]`}>
             <div className="flex flex-col items-stretch gap-2">
-              <button
-                type="button"
-                className={BTN}
-                onClick={() => {
-                  document.getElementById(`${id}-more`)?.hidePopover();
-                  onNew();
-                }}
-                disabled={full}
-                title={full ? s.full : undefined}
-              >
-                + {s.newPlan}
-              </button>
               <HoldButton
+                key={active.id} // a fresh button per plan: never still drawn "done" for the next one
                 className={`${buttonVariants({ variant: "destructive" })} h-9 max-md:min-h-11 pointer-coarse:min-h-11`}
-                onConfirm={remove}
+                onConfirm={() => void remove()}
                 strings={{
                   label: s.holdDelete,
                   hint: fill(account ? s.deleteAccountConfirm : s.deleteConfirm, { title: plan.title || s.untitled }),
                   holding: s.holding,
                   cancelled: s.holdCancelled,
                   armed: s.pressAgain,
-                  done: s.deleted,
+                  done: account ? s.deleting : s.deleted, // an account plan is gone only once delete_plan answers
                 }}
               />
             </div>
@@ -1122,7 +1134,7 @@ function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCan
     <section data-tour="plan-start" aria-labelledby="start-h" className="mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h2 id="start-h" className="text-[1.375rem] font-semibold leading-tight">
+          <h2 id="start-h" tabIndex={-1} className="text-[1.375rem] font-semibold leading-tight outline-none">
             {s.startH}
           </h2>
           <p className="mt-1 text-muted-foreground">{s.startLead}</p>

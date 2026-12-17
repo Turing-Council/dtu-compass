@@ -60,9 +60,8 @@ test("signed in with a local plan: Discard is hold to confirm (T12), and says wh
   await expect(page.getByRole("heading", { name: "Save your plans to your account" })).toBeVisible();
   await hold.focus();
   await page.keyboard.down("Enter");
-  await page.waitForTimeout(1500);
+  await expect(page.getByText("“Mine” was discarded from this browser.")).toBeVisible({ timeout: 5000 }); // held until it fires
   await page.keyboard.up("Enter");
-  await expect(page.getByText("“Mine” was discarded from this browser.")).toBeVisible();
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem("plans"))) ?? "{}").plans).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem("plans-deleted"))).toContain("Mine"); // still recoverable by hand
 });

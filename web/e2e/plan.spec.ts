@@ -241,11 +241,12 @@ test.describe("planner", () => {
     await expect(moved).toBeFocused();
   });
 
-  test("Delete plan waits in the More menu and is hold to confirm; a keyboard-opened menu just appears (T9, T12, T17)", async ({ page }) => {
+  test("Delete plan waits in the More menu (New plan stays out) and is hold to confirm; a keyboard-opened menu just appears (T9, T12, T17)", async ({ page }) => {
     await page.goto("/plan");
     await page.getByRole("textbox", { name: "Plan name" }).fill("Doomed");
     await page.getByRole("button", { name: "Start blank" }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Doomed" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "+ New plan" })).toBeVisible(); // a core action: never in the menu
     await page.getByRole("button", { name: "More", exact: true }).focus();
     await page.keyboard.press("Enter");
     const hold = page.getByRole("button", { name: "Hold to delete plan" });
@@ -259,10 +260,10 @@ test.describe("planner", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await hold.hover();
     await page.mouse.down();
-    await page.waitForTimeout(1500);
+    await expect(page.getByRole("heading", { name: "Start a plan" })).toBeVisible({ timeout: 5000 }); // held until it fires
     await page.mouse.up();
-    await expect(page.getByRole("heading", { name: "Start a plan" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Plan name" })).toBeFocused(); // not dropped on <body>
+    // Focus goes to the start card's heading: not <body>, and not a field a held Enter's key repeat would type into.
+    await expect(page.getByRole("heading", { name: "Start a plan" })).toBeFocused();
     expect(JSON.parse((await page.evaluate(() => localStorage.getItem("plans"))) ?? "{}").plans).toEqual([]);
   });
 
