@@ -105,6 +105,7 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 - **Poppins** for everything people read. Headlines are bold with tight negative tracking; body is regular at 16/26 with no tracking.
 - **JetBrains Mono** (Medium, uppercase, +10% tracking) only for labels, course codes, ECTS, dates, schedule slots, sample sizes and keyboard hints (`⌘K`). Numbers in tables and tiles use tabular figures.
 - Hierarchy from size, weight and spacing as a set; emphasise with weight, not colour.
+- Headings and short centred lines use `text-wrap: balance`; paragraphs use `text-wrap: pretty`. Every number in a column, tile, meter or counter uses tabular figures.
 - Sentence case for headings, buttons and navigation. Uppercase is reserved for mono labels.
 - Left-aligned. Centre only short hero or empty-state lines.
 
@@ -123,6 +124,9 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 ## Elevation & Depth
 
 - Depth comes from surface steps (`surface` → `surface-raised` → `surface-high`) and hairlines. No glow shadows, no coloured shadows.
+- Floating elements (popovers, menus, the dragged planner card, the assistant dock, modals) may add a layered neutral shadow from the `--shadow-*` tokens: three or four faint stacked shadows, navy in the dark theme, never one big blur (ADR-015).
+- Borders and dividers are always translucent (white or navy at 10–18%), never an opaque grey, so they blend on any surface.
+- Nested rounded shapes are concentric: inner radius = outer radius − padding.
 - Hover raises the hairline to 18% (gated behind `@media (hover: hover) and (pointer: fine)`).
 - Focus uses a 2px `focus` ring plus a soft navy shadow: `0 0 0 2px #6F7BFF66, 0 8px 24px #02092F99`. Focus must always be visible.
 - Modals and the command palette sit on a `background` scrim at 70%.
@@ -159,12 +163,17 @@ ADR-012 dropped the earlier "AI product" look (aurora, glass everywhere, glow, g
 
 ## Motion
 
-- Animate only `transform` and `opacity`. Name the properties; never `transition: all`.
-- Every animation has a purpose: feedback (buttons scale to 0.97 on press, 150 ms), spatial origin (popovers scale from 0.95 at their trigger), or avoiding a jarring change. "It looks nice" is not a purpose on a page people use daily.
-- UI transitions stay under 300 ms and ease out (`cubic-bezier(0.23, 1, 0.32, 1)`). Never ease-in. Exits are faster than entries.
-- Nothing opened from the keyboard animates (⌘K palette, shortcuts).
+The detailed rules, with the reasoning behind them, are in [`docs/design/ui-craft-guidelines.md`](docs/design/ui-craft-guidelines.md) (ADR-015).
+
+- Animate `transform` and `opacity`. `filter: blur()` is allowed on small elements (icons, labels) for at most 200 ms, `clip-path` / `mask` for reveals, and layout animations through the `motion` library (they become transforms). Name the properties; never `transition: all`.
+- Every animation has a purpose: feedback (buttons scale to 0.97 on press, 150 ms; small icon buttons and chips to 0.96), spatial origin (popovers and menus scale from 0.95 at their trigger), continuity (the same element grows, morphs or hands off instead of being swapped), or avoiding a jarring change. "It looks nice" is not a purpose on a page people use daily.
+- UI transitions stay under 300 ms and ease out (`cubic-bezier(0.23, 1, 0.32, 1)`). Pointer-driven motion (drag, magnetic pull, tilt, squash) uses springs that settle within ~400 ms. Never ease-in; `linear` only for progress that tracks real time. Exits are faster than entries.
+- Successes confirm physically: a check draws and the control pulses once. Icon swaps crossfade with scale and blur.
+- Destructive, irreversible actions use hold to confirm (the fill drains back if released early), with a non-timed alternative for keyboard and assistive tech.
+- Delight interactions are allowed where the guidelines place them (toggle squash, magnetic primary CTA, velocity tilt, liquid save toggle, rubber-band at drag limits, button to progress, search expand). Hover-driven ones only for `(hover: hover) and (pointer: fine)`.
+- Nothing opened from the keyboard animates (⌘K palette, shortcuts). The more often something is used, the less it animates.
 - No looping or ambient motion outside the landing page. One exception (maintainer decision, 2026-12-12): the client logos in the MCP banner under the header lift one at a time on a 3.7 s loop, and are still under reduced motion.
-- `prefers-reduced-motion: reduce`: no movement, shimmer, stagger, chart draw or 3D; short opacity fades may stay.
+- `prefers-reduced-motion: reduce`: no movement, shimmer, stagger, chart draw, spring or 3D; short opacity fades may stay, and state (a check, a hold fill) stays visible.
 
 ## Do's and Don'ts
 
