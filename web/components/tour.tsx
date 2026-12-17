@@ -37,13 +37,25 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
   const text = s.steps[def.id];
   const last = step === STEPS.length - 1;
   const [finished, finish] = useConfirm(1000);
-  const next = () => {
+  // The pending close after Done's pulse: cleared by any other way out, a step change or unmount, so it never ends twice.
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => {
+    clearTimeout(closing.current);
+    closing.current = undefined;
+  }, [step]);
+  const end = (how: "done" | "skipped") => {
+    clearTimeout(closing.current);
+    closing.current = undefined;
+    onEnd(how);
+  };
+  const next = (pointer = false) => {
     if (!last) return onGo(step + 1);
-    if (finished) return;
-    // Done: the button pulses and its check draws (T1), then the tour closes. Reduced motion: it closes at once.
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return onEnd("done");
+    if (closing.current) return;
+    // Done with the pointer: the button pulses and its check draws (T1), then the tour closes. From the keyboard or
+    // under reduced motion it closes at once.
+    if (!pointer || matchMedia("(prefers-reduced-motion: reduce)").matches) return end("done");
     finish();
-    setTimeout(() => onEnd("done"), 320);
+    closing.current = setTimeout(() => end("done"), 320);
   };
 
   useEffect(() => {
@@ -123,7 +135,7 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
         onKeyDown={(e) => {
           // Only while focus is in the card: Escape in the page (a menu, the assistant) is not a skip.
           if (e.defaultPrevented) return;
-          if (e.key === "Escape") onEnd("skipped");
+          if (e.key === "Escape") end("skipped");
           else if (e.key === "ArrowRight" || (e.key === "Enter" && e.target === e.currentTarget)) next();
           else if (e.key === "ArrowLeft" && step > 0) onGo(step - 1);
           else return;
@@ -134,7 +146,7 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
       >
         <div className="flex items-center justify-between gap-3">
           <p className="label-mono text-muted-foreground tabular-nums">{s.count.replace("{n}", String(step + 1)).replace("{total}", String(STEPS.length))}</p>
-          <button type="button" className={buttonVariants({ variant: "ghost", size: "sm" })} onClick={() => onEnd("skipped")}>
+          <button type="button" className={buttonVariants({ variant: "ghost", size: "sm" })} onClick={() => end("skipped")}>
             {s.skip}
           </button>
         </div>
@@ -153,7 +165,7 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
               {s.back}
             </button>
           )}
-          <button type="button" data-done={finished ? "" : undefined} className={`confirm-host ${buttonVariants()}`} onClick={next}>
+          <button type="button" data-done={finished ? "" : undefined} className={`confirm-host ${buttonVariants()}`} onClick={(e) => next(e.detail > 0)}>
             {last ? (
               <>
                 {/* "Done" turns into the check in place; the name stays in text (IconSwap is aria-hidden). */}

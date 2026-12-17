@@ -64,14 +64,24 @@ test("the shortcut opens the palette at once; a click grows it from the pill", a
 
 test.describe("phones", () => {
   test.use({ viewport: { width: 375, height: 800 }, hasTouch: true });
-  test("the menu opens over a scrim; a tap on the scrim closes it", async ({ page }) => {
-    await page.goto("/about", { waitUntil: "networkidle" });
+  test("the menu opens over a scrim; a tap on the scrim closes it without reaching the link under it", async ({ page }) => {
+    await page.goto("/help", { waitUntil: "networkidle" });
     const burger = page.getByRole("button", { name: "Menu" });
     await burger.click();
     await expect(burger).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Explore" })).toBeVisible();
-    await page.mouse.click(180, 700); // the scrim, over the page
+    // A link of the page that sits under the scrim (below the open panel, on screen).
+    const under = await page.evaluate(() => {
+      const below = document.getElementById("site-menu")!.getBoundingClientRect().bottom + 8;
+      for (const a of document.querySelectorAll("main a")) {
+        const r = a.getBoundingClientRect();
+        if (r.width && r.top > below && r.bottom < innerHeight - 8) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      return null;
+    });
+    expect(under).not.toBeNull();
+    await page.mouse.click(under!.x, under!.y);
     await expect(burger).toHaveAttribute("aria-expanded", "false");
-    await expect(page).toHaveURL(/\/about$/); // the tap didn't reach the page under the scrim
+    await expect(page).toHaveURL(/\/help$/); // the tap closed the menu and went no further
   });
 });

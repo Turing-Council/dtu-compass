@@ -1,11 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { MenuIcon, SearchIcon, XIcon } from "lucide-react";
 import { IconSwap } from "@/components/motion/icon-swap";
-import { rubberBand } from "@/components/motion/math";
 import type { PaletteOrigin, PaletteStrings } from "./command-palette";
 
 const unprefixed = (path: string) => path.replace(/^\/da(?=\/|$)/, "") || "/";
@@ -42,8 +41,8 @@ export function HeaderNav({ label, items }: { label: string; items: { href: stri
 
 /**
  * Below lg (phones, tablets, 200 % zoom): `menu` (the nav, language and theme) folds behind a burger button placed after `controls`, and
- * opens as a panel under the header over a scrim; Escape, a tap outside (the scrim is the big target), a drag up on the
- * panel or a soft navigation closes it. From lg up the button is gone and the panel is `display: contents`, so its
+ * opens as a panel under the header over a scrim; Escape, a tap outside (the scrim is the big target: a tap on it only
+ * closes, it never reaches the page under it) or a soft navigation closes it. From lg up the button is gone and the panel is `display: contents`, so its
  * children sit in the header row as before.
  * Motion: a pointer open pops in from the burger's corner (150 ms); a keyboard open and every close are instant.
  */
@@ -55,6 +54,7 @@ export function HeaderMenu({ label, menu, controls }: { label: string; menu: Rea
   const open = openOn === path;
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -64,7 +64,8 @@ export function HeaderMenu({ label, menu, controls }: { label: string; menu: Rea
     };
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!panel.current?.contains(t) && !button.current?.contains(t)) setOpenOn(null);
+      // The scrim closes on its own click: closing here would unmount it before the click, which would then land on the page.
+      if (!panel.current?.contains(t) && !button.current?.contains(t) && t !== scrim.current) setOpenOn(null);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
@@ -74,60 +75,16 @@ export function HeaderMenu({ label, menu, controls }: { label: string; menu: Rea
     };
   }, [open]);
 
-  // Drag up to dismiss (touch, guidelines §2.9): the panel follows the finger up, resists past its resting edge
-  // (rubber band), and closes once pulled up 48 px or flicked; otherwise it springs back.
-  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
-  const dragged = useRef(false);
-  const onPointerDown = (e: ReactPointerEvent) => {
-    if (e.pointerType === "mouse" || !open) return;
-    drag.current = { y: e.clientY, t: e.timeStamp, dy: 0 };
-    dragged.current = false;
-  };
-  const onPointerMove = (e: ReactPointerEvent) => {
-    const d = drag.current;
-    const el = panel.current;
-    if (!d || !el) return;
-    d.dy = e.clientY - d.y;
-    if (Math.abs(d.dy) > 6) dragged.current = true;
-    if (!dragged.current) return;
-    el.style.transition = "none";
-    el.style.translate = `0 ${d.dy < 0 ? d.dy : rubberBand(d.dy, 24)}px`;
-  };
-  const onPointerEnd = (e: ReactPointerEvent) => {
-    const d = drag.current;
-    const el = panel.current;
-    drag.current = null;
-    if (!d || !el || !dragged.current) return;
-    const flick = d.dy / Math.max(1, e.timeStamp - d.t) < -0.5; // px/ms upwards
-    el.style.transition = "translate 200ms var(--ease-out)";
-    el.style.translate = "";
-    if (e.type === "pointerup" && (d.dy < -48 || flick)) {
-      el.style.transition = "";
-      setOpenOn(null);
-    } else el.addEventListener("transitionend", () => (el.style.transition = ""), { once: true });
-  };
-
   return (
     <>
-      {/* Scrim: dims the page behind (stage the focus) and is one big tap target to close (pointerdown above). */}
-      {open && <div aria-hidden className={`absolute inset-x-0 top-full z-30 h-dvh bg-background/50 lg:hidden ${animate ? "transition-opacity duration-150 starting:opacity-0" : ""}`} />}
+      {/* Scrim: dims the page behind (stage the focus) and is one big tap target to close. */}
+      {open && <div ref={scrim} aria-hidden onClick={() => setOpenOn(null)} className={`absolute inset-x-0 top-full z-30 h-dvh bg-background/50 lg:hidden ${animate ? "transition-opacity duration-150 starting:opacity-0" : ""}`} />}
       <div
         ref={panel}
         id="site-menu"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-        // A drag is not a tap: don't follow the link it started on.
-        onClickCapture={(e) => {
-          if (!dragged.current) return;
-          dragged.current = false;
-          e.preventDefault();
-          e.stopPropagation();
-        }}
         className={`lg:contents ${
           open
-            ? `max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:z-40 max-lg:flex max-lg:touch-pan-x max-lg:flex-col max-lg:gap-3 max-lg:border-b max-lg:bg-background max-lg:px-4 max-lg:pt-3 max-lg:pb-4 max-lg:shadow-float sm:max-lg:px-6 ${animate ? "origin-top-right transition-[opacity,scale] duration-150 starting:scale-[0.97] starting:opacity-0" : ""}`
+            ? `max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:z-40 max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:border-b max-lg:bg-background max-lg:px-4 max-lg:pt-3 max-lg:pb-4 max-lg:shadow-float sm:max-lg:px-6 ${animate ? "origin-top-right transition-[opacity,scale] duration-150 starting:scale-[0.97] starting:opacity-0" : ""}`
             : "max-lg:hidden"
         }`}
       >
@@ -148,7 +105,13 @@ export function HeaderMenu({ label, menu, controls }: { label: string; menu: Rea
           }}
           className="group/burger tactile-sm hit-pad -mr-2 inline-flex size-10 items-center justify-center rounded-md hover:bg-accent lg:hidden [&_svg]:size-5"
         >
-          <IconSwap on={open} from={<MenuIcon aria-hidden />} to={<XIcon aria-hidden className="-rotate-90 transition-[rotate] duration-200 group-aria-expanded/burger:rotate-0" />} />
+          <IconSwap
+            on={open}
+            from={<MenuIcon aria-hidden />}
+            to={<XIcon aria-hidden className="-rotate-90 transition-[rotate] duration-200 group-aria-expanded/burger:rotate-0" />}
+            // Opened from the keyboard: the icons swap at once, like the panel.
+            className={animate ? "" : "[&_*]:transition-none"}
+          />
         </button>
       </div>
     </>
