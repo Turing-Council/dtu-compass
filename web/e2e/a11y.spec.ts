@@ -11,7 +11,10 @@ const BLOCKING = new Set(process.env.A11Y_ALL ? ["minor", "moderate", "serious",
 
 async function scan(page: Page, label: string) {
   // Scan the settled page: the `reveal` stagger fades tiles in, and axe reads a half-faded tile as low contrast.
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity));
+  // Scroll-driven animations (the edge-fade masks) follow scroll position, not time, so they never finish: skip them.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity || a.timeline !== document.timeline),
+  );
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   const blocking = violations.filter((v) => BLOCKING.has(v.impact ?? ""));
   const detail = blocking.map(
