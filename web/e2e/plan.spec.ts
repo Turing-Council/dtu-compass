@@ -164,7 +164,7 @@ test.describe("planner", () => {
       const jan = page.locator("[data-term$='-jan']").first();
       // Press on the card, pass the 4 px threshold, then travel to the January column beside it.
       async function lift() {
-        await card.scrollIntoViewIfNeeded();
+        await card.evaluate((el) => el.scrollIntoView({ block: "center" })); // mid-screen, so auto-scroll stays off
         const from = (await card.boundingBox())!;
         const to = (await jan.boundingBox())!;
         await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -173,11 +173,15 @@ test.describe("planner", () => {
         await expect(page.getByText(/^Picked up 00102\./)).toBeAttached(); // announced
         await page.mouse.move(to.x + to.width / 2, from.y + from.height / 2, { steps: 10 });
         await expect(jan).toHaveAttribute("data-drop", "");
+        return from;
       }
 
       // Escape cancels: the card goes back, nothing moves, and letting go afterwards doesn't open it.
-      await lift();
+      // Released over the card's own spot, which would click it: the release is swallowed.
+      const from = await lift();
       await page.keyboard.press("Escape");
+      await expect(page.locator("[data-dragged]")).toHaveCount(0); // back in place and hittable again
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2, { steps: 5 });
       await page.mouse.up();
       await expect(page.getByText(/^00102 is back in Autumn \d{4}\.$/)).toBeAttached();
       await expect(jan.getByRole("button", { name: /^Edit 00102/ })).toHaveCount(0);

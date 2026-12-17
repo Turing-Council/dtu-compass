@@ -153,14 +153,23 @@ export function Board({
   };
   const requirements = check.result?.requirements;
   const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }), reveal, isNew, category: itemCategories(requirements?.programme === plan.programme ? requirements : null) };
-  const byId = (id: string) => plan.items.find((i) => i.item_id === id)!;
+  // A card gone from the plan mid-drag (undo) does nothing: no announcement, and no empty edit that would clear redo.
+  const byId = (id: string) => plan.items.find((i) => i.item_id === id);
   const drag = {
-    lift: (id: string) => say(fill(s.dragLifted, { code: byId(id).code })),
-    drop: (id: string, term: string) => {
-      aim({ item: id, glide: true });
-      startMove(() => moveItem(ctx, byId(id), term));
+    lift: (id: string) => {
+      const i = byId(id);
+      if (i) say(fill(s.dragLifted, { code: i.code }));
     },
-    cancel: (id: string) => say(fill(s.dragCancelled, { code: byId(id).code, term: tn(byId(id).start_term) })),
+    drop: (id: string, term: string) => {
+      const i = byId(id);
+      if (!i) return;
+      aim({ item: id, glide: true });
+      startMove(() => moveItem(ctx, i, term));
+    },
+    cancel: (id: string) => {
+      const i = byId(id);
+      if (i) say(fill(s.dragCancelled, { code: i.code, term: tn(i.start_term) }));
+    },
   };
   /** The phone bar's "Jump to": unfold the semester, bring its heading under the bar and focus it. */
   function jump(key: string) {
@@ -580,7 +589,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
       ref={self}
       data-card={item.item_id}
       data-focus={open ? "" : undefined}
-      className={`relative rounded-lg border bg-glass p-3 transition-[color,background-color,border-color,opacity] duration-150 data-dragged:z-20 data-dragged:bg-popover data-dragged:shadow-float ${readOnly ? "" : "hover:bg-glass-hover"} ${clash ? "border-warning" : worst === "error" ? "border-destructive" : ""} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}
+      className={`relative rounded-lg border bg-glass p-3 transition-[color,background-color,border-color,opacity,box-shadow] duration-150 data-dragged:z-20 data-dragged:bg-popover data-dragged:shadow-float ${readOnly ? "" : "hover:bg-glass-hover"} ${clash ? "border-warning" : worst === "error" ? "border-destructive" : ""} ${item.suggested ? "border-dashed border-foreground/50" : ""}`}
     >
       <span data-ring aria-hidden className="pointer-events-none absolute -inset-px rounded-lg opacity-0 ring-2 ring-chart-bar" />
       {/* A clash: an orange edge plus "Clash · slot" in words, never colour alone (UX-01). The example is read-only: a div. */}

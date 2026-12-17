@@ -11,8 +11,10 @@ import { rubberBand, springStep, velocityTilt } from "@/components/motion/math";
 
 /** On the terms' container: while a card is dragged, every term but the one under the pointer steps back to 75 % (T6: muted
  * text keeps 4.5:1); the dragged card stays opaque, and the term it would land in gets the focus ring's outline. */
+// The `!` resets undo the board's other dims while dragging (an open Add/Fill panel, an open card), so dims never stack
+// to 56 % and the lifted card is never translucent.
 export const DRAG_CSS =
-  "[&[data-dragging]_[data-term]:not([data-drop])>:not(ul)]:opacity-75 [&[data-dragging]_[data-term]:not([data-drop])>ul>li:not([data-dragged])]:opacity-75 [&_[data-drop]]:rounded-lg [&_[data-drop]]:outline-2 [&_[data-drop]]:outline-offset-4 [&_[data-drop]]:outline-ring";
+  "[&[data-dragging]_[data-term]]:opacity-100! [&_[data-dragged]]:opacity-100! [&_[data-term]>:not(ul)]:transition-opacity [&[data-dragging]_[data-term]:not([data-drop])>:not(ul)]:opacity-75 [&[data-dragging]_[data-term]:not([data-drop])>ul>li:not([data-dragged])]:opacity-75 [&_[data-drop]]:rounded-lg [&_[data-drop]]:outline-2 [&_[data-drop]]:outline-offset-4 [&_[data-drop]]:outline-ring";
 
 const SLOP = 4; // px before a press becomes a drag, so a click still opens the card
 const EDGE = 64; // px from the viewport's top or bottom where the page starts scrolling
@@ -42,6 +44,7 @@ export function dragCard(e: ReactPointerEvent<HTMLElement>, hooks: Hooks) {
   const from = card?.closest<HTMLElement>("[data-term]")?.dataset.term;
   if (!card || !from || !box.contains(card)) return;
   const item = card.dataset.card!;
+  const id = e.pointerId;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sx = e.clientX + scrollX;
   const sy = e.clientY + scrollY;
@@ -77,8 +80,11 @@ export function dragCard(e: ReactPointerEvent<HTMLElement>, hooks: Hooks) {
   function tick(now: number) {
     const dt = Math.min((now - last) / 1000, 0.05) || 1 / 60;
     last = now;
-    if (y < EDGE) scrollBy(0, -Math.ceil(((EDGE - y) / EDGE) * 18));
-    else if (y > innerHeight - EDGE) scrollBy(0, Math.ceil(((y - innerHeight + EDGE) / EDGE) * 18));
+    // The plan changed under the drag (undo, another tab): this card is gone, so the drag is too.
+    if (!card!.isConnected) return end("lost");
+    const vy = Math.max(0, Math.min(y, innerHeight)); // the pointer can be outside the window
+    if (vy < EDGE) scrollBy(0, -Math.ceil(((EDGE - vy) / EDGE) * 18));
+    else if (vy > innerHeight - EDGE) scrollBy(0, Math.ceil(((vy - innerHeight + EDGE) / EDGE) * 18));
     vx += ((x - lastX) / dt - vx) * 0.25;
     lastX = x;
     if (!reduced) [tilt, spin] = springStep(tilt, spin, velocityTilt(vx), dt);
@@ -112,6 +118,7 @@ export function dragCard(e: ReactPointerEvent<HTMLElement>, hooks: Hooks) {
     removeEventListener("pointerup", up);
     removeEventListener("pointercancel", lose);
     removeEventListener("keydown", key, true);
+    removeEventListener("blur", lose);
     if (!lifted) return;
     cancelAnimationFrame(frame);
     // The click that ends a drag must not open the card (after Escape, that's the button's release later on).
@@ -133,7 +140,7 @@ export function dragCard(e: ReactPointerEvent<HTMLElement>, hooks: Hooks) {
       setTimeout(() => card!.isConnected && settle(), 600);
       return;
     }
-    hooks.cancel(item);
+    if (card!.isConnected) hooks.cancel(item);
     // Back where it was: a short ease-out with a touch of overshoot that also untilts it; reduced motion jumps.
     const back = reduced ? null : card!.animate?.([{ transform: card!.style.transform }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" });
     card!.style.transform = "";
@@ -142,12 +149,16 @@ export function dragCard(e: ReactPointerEvent<HTMLElement>, hooks: Hooks) {
   }
 
   function move(ev: PointerEvent) {
+    if (ev.pointerId !== id) return;
+    // The button is no longer down but no pointerup came (a Ctrl+click menu on a Mac, released outside the window).
+    if (!(ev.buttons & 1)) return lose();
     x = ev.clientX;
     y = ev.clientY;
     if (!lifted && Math.hypot(x + scrollX - sx, y + scrollY - sy) > SLOP) lift();
   }
-  const up = (ev: PointerEvent) => end("drop", ev.clientX, ev.clientY);
-  const lose = () => end("lost");
+  const up = (ev: PointerEvent) => ev.pointerId === id && end("drop", ev.clientX, ev.clientY);
+  // pointercancel of this pointer, or the window losing focus mid-drag (Cmd+Tab).
+  const lose = (ev?: Event) => (!(ev instanceof PointerEvent) || ev.pointerId === id) && end("lost");
   function key(ev: KeyboardEvent) {
     if (ev.key !== "Escape" || !lifted) return;
     ev.preventDefault();
@@ -158,4 +169,5 @@ export function dragCard(e: ReactPointerEvent<HTMLElement>, hooks: Hooks) {
   addEventListener("pointerup", up);
   addEventListener("pointercancel", lose);
   addEventListener("keydown", key, true);
+  addEventListener("blur", lose);
 }
