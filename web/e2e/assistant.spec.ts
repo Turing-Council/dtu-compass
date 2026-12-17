@@ -129,3 +129,20 @@ test("the dock: a keyboard open is instant; on phones the page dims and a tap on
   await expect(page.locator("#assistant-panel")).toBeHidden();
   await expect(dock).toBeFocused();
 });
+
+test("phones: dragging the panel's header down closes it and focus returns to the dock", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("/course/00105");
+  const dock = page.locator('button[aria-controls="assistant-panel"]');
+  await dock.click();
+  await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
+  const header = page.locator("#assistant-panel header");
+  const box = (await header.boundingBox())!;
+  const at = (dy: number) => ({ pointerType: "touch", pointerId: 7, isPrimary: true, clientX: box.x + box.width / 2, clientY: box.y + 8 + dy });
+  await header.dispatchEvent("pointerdown", at(0));
+  for (const dy of [40, 80, 120]) await header.dispatchEvent("pointermove", at(dy));
+  await header.dispatchEvent("pointerup", at(120));
+  await expect(page.locator("#assistant-panel")).toBeHidden();
+  await expect(dock).toBeFocused();
+});

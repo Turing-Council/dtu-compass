@@ -41,6 +41,7 @@ const Answer = memo(function Answer({ text, prefix, newTab }: { text: string; pr
 
 /**
  * The assistant panel (AGT-06, 02-architecture §6): a labelled region, not modal, so the page stays usable beside it.
+ * On phones it covers most of the screen, so the page behind dims and a tap outside closes it (no focus trap).
  * The answer streams in as it comes; screen readers hear it once, whole, when it is done (and each tool step), not
  * one announcement per token. The live region sits outside the panel, so an answer still finishing after the panel
  * was closed is heard too. The conversation lives only in this component's state (PRIV-05); each message sends the
@@ -88,7 +89,11 @@ export default function AssistantPanel({ s, locale, open, onClose, from, courseC
   const grab = (e: PointerEvent<HTMLElement>) => {
     if (e.pointerType === "mouse" || (e.target as Element).closest("button, a")) return;
     drag.current = { y: e.clientY, t: e.timeStamp, dy: 0, v: 0 };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // A pointer that is already gone (or a synthetic one) can't be captured; the drag still works over the header.
+    }
   };
   const pull = (e: PointerEvent<HTMLElement>) => {
     const d = drag.current;
@@ -106,7 +111,8 @@ export default function AssistantPanel({ s, locale, open, onClose, from, courseC
     if (!d || !el) return;
     const at = el.style.translate;
     el.style.translate = "";
-    if (e.type === "pointerup" && (d.dy > 96 || (d.dy > 16 && d.v > 0.5))) onClose();
+    const flick = d.dy > 16 && d.v > 0.5 && e.timeStamp - d.t < 100; // a finger that stopped before lifting isn't a flick
+    if (e.type === "pointerup" && (d.dy > 96 || flick)) onClose();
     else if (at && !matchMedia(REDUCED).matches) el.animate([{ translate: at }, { translate: "0 0" }], { duration: 200, easing: EASE_OUT });
   };
 
@@ -190,7 +196,7 @@ export default function AssistantPanel({ s, locale, open, onClose, from, courseC
         }}
         className={`${DOCK} relative flex max-h-[60vh] max-w-3xl flex-col sm:max-h-[min(36rem,75vh)]`}
       >
-        <header className="relative flex touch-none items-start gap-3 border-b px-4 py-3 sm:touch-auto" onPointerDown={grab} onPointerMove={pull} onPointerUp={release} onPointerCancel={release}>
+        <header className="relative flex touch-none items-start gap-3 border-b px-4 py-3" onPointerDown={grab} onPointerMove={pull} onPointerUp={release} onPointerCancel={release}>
           <span aria-hidden className="absolute top-1 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-border-strong sm:hidden" />
           <div className="min-w-0 flex-1">
             <h2 id={title} className="text-body font-semibold">
@@ -202,15 +208,16 @@ export default function AssistantPanel({ s, locale, open, onClose, from, courseC
             {s.close}
           </button>
         </header>
-        <ol ref={list} aria-busy={busy} className="edge-fade-y flex min-h-24 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-3">
+        <ol ref={list} aria-busy={busy} className="edge-fade-y flex min-h-24 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
           {msgs.map((m, i) => (
             <li key={i} className={m.role === "user" ? "max-w-[85%] self-end rounded-[12px] rounded-br-sm bg-accent-cse px-3 py-2 text-white" : "max-w-[92%] self-start rounded-[12px] rounded-bl-sm border bg-glass px-3 py-2"}>
               <span className="sr-only">{m.role === "user" ? s.you : s.bot}: </span>
               {m.role === "user" ? (
                 <p className="whitespace-pre-wrap break-words">{m.content}</p>
               ) : m.content ? (
-                // Mounts once with the first words and fades in over the skeleton's place (T15); tokens then only append.
-                <p className="handoff whitespace-pre-wrap break-words">
+                // The streaming answer mounts with its first words and fades in over the skeleton's place (T15); tokens
+                // then only append. Earlier answers don't fade again when the panel reopens.
+                <p className={`${busy && i === last ? "handoff " : ""}whitespace-pre-wrap break-words`}>
                   <Answer text={m.content} prefix={prefix} newTab={s.newTab} />
                 </p>
               ) : (
@@ -239,7 +246,8 @@ export default function AssistantPanel({ s, locale, open, onClose, from, courseC
               )}
             </li>
           ))}
-          {busy && <li className="text-caption font-normal text-muted-foreground">{activity ?? s.thinking}</li>}
+          {/* While the skeleton shows, it says "thinking" (the live region still announces it); tool steps show as text. */}
+          {busy && (activity || msgs[last]?.content) && <li className="text-caption font-normal text-muted-foreground">{activity ?? s.thinking}</li>}
         </ol>
         <form
           className="flex items-end gap-2 border-t px-4 py-3"
@@ -266,15 +274,14 @@ export default function AssistantPanel({ s, locale, open, onClose, from, courseC
             }}
             className="rounded-inner min-h-11 w-full min-w-0 flex-1 resize-none border [--pad:--spacing(3)] border-input bg-background px-3 py-2 text-body focus-visible:border-ring"
           />
-          {/* One button that turns into Stop while an answer comes (T3), so focus stays on it. */}
-          <button type={busy ? "button" : "submit"} className={`${BTN} group h-11 gap-1.5`} disabled={!busy && !draft.trim()} onClick={
-              busy
-                ? () => {
-                    ctrl.current?.abort();
-                    box.current?.focus(); // the button turns back into a disabled Send: keep focus where the next question goes
-                  }
-                : undefined
-            }>
+          {/* One button that turns into Stop while an answer comes (T3). aria-disabled, not disabled: when an answer ends
+              the focused Stop becomes an empty Send and must keep focus; send() ignores an empty draft. */}
+          <button
+            type={busy ? "button" : "submit"}
+            className={`${BTN} group h-11 gap-1.5 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
+            aria-disabled={!busy && !draft.trim()}
+            onClick={busy ? () => ctrl.current?.abort() : undefined}
+          >
             <IconSwap
               on={busy}
               from={<ArrowUpIcon className="size-4 transition-[translate] group-active:-translate-y-0.5 motion-reduce:translate-none" />}

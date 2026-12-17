@@ -76,8 +76,8 @@ export function AssistantLauncher(props: AssistantProps) {
         {warming ? props.s.warming : props.s.open}
         {/* Warming up (T16): an indeterminate sweep along the pill's bottom edge; the chunk can't report real progress. */}
         {warming && (
-          <span aria-hidden className="absolute inset-x-6 bottom-1 h-0.5 overflow-hidden rounded-full">
-            <span className="block h-full origin-left scale-x-35 rounded-full bg-foreground/50 animate-[pb-sweep_1.1s_var(--ease-out)_infinite] motion-reduce:animate-none" />
+          <span aria-hidden className="absolute inset-x-6 bottom-1 h-0.5 overflow-hidden rounded-full motion-reduce:hidden">
+            <span className="block h-full origin-left scale-x-35 rounded-full bg-foreground/50 animate-[pb-sweep_1.1s_var(--ease-out)_infinite]" />
           </span>
         )}
       </button>
