@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRightIcon, SearchIcon } from "lucide-react";
+import { ArrowRightIcon, LoaderCircleIcon, SearchIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AskAssistant } from "@/components/ask-assistant";
 import { deptName, FilterFields } from "@/components/filters";
 import { KeyHint } from "@/components/header-nav";
+import { LinkPending } from "@/components/link-pending";
+import { IconSwap } from "@/components/motion/icon-swap";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Input } from "@/components/ui/input";
@@ -84,7 +86,13 @@ export default async function ExplorePage({ searchParams }: PageProps<"/search">
         <div data-tour="search" className="mt-6 flex max-w-3xl gap-2">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">{e.queryLabel}</span>
-            <SearchIcon aria-hidden className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-muted-foreground" />
+            {/* T10: the island turns the glass into a spinner while it reads the words or loads results (data-on). */}
+            <IconSwap
+              from={<SearchIcon className="size-5" />}
+              to={<LoaderCircleIcon className="size-5 motion-safe:[.icon-swap[data-on]_&]:animate-spin" />}
+              on={false}
+              className="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-muted-foreground"
+            />
             <Input
               id="explore-q"
               type="search"
@@ -140,11 +148,14 @@ export default async function ExplorePage({ searchParams }: PageProps<"/search">
         <div className={`flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10 ${browsing ? "mt-12 border-t pt-8" : "mt-6"}`}>
           {/* Filters come first in the DOM and tab order. Phones get a disclosure at the top; wide screens
               show it open as a rail (globals.css, .filters-disclosure). */}
-          <details className="filters-disclosure glass min-w-0 self-start rounded-lg border px-4">
+          <details className="filters-disclosure group glass min-w-0 self-start rounded-lg border px-4">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between font-medium">
               {s18.filters}
               {active.length ? s18.active(active.length) : ""}
-              <span aria-hidden className="text-muted-foreground">+</span>
+              {/* "+" turns into "×" when open; a keyboard-opened disclosure doesn't animate. */}
+              <span aria-hidden className="text-muted-foreground transition-[rotate] duration-150 group-open:rotate-45 group-has-[summary:focus-visible]:transition-none">
+                +
+              </span>
             </summary>
             <div id="filters">
               <FilterFields info={info} state={state} counts={counts} i18n={i18n} />
@@ -154,7 +165,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/search">
             </div>
           </details>
 
-          <section id="results" aria-labelledby="results-heading" className="min-w-0 transition-opacity duration-150 ease-out data-[pending]:opacity-60">
+          <section id="results" aria-labelledby="results-heading" className="min-w-0 transition-opacity duration-150 ease-out data-[pending]:opacity-75">
             {like.length ? (
               <Recommendations state={state} i18n={i18n} info={info} thresholds={thresholds} />
             ) : (
@@ -194,7 +205,7 @@ async function SearchResults({
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b pb-3">
         <div>
           {browsing && <p className="label-mono text-muted-foreground">{t.explore.allCourses}</p>}
-          <h2 id="results-heading" className="text-xl font-semibold tracking-[-0.01em]" aria-live="polite">
+          <h2 id="results-heading" className="text-xl font-semibold tracking-[-0.01em] tabular-nums" aria-live="polite">
             {result instanceof ApiError ? s18.noResults : plural(result.total, t.units.course[0], t.units.course[1], tag)}
           </h2>
           {!browsing && <Ask i18n={i18n} />}
@@ -207,17 +218,20 @@ async function SearchResults({
             fallback="relevance"
             options={Object.keys(SORTS).map((k): [string, string] => [k, s18.sorts[k] ?? k])}
           />
-          <Select
-            name="order"
-            label={s18.order}
-            value={state.order?.[0]}
-            fallback=""
-            options={[
-              ["", s18.orderDefault],
-              ["asc", s18.asc],
-              ["desc", s18.desc],
-            ]}
-          />
+          {/* Hick (T9): the order means nothing for relevance, so it shows only once a sort is chosen. */}
+          {(state.sort || state.order) && (
+            <Select
+              name="order"
+              label={s18.order}
+              value={state.order?.[0]}
+              fallback=""
+              options={[
+                ["", s18.orderDefault],
+                ["asc", s18.asc],
+                ["desc", s18.desc],
+              ]}
+            />
+          )}
         </div>
       </div>
 
@@ -237,11 +251,12 @@ async function SearchResults({
           {/* A query's best match leads at full width; the rest sit two to a row. */}
           <ol className={`mt-4 grid gap-3 xl:grid-cols-2 ${state.q && !state.cursor ? "xl:[&>li:first-child]:col-span-2" : ""}`}>
             {items.map((c) => (
-              <Card key={c.code} c={c} i18n={i18n} thresholds={thresholds} state={state} info={info} />
+              // T2: only this list is named for the card → course morph (the rows above may hold the same codes).
+              <Card key={c.code} c={c} i18n={i18n} thresholds={thresholds} state={state} info={info} transitionName />
             ))}
           </ol>
           <nav aria-label={s18.pages} className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-6 text-caption">
-            <span className="text-muted-foreground">{s18.showing(result.items.length.toLocaleString(tag), result.total.toLocaleString(tag))}</span>
+            <span className="text-muted-foreground tabular-nums">{s18.showing(result.items.length.toLocaleString(tag), result.total.toLocaleString(tag))}</span>
             <span className="flex flex-wrap gap-3">
               {state.cursor && (
                 <Link prefetch={false} href={href(searchHref(state))} className={buttonVariants({ variant: "ghost", size: "lg" })}>
@@ -249,9 +264,10 @@ async function SearchResults({
                 </Link>
               )}
               {result.next_cursor && (
-                <Link prefetch={false} href={href(searchHref(state, { cursor: [result.next_cursor] }))} className={buttonVariants({ variant: "secondary", size: "lg" })} rel="next">
+                <Link prefetch={false} href={href(searchHref(state, { cursor: [result.next_cursor] }))} className={`${buttonVariants({ variant: "secondary", size: "lg" })} relative`} rel="next">
                   {s18.next(PAGE_SIZE)}
-                  <ArrowRightIcon aria-hidden />
+                  <ArrowRightIcon aria-hidden className="translate-x-px" />
+                  <LinkPending />
                 </Link>
               )}
             </span>
@@ -306,7 +322,7 @@ async function Recommendations({ state, i18n, info, thresholds }: { state: Searc
         <h2 id="results-heading" className="text-xl font-semibold tracking-[-0.01em]" aria-live="polite">
           {t.explore.likeResults(res.basket_used.join(", ") || d.yourInterests)}
         </h2>
-        <p className="mt-1 text-caption text-muted-foreground">
+        <p className="mt-1 text-caption text-muted-foreground tabular-nums">
           {plural(res.total, t.units.course[0], t.units.course[1], tag)} · {d.resultsHint}
         </p>
         <Ask i18n={i18n} />
@@ -339,7 +355,7 @@ async function Recommendations({ state, i18n, info, thresholds }: { state: Searc
             // REC-04: with more than one input, how much each one pulled this course up.
             const split = inputs > 1 ? reasons(c.breakdown, c.score) : null;
             return (
-              <Card key={c.code} c={c} i18n={i18n} thresholds={thresholds} state={state} info={info}>
+              <Card key={c.code} c={c} i18n={i18n} thresholds={thresholds} state={state} info={info} transitionName>
                 {split && split.top.length > 0 && (
                   <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-caption">
                     {split.top.map((r) => (
@@ -363,8 +379,9 @@ async function Recommendations({ state, i18n, info, thresholds }: { state: Searc
             </Link>
           )}
           {res.next_cursor && (
-            <Link prefetch={false} href={href(searchHref(state, { cursor: [res.next_cursor] }))} className="inline-flex min-h-11 items-center text-link underline" rel="next">
+            <Link prefetch={false} href={href(searchHref(state, { cursor: [res.next_cursor] }))} className="relative inline-flex min-h-11 items-center text-link underline" rel="next">
               {d.next(REC_PAGE)}
+              <LinkPending className="inset-x-0 bottom-1" />
             </Link>
           )}
         </nav>
@@ -398,7 +415,7 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
   const { t, href } = i18n;
   const s18 = t.searchPage;
   const active = activeFilters(state);
-  const pill = "inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-strong px-3 text-caption hover:bg-glass-hover sm:min-h-9";
+  const pill = "tactile-sm inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-strong px-3 text-caption hover:bg-glass-hover sm:pointer-fine:min-h-9";
   if (active.length === 0) return null;
   return (
     <ul aria-label={s18.activeFilters} className="mt-2 flex flex-wrap items-center gap-2">
@@ -411,18 +428,19 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
               <details className="group/chip">
                 <summary aria-label={t.explore.changeLabel(label)} className={`${pill} cursor-pointer list-none rounded-r-none border-r-0 pr-2 [&::-webkit-details-marker]:hidden`}>
                   {label}
-                  <span aria-hidden className="text-muted-foreground transition-transform duration-150 group-open/chip:rotate-180">
+                  <span aria-hidden className="translate-y-px text-muted-foreground transition-transform duration-150 group-open/chip:rotate-180">
                     ▾
                   </span>
                 </summary>
-                <ul className="absolute top-full left-0 z-20 mt-1 min-w-40 rounded-lg border bg-popover py-1 text-popover-foreground shadow-lg">
+                {/* T17: grows from its chip (top left), 150 ms; opened from the keyboard it just appears. Items 16 − 4 = 12 px (T23). */}
+                <ul className="absolute top-full left-0 z-20 mt-1 min-w-40 origin-top-left rounded-lg border bg-popover p-1 text-popover-foreground shadow-float group-open/chip:animate-in group-open/chip:fade-in-0 group-open/chip:zoom-in-95 group-open/chip:duration-150 group-open/chip:ease-out group-has-[>summary:focus-visible]/chip:animate-none">
                   {options.map((v) => (
                     <li key={v}>
                       <Link
                         prefetch={false}
                         scroll={false}
                         href={href(searchHref(state, { [key]: [...(state[key] ?? []).filter((x) => x !== value), v] }))}
-                        className="flex min-h-11 items-center px-3 text-caption hover:bg-accent"
+                        className="flex min-h-11 items-center rounded-[12px] px-3 text-caption hover:bg-accent"
                       >
                         {chipLabel(key, v, info, tname, i18n)}
                       </Link>
@@ -451,7 +469,7 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
       })}
       {active.length > 0 && (
         <li>
-          <Link prefetch={false} scroll={false} href={href(searchHref({ q: state.q ?? [] }, {}))} className="inline-flex min-h-11 items-center px-1 text-caption text-link underline sm:min-h-9">
+          <Link prefetch={false} scroll={false} href={href(searchHref({ q: state.q ?? [] }, {}))} className="inline-flex min-h-11 items-center px-1 text-caption text-link underline sm:pointer-fine:min-h-9">
             {s18.clearAll}
           </Link>
         </li>
@@ -501,16 +519,24 @@ function chipLabel(key: string, value: string, info: DatasetInfo, tname: string 
 async function ZeroResults({ state, info, i18n }: { state: SearchState; info: DatasetInfo; i18n: I18n }) {
   const { t, tag, href } = i18n;
   const s18 = t.searchPage;
-  const options: [string, SearchState][] = activeFilters(state)
+  const filters: [string, SearchState][] = activeFilters(state)
     .filter(([key]) => key !== "not")
     .slice(0, 8)
     .map(([key, value]) => [
       chipLabel(key, value, info, null, i18n),
       key === "teacher" ? { ...without(state, key), tname: [] } : without(state, key, value),
     ]);
-  if (state.q && options.length) options.push([s18.searchWords(state.q[0]), without(state, "q")]);
+  const words: [string, SearchState][] = state.q && filters.length ? [[s18.searchWords(state.q[0]), without(state, "q")]] : [];
+  const options = [...filters, ...words];
   const totals = await Promise.all(options.map(([, s]) => search(s, 1).then((r) => r.total, () => 0)));
-  const ways = options.map(([label, s], i) => ({ label, href: href(searchHref(s)), total: totals[i] })).filter((w) => w.total > 0);
+  const way = (i: number) => ({ label: options[i][0], href: href(searchHref(options[i][1])), total: totals[i] });
+  // Hick (T9): at most three ways out, the filters that give the most courses first; dropping the words only if room is left.
+  const ways = filters
+    .map((_, i) => way(i))
+    .filter((w) => w.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 3);
+  if (ways.length < 3 && words.length && totals[filters.length] > 0) ways.push(way(filters.length));
   return (
     <Notice>
       <p className="font-medium text-foreground">{s18.zeroTitle}</p>
@@ -521,7 +547,7 @@ async function ZeroResults({ state, info, i18n }: { state: SearchState; info: Da
               <Link prefetch={false} href={w.href} className="text-link underline">
                 {s18.removeWay} {w.label}
               </Link>{" "}
-              → {plural(w.total, t.units.course[0], t.units.course[1], tag)}
+              <span className="tabular-nums">→ {plural(w.total, t.units.course[0], t.units.course[1], tag)}</span>
             </li>
           ))}
         </ul>
@@ -563,7 +589,7 @@ function Select({
         name={name}
         defaultValue={value ?? fallback}
         data-default={fallback}
-        className="glass h-11 rounded-full border border-border-strong px-3 text-caption text-foreground sm:h-9"
+        className="glass h-11 rounded-full border border-border-strong px-3 text-caption text-foreground sm:pointer-fine:h-9"
       >
         {options.map(([v, text]) => (
           <option key={v} value={v}>

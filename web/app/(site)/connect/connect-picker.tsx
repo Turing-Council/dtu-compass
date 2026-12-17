@@ -1,7 +1,8 @@
 "use client";
 
 import { Tabs } from "@base-ui/react/tabs";
-import { createContext, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type CSSProperties, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
+import { TabsGlide } from "@/components/motion/tabs-glide";
 import { getMe } from "@/lib/me";
 
 export type Access = "public" | "account";
@@ -28,12 +29,18 @@ export function ConnectPicker({
   accessNames: Record<Access, string>;
   connected: string;
 }) {
-  const [access, setAccess] = useState<Access>("account");
+  const [access, setAccessNow] = useState<Access>("account");
+  const [dir, setDir] = useState<"left" | "right" | null>(null); // the pill's direction of travel (leading edge first)
+  const ORDER = ["account", "public"] as const;
+  const setAccess = (a: Access) => {
+    if (a !== access) setDir(ORDER.indexOf(a) > ORDER.indexOf(access) ? "right" : "left");
+    setAccessNow(a);
+  };
   const [agent, setAgent] = useState(false);
   useEffect(() => {
     // Signed in only (get_me is 401 otherwise). `agent_connected` may be missing from an older api.
     getMe().then(async (me) => {
-      if (!me) return setAccess("public"); // no web sign-in on this api, so no account to connect
+      if (!me) return setAccessNow("public"); // no web sign-in on this api, so no account to connect
       if (!me.user) return;
       const r = await fetch("/api/v1/get_me", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
       const body = r?.ok ? await r.json().catch(() => null) : null;
@@ -51,26 +58,32 @@ export function ConnectPicker({
                 <Tabs.Tab
                   key={c.id}
                   value={c.id}
-                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-transparent px-3 text-caption whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground data-active:border-border data-active:bg-background data-active:text-foreground"
+                  // The underline is the fallback until the glide indicator shows (T14); app/motion.css hides it then.
+                  className="tactile-sm inline-flex h-9 shrink-0 items-center gap-2 border-b-2 border-transparent px-2 text-caption whitespace-nowrap text-muted-foreground hover:text-foreground data-active:border-foreground data-active:text-foreground pointer-coarse:h-11"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG mark */}
                   <img src={c.icon} alt="" width={20} height={20} className="size-5" />
                   {c.name}
                 </Tabs.Tab>
               ))}
+              <TabsGlide />
             </Tabs.List>
           </div>
-          <fieldset className="flex shrink-0 rounded-full border bg-background p-0.5">
+          {/* Native radios (arrow keys move and pick) with the segmented control's gliding pill (T14, app/motion.css). Narrow
+              segments below 360 px fit 320 px screens. */}
+          <fieldset className="shrink-0">
             <legend className="sr-only">{accessLabel}</legend>
-            {(["account", "public"] as const).map((a) => (
-              <label
-                key={a}
-                className="relative inline-flex h-8 cursor-pointer items-center rounded-full px-1.5 text-caption whitespace-nowrap text-muted-foreground transition-colors min-[360px]:px-3 has-checked:bg-foreground has-checked:text-background has-focus-visible:ring-2 has-focus-visible:ring-ring"
-              >
-                <input type="radio" name="access" value={a} checked={access === a} onChange={() => setAccess(a)} className="sr-only" />
-                {accessNames[a]}
-              </label>
-            ))}
+            <div className="segmented bg-background" style={{ "--i": ORDER.indexOf(access), "--n": ORDER.length } as CSSProperties}>
+              <span className="segmented-pill" aria-hidden>
+                <span key={access} className="segmented-bar" data-dir={dir ?? undefined} />
+              </span>
+              {ORDER.map((a) => (
+                <label key={a} data-checked={access === a ? "" : undefined} className="segmented-option px-1.5 min-[360px]:px-3 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+                  <input type="radio" name="access" value={a} checked={access === a} onChange={() => setAccess(a)} className="sr-only" />
+                  {accessNames[a]}
+                </label>
+              ))}
+            </div>
           </fieldset>
         </div>
         {agent && <p className="mt-3 text-caption font-normal text-muted-foreground"><span aria-hidden>✓</span> {connected}</p>}
@@ -118,7 +131,7 @@ export function SignInFirst({ text, badge }: { text: string; badge: string }) {
   return (
     <li className="flex gap-3">
       <span aria-hidden className={badge} />
-      <a href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`} className="text-link underline">
+      <a href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`} className="hit-pad text-link underline">
         {text}
       </a>
     </li>

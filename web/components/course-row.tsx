@@ -1,11 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LinkPending } from "@/components/link-pending";
+import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
 import type { CourseHit } from "@/lib/api/client";
 import { ects, fixed, periodLabel, slotTimes } from "@/lib/format";
 import { EN, type I18n } from "@/lib/i18n";
 import type { Thresholds } from "@/lib/thresholds";
 
 /** Column template shared by the header row and every result row (desktop). */
+/** The row's one link, stretched over the whole row (its ::after); the row also shows its focus ring. */
+const ROW_LINK = "group block min-w-0 rounded-sm text-pretty after:absolute after:inset-0 after:rounded-lg";
+
 export const ROW_GRID =
   "lg:grid lg:grid-cols-[minmax(0,1fr)_2.5rem_9.5rem_repeat(4,5.25rem)] lg:items-baseline lg:gap-x-4";
 
@@ -53,18 +58,20 @@ export function CourseRow({
   plainLink,
   thresholds,
   children,
+  transitionName = false,
 }: {
   c: CourseHit;
   i18n?: I18n;
   rank?: number;
-  /** A plain <a> (no prefetch): for markup a server function hands to the HTML renderer directly (/discover without JS), where Next's Link can't run, and for lists that shouldn't prefetch other course pages (similar courses). */
+  /** A plain <a>: for markup a server function hands to the HTML renderer directly (/discover without JS), where Next's Link can't run. Otherwise a Link without prefetch (the link is stretched over the row). */
   plainLink?: boolean;
   /** From get_dataset_info (`getThresholds()`, lib/thresholds.ts). Sample data passes FALLBACK_THRESHOLDS. */
   thresholds: Thresholds;
-  /** Extra lines under the title (/discover: why it was suggested). */
+  /** Extra lines under the title (/discover: why it was suggested). Plain text: the title link is stretched over the row. */
   children?: ReactNode;
+  /** Name the code chip and title for the row → course morph (T2). Only ONE list per page may opt in (see CourseCard). */
+  transitionName?: boolean;
 }) {
-  const A = plainLink ? "a" : Link;
   const { t, tag, href } = i18n;
   const r = t.searchPage.row;
   const [RESPONSES, STUDENTS]: Units[] = [
@@ -76,18 +83,35 @@ export function CourseRow({
   const few = c.students_per_term != null && c.students_per_term < thresholds.minShareN;
   const times = slotTimes(c.slots, t.days);
   const noNumbers = !hidden && [c.rating, c.workload, c.pass_pct, c.avg_grade].every((v) => v == null);
+  const vt = (part: "code" | "title", node: ReactNode) => (transitionName ? <CourseTransition code={c.code} part={part}>{node}</CourseTransition> : node);
+  const title = (
+    <>
+      {rank !== undefined && <span className="label-mono mr-2 tabular-nums">{rank}.</span>}
+      {vt("code", <span className="label-mono mr-2 inline-block rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>)}
+      {vt(
+        "title",
+        <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">
+          {/* Keep a short last word ("1", "II") with the word before it: no orphaned digit on its own line. */}
+          {((i18n.locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code).replace(/ (\S{1,3})$/, " $1")}
+        </span>,
+      )}
+      {c.discontinued && <span className="ml-2 label-mono text-muted-foreground">{t.course.discontinued}</span>}
+    </>
+  );
   return (
-    <li className={`glass mb-2 rounded-lg border px-4 py-3 transition-colors hover:border-border-hover hover:bg-glass-hover ${ROW_GRID}`}>
+    // The whole row is the link (T8: the title link is stretched over it). It presses only while that link is pressed (T29).
+    <li className={`glass relative mb-2 rounded-lg border px-4 py-3 transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover hover:bg-glass-hover has-[a:focus-visible]:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring motion-safe:has-[a[data-row-link]:active]:scale-[.985] ${ROW_GRID}`}>
       <div className="min-w-0">
-        <A href={href(`/course/${c.code}`)} className="group block min-w-0 rounded-sm text-pretty">
-          {rank !== undefined && <span className="label-mono mr-2 tabular-nums">{rank}.</span>}
-          <span className="label-mono mr-2 inline-block rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
-          <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">
-            {/* Keep a short last word ("1", "II") with the word before it: no orphaned digit on its own line. */}
-            {((i18n.locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code).replace(/ (\S{1,3})$/, " $1")}
-          </span>
-          {c.discontinued && <span className="ml-2 label-mono text-muted-foreground">{t.course.discontinued}</span>}
-        </A>
+        {plainLink ? (
+          <a href={href(`/course/${c.code}`)} data-row-link className={ROW_LINK}>
+            {title}
+          </a>
+        ) : (
+          <Link prefetch={false} href={href(`/course/${c.code}`)} transitionTypes={[TO_COURSE]} data-row-link className={ROW_LINK}>
+            {title}
+            <LinkPending />
+          </Link>
+        )}
         {children}
       </div>
       <dl className="contents">

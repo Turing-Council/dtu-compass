@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useOptimistic, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CopyButton } from "@/components/copy-button";
+import { HoldButton } from "@/components/motion/hold-button";
+import { ProgressButton } from "@/components/motion/progress-button";
+import { useConfirm } from "@/components/motion/use-confirm";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { formOf, profileChanges, type ProfileForm, startTerms } from "@/lib/account";
 import type { components } from "@/lib/api/schema";
+import { Confirmed } from "@/components/confirmed";
 
 type S = Record<string, string>;
 type Me = components["schemas"]["GetMeOut"];
@@ -24,9 +29,11 @@ type Loaded = { me: Me; tokens: Token[]; max: number; accountUrl: string };
 
 // Classes only, no `cn` (~27 KB): buttons come from ui/button-variants, the field is spelled out like ui/Input.
 const FIELD = "h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring";
-const SECTION = "glass mt-8 rounded-lg border p-5 sm:p-6";
+const SECTION = "glass handoff mt-8 rounded-lg border p-5 sm:p-6"; // handoff: the loaded page fades in over the skeleton
+const NONE: Token[] = [];
 const H2 = "text-lg font-semibold tracking-[-0.01em]";
 const LINK = "underline underline-offset-4";
+const MORE = `${LINK} inline-flex items-center pointer-coarse:min-h-11`; // a link on its own line: 44px tall on touch
 const fill = (t: string, vars: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 
 /** A same-origin POST to a registry tool with the session cookie (CSRF: the api checks Sec-Fetch-Site / Origin). */
@@ -66,10 +73,19 @@ export function Account({
   const [fresh, setFresh] = useState<{ name: string; token: string } | null>(null);
   const [profileNote, setProfileNote] = useState("");
   const [tokenNote, setTokenNote] = useState<string | "reauth">("");
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState<string | null>(null); // the token whose Revoke was clicked once
+  const [busy, setBusy] = useState<"save" | "create" | "revoke" | null>(null);
+  const [saveProgress, setSaveProgress] = useState<number | null>(null); // 0–1 when the save takes two requests
+  const [saved, confirmSaved] = useConfirm();
+  const [creating, setCreating] = useState(false); // the new-token form shows only once asked for (T9)
+  // A revoked token's row goes at once and comes back if revoking fails (T10).
+  const [shownTokens, dropToken] = useOptimistic(typeof state === "object" ? state.tokens : NONE, (cur: Token[], id: string) => cur.filter((t) => t.token_id !== id));
   const freshRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const noteRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => freshRef.current?.focus(), [fresh]); // screen readers land on the once-only token
+  useEffect(() => {
+    if (creating) nameRef.current?.focus();
+  }, [creating]);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/auth/me", { cache: "no-store" }).catch(() => null);
@@ -87,7 +103,7 @@ export function Account({
     void load(); // eslint-disable-line react-hooks/set-state-in-effect
   }, [load]);
 
-  if (state === "loading") return <p className={`${SECTION} text-muted-foreground`}>{s.loading}</p>;
+  if (state === "loading") return <ProfileSkeleton label={s.loading} />;
   if (state === "unavailable") return <p className={SECTION}>{s.unavailable}</p>;
   if (state === "signedOut") {
     return (
@@ -104,9 +120,12 @@ export function Account({
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    if (busy) return; // one action at a time, as each answer updates the page
+    setBusy("save");
     setProfileNote("");
     const change = profileChanges(me, form);
+    const two = change.display_name !== null && !!change.me;
+    setSaveProgress(two ? 0 : null);
     let next: Me = me;
     let ok = true;
     // One after the other: each answer is the whole profile, so the last one has both changes.
@@ -114,43 +133,56 @@ export function Account({
       const a = await post("/api/v1/update_display_name", { display_name: change.display_name });
       ok = a.status === 200;
       if (ok) next = { ...next, ...(a.body as Profile) };
+      if (two) setSaveProgress(0.5);
     }
     if (ok && change.me) {
       const a = await post("/api/v1/update_me", change.me);
       ok = a.status === 200;
       if (ok) next = { ...next, ...(a.body as Profile) };
     }
-    setBusy(false);
-    setProfileNote(ok ? s.saved : s.saveFailed);
-    setState({ ...loaded, me: next });
-    if (ok) setForm(formOf(next));
+    setBusy(null);
+    setSaveProgress(null);
+    setProfileNote(ok ? "" : s.saveFailed); // success: the button itself says Saved
+    setState((p) => (typeof p === "object" ? { ...p, me: next } : p)); // functional: a revoke may have finished meanwhile
+    if (ok) {
+      setForm(formOf(next));
+      confirmSaved();
+    }
   }
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    if (busy) return;
+    setBusy("create");
     setTokenNote("");
     setFresh(null);
     const r = await post("/api/v1/create_personal_token", { name: tokenName.trim(), scopes: [...scopes] });
-    setBusy(false);
+    setBusy(null);
     const code = r.body?.code;
     if (r.status === 200) {
       const { token, ...row } = r.body as Created;
       setFresh({ name: row.name_untrusted, token });
       setTokenName("");
-      setState({ ...loaded, tokens: [row, ...tokens] });
+      setCreating(false);
+      setState((p) => (typeof p === "object" ? { ...p, tokens: [row, ...p.tokens] } : p));
     } else setTokenNote(code === "recent_sign_in_required" ? "reauth" : code === "too_many_tokens" ? fill(s.max, { max }) : code === "token_rate_limited" ? s.perDay : s.failed);
   }
 
-  async function revoke(t: Token) {
-    if (confirming !== t.token_id) return setConfirming(t.token_id); // first click only asks
-    setConfirming(null);
-    setBusy(true);
-    setTokenNote("");
-    const r = await post("/api/v1/revoke_personal_token", { token_id: t.token_id });
-    setBusy(false);
-    setTokenNote(r.status === 200 ? s.revoked : s.failed);
-    if (r.status === 200) setState({ ...loaded, tokens: tokens.filter((x) => x.token_id !== t.token_id) });
+  /** Confirmed by holding (HoldButton). Its row goes at once, so focus moves to the note that reports the result. */
+  function revoke(t: Token) {
+    if (busy) return;
+    flushSync(() => {
+      setBusy("revoke");
+      setTokenNote(s.working);
+    });
+    noteRef.current?.focus();
+    startTransition(async () => {
+      dropToken(t.token_id);
+      const r = await post("/api/v1/revoke_personal_token", { token_id: t.token_id });
+      setBusy(null);
+      setTokenNote(r.status === 200 ? s.revoked : s.failed);
+      if (r.status === 200) setState((p) => (typeof p === "object" ? { ...p, tokens: p.tokens.filter((x) => x.token_id !== t.token_id) } : p));
+    });
   }
 
   const when = (iso: string) => new Date(iso).toLocaleString(locale === "da" ? "da-DK" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -201,9 +233,9 @@ export function Account({
             </select>
           </label>
           <div className="flex items-center gap-4 sm:col-span-2">
-            <button type="submit" className={buttonVariants({ size: "lg" })} disabled={busy}>
+            <ProgressButton type="submit" pending={busy === "save"} disabled={busy !== null && busy !== "save"} done={saved} value={saveProgress} pendingLabel={s.saving} doneLabel={s.saved} className="h-11 px-5 text-body">
               {s.save}
-            </button>
+            </ProgressButton>
             <p role="status" className="text-caption">
               {profileNote}
             </p>
@@ -222,7 +254,7 @@ export function Account({
               {fill(s.newToken, { name: fresh.name })}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <code className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-caption [overflow-wrap:anywhere]">{fresh.token}</code>
+              <code className="min-w-0 flex-1 rounded-sm bg-muted px-3 py-2 font-mono text-caption [overflow-wrap:anywhere]">{fresh.token}</code>
               <CopyButton text={fresh.token} label={s.copyToken} done={s.copied} />
               <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} onClick={() => setFresh(null)}>
                 {s.stored}
@@ -230,8 +262,10 @@ export function Account({
             </div>
           </div>
         )}
-        <p role="status" className="mt-4 empty:hidden">
-          {tokenNote === "reauth" ? (
+        <p ref={noteRef} tabIndex={-1} role="status" className="mt-4 outline-none empty:hidden">
+          {tokenNote === s.revoked ? (
+            <Confirmed>{tokenNote}</Confirmed>
+          ) : tokenNote === "reauth" ? (
             <>
               {s.reauth}{" "}
               <a href={`/api/auth/login?reauth=1&return_to=${back}`} className={LINK}>
@@ -242,58 +276,77 @@ export function Account({
             tokenNote
           )}
         </p>
-        {tokens.length === 0 ? (
+        {shownTokens.length === 0 ? (
           <p className="mt-4 text-muted-foreground">{s.tokensEmpty}</p>
         ) : (
           <ul className="mt-4 flex flex-col divide-y border-t">
-            {tokens.map((t) => (
+            {shownTokens.map((t) => (
               <li key={t.token_id} className="flex flex-wrap items-center gap-3 py-4">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium [overflow-wrap:anywhere]">{t.name_untrusted}</p>
-                  <p className="text-caption font-normal text-muted-foreground">
+                  <p className="text-caption font-normal text-muted-foreground tabular-nums">
                     {t.scopes.map((sc) => (sc === "plans:read" ? s.read : s.write)).join(", ")} · {fill(s.created, { when: when(t.created_at) })} ·{" "}
                     {t.last_used_at ? fill(s.lastUsed, { when: when(t.last_used_at) }) : s.neverUsed}
                   </p>
                 </div>
-                <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} disabled={busy} onClick={() => revoke(t)}>
-                  {confirming === t.token_id ? s.revokeConfirm : s.revoke}
-                </button>
+                <HoldButton
+                  onConfirm={() => revoke(t)}
+                  disabled={busy !== null}
+                  className={buttonVariants({ variant: "destructive", size: "lg" })}
+                  strings={{ label: s.revoke, hint: s.revokeHint, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: "" }}
+                />
               </li>
             ))}
           </ul>
         )}
-        <form onSubmit={create} className="mt-6 flex flex-col gap-4 border-t pt-6">
-          <h3 className="text-body font-medium">{s.createTitle}</h3>
-          <label className={field}>
-            {s.tokenName}
-            <input className={FIELD} value={tokenName} required maxLength={80} placeholder={s.tokenPlaceholder} onChange={(e) => setTokenName(e.target.value)} />
-          </label>
-          <fieldset className="flex flex-wrap gap-2">
-            <legend className="mb-2 text-caption font-medium">{s.tokenScopes}</legend>
-            {(["plans:read", "plans:write"] as const).map((sc) => (
-              <label key={sc} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full border border-border-strong px-4 text-caption has-checked:border-primary has-checked:bg-glass-hover">
-                <input
-                  type="checkbox"
-                  checked={scopes.has(sc)}
-                  onChange={(e) => {
-                    const next = new Set(scopes);
-                    if (e.target.checked) next.add(sc);
-                    else next.delete(sc);
-                    setScopes(next);
-                  }}
-                  className="size-4 shrink-0 accent-primary"
-                />
-                {sc === "plans:read" ? s.read : s.write}
-              </label>
-            ))}
-          </fieldset>
-          <div>
-            <button type="submit" className={buttonVariants({ size: "lg" })} disabled={busy || scopes.size === 0 || tokens.length >= max}>
-              {s.create}
+        {!creating ? (
+          <div className="mt-6 flex flex-col items-start gap-4 border-t pt-6">
+            <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} disabled={busy !== null || tokens.length >= max} onClick={() => setCreating(true)}>
+              {s.createOpen}
             </button>
+            {tokens.length >= max && <p className="text-caption">{fill(s.max, { max })}</p>}
           </div>
-          {tokens.length >= max && <p className="text-caption">{fill(s.max, { max })}</p>}
-        </form>
+        ) : (
+          <form onSubmit={create} className="mt-6 flex flex-col gap-4 border-t pt-6">
+            <h3 className="text-body font-medium">{s.createTitle}</h3>
+            <label className={field}>
+              {s.tokenName}
+              <input ref={nameRef} className={FIELD} value={tokenName} required maxLength={80} placeholder={s.tokenPlaceholder} onChange={(e) => setTokenName(e.target.value)} />
+            </label>
+            <fieldset className="flex flex-wrap gap-2">
+              <legend className="mb-2 text-caption font-medium">{s.tokenScopes}</legend>
+              {(["plans:read", "plans:write"] as const).map((sc) => (
+                <label key={sc} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full border border-border-strong px-4 text-caption has-checked:border-primary has-checked:bg-glass-hover">
+                  <input
+                    type="checkbox"
+                    checked={scopes.has(sc)}
+                    onChange={(e) => {
+                      const next = new Set(scopes);
+                      if (e.target.checked) next.add(sc);
+                      else next.delete(sc);
+                      setScopes(next);
+                    }}
+                    className="size-4 shrink-0 accent-primary"
+                  />
+                  {sc === "plans:read" ? s.read : s.write}
+                </label>
+              ))}
+            </fieldset>
+            <div>
+              <ProgressButton
+                type="submit"
+                pending={busy === "create"}
+                disabled={(busy !== null && busy !== "create") || scopes.size === 0 || tokens.length >= max}
+                pendingLabel={s.creating}
+                doneLabel={s.createDone}
+                className="h-11 px-5 text-body"
+              >
+                {s.create}
+              </ProgressButton>
+            </div>
+            {tokens.length >= max && <p className="text-caption">{fill(s.max, { max })}</p>}
+          </form>
+        )}
       </section>
 
       <section aria-labelledby="more-h" className={SECTION}>
@@ -302,22 +355,45 @@ export function Account({
         </h2>
         <ul className="mt-3 flex flex-col gap-2">
           <li>
-            <a href={links.approvals} className={LINK}>
+            <a href={links.approvals} className={MORE}>
               {s.approvals}
             </a>
           </li>
           <li>
-            <a href={links.privacy} className={LINK}>
+            <a href={links.privacy} className={MORE}>
               {s.privacy}
             </a>
           </li>
           <li>
-            <a href={state.accountUrl} className={LINK}>
+            <a href={state.accountUrl} className={MORE}>
               {s.council}
             </a>
           </li>
         </ul>
       </section>
     </>
+  );
+}
+
+/** The profile section's shape while the account loads (T15): same box, fields and button, so nothing jumps. */
+function ProfileSkeleton({ label }: { label: string }) {
+  const bar = "rounded-sm bg-muted";
+  return (
+    <div className={SECTION} aria-busy="true">
+      <p className="sr-only">{label}</p>
+      <div aria-hidden>
+        <div className={`${bar} h-7 w-24`} />
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {[true, false, false, false].map((wide, i) => (
+            <div key={i} className={`flex flex-col gap-1.5 ${wide ? "sm:col-span-2" : ""}`}>
+              <div className={`${bar} h-4 w-28`} />
+              <div className="h-11 rounded-md border border-input" />
+              {wide && <div className={`${bar} h-4 w-2/3`} />}
+            </div>
+          ))}
+          <div className="h-11 w-24 rounded-full bg-muted sm:col-span-2" />
+        </div>
+      </div>
+    </div>
   );
 }
