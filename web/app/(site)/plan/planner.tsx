@@ -4,7 +4,13 @@ import { CircleCheck, Cloud, HardDrive, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type AssistantEvent, AssistantLauncher, type AssistantStrings } from "@/components/assistant-launcher";
 import { undoTarget } from "@/lib/assistant";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { HoldButton } from "@/components/motion/hold-button";
+import { IconSwap } from "@/components/motion/icon-swap";
+import { Magnetic } from "@/components/motion/magnetic";
+import { ProgressButton } from "@/components/motion/progress-button";
+import { useConfirm } from "@/components/motion/use-confirm";
+import { buttonVariants } from "@/components/ui/button-variants";
 import {
   type AccountPlan,
   type AccountSummary,
@@ -128,8 +134,12 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
     };
   }, [onReady]);
 
-  useEffect(() => {
-    if (store && !flags.frozen) setFlags((f) => ({ ...f, saveFailed: !saveStore(localStorage, store) })); // eslint-disable-line react-hooks/set-state-in-effect
+  // A layout effect: the store is written in the same commit that draws it, before paint, so a reload (or a closed tab)
+  // right after an edit that is already on screen never loses it (a passive effect could still be pending then).
+  useLayoutEffect(() => {
+    if (!store || flags.frozen) return;
+    const failed = !saveStore(localStorage, store);
+    setFlags((f) => (f.saveFailed === failed ? f : { ...f, saveFailed: failed })); // eslint-disable-line react-hooks/set-state-in-effect
   }, [store, flags.frozen]);
 
   async function loadAccount() {
@@ -530,7 +540,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
           programmes={programmes}
         />
         {covered && !req && check.result && check.state === "idle" && check.key === sharedKey && note(s.prog_uncovered)}
-        {req && <ProgressCard key={plan.programme} s={s} locale={locale} req={req} items={plan.items} onAdd={addFromProgramme} />}
+        {req && <ProgressCard key={`${active.id}:${plan.programme}`} s={s} locale={locale} req={req} items={plan.items} onAdd={addFromProgramme} />}
         <Board
           s={s}
           locale={locale}
@@ -618,15 +628,17 @@ function AccountImport({
   onRemove: (id: string) => void;
   onDiscard: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null); // the plan being imported
   const [msg, setMsg] = useState("");
+  const box = useRef<HTMLElement>(null);
   if (!signedIn || (plans.length === 0 && !msg)) return null;
 
   async function importPlan(p: LocalPlan) {
+    if (busy) return; // one at a time: the other rows' buttons stay pressable (a ProgressButton has no disabled state)
     const title = current(p).title || s.untitled;
-    setBusy(true);
+    setBusy(p.id);
     const { accountId, done } = await importToAccount(p, title, postJson);
-    setBusy(false);
+    setBusy(null);
     setMsg(fill(done ? s.imported : s.importFailed, { title }));
     if (done) onRemove(p.id);
     else if (accountId) onLink(p.id, accountId); // a retry only sends the grades again
@@ -634,14 +646,14 @@ function AccountImport({
   }
 
   function discard(p: LocalPlan) {
-    const title = current(p).title || s.untitled;
-    if (!confirm(fill(s.discardConfirm, { title }))) return;
+    setMsg(fill(s.discardedPlan, { title: current(p).title || s.untitled }));
     onDiscard(); // the last discarded plan can still be recovered by hand, like a deleted one
     onRemove(p.id);
+    box.current?.focus(); // its row (and the button that had focus) is gone; the message below says what happened
   }
 
   return (
-    <section className="mt-6 rounded-lg border border-border-strong bg-card p-4 md:p-5">
+    <section ref={box} tabIndex={-1} className="mt-6 rounded-lg border border-border-strong bg-card p-4 outline-none md:p-5">
       {plans.length > 0 && (
         <>
           <h2 className="text-[1.125rem] leading-7 font-semibold">{s.accountH}</h2>
@@ -650,12 +662,15 @@ function AccountImport({
             {plans.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2">
                 <span className="mr-auto min-w-0 [overflow-wrap:anywhere]">{current(p).title || s.untitled}</span>
-                <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => importPlan(p)}>
+                <ProgressButton pending={busy === p.id} pendingLabel={s.importing} doneLabel="" className="h-11 px-5 text-body" onClick={() => importPlan(p)}>
                   {s.importToAccount}
-                </button>
-                <button type="button" className={BTN} disabled={busy} onClick={() => discard(p)}>
-                  {s.discard}
-                </button>
+                </ProgressButton>
+                <HoldButton
+                  className={`${buttonVariants({ variant: "destructive" })} max-md:min-h-11 pointer-coarse:min-h-11`}
+                  disabled={busy !== null}
+                  onConfirm={() => discard(p)}
+                  strings={{ label: s.holdDiscard, hint: fill(s.discardConfirm, { title: current(p).title || s.untitled }), holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.discarded }}
+                />
               </li>
             ))}
           </ul>
@@ -712,6 +727,7 @@ function Toolbar({
   const [title, setTitle] = useState(plan.title);
   const [link, setLink] = useState<{ url: string; msg: string } | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
+  const [linkDone, linkConfirm] = useConfirm();
   const [options, setOptions] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
@@ -730,6 +746,7 @@ function Toolbar({
   }
 
   async function copyLink() {
+    if (linkBusy) return;
     setLinkBusy(true);
     const res = await planLink(stripGrades(plan)).catch((): Failed => ({ error: "unavailable" }));
     setLinkBusy(false);
@@ -741,6 +758,7 @@ function Toolbar({
       // the link is shown below to copy by hand
     }
     setLink({ url, msg: s.copied });
+    linkConfirm();
   }
 
   function download() {
@@ -753,8 +771,10 @@ function Toolbar({
     URL.revokeObjectURL(a.href);
   }
 
+  /** "Hold to delete plan" (T12) confirmed: the menu closes and focus goes to the next plan's name, or the start form. */
   function remove() {
-    if (!confirm(fill(account ? s.deleteAccountConfirm : s.deleteConfirm, { title: plan.title || s.untitled }))) return;
+    document.getElementById(`${id}-more`)?.hidePopover();
+    requestAnimationFrame(() => (heading.current?.isConnected ? heading.current : document.getElementById("start-blank"))?.focus());
     if (account) return account.onDelete();
     backup(localStorage, JSON.stringify(store), DELETED_KEY); // the last deletion can still be recovered by hand
     const plans = store.plans.filter((p) => p.id !== active.id);
@@ -787,12 +807,12 @@ function Toolbar({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={`${BTN} max-md:hidden`} onClick={() => setActive(undo)} disabled={!canUndo(active)} aria-keyshortcuts="Control+Z Meta+Z">
-            <span aria-hidden>↶</span> {s.undo}
+            <span aria-hidden className="-translate-y-px">↶</span> {s.undo}
           </button>
           <button type="button" className={`${BTN} max-md:hidden`} onClick={() => setActive(redo)} disabled={!canRedo(active)} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">
-            <span aria-hidden>↷</span> {s.redo}
+            <span aria-hidden className="-translate-y-px">↷</span> {s.redo}
           </button>
-          <button type="button" className={BTN} popoverTarget={`${id}-history`}>
+          <button type="button" className={BTN} popoverTarget={`${id}-history`} onClick={instant}>
             {s.history}
           </button>
           <button type="button" className={`${BTN} lg:hidden`} aria-expanded={options} aria-controls={`${id}-options`} onClick={() => setOptions(!options)}>
@@ -800,17 +820,19 @@ function Toolbar({
           </button>
         </div>
       </div>
-      {/* A native popover: Escape and a click outside close it, and it sits above the page, not over the buttons. */}
-      <div id={`${id}-history`} popover="auto" className="m-auto max-h-[70vh] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border bg-popover p-2 text-popover-foreground backdrop:bg-black/30">
+      {/* A native popover: Escape and a click outside close it. Anchored under its trigger and growing from it (T17). */}
+      <div id={`${id}-history`} popover="auto" className={`${MENU} w-[min(26rem,calc(100vw-2rem))]`}>
         <p className="label-mono px-2 py-1 text-muted-foreground">{s.history}</p>
-        <ol>
+        {/* The list scrolls, not the menu: its edge fade (T28) must not fade the menu's own surface. */}
+        <ol className="edge-fade-y flex max-h-[min(60vh,32rem)] flex-col gap-px overflow-y-auto">
           {versions
             .map((v, i) => [v, i] as const)
             .reverse()
             .map(([v, i]) => (
-              <li key={i} className="flex min-h-11 items-center gap-3 border-b px-2 py-1 last:border-b-0">
+              // Concentric with the popover (T23): its radius minus its padding.
+              <li key={i} className={`flex min-h-11 items-center gap-3 rounded-inner px-2 py-1 [--pad:--spacing(2)] ${i === active.cursor ? "bg-muted" : ""}`}>
                 <span className="min-w-0 flex-1 text-caption font-normal">
-                  <span className="label-mono mr-2">{fill(s.version, { n: i + 1 })}</span>
+                  <span className="label-mono mr-2 tabular-nums">{fill(s.version, { n: i + 1 })}</span>
                   <span className="[overflow-wrap:anywhere]">{v.label}</span>
                 </span>
                 {i === active.cursor ? (
@@ -898,21 +920,47 @@ function Toolbar({
         <div className="flex flex-wrap items-center gap-2">
           {/* Phones: Undo is in the sticky bar, Redo here (one toolbar row). */}
           <button type="button" className={`${BTN} md:hidden`} onClick={() => setActive(redo)} disabled={!canRedo(active)}>
-            <span aria-hidden>↷</span> {s.redo}
+            <span aria-hidden className="-translate-y-px">↷</span> {s.redo}
           </button>
-          <button type="button" className={BTN} onClick={copyLink} disabled={linkBusy}>
+          <ProgressButton tone="secondary" pending={linkBusy} done={linkDone} pendingLabel={s.linkMaking} doneLabel={s.linkCopied} className="h-9 px-3.5 max-md:min-h-11 pointer-coarse:min-h-11" onClick={copyLink}>
             {s.copyLink}
-          </button>
+          </ProgressButton>
           <button type="button" className={BTN} onClick={download}>
             {s.download}
           </button>
           <span className="flex-1" />
-          <button type="button" className={BTN} onClick={onNew} disabled={full} title={full ? s.full : undefined}>
-            + {s.newPlan}
+          {/* Hick (T9): the rare actions, new and delete, wait in one menu. */}
+          <button type="button" className={BTN} popoverTarget={`${id}-more`} onClick={instant}>
+            {s.more}
           </button>
-          <button type="button" className={BTN} onClick={remove}>
-            {s.deletePlan}
-          </button>
+          <div id={`${id}-more`} popover="auto" className={`${MENU} w-max max-w-[calc(100vw-2rem)]`}>
+            <div className="flex flex-col items-stretch gap-2">
+              <button
+                type="button"
+                className={BTN}
+                onClick={() => {
+                  document.getElementById(`${id}-more`)?.hidePopover();
+                  onNew();
+                }}
+                disabled={full}
+                title={full ? s.full : undefined}
+              >
+                + {s.newPlan}
+              </button>
+              <HoldButton
+                className={`${buttonVariants({ variant: "destructive" })} h-9 max-md:min-h-11 pointer-coarse:min-h-11`}
+                onConfirm={remove}
+                strings={{
+                  label: s.holdDelete,
+                  hint: fill(account ? s.deleteAccountConfirm : s.deleteConfirm, { title: plan.title || s.untitled }),
+                  holding: s.holding,
+                  cancelled: s.holdCancelled,
+                  armed: s.pressAgain,
+                  done: s.deleted,
+                }}
+              />
+            </div>
+          </div>
         </div>
         <div aria-live="polite" className="empty:hidden">
           {link && (
@@ -939,7 +987,17 @@ function Toolbar({
   );
 }
 
-const LINK_BTN = "inline-flex min-h-9 items-center px-1 text-caption text-link underline underline-offset-4 hover:no-underline max-md:min-h-11";
+const LINK_BTN = "inline-flex min-h-9 items-center px-1 text-caption text-link underline underline-offset-4 tactile hover:no-underline max-md:min-h-11 pointer-coarse:min-h-11";
+/**
+ * The toolbar's menus (History, More): `.info-popover` (globals.css) anchors them under their trigger where CSS anchor
+ * positioning exists, growing from the trigger's corner (T17); they open towards the left, as their triggers sit at the
+ * right. A floating surface, so the layered float shadow (T25).
+ */
+const MENU = "info-popover origin-top-right rounded-lg border bg-popover p-2 text-popover-foreground shadow-float [position-area:bottom_span-left] data-instant:transition-none";
+/** A menu opened from the keyboard appears at once (DESIGN.md: keyboard-opened UI doesn't animate); `detail` 0: no pointer. */
+const instant = (e: React.MouseEvent<HTMLButtonElement>) => e.currentTarget.popoverTargetElement?.toggleAttribute("data-instant", e.detail === 0);
+
+let dialDrawn = false;
 
 /**
  * The plan's ECTS against a target: the per-semester target times the semesters shown (not a degree total, which we
@@ -949,11 +1007,19 @@ function Dial({ s, total, goal, per, semesters, locale }: { s: S; total: number;
   const c = 2 * Math.PI * 52;
   const f = goal ? Math.min(total / goal, 1) : 0;
   const said = fill(s.dialSr, { n: ectsText(total, locale), target: goal, per, semesters });
+  // The arc draws in once per visit, when the first plan shows (T5); later edits and plan switches just set it (T7).
+  const arc = useRef<SVGCircleElement>(null);
+  useLayoutEffect(() => {
+    if (dialDrawn) return;
+    dialDrawn = true;
+    if (f > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches) arc.current?.animate?.({ strokeDashoffset: [c, c * (1 - f)] }, { duration: 600, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the first show only
+  }, []);
   return (
     <div className="relative grid size-32 shrink-0 place-items-center max-md:hidden" title={said}>
       <svg aria-hidden viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
         <circle cx="60" cy="60" r="52" fill="none" stroke="var(--border-hover)" strokeWidth="7" />
-        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--link)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} />
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--link)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} ref={arc} />
       </svg>
       <p className="relative flex flex-col items-center">
         <span className="sr-only">{said}</span>
@@ -965,10 +1031,11 @@ function Dial({ s, total, goal, per, semesters, locale }: { s: S; total: number;
   );
 }
 
+/** The icon crossfades when the verdict flips (T3); the count's digits keep their width as it changes (T21). */
 function Verdict({ warn, children }: { warn: boolean; children: React.ReactNode }) {
   return (
-    <li className="flex items-center gap-2 px-3 py-2">
-      {warn ? <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />}
+    <li className="flex items-center gap-2 px-3 py-2 tabular-nums">
+      <IconSwap on={!warn} className="size-4 shrink-0" from={<TriangleAlert className="size-4 text-warning" />} to={<CircleCheck className="size-4 text-success" />} />
       {children}
     </li>
   );
@@ -1087,7 +1154,7 @@ function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCan
                   </select>
                 </label>
                 {picked && (
-                  <p className="text-caption font-normal text-muted-foreground">
+                  <p className="text-caption font-normal text-muted-foreground tabular-nums">
                     <span className="text-foreground [overflow-wrap:anywhere]">{picked.title}</span>
                     <br />
                     {fill(s.templateMeta, { n: picked.items, ects: picked.ects, s: picked.suggested })}
@@ -1226,9 +1293,12 @@ function ExampleBoard({ s, locale, tn, start, full, onCreate, example }: Example
       </h2>
       <p className="mt-1 max-w-2xl text-muted-foreground">{s.exampleLead}</p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" className={BTN_PRIMARY} disabled={full} onClick={() => onCreate(plan, s.exampleTitle)}>
-          {s.startFromThis}
-        </button>
+        {/* The empty planner's one primary call to action (T13); seen once, never in the daily planner. */}
+        <Magnetic>
+          <button type="button" className={BTN_PRIMARY} disabled={full} onClick={() => onCreate(plan, s.exampleTitle)}>
+            <span data-magnetic-label>{s.startFromThis}</span>
+          </button>
+        </Magnetic>
         <a href="#start-blank" className={`${BTN} h-11 text-body`} onClick={go("start-blank")}>
           {s.blank}
         </a>
@@ -1279,10 +1349,11 @@ function Preview({
   warnings: string[];
   fromLink: boolean;
   full: boolean;
-  onAdd: () => void;
+  onAdd: () => unknown;
   onCancel?: () => void;
 }) {
   const [checked, setChecked] = useState<Checked | "failed" | null>(null);
+  const [adding, setAdding] = useState(false); // signed in, it goes to the account first (create_plan, then grades)
   useEffect(() => {
     void checkPlan(stripGrades(plan)).then((r) => setChecked(isFailed(r) ? "failed" : r), () => setChecked("failed"));
   }, [plan]);
@@ -1301,7 +1372,7 @@ function Preview({
       <h2 id="preview-h" className="mt-3 text-h2 [overflow-wrap:anywhere]">
         {plan.title || s.untitled}
       </h2>
-      <p className="mt-1 text-muted-foreground">{fill(s.previewMeta, { courses: plural(s, "courses", plan.items.length), terms: plural(s, "terms", terms.length) })}</p>
+      <p className="mt-1 text-muted-foreground tabular-nums">{fill(s.previewMeta, { courses: plural(s, "courses", plan.items.length), terms: plural(s, "terms", terms.length) })}</p>
       <div className="mt-2 text-caption font-normal" aria-live="polite">
         {checked === null ? (
           s.checking
@@ -1350,9 +1421,27 @@ function Preview({
       </dl>
       {full && note(s.full)}
       <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" className={BTN_PRIMARY} onClick={onAdd} disabled={full}>
-          {s.addAsNew}
-        </button>
+        {full ? (
+          <button type="button" className={BTN_PRIMARY} disabled>
+            {s.addAsNew}
+          </button>
+        ) : (
+          <ProgressButton
+            pending={adding}
+            pendingLabel={s.adding}
+            doneLabel=""
+            className="h-11 px-5 text-body"
+            onClick={() => {
+              const r = onAdd();
+              if (r instanceof Promise) {
+                setAdding(true);
+                void r.finally(() => setAdding(false));
+              }
+            }}
+          >
+            {s.addAsNew}
+          </ProgressButton>
+        )}
         {onCancel && (
           <button type="button" className={`${BTN} h-11`} onClick={onCancel}>
             {s.cancel}
