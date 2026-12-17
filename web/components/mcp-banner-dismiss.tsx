@@ -15,7 +15,7 @@ export function McpBannerDismiss({ label }: { label: string }) {
           localStorage.setItem(MCP_BANNER_KEY, "off");
         } catch {}
       }}
-      className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+      className="tactile-sm hit-pad flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
     >
       <X aria-hidden className="size-4" />
     </button>

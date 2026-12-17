@@ -151,7 +151,7 @@ English is the default; Danish lives under a `/da` URL prefix (`/da/course/02105
 
 ## Motion and accessibility
 
-Motion is opacity and transform only (DESIGN.md): buttons scale to 0.97 on press (150 ms ease-out), popovers scale in from their trigger, loading skeletons shimmer and tiles reveal in a short stagger. `prefers-reduced-motion` turns all of it off, with no shimmer, stagger or marquee movement. One focus style everywhere (2 px `ring` outline, 2 px offset, plus a soft halo): lilac on navy, blue on paper. There is a skip link and a labelled search. Theme follows the system by default. The toggle shows its state ("System", "Light", "Dark") and cycles through them; changes sync across tabs, and an inline script applies a saved choice before first paint.
+The interaction and motion rules are in [`ui-craft-guidelines.md`](ui-craft-guidelines.md) (ADR-015). In short (DESIGN.md): buttons scale to 0.97 on press (150 ms ease-out), popovers scale in from their trigger, loading skeletons shimmer and tiles reveal in a short stagger. `prefers-reduced-motion` turns all of it off, with no shimmer, stagger or marquee movement. One focus style everywhere (2 px `ring` outline, 2 px offset, plus a soft halo): lilac on navy, blue on paper. There is a skip link and a labelled search. Theme follows the system by default. The toggle shows its state ("System", "Light", "Dark") and cycles through them; changes sync across tabs, and an inline script applies a saved choice before first paint.
 
 ## Engineering notes
 
