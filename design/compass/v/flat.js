@@ -17,7 +17,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     let k = 1 - roll.at(now); if (Math.abs(k) < 1e-3) k = 1e-3;
     const base = Math.min(foot, box.h * (1 - top) - (phone ? 10 : 34)) + ly.at(now) * 5, c = FIT + (1 - FIT) * Math.max(0, k) ** 1.6, rho = (R * c) / k, side = phone ? 0 : (1 - clamp(k)) * -34;
     const map = (a, d) => { let s = (180 - a - turn) % 360; s = (s > 180 ? s - 360 : s < -180 ? s + 360 : s) * T * k; return [CX + side + (rho - d) * Math.sin(s), base - rho + (rho - d) * Math.cos(s), s]; };
-    return { map, k, c, hub: [CX + side, base - R], turn, cut: -turn, L: clamp(on.at(now)), m: [mx.at(now), my.at(now)] };
+    return { map, k, c, hub: [CX + side, Math.max(base - R, 26)], turn, cut: -turn, L: clamp(on.at(now)), m: [mx.at(now), my.at(now)] };
   }
   // A flat magnifier: dots near the cursor move apart and grow.
   const lens = (p, x, y) => { const dx = x - p.m[0], dy = y - p.m[1], f = p.L * Math.max(0, 1 - Math.hypot(dx, dy) / (phone ? 86 : 112)) ** 2; return [x + dx * f, y + dy * f, f]; };
@@ -51,9 +51,9 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
     data.depts.forEach((d, i) => {
       const room = (d.b - d.a) * T * R * p.c, [x, y, s] = map((d.a + d.b) / 2, phone ? 21 : 20), u = lit[i].at(now); if (room < 17 || (phone && (x < 14 || x > box.w - 14))) return;
-      const flip = Math.cos(s) < 0, num = `700 ${phone ? 13 : 12}px "Hanken Grotesk"`, name = d.name && (!phone || u > 0.5) && room > (d.name.length + 3) * 6.3 + 10 ? d.name : "";
+      const flip = Math.cos(s) < 0, num = `700 ${phone ? 13 : 12}px "Hanken Grotesk", sans-serif`, name = d.name && (!phone || u > 0.5) && room > (d.name.length + 3) * 6.3 + 10 ? d.name : "";
       ctx.save(); ctx.translate(x, y); ctx.rotate(flip ? Math.PI - s : -s); ctx.fillStyle = INK; ctx.font = num;
-      if (name) { const w = ctx.measureText?.(d.k)?.width || d.k.length * 7; ctx.textAlign = "left"; const full = w + 4 + name.length * 6.1; ctx.fillText(d.k, -full / 2, 4); ctx.font = '400 12px "Hanken Grotesk"'; ctx.fillStyle = u > 0.5 ? INK : "#465257"; ctx.fillText(name, -full / 2 + w + 4, 4); } else ctx.fillText(d.k, 0, 4);
+      if (name) { const w = ctx.measureText?.(d.k)?.width || d.k.length * 7; ctx.textAlign = "left"; const full = w + 4 + name.length * 6.1; ctx.fillText(d.k, -full / 2, 4); ctx.font = '400 12px "Hanken Grotesk", sans-serif'; ctx.fillStyle = u > 0.5 ? INK : "#465257"; ctx.fillText(name, -full / 2 + w + 4, 4); } else ctx.fillText(d.k, 0, 4);
       ctx.restore();
     });
 
@@ -68,10 +68,11 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     // The blade runs from the hub to the place it reads, and stops just short of the dot.
     ctx.layer?.("Needle"); const [hx, hy] = p.hub, [ex, ey] = lens(p, ...map(th.at(now), R - rad.at(now))), len = Math.hypot(ex - hx, ey - hy), a = Math.atan2(ex - hx, hy - ey), w = phone ? 8.5 : 8;
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(a);
-    for (const [y, c] of [[-Math.max(0, len - 7.5), RED], [phone ? 54 : 70, INK]]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, 0); ctx.lineTo(-w, 0); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); }
+    for (const [y, c] of [[-Math.max(0, len - 7.5), RED], [Math.max(14, Math.min(phone ? 54 : 70, a > -1.6 && a < 1.6 ? 1e9 : hy - 8)), INK]]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, 0); ctx.lineTo(-w, 0); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); }
     ctx.restore(); dots([[hx, hy, 5]], PAPER, 1); ctx.beginPath(); ctx.arc(hx, hy, 5, 0, 7); stroke(INK, 1.5);
     ctx.layer?.("Found"); for (const c of new Set([found, mark])) { const [x, y] = lens(p, ...map(c.th, R - c.rad * K)), r = c === mark ? (phone ? 6 : 6.5) : 5; dots([[x, y, r + 2.5]], PAPER, 1); dots([[x, y, r]], INK, 1); }
     ctx.restore();
   }
-  return { setTarget, draw, pointer, point, scroll(p, now) { top = p; roll.to(Math.min(1, p / 0.58), now); } };
+  const spot = (code, now) => { const p = pose(now), c = by[code], [x, y] = lens(p, ...p.map(c.th, R - c.rad * K)); return { x, y }; }; // where a course is drawn now
+  return { setTarget, draw, pointer, point, spot, scroll(p, now) { top = p; roll.to(Math.min(1, p / 0.58), now); } };
 }

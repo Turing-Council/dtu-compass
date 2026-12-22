@@ -70,6 +70,12 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     const dx = hand[0] - c.x, dy = hand[1] - c.y, d = Math.hypot(dx, dy) + 1, k = (REACH / d) ** 3 / d;
     return Math.atan2(Math.sin(a) + dy * k, Math.cos(a) + dx * k);
   }
+  // The hand's pole sits on the picked course, so there is one centre; far from any course it follows the bare cursor, weaker and never onto the rim.
+  function grab(now) {
+    if (!touch) return; const phi = hang(goal), t = grip.at(now) < 0.02 ? now - 1e6 : now;
+    hand = look ? [look.x, look.y] : turned(touch.map((v) => v * Math.min(1, r1 / Math.hypot(...touch))), -phi); const [x, y] = turned(hand, phi);
+    hx.go(x, t); hy.go(y, t); grip.go(look ? 1 : 0.5, now); steer(now);
+  }
   const turned = ([x, y], deg) => { const c = Math.cos(deg * T), s = Math.sin(deg * T); return [x * c - y * s, x * s + y * c]; };
   function steer(now) {
     const phi = hang(goal);
@@ -89,7 +95,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     for (const [o, r] of marks) if (!r.goal && Math.abs(r.at(now)) < 0.01) marks.delete(o);
     for (const o of [found, c]) if (!marks.has(o)) marks.set(o, lag(20, 0.7));
     for (const [o, r] of marks) { const g = o === found ? FOUND : o === look ? FOUND - 1 : 0; r.go(g, now, g ? 20 : 34); }
-    for (const d in lit) lit[d].go(d === (look ?? (phone ? found : null))?.k ? 1 : 0, now);
+    for (const d in lit) lit[d].go(d === (look ?? found).k ? 1 : 0, now);
   }
 
   const FRONT = 640; // the wave of a search needs this long to cross the dial (2R)
@@ -100,7 +106,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     magnet(s); steps.push(s);
     if (phone) { const g = near(180 - c.th, card.goal), when = now + 60; side.late(g > card.at(now) ? -1 : 1, when, now); card.late(g, when, now); lean.late(c.rad, when, now); }
     for (const o of cs) if (now >= o.hit) o.was = o.rest;
-    settle(s); const phi = hang(goal); if (hand) hand = turned(touch, -phi);
+    settle(s); grab(now); const phi = hang(goal);
     for (const o of cs) {
       const when = now + 60 + FRONT * (Math.hypot(o.x - c.x, o.y - c.y) / (2 * R)) ** 0.85, on = hit?.has(o.code) ? 1 : 0;
       if (now >= o.hit) { o.old = o.a.goal; o.hit0 = o.hit; o.hit = when; } else o.hit = Math.min(o.hit, when);
@@ -112,14 +118,15 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   function pointer(nx, ny, now) {
     layout(now);
     const X = nx * box.w - CX, Y = ny * box.h - CY, off = nx == null || Math.hypot(X, Y) > R;
-    if (off) { if (hand) { touch = hand = null; grip.go(0, now); steer(now); } return null; }
-    const phi = hang((f) => f.at(now)), fresh = grip.at(now) < 0.02 ? now - 1e6 : now, [u, v] = turned([X, Y], -phi);
-    touch = [X, Y]; hand = turned(touch, -hang(goal)); hx.go(X, fresh); hy.go(Y, fresh); grip.go(1, now); steer(now);
+    if (off) { if (hand) { touch = hand = null; grip.go(0, now, 45); steer(now); } return null; }
+    const phi = hang((f) => f.at(now)), [u, v] = turned([X, Y], -phi);
+    touch = [X, Y]; grab(now);
     let best = null, d = 60;
     for (const c of cs) if (c.show || c.m.goal || c === found) { const e = Math.hypot(c.x - u, c.y - v); if (e >= d) continue; const [x, y] = turned([c.x, c.y], phi); if (Math.abs(x) < box.w - CX && y > -CY) { d = e; best = { code: c.code, x: CX + x, y: CY + y }; } }
     return best;
   }
-  function point(code, now) { const c = by[code] ?? null; if (c === look) return; layout(now); look = c; aim(now, 20); }
+  function point(code, now) { const c = by[code] ?? null; if (c === look) return; layout(now); look = c; aim(now, 20); grab(now); }
+  function spot(code, now) { const c = by[code]; if (!c) return null; layout(now); const [x, y] = turned([c.x, c.y], hang((f) => f.at(now))); return { x: CX + x, y: CY + y }; }
   function scroll(q, now) { q = clamp(q); if (q === p) return; layout(now); p = q; flow.go(q, now); steer(now); }
 
   const LV = 9;
@@ -154,7 +161,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     for (const g of data.rings) { if (phone && g.w % 1) continue; ctx.beginPath(); ctx.arc(0, 0, radius(g.r), 0, TAU); ctx.strokeStyle = g.w === 3 ? "#5F6C71" : "#A9B4B5"; ctx.lineWidth = 1; ctx.setLineDash(g.w === 3 ? [3, 3] : [1, 6]); ctx.stroke(); }
     ctx.setLineDash([]);
     if (!phone) { // Read off on the empty strip beside KU.
-      ctx.layer?.("Workload scale"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = '400 12px "Hanken Grotesk"';
+      ctx.layer?.("Workload scale"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = '400 12px "Hanken Grotesk", sans-serif';
       for (const g of data.rings) { const [x, y] = at(-11, radius(g.r)); ctx.beginPath(); ctx.ellipse(x, y, 12, 8, 0, 0, TAU); ctx.fillStyle = "#F5F7F6"; ctx.fill(); ctx.fillStyle = "#5F6C71"; ctx.fillText(g.w, x, y + 0.5); }
       ctx.textBaseline = "alphabetic";
     }
@@ -167,9 +174,9 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     for (const d of data.depts) {
       const m = (d.a + d.b) / 2 + dial, up = near(m, 180), low = up > 90 && up < 270, arc = (d.b - d.a) * T, u = clamp(lit[d.k].at(now)); if (arc * R < 16) continue;
       if (phone) { const [x, y] = at(m, R - 15); if (Math.abs(x) > CX - 14 || y + CY < 14) continue; }
-      ctx.save(); ctx.rotate((low ? m - 180 : m) * T); ctx.fillStyle = mix(INK, PAPER, u); ctx.font = '700 12px "Hanken Grotesk"';
+      ctx.save(); ctx.rotate((low ? m - 180 : m) * T); ctx.fillStyle = mix(INK, PAPER, u); ctx.font = '700 12px "Hanken Grotesk", sans-serif';
       const y = low ? R - (phone ? 11 : 13) : (phone ? 19 : 21) - R, nw = d.k.length * 7, w = nw + 5 + d.name.length * 6.2;
-      if (d.name && arc * (R - 20) > w + 14 && (!phone || u > 0.5)) { ctx.textAlign = "left"; ctx.fillText(d.k, -w / 2, y); ctx.font = '400 12px "Hanken Grotesk"'; ctx.fillText(d.name, nw + 5 - w / 2, y); } else { ctx.textAlign = "center"; ctx.fillText(d.k, 0, y); }
+      if (d.name && arc * (R - 20) > w + 14 && (!phone || u > 0.5)) { ctx.textAlign = "left"; ctx.fillText(d.k, -w / 2, y); ctx.font = '400 12px "Hanken Grotesk", sans-serif'; ctx.fillText(d.name, nw + 5 - w / 2, y); } else { ctx.textAlign = "center"; ctx.fillText(d.k, 0, y); }
       ctx.restore();
     }
 
@@ -177,15 +184,18 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     ctx.rotate(phi * T);
     const bins = Array.from({ length: LV + 1 }, () => []), flash = (e) => (e <= 0 ? 0 : clamp(e / 70) * Math.exp(-e / 190));
     const dots = [...marks].map(([c, r]) => [c, r.at(now) + GAP - 40 * (1 - clamp(r.at(now) / 4))]), room = (c) => dots.reduce((l, [o, r]) => (o === c ? l : Math.min(l, Math.max(0, Math.hypot(o.x - c.x, o.y - c.y) - r))), 99); // nothing reaches into the gap around a dot
+    const [ux, uy] = at(th.at(now), 1), tip = radius(len.at(now)) - FOUND - GAP; // the blade clears the needles it covers, or their ends would poke out beside it
+    const clear = (c, m) => { const s = Math.min(tip, Math.max(-TAIL, c.x * ux + c.y * uy)); return smooth((Math.hypot(c.x - s * ux, c.y - s * uy) - 7 - 6 * m) / 7); };
     for (const c of cs) {
-      const m = c.m.at(now), mark = marks.get(c), size = (c.show ? 1 : m) * (mark ? 1 - clamp(mark.at(now) / (FOUND - 1)) : 1); if (size < 0.02) continue;
+      const m = c.m.at(now), mark = marks.get(c), size = (c.show ? 1 : m) * (mark ? 1 - clamp(mark.at(now) / (FOUND - 1)) : 1) * clear(c, m); if (size < 0.02) continue;
       const a = c.a.at(now), h = c.near.at(now), kick = Math.max(flash(now - c.hit), flash(now - c.hit0)), tone = clamp(c.tone.at(now) + 0.55 * kick + 0.6 * h);
       const l = Math.min((size * (c.len + m * (phone ? 10 : 14 + 0.3 * c.len)) * (1 + 0.3 * kick + GROW * h)) / 2, room(c)), L = l * smooth(l / 5), w = Math.min((size * (c.wide + (phone ? 3.4 : 4.6) * m) * (1 + 0.7 * GROW * h)) / 2, 0.3 * L);
-      bins[m > 0.5 ? LV : Math.min(LV - 1, Math.floor(tone * LV))].push([c.x, c.y, Math.cos(a), Math.sin(a), L, w]);
+      bins[m > 0.5 ? LV : Math.min(LV - 1, Math.floor(tone * LV))].push([c.x, c.y, Math.cos(a), Math.sin(a), L, w, phone ? 1.3 * w * (c.r > 2 ? 1 : m) : 0]);
     }
     const paint = (list, k) => {
       const u = k === LV ? 1 : (k + 0.5) / LV;
       for (const s of [-1, 1]) { ctx.beginPath(); for (const [x, y, p, q, L, w] of list) { ctx.moveTo(x + s * p * L, y + s * q * L); ctx.lineTo(x - q * w, y + p * w); ctx.lineTo(x + q * w, y - p * w); ctx.closePath(); } ctx.fillStyle = mix(PAPER, INK, s > 0 ? u : u * (k === LV ? 0.85 : 0.42)); ctx.fill(); }
+      if (phone) { ctx.beginPath(); for (const [x, y, , , , , r] of list) if (r > 0.5) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); } ctx.fill(); } // a hub on the most taken ones and on the matches: something to tap
     };
     ctx.layer?.("Courses"); for (let k = 0; k < LV; k++) if (bins[k].length) paint(bins[k], k);
     ctx.layer?.("Matches"); // on a paper halo
@@ -206,5 +216,5 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   // Phone: the most taken courses only, and none closer than 12 px to another.
   if (phone) { const kept = []; for (const c of [...cs].sort((a, b) => b.students - a.students)) { c.show = kept.every((k) => Math.hypot(k.x - c.x, k.y - c.y) > 12); if (c.show) kept.push(c); } }
   setTarget("34753", null, -1e9);
-  return { setTarget, draw, pointer, point, scroll };
+  return { setTarget, draw, pointer, point, scroll, spot };
 }

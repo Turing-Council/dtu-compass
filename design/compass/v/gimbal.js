@@ -14,6 +14,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   // What the cursor pushes: the outer ring most and first, the inner ring later, the card least and last. x = about the yoke, y = about the upright.
   const PUSHED = PHONE ? 16 : 19, lean = { ox: follow(10, 0.6), oy: follow(10, 0.6), iy: follow(6.5, 0.6), cx: follow(6, 0.7) };
   const open = { outer: follow(10, 0.6), inner: follow(7.5, 0.6), card: follow(6, 0.65) }; // the scroll, as each part feels it
+  const felt = (k, now, most) => { const g = open[k].goal; return g + most * Math.tanh((open[k].at(now) - g) / most); }; // swings on behind the scroll, but never lags by more than `most`
   const C = data.courses, idx = Object.fromEntries(C.map((c, i) => [c.code, i])), home = idx["34753"];
   const spring = (x, w, z) => ({ x0: x, x1: x, v0: 0, f: 0, w, z }), PUSH = 9;
   const swing = (s, ms) => { // damped spring under a fading push f, in closed form: [value, speed per second, push left]
@@ -27,7 +28,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   for (const k in PARTS) S[k] = spring(PARTS[k].rest, PARTS[k].w, PARTS[k].z);
   let t0 = 0, target = home, on = new Set([home]), eyed = null;
   // The quick look: needle offset from the search, how much each eyed course stands out, how much each department is lit, and the cursor itself.
-  const look = { th: follow(20), rad: follow(20) }, marks = new Map(), lit = data.depts.map((d) => follow(24, 1, +(PHONE && d.k === C[home].k)));
+  const look = { th: follow(20), rad: follow(20) }, marks = new Map(), lit = data.depts.map((d) => follow(24, 1, +(d.k === C[home].k)));
   const hand = { x: follow(26), y: follow(26), on: follow(12) };
   // Per course: shade and lift, from -> to, so an interrupted change goes on from what is on screen.
   const shade0 = new Float32Array(C.length).fill(0.78), shade1 = shade0.slice(), lift0 = new Float32Array(C.length), lift1 = lift0.slice(), wait = new Float32Array(C.length);
@@ -41,6 +42,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
 
   // --- 3D ---
   let CX, CY, ZOOM;
+  const lone = () => PHONE && box.h < 240; // a small phone has room for one ring only
   const mul = (a, b) => a.map((r) => [0, 1, 2].map((j) => r[0] * b[0][j] + r[1] * b[1][j] + r[2] * b[2][j]));
   const rx = (d) => { const c = Math.cos(d * T), s = Math.sin(d * T); return [[1, 0, 0], [0, c, -s], [0, s, c]]; };
   const ry = (d) => { const c = Math.cos(d * T), s = Math.sin(d * T); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; };
@@ -63,25 +65,34 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   // Where every part is at `now`. Also sets the view (CX, CY, ZOOM).
   const pose = (now) => {
     const calm = awake(now - t0), part = (k) => { const o = PARTS[k]; return swing(S[k], now - t0)[0] + calm * o.sway * Math.sin((now / o.ms) * 2 * Math.PI + o.w); };
-    const p = (k) => { const u = open[k].at(now); return u * (1.7 - 0.7 * u); }, R = PARTS, oa = 62 * p("outer"), ib = -38 * p("inner"), up = open.outer.at(now);
-    const ox = lean.ox.at(now), oy = lean.oy.at(now), turn = swing(S.turn, now - t0)[0];
-    const V = mul(rx(VIEW.x), ry(VIEW.y + oy)), Mo = mul(V, about(rx(part("outer") + oa + ox))), Mi = mul(Mo, about(ry(part("inner") + ib + lean.iy.at(now) - oy)));
-    const Mc = mul(mul(Mi, about(rx(part("card") + 4 * p("card") + carried(R.outer.rest, R.inner.rest) - carried(R.outer.rest + oa, R.inner.rest + ib) + lean.cx.at(now) - ox))), rz(turn));
-    // What slides over the hero pushes the instrument up ahead of it.
-    if (!PHONE) { CX = 1028; CY = 344 - 215 * up; ZOOM = 0.93 * (1 - 0.2 * up); }
+    const R = PARTS, ox = lean.ox.at(now), oy = lean.oy.at(now), turn = swing(S.turn, now - t0)[0], one = lone(), up = felt("outer", now, PHONE ? 0.05 : 0.04);
+    const [a, b, c] = [part("outer") + ox, part("inner") + lean.iy.at(now) - oy, part("card") + lean.cx.at(now) - ox + carried(R.outer.rest, R.inner.rest)], V = mul(rx(VIEW.x), ry(VIEW.y + oy));
+    const unfold = (at) => { // the rings with each part opened as far as at(part) says
+      const p = (k) => { const u = at(k); return u * (1.7 - 0.7 * u); }, oa = 62 * p("outer"), ib = -38 * p("inner"), Mo = mul(V, about(rx(a + oa))), Mi = mul(Mo, about(ry(b + ib)));
+      return { Mo, Mi, Mc: mul(Mi, about(rx(c + 4 * p("card") - carried(R.outer.rest + oa, R.inner.rest + ib)))) };
+    };
+    const foot = (M, r) => { let y = -1e9; for (let a = 90; a <= 270; a += 5) for (const z of [12, -12]) { const q = to(M, ...polar(a, r), z); y = Math.max(y, (q[1] * EYE) / (EYE - q[2])); } return y; };
+    const low = (m) => Math.max(one ? 0 : foot(m.Mo, 390), foot(m.Mi, 352), foot(m.Mc, RC));
+    const { Mo, Mi, Mc: M } = unfold((k) => felt(k, now, 0.35)), Mc = mul(M, rz(turn));
+    // What slides over the hero pushes the instrument up ahead of it. After a jump the rings may still be swinging, but the lowest edge stays near its place.
+    const off = low(unfold((k) => open[k].goal)) - low({ Mo, Mi, Mc }), drop = off - 20 * Math.tanh(off / 20);
+    if (!PHONE) { ZOOM = 0.93 * (1 - 0.2 * up); CX = 1028; CY = 344 - 215 * up + drop * ZOOM; }
     else { // hung from the top: the lower rim ends 10 px above the title, and moves up rather than into it
-      const foot = (M) => { let y = 0; for (let a = 150; a <= 210; a += 5) for (const z of [12, -12]) { const q = to(M, ...polar(a, 390), z); y = Math.max(y, (q[1] * EYE) / (EYE - q[2])); } return y; };
-      const rest = foot(mul(mul(rx(VIEW.x), ry(VIEW.y)), about(rx(R.outer.rest)))), over = Math.max(0, foot(Mo) - rest);
-      ZOOM = Math.min(0.63, 0.45 + (box.h - 210) * 0.0015); CX = box.w / 2; CY = box.h * (1 - 0.62 * up) - 10 - (rest + (over * over) / (over + 6)) * ZOOM;
+      const Ro = mul(mul(rx(VIEW.x), ry(VIEW.y)), about(rx(R.outer.rest))), rest = one ? foot(mul(Ro, about(ry(R.inner.rest))), 352) : foot(Ro, 390), over = Math.max(0, (one ? foot(Mi, 352) : foot(Mo, 390)) - rest);
+      ZOOM = one ? 0.56 + (box.h - 210) * 0.0015 : Math.min(0.63, 0.53 + (box.h - 240) * 0.0011); CX = box.w / 2; CY = box.h * (1 - 0.88 * up + 0.26 * up * up) - 10 - (rest + (over * over) / (over + 6) - drop) * ZOOM;
     }
     return { V, Mo, Mi, Mc, turn, th: swing(S.th, now - t0)[0] + look.th.at(now), rad: swing(S.rad, now - t0)[0] + look.rad.at(now) };
   };
   // How far each course stands out of the card: the search and the quick look, then the hill under the cursor.
-  const heights = (Mc, now) => {
+  const standing = (Mc, now) => {
     const x = hand.x.at(now), y = hand.y.at(now), s = hand.on.at(now), w = (PHONE ? 38 : 58) ** 2;
-    return C.map((c, i) => { const h = lift(i, now); if (s < 0.004) return h; const p = spot(Mc, i), d = ((p[0] - x) ** 2 + (p[1] - y) ** 2) / w; return d > 5 ? h : h + (24 - 0.8 * h) * s * Math.exp(-d); });
+    return (i) => { const h = lift(i, now); if (s < 0.004) return h; const p = spot(Mc, i), d = ((p[0] - x) ** 2 + (p[1] - y) ** 2) / w; return d > 5 ? h : h + (24 - 0.8 * h) * s * Math.exp(-d); };
   };
-  const light = (now) => data.depts.forEach((d, i) => { const g = +(d.k === (eyed != null ? C[eyed].k : PHONE && C[target].k)); if (lit[i].goal !== g) lit[i].to(g, now); });
+  // A department lights up in about 150 ms and is dark again in 80; at most the new one and the brightest old one show.
+  const light = (now) => {
+    const k = C[eyed ?? target].k, old = data.depts.map((d, i) => (d.k === k ? 0 : lit[i].at(now))), top = old.indexOf(Math.max(...old));
+    data.depts.forEach((d, i) => { const g = +(d.k === k); if (!g && i !== top) lit[i] = follow(24); else if (lit[i].goal !== g) { const x = lit[i].at(now); lit[i] = follow(g ? 24 : 60, 1, x); lit[i].to(g, now); } });
+  };
 
   return {
     setTarget(code, matches, now) {
@@ -107,7 +118,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       if (hand.on.at(now) < 0.02) { hand.x = follow(26, 1, x); hand.y = follow(26, 1, y); }
       hand.x.to(x, now); hand.y.to(y, now); hand.on.to(1, now);
       let best = null, min = 60;
-      heights(Mc, now).forEach((h, i) => { const p = spot(Mc, i, h), r = Math.hypot(p[0] - x, p[1] - y); if (r < min) { min = r; best = { code: C[i].code, x: p[0], y: p[1] }; } });
+      const high = standing(Mc, now); C.forEach((c, i) => { const p = spot(Mc, i, high(i)), r = Math.hypot(p[0] - x, p[1] - y); if (r < min) { min = r; best = { code: c.code, x: p[0], y: p[1] }; } });
       return best;
     },
     point(code, now) {
@@ -116,9 +127,10 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       marks.get(eyed)?.to(0, now); eyed = i; if (i != null) { if (!marks.has(i)) marks.set(i, follow(18)); marks.get(i).to(1, now); }
       const c = C[i ?? target]; look.th.to(near(c.th, S.th.x1 + look.th.at(now)) - S.th.x1, now); look.rad.to(c.rad - S.rad.x1, now); light(now);
     },
+    spot(code, now) { const i = idx[code]; if (i == null) return null; const { Mc } = pose(now), [x, y] = spot(Mc, i, standing(Mc, now)(i)); return { x, y }; },
     scroll(p, now) { for (const k in open) if (open[k].goal !== p) open[k].to(p, now); },
     draw(ctx, now) {
-      const { V, Mo, Mi, Mc, turn, th, rad } = pose(now), up = heights(Mc, now), U = PHONE ? ZOOM * 1.2 : ZOOM / 0.93;
+      const { V, Mo, Mi, Mc, turn, th, rad } = pose(now), high = standing(Mc, now), up = C.map((c, i) => high(i)), U = PHONE ? ZOOM * 1.2 : ZOOM / 0.93;
 
       const path = (pts, close) => { pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); if (close) ctx.closePath(); };
       const fill = (c, a = 1) => { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fill(); ctx.globalAlpha = 1; };
@@ -144,21 +156,21 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
         };
       };
       const rod = (pts, w) => { for (const [c, k, o] of [[INK, w, 0], [LINE, w - 2.4, 0], ["#E6EBEA", w * 0.42, -w / 9]]) { ctx.beginPath(); path(pts.map((p) => [p[0], p[1] + o])); line(c, k); } };
-      const cap = (M, a, r, z) => { for (const [s, c] of [[5.2, PAPER], [1.6, INK]]) { ctx.beginPath(); path(Array.from({ length: 20 }, (_, i) => { const [x, y] = polar(a, r), [u, v] = polar(i * 18, s); return flat(to(M, x + u, y + v, z)); }), true); fill(c, facing(M)); if (s > 2) line(INK, 1.1, facing(M)); } };
+      const cap = (M, a, r, z) => { const [x] = at(M, a, r, z); if (PHONE && (x < 14 || x > box.w - 14)) return; for (const [s, c] of [[5.2, PAPER], [1.6, INK]]) { ctx.beginPath(); path(Array.from({ length: 20 }, (_, i) => { const [x, y] = polar(a, r), [u, v] = polar(i * 18, s); return flat(to(M, x + u, y + v, z)); }), true); fill(c, facing(M)); if (s > 2) line(INK, 1.1, facing(M)); } };
 
       const dept = data.depts.find((d) => d.k === C[eyed ?? target].k);
       const outer = hoop(Mo, 366, 390, 24, "#EDF0EF", (ok) => { // one tick for every five courses, a long one for every 25
         for (const long of PHONE ? [true] : [false, true]) { ctx.beginPath(); for (const d of data.depts) for (let i = 0; i <= d.n; i += 5) { if ((i % 25 === 0) !== long) continue; const a = d.a + ((d.b - d.a) * i) / d.n; if (!ok(a)) continue; path([at(Mo, a, 366, 12), at(Mo, a, long ? 379 : 373, 12)]); } line(long ? INK : SOFT, long ? 1.1 : 0.8); }
       });
       const inner = hoop(Mi, 322, 352, 22, FACE, (ok) => {
-        if (!PHONE) for (const d of data.depts) { const a = (d.a + d.b) / 2 + ({ "01": -1.7, 46: 1.8, 23: 0.6 }[d.k] ?? 0); if (d.name && ok(a, 9)) text(Mi, d.name, a, 337, 11, `${d === dept ? 700 : 400} 14.5px "Hanken Grotesk"`, d === dept ? INK : MID); }
+        if (!PHONE) for (const d of data.depts) { const a = (d.a + d.b) / 2 + ({ "01": -1.7, 46: 1.8, 23: 0.6 }[d.k] ?? 0); if (d.name && ok(a, 9)) text(Mi, d.name, a, 337, 11, `${d === dept ? 700 : 400} 14.5px "Hanken Grotesk", sans-serif`, d === dept ? INK : MID); }
         for (const q of [0, 90, 180, 270]) if (ok(AXIS + q)) cap(Mi, AXIS + q, 337, 11);
       });
       const pins = (M, r0, r1, q, f) => { for (const a of [AXIS + q, AXIS + q + 180]) { const p = to(M, ...polar(a, r1), 0); if (seen(p, p) === f) rod([at(M, a, r0), at(M, a, r1)], 12 * U); } };
 
       ctx.save(); ctx.lineJoin = "round";
-      ctx.layer?.("Yoke"); rod(Array.from({ length: 61 }, (_, i) => { const u = i * 3 * T, [x, y] = polar(AXIS - 90, Math.cos(u) * 412); return flat(to(V, x, y, -Math.sin(u) * 412)); }), 15 * U);
-      ctx.layer?.("Outer ring, back"); pins(Mo, 390, 412, 90, false); outer(false); pins(Mo, 350, 367, 0, false);
+      const one = lone(); ctx.layer?.("Yoke"); if (!one) rod(Array.from({ length: 61 }, (_, i) => { const u = i * 3 * T, [x, y] = polar(AXIS - 90, Math.cos(u) * 412); return flat(to(V, x, y, -Math.sin(u) * 412)); }), 15 * U);
+      ctx.layer?.("Outer ring, back"); if (!one) { pins(Mo, 390, 412, 90, false); outer(false); pins(Mo, 350, 367, 0, false); }
       ctx.layer?.("Inner ring, back"); inner(false); pins(Mi, RC - 2, 323, 90, false);
 
       // --- card ---
@@ -168,7 +180,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       const band = (PHONE ? 270 : 281) * K;
       ctx.setLineDash([]); ctx.beginPath(); for (const d of data.depts) path([on_(d.a - 0.65, RC), on_(d.a - 0.65, band)]); line(INK, 1.1);
       data.depts.forEach((d, j) => {
-        const l = lit[j].at(now), n = Math.ceil((d.b - d.a) / 2), arc = Array.from({ length: n + 1 }, (_, i) => d.a - 0.65 + ((d.b - d.a + 1.3) * i) / n), a = (d.a + d.b) / 2, font = `700 ${PHONE ? 13 / ZOOM : 14}px "Hanken Grotesk"`, r = (band + RC) / 2;
+        const l = lit[j].at(now), n = Math.ceil((d.b - d.a) / 2), arc = Array.from({ length: n + 1 }, (_, i) => d.a - 0.65 + ((d.b - d.a + 1.3) * i) / n), a = (d.a + d.b) / 2, font = `700 ${PHONE ? 13 / ZOOM : 14}px "Hanken Grotesk", sans-serif`, r = (band + RC) / 2;
         if (l > 0.004) { ctx.beginPath(); path([...arc.map((a) => on_(a, RC)), ...arc.map((a) => on_(a, band)).reverse()], true); fill(INK, l); }
         if (d.b - d.a <= 5) return;
         text(Mc, d.k, a, r, TOP, font, d === dept ? INK : MID, 1 - (PHONE ? l : 0), turn); if (l < 0.004) return;
@@ -201,8 +213,8 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       ctx.beginPath(); disc(on_(0, 0, FLOAT + 2), 6.5 * BOLD); fill(FACE); line(INK, 1.5);
 
       ctx.layer?.("Inner ring, front"); pins(Mi, RC - 2, 323, 90, true); inner(true);
-      ctx.layer?.("Outer ring, front and bearings"); pins(Mo, 350, 367, 0, true); outer(true); pins(Mo, 390, 412, 90, true);
-      for (const a of [AXIS - 90, AXIS + 90]) { const p = at(V, a, 412); ctx.beginPath(); ctx.ellipse(p[0], p[1], 9 * U, 12 * U, 0, 0, 2 * Math.PI); fill("#D5DCDB"); line(INK, 1.2); ctx.beginPath(); ctx.ellipse(p[0] - 1, p[1] - 1, 4.5 * U, 6.5 * U, 0, 0, 2 * Math.PI); fill(FACE); line(INK, 1); }
+      ctx.layer?.("Outer ring, front and bearings"); if (!one) { pins(Mo, 350, 367, 0, true); outer(true); pins(Mo, 390, 412, 90, true);
+      for (const a of [AXIS - 90, AXIS + 90]) { const p = at(V, a, 412); ctx.beginPath(); ctx.ellipse(p[0], p[1], 9 * U, 12 * U, 0, 0, 2 * Math.PI); fill("#D5DCDB"); line(INK, 1.2); ctx.beginPath(); ctx.ellipse(p[0] - 1, p[1] - 1, 4.5 * U, 6.5 * U, 0, 0, 2 * Math.PI); fill(FACE); line(INK, 1); } }
       ctx.restore();
     },
   };
