@@ -59,7 +59,7 @@ const pick = async (k) => {
 const again = () => { const q = query || DEMO; v.setTarget("34753", null, clock - 1e6); clock += 1; go(q, true); };
 $("bar").innerHTML = LIST.map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="false">${t}<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3.2H9.8"/></svg></button>`).join("") + `<button type="button" id="slow" aria-pressed="false">Slow motion</button>`;
 $("bar").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; touched = true;
-  if (b.id === "slow") { speed = speed === 1 ? 0.25 : 1; b.setAttribute("aria-pressed", speed !== 1); } else if (b.dataset.v === name) again(); else location.hash = b.dataset.v; };
+  if (b.id === "slow") { speed = speed === 1 ? 0.325 : 1; b.setAttribute("aria-pressed", speed !== 1); } else if (b.dataset.v === name) again(); else location.hash = b.dataset.v; };
 addEventListener("hashchange", () => pick(location.hash.slice(1)));
 addEventListener("keydown", (e) => { if (e.target.tagName !== "INPUT" && !e.metaKey && !e.ctrlKey && !e.altKey && LIST[+e.key - 1]) location.hash = LIST[+e.key - 1][0]; });
 

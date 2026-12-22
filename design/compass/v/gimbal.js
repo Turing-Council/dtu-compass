@@ -5,30 +5,20 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const PHONE = box.phone, T = Math.PI / 180, EYE = 1700, K = 0.95, RC = 320 * K, AXIS = 8, LIFT = 17, FLOAT = 30, BOLD = PHONE ? 1.5 : 1;
   const INK = "#10171A", MID = "#465257", SOFT = "#5F6C71", LINE = "#A9B4B5", RED = "#DE2C18", PAPER = "#F5F7F6", FACE = "#FCFDFC";
   const VIEW = PHONE ? { x: 8, y: -5 } : { x: 18, y: -5 };
-  // One spring per moving part for the search: rest angle, frequency (rad/s), damping, kick (deg/s, spread over about 0.1 s), sway (deg, ms).
-  const PARTS = {
-    outer: { rest: 12, w: 3.7, z: 0.5, kick: 60, sway: 0.7, ms: 11300 },
-    inner: { rest: -10, w: 4.7, z: 0.46, kick: 65, sway: 0.6, ms: 9100 },
-    card: { rest: -1, w: 6.6, z: 0.4, kick: -70, sway: 0.45, ms: 7700 },
-  };
+  // How the three parts hang. After a search the rings tip a little towards the found course and stay there; the card mostly holds level.
+  const REST = { outer: 12, inner: -10, card: -1 }, TIP = PHONE ? 0 : 5;
+  const hang = (i) => { const u = TIP * Math.sin(C[i].th * T), v = -TIP * Math.cos(C[i].th * T); return { outer: REST.outer - v, inner: REST.inner + 1.4 * u, card: REST.card + 0.7 * v }; };
   // What the cursor pushes: the outer ring most and first, the inner ring later, the card least and last. x = about the yoke, y = about the upright.
-  const PUSHED = PHONE ? 16 : 19, lean = { ox: follow(10, 0.6), oy: follow(10, 0.6), iy: follow(6.5, 0.6), cx: follow(6, 0.7) };
-  const open = { outer: follow(10, 0.6), inner: follow(7.5, 0.6), card: follow(6, 0.65) }; // the scroll, as each part feels it
-  const felt = (k, now, most) => { const g = open[k].goal; return g + most * Math.tanh((open[k].at(now) - g) / most); }; // swings on behind the scroll, but never lags by more than `most`
+  const PUSHED = PHONE ? 16 : 19, lean = { ox: follow(13), oy: follow(13), iy: follow(9), cx: follow(7.5) };
+  const open = { outer: follow(13), inner: follow(10), card: follow(8) }; // the scroll, as each part feels it
+  const felt = (k, now, most) => { const g = open[k].goal; return g + most * Math.tanh((open[k].at(now) - g) / most); }; // trails the scroll, but never by more than `most`
   const C = data.courses, idx = Object.fromEntries(C.map((c, i) => [c.code, i])), home = idx["34753"];
-  const spring = (x, w, z) => ({ x0: x, x1: x, v0: 0, f: 0, w, z }), PUSH = 9;
-  const swing = (s, ms) => { // damped spring under a fading push f, in closed form: [value, speed per second, push left]
-    const t = Math.max(0, ms) / 1000, a = s.z * s.w, q = s.w * Math.sqrt(1 - s.z * s.z), k = s.f / (PUSH * PUSH - 2 * a * PUSH + s.w * s.w), g = Math.exp(-PUSH * t);
-    const d = s.x0 - s.x1 - k, B = (s.v0 + k * PUSH + a * d) / q, e = Math.exp(-a * t), c = Math.cos(q * t), n = Math.sin(q * t);
-    return [s.x1 + k * g + e * (d * c + B * n), e * (q * (B * c - d * n) - a * (d * c + B * n)) - k * PUSH * g, s.f * g];
-  };
   // The phone sees the lower half of the card, so there the card turns until the course is near 6 o'clock.
   const heading = (i) => (PHONE ? 180 + 24 * Math.sin(C[i].rad) - C[i].th : 0);
-  const S = { th: spring(C[home].th, 6.6, 0.55), rad: spring(C[home].rad, 7, 0.85), turn: spring(heading(home), 4.2, 0.72) };
-  for (const k in PARTS) S[k] = spring(PARTS[k].rest, PARTS[k].w, PARTS[k].z);
+  const at0 = hang(home), PACE = PHONE ? 6 : 9, S = { th: follow(PACE, C[home].th), rad: follow(PACE, C[home].rad), turn: follow(PACE, heading(home)), outer: follow(5, at0.outer), inner: follow(6, at0.inner), card: follow(7, at0.card) };
   let t0 = 0, target = home, on = new Set([home]), eyed = null;
   // The quick look: needle offset from the search, how much each eyed course stands out, how much each department is lit, and the cursor itself.
-  const look = { th: follow(20), rad: follow(20) }, marks = new Map(), lit = data.depts.map((d) => follow(24, 1, +(d.k === C[home].k)));
+  const look = { th: follow(20), rad: follow(20) }, marks = new Map(), lit = data.depts.map((d) => follow(24, +(d.k === C[home].k)));
   const hand = { x: follow(26), y: follow(26), on: follow(12) };
   // Per course: shade and lift, from -> to, so an interrupted change goes on from what is on screen.
   const shade0 = new Float32Array(C.length).fill(0.78), shade1 = shade0.slice(), lift0 = new Float32Array(C.length), lift1 = lift0.slice(), wait = new Float32Array(C.length);
@@ -36,9 +26,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const clamp = (u) => Math.max(0, Math.min(1, u)), smooth = (u) => ((u = clamp(u)), u * u * (3 - 2 * u));
   const eye = (i, now) => marks.get(i)?.at(now) ?? 0;
   const shade = (i, now) => { const s = shade0[i] + (shade1[i] - shade0[i]) * smooth((now - t0) / 380); return s + (1 - s) * eye(i, now); };
-  const lift = (i, now) => { const u = clamp((now - t0 - wait[i]) / 520), e = 1 - Math.pow(1 - u, 3) * (1 - 1.1 * u), h = lift0[i] + (lift1[i] - lift0[i]) * e; return h + (FLOAT - h) * eye(i, now); };
-  // Ten minutes without a search and the water is still. Reduced motion asks for a far later time, so it gets the same calm.
-  const awake = (t) => 1 - smooth((t - 6e5) / 6e4);
+  const lift = (i, now) => { const u = clamp((now - t0 - wait[i]) / 520), e = 1 - (1 - u) ** 4, h = lift0[i] + (lift1[i] - lift0[i]) * e; return h + (FLOAT - h) * eye(i, now); };
 
   // --- 3D ---
   let CX, CY, ZOOM;
@@ -64,24 +52,23 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
 
   // Where every part is at `now`. Also sets the view (CX, CY, ZOOM).
   const pose = (now) => {
-    const calm = awake(now - t0), part = (k) => { const o = PARTS[k]; return swing(S[k], now - t0)[0] + calm * o.sway * Math.sin((now / o.ms) * 2 * Math.PI + o.w); };
-    const R = PARTS, ox = lean.ox.at(now), oy = lean.oy.at(now), turn = swing(S.turn, now - t0)[0], one = lone(), up = felt("outer", now, PHONE ? 0.05 : 0.04);
-    const [a, b, c] = [part("outer") + ox, part("inner") + lean.iy.at(now) - oy, part("card") + lean.cx.at(now) - ox + carried(R.outer.rest, R.inner.rest)], V = mul(rx(VIEW.x), ry(VIEW.y + oy));
+    const part = (k) => S[k].at(now), ox = lean.ox.at(now), oy = lean.oy.at(now), turn = part("turn"), one = lone(), up = felt("outer", now, PHONE ? 0.05 : 0.04);
+    const [a, b, c] = [part("outer") + ox, part("inner") + lean.iy.at(now) - oy, part("card") + lean.cx.at(now) - ox + carried(REST.outer, REST.inner)], V = mul(rx(VIEW.x), ry(VIEW.y + oy));
     const unfold = (at) => { // the rings with each part opened as far as at(part) says
       const p = (k) => { const u = at(k); return u * (1.7 - 0.7 * u); }, oa = 62 * p("outer"), ib = -38 * p("inner"), Mo = mul(V, about(rx(a + oa))), Mi = mul(Mo, about(ry(b + ib)));
-      return { Mo, Mi, Mc: mul(Mi, about(rx(c + 4 * p("card") - carried(R.outer.rest + oa, R.inner.rest + ib)))) };
+      return { Mo, Mi, Mc: mul(Mi, about(rx(c + 4 * p("card") - carried(REST.outer + oa, REST.inner + ib)))) };
     };
     const foot = (M, r) => { let y = -1e9; for (let a = 90; a <= 270; a += 5) for (const z of [12, -12]) { const q = to(M, ...polar(a, r), z); y = Math.max(y, (q[1] * EYE) / (EYE - q[2])); } return y; };
     const low = (m) => Math.max(one ? 0 : foot(m.Mo, 390), foot(m.Mi, 352), foot(m.Mc, RC));
     const { Mo, Mi, Mc: M } = unfold((k) => felt(k, now, 0.35)), Mc = mul(M, rz(turn));
-    // What slides over the hero pushes the instrument up ahead of it. After a jump the rings may still be swinging, but the lowest edge stays near its place.
+    // What slides over the hero pushes the instrument up ahead of it. After a jump the rings may still be moving, but the lowest edge stays near its place.
     const off = low(unfold((k) => open[k].goal)) - low({ Mo, Mi, Mc }), drop = off - 20 * Math.tanh(off / 20);
     if (!PHONE) { ZOOM = 0.93 * (1 - 0.2 * up); CX = 1028; CY = 344 - 215 * up + drop * ZOOM; }
     else { // hung from the top: the lower rim ends 10 px above the title, and moves up rather than into it
-      const Ro = mul(mul(rx(VIEW.x), ry(VIEW.y)), about(rx(R.outer.rest))), rest = one ? foot(mul(Ro, about(ry(R.inner.rest))), 352) : foot(Ro, 390), over = Math.max(0, (one ? foot(Mi, 352) : foot(Mo, 390)) - rest);
+      const Ro = mul(mul(rx(VIEW.x), ry(VIEW.y)), about(rx(REST.outer))), rest = one ? foot(mul(Ro, about(ry(REST.inner))), 352) : foot(Ro, 390), over = Math.max(0, (one ? foot(Mi, 352) : foot(Mo, 390)) - rest);
       ZOOM = one ? 0.56 + (box.h - 210) * 0.0015 : Math.min(0.63, 0.53 + (box.h - 240) * 0.0011); CX = box.w / 2; CY = box.h * (1 - 0.88 * up + 0.26 * up * up) - 10 - (rest + (over * over) / (over + 6) - drop) * ZOOM;
     }
-    return { V, Mo, Mi, Mc, turn, th: swing(S.th, now - t0)[0] + look.th.at(now), rad: swing(S.rad, now - t0)[0] + look.rad.at(now) };
+    return { V, Mo, Mi, Mc, turn, th: S.th.at(now) + look.th.at(now), rad: S.rad.at(now) + look.rad.at(now) };
   };
   // How far each course stands out of the card: the search and the quick look, then the hill under the cursor.
   const standing = (Mc, now) => {
@@ -91,20 +78,17 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   // A department lights up in about 150 ms and is dark again in 80; at most the new one and the brightest old one show.
   const light = (now) => {
     const k = C[eyed ?? target].k, old = data.depts.map((d, i) => (d.k === k ? 0 : lit[i].at(now))), top = old.indexOf(Math.max(...old));
-    data.depts.forEach((d, i) => { const g = +(d.k === k); if (!g && i !== top) lit[i] = follow(24); else if (lit[i].goal !== g) { const x = lit[i].at(now); lit[i] = follow(g ? 24 : 60, 1, x); lit[i].to(g, now); } });
+    data.depts.forEach((d, i) => { const g = +(d.k === k); if (!g && i !== top) lit[i] = follow(24); else if (lit[i].goal !== g) { const x = lit[i].at(now); lit[i] = follow(g ? 24 : 60, x); lit[i].to(g, now); } });
   };
 
   return {
     setTarget(code, matches, now) {
-      const t = now - t0, next = idx[code];
+      const next = idx[code], tip = hang(next);
       for (let i = 0; i < C.length; i++) { const s = shade(i, now), h = lift(i, now); shade0[i] = s; lift0[i] = h; }
-      for (const k in S) { [S[k].x0, S[k].v0, S[k].f] = swing(S[k], t); }
-      for (const k in look) { S[k].x0 += look[k].at(now); S[k].v0 += look[k].v(now); look[k] = follow(20); } // the search takes over from a quick look
+      for (const k in look) { const s = S[k], q = look[k], x = s.at(now) + q.at(now); S[k] = follow(PACE, x); S[k].to(k === "th" ? near(C[next].th, x) : C[next].rad, now, s.v(now) + q.v(now)); look[k] = follow(20); } // the search takes over from a quick look
       marks.clear(); eyed = null;
-      const turn = ((C[next].th - S.th.x0) % 360 + 540) % 360 - 180, push = 0.6 + 0.4 * Math.min(1, Math.abs(turn) / 120);
-      S.th.x1 = S.th.x0 + turn; S.rad.x1 = C[next].rad; S.turn.x1 = near(heading(next), S.turn.x0); S.th.f += 75 * PUSH * Math.max(0, 1 - Math.abs(turn) / 45); // already there: it still checks, and comes back
-      // The heavy outer ring always dips forward and the card leans back against it; the inner ring rolls the way the needle turns.
-      for (const k in PARTS) { const j = PARTS[k].kick * PUSH, m = Math.abs(j) * 1.6; S[k].f = Math.max(-m, Math.min(m, S[k].f + j * push * (k !== "inner" ? 1 : turn < 0 ? -1 : 1.5))); }
+      S.turn.to(near(heading(next), S.turn.at(now) + S.th.at(now) - S.th.goal), now); // on a phone the needle and the card turn as one, so the needle never swings out and back
+      for (const k in tip) S[k].to(tip[k], now);
       target = next; t0 = now; on = new Set((matches ?? [code]).map((c) => idx[c]).filter((i) => i != null)); on.add(next); light(now);
       for (let i = 0; i < C.length; i++) {
         const hit = on.has(i), away = Math.abs(((C[i].th - C[next].th) % 360 + 540) % 360 - 180);
@@ -115,7 +99,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       const { Mc } = pose(now), x = nx * box.w, y = ny * box.h, u = (x - CX) / (400 * ZOOM), v = (y - CY) / (400 * ZOOM), d = Math.hypot(u, v), hold = nx == null ? 0 : smooth((1.7 - d) / 0.7) / Math.max(1, d);
       for (const [k, g] of [["ox", -v], ["oy", u], ["iy", u * 0.45], ["cx", -v * 0.25]]) lean[k].to(g * PUSHED * hold, now); // the side under the cursor goes down
       if (nx == null || d > 1) { hand.on.to(0, now); return null; }
-      if (hand.on.at(now) < 0.02) { hand.x = follow(26, 1, x); hand.y = follow(26, 1, y); }
+      if (hand.on.at(now) < 0.02) { hand.x = follow(26, x); hand.y = follow(26, y); }
       hand.x.to(x, now); hand.y.to(y, now); hand.on.to(1, now);
       let best = null, min = 60;
       const high = standing(Mc, now); C.forEach((c, i) => { const p = spot(Mc, i, high(i)), r = Math.hypot(p[0] - x, p[1] - y); if (r < min) { min = r; best = { code: c.code, x: p[0], y: p[1] }; } });
@@ -125,7 +109,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       const i = code == null ? null : idx[code] ?? null; if (i === eyed) return;
       for (const [k, m] of marks) if (!m.goal && m.at(now) < 0.002) marks.delete(k);
       marks.get(eyed)?.to(0, now); eyed = i; if (i != null) { if (!marks.has(i)) marks.set(i, follow(18)); marks.get(i).to(1, now); }
-      const c = C[i ?? target]; look.th.to(near(c.th, S.th.x1 + look.th.at(now)) - S.th.x1, now); look.rad.to(c.rad - S.rad.x1, now); light(now);
+      const c = C[i ?? target]; look.th.to(near(c.th, S.th.goal + look.th.at(now)) - S.th.goal, now); look.rad.to(c.rad - S.rad.goal, now); light(now);
     },
     spot(code, now) { const i = idx[code]; if (i == null) return null; const { Mc } = pose(now), [x, y] = spot(Mc, i, standing(Mc, now)(i)); return { x, y }; },
     scroll(p, now) { for (const k in open) if (open[k].goal !== p) open[k].to(p, now); },

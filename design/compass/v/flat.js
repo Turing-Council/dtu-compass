@@ -3,13 +3,13 @@ import { follow, near } from "./motion.js";
 export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const T = Math.PI / 180, INK = "#10171A", RED = "#DE2C18", PAPER = "#F5F7F6", by = Object.fromEntries(data.courses.map((c) => [c.code, c]));
   const clamp = (u) => Math.min(1, Math.max(0, u)), phone = box.phone, K = phone ? 0.75 : 1, R = 320 * K, FIT = phone ? 0.52 : 0.36;
-  const redo = (f, w, z, goal, now) => { const g = follow(w, z, f.at(now)); g.to(goal, now, f.v(now)); return g; }; // same place and speed, other weight
+  const redo = (f, w, goal, now) => { const g = follow(w, f.at(now)); g.to(goal, now, f.v(now)); return g; }; // same place and speed, other weight
 
-  let found = by["34753"], seen = null, hit = null, top = 0, fade = follow(10), card = follow(6.5, 0.82), th = follow(8, 0.55, found.th), rad = follow(14, 1, found.rad * K);
-  const roll = follow(11, 0.62), on = follow(14), mx = follow(26, 1), my = follow(26, 1), lx = follow(9, 0.7), ly = follow(9, 0.7), lit = data.depts.map((d) => follow(16, 1, +(d.k === found.k)));
+  let found = by["34753"], seen = null, hit = null, top = 0, fade = follow(10), th = follow(11, found.th), rad = follow(14, found.rad * K);
+  const roll = follow(15), on = follow(14), mx = follow(26), my = follow(26), lx = follow(11), ly = follow(11), lit = data.depts.map((d) => follow(16, +(d.k === found.k)));
   const light = (k, now) => data.depts.forEach((d, i) => { if (lit[i].goal !== +(d.k === k)) lit[i].to(+(d.k === k), now); });
   const rest = (c) => (phone ? 180 + (c.th > 180 ? -16 : 16) - c.th : 0); // phone: the card turns until the course hangs low on the screen
-  card = follow(6.5, 0.82, rest(found));
+  const card = follow(7.5, rest(found));
 
   // Where things are at this moment. d = distance in from the rim, a = angle on the card. k = 1 is a circle, k = 0 a straight line.
   function pose(now) {
@@ -30,11 +30,11 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     let best = null, d0 = 60; for (const c of data.courses) { const [a, b] = p.map(c.th, R - c.rad * K), d = Math.hypot(a - x, b - y); if (d < d0) { d0 = d; best = { code: c.code, x: a, y: b }; } }
     return best;
   }
-  function aim(c, now, w, z) { th = redo(th, w, z, near(c.th, th.at(now)), now); rad = redo(rad, Math.max(w, 14), 1, c.rad * K, now); light(c.k, now); }
-  function point(code, now) { const c = code == null ? null : by[code]; if (c === seen || (code != null && !c)) return; seen = c; c ? aim(c, now, 21, 1) : aim(found, now, 13, 0.72); }
+  function aim(c, now, w) { th = redo(th, w, near(c.th, th.at(now)), now); rad = redo(rad, phone ? w : Math.max(w, 14), c.rad * K, now); light(c.k, now); }
+  function point(code, now) { const c = code == null ? null : by[code]; if (c === seen || (code != null && !c)) return; seen = c; c ? aim(c, now, 21) : aim(found, now, 16); }
   function setTarget(code, matches, now) {
-    found = by[code]; seen = null; aim(found, now, 8, 0.55); card.to(near(rest(found), card.at(now)), now);
-    const was = fade.at(now); hit = matches && new Set(matches); fade = follow(10, 1, hit ? was : 0); fade.to(+!!hit, now);
+    found = by[code]; seen = null; card.to(near(rest(found), card.at(now) + th.at(now) - near(found.th, th.at(now))), now); aim(found, now, phone ? 7.5 : 11); // on a phone the needle and the card turn as one
+    const was = fade.at(now); hit = matches && new Set(matches); fade = follow(10, hit ? was : 0); fade.to(+!!hit, now);
   }
 
   function draw(ctx, now) {

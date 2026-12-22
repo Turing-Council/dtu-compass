@@ -24,7 +24,7 @@ form:focus-within{outline:2px solid var(--red);outline-offset:2px}
 header{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top,0px) max(20px,4.45vw,calc(50vw - 656px)) 0}
 .head{height:var(--head);display:flex;align-items:center;gap:10px}
 .word{font-size:21px;white-space:nowrap;letter-spacing:-.02em}.word i{font-style:normal;font-weight:500;color:var(--ink3)}
-.mark{flex:none}.mark g{transition:transform .45s cubic-bezier(.3,1.25,.4,1)}
+.mark{flex:none}.mark g{transition:transform .45s var(--out)}
 .mini{margin-left:22px;width:min(420px,100%);height:44px;padding:0 14px;border-width:1px;opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .16s,transform .2s var(--out),visibility 0s .2s}
 .past .mini{opacity:1;visibility:visible;transform:none;transition-delay:0s}
 .mini input{font-size:16px;height:42px}

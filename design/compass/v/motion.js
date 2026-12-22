@@ -1,16 +1,14 @@
-// A value that chases its goal like a damped spring. Closed form: at(now) depends only on `now` and the last to(),
+// A value that glides to its goal and never passes it. Closed form: at(now) depends only on `now` and the last to(),
 // and to() starts from where the value is, with the speed it has, so it can be redirected at any moment.
-// w = stiffness in rad/s (8 slow and heavy, 14 calm, 24 quick), z = damping (1 no overshoot, .6 lively).
-export const follow = (w, z = 1, x0 = 0) => {
-  let v0 = 0, goal = x0, t0 = 0;
-  const state = (now) => {
-    const t = Math.max(0, now - t0) / 1000, d = x0 - goal, e = Math.exp(-z * w * t);
-    if (z >= 1) { const c = v0 + w * d; return [goal + (d + c * t) * Math.exp(-w * t), (v0 - w * c * t) * Math.exp(-w * t)]; }
-    const q = w * Math.sqrt(1 - z * z), b = (v0 + z * w * d) / q, cs = Math.cos(q * t), sn = Math.sin(q * t);
-    return [goal + e * (d * cs + b * sn), e * ((b * q - z * w * d) * cs - (d * q + z * w * b) * sn)];
-  };
+// w = stiffness in rad/s (8 slow and heavy, 14 calm, 24 quick). There is no bounce setting on purpose.
+export const follow = (w, x0 = 0) => {
+  let v0 = 0, goal = x0, t0 = 0, k = w;
+  const state = (now) => { const t = Math.max(0, now - t0) / 1000, d = x0 - goal, c = v0 + k * d, e = Math.exp(-k * t); return [goal + (d + c * t) * e, (v0 - k * c * t) * e]; };
   return {
-    to(g, now, kick = 0) { [x0, v0] = state(now); v0 += kick; goal = g; t0 = now; }, // kick = extra speed, units per second
+    to(g, now, more = 0) { // more = speed to add, units per second
+      [x0, v0] = state(now); v0 += more; goal = g; t0 = now; const d = g - x0; k = w;
+      if (v0 * d >= 0) { if (d) k = Math.min(4 * w, Math.max(w, v0 / d)); if (Math.abs(v0) > k * Math.abs(d)) v0 = k * d; } // arriving too fast: brake harder instead of shooting past
+    },
     at: (now) => state(now)[0], v: (now) => state(now)[1], get goal() { return goal; },
   };
 };

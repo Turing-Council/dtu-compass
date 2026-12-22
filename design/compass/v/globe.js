@@ -38,17 +38,17 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const drive = (now) => { const g = span(cs[found]) * (1 - (1 - page) ** 2); if (roll.goal !== g) { roll.to(g, now); ringRoll.to(g, now); } };
 
   let page = 0, found = by["34753"], quick = null, t0 = -1e9, dim0 = 0, dim1 = 0, L0 = cs.map((_, i) => +(i === found)), L1 = L0, shape = "";
-  const a0 = aim(cs[found], 0), tx = follow(5.5, 0.68, a0[0]), ty = follow(5.5, 0.68, a0[1]), spin = follow(5, 0.8, a0[2]);
-  let th = follow(7.5, 0.65, cs[found].th), len = follow(7.5, 0.85, cs[found].rad), qth = th, qlen = len; // the search needle, and the quick look laid over it
-  const look = follow(24), here = follow(14), lx = follow(7, 0.7), ly = follow(7, 0.7), rx = follow(12, 0.6), ry = follow(12, 0.6), roll = follow(15, 0.8), ringRoll = follow(9, 0.55);
-  let mx = follow(45), my = follow(45); const big = new Map([[found, follow(20, 1, 1)]]); // the course the needle is on is the biggest dot
+  const a0 = aim(cs[found], 0), tx = follow(7, a0[0]), ty = follow(7, a0[1]), spin = follow(8, a0[2]);
+  let th = follow(10, cs[found].th), len = follow(8.5, cs[found].rad), qth = th, qlen = len; // the search needle, and the quick look laid over it
+  const look = follow(24), here = follow(14), lx = follow(9), ly = follow(9), rx = follow(16), ry = follow(16), roll = follow(18), ringRoll = follow(12.5);
+  let mx = follow(45), my = follow(45); const big = new Map([[found, follow(20, 1)]]); // the course the needle is on is the biggest dot
   const mark = (i, now) => { if (!big.has(i)) big.set(i, follow(20)); for (const [k, f] of big) { if (f.goal !== +(k === i)) f.to(+(k === i), now); if (!f.goal && k !== i && Math.abs(f.at(now)) < 1e-4) big.delete(k); } };
 
   const needle = (now) => { const u = look.at(now); return [mix(th.at(now), qth.at(now), u), mix(len.at(now), qlen.at(now), u)]; };
   const dim = (now) => mix(dim0, dim1, smooth((now - t0) / 350));
   const lift = (i, now) => mix(L0[i], L1[i], smooth((now - t0 - 80 - cs[i].rad * 1.6) / 380)); // pins rise from the pole outwards
   const pose = (now) => {
-    const idle = 1 - smooth((now - 6e4) / 3e4), x = tx.at(now) + idle * 0.012 * Math.sin(now / 5200), y = ty.at(now) + idle * 0.009 * Math.sin(now / 7100), s = spin.at(now), { R, W } = frame(), rolled = roll.at(now), calm = 1 - 0.75 * smooth(rolled / (30 * T)); // the further it rolls, the less it leans
+    const x = tx.at(now), y = ty.at(now), s = spin.at(now), { R, W } = frame(), rolled = roll.at(now), calm = 1 - 0.75 * smooth(rolled / (30 * T)); // the further it rolls, the less it leans
     const ball = turn(x + calm * lx.at(now), y + calm * ly.at(now), rolled, s), ring = turn(x + calm * rx.at(now), y + calm * ry.at(now), rolled + 9 * T * Math.tanh((ringRoll.at(now) - rolled) / (9 * T)), s), fold = mix(FLARE, 22 * T, smooth((0.85 - ring.Z[2]) / 0.7)), off = Math.hypot(...ball.Z.map((v, i) => v - ring.Z[i])), gap = 1 + Math.min(0.07, 0.35 * off);
     // The lower edge, ball or ring, closes just above what lies below: the list, or the title on a phone.
     const cx = box.phone ? box.w / 2 : box.w - 396, cy = box.h - 10 - (box.phone ? drop(ring.Z[1], gap) : drop(turn(x, y, rolled, 0).Z[1]));
@@ -69,16 +69,16 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       if (by[code] == null) return;
       const D = dim(now), [n0, l0] = needle(now), [n1, l1] = needle(now + 1); L0 = cs.map((_, i) => lift(i, now)); dim0 = D; dim1 = +!!matches; t0 = now; found = by[code];
       const on = new Set(matches ?? [code]); on.add(code); L1 = cs.map((c) => +on.has(c.code));
-      const c = cs[found], a = aim(c, spin.at(now)), to = near(c.th, n0), tap = Math.max(0, 1 - Math.abs(to - n0) / 30); // a short way is taken with a tap, so it still reads as an answer
-      tx.to(a[0], now, 0.6 * tap); ty.to(a[1], now, 0.4 * tap); spin.to(a[2], now);
-      th = follow(box.phone ? 6 : 7.5, 0.65, n0); th.to(to, now, (n1 - n0) * 1000 - 130 * tap); len = follow(7.5, 0.85, l0); len.to(c.rad, now, (l1 - l0) * 1000);
-      look.to(0, now); qth = follow(26, 1, n0); qlen = follow(26, 1, l0); mark(found, now); drive(now);
+      const c = cs[found], to = near(c.th, n0), a = aim(c, spin.at(now) + n0 - to); // on a phone the needle and the globe turn as one, so the needle never swings out and back
+      tx.to(a[0], now); ty.to(a[1], now); spin.to(a[2], now);
+      th = follow(box.phone ? 8 : 10, n0); th.to(to, now, (n1 - n0) * 1000); len = follow(8.5, l0); len.to(c.rad, now, (l1 - l0) * 1000);
+      look.to(0, now); qth = follow(26, n0); qlen = follow(26, l0); mark(found, now); drive(now);
     },
     pointer(nx, ny, now) {
       const P = pose(now), x = nx * box.w - P.cx, y = ny * box.h - P.cy, far = nx == null ? 9 : Math.hypot(x, y) / P.R, on = far < 1 + (P.W * 0.9) / P.R, near = 1 - smooth((far - 1) / 0.9);
       const gx = near * Math.max(-1.1, Math.min(1.1, x / P.R)) * 9 * T, gy = near * Math.max(-1.1, Math.min(1.1, y / P.R)) * 8 * T;
       if (near ? 1 : lx.goal || ly.goal) { lx.to(gx, now); ly.to(gy, now); rx.to(1.75 * gx, now); ry.to(1.75 * gy, now); }
-      if (on) { if (here.at(now) < 1e-3) { mx = follow(45, 1, x + P.cx); my = follow(45, 1, y + P.cy); } else { mx.to(x + P.cx, now); my.to(y + P.cy, now); } }
+      if (on) { if (here.at(now) < 1e-3) { mx = follow(45, x + P.cx); my = follow(45, y + P.cy); } else { mx.to(x + P.cx, now); my.to(y + P.cy, now); } }
       if (here.goal !== +on) here.to(+on, now);
       if (!on) return null;
       let best = null, d = 60;
@@ -88,7 +88,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     point(code, now) {
       const i = by[code] ?? null; if (i === quick) return; quick = i; mark(i ?? found, now);
       if (i == null) return look.to(0, now);
-      const [a, l] = needle(now), c = cs[i]; if (look.at(now) < 1e-4) { qth = follow(26, 1, a); qlen = follow(26, 1, l); }
+      const [a, l] = needle(now), c = cs[i]; if (look.at(now) < 1e-4) { qth = follow(26, a); qlen = follow(26, l); }
       qth.to(near(c.th, qth.at(now)), now); qlen.to(c.rad, now); look.to(1, now);
     },
     spot(code, now) {

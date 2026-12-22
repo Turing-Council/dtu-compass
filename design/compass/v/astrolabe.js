@@ -25,16 +25,17 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const ga = (g) => (phone ? 180 + DIAL * (1 - g / 6) : 315 + (g / 12) * 270); // grade 0 to 12 on the hub dial
 
   let target = by["34753"], base = HOME - target.th, p = 0, quick = null, free = null, clamped = false, t0 = -1e9, soon = [];
-  const plate = follow(9.5, 0.82, base), grade = follow(10, 0.82, base), dept = follow(30, 0.7, base), lens = follow(23, 0.8, target.rad), hand = follow(15, 0.7, target.avg), shown = follow(14, 1, 1);
-  const code = [...target.code].map((x) => follow(20, 0.85, ABC.indexOf(x))), lit = data.depts.map((d) => ({ d, f: follow(24, 1, +(d.k === target.k)) })), marks = new Map([[target, follow(18, 1, 1)]]);
-  const px = follow(9, 0.8), py = follow(9, 0.8), held = follow(12, 0.8); // plate parallax, and how firmly the rule is held
+  const plate = follow(11, base), grade = follow(11.5, base), dept = follow(26, base), lens = follow(27, target.rad), hand = follow(18, target.avg), shown = follow(14, 1);
+  const code = [...target.code].map((x) => follow(23, ABC.indexOf(x))), lit = data.depts.map((d) => ({ d, f: follow(24, +(d.k === target.k)) })), marks = new Map([[target, follow(18, 1)]]);
+  const px = follow(10.5), py = follow(10.5), held = follow(14); // plate parallax, and how firmly the rule is held
 
   // The rule is fixed to the case (waiting for a search to bring its answer), or glued to the plate while it points at a course there.
-  let rule = follow(26, 0.9, HOME), glued = false;
+  let rule = follow(28, HOME), glued = false;
   const angle = (now) => rule.at(now) + (glued ? plate.at(now) : 0);
-  function aim(a, glue, now, kick = 0) {
-    if (glue !== glued) { const s = glue ? -1 : 1, x = rule.at(now) + s * plate.at(now); kick += rule.v(now) + s * plate.v(now); rule = follow(26, 0.9, x); glued = glue; }
-    rule.to(near(a, rule.at(now)), now, kick);
+  function aim(a, glue, now) {
+    let v = 0;
+    if (glue !== glued) { const s = glue ? -1 : 1, x = rule.at(now) + s * plate.at(now); v = rule.v(now) + s * plate.v(now); rule = follow(28, x); glued = glue; }
+    rule.to(near(a, rule.at(now)), now, v);
   }
 
   // Goals of the scroll: the plate lifts the found course and the rule, the grade ring turns the other way, the department ring follows in clicks.
@@ -42,8 +43,8 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const nearest = (x, y, a, max) => { const c = Math.cos(a * T), s = Math.sin(a * T), u = x * c + y * s, v = y * c - x * s; let best = null, d = max * max; for (const q of pts) { if (q.off) continue; const e = (q.x - u) ** 2 + (q.y - v) ** 2; if (e < d) { d = e; best = q; } } return best?.c; };
   const run = (now) => { while (soon[0]?.t <= now) { const s = soon.shift(); s.go(s.t); } }; // the later stages of a search
 
-  function steer(now, kick) {
-    if (quick) aim(quick.th, true, now); else if (free) aim(free.a, false, now); else if (clamped) aim(target.th, true, now); else aim(HOME + turn(), false, now, kick);
+  function steer(now) {
+    if (quick) aim(quick.th, true, now); else if (free) aim(free.a, false, now); else if (clamped) aim(target.th, true, now); else aim(HOME + turn(), false, now);
     held.to(quick || free ? 1 : 0, now);
   }
   const readLens = (now) => lens.to(!quick && free ? free.rad : (quick ?? target).rad, now), readHand = (now) => { const { avg } = quick ?? target; if (avg != null) hand.to(avg, now); shown.to(+(avg != null), now); };
@@ -58,7 +59,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
 
   function setTarget(to, matches, now) {
     run(now); layout();
-    const c = by[to], f = ease((now - t0) / 320), hits = matches && new Set(matches), was = base;
+    const c = by[to], f = ease((now - t0) / 320), hits = matches && new Set(matches);
     base = near(HOME - c.th, base); target = c; t0 = now; free = null; clamped = false; if (quick !== c) quick = null; // a clicked course keeps the rule and rides home with it
     for (const q of pts) { q.a0 += (q.a1 - q.a0) * f; q.m0 += (q.m1 - q.m0) * f; const on = hits?.has(q.c.code); q.a1 = !hits ? 0.8 : on ? 1 : 0.2; q.m1 = on ? 1 : 0; q.off = phone && !on && q.c.students < 40; }
     mark(now); steer(now); soon = [];
@@ -67,7 +68,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     const from = dept.at(now), end = deptGoal(now), dir = Math.sign(end - from), len = Math.abs(end - from);
     const stops = data.depts.map((d) => ((((HOME - mid[d.k] - from) * dir) % 360) + 360) % 360).filter((s) => s > 4 && s < len - 4).sort((a, b) => a - b), gap = Math.min(80, 560 / (stops.length + 1));
     [...stops, len].forEach((s, i) => at(i * gap, (t) => dept.to(from + dir * s, t)));
-    at(110, (t) => grade.to(gradeGoal(), t)); at(230, (t) => { plate.to(plateGoal(), t); if (!quick && !free) steer(t, clamp((base - was) / 60, -1, 1) * 150); }); // the turning plate knocks the rule
+    at(110, (t) => grade.to(gradeGoal(), t)); at(230, (t) => plate.to(plateGoal(), t));
     code.forEach((_, i) => at(150 + i * 40, (t) => readCode(t, i))); at(450, readLens); at(550, readHand); soon.sort((a, b) => a.t - b.t);
   }
 

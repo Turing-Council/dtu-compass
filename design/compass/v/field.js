@@ -11,9 +11,9 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const at = (th, r) => [Math.sin(th * T) * r, -Math.cos(th * T) * r];
 
   // A follow() that can change its stiffness and that can take a goal later on: until `t1` it keeps chasing `old`.
-  const lag = (w, z, x0 = 0) => {
-    let a, b = follow(w, z, x0), bw = w, t1 = -Infinity; const cur = (now) => (now < t1 ? a : b);
-    const turn = (f, g, t, w1) => { const n = follow(w1, z, f.at(t)); n.to(g, t, f.v(t)); return n; };
+  const lag = (w, x0 = 0) => {
+    let a, b = follow(w, x0), bw = w, t1 = -Infinity; const cur = (now) => (now < t1 ? a : b);
+    const turn = (f, g, t, w1) => { const n = follow(w1, f.at(t)); n.to(g, t, f.v(t)); return n; };
     return {
       at: (now) => cur(now).at(now), get goal() { return b.goal; },
       go(g, now, w1 = w) { if (now >= t1 && w1 === bw) b.to(g, now); else { b = turn(cur(now), g, now, w1); bw = w1; t1 = -Infinity; } },
@@ -25,7 +25,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   let CX, CY, r0, r1, size;
   const radius = (rad) => r0 + ((rad - 58) / 212) * (r1 - r0);
   const cs = data.courses.map((c, i) => ({ ...c, len: phone ? 13 + 4 * c.r : 8.5 + 3.6 * c.r, wide: phone ? 2.1 + 0.6 * c.r : 1.35 + 0.42 * c.r, show: true,
-    a: lag((15.5 - 1.5 * c.r) * (0.85 + 0.3 * ((i * 0.618) % 1)), 0.34), m: lag(18, 1), tone: lag(18, 1), near: lag(24, 1), rest: 0, was: 0, old: 0, hit: -1e9, hit0: -1e9 }));
+    a: lag((22 - 2 * c.r) * (0.85 + 0.3 * ((i * 0.618) % 1))), m: lag(18), tone: lag(18), near: lag(24), rest: 0, was: 0, old: 0, hit: -1e9, hit0: -1e9 }));
   const by = Object.fromEntries(cs.map((c) => [c.code, c]));
   function layout(now) {
     if (size === box.h) return; size = box.h;
@@ -55,9 +55,9 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   function settle({ c, mag }) { for (const o of cs) { const [u, v] = o === c ? [c.x - mag.tx, c.y - mag.ty] : field(mag, o.x, o.y); o.rest = Math.atan2(v, u); o.pull = clamp(0.66 + 0.16 * Math.log10(Math.hypot(u, v) * 2e4)); } }
 
   let steps = [], found, look = null, touch = null, hand = null, p = 0; // touch = the hand on the screen, hand = the same on the card
-  const card = lag(5.5, 0.72), side = lag(5.5, 1, 1), lean = lag(5.5, 1, 160); // phone: how the card is turned
-  const hx = lag(20, 1), hy = lag(20, 1), grip = lag(9, 1), flow = lag(11, 0.7), th = lag(8, 0.7), len = lag(10, 1, 160);
-  const lit = Object.fromEntries(data.depts.map((d) => [d.k, lag(22, 1)])), marks = new Map();
+  const card = lag(7), side = lag(7, 1), lean = lag(7, 160); // phone: how the card is turned
+  const hx = lag(20), hy = lag(20), grip = lag(9), flow = lag(14), th = lag(phone ? 7 : 10), len = lag(phone ? 7 : 10, 160);
+  const lit = Object.fromEntries(data.depts.map((d) => [d.k, lag(22)])), marks = new Map();
   // The found course hangs a little beside 6 o'clock, further if it would sink below 80% of the box.
   const hang = (get) => (phone ? get(card) + get(side) * Math.max(13, Math.acos(clamp((0.8 * box.h - CY) / radius(get(lean)))) / T) : 0), goal = (f) => f.goal;
 
@@ -93,7 +93,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     const c = look ?? found, g = near(c.th, th.goal);
     if (wait) { th.late(g, now + wait, now); len.late(c.rad, now + wait, now); } else { th.go(g, now, w); len.go(c.rad, now, w); }
     for (const [o, r] of marks) if (!r.goal && Math.abs(r.at(now)) < 0.01) marks.delete(o);
-    for (const o of [found, c]) if (!marks.has(o)) marks.set(o, lag(20, 0.7));
+    for (const o of [found, c]) if (!marks.has(o)) marks.set(o, lag(24));
     for (const [o, r] of marks) { const g = o === found ? FOUND : o === look ? FOUND - 1 : 0; r.go(g, now, g ? 20 : 34); }
     for (const d in lit) lit[d].go(d === (look ?? found).k ? 1 : 0, now);
   }
@@ -104,7 +104,8 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     const c = (found = by[code]), hit = matches && new Set(matches), s = { t0: now, c }; look = null;
     while (steps.length > 1 && now - steps[1].t0 > 2500) steps.shift(); // the newest always stays, it owns the field lines
     magnet(s); steps.push(s);
-    if (phone) { const g = near(180 - c.th, card.goal), when = now + 60; side.late(g > card.at(now) ? -1 : 1, when, now); card.late(g, when, now); lean.late(c.rad, when, now); }
+    if (phone) { const g = near(180 - c.th, card.goal + th.goal - near(c.th, th.goal)), when = now + 60; // the needle and the card turn as one, so the needle never swings out and back
+      side.late(g > card.at(now) ? -1 : 1, when, now); card.late(g, when, now); lean.late(c.rad, when, now); }
     for (const o of cs) if (now >= o.hit) o.was = o.rest;
     settle(s); grab(now); const phi = hang(goal);
     for (const o of cs) {
@@ -112,7 +113,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       if (now >= o.hit) { o.old = o.a.goal; o.hit0 = o.hit; o.hit = when; } else o.hit = Math.min(o.hit, when);
       o.a.late(o.old + wrap(want(o, o.rest, phi) - o.old), o.hit, now); o.m.late(on, o.hit, now); o.tone.late(on ? 1 : hit ? 0.42 * o.pull : o.pull, o.hit, now);
     }
-    aim(now, 8, 80);
+    aim(now, 8, phone ? 60 : 80);
   }
 
   function pointer(nx, ny, now) {
@@ -189,7 +190,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     for (const c of cs) {
       const m = c.m.at(now), mark = marks.get(c), size = (c.show ? 1 : m) * (mark ? 1 - clamp(mark.at(now) / (FOUND - 1)) : 1) * clear(c, m); if (size < 0.02) continue;
       const a = c.a.at(now), h = c.near.at(now), kick = Math.max(flash(now - c.hit), flash(now - c.hit0)), tone = clamp(c.tone.at(now) + 0.55 * kick + 0.6 * h);
-      const l = Math.min((size * (c.len + m * (phone ? 10 : 14 + 0.3 * c.len)) * (1 + 0.3 * kick + GROW * h)) / 2, room(c)), L = l * smooth(l / 5), w = Math.min((size * (c.wide + (phone ? 3.4 : 4.6) * m) * (1 + 0.7 * GROW * h)) / 2, 0.3 * L);
+      const l = Math.min((size * (c.len + m * (phone ? 10 : 14 + 0.3 * c.len)) * (1 + GROW * h)) / 2, room(c)), L = l * smooth(l / 5), w = Math.min((size * (c.wide + (phone ? 3.4 : 4.6) * m) * (1 + 0.7 * GROW * h)) / 2, 0.3 * L);
       bins[m > 0.5 ? LV : Math.min(LV - 1, Math.floor(tone * LV))].push([c.x, c.y, Math.cos(a), Math.sin(a), L, w, phone ? 1.3 * w * (c.r > 2 ? 1 : m) : 0]);
     }
     const paint = (list, k) => {
