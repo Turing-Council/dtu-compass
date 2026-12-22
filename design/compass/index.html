@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>DTU Compass, Astrolabe</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--paper:#F5F7F6;--ink:#10171A;--ink2:#465257;--ink3:#5F6C71;--line:#D5DCDB;--edge:#A9B4B5;--red:#DE2C18}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,.code{font-family:"Familjen Grotesk","Hanken Grotesk",sans-serif;font-weight:600;letter-spacing:-.03em}
+.hero{position:relative;width:min(100%,1440px);margin:0 auto;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.l{position:relative;width:37.5%;margin-left:4.45%;height:100%;display:flex;flex-direction:column;padding:3.4% 0 2.8%}
+.by,.meta,.hint,.key{margin:0;font-size:13.5px;line-height:1.4;color:var(--ink2)}
+h1{margin:1.6% 0 5%;font-size:clamp(40px,6.1vw,88px);line-height:.94;letter-spacing:-.045em}
+form{display:flex;align-items:center;gap:8px;border:1.5px solid var(--ink);border-radius:2px;background:#fff;padding:7px 7px 7px 18px}
+form:focus-within{outline:2px solid var(--red);outline-offset:2px}
+input{flex:1;border:0;outline:0;background:none;font:inherit;font-size:17px;color:inherit;height:46px}
+input::placeholder{color:var(--ink3);opacity:1}
+button{font:600 15px/1 "Hanken Grotesk",sans-serif;color:inherit;background:none;border:0;border-radius:2px;cursor:pointer;min-height:44px}
+button:active{transform:scale(.97)}
+:is(button,input):focus-visible{outline:2px solid var(--red);outline-offset:2px}input:focus-visible{outline:0}
+form button{background:var(--ink);color:#fff;padding:0 19px}
+.hint{margin-top:14px}.hint button{font:inherit;min-height:32px;padding:0 2px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.sp{flex:1}
+.read{border-top:1px solid var(--ink);margin-top:16px;padding-top:14px}
+.code{font-size:34px;line-height:1.15;margin:2px 0 3px;letter-spacing:-.02em}.title{margin:0;font-weight:600;font-size:15px}
+.bar{border-top:1px solid var(--ink);background:var(--paper)}
+.tools{width:min(100%,1440px);margin:0 auto;border-top:1px solid var(--line);padding:10px 20px 26px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.tools button{border:1px solid var(--edge);padding:0 16px;background:#fff}.tools button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tools p{margin:0 0 0 8px;color:var(--ink2);font-size:14px}
+@media(min-width:901px){.hero{aspect-ratio:1440/744;min-height:560px}}
+@media(max-width:900px){.hero{display:flex;flex-direction:column}.l{width:auto;margin:0;padding:26px 20px 0;height:auto}h1{margin:12px 0 22px}canvas{position:relative;order:2;inset:auto;aspect-ratio:800/744;height:auto;margin-top:8px}.key{display:none}.sp{height:22px;flex:none}}
+</style></head><body>
+<main>
+<section class="hero" id="hero"><canvas id="stage" role="img" aria-label="Compass of all rated courses, pointing at the best match"></canvas>
+<div class="l"><p class="by">Made by Turing Council</p><h1>What do you want to study?</h1>
+<form id="f"><input id="q" aria-label="Search courses" placeholder="Code, name, or describe it" autocomplete="off"><button>Search</button></form>
+<p class="hint">Try <button type="button" data-q="machine learning in spring">machine learning in spring</button>, <button type="button" data-q="light courses in spring">light courses in spring</button> or <button type="button" data-q="02105">02105</button></p>
+<span class="sp"></span><p class="key" id="key"></p><div class="read" aria-live="polite"><p class="meta" id="n">Pointing at</p><p class="code" id="code"></p><p class="title" id="title"></p><p class="meta" id="meta"></p></div></div></section>
+<div class="bar"><div class="tools"><button type="button" id="again">Play again</button><button type="button" id="slow" aria-pressed="false">Slow motion</button><p>Course data from DTU, 21 December 2026.</p></div></div>
+</main>
+<script type="module" src="app.js"></script></body></html>
