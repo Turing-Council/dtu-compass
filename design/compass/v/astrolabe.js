@@ -1,7 +1,7 @@
 // Astrolabe: the catalogue is engraved on turning plates under a red rule with a sliding lens.
 // A search turns the plates and brings the answer under the rule; the cursor swings the rule by hand over plates that stay still;
 // the scroll drives the plates like geared wheels: the course plate carries the found course round with the rule clamped to it.
-import { follow, near } from "./motion.js";
+import { follow, near } from "./motion.js?466d67ee";
 export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const T = Math.PI / 180, INK = "#10171A", RED = "#DE2C18", LIT = "#FCFDFC", DARK = "#465257", SHADE = "#A9B4B5", ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const phone = box.phone, HOME = phone ? 180 : 270; // where the rule rests: 6 o'clock on the phone, 9 o'clock on the desktop

@@ -2,7 +2,7 @@
 // The big needle is a bar magnet with its poles at the found course and at the tail. The cursor is a second magnet,
 // the page that slides over the dial a third one. Every needle chases the sum of the three with its own inertia
 // (follow), so draw() is a pure function of `now` and no input can make it jump.
-import { follow, near } from "./motion.js";
+import { follow, near } from "./motion.js?466d67ee";
 export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const T = Math.PI / 180, TAU = 2 * Math.PI, phone = box.phone, R = phone ? 240 : data.R * 1.09, TAIL = phone ? 62 : 78, BAND = phone ? 30 : 34, REACH = phone ? 130 : 200;
   const PAPER = [245, 247, 246], INK = [16, 23, 26], RED = "#DE2C18", FOUND = phone ? 7.5 : 6.5, GAP = 3.5, GROW = phone ? 0.3 : 0.65;

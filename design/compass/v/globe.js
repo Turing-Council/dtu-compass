@@ -1,6 +1,6 @@
 // The compass as a globe. Bearing = department on both halves; top half: distance from the pole = workload, bottom half: distance from the pole = average grade.
 // It answers the cursor by leaning and the page by rolling. On a desktop it never spins, so up is always Maths; on a phone it spins to bring the found course to the bottom.
-import { follow, near } from "./motion.js";
+import { follow, near } from "./motion.js?466d67ee";
 export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const T = Math.PI / 180, INK = "#10171A", GREY = "#465257", LINE = "#A9B4B5", PAPER = "#F5F7F6", RED = "#DE2C18";
   const PHI = (64 / 270) * T, RIM = 71 * T, FLARE = 60 * T, H = 0.08, ROLL = 90 * T, LIGHT = [-0.5, -0.6, 0.62];

@@ -8,7 +8,7 @@ const START = ["02451", "02105", "02456", "01017", "02452", "02561", "02805", "0
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri"], TIME = ["8–12", "13–17", "18–22"], SLOT = { "1A": [0, 0], "2A": [0, 1], "3A": [1, 0], "4A": [1, 1], "5A": [2, 0], "5B": [2, 1], "2B": [3, 0], "1B": [3, 1], "4B": [4, 0], "3B": [4, 1] };
 const $ = (id) => document.getElementById(id), hero = $("hero"), cv = $("stage"), ctx = cv.getContext("2d"), tip = $("tip"), root = document.documentElement;
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), narrow = matchMedia("(max-width:760px),(max-width:900px) and (max-aspect-ratio:11/10)");
-const data = await (await fetch("data.json")).json(), by = Object.fromEntries(data.courses.map((c) => [c.code, c]));
+const data = await (await fetch("data.json?466d67ee")).json(), by = Object.fromEntries(data.courses.map((c) => [c.code, c]));
 let miss = "", picked = "", v, box, name = "", clock = 0, last = 0, speed = 1, query = "", found = "34753", hits = null, cursor = null, moved = 0, touched = false, H = 1, scale = 1, left = 0, dpr = 1, turn = 0;
 
 /* ---------- words and small drawings ---------- */
@@ -50,7 +50,7 @@ document.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { touche
 /* ---------- choosing a compass ---------- */
 const pick = async (k) => {
   if (!LIST.some((x) => x[0] === k)) k = LIST[0][0];
-  if (name === k) return; name = k; const { default: create } = await import(`./v/${k}.js`); if (name !== k) return;
+  if (name === k) return; name = k; const { default: create } = await import(`./v/${k}.js?466d67ee`); if (name !== k) return;
   size(); box = { w: 1440, h: 744, phone: false }; fit(); v = create(data, box); v.setTarget(found, hits, clock - 1e6); if (!calm.matches) v.scroll(progress(), clock);
   $("key").textContent = k === "field" ? DOT.replace("Every dot", "Every small needle") : DOT;
   root.classList.toggle("flow", k === "field" || k === "astrolabe"); // these two read badly half covered, so on a phone they scroll away whole

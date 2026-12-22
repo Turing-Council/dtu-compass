@@ -1,6 +1,6 @@
 // Gimbal: a floating compass card hung in two rings on perpendicular pivots, over a fixed yoke. True 3D, perspective, hidden parts removed.
 // Local axes: x right, y down, z towards the viewer. Bearings in degrees, 0 = up, clockwise. Angles in degrees.
-import { follow, near } from "./motion.js";
+import { follow, near } from "./motion.js?466d67ee";
 export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const PHONE = box.phone, T = Math.PI / 180, EYE = 1700, K = 0.95, RC = 320 * K, AXIS = 8, LIFT = 17, FLOAT = 30, BOLD = PHONE ? 1.5 : 1;
   const INK = "#10171A", MID = "#465257", SOFT = "#5F6C71", LINE = "#A9B4B5", RED = "#DE2C18", PAPER = "#F5F7F6", FACE = "#FCFDFC";

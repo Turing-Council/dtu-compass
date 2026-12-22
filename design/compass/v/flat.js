@@ -1,5 +1,5 @@
 // The plain dial: direction = department, distance = workload. The dial stands on the edge of the list, and scrolling unrolls it into a straight scale.
-import { follow, near } from "./motion.js";
+import { follow, near } from "./motion.js?466d67ee";
 export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const T = Math.PI / 180, INK = "#10171A", RED = "#DE2C18", PAPER = "#F5F7F6", by = Object.fromEntries(data.courses.map((c) => [c.code, c]));
   const clamp = (u) => Math.min(1, Math.max(0, u)), phone = box.phone, K = phone ? 0.75 : 1, R = 320 * K, FIT = phone ? 0.52 : 0.36;
