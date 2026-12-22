@@ -1,5 +1,5 @@
 // A value that glides to its goal and never passes it. Closed form: at(now) depends only on `now` and the last to(),
-// and to() starts from where the value is, with the speed it has, so it can be redirected at any moment.
+// and to() starts from where the value is, so it can be redirected at any moment. Speed towards the new goal is kept, speed away from it is dropped.
 // w = stiffness in rad/s (8 slow and heavy, 14 calm, 24 quick). There is no bounce setting on purpose.
 export const follow = (w, x0 = 0) => {
   let v0 = 0, goal = x0, t0 = 0, k = w;
@@ -7,7 +7,7 @@ export const follow = (w, x0 = 0) => {
   return {
     to(g, now, more = 0) { // more = speed to add, units per second
       [x0, v0] = state(now); v0 += more; goal = g; t0 = now; const d = g - x0; k = w;
-      if (v0 * d >= 0) { if (d) k = Math.min(4 * w, Math.max(w, v0 / d)); if (Math.abs(v0) > k * Math.abs(d)) v0 = k * d; } // arriving too fast: brake harder instead of shooting past
+      if (v0 * d <= 0) v0 = 0; else { k = Math.min(4 * w, Math.max(w, v0 / d)); if (Math.abs(v0) > k * Math.abs(d)) v0 = k * d; } // arriving too fast: brake harder instead of shooting past
     },
     at: (now) => state(now)[0], v: (now) => state(now)[1], get goal() { return goal; },
   };

@@ -1,6 +1,6 @@
 // The compass as a globe. Bearing = department on both halves; top half: distance from the pole = workload, bottom half: distance from the pole = average grade.
-// It answers the cursor by leaning and the page by rolling. On a desktop it never spins, so up is always Maths; on a phone it spins to bring the found course to the bottom.
-import { follow, near } from "./motion.js?466d67ee";
+// The cursor only moves the needle; a search turns the globe a little. Scrolling turns it on its axis on a desktop, and rolls it to its lower half on a phone. On a desktop up is always Maths until the page moves; a phone spins it to bring the found course to the bottom.
+import { follow, near } from "./motion.js?4864a9ec";
 export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const T = Math.PI / 180, INK = "#10171A", GREY = "#465257", LINE = "#A9B4B5", PAPER = "#F5F7F6", RED = "#DE2C18";
   const PHI = (64 / 270) * T, RIM = 71 * T, FLARE = 60 * T, H = 0.08, ROLL = 90 * T, LIGHT = [-0.5, -0.6, 0.62];
@@ -19,93 +19,76 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   };
   const frame = () => (box.phone ? { R: Math.min(236, Math.max(205, 0.72 * box.h)), W: 30 } : { R: Math.min(350, Math.max(250, (box.h - 52) / 2)), W: 36 });
   // Height of the lowest point under the centre: the ball, or the ring where that hangs lower.
-  const drop = (zy, gap = 1) => { const { R, W } = frame(), a = R * gap * Math.cos(RIM) + W * Math.sin(FLARE - RIM), b = R * gap * Math.sin(RIM) + W * Math.cos(FLARE - RIM); return Math.max(R, a * zy + b * Math.sqrt(1 - zy * zy)); };
-  // Resting tilt [x, y] and spin for a found course. Desktop: the pole leans away from it. Phone: the course comes to the visible lower half.
+  const drop = (zy) => { const { R, W } = frame(), a = R * Math.cos(RIM) + W * Math.sin(FLARE - RIM), b = R * Math.sin(RIM) + W * Math.cos(FLARE - RIM); return Math.max(R, a * zy + b * Math.sqrt(1 - zy * zy)); };
+  // Resting tilt [x, y] and spin for a found course. Desktop: the pole always leans up and only sways a little away from the course, so the globe never looks down. Phone: the course comes to the visible lower half.
   const aim = (c, spin0) => {
-    if (!box.phone) { const k = Math.min(0.56 * c.rad * PHI, 28 * T); return [-k * Math.sin(c.th * T), k * Math.cos(c.th * T), 0]; }
+    if (!box.phone) return [-7 * T * Math.sin(c.th * T), -Math.max(8 * T, Math.min(17 * T, 68 * T - c.rad * PHI * Math.cos(c.th * T))), 0]; // 18 in all, so the whole ring stays in front; a course far out at the top gets less lean, or it would slip over the horizon
     const d = near(c.th - 180, 0), side = Math.sign(d || 1) * Math.min(24, Math.max(9, Math.abs(d))), ph = c.rad * PHI; let y = 0;
     for (let i = 0; i < 4; i++) { const cy = box.h - 10 - drop(Math.sin(y)), low = (f) => Math.asin(clamp((f * box.h - cy) / frame().R)); const hub = Math.asin(Math.max(-1, Math.min(1, (30 - cy) / (frame().R * (1 + H))))); y = Math.min(low(0.77), Math.max(low(0.5), ph - 15 * T, ph + hub)) - ph; } // hub: the whole hub shows, if the course still lands well
     return [0.1 * Math.sign(side), y, near(180 + side - c.th, spin0)];
   };
 
-  // How far the page may roll the globe. On a desktop the found course and the needle's tip stop 24 short of the horizon and of the ring instead of riding over them, and the hub stays on the globe.
-  const span = (c) => {
-    if (box.phone) return ROLL;
-    const { R } = frame(), a = aim(c, 0); let g = 0;
-    for (; g < ROLL; g += T) { const m = turn(a[0], a[1], g, a[2]), p = m(vec(c.th * T, c.rad * PHI)).map((v) => v * (1 + H)), q = m(vec(c.th * T, RIM)); if (R * (1 - Math.hypot(p[0], p[1])) < 24 || R * (1 - (1 + H) * Math.hypot(m.Z[0], m.Z[1])) < 14 || (q[2] > 0 && R * Math.hypot(q[0] - p[0], q[1] - p[1]) < 24)) break; }
-    return g;
-  };
-  const drive = (now) => { const g = span(cs[found]) * (1 - (1 - page) ** 2); if (roll.goal !== g) { roll.to(g, now); ringRoll.to(g, now); } };
+  // How far the page turns the globe: on a desktop until the course is up at 50 degrees left or right, whichever is further, so there is always a clear turn and the course ends above the list.
+  const away = (c) => (box.phone ? ROLL : [-50, 50].map((g) => near(g - c.th, 0)).sort((x, y) => Math.abs(y) - Math.abs(x))[0]);
 
   let page = 0, found = by["34753"], quick = null, t0 = -1e9, dim0 = 0, dim1 = 0, L0 = cs.map((_, i) => +(i === found)), L1 = L0, shape = "";
   const a0 = aim(cs[found], 0), tx = follow(7, a0[0]), ty = follow(7, a0[1]), spin = follow(8, a0[2]);
-  let th = follow(10, cs[found].th), len = follow(8.5, cs[found].rad), qth = th, qlen = len; // the search needle, and the quick look laid over it
-  const look = follow(24), here = follow(14), lx = follow(9), ly = follow(9), rx = follow(16), ry = follow(16), roll = follow(18), ringRoll = follow(12.5);
-  let mx = follow(45), my = follow(45); const big = new Map([[found, follow(20, 1)]]); // the course the needle is on is the biggest dot
+  let th = follow(10, cs[found].th), len = follow(8.5, cs[found].rad), hand = [0, 0];
+  const swing = (c, w, now) => { const go = (f, g) => { const n = follow(w, f.at(now)); n.to(g, now, f.v(now)); return n; }; th = go(th, near(c.th, th.at(now))); len = go(len, c.rad); };
+  const look = follow(24), turns = follow(8, away(cs[found])); // look = a course is under the cursor
+  const big = new Map([[found, follow(20, 1)]]); // the course the needle is on is the biggest dot
   const mark = (i, now) => { if (!big.has(i)) big.set(i, follow(20)); for (const [k, f] of big) { if (f.goal !== +(k === i)) f.to(+(k === i), now); if (!f.goal && k !== i && Math.abs(f.at(now)) < 1e-4) big.delete(k); } };
 
-  const needle = (now) => { const u = look.at(now); return [mix(th.at(now), qth.at(now), u), mix(len.at(now), qlen.at(now), u)]; };
   const dim = (now) => mix(dim0, dim1, smooth((now - t0) / 350));
   const lift = (i, now) => mix(L0[i], L1[i], smooth((now - t0 - 80 - cs[i].rad * 1.6) / 380)); // pins rise from the pole outwards
   const pose = (now) => {
-    const x = tx.at(now), y = ty.at(now), s = spin.at(now), { R, W } = frame(), rolled = roll.at(now), calm = 1 - 0.75 * smooth(rolled / (30 * T)); // the further it rolls, the less it leans
-    const ball = turn(x + calm * lx.at(now), y + calm * ly.at(now), rolled, s), ring = turn(x + calm * rx.at(now), y + calm * ry.at(now), rolled + 9 * T * Math.tanh((ringRoll.at(now) - rolled) / (9 * T)), s), fold = mix(FLARE, 22 * T, smooth((0.85 - ring.Z[2]) / 0.7)), off = Math.hypot(...ball.Z.map((v, i) => v - ring.Z[i])), gap = 1 + Math.min(0.07, 0.35 * off);
+    const { R, W } = frame(), moved = turns.at(now) * (1 - (1 - page) ** 2), rolled = box.phone ? moved : 0, ball = turn(tx.at(now), ty.at(now), rolled, spin.at(now) + (box.phone ? 0 : moved)), fold = mix(FLARE, 22 * T, smooth((0.85 - ball.Z[2]) / 0.7));
     // The lower edge, ball or ring, closes just above what lies below: the list, or the title on a phone.
-    const cx = box.phone ? box.w / 2 : box.w - 396, cy = box.h - 10 - (box.phone ? drop(ring.Z[1], gap) : drop(turn(x, y, rolled, 0).Z[1]));
-    return { R, W, ball, ring, fold, gap, rolled, cx, cy, H: H * (1 - 0.6 * smooth(rolled / ROLL)), on: here.at(now), x: mx.at(now) - cx, y: my.at(now) - cy };
+    return { R, W, ball, fold, rolled, turned: box.phone ? 0 : moved, cx: box.phone ? box.w / 2 : box.w - 396, cy: box.h - 10 - drop(ball.Z[1]), H: H * (1 - 0.6 * smooth(rolled / ROLL)) };
   };
-  // Where a course is drawn: foot on the surface, head on its stem.
-  const place = (s, now, P) => {
+  // Where a course is drawn: foot on the surface, head on its stem. still = where it stands without a cursor, which is what the cursor picks from, so a pick never moves the next pick.
+  const place = (s, now, P, still) => {
     const p = P.ball(s.g); if (s.south && p[2] < 0) return null; const show = s.south ? smooth(Math.abs(P.rolled) / (18 * T)) : 1; if (show < 0.02) return null;
     // Pins lie down into flat dots in the last degrees before the horizon and the ring, so nothing ever stands on the rim.
-    const edge = Math.min(smooth((Math.asin(Math.min(1, p[2])) - 8 * T) / (10 * T)), smooth(Math.abs(Math.acos(Math.max(-1, Math.min(1, p[0] * P.ring.Z[0] + p[1] * P.ring.Z[1] + p[2] * P.ring.Z[2]))) - RIM - (s.south ? 5 * T : 0)) / (7 * T)));
-    const m = edge * lift(s.i, now), f = edge * (big.get(s.i)?.at(now) ?? 0) * (s.south ? look.at(now) : 1), reach = box.phone ? 60 : 84, ex = p[0] * P.R - P.x, ey = p[1] * P.R - P.y, d = Math.hypot(ex, ey), n = d < reach ? edge * P.on * smooth(1 - d / reach) : 0;
-    const up = 1 - (1 - (s.south ? 0 : m)) * (1 - 0.8 * n) * (1 - f), h = P.R * Math.min(1 + P.H * up, Math.max(1, 0.95 / Math.hypot(p[0], p[1]))), part = 0.5 * n * (1 - f); // stems part around the cursor, so a crowd opens up and can be read
-    return { s, p, up, m, f, n, show, x: p[0] * h + ex * part, y: p[1] * h + ey * part };
+    const edge = Math.min(smooth((Math.asin(Math.min(1, p[2])) - 8 * T) / (10 * T)), smooth(Math.abs(Math.acos(Math.max(-1, Math.min(1, p[0] * P.ball.Z[0] + p[1] * P.ball.Z[1] + p[2] * P.ball.Z[2]))) - RIM - (s.south ? 5 * T : 0)) / (7 * T)));
+    const m = edge * (still ? L1[s.i] : lift(s.i, now)), f = still ? 0 : edge * (big.get(s.i)?.at(now) ?? 0) * (s.south ? look.at(now) : 1);
+    const up = 1 - (1 - (s.south ? 0 : m)) * (1 - f), h = P.R * Math.min(1 + P.H * up, Math.max(1, 0.95 / Math.hypot(p[0], p[1])));
+    return { s, p, up, m, f, show, x: p[0] * h, y: p[1] * h };
   };
 
   return {
     setTarget(code, matches, now) {
       if (by[code] == null) return;
-      const D = dim(now), [n0, l0] = needle(now), [n1, l1] = needle(now + 1); L0 = cs.map((_, i) => lift(i, now)); dim0 = D; dim1 = +!!matches; t0 = now; found = by[code];
+      const D = dim(now), n0 = th.at(now); L0 = cs.map((_, i) => lift(i, now)); dim0 = D; dim1 = +!!matches; t0 = now; found = by[code];
       const on = new Set(matches ?? [code]); on.add(code); L1 = cs.map((c) => +on.has(c.code));
       const c = cs[found], to = near(c.th, n0), a = aim(c, spin.at(now) + n0 - to); // on a phone the needle and the globe turn as one, so the needle never swings out and back
       tx.to(a[0], now); ty.to(a[1], now); spin.to(a[2], now);
-      th = follow(box.phone ? 8 : 10, n0); th.to(to, now, (n1 - n0) * 1000); len = follow(8.5, l0); len.to(c.rad, now, (l1 - l0) * 1000);
-      look.to(0, now); qth = follow(26, n0); qlen = follow(26, l0); mark(found, now); drive(now);
+      swing(c, box.phone ? 8 : 10, now); quick = null; look.to(0, now); mark(found, now); turns.to(away(c), now);
     },
     pointer(nx, ny, now) {
-      const P = pose(now), x = nx * box.w - P.cx, y = ny * box.h - P.cy, far = nx == null ? 9 : Math.hypot(x, y) / P.R, on = far < 1 + (P.W * 0.9) / P.R, near = 1 - smooth((far - 1) / 0.9);
-      const gx = near * Math.max(-1.1, Math.min(1.1, x / P.R)) * 9 * T, gy = near * Math.max(-1.1, Math.min(1.1, y / P.R)) * 8 * T;
-      if (near ? 1 : lx.goal || ly.goal) { lx.to(gx, now); ly.to(gy, now); rx.to(1.75 * gx, now); ry.to(1.75 * gy, now); }
-      if (on) { if (here.at(now) < 1e-3) { mx = follow(45, x + P.cx); my = follow(45, y + P.cy); } else { mx.to(x + P.cx, now); my.to(y + P.cy, now); } }
-      if (here.goal !== +on) here.to(+on, now);
-      if (!on) return null;
-      let best = null, d = 60;
-      for (const s of sites) { if (hush(s, now)) continue; const q = place(s, now, P); if (!q || q.p[2] <= 0.12) continue; const e = Math.hypot(q.x - x, q.y - y); if (e < d) { d = e; best = q; } }
+      if (nx == null) return null; const P = pose(now), x = nx * box.w - P.cx, y = ny * box.h - P.cy; if (Math.hypot(x, y) > P.R + P.W * 0.9) return null; hand = [x + P.cx, y + P.cy];
+      let best = null, d = Infinity; // inside the dial there is always a nearest course: a gap in the dots must not send the needle home and back
+      for (const s of sites) { if (hush(s, now)) continue; const q = place(s, now, P, true); if (!q || q.p[2] <= 0.12) continue; const e = Math.hypot(q.x - x, q.y - y); if (e < d) { d = e; best = q; } }
       return best && { code: best.s.c.code, x: best.x + P.cx, y: best.y + P.cy };
     },
     point(code, now) {
-      const i = by[code] ?? null; if (i === quick) return; quick = i; mark(i ?? found, now);
-      if (i == null) return look.to(0, now);
-      const [a, l] = needle(now), c = cs[i]; if (look.at(now) < 1e-4) { qth = follow(26, a); qlen = follow(26, l); }
-      qth.to(near(c.th, qth.at(now)), now); qlen.to(c.rad, now); look.to(1, now);
+      const i = by[code] ?? null; if (i === quick) return; quick = i; mark(i ?? found, now); look.to(+(i != null), now); swing(cs[i ?? found], i == null ? 12 : 20, now);
     },
     spot(code, now) {
-      const P = pose(now), q = sites.filter((s) => s.c.code === code).map((s) => place(s, now, P)).filter((q) => q?.p[2] > 0), far = (q) => Math.hypot(q.x - P.x, q.y - P.y);
+      const P = pose(now), q = sites.filter((s) => s.c.code === code).map((s) => place(s, now, P)).filter((q) => q?.p[2] > 0), far = (q) => Math.hypot(q.x + P.cx - hand[0], q.y + P.cy - hand[1]);
       if (by[code] === quick) q.sort((a, b) => far(a) - far(b)); // both halves in sight: the one under the hand
       return q[0] ? { x: q[0].x + P.cx, y: q[0].y + P.cy } : null;
     },
-    scroll(p, now) { page = p; drive(now); },
+    scroll(p) { page = p; },
     draw(ctx, now) {
       if (shape !== (shape = `${box.w} ${box.h} ${box.phone}`) && box.phone) { const a = aim(cs[found], spin.goal); tx.to(a[0], now); ty.to(a[1], now); spin.to(a[2], now); }
-      const P = pose(now), { R, W, ball, ring, gap, fold, H } = P, phone = box.phone, seen = (p) => p[2] > 0 || Math.hypot(p[0], p[1]) > R, D = dim(now), [bear, reach] = needle(now);
+      const P = pose(now), { R, W, ball, fold, H } = P, phone = box.phone, seen = (p) => p[2] > 0 || Math.hypot(p[0], p[1]) > R, D = dim(now), bear = th.at(now), reach = len.at(now);
       const at = (t, p, h = 1) => ball(vec(t, p)).map((q) => q * R * h);
       const line = (pts, ok = seen) => { let pen = false; for (const p of pts) { const o = ok(p); if (o) pen ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); pen = o; } };
       const par = (p) => Array.from({ length: 121 }, (_, i) => at(i * 3 * T, p)), mer = (t, p0, p1) => Array.from({ length: 31 }, (_, i) => at(t, p0 + ((p1 - p0) * i) / 30));
       const ink = (c, w, al = 1) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.globalAlpha = al; ctx.stroke(); ctx.globalAlpha = 1; };
       // A point on the flared ring: base on the sphere, leaning out so its numbers face the reader; it closes like a collar as the ring rolls over to the front.
-      const rim = (t, u) => { const p = ring(vec(t, RIM)), o = ring([Math.cos(RIM) * Math.sin(t), -Math.cos(RIM) * Math.cos(t), -Math.sin(RIM)]); return p.map((q, i) => q * R * gap + u * (Math.cos(fold) * o[i] + Math.sin(fold) * q)); };
+      const rim = (t, u) => { const p = ball(vec(t, RIM)), o = ball([Math.cos(RIM) * Math.sin(t), -Math.cos(RIM) * Math.cos(t), -Math.sin(RIM)]); return p.map((q, i) => q * R + u * (Math.cos(fold) * o[i] + Math.sin(fold) * q)); };
       const half = (front) => (p) => (front ? p[2] > -3 : p[2] <= 3);
       const band = (a0, a1, ok) => { const n = Math.ceil((a1 - a0) / 3); let r = []; const end = () => { if (r.length > 1) { r.forEach((t, i) => { const p = rim(t, 0); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }); r.reverse().forEach((t) => { const p = rim(t, W); ctx.lineTo(p[0], p[1]); }); ctx.closePath(); } r = []; }; for (let i = 0; i <= n; i++) { const t = (a0 + ((a1 - a0) * i) / n) * T; ok(rim(t, 0)) ? r.push(t) : end(); } end(); };
       ctx.save(); ctx.translate(P.cx, P.cy); ctx.lineJoin = "round";
@@ -125,7 +108,8 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
           if (rim(m * T, 0)[2] <= 0 && Math.hypot(c[0], c[1]) < R + 6) continue;
           const wide = (d.b - d.a) * T * R * 0.95, nw = d.k.length * 7, full = d.name && (!phone || (d === under && Math.abs(c[0]) < box.w / 2 - 50)) && wide > nw + 14 + d.name.length * 6.6; if (wide < 15) continue;
           if (phone && (Math.abs(c[0]) > box.w / 2 - 14 || P.cy + c[1] < 14)) continue;
-          const low = phone ? up[1] > c[1] : m > 90 && m < 270, g = low ? -1 : 1; ctx.save();
+          const tip = Math.cos((m + P.turned) * T), low = phone ? up[1] > c[1] : tip < 0, g = low ? -1 : 1; ctx.save(); // names turn upright as they pass the side, unseen
+          ctx.globalAlpha = 1 - (1 - smooth(Math.abs(tip) / 0.14)) * clamp(Math.abs(P.turned) / 8);
           if (phone && !full) ctx.translate(c[0], c[1]); else ctx.transform((g * (sd[0] - c[0])) / l, (g * (sd[1] - c[1])) / l, -g * (up[0] - c[0]), -g * (up[1] - c[1]), c[0], c[1]);
           ctx.fillStyle = d === under ? "#FFFFFF" : INK; ctx.textBaseline = "middle";
           const x0 = full ? -(nw + 5 + d.name.length * 6.2) / 2 : 0; ctx.textAlign = full ? "left" : "center"; ctx.font = '700 12.5px "Hanken Grotesk", sans-serif'; ctx.fillText(d.k, x0, 0);
@@ -136,7 +120,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       ctx.layer?.("Globe"); ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fillStyle = "#FAFBFB"; ctx.fill(); ink(INK, 1.4);
 
       // Terminator: the light stays in the room, the fine rulings belong to the globe and thicken where it turns from the light. The ring throws its shade too.
-      ctx.layer?.("Shade"); const seg = [[], [], [], []], { X, Y, Z } = ball, N = ring.Z, s0c = Math.cos(82 * T), s1c = Math.cos(RIM);
+      ctx.layer?.("Shade"); const seg = [[], [], [], []], { X, Y, Z } = ball, N = Z, s0c = Math.cos(82 * T), s1c = Math.cos(RIM);
       for (let i = 0, o = 0; i < ROWS; i++) {
         const dark = 0.3 - [0, 0.14, 0.05, 0.2][i % 4]; let kb = -1, x0 = 0, y0 = 0, s0 = -9; // the offsets feather the edge, as an engraver would
         for (let j = 0; j <= 180; j++, o += 3) {
@@ -157,12 +141,12 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
       for (const g of some) note(at(-2.1 * T, g.r * PHI), String(g.w), 20);
       if (P.rolled > 0.1) for (const g of marks) note(at(183.46 * T, grade(g)), `grade ${g}`, 54);
 
-      // Every other course lies flat on the surface, so only matches and what the cursor is over stand up.
+      // Every other course lies flat on the surface, so only matches and the course being read stand up.
       ctx.layer?.("Courses"); const dots = [[], [], [], [], []], pins = Array.from({ length: 6 }, () => []);
       for (const s of sites) {
         if (hush(s, now)) continue; const q = place(s, now, P); if (!q || !seen([q.x, q.y, q.p[2]])) continue; const z = q.p[2], r = Math.max(phone ? 1.1 : 0, s.c.r * (phone ? 0.85 : 1) * (0.72 + 0.4 * Math.max(0, z))) * q.show * (few(s) ? smooth(4 * Math.max(q.m, q.f)) : 1);
         if (q.up < 0.02 && q.m < 0.02) dots[Math.min(4, Math.max(0, Math.floor(z * 5)))].push([q.x, q.y, Math.max(0.4, z), r]);
-        else { const k = clamp(Math.max(q.up, q.m) * 1.25); pins[Math.min(5, Math.floor(k * 6))].push({ ...q, r: mix(mix(r * (1 + 0.5 * q.n), 4.4, q.m), 6.4, q.f) * mix(1, q.show, 0.8), k }); }
+        else { const k = clamp(Math.max(q.up, q.m) * 1.25); pins[Math.min(5, Math.floor(k * 6))].push({ ...q, r: mix(mix(r, 4.4, q.m), 6.4, q.f) * mix(1, q.show, 0.8), k }); }
       }
       dots.forEach((b, i) => { ctx.beginPath(); for (const [x, y, z, r] of b) { const o = Math.atan2(y, x); ctx.moveTo(x + r * z * Math.cos(o), y + r * z * Math.sin(o)); ctx.ellipse(x, y, r * z, r, o, 0, 2 * Math.PI); } ctx.fillStyle = INK; ctx.globalAlpha = (0.38 + 0.13 * i) * (1 - 0.68 * D); ctx.fill(); }); ctx.globalAlpha = 1;
 

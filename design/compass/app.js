@@ -8,7 +8,7 @@ const START = ["02451", "02105", "02456", "01017", "02452", "02561", "02805", "0
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri"], TIME = ["8–12", "13–17", "18–22"], SLOT = { "1A": [0, 0], "2A": [0, 1], "3A": [1, 0], "4A": [1, 1], "5A": [2, 0], "5B": [2, 1], "2B": [3, 0], "1B": [3, 1], "4B": [4, 0], "3B": [4, 1] };
 const $ = (id) => document.getElementById(id), hero = $("hero"), cv = $("stage"), ctx = cv.getContext("2d"), tip = $("tip"), root = document.documentElement;
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), narrow = matchMedia("(max-width:760px),(max-width:900px) and (max-aspect-ratio:11/10)");
-const data = await (await fetch("data.json?466d67ee")).json(), by = Object.fromEntries(data.courses.map((c) => [c.code, c]));
+const data = await (await fetch("data.json?4864a9ec")).json(), by = Object.fromEntries(data.courses.map((c) => [c.code, c]));
 let miss = "", picked = "", v, box, name = "", clock = 0, last = 0, speed = 1, query = "", found = "34753", hits = null, cursor = null, moved = 0, touched = false, H = 1, scale = 1, left = 0, dpr = 1, turn = 0;
 
 /* ---------- words and small drawings ---------- */
@@ -37,6 +37,7 @@ const find = (q) => {
 };
 const fill = () => { $("count").innerHTML = hits ? `${hits.length} ${hits.length === 1 ? "match" : "matches"}<span></span>` : `${(1761).toLocaleString("en")} courses`; if (hits) $("count").lastChild.textContent = ` for “${query}”`; const show = (hits ?? START).slice(0, 24); $("cells").innerHTML = (picked ? [picked, ...show.filter((c) => c !== picked)] : show).filter((c) => by[c]).map((c) => cell(by[c])).join(""); };
 const go = (q, quiet) => {
+  if (cursor) { const b = cv.getBoundingClientRect(), at = [cursor[0] + b.x, cursor[1] + b.y]; leave(); held = at; } // a search takes over from a resting cursor, until the hand moves again
   query = q.trim(); const m = find(query.toLowerCase());
   if (m && !m.length) { // nothing found: every course goes grey and the reading says so instead of keeping the last answer
     hits = m; v.setTarget(found, m, clock); $("n").textContent = "No match"; $("code").textContent = ""; $("title").textContent = miss = `No course matches “${query}”`; $("meta").textContent = "Try a code, a name or a topic."; $("say").textContent = $("count").textContent = miss; $("cells").innerHTML = ""; return; }
@@ -50,7 +51,7 @@ document.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { touche
 /* ---------- choosing a compass ---------- */
 const pick = async (k) => {
   if (!LIST.some((x) => x[0] === k)) k = LIST[0][0];
-  if (name === k) return; name = k; const { default: create } = await import(`./v/${k}.js?466d67ee`); if (name !== k) return;
+  if (name === k) return; name = k; const { default: create } = await import(`./v/${k}.js?4864a9ec`); if (name !== k) return;
   size(); box = { w: 1440, h: 744, phone: false }; fit(); v = create(data, box); v.setTarget(found, hits, clock - 1e6); if (!calm.matches) v.scroll(progress(), clock);
   $("key").textContent = k === "field" ? DOT.replace("Every dot", "Every small needle") : DOT;
   root.classList.toggle("flow", k === "field" || k === "astrolabe"); // these two read badly half covered, so on a phone they scroll away whole
@@ -73,7 +74,7 @@ let held = null; // after a click the dial turns under a resting hand: keep the 
 let spot = null, since = 0, corner = 0; // spot = where the hand was when the course under it was taken
 const look = () => {
   if (!cursor || !v || held) return; const [cx, cy] = cursor; let h = v.pointer((cx - left) / scale / box.w, cy / scale / box.h, clock); if (calm.matches) v.pointer(null, null, clock);
-  // The drawing leans under a resting hand: keep the course until the hand itself moves.
+  // The drawing can still turn under a resting hand (a search, the page): keep the course until the hand itself moves.
   if (spot && cursor[2] && h?.code !== cursor[2] && Math.hypot(cx - spot[0], cy - spot[1]) < 4) { const at = v.spot?.(cursor[2], clock); h = at ? { code: cursor[2], ...at } : h; }
   if (h?.code !== cursor[2]) { tip.classList.toggle("on", !!h && last - since > 70); since = last; spot = [cx, cy]; } else if (h && last - since > 90) tip.classList.add("on"); // a fast sweep shows no labels
   v.point(h?.code ?? null, clock); cursor[2] = h?.code; cv.style.cursor = h ? "pointer" : ""; if (!h) { tip.classList.remove("on"); if (box.phone && !miss) read(found, label()); return aimMark(found); } aimMark(h.code);
@@ -121,5 +122,3 @@ requestAnimationFrame((t) => { last = t; frame(t); });
 for (const e of [$("q"), $("q2")]) e.addEventListener("focus", () => (touched = true));
 cv.addEventListener("pointerdown", () => (touched = true));
 setTimeout(() => { if (!touched) go(DEMO, true); }, 1300);
-// On a phone nothing says the dial can be touched, so the needle visits two more matches by itself, once.
-if (narrow.matches && !calm.matches) [1, 2, 0].forEach((i, k) => setTimeout(() => { if (!touched && scrollY < 20 && hits?.length > 2) { v.point(i ? hits[i] : null, clock); aimMark(hits[i]); read(hits[i], i ? `Match ${i + 1} of ${hits.length}` : label()); } else if (k) { v.point(null, clock); } }, 3500 + k * 520));

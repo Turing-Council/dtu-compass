@@ -1,33 +1,32 @@
-// The plain dial: direction = department, distance = workload. The dial stands on the edge of the list, and scrolling unrolls it into a straight scale.
-import { follow, near } from "./motion.js?466d67ee";
+// The plain dial: direction = department, distance = workload. The dial stands on the edge of the list, and scrolling unrolls it into a straight scale, exactly as far as the page has moved.
+import { follow, near } from "./motion.js?4864a9ec";
 export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const T = Math.PI / 180, INK = "#10171A", RED = "#DE2C18", PAPER = "#F5F7F6", by = Object.fromEntries(data.courses.map((c) => [c.code, c]));
   const clamp = (u) => Math.min(1, Math.max(0, u)), phone = box.phone, K = phone ? 0.75 : 1, R = 320 * K, FIT = phone ? 0.52 : 0.36;
   const redo = (f, w, goal, now) => { const g = follow(w, f.at(now)); g.to(goal, now, f.v(now)); return g; }; // same place and speed, other weight
 
   let found = by["34753"], seen = null, hit = null, top = 0, fade = follow(10), th = follow(11, found.th), rad = follow(14, found.rad * K);
-  const roll = follow(15), on = follow(14), mx = follow(26), my = follow(26), lx = follow(11), ly = follow(11), lit = data.depts.map((d) => follow(16, +(d.k === found.k)));
+  const on = follow(14), mx = follow(26), my = follow(26), lit = data.depts.map((d) => follow(16, +(d.k === found.k)));
   const light = (k, now) => data.depts.forEach((d, i) => { if (lit[i].goal !== +(d.k === k)) lit[i].to(+(d.k === k), now); });
   const rest = (c) => (phone ? 180 + (c.th > 180 ? -16 : 16) - c.th : 0); // phone: the card turns until the course hangs low on the screen
   const card = follow(7.5, rest(found));
 
-  // Where things are at this moment. d = distance in from the rim, a = angle on the card. k = 1 is a circle, k = 0 a straight line.
+  // Where things are at this moment. d = distance in from the rim, a = angle on the card. map gives x, y, the slope there and how much the rim is stretched.
   function pose(now) {
-    const CX = (phone ? box.w / 2 : 1056) + lx.at(now) * 5, turn = card.at(now), foot = phone ? box.h - 10 : 692;
-    let k = 1 - roll.at(now); if (Math.abs(k) < 1e-3) k = 1e-3;
-    const base = Math.min(foot, box.h * (1 - top) - (phone ? 10 : 34)) + ly.at(now) * 5, c = FIT + (1 - FIT) * Math.max(0, k) ** 1.6, rho = (R * c) / k, side = phone ? 0 : (1 - clamp(k)) * -34;
-    const map = (a, d) => { let s = (180 - a - turn) % 360; s = (s > 180 ? s - 360 : s < -180 ? s + 360 : s) * T * k; return [CX + side + (rho - d) * Math.sin(s), base - rho + (rho - d) * Math.cos(s), s]; };
-    return { map, k, c, hub: [CX + side, Math.max(base - R, 26)], turn, cut: -turn, L: clamp(on.at(now)), m: [mx.at(now), my.at(now)] };
+    const turn = card.at(now), foot = phone ? box.h - 10 : 692, base = Math.min(foot, box.h * (1 - top) - (phone ? 10 : 34));
+    // It opens exactly as fast as the list pushes up, and every point goes straight from the circle to the scale: so its top stands still while its foot rises, and nothing ever turns back.
+    const u = Math.min(1, (foot - base) / (phone ? foot - 10 : 2 * R)), v = 1 - u, CX = phone ? box.w / 2 : 1056 - 34 * u;
+    const map = (a, d) => { let s = (180 - a - turn) % 360; s = (s > 180 ? s - 360 : s < -180 ? s + 360 : s) * T; const dx = v * Math.cos(s) + u * FIT, dy = v * Math.sin(s); return [CX + v * (R - d) * Math.sin(s) + u * FIT * R * s, base - v * (R - (R - d) * Math.cos(s)) - u * d, Math.atan2(dy, dx), Math.hypot(dx, dy)]; };
+    return { map, hub: [CX, Math.max(base - R, 26)], turn, cut: -turn, L: clamp(on.at(now)), m: [mx.at(now), my.at(now)] };
   }
-  // A flat magnifier: dots near the cursor move apart and grow.
-  const lens = (p, x, y) => { const dx = x - p.m[0], dy = y - p.m[1], f = p.L * Math.max(0, 1 - Math.hypot(dx, dy) / (phone ? 86 : 112)) ** 2; return [x + dx * f, y + dy * f, f]; };
+  const glow = (p, x, y) => p.L * Math.max(0, 1 - Math.hypot(x - p.m[0], y - p.m[1]) / (phone ? 86 : 112)) ** 2; // dots near the cursor are darker; none of them moves
 
   function pointer(nx, ny, now) {
-    if (nx == null) { on.to(0, now); lx.to(0, now); ly.to(0, now); return null; }
+    if (nx == null) { on.to(0, now); return null; }
     const x = nx * box.w, y = ny * box.h, p = pose(now);
     if (on.at(now) < 0.02) for (const [f, g] of [[mx, x], [my, y]]) { f.to(g, now - 1e6); f.to(g, now); } // the glass is put down where the cursor comes in
-    mx.to(x, now); my.to(y, now); on.to(1, now); lx.to((x - p.hub[0]) / R, now); ly.to((y - p.hub[1]) / R, now);
-    let best = null, d0 = 60; for (const c of data.courses) { const [a, b] = p.map(c.th, R - c.rad * K), d = Math.hypot(a - x, b - y); if (d < d0) { d0 = d; best = { code: c.code, x: a, y: b }; } }
+    mx.to(x, now); my.to(y, now); on.to(1, now);
+    let best = null, d0 = !top && Math.hypot(x - p.hub[0], y - p.hub[1]) < R ? Infinity : 60; for (const c of data.courses) { const [a, b] = p.map(c.th, R - c.rad * K), d = Math.hypot(a - x, b - y); if (d < d0) { d0 = d; best = { code: c.code, x: a, y: b }; } }
     return best;
   }
   function aim(c, now, w) { th = redo(th, w, near(c.th, th.at(now)), now); rad = redo(rad, phone ? w : Math.max(w, 14), c.rad * K, now); light(c.k, now); }
@@ -50,7 +49,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     ctx.beginPath(); for (const d of data.depts) line(d.a - 0.65, 0, phone ? 30 : 40); stroke(INK, 1.2); ctx.beginPath(); run(0); stroke(INK, 1.5);
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
     data.depts.forEach((d, i) => {
-      const room = (d.b - d.a) * T * R * p.c, [x, y, s] = map((d.a + d.b) / 2, phone ? 21 : 20), u = lit[i].at(now); if (room < 17 || (phone && (x < 14 || x > box.w - 14))) return;
+      const [x, y, s, z] = map((d.a + d.b) / 2, phone ? 21 : 20), room = (d.b - d.a) * T * R * z, u = lit[i].at(now); if (room < 17 || (phone && (x < 14 || x > box.w - 14))) return;
       const flip = Math.cos(s) < 0, num = `700 ${phone ? 13 : 12}px "Hanken Grotesk", sans-serif`, name = d.name && (!phone || u > 0.5) && room > (d.name.length + 3) * 6.3 + 10 ? d.name : "";
       ctx.save(); ctx.translate(x, y); ctx.rotate(flip ? Math.PI - s : -s); ctx.fillStyle = INK; ctx.font = num;
       if (name) { const w = ctx.measureText?.(d.k)?.width || d.k.length * 7; ctx.textAlign = "left"; const full = w + 4 + name.length * 6.1; ctx.fillText(d.k, -full / 2, 4); ctx.font = '400 12px "Hanken Grotesk", sans-serif'; ctx.fillStyle = u > 0.5 ? INK : "#465257"; ctx.fillText(name, -full / 2 + w + 4, 4); } else ctx.fillText(d.k, 0, 4);
@@ -58,21 +57,21 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     });
 
     ctx.layer?.("Courses"); const mark = seen ?? found, near2 = [], sets = [[], []];
-    for (const c of data.courses) { const [x, y] = map(c.th, R - c.rad * K), [u, v, f] = lens(p, x, y), m = hit?.has(c.code), r = Math.max(phone ? 1.1 : 1, c.r * (phone ? 0.9 : 1)); if (c === found || c === seen) continue;
-      if (f > 0.03) near2.push([u, v, r * (1 + 0.8 * f), f, m]); else sets[+!!m].push([u, v, r]); }
+    for (const c of data.courses) { const [x, y] = map(c.th, R - c.rad * K), f = glow(p, x, y), m = hit?.has(c.code), r = Math.max(phone ? 1.1 : 1, c.r * (phone ? 0.9 : 1)); if (c === found || c === seen) continue;
+      if (f > 0.03) near2.push([x, y, r, f, m]); else sets[+!!m].push([x, y, r]); }
     const dots = (l, col, al) => { ctx.globalAlpha = al; ctx.beginPath(); for (const [x, y, r] of l) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); } ctx.fillStyle = col; ctx.fill(); };
     const big = (r) => r + dim * (Math.max(phone ? 4 : 4.4, r * 1.3) - r), base = (1 - 0.78 * dim) * (1 - 0.3 * p.L);
     dots(sets[0], INK, base); for (const n of near2) if (!n[4]) dots([n], INK, base + (1 - base) * Math.min(1, n[3] * 1.5));
     dots(sets[1].map(([x, y, r]) => [x, y, big(r)]), INK, 1); dots(near2.filter((n) => n[4]).map(([x, y, r]) => [x, y, big(r)]), INK, 1); ctx.globalAlpha = 1;
 
     // The blade runs from the hub to the place it reads, and stops just short of the dot.
-    ctx.layer?.("Needle"); const [hx, hy] = p.hub, [ex, ey] = lens(p, ...map(th.at(now), R - rad.at(now))), len = Math.hypot(ex - hx, ey - hy), a = Math.atan2(ex - hx, hy - ey), w = phone ? 8.5 : 8;
+    ctx.layer?.("Needle"); const [hx, hy] = p.hub, [ex, ey] = map(th.at(now), R - rad.at(now)), len = Math.hypot(ex - hx, ey - hy), a = Math.atan2(ex - hx, hy - ey), w = phone ? 8.5 : 8;
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(a);
     for (const [y, c] of [[-Math.max(0, len - 7.5), RED], [Math.max(14, Math.min(phone ? 54 : 70, a > -1.6 && a < 1.6 ? 1e9 : hy - 8)), INK]]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, 0); ctx.lineTo(-w, 0); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); }
     ctx.restore(); dots([[hx, hy, 5]], PAPER, 1); ctx.beginPath(); ctx.arc(hx, hy, 5, 0, 7); stroke(INK, 1.5);
-    ctx.layer?.("Found"); for (const c of new Set([found, mark])) { const [x, y] = lens(p, ...map(c.th, R - c.rad * K)), r = c === mark ? (phone ? 6 : 6.5) : 5; dots([[x, y, r + 2.5]], PAPER, 1); dots([[x, y, r]], INK, 1); }
+    ctx.layer?.("Found"); for (const c of new Set([found, mark])) { const [x, y] = map(c.th, R - c.rad * K), r = c === mark ? (phone ? 6 : 6.5) : 5; dots([[x, y, r + 2.5]], PAPER, 1); dots([[x, y, r]], INK, 1); }
     ctx.restore();
   }
-  const spot = (code, now) => { const p = pose(now), c = by[code], [x, y] = lens(p, ...p.map(c.th, R - c.rad * K)); return { x, y }; }; // where a course is drawn now
-  return { setTarget, draw, pointer, point, spot, scroll(p, now) { top = p; roll.to(Math.min(1, p / 0.58), now); } };
+  const spot = (code, now) => { const c = by[code], [x, y] = pose(now).map(c.th, R - c.rad * K); return { x, y }; }; // where a course is drawn now
+  return { setTarget, draw, pointer, point, spot, scroll(p) { top = p; } };
 }

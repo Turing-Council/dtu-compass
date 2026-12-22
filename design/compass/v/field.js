@@ -2,10 +2,10 @@
 // The big needle is a bar magnet with its poles at the found course and at the tail. The cursor is a second magnet,
 // the page that slides over the dial a third one. Every needle chases the sum of the three with its own inertia
 // (follow), so draw() is a pure function of `now` and no input can make it jump.
-import { follow, near } from "./motion.js?466d67ee";
+import { follow, near } from "./motion.js?4864a9ec";
 export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   const T = Math.PI / 180, TAU = 2 * Math.PI, phone = box.phone, R = phone ? 240 : data.R * 1.09, TAIL = phone ? 62 : 78, BAND = phone ? 30 : 34, REACH = phone ? 130 : 200;
-  const PAPER = [245, 247, 246], INK = [16, 23, 26], RED = "#DE2C18", FOUND = phone ? 7.5 : 6.5, GAP = 3.5, GROW = phone ? 0.3 : 0.65;
+  const PAPER = [245, 247, 246], INK = [16, 23, 26], RED = "#DE2C18", FOUND = phone ? 7.5 : 6.5, GAP = 3.5;
   const wrap = (a) => a - TAU * Math.round(a / TAU), clamp = (u) => Math.min(1, Math.max(0, u)), smooth = (u) => { u = clamp(u); return u * u * (3 - 2 * u); };
   const mix = (a, b, u) => "#" + [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * u).toString(16).padStart(2, "0")).join("");
   const at = (th, r) => [Math.sin(th * T) * r, -Math.cos(th * T) * r];
@@ -25,7 +25,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
   let CX, CY, r0, r1, size;
   const radius = (rad) => r0 + ((rad - 58) / 212) * (r1 - r0);
   const cs = data.courses.map((c, i) => ({ ...c, len: phone ? 13 + 4 * c.r : 8.5 + 3.6 * c.r, wide: phone ? 2.1 + 0.6 * c.r : 1.35 + 0.42 * c.r, show: true,
-    a: lag((22 - 2 * c.r) * (0.85 + 0.3 * ((i * 0.618) % 1))), m: lag(18), tone: lag(18), near: lag(24), rest: 0, was: 0, old: 0, hit: -1e9, hit0: -1e9 }));
+    a: lag((22 - 2 * c.r) * (0.85 + 0.3 * ((i * 0.618) % 1))), m: lag(18), tone: lag(18), near: lag(24), rest: 0, was: 0, old: 0, hit: -1e9 }));
   const by = Object.fromEntries(cs.map((c) => [c.code, c]));
   function layout(now) {
     if (size === box.h) return; size = box.h;
@@ -110,7 +110,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     settle(s); grab(now); const phi = hang(goal);
     for (const o of cs) {
       const when = now + 60 + FRONT * (Math.hypot(o.x - c.x, o.y - c.y) / (2 * R)) ** 0.85, on = hit?.has(o.code) ? 1 : 0;
-      if (now >= o.hit) { o.old = o.a.goal; o.hit0 = o.hit; o.hit = when; } else o.hit = Math.min(o.hit, when);
+      if (now >= o.hit) { o.old = o.a.goal; o.hit = when; } else o.hit = Math.min(o.hit, when);
       o.a.late(o.old + wrap(want(o, o.rest, phi) - o.old), o.hit, now); o.m.late(on, o.hit, now); o.tone.late(on ? 1 : hit ? 0.42 * o.pull : o.pull, o.hit, now);
     }
     aim(now, 8, phone ? 60 : 80);
@@ -122,7 +122,7 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
     if (off) { if (hand) { touch = hand = null; grip.go(0, now, 45); steer(now); } return null; }
     const phi = hang((f) => f.at(now)), [u, v] = turned([X, Y], -phi);
     touch = [X, Y]; grab(now);
-    let best = null, d = 60;
+    let best = null, d = Infinity; // inside the dial there is always a nearest course: a gap in the dots must not send the needle home and back
     for (const c of cs) if (c.show || c.m.goal || c === found) { const e = Math.hypot(c.x - u, c.y - v); if (e >= d) continue; const [x, y] = turned([c.x, c.y], phi); if (Math.abs(x) < box.w - CX && y > -CY) { d = e; best = { code: c.code, x: CX + x, y: CY + y }; } }
     return best;
   }
@@ -183,14 +183,14 @@ export default function create(data, box = { w: 1440, h: 744, phone: false }) {
 
     // One bucket per shade, pale first; matches last.
     ctx.rotate(phi * T);
-    const bins = Array.from({ length: LV + 1 }, () => []), flash = (e) => (e <= 0 ? 0 : clamp(e / 70) * Math.exp(-e / 190));
+    const bins = Array.from({ length: LV + 1 }, () => []);
     const dots = [...marks].map(([c, r]) => [c, r.at(now) + GAP - 40 * (1 - clamp(r.at(now) / 4))]), room = (c) => dots.reduce((l, [o, r]) => (o === c ? l : Math.min(l, Math.max(0, Math.hypot(o.x - c.x, o.y - c.y) - r))), 99); // nothing reaches into the gap around a dot
     const [ux, uy] = at(th.at(now), 1), tip = radius(len.at(now)) - FOUND - GAP; // the blade clears the needles it covers, or their ends would poke out beside it
     const clear = (c, m) => { const s = Math.min(tip, Math.max(-TAIL, c.x * ux + c.y * uy)); return smooth((Math.hypot(c.x - s * ux, c.y - s * uy) - 7 - 6 * m) / 7); };
     for (const c of cs) {
       const m = c.m.at(now), mark = marks.get(c), size = (c.show ? 1 : m) * (mark ? 1 - clamp(mark.at(now) / (FOUND - 1)) : 1) * clear(c, m); if (size < 0.02) continue;
-      const a = c.a.at(now), h = c.near.at(now), kick = Math.max(flash(now - c.hit), flash(now - c.hit0)), tone = clamp(c.tone.at(now) + 0.55 * kick + 0.6 * h);
-      const l = Math.min((size * (c.len + m * (phone ? 10 : 14 + 0.3 * c.len)) * (1 + GROW * h)) / 2, room(c)), L = l * smooth(l / 5), w = Math.min((size * (c.wide + (phone ? 3.4 : 4.6) * m) * (1 + 0.7 * GROW * h)) / 2, 0.3 * L);
+      const a = c.a.at(now), h = c.near.at(now), tone = clamp(c.tone.at(now) + 0.6 * h);
+      const l = Math.min((size * (c.len + m * (phone ? 10 : 14 + 0.3 * c.len))) / 2, room(c)), L = l * smooth(l / 5), w = Math.min((size * (c.wide + (phone ? 3.4 : 4.6) * m)) / 2, 0.3 * L);
       bins[m > 0.5 ? LV : Math.min(LV - 1, Math.floor(tone * LV))].push([c.x, c.y, Math.cos(a), Math.sin(a), L, w, phone ? 1.3 * w * (c.r > 2 ? 1 : m) : 0]);
     }
     const paint = (list, k) => {
