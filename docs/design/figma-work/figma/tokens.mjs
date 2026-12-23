@@ -27,6 +27,7 @@ export const TOKENS = [
   ["focus/ring", "--ring", LN, "Ring around whatever has keyboard focus"],
   ["line/soft", "--border", LN.concat(BG), "Around cards and between rows"],
   ["line/strong", "--border-strong", LN.concat(BG), "Empty slots you can pick, connecting lines"],
+  ["line/float", "--border-float", LN.concat(BG), "Around what floats above the page: menus, panels, windows"],
   ["line/edge", "--input", LN.concat(BG), "Around everything you press or fill in, 3 to 1 or more"],
   ["good/main", "--good", ANY, "Good or information: solid marks"],
   ["good/text", "--good-text", TX, "Good or information: words"],
@@ -35,6 +36,7 @@ export const TOKENS = [
   ["bad/main", "--bad", ANY, "Bad or heavy: solid marks"],
   ["bad/text", "--bad-text", TX, "Bad or heavy: words"],
   ["bad/surface", "--bad-surface", BG, "Bad or heavy: tint"],
+  ["bad/on inverse", "--bad-on-inverse", ANY, "The mark of a problem in a short message"],
   ["check/main", "--check", ANY, "A warning you can live with: solid mark"],
   ["check/text", "--check-text", TX, "A warning you can live with: words"],
   ["check/surface", "--check-surface", BG, "A warning you can live with: tint"],
@@ -81,4 +83,6 @@ export const VALUES = {
 };
 const EXTRA = { "text/on footer strong": "FFFFFF F5F1F1 FFFFFF E7F2EF FFFFFF F4F4F6 FFFFFF EDF2F8 FFFFFF F6F0F4", "press/on footer": "F0626A F0626A 3CC2A8 3CC2A8 C6F24E C6F24E 7FA8F5 7FA8F5 E58BBE E58BBE", "good/on inverse": "8FB9E6 1F5288 8FB9E6 1F5288 8FB9E6 1F5288 8ADBD2 075E55 8FB9E6 1F5288" };
 for (const [t, v] of Object.entries(EXTRA)) v.split(" ").forEach((h, i) => (VALUES[MODES[i]][t] = "#" + h));
+// A shadow does not show on a dark page, so what floats gets the stronger line there.
+for (const m of MODES) Object.assign(VALUES[m], { "line/float": VALUES[m][m.endsWith("dark") ? "line/strong" : "line/soft"], "bad/on inverse": "#C2511F" });
 for (const m of MODES) for (const [a, b] of Object.entries(ALIAS)) VALUES[m][a] = VALUES[m][b];

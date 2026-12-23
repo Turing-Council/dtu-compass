@@ -99,6 +99,10 @@ A text size may not share its name with a colour: Tailwind then builds only the 
   more. It is saved under `theme`, as today.
 - `themeColor` gets two entries, `#FFFFFF` and `#1E1A1B`, each with its `media`. The theme script writes the chosen one into both.
 - The token tests check every pair in both themes. Look at every page in both before it goes live.
+- A shadow does not show on a dark page. So everything that floats (menus, panels, info boxes, the compare bar, the assistant) has a
+  `border-float` line around it, which is stronger in the dark theme. Windows with a dimmed page behind them do not need it.
+- A disabled main or black button is a `muted` box with `muted-foreground` words. Not see-through: that was hard to read.
+- The mark of a problem in a toast is `bad-on-inverse`. The footer has a 1px `border` line on top.
 
 **`app/layout.tsx`**
 
@@ -131,6 +135,7 @@ A text size may not share its name with a colour: Tailwind then builds only the 
 | `secondary-foreground` | `muted` | 4.5 |
 | `primary-foreground` | `primary`, `primary-hover`, `bad` | 4.5 |
 | `inverse-foreground`, `good-on-inverse` | `inverse` | 4.5 |
+| `bad-on-inverse` | `inverse`, `primary-foreground` | 3 |
 | `footer-foreground` / `footer-strong` / `footer-accent` | `footer` | 4.5 / 7 / 3 |
 | `link` | `background`, `card`, `muted`, `accent`, `bad-surface` | 4.5 |
 | `good-text` | `good-surface`, `card`, `background` | 4.5 |
