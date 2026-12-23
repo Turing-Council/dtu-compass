@@ -51,37 +51,32 @@ test("grade distributions switch by term", async ({ page }) => {
   await expect(page).toHaveURL(/term=2024-spring/);
   await terms.locator("summary").click();
   await terms.getByRole("link", { name: "August 2024", exact: true }).click();
-  await expect(page.getByText("Grades are hidden for this term")).toBeVisible();
+  await expect(page.getByText("DTU hides these grades")).toBeVisible();
 });
 
-test("bug18: failing grade bars are hatched and every bar has a visible label", async ({ page }) => {
+test("bug18: failed bars are hollow, passed bars solid, and every bar has a visible label", async ({ page }) => {
   await page.goto("/course/00105");
-  const bars = await page
-    .locator("figure svg rect[class*='chart']")
-    .evaluateAll((els) => els.map((e) => ({ fail: e.classList.contains("stroke-chart-fail"), fill: e.getAttribute("fill") })));
-  expect(bars.some((b) => b.fail) && bars.some((b) => !b.fail)).toBe(true);
-  for (const b of bars) expect(b.fail ? b.fill?.startsWith("url(#") : b.fill === null).toBe(true); // colour is not the only signal
-  const label = page.locator("figure span.tabular-nums").first();
+  const chart = page.getByRole("img", { name: /^Grades: −3 / }).first();
+  await expect(chart).toHaveAccessibleName(/12 \d+% \(\d+\)\. Based on [\d,]+ grades\.$/); // one sentence with the numbers (CRS-04)
+  const look = (cls: string) => chart.locator(cls).first().evaluate((e) => ({ fill: getComputedStyle(e).backgroundColor, line: getComputedStyle(e).borderTopWidth }));
+  const failed = await look("[class*='border-chart-fail'][style]");
+  const passed = await look("[class*='bg-chart-pass'][style]");
+  expect(parseFloat(failed.line)).toBeGreaterThan(0); // colour is not the only signal
+  expect(parseFloat(passed.line)).toBe(0);
+  expect(failed.fill).not.toBe(passed.fill);
+  await expect(chart.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(chart.getByText("Passed", { exact: true })).toBeVisible();
+  const label = chart.getByText(/^\d+%$/).first();
   await expect(label).toBeVisible();
   expect(await label.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
   expect(await label.evaluate((e) => getComputedStyle(e).color)).not.toMatch(/, 0\)$|transparent/);
 });
 
-test("bug18: Pass in a pass/fail group has its own pattern, and fail its own tone and pattern", async ({ page }) => {
-  const mark = (rect: ReturnType<typeof page.locator>) =>
-    rect.evaluate((e) => ({ fill: e.getAttribute("fill"), colour: getComputedStyle(e).fill !== "none" && !e.getAttribute("fill") ? getComputedStyle(e).fill : getComputedStyle(e).stroke }));
-  await page.goto("/course/00105");
-  const step = await mark(page.locator("figure svg rect.fill-chart-bar").first()); // a passed 7-step bar: solid
+test("bug18: a pass or fail course has no bars that look like grades: it says so in words", async ({ page }) => {
   await page.goto("/course/00700"); // pass/fail only
-  const pass = await mark(page.locator("figure svg rect.stroke-chart-pass").first());
-  const fail = await mark(page.locator("figure svg rect.stroke-chart-fail").first());
-  expect(step.fill).toBeNull(); // solid
-  expect(pass.fill).toMatch(/^url\(#/); // dotted
-  expect(fail.fill).toMatch(/^url\(#/); // hatched
-  expect(pass.colour).toBe(step.colour); // passed is one colour everywhere
-  expect(fail.colour).not.toBe(pass.colour);
-  await expect(page.getByText("Dotted: passed (pass/fail)")).toBeVisible(); // the legend names it
-  expect(await page.locator("figure svg pattern").evaluateAll((ps) => new Set(ps.map((p) => p.innerHTML.includes("<circle"))).size)).toBe(2); // dot and stripe patterns
+  await expect(page.getByText("This course is pass or fail", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^\d+% of [\d,]+ students passed\. There is no average\.$/)).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Grades: / })).toHaveCount(0);
 });
 
 test("bug07: a missing 'Learning objectives' section is left out, never printed as None", async ({ page }) => {
@@ -94,7 +89,7 @@ test("bug07: a missing 'Learning objectives' section is left out, never printed 
 
 test("pass/fail courses say so instead of 'No data'", async ({ page }) => {
   await page.goto("/course/00700");
-  await expect(page.getByText("Pass/fail", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("This course is pass or fail.", { exact: true }).first()).toBeVisible();
 });
 
 test("fits your week names the period of each set of days", async ({ page }) => {

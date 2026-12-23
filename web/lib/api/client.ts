@@ -121,6 +121,9 @@ export const getThresholds = cache(async (): Promise<Thresholds> => {
   }
 });
 
+/** The limits behind the words Low, Normal and High (lib/levels.ts). Empty from an API that does not have them: numbers only. */
+export const getLimits = async (): Promise<Schemas["MetricLimitsOut"][]> => (await api.datasetInfo()).metric_limits ?? [];
+
 /** Footer freshness: the newest of the dataset's dates, or null when the API is unavailable. */
 export async function dataAsOf(): Promise<string | null> {
   try {

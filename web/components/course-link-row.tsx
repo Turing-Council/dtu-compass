@@ -1,0 +1,19 @@
+import { ChevronRightIcon } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { CourseCode } from "@/components/course-code";
+import { cn } from "@/lib/utils";
+
+/** A course as one line that is a link: code, title and a short line below it. */
+export function CourseLinkRow({ code, title, detail, href, className }: { code: string; title: string; detail?: ReactNode; href: string; className?: string }) {
+  return (
+    <Link prefetch={false} href={href} className={cn("flex min-h-11 items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted", className)}>
+      <CourseCode code={code} />
+      <span className="flex min-w-0 grow flex-col">
+        <span className="text-body font-semibold [overflow-wrap:anywhere]">{title}</span>
+        {detail && <span className="text-detail text-muted-foreground">{detail}</span>}
+      </span>
+      <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </Link>
+  );
+}

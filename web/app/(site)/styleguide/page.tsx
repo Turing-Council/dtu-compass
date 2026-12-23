@@ -4,11 +4,8 @@ import Link from "next/link";
 import { ArrowRightIcon, InfoIcon, LinkIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { BitGridStrip } from "@/components/bit-grid-strip";
 import { CompassMark } from "@/components/compass-mark";
-import { CourseRow, CourseRowHeader } from "@/components/course-row";
-import { GradeDistribution } from "@/components/grade-distribution";
+import { GradeChart } from "@/components/grade-distribution";
 import { MetricTile } from "@/components/metric-tile";
-import type { CourseHit } from "@/lib/api/client";
-import { FALLBACK_THRESHOLDS } from "@/lib/thresholds";
 import { SearchForm } from "@/components/search-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,17 +16,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { SAMPLE_COURSE } from "@/lib/sample-data";
-import { EN } from "@/lib/i18n";
+import { EN, makeI18n } from "@/lib/i18n";
 import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
 import { MotionDemo } from "./motion-demo";
+import { PartsDemo } from "./parts-demo";
 import { ProgrammeDemo } from "./programme-demo";
 
 export const metadata: Metadata = {
   title: "Styleguide",
   robots: { index: false, follow: false },
 };
-
-const GRADED = { one: "graded", other: "graded" };
 
 const PALETTE = [
   ["Navy", "#030F4F"],
@@ -71,38 +67,6 @@ const RADII = [
   ["Button, chip · pill", "rounded-full"],
 ];
 
-/** A fictional search hit (the made-up 00000 course), so the row specimen never shows a real course's numbers. */
-const SAMPLE_HIT: CourseHit = {
-  academic_year: "2026/2027",
-  avg_grade: 6.9,
-  best_value: null,
-  campus: null,
-  code: SAMPLE_COURSE.code,
-  department_code: null,
-  discontinued: false,
-  ects: SAMPLE_COURSE.ects,
-  exam_form: [],
-  fail_pct: 10,
-  feedback: null,
-  grade_state: "ok",
-  grade_students: 1176,
-  grading_scale: "7-step scale",
-  language: ["English"],
-  learning: null,
-  level: ["BSc"],
-  motivation: null,
-  offered_periods: ["autumn"],
-  pass_pct: 90,
-  rating: 4.1,
-  schedule_groups: [],
-  slots: [],
-  students_per_term: 294,
-  title_da: null,
-  title_en: SAMPLE_COURSE.title,
-  votes: 812,
-  workload: 3.2,
-};
-
 const TYPE = [
   ["Display", "text-display", "Poppins Bold 64/64 −3%", "Know the course"],
   ["H1", "text-h1", "Poppins Bold 40/44 −2%", "Example course"],
@@ -124,7 +88,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 /** Renders the same content in the light and the dark theme, side by side (`stacked`: one above the other, for wide specimens). */
-function ThemePair({ children, className, stacked }: { children: ReactNode; className?: string; stacked?: boolean }) {
+function ThemePair({ children, render, className, stacked }: { children?: ReactNode; /** Content that is not the same in both, e.g. with ids. */ render?: (scheme: "light" | "dark") => ReactNode; className?: string; stacked?: boolean }) {
   return (
     <div className={cn("grid gap-4", !stacked && "lg:grid-cols-2")}>
       {(["light", "dark"] as const).map((scheme) => (
@@ -137,7 +101,7 @@ function ThemePair({ children, className, stacked }: { children: ReactNode; clas
           )}
         >
           <p className="label-mono mb-4 text-muted-foreground">{scheme === "light" ? "Light · paper" : "Dark · navy"}</p>
-          {children}
+          {render ? render(scheme) : children}
         </div>
       ))}
     </div>
@@ -183,7 +147,7 @@ function Components() {
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Badge>{SAMPLE_COURSE.code}</Badge>
+        <Badge variant="default">{SAMPLE_COURSE.code}</Badge>
         <Badge variant="secondary">7.5 ECTS</Badge>
         <Badge variant="outline">Autumn</Badge>
         <Badge variant="success">Prerequisites met</Badge>
@@ -202,8 +166,8 @@ function Components() {
           <CardDescription>Autumn · Mon 8–12 · written exam, 4 hours, all aids.</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-2">
-          <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleUnit={GRADED} thresholds={FALLBACK_THRESHOLDS} />
-          <MetricTile label="Avg grade" value="6.9" sampleSize={294} sampleUnit={GRADED} thresholds={FALLBACK_THRESHOLDS} />
+          <MetricTile metric="pass_pct" value={90} sample={294} view="shown" limits={[]} labels={EN.parts} />
+          <MetricTile metric="avg_grade" value={6.9} sample={294} view="shown" limits={[]} labels={EN.parts} />
         </CardContent>
         <CardFooter className="justify-between gap-2">
           <span className="text-caption text-muted-foreground">Sample data · sections split by 1px dividers</span>
@@ -242,7 +206,7 @@ function Components() {
           Design and analysis of algorithms and data structures.
         </TabsContent>
         <TabsContent value="grades">
-          <GradeDistribution grades={SAMPLE_COURSE.grades} caption={SAMPLE_COURSE.caption} thresholds={FALLBACK_THRESHOLDS} />
+          <GradeChart view="shown" counts={SAMPLE_COURSE.grades} students={294} labels={EN.parts} />
         </TabsContent>
         <TabsContent value="reviews" className="text-muted-foreground">
           Evaluation distributions go here.
@@ -388,27 +352,16 @@ export default function StyleguidePage() {
         </div>
       </Section>
 
-      <Section id="primitives" title="Data primitives">
-        <ThemePair stacked className="mb-4">
-          <CourseRowHeader />
-          <ol>
-            <CourseRow c={SAMPLE_HIT} thresholds={FALLBACK_THRESHOLDS} plainLink />
-          </ol>
-        </ThemePair>
-        <ThemePair>
-          <div className="grid grid-cols-2 gap-2">
-            <MetricTile label="Rating" value="4.1" unit="/ 5" sampleSize={812} detail="Top 20% in department" thresholds={FALLBACK_THRESHOLDS} />
-            <MetricTile label="Pass rate" value="90" unit="%" sampleSize={294} sampleUnit={GRADED} thresholds={FALLBACK_THRESHOLDS} />
-            <MetricTile label="Workload" value="High" sampleSize={1} thresholds={FALLBACK_THRESHOLDS} />
-            <MetricTile label="Avg grade" value={null} sampleSize={null} missing="hidden" thresholds={FALLBACK_THRESHOLDS} />
-            <MetricTile label="Rating" value={null} sampleSize={null} className="col-span-2 sm:col-span-1" thresholds={FALLBACK_THRESHOLDS} />
-          </div>
-          <GradeDistribution grades={SAMPLE_COURSE.grades} caption="Sample data · 7-step scale" className="mt-8" thresholds={FALLBACK_THRESHOLDS} />
-          <GradeDistribution passFail={{ passed: 12, failed: 3 }} caption="Sample data · pass/fail only" className="mt-8" thresholds={FALLBACK_THRESHOLDS} />
-          <GradeDistribution hidden caption="Hidden (3 or fewer students)" className="mt-8" thresholds={FALLBACK_THRESHOLDS} />
-          <GradeDistribution grades={null} caption="No data" className="mt-8" thresholds={FALLBACK_THRESHOLDS} />
-        </ThemePair>
-        <p className="label-mono mt-8 mb-3 text-muted-foreground">Bit grid strip · decorative, along an edge</p>
+      <Section id="parts" title="Course parts">
+        <p className="mb-6 max-w-2xl text-muted-foreground">
+          The parts every page with courses is made of, in all their states. Made-up courses and numbers. Light in English, dark in
+          Danish.
+        </p>
+        <ThemePair stacked render={(scheme) => <PartsDemo id={scheme} labels={makeI18n(scheme === "dark" ? "da" : "en").parts} />} />
+      </Section>
+
+      <Section id="primitives" title="Bit grid">
+        <p className="label-mono mb-3 text-muted-foreground">Bit grid strip · decorative, along an edge</p>
         <div className="flex flex-col gap-3">
           <BitGridStrip rows={4} className="rounded-md" />
           <div className="grid gap-3 sm:grid-cols-4">

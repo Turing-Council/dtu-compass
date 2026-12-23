@@ -3,14 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftRightIcon, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { type CSSProperties, type ReactNode, Suspense } from "react";
-import { CourseRow, CourseRowHeader } from "@/components/course-row";
-import { GradeDistribution } from "@/components/grade-distribution";
+import { CourseRow } from "@/components/course-row";
+import { GradeChart } from "@/components/grade-distribution";
 import { JsonLd } from "@/components/json-ld";
 import { LinkPending } from "@/components/link-pending";
-import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
+import { CourseTransition } from "@/components/motion/view-transition";
 import { RevealOnce } from "@/components/reveal-once";
 import { SafeHtml } from "@/components/safe-html";
-import { SampleSize } from "@/components/sample-size";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { AskIsland } from "./ask-island";
@@ -19,9 +18,9 @@ import { PlanIsland } from "./plan-island";
 import { ReportIsland } from "./report-island";
 import { AtAGlance, Week } from "./course-glance";
 import { PrereqGraph } from "./prereq-graph";
-import { api, ApiError, type Course, getThresholds, lookupCourse, type Recommendation, type Schemas } from "@/lib/api/client";
-import { ects, fixed, initials, periodLabel, termLabel } from "@/lib/format";
-import { percentShares, plural, shareLabel } from "@/lib/grades";
+import { api, ApiError, type Course, getLimits, getThresholds, lookupCourse, type Recommendation, type Schemas } from "@/lib/api/client";
+import { countText, ects, fixed, initials, periodLabel, termLabel } from "@/lib/format";
+import { gradeTotal, gradeView, percentShares, plural, shareLabel } from "@/lib/grades";
 import { type I18n, type Locale } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { plainText } from "@/lib/plain-text";
@@ -347,7 +346,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       )}
 
       <Suspense fallback={<SimilarSkeleton />}>
-        <Similar call={similarCall} code={c.code} i18n={i18n} thresholds={thresholds} />
+        <Similar call={similarCall} i18n={i18n} thresholds={thresholds} />
       </Suspense>
 
       <Section id="sources" title={c18.sources}>
@@ -380,50 +379,20 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
 }
 
 /** CRS-09 "Similar courses", streamed: hidden when the call failed or timed out (see similarTo). */
-async function Similar({ call, code, i18n, thresholds }: { call: Promise<Recommendation[]>; code: string; i18n: I18n; thresholds: Thresholds }) {
+async function Similar({ call, i18n, thresholds }: { call: Promise<Recommendation[]>; i18n: I18n; thresholds: Thresholds }) {
   const similar = await call;
   if (similar.length === 0) return null;
-  const { t, locale, tag, href } = i18n;
-  const c18 = t.course;
+  const limits = await getLimits();
+  const c18 = i18n.t.course;
   return (
-    // Streamed in over SimilarSkeleton's space (T15 handoff). Only the wide-screen rows are named for the row → course
-    // morph (T2): the phone list renders the same codes (hidden), and a name may be used once per page.
+    // Streamed in over SimilarSkeleton's space (T15 handoff).
     <Section id="similar" title={c18.similar} className="handoff">
       <p className="text-caption font-normal text-muted-foreground">{c18.similarHint}</p>
-      {/* Wide screens: search rows. Phones: two compact lines each (a search row is about six lines there). */}
-      <div className="mt-4 hidden lg:block">
-        <CourseRowHeader i18n={i18n} />
-        <ol>
-          {similar.map((s) => (
-            <CourseRow key={s.code} c={s} i18n={i18n} thresholds={thresholds} transitionName />
-          ))}
-        </ol>
-      </div>
-      <ol className="mt-3 lg:hidden">
+      <ol className="mt-4 max-lg:flex max-lg:flex-col max-lg:gap-2 lg:overflow-hidden lg:rounded-xl lg:border">
         {similar.map((s) => (
-          <li key={s.code} className="relative border-b py-2.5">
-            <Link prefetch={false} href={href(`/course/${s.code}`)} transitionTypes={[TO_COURSE]} className="group block text-pretty pointer-coarse:min-h-11">
-              <span className="label-mono mr-2 text-muted-foreground">{s.code}</span>
-              <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">{pick(locale, s.title_en, s.title_da) ?? s.code}</span>
-              <LinkPending className="inset-x-0 bottom-0" />
-            </Link>
-            <span className="mt-0.5 block text-caption font-normal text-muted-foreground tabular-nums">
-              {[
-                s.ects != null && `${ects(s.ects, tag)} ECTS`,
-                s.offered_periods.map((p) => periodLabel(p, t.periods)).join(", "),
-                s.rating != null && s.votes != null && `${t.searchPage.row.rating} ${fixed(s.rating, 1, tag)}/5 (${plural(s.votes, t.units.response[0], t.units.response[1], tag)})`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </li>
+          <CourseRow key={s.code} c={s} limits={limits} minStudents={thresholds.minShareN} labels={i18n.parts} transitionName />
         ))}
       </ol>
-      <p className="mt-4">
-        <Link href={`${href("/search")}?like=${code}`} className="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11">
-          {c18.moreLikeThis(code)}
-        </Link>
-      </p>
     </Section>
   );
 }
@@ -524,6 +493,20 @@ function Ring({ value, className, children }: { value: number | null; className?
   );
 }
 
+/** How many answers are behind a number (UX-05), marked when they are few. */
+function AnswerCount({ n, few, i18n }: { n: number; few: number; i18n: I18n }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 text-small text-muted-foreground tabular-nums">
+      {countText(n, i18n.parts.answers, i18n.tag)}
+      {n < few && (
+        <Badge tone="warning" look="flat">
+          {i18n.parts.smallSample}
+        </Badge>
+      )}
+    </span>
+  );
+}
+
 /** The workload answers as a heat strip on one orange ramp (1 = much less time than the ECTS suggest, 5 = much more). */
 function Workload({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18n; thresholds: Thresholds }) {
   const { t, tag } = i18n;
@@ -563,7 +546,7 @@ function Workload({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18
           </figcaption>
         </figure>
       )}
-      <SampleSize n={m.votes} small={m.votes < thresholds.fewResponses} i18n={i18n} thresholds={thresholds} one={t.units.response[0]} other={t.units.response[1]} />
+      <AnswerCount n={m.votes} few={thresholds.fewResponses} i18n={i18n} />
       {ev.overworked_pct != null && m.votes >= thresholds.fewResponses && (
         <p className="text-caption font-normal text-muted-foreground">{t.course.overworked(fixed(ev.overworked_pct, 0, tag) ?? "")}</p>
       )}
@@ -790,24 +773,25 @@ function LinkPicker({ label, items, current, align, page, i18n }: { label: strin
   );
 }
 
-/** CRS-04: the distribution of the picked term, with the term before it (same kind: exam or re-exam) as ghost bars. */
+/** CRS-04: the grades of the picked term. */
 function Grades({ code, history, selected, i18n, thresholds }: { code: string; history: Term[]; selected?: string; i18n: I18n; thresholds: Thresholds }) {
   const { t, tag } = i18n;
   const current = currentTerm(history, selected);
   const gc = current.grade_counts;
-  const prev = history.slice(history.indexOf(current) + 1).find((h) => h.reexam_only === current.reexam_only && !h.grades_hidden && h.grade_counts);
+  // The term's own numbers: with no grade from −3 to 12 it was pass or fail.
+  const students = gc ? gradeTotal(gc) + gc.passed + gc.failed : current.students;
+  const passPct = gc && students ? (gc.passed / students) * 100 : null;
+  const state = current.grades_hidden ? "hidden" : gc && students ? "ok" : "no_data";
+  const view = gradeView({ state, students, avg_grade: gc && gradeTotal(gc) > 0 ? 0 : null, pass_pct: passPct }, thresholds.minShareN);
   return (
     <div>
-      <GradeDistribution
-        caption={`${termName(current, i18n)}${current.inherited_from_code ? `, ${t.course.asCode(current.inherited_from_code)}` : ""}`}
-        hidden={current.grades_hidden}
-        grades={gc}
-        passFail={gc ? { passed: gc.passed, failed: gc.failed } : null}
-        previous={prev?.grade_counts ? { label: termName(prev, i18n), grades: prev.grade_counts } : null}
-        i18n={i18n}
-        thresholds={thresholds}
-        revealKey={`grades:${code}`}
-      />
+      <p className="mb-3 font-medium">{`${termName(current, i18n)}${current.inherited_from_code ? `, ${t.course.asCode(current.inherited_from_code)}` : ""}`}</p>
+      <GradeChart view={view} counts={gc ?? null} students={students} passPct={passPct} labels={i18n.parts} revealKey={`grades:${code}`} />
+      {view === "shown" && gc && (
+        <p className="mt-3 text-small text-muted-foreground tabular-nums">
+          {countText(gradeTotal(gc), i18n.parts.grades, tag)}
+        </p>
+      )}
       {gc && gc.absent > 0 && (
         <p className="mt-2 text-caption font-normal text-muted-foreground">
           {t.course.absent(plural(gc.absent, t.units.student[0], t.units.student[1], tag))}
@@ -915,7 +899,7 @@ function Evaluations({ code, ev, i18n, thresholds }: { code: string; ev: Schemas
                   {share != null && <span className="block">{t.course.agree}</span>}
                   <span className="block tabular-nums">{fixed(m.average, 1, tag)} / 5</span>
                 </p>
-                <SampleSize n={m.votes} small={m.votes < thresholds.fewResponses} i18n={i18n} thresholds={thresholds} one={t.units.response[0]} other={t.units.response[1]} className="justify-center" />
+                <AnswerCount n={m.votes} few={thresholds.fewResponses} i18n={i18n} />
               </li>
             );
           })}
@@ -944,7 +928,7 @@ function Evaluations({ code, ev, i18n, thresholds }: { code: string; ev: Schemas
                 <>
                   {counts && <Answers counts={counts} ends={ends} label={label} i18n={i18n} minShareN={thresholds.minShareN} />}
                   <div className="mt-2">
-                    <SampleSize n={m.votes} small={m.votes < thresholds.fewResponses} i18n={i18n} thresholds={thresholds} one={t.units.response[0]} other={t.units.response[1]} />
+                    <AnswerCount n={m.votes} few={thresholds.fewResponses} i18n={i18n} />
                     {m.votes < thresholds.fewResponses && <p className="text-caption font-normal text-muted-foreground">{t.course.fewVotes(thresholds.fewResponses)}</p>}
                   </div>
                 </>
