@@ -2,7 +2,7 @@
 
 import { ChevronDown, Plus, Search } from "lucide-react";
 import { Drawer } from "@base-ui/react/drawer";
-import { type KeyboardEvent, type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ConfirmCheck } from "@/components/motion/confirm-check";
 import { IconSwap } from "@/components/motion/icon-swap";
 import { startMove } from "@/components/motion/move";
@@ -10,20 +10,24 @@ import { Switch } from "@/components/motion/switch";
 import { useInViewOnce } from "@/components/motion/use-in-view-once";
 import { MoveTransition } from "@/components/motion/view-transition";
 import { HALVES, slotTimes } from "@/lib/format";
-import { GRADES, isMain, type Item, type LocalPlan, type Plan, type Status, STATUSES, stripGrades, termAt } from "@/lib/plan";
+import { EASE, focusItem, sheetFocus, still, useCardArrival, useTermFocus } from "@/components/plan/card-motion";
+import { type Target, useBoardFocus, useFoldedSemesters, useNewCards } from "@/components/plan/use-board";
+import { useCardDrag } from "@/components/plan/use-card-drag";
+import { useClashPaths } from "@/components/plan/use-clash-paths";
+import { useCourseSearch } from "@/components/plan/use-course-search";
+import { useSuggestions } from "@/components/plan/use-suggestions";
+import { GRADES, isMain, type Item, type LocalPlan, type Plan, type Status, STATUSES } from "@/lib/plan";
 import { type CategoryKind, itemCategories } from "@/lib/programme";
-import { type CourseInfo, type Failed, fillTerm, findCourses, type Issue } from "./actions";
-import { DRAG_CSS, dragCard } from "./board-drag";
+import type { CourseInfo, Issue } from "./actions";
+import { DRAG_CSS } from "@/components/plan/drag";
 import { addCourseChange, type Change, fixChange, gradeChange, keepChange, moveChange, removeChange, statusChange } from "@/lib/plan-changes";
-import { type Check, checkRows, checkStatus, clashPairs, fillFits, issuesFor as issuesOf, problemsOf, semesterProblems } from "@/lib/plan-checks";
+import { type Check, checkRows, checkStatus, clashPairs, issuesFor as issuesOf, problemsOf, semesterProblems } from "@/lib/plan-checks";
 import { ectsText, fill, fixText, gradeText, issueText, type S } from "@/lib/plan-text";
-import { cardFacts, type Info, itemTerms, laterTerms, moveTargets, nextSemesterEnd, offeredIn, pastSemesters, semesterEcts, semesterGroups, sheetTerms, summary } from "@/lib/plan-view";
+import { cardFacts, type Info, itemTerms, laterTerms, moveTargets, nextSemesterEnd, offeredIn, semesterEcts, semesterGroups, sheetTerms, summary } from "@/lib/plan-view";
 import { weekGrid } from "@/lib/plan-week";
 import { BTN, HATCH, PHONE, SELECT } from "./shared";
 
 type Edit = (fn: (p: Plan) => Plan, label: string) => void;
-/** Where keyboard focus goes after the next render: a moved card (`glide`: it moved in a view transition), or the term a card was removed from. */
-type Target = { item?: string; term?: string; glide?: boolean };
 type Ctx = {
   s: S;
   locale: "en" | "da";
@@ -49,14 +53,6 @@ type Ctx = {
   category: Record<string, CategoryKind>;
 };
 
-// Motion (DESIGN.md § Motion): WAAPI, not classes, because the plan check re-renders the board right after every edit
-// and would strip an entry class mid-animation. Reduced motion keeps only the fade. `animate?.`: jsdom has no WAAPI.
-const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** A card that just arrived: fade and rise 8 px. */
-const enter = (el: HTMLElement | null) => el?.animate?.(still() ? { opacity: [0, 1] } : { opacity: [0, 1], transform: ["translateY(8px) scale(0.98)", "none"] }, { duration: 200, easing: EASE });
-/** A moved card: its lilac ring flashes once where it landed, so a mouse user sees where it went (focus shows only for keys). */
-const pulse = (el: Element | null | undefined) => el?.querySelector<HTMLElement>("[data-ring]")?.animate?.(still() ? { opacity: [1, 0] } : { opacity: [1, 0], transform: ["scale(1)", "scale(1.03)"] }, { duration: 300, easing: EASE });
 const DOT: Record<Status, string> = { planned: "border border-foreground", enrolled: "bg-ring", passed: "bg-success", failed: "bg-destructive" };
 const DAYS = { en: ["Mon", "Tue", "Wed", "Thu", "Fri"], da: ["Man", "Tir", "Ons", "Tor", "Fre"] };
 
@@ -67,13 +63,6 @@ function Marker({ severity }: { severity: Issue["severity"] }) {
   return <span aria-hidden className="mt-1 size-2.5 shrink-0 rounded-full border border-foreground" />;
 }
 
-/** Moves keyboard focus to an item's card (its first part) and scrolls it into view. */
-export function focusItem(id: string) {
-  const el = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"]`);
-  el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  el?.focus({ preventScroll: true });
-}
-
 /** Timeline, week grids and the checks panel for one plan. */
 export function Board({
   s,
@@ -81,7 +70,7 @@ export function Board({
   plan,
   local,
   info,
-  setInfo,
+  addInfo,
   check,
   edit,
   say,
@@ -95,7 +84,7 @@ export function Board({
   plan: Plan;
   local: LocalPlan;
   info: Info;
-  setInfo: (fn: (i: Info) => Info) => void;
+  addInfo: (c: CourseInfo) => void;
   check: Check;
   edit: Edit;
   say: (msg: string) => void;
@@ -105,68 +94,24 @@ export function Board({
   /** The phone bar's Undo. */
   undo?: { can: boolean; run: () => void };
 }) {
-  const focus = useRef<Target | null>(null);
-  const aim = (t: Target) => {
-    focus.current = t;
-  };
-  const claim = (t: Target) => {
-    const hit = focus.current;
-    if (!hit || hit.item !== t.item || hit.term !== t.term) return null;
-    focus.current = null;
-    return hit;
-  };
+  const { aim, claim } = useBoardFocus();
   const { terms, ects, total, goal } = summary(plan, local, info, check.result);
   const issues = check.result?.issues ?? [];
   const issuesFor = (id: string) => issuesOf(issues, id);
   const semesters = semesterGroups(terms);
   const later = laterTerms(terms.at(-1)!, local.summer);
   const [sheet, setSheet] = useState<{ item: string; term: string } | null>(null);
-  // The card ids on the board at the last render, per plan: a card not among them was just added. Children's layout
-  // effects read it before this effect updates it; none on first render or after switching plans.
-  const seen = useRef<{ plan: string; ids: Set<string> } | null>(null);
-  useEffect(() => {
-    seen.current = { plan: local.id, ids: new Set(plan.items.map((i) => i.item_id)) };
-  });
-  const isNew = (id: string) => seen.current?.plan === local.id && !seen.current.ids.has(id);
-  const addInfo = (c: CourseInfo) => setInfo((old) => (old[c.code] ? old : { ...old, [c.code]: c }));
+  const isNew = useNewCards(local.id, plan.items);
   const problems = problemsOf(issues);
   // Phones (D6): one vertical timeline of every semester; a semester folds to one line (ECTS, issues), and the ones
   // already over start folded. Wider screens always show every semester.
-  const [folded, setFolded] = useState(() => new Set(pastSemesters(semesters, termAt(new Date()))));
+  const { folded, fold, reveal } = useFoldedSemesters(semesters);
   const [checksToggled, setChecksOpen] = useState<boolean | null>(null);
   const checksOpen = checksToggled ?? problems.length > 0;
   const checksId = useId();
-  const fold = (key: string, to: boolean) =>
-    setFolded((f) => {
-      const next = new Set(f);
-      if (to) next.add(key);
-      else next.delete(key);
-      return next;
-    });
-  const reveal = (term: string) => {
-    const g = semesters.find((x) => x.includes(term));
-    if (g) fold(g[0], false);
-  };
   const requirements = check.result?.requirements;
   const ctx: Ctx = { s, locale, plan, info, tn, edit, say, aim, claim, issuesFor, terms: [...terms, ...later], ects, readOnly, openSheet: (item, term) => setSheet({ item, term }), reveal, isNew, category: itemCategories(requirements?.programme === plan.programme ? requirements : null) };
-  // A card gone from the plan mid-drag (undo) does nothing: no announcement, and no empty edit that would clear redo.
-  const byId = (id: string) => plan.items.find((i) => i.item_id === id);
-  const drag = {
-    lift: (id: string) => {
-      const i = byId(id);
-      if (i) say(fill(s.dragLifted, { code: i.code }));
-    },
-    drop: (id: string, term: string) => {
-      const i = byId(id);
-      if (!i) return;
-      aim({ item: id, glide: true });
-      startMove(() => moveItem(ctx, i, term));
-    },
-    cancel: (id: string) => {
-      const i = byId(id);
-      if (i) say(fill(s.dragCancelled, { code: i.code, term: tn(i.start_term) }));
-    },
-  };
+  const drag = useCardDrag({ s, plan, tn, say, aim, move: (item, to) => moveItem(ctx, item, to) });
   /** The phone bar's "Jump to": unfold the semester, bring its heading under the bar and focus it. */
   function jump(key: string) {
     fold(key, false);
@@ -219,7 +164,7 @@ export function Board({
           other cards in its term do (T6). 75 %, so muted text keeps 4.5:1; never both at once (56 % would fail it). */}
       <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 [&:has([data-panel])_[data-checks]]:opacity-75 [&:has([data-panel])_[data-term]:not([data-panel])]:opacity-75 [&:not(:has([data-panel]))_ul:has(>[data-focus])>:not([data-focus])]:opacity-75 ${readOnly ? "" : "lg:grid-cols-[minmax(0,1fr)_20rem]"}`}>
         {/* A mouse can also drag a card to another term (PLAN-02): the same move as "Move to…", which stays the way for keys, touch and AT. */}
-        <div className={`flex min-w-0 flex-col gap-10 max-md:gap-8 ${DRAG_CSS}`} onPointerDown={readOnly ? undefined : (e) => dragCard(e, drag)}>
+        <div className={`flex min-w-0 flex-col gap-10 max-md:gap-8 ${DRAG_CSS}`} onPointerDown={readOnly ? undefined : drag}>
           {semesters.map((group) => (
             <Semester
               key={group[0]}
@@ -299,8 +244,7 @@ function Semester({
   // `at`: a pointer opened it from the trigger at this x (px from the body's left), so it grows from there; null from the
   // keyboard, so it just appears. `from`: the trigger's box (viewport x and width), which the add field unrolls from.
   const [panel, setPanel] = useState<{ kind: "add" | "fill"; term: string; at: number | null; from: { left: number; w: number } } | null>(null);
-  // null while the suggestions load.
-  const [suggest, setSuggest] = useState<{ list: CourseInfo[]; over: number } | string | null>(null);
+  const { suggest, ask } = useSuggestions(s, plan);
   const main = group.find(isMain);
   const headId = useId();
   const body = useRef<HTMLDivElement>(null);
@@ -319,14 +263,7 @@ function Semester({
     const left = body.current?.getBoundingClientRect().left ?? r.left;
     // e.detail is 0 for a click synthesised from Enter or Space.
     setPanel({ kind, term, at: e.detail > 0 ? r.left + r.width / 2 - left : null, from: { left: r.left, w: r.width } });
-    if (kind !== "fill") return;
-    if (!plan.items.length) return setSuggest(s.fillNeedCourses);
-    setSuggest(null);
-    const res = await fillTerm(stripGrades(plan), term).catch((): Failed => ({ error: "unavailable" }));
-    if ("error" in res) return setSuggest(res.error === "limited" ? s.limited : s.paused);
-    // Don't suggest a course that takes the semester more than 5 ECTS over the target (PLAN-05's own margin).
-    const fits = fillFits(res, sum, plan.ects_target);
-    setSuggest(fits.length ? { list: fits, over: res.length - fits.length } : res.length ? fill(s.fillOver, { n: res.length }) : s.fillNone);
+    if (kind === "fill") await ask(term, sum);
   }
 
   return (
@@ -477,12 +414,9 @@ function FillAdd({ s, code, inPlan, onAdd }: { s: S; code: string; inPlan: boole
 /** A term's card: its courses (including the parts of multi-period courses), "Add course" and "Fill this term". */
 function Term({ ctx, term, panel, onOpen, week }: { ctx: Ctx; term: string; panel: "add" | "fill" | null; onOpen: (kind: "add" | "fill", e: MouseEvent<HTMLButtonElement>) => void; week?: React.ReactNode }) {
   const { s, plan, info, tn, claim, locale, ects, readOnly } = ctx;
-  const heading = useRef<HTMLHeadingElement>(null);
+  const heading = useTermFocus(term, claim);
   const here = plan.items.filter((i) => itemTerms(i, info).includes(term));
   const sum = ects.get(term);
-  useEffect(() => {
-    if (claim({ term })) heading.current?.focus();
-  });
   return (
     <div className={`relative flex min-w-0 flex-col transition-opacity duration-150 ${isMain(term) ? "" : "max-md:border-t max-md:border-dashed max-md:pt-4"}`} data-term={term} data-panel={panel ? "" : undefined}>
       {/* The term's node on the rail: a plain dot and a pill with its name and ECTS. Phones: a small label. */}
@@ -531,27 +465,10 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   const [fade, setFade] = useState(false);
   const [to, setTo] = useState(item.start_term);
   const id = useId();
-  const button = useRef<HTMLButtonElement>(null);
-  const self = useRef<HTMLLIElement>(null);
   const c = info[item.code];
   const { spanned, part: k, share, whole, slots, issues: problems, clash, clashSlot, worst } = cardFacts(item, term, info, issuesFor(item.item_id));
   const offered = (t: string) => offeredIn(c, t);
-  useEffect(() => {
-    const hit = k === 0 && claim({ item: item.item_id });
-    if (!hit) return;
-    // A Move glides the card in a view transition, but only on screen (React names only boundaries in the viewport).
-    // Off screen, bring it in gently instead of letting focus() jump the page, and pulse the ring where it landed; the
-    // pulse is also the fallback without View Transitions, under reduced motion, and for moves that don't glide (Apply fix).
-    const r = self.current?.getBoundingClientRect();
-    const seen = !!r && r.top >= 0 && r.bottom <= innerHeight;
-    button.current?.focus({ preventScroll: true });
-    if (!seen) self.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
-    if (!hit.glide || !seen || still() || typeof document.startViewTransition !== "function") pulse(self.current);
-  });
-  // Decided once, at mount, before the board records this render's ids.
-  useLayoutEffect(() => {
-    if (ctx.isNew(item.item_id)) enter(self.current);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const { card: self, button } = useCardArrival({ id: item.item_id, first: k === 0, claim, isNew: ctx.isNew });
 
   function move() {
     if (to === item.start_term) return;
@@ -749,19 +666,7 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
   function finalFocus() {
     const t = after.current;
     after.current = null;
-    if (!t) return true;
-    if (t.item) {
-      const el = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(t.item)}"]`);
-      // The sheet's scroll lock restores the old scroll position as it closes: bring the moved card into view after it.
-      if (el)
-        setTimeout(() => {
-          el.scrollIntoView({ block: "center" });
-          pulse(el.closest("li"));
-        }, 200);
-      return el ?? true;
-    }
-    const term = document.querySelector<HTMLElement>(`[data-term="${CSS.escape(t.term ?? "")}"]`);
-    return (isMain(t.term ?? "") ? term?.closest("section")?.querySelector<HTMLElement>("h2 > button") : term?.querySelector<HTMLElement>("h3")) ?? true;
+    return sheetFocus(t, isMain(t?.term ?? ""));
   }
   const all = item ? moveTargets(item.start_term, terms) : [];
   // The term before, its own and the next two in reach; the rest behind "More terms", in time order around them (T9).
@@ -850,31 +755,8 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
  * render and on resize, and left out on phones.
  */
 function ClashLinks({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
-  const svg = useRef<SVGSVGElement>(null);
-  const [paths, setPaths] = useState<string[]>([]);
   // One curve per pair, however many clash issues (weekly, exam; one per side) name it.
-  const key = clashPairs(ids.flatMap((id) => ctx.issuesFor(id)), ids).join(" ");
-  useLayoutEffect(() => {
-    const list = svg.current?.parentElement;
-    if (!list || !key) return setPaths([]);
-    const draw = () => {
-      const box = list.getBoundingClientRect();
-      const mid = (id: string) => {
-        const r = list.querySelector(`[data-card="${CSS.escape(id)}"]`)?.getBoundingClientRect();
-        return r ? r.top + r.height / 2 - box.top : null;
-      };
-      const x = box.width;
-      const next = key.split(" ").flatMap((p) => {
-        const [a, b] = p.split(">").map(mid);
-        return a == null || b == null ? [] : [`M ${x} ${a} C ${x + 14} ${a}, ${x + 14} ${b}, ${x} ${b}`];
-      });
-      setPaths((old) => (old.join() === next.join() ? old : next));
-    };
-    draw();
-    const ro = new ResizeObserver(draw);
-    ro.observe(list);
-    return () => ro.disconnect();
-  }, [key]);
+  const { svg, paths } = useClashPaths(clashPairs(ids.flatMap((id) => ctx.issuesFor(id)), ids).join(" "));
   return (
     <svg ref={svg} aria-hidden className="pointer-events-none absolute inset-0 hidden size-full overflow-visible md:block">
       {paths.map((d) => (
@@ -887,10 +769,7 @@ function ClashLinks({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
 /** Search-to-add (search_courses `auto`), as a combobox. `unroll`: the box of the button that opened it by a pointer. */
 function AddCourse({ s, label, unroll, onPick, onClose }: { s: S; label: string; unroll: { left: number; w: number } | null; onPick: (c: CourseInfo) => void; onClose: () => void }) {
   const id = useId();
-  const [q, setQ] = useState("");
-  const [options, setOptions] = useState<CourseInfo[] | null>(null);
-  const [active, setActive] = useState(0);
-  const latest = useRef("");
+  const { q, setQuery, options, active, setActive, open, pick, onKey, hide } = useCourseSearch(onPick, onClose);
   const input = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLDivElement>(null);
   useEffect(() => input.current?.focus(), []);
@@ -903,44 +782,6 @@ function AddCourse({ s, label, unroll, onPick, onClose }: { s: S; label: string;
     const r = Math.max(f.width - l - unroll.w, 0);
     field.current?.animate?.({ clipPath: [`inset(0 ${r}px 0 ${l}px round 4px)`, "inset(0 0 0 0 round 4px)"] }, { duration: 200, easing: EASE });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const query = q.trim();
-    latest.current = query;
-    if (!query) return;
-    const timer = setTimeout(async () => {
-      const found = await findCourses(query).catch(() => []);
-      if (latest.current === query) {
-        setOptions(found);
-        setActive(0);
-      }
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [q]);
-  const open = q.trim() !== "" && options !== null;
-  function pick(c: CourseInfo) {
-    onPick(c);
-    setQ("");
-    setOptions(null);
-  }
-  function onKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      const code = q.trim().toUpperCase();
-      const exact = options?.find((c) => c.code === code);
-      if (exact) pick(exact);
-      else if (open && options[active]) pick(options[active]);
-    } else if (e.key === "ArrowDown" && open) {
-      e.preventDefault();
-      setActive((a) => Math.min(a + 1, options.length - 1));
-    } else if (e.key === "ArrowUp" && open) {
-      e.preventDefault();
-      setActive((a) => Math.max(a - 1, 0));
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      if (open) setOptions(null);
-      else onClose();
-    }
-  }
   return (
     <div className="relative flex w-full items-center gap-2">
       <div ref={field} className="relative min-w-0 flex-1">
@@ -957,12 +798,9 @@ function AddCourse({ s, label, unroll, onPick, onClose }: { s: S; label: string;
         autoComplete="off"
         enterKeyHint="done"
         value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setOptions(null);
-        }}
+        onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKey}
-        onBlur={() => setOptions(null)}
+        onBlur={hide}
         placeholder={s.addPlaceholder}
         className="h-9 w-full min-w-0 rounded-sm border border-input bg-card pr-2.5 pl-8 text-caption text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring max-md:min-h-11 max-md:text-base pointer-coarse:min-h-11 [&::-webkit-search-cancel-button]:hidden"
       />

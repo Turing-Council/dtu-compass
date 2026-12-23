@@ -1,15 +1,15 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useInViewOnce } from "@/components/motion/use-in-view-once";
 import { ProgrammeRing } from "@/components/programme-ring";
 import { ects } from "@/lib/format";
 import { ordinal } from "@/lib/plan";
-import { codeStatus, curriculumCodes, intakeName, intakeOf, intakeTerms, metCount, type Programme, pickProgramme, type Requirements, say } from "@/lib/programme";
-import { courseInfo } from "./actions";
+import { codeStatus, intakeName, intakeOf, intakeTerms, metCount, type Programme, pickProgramme, type Requirements, say } from "@/lib/programme";
+import { useProgrammeCourses } from "@/components/plan/use-programme-courses";
 import { RequirementsPanel } from "./requirements";
-import { type Info, PHONE, type S, SELECT } from "./shared";
+import { PHONE, type S, SELECT } from "./shared";
 
 /**
  * "MSc programme" and "Intake" (PLAN-13): the programmes with rules (get_dataset_info) and September or February of a
@@ -68,41 +68,12 @@ export function ProgressCard({ s, locale, req, items, onAdd }: { s: S; locale: "
   const [roomy] = useState(() => !matchMedia(PHONE).matches);
   const [open, setOpen] = useState(roomy);
   const [reqOpen, setReqOpen] = useState(roomy);
-  const [courses, setCourses] = useState<Info>({});
-  const asked = useRef(new Set<string>());
-  const adding = useRef(new Set<string>());
-  const codes = useMemo(() => curriculumCodes(req), [req]);
-  useEffect(() => {
-    if (!reqOpen) return;
-    const todo = codes.filter((c) => !asked.current.has(c));
-    todo.forEach((c) => asked.current.add(c));
-    for (let n = 0; n < todo.length; n += 100) {
-      const batch = todo.slice(n, n + 100); // get_courses takes up to 100 codes
-      const undo = () => batch.forEach((c) => asked.current.delete(c));
-      courseInfo(batch).then((res) => (Array.isArray(res) ? setCourses((old) => ({ ...old, ...Object.fromEntries(res.map((c) => [c.code, c])) })) : undo()), undo);
-    }
-  }, [reqOpen, codes]);
-  const titles = useMemo(() => Object.fromEntries(Object.values(courses).flatMap((c) => (c.title ? [[c.code, c.title]] : []))), [courses]);
+  const { titles, add } = useProgrammeCourses(req, reqOpen, onAdd);
   const planned = req.categories.reduce((a, c) => a + c.planned_ects, 0);
   // The ring wipes in clockwise the first time it scrolls into view (or is unfolded on a phone); never on a data change.
   // Keyed by programme and intake: the planner doesn't pass the plan's id here.
   const [ring, wipe] = useInViewOnce<HTMLDivElement>(`ring:${req.programme}:${req.intake}`);
 
-  /** "+ Plan": the course's periods decide its term; if they haven't loaded yet, they are asked for first. */
-  async function add(code: string) {
-    if (adding.current.has(code)) return;
-    adding.current.add(code);
-    try {
-      let periods = courses[code]?.periods;
-      if (!periods) {
-        const res = await courseInfo([code]).catch(() => []);
-        periods = Array.isArray(res) ? (res[0]?.periods ?? []) : [];
-      }
-      onAdd(code, periods);
-    } finally {
-      adding.current.delete(code);
-    }
-  }
   return (
     <section aria-labelledby={`${id}-h`} className="glass mt-6 rounded-lg border p-5 max-md:p-4">
       <h2 id={`${id}-h`}>
