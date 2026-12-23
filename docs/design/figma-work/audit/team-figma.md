@@ -1,4 +1,4 @@
-# Team original (l958V2EMcoRCHsczmwvovm) - what is on each page. Read in the browser 23 Dec 2026, view only.
+# Team original - what is on each page. Read in the browser 23 Dec 2026, view only.
 Look: header = logo, Courses, Compare | Planner (red, tinted when active), search field with cmd-K, bookmark icon, account icon (signed in: red avatar "S2").
 Footer black: DTU Compass, Made by Turing Council logo, data sources + "Updated 14 Dec 2026"; Use (Courses, My plan, Compare, How to use) / About (About, How it's calculated, FAQ, Privacy) / More (Connect your AI assistant, Source on GitHub, kurser.dtu.dk).
 Page header pattern: white band with h1 + actions on the right + tabs underneath; content on grey canvas.

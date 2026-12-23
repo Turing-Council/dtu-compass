@@ -7,7 +7,7 @@ Goal: everything is ready to write the frontend in code. Say what was missing, b
 from shared components, have subagents double-check and build, add other colour palettes on their own page, keep TODOs.
 
 ## How to work on it
-- Our file: key `DLq0KMn7CnHkYqAPLe6yQg`. The team original `l958V2EMcoRCHsczmwvovm` is view only, never edit it.
+- Our file and the team original (view only, never edit it): their keys are not written here, this repo is public. Ask for them.
 - Load the Figma skills figma-use, figma-generate-library and figma-generate-design, then open a session on our file.
 - The builder is stored in Figma: node `70:501` is the code, `70:500` is the registry (component name to node id).
   Source: `figma/lib.js` (put `70:500` where it says `@REG@` when you write it back to `70:501`).

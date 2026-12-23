@@ -278,8 +278,8 @@
     --text-title--line-height: 3rem;
     --text-section: 1.75rem;
     --text-section--line-height: 2.25rem;
-    --text-card: 1.375rem;
-    --text-card--line-height: 1.75rem;
+    --text-card-title: 1.375rem;
+    --text-card-title--line-height: 1.75rem;
     --text-number: 1.875rem;
     --text-number--line-height: 2.25rem;
     --text-number-sm: 1.375rem;
@@ -304,9 +304,9 @@
     --control-lg: 3rem;
     --control-hero: 4rem;
     --checkbox: 1.25rem;
-    --text-input: 0.9375rem;
-    --text-input--line-height: 1.25rem;
-    --text-input-lg: 1.0625rem;
+    --text-control: 0.9375rem;
+    --text-control--line-height: 1.25rem;
+    --text-control-lg: 1.0625rem;
   }
 }
 
@@ -324,10 +324,10 @@
   --text-section--line-height: 1.875rem;
   --text-section--letter-spacing: -0.01em;
   --text-section--font-weight: 600;
-  --text-card: 1.25rem;
-  --text-card--line-height: 1.625rem;
-  --text-card--letter-spacing: -0.005em;
-  --text-card--font-weight: 600;
+  --text-card-title: 1.25rem;
+  --text-card-title--line-height: 1.625rem;
+  --text-card-title--letter-spacing: -0.005em;
+  --text-card-title--font-weight: 600;
   --text-number: 1.5rem;
   --text-number--line-height: 1.875rem;
   --text-number--letter-spacing: -0.02em;
@@ -339,10 +339,10 @@
   --text-course: 1.0625rem;
   --text-course--line-height: 1.5rem;
   --text-course--font-weight: 600;
-  --text-input-lg: 1rem;
-  --text-input-lg--line-height: 1.5rem;
-  --text-input: 1rem;
-  --text-input--line-height: 1.375rem;
+  --text-control-lg: 1rem;
+  --text-control-lg--line-height: 1.5rem;
+  --text-control: 1rem;
+  --text-control--line-height: 1.375rem;
   --text-body: 0.9375rem;
   --text-body--line-height: 1.375rem;
   --text-button: 0.9375rem;
@@ -373,6 +373,7 @@
   --radius-lg: var(--radius);
   --radius-xl: 0.75rem;
   --radius-2xl: 0.875rem;
+  --radius-full: 9999px;
 
   /* Only things that float above the page have a shadow. */
   --shadow-low: 0 6px 20px var(--shadow-ink-1);
@@ -458,6 +459,12 @@
   --accent-mmc: var(--cat-thesis);
   --accent-as: var(--cat-foundation);
   --accent-cse: var(--footer);
+  /* Planned, not yet passed ECTS in today's programme ring (components/programme-ring.tsx). There are no tints any more:
+     the card colour under the ring's own stripes keeps planned apart from passed (solid) and from the empty track. */
+  --cat-programme-tint: var(--card);
+  --cat-foundation-tint: var(--card);
+  --cat-elective-tint: var(--card);
+  --cat-thesis-tint: var(--card);
   --terrain-lit: light-dark(#6ba6e5, #a5cbf3);
   --terrain-shade: light-dark(#1f5288, #316baf);
   --terrain-fail-lit: light-dark(#ddd3d3, #b9aeae);

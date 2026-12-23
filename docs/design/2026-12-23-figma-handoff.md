@@ -4,10 +4,10 @@ Working notes for getting our Figma file ready to be built in code. This file is
 missing, what is done and what is still open. If a session loses its context, start here, then read
 [`figma-work/README.md`](figma-work/README.md) (temporary: how to work on the file, every open finding, next steps).
 
-- **Our file** (we own it, all work happens here): https://www.figma.com/design/DLq0KMn7CnHkYqAPLe6yQg
-- **Team original** (view only, never edit): https://www.figma.com/design/l958V2EMcoRCHsczmwvovm
-  Seven pages: Home, Course, My Study Planner, Saved Courses, Compare, 🎨 Components, Brand.
-- **Launch scope**: Notion page "Redesign MVP (launch scope)".
+- **Our file** (we own it, all work happens here). This repo is public, so its address is not written here: ask the team.
+- **Team original** (view only, never edit). Seven pages: Home, Course, My Study Planner, Saved Courses, Compare,
+  🎨 Components, Brand.
+- **Launch scope**: every screen note in Figma starts with Launch, Launch if there is time, or After launch.
 
 ## Rules that must hold
 

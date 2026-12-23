@@ -1,0 +1,369 @@
+# Code handoff: building the new design (23 Dec 2026)
+
+For whoever writes the new frontend, person or AI agent. Line numbers are from commit `9bb0a43`; web paths are under `web/`.
+Read `AGENTS.md`, `web/AGENTS.md` (this Next.js differs from older ones) and the requirement IDs you touch first.
+
+## 1. Start here
+
+| Source | What it answers |
+|---|---|
+| Figma file, pages Find courses, Course page, Compare and saved, Planner, Info pages, Account and assistant | What each screen looks like, desktop and phone. The note above a screen says what a press does and what is saved |
+| Figma file, pages Components and Foundations | The parts, their properties, colours, sizes, motion |
+| [`2026-12-23-figma-map.md`](2026-12-23-figma-map.md) | The layer number and address of every screen, a file name for every part |
+| [`2026-12-23-compass-tokens.css`](2026-12-23-compass-tokens.css) | Colours, sizes, text sizes, shadows, old names |
+| This file | What the other three do not say |
+
+Every screen note starts with when it ships: **Launch**, **Launch if there is time** or **After launch**.
+
+How to read a Figma part:
+
+- A variant is a prop (`Kind=Primary` is `kind="primary"`).
+- A text property is a string prop.
+- "Show …" is a boolean, or simply a missing value.
+- A slot is `children`.
+- The description names the file. "new" means the file does not exist yet.
+- `Device` is mostly CSS (breakpoints), not a prop. `State=Hover|Focus` is CSS too.
+
+The numbers and courses on screens are examples. Real values come from the API.
+
+Where Figma and this file disagree:
+
+- **Calendar file.** Do not write one in the web code. The tool `export_plan` makes it
+  (`backend/dtuca/tools/export.py`), so agents can do the same (`AGT-13`).
+- **Shared plan.** Some notes give `/plan/shared`. There is no such page. A link `/plan/import#v1…` opens the view-only
+  page; pasted text or a file opens the preview.
+- **Exam length.** A card may say "4 hours" or "To pass". `get_courses` has no such field
+  (`backend/dtuca/tools/courses.py:421-422` has exam forms and slot only).
+
+## 2. What stays
+
+The view changes. The logic does not.
+
+| File | Gives the new view |
+|---|---|
+| `lib/plan.ts` | Local plans (5, 50 versions each), terms, statuses, undo, redo, restore, plan links, saving to an account |
+| `lib/compare.ts` | At most 4 codes, reading `?c=` (`readCodes`), the compare bar's list |
+| `lib/discover.ts`, `lib/explore.ts` | Basket, what typed words turn into (`applyIntent`), why a course is listed (`whyLine`) |
+| `lib/search-params.ts` | The whole `/search` state in the address: filters, sorts, links without one filter |
+| `lib/format.ts`, `lib/grades.ts` | Numbers, ECTS, terms, schedule slots, grade shares, plurals |
+| `lib/programme.ts` | Degree requirements and progress |
+| `lib/report.ts` | Problem report: kinds, 4,096 byte limit, clean-up |
+| `lib/thresholds.ts` | "Small sample", "few answers" limits (read with `getThresholds`, `lib/api/client.ts:110`) |
+| `lib/course-miss.ts`, `lib/onboarding.ts` | Missing course page; first-steps state |
+| `lib/i18n.ts`, `lib/i18n-server.ts`, `lib/seo.ts` | Texts in English and Danish, page metadata |
+| `lib/api/client.ts` | Server-side API calls. `schema.d.ts` is generated (`just gen-client`) |
+
+Server actions, three files:
+
+- `app/(site)/plan/actions.ts`: `checkPlan`, `courseInfo`, `findCourses`, `planLink`, `templates`, `templatePlan`,
+  `parsePaste`, `fillTerm`. Grades are stripped before anything is sent.
+- `app/(search)/search/actions.tsx`: `interpret`, and `personalRows`, which returns markup. Rewrite or remove the second.
+- `app/(site)/course/[code]/report-actions.ts`: `reportIssue`.
+
+Signed-in features also call `/api/v1/*` from the browser (planner, account, approvals, assistant). Keep that path.
+
+Logic that now sits next to the view. Move it to `lib/` **before** rewriting the view:
+
+- `app/(site)/plan/shared.ts`: `summary`, `itemShares`, `issueText`, `termName` (keep); `BTN`, `FIELD`, `HATCH` (styles, go).
+- `app/(site)/plan/board-drag.ts`: dragging.
+- `planner.tsx` (1510 lines) and `board.tsx` (1336): state, saving and checking are inside them. Split into
+  `components/plan/*`, first without changing the look.
+- `TRAY_KEY = "compare"` (`app/(search)/search/explore-island-body.tsx:13`).
+
+## 3. What changes, file by file
+
+**Tokens.** Copy the token file to `app/tokens.css` and import it in `app/globals.css` after line 4.
+
+A text size may not share its name with a colour: Tailwind then builds only the colour. So the size of a card title is
+`text-card-title` (not `text-card`) and the size inside a field is `text-control` and `text-control-lg` (not `text-input`).
+
+**`app/globals.css`**
+
+- Delete: the colour block (lines 47-155), `@theme inline` (187-267), `@theme` (270-296), `label-mono` (299-306) and the
+  `--tc-*` values (lines 35-42).
+- Keep: `color-scheme: light dark`, the `dark` variant, `[data-theme]`, the reduced motion rule, `hit-pad`, `edge-fade`.
+- Change: `:focus-visible` (lines 322-328) to a 2px outline, offset 2px, no shadow. `::selection` (350-353) and the
+  skeleton shimmer (385) use `--tc-*`.
+
+**`app/layout.tsx`**
+
+- Lines 2 and 12-22: Inter (`--font-inter`) and Outfit (`--font-outfit`) in place of Poppins and JetBrains Mono.
+- Do it in the same change as the tokens: `--font-mono` has no fallback inside `var()`, so without JetBrains Mono every
+  `font-mono` becomes invalid. Remove or redefine it.
+- Line 42: `themeColor: "#030F4F"`. Line 61: the skip link uses `scheme-dark`.
+
+**`app/motion.css`** and the motion rules in `globals.css`: durations become 120, 180 and 260 ms
+(`--duration-fast/base/slow`); today they run from 150 to 400 ms. No overshoot: see `confirm-pulse`, `liquid-squash`,
+`knob-on`, `knob-off` and `glide-stretch` (lines 361-399).
+
+**`lib/utils.ts:8-10`**: add `title`, `section`, `card-title`, `number`, `number-sm`, `course`, `control`, `control-lg`,
+`button`, `detail`, `small`, `tiny` to `cn`. Keep the old ones until their last use is gone.
+
+**`tests/tokens.test.mjs`**
+
+- Read `app/tokens.css` as well (line 8). Follow `var()` aliases (line 11 reads only `light-dark(hex, hex)`).
+- Allow hyphens in size names (line 118).
+- Remove "three different chart colours" (line 90; `chart-bar` is now `chart-pass`), the navy focus ring test (line 109)
+  and the two `--border-strong` / `--input` tests (lines 125-136): the new colours are opaque and `--border-strong` is no
+  longer a control edge.
+- New pair list (text on surface, minimum contrast):
+
+| Text or mark | On | Min |
+|---|---|---|
+| `foreground` | `background`, `card`, `muted`, `accent`, `bad-surface` | 7 |
+| `muted-foreground` | the same five | 4.5 |
+| `secondary-foreground` | `muted` | 4.5 |
+| `primary-foreground` | `primary`, `primary-hover`, `bad` | 4.5 |
+| `inverse-foreground`, `good-on-inverse` | `inverse` | 4.5 |
+| `footer-foreground` / `footer-strong` / `footer-accent` | `footer` | 4.5 / 7 / 3 |
+| `link` | `background`, `card`, `muted`, `accent`, `bad-surface` | 4.5 |
+| `good-text` | `good-surface`, `card`, `background` | 4.5 |
+| `bad-text` | `bad-surface`, `card`, `background` | 4.5 |
+| `check-text` | `check-surface`, `card` | 4.5 |
+| `input`, `primary`, `ring` | `card`, `background` | 3 |
+| `good`, `chart-fail`, `chart-normal` | `card` | 3 |
+| `bad` | `card`, `bad-surface` | 3 |
+| `cat-programme`, `cat-foundation`, `cat-elective`, `cat-thesis` | `card`, `muted` | 3 |
+
+**Other tests.** `tests/programme.test.mjs:130` reads `globals.css`; lines 153-168 list the only files that may hold
+`--cat-`. Update both, and add `app/tokens.css`. The browser tests in `e2e/` follow the pages they test.
+
+**Brand files**
+
+| File | Change |
+|---|---|
+| `public/site.webmanifest` | `theme_color` and `background_color`: `#FFFFFF` |
+| `app/layout.tsx` | `themeColor`: `#FFFFFF` in light, `#1E1A1B` in dark (two entries with `media`). The theme script updates them when someone picks a theme |
+| `app/icon.svg`, `app/favicon.ico`, `app/apple-icon.png`, `public/icon-*.png` | new icons on a white ground. Up to 32 px the small mark without the ring marks |
+| `app/opengraph-image.png` | new share image |
+| `app/(site)/course/[code]/opengraph-image.tsx` | `NAVY`, `LAVENDER`, font (lines 15-16). Needs Outfit SemiBold, Outfit Light and Inter SemiBold as files |
+| `components/compass-mark.tsx`, `public/brand/*.svg` | navy inside. `tests/brand-mark.test.mjs` wants the mark equal to `assets/brand/` |
+
+All icons and share images are drawn, with sizes and rules, on the Figma page App icons and share images.
+
+**Files that go at the end** (check imports again first)
+
+| File | Used by today |
+|---|---|
+| `components/grade-terrain-{island,live,view}.tsx`, `lib/terrain.ts`, `tests/terrain.test.mjs` | home page |
+| `components/programme-ring.tsx` | `plan/programme.tsx`, styleguide |
+| `app/(site)/course/[code]/prereq-graph.tsx` | `course-page.tsx` |
+| `components/motion/magnetic.tsx` | home, planner, styleguide |
+| `components/motion/liquid-icon.tsx`, `liquid-toggle.tsx` | `search/rows.tsx`, styleguide |
+| `components/footer-strip.tsx` | `site-footer.tsx` |
+| `components/tour*.tsx`, `lib/tour.ts`, `data-tour` attributes | the tour comes back later, made again |
+
+`components/motion/hold-button.tsx` stays: approvals and account use it.
+
+## 4. Old names to new names
+
+"Uses / files" counts `app/`, `components/` and `lib/` today. The old names keep working until the last use is gone.
+
+| Old | New | Uses / files |
+|---|---|---|
+| `glass`, `glass-hover` | `card` (hover: the press tint `accent`) | 91 / 32 |
+| `surface-raised` | `card` | 3 / 2 |
+| `border-hover` | `border-strong` | 8 / 8 |
+| `border-strong` on a control edge | `input` | 34 / 23 (all uses) |
+| `success` | `good` (now blue) | 8 / 5 |
+| `warning` | `check` (now yellow) | 15 / 8 |
+| `error`, `destructive` | `bad` (orange) | 18 / 7 |
+| `chart-bar` | `chart-pass` | 8 / 6 |
+| `shadow-sm`, `-md`, `-lg`, `-float` | `shadow-low`, `-mid`, `-high`, `-high` | 13 / 12 |
+| `text-h1` | `text-title` | 14 / 11 |
+| `text-h2` | `text-section` | 26 / 16 |
+| `text-caption` | `text-small` | 239 / 49 |
+| `text-label` | `text-tiny` | 22 / 13 |
+| `label-mono` | `text-tiny` or `text-small`, in Inter, no capitals | 132 / 34 |
+| `font-mono` | gone | 42 / 19 |
+| `rounded-full` on buttons, fields, tags | `rounded-md` (circles stay round) | 71 / 35 (all uses) |
+| `accent-hcai/mmc/as/cse` | none: no colour per study line | 17 / 6 |
+| `glow` | `ring` | 2 / 1 |
+| `terrain-*` | gone with the terrain | 4 / 2 |
+
+Same name, new meaning. Check each use:
+
+- `primary`: navy, now DTU red. It means "press" and "you are here", never bad news.
+- `accent`: now a red press tint.
+- `border-strong`: now for empty places and joining lines only.
+- `text-body`: 16px becomes 15px.
+
+## 5. How to write the parts
+
+- One file per Figma part, named as its description says.
+- `components/ui/`: plain controls. `components/`: course things. `components/<area>/`: one area (`plan`, `compare`,
+  `course`, `home`).
+- Props named like in Figma. One part per thing: if two screens need it, neither gets its own copy.
+- No texts inside parts. They come from `lib/i18n.ts`, both languages; `da` must have the shape of `en`.
+- Server components by default. A part is a client component only if there is a press. Today's pattern: a small
+  `*-island.tsx` loads the heavy `*-island-body.tsx` later, and gets its strings as props. No client file imports the
+  dictionary.
+- One function in `lib/` for each number or word: Light / Normal / Heavy, Low / High, "Small sample", ECTS, dates. Today
+  the workload word is worked out in three places (`components/course-card.tsx:84`, `course-page.tsx:543`,
+  `course-glance.tsx:46`).
+- "Small sample" (under 30 answers) replaces the level word everywhere.
+- Loading, empty and error are states of the same part, at the same size. `null` is missing, never zero (`CAT-11`).
+- Text from DTU or people is in `*_untrusted` or cleaned HTML. Show it as text or through `components/safe-html.tsx`.
+- Build pop-ups on `@base-ui/react`, already in the project.
+- First-load JS stays under 200 KB per page (`scripts/check-bundle.mjs`, `PERF-03`).
+
+## 6. Browser storage and new addresses
+
+| Key | Holds | Where |
+|---|---|---|
+| `plans`, `plans-backup`, `plans-deleted` | local plans | `lib/plan.ts:31-33` |
+| `plan-courses` | course titles and slots, for reading offline | `app/(site)/plan/planner.tsx:61` |
+| `compare` | codes in the compare bar | `explore-island-body.tsx:13` |
+| `discover` | basket | `lib/explore.ts:37` |
+| `theme`, `mcp-banner` | theme, closed AI bar | `components/theme-script.ts:4-5` |
+| `locale` | language | `components/locale-switch.tsx:24` |
+| `setup-dismissed`, `setup-reviewed` | setup checklist | `lib/onboarding.ts:5-6` |
+| `tour`, `tour-step` | tour | `lib/tour.ts:5-6` |
+| new | saved courses (`lib/saved.ts`) | |
+| new | last searches | |
+| `taken-before` (new) | courses the student says they have taken | |
+
+Do not rename old keys: people's data is in them. Name every key on the privacy page.
+
+| Address | Note |
+|---|---|
+| `/saved` | New. Last saved first; the order is in the address. A stopped course stays and opens its last year |
+| `/course/{code}/evaluations`, `/prerequisites`, `/official` | New. **`proxy.ts:105-113` reads the part after the code as a year and answers 404.** Change it and test it |
+| `/plan?view=timetable&term=autumn-2026`, `/plan?term=…` | New |
+| `/compare?c=…&differs=1` | `differs` is new |
+| `/connect?client=claude` | New: the picker does not read the address today |
+| `/plans`, `/connect?access=plans`, `/privacy#your-account` | After launch |
+
+Old links keep working: `/random` and `/course/xxxxx` (`SRCH-10`), `/discover` and `/recommender` (`next.config.ts`), and in
+`/search` the keys `xslot`, `xday` (`lib/search-params.ts:13-14`), `like`, `not`, `add` and the sorts `code`, `title`,
+`fail_pct`, `ects`, even without a control for them.
+
+`get_courses` takes at most 100 codes, so the saved list needs a cap or several calls.
+
+## 7. Backend work, and web work the API already allows
+
+Backend work:
+
+| The design needs | Requirement | Until it is there |
+|---|---|---|
+| A thesis in a plan. `domain/curriculum.py` does not place it (module text, point 6) | `PLAN-13`, `CAT-16` | No "Add master's thesis". Show the required ECTS |
+| Limits for Light / Heavy and Low / High against all DTU courses, and the "usual" value | `CRS-02` | Show the number without a word |
+| Rules for "In short" on Compare | `PLAN-11` | Leave the block out |
+| Three-week courses in the calendar file, if wanted | `PLAN-08` | Say that only autumn and spring weekly teaching is in the file |
+
+The screens were drawn with these limits, on the number as shown: average grade below 6.7 is Low, above 9.1 High; pass rate
+84.5 and 97.5; rating 3.55 and 4.15; workload 3.2 and 3.6. They are drawing values, not a written rule. Do not build them
+into the web code.
+
+Web work only (the API has it):
+
+- More filters: `study_lines`, `aids`, `examiners`, `durations` (`SRCH-02`; add to `FILTERS`).
+- Sliders: `pass_pct_min`, `avg_grade_min` / `avg_grade_max`. One handle for workload, pass rate and rating; two for grade
+  and ECTS.
+- Sort "Most taken": `students_per_term`, not in `SORTS` today.
+- Calendar: `export_plan` is not in `lib/api/client.ts`. It takes autumn and spring only, skips three-week courses, and
+  knows dates from autumn 2026 to spring 2029.
+- One date per source in the footer: `data_as_of` has `info`, `grades`, `evals` (`CAT-12`).
+- ECTS warnings: one row for all semesters. Missing-prerequisite hints: one row per course, four rows, then "Show all".
+  "I've taken them" writes `taken-before`.
+
+A new thing the user can do needs a registry tool or a place on the web-only list (`AGT-13`, 02-architecture §5.3).
+
+## 8. Left out on purpose, or later
+
+"Not decided" means: the design does not have it, and nobody has written whether it is dropped or comes later.
+
+| Today | New design | Requirement it touches |
+|---|---|---|
+| Grade terrain on the home page | Replaced by the compass | ADR-012 |
+| "Surprise me" on the home page | Not decided. Keep `/random` | `SRCH-10` |
+| Personal rows on `/search` | Not decided | `REC-07` |
+| Basket, "More like this", "Not this" | Not decided | `REC-01` to `REC-07` |
+| Sort by title, fail rate, ECTS | Not decided | `SRCH-06` |
+| Excluded slots and days | Not decided. Old links must work | `SRCH-02` |
+| Prerequisite graph | Text and course codes instead | `CRS-07` asks for a graph |
+| Exam slot row | Not decided | |
+| Start from a template | Later | `SHR-05a` (P0) |
+| Setup checklist | Not decided | |
+| Guided tour and video | After launch, made again | |
+| "Ask about this course", assistant | After launch | `AGT-06` |
+| Hold to delete a plan | A question window instead | ADR-015 |
+| "Fits my plan" | After launch | `SRCH-04` (P0) |
+| Sign-in, account, approvals, my plans | After launch (built today) | `ACC-03` |
+| Theme in the menu, dark theme | After launch | `UX-03` |
+| Fill this term | "Suggested" tab, if there is time | `PLAN-07` (P0) |
+| Compare | If there is time | `PLAN-11` |
+
+## 9. Touch, keyboard, screen reader
+
+Every part keeps these (`UX-01`, `UX-02`):
+
+- 44 px targets on phones and tablets. The tokens keep controls at 44 px unless there is a mouse. Use `hit-pad` where the
+  drawing is smaller: links in Degree parts, "Done" in Check row, filter panel links, the back link in Page head, Question,
+  Switch.
+- Things fixed to the bottom (tab bar, bottom action, sheets) add `env(safe-area-inset-bottom)`.
+- Works from 320 px with no sideways page scroll.
+- Colour never works alone: a word, icon or pattern too. Failed grade bars are hatched today
+  (`components/grade-distribution.tsx:119-120`); the new grey still needs a label or pattern.
+- Every number shows how many it is based on (`UX-05`).
+- Visible focus: 2px outline, offset 2px.
+- Windows, sheets and menus: focus goes in, Esc and a click outside close, focus goes back to the button that opened it.
+- Tabs and result lists move with arrow keys. ⌘K / Ctrl K opens search. Cmd Z undoes, Shift Cmd Z redoes, not while typing.
+- What changes without a page load is announced: result count, "added, 2 of 4", "Copied", errors.
+- A message stays 6 seconds, longer while the pointer or focus is on it.
+- Loading shapes show only after 300 ms.
+- A chart is read as one sentence with its numbers. A table has a header row. DTU text is marked with its language.
+- Less motion asked for: nothing moves or shimmers.
+
+## 10. Order of work
+
+Each step is one or a few pull requests that can go live alone. Each takes its browser tests with it and runs
+`just lint test` and `just build-web`.
+
+1. Tokens, fonts, `cn`, token tests, `themeColor`, manifest. Changes the look of every page at once.
+2. Plain parts in `components/ui/`, shown in the styleguide.
+3. Header, footer, phone top bar and tab bar, search window, not-found and error pages.
+4. Course card and row, `/search`, filters, the course menu, the compare bar.
+5. Course page with four tabs and the `proxy.ts` change.
+6. Home with the compass. Same rules as the terrain (ADR-012): not in first-load JS, a still server-drawn version first and
+   under less motion, real data only, no `eval` or WebAssembly.
+7. Saved courses, then Compare.
+8. Planner: first move logic out and split the files with no visible change; then the board, the plan head and adding
+   courses, progress and checks, sharing and the calendar file.
+9. Info pages, with the new privacy text.
+10. Remove old names and old files.
+
+After launch: account, assistant, dark theme.
+
+## 11. Decisions a person has to take
+
+- Dark theme at launch or later? Today's site has one, the tokens already hold dark values, and `UX-03` asks for both.
+- Do Outfit, Inter and DTU red replace `DESIGN.md`? (See below.)
+- Workload is an answer from 1 to 5, not hours. Are Light / Normal / Heavy the words, and against what limits?
+- Sign-in and the assistant are built but drawn as "after launch". Hide them at launch, or keep them in the old look?
+- Saved courses has no requirement ID. Add one?
+- One `/plan`, or also `/plans`?
+- Thesis: do the backend work before launch?
+- Each "Not decided" row in part 8: dropped or later? Several are P0.
+- Today's privacy and FAQ texts say there are no cookies and nothing to sign in to (`lib/i18n.ts:1013`, `1058-1071`, and
+  the Danish ones). The site has sign-in. Who checks the new text?
+- A progress bar in place of the donut?
+- Which compass on the home page, and may it move when nobody touches it?
+- Who checks the Danish sentences?
+- Nothing was tried on a real phone. Who does it?
+
+### Needs a decision record
+
+The new design disagrees with these:
+
+- **`DESIGN.md`, ADR-011, ADR-012** (`DESIGN.md` is the design authority, dark is the reference theme): Poppins and
+  JetBrains Mono; white primary button and no brand-coloured primary; navy; study-line accents and the four-band footer
+  strip; pill buttons and 16px cards (new: 10px); the course page as a grid of tiles (new: four tabs); "No data yet" tiles
+  stay true, check the wording; the grade terrain on Home.
+- **ADR-014** (DTU's four category colours in the ring): the tokens have other colours and a bar replaces the ring.
+- **ADR-015** (springs, magnetic button, liquid toggle, hold to confirm): the design has no bouncing, and a question window
+  instead of holding to delete a plan.
+- `docs/rebuild/03-ux-and-product.md` §6 asks for a system font and DTU red as accent only.
+- Also update `docs/design/README.md` (colours, type) and `docs/design/ui-craft-guidelines.md`.
+
+ADR-002 (content security policy) still holds. ADR-010 (sign-in) is not changed, only shipped later in the new look.

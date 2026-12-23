@@ -20,14 +20,15 @@ const palette = (p) => {
   return `${sel},\n${sel} .scheme-light,\n${sel} .scheme-dark {\n${diff.map((n) => line(p, n)).join("\n")}\n}`;
 };
 const rem = (px) => `${+(px / 16).toFixed(4)}rem`;
+// A text size may not share its name with a colour: Tailwind would then build only the colour (check-css.mjs tests it).
 // name: phone size, phone line, desktop size, desktop line, letter spacing em, weight
 const TYPE = [
-  ["display", 44, 46, 72, 72, -0.025, 600], ["title", 30, 36, 40, 48, -0.015, 600], ["section", 24, 30, 28, 36, -0.01, 600], ["card", 20, 26, 22, 28, -0.005, 600],
-  ["number", 24, 30, 30, 36, -0.02, 600], ["number-sm", 19, 26, 22, 28, -0.01, 600], ["course", 17, 24, 17, 24, 0, 600], ["input-lg", 16, 24, 17, 24], ["input", 16, 22, 15, 20],
+  ["display", 44, 46, 72, 72, -0.025, 600], ["title", 30, 36, 40, 48, -0.015, 600], ["section", 24, 30, 28, 36, -0.01, 600], ["card-title", 20, 26, 22, 28, -0.005, 600],
+  ["number", 24, 30, 30, 36, -0.02, 600], ["number-sm", 19, 26, 22, 28, -0.01, 600], ["course", 17, 24, 17, 24, 0, 600], ["control-lg", 16, 24, 17, 24], ["control", 16, 22, 15, 20],
   ["body", 15, 22, 15, 22], ["button", 15, 20, 15, 20, 0, 600], ["detail", 14, 20, 14, 20], ["small", 13, 18, 13, 18], ["tiny", 12, 16, 12, 16],
 ];
 const typeBase = TYPE.map(([n, s, l, , , ls, w]) => [`  --text-${n}: ${rem(s)};`, `  --text-${n}--line-height: ${rem(l)};`, ls ? `  --text-${n}--letter-spacing: ${ls}em;` : "", w ? `  --text-${n}--font-weight: ${w};` : ""].filter(Boolean).join("\n")).join("\n");
-const bigger = TYPE.filter(([n, s, l, S, L]) => (s !== S || l !== L) && !n.startsWith("input")).map(([n, , , S, L]) => `    --text-${n}: ${rem(S)};\n    --text-${n}--line-height: ${rem(L)};`).join("\n");
+const bigger = TYPE.filter(([n, s, l, S, L]) => (s !== S || l !== L) && !n.startsWith("control")).map(([n, , , S, L]) => `    --text-${n}: ${rem(S)};\n    --text-${n}--line-height: ${rem(L)};`).join("\n");
 
 const out = `/*
  * DTU Compass redesign: every colour, size, shadow and text size of the Figma file, ready for the code.
@@ -107,9 +108,9 @@ ${bigger}
     --control-lg: 3rem;
     --control-hero: 4rem;
     --checkbox: 1.25rem;
-    --text-input: 0.9375rem;
-    --text-input--line-height: 1.25rem;
-    --text-input-lg: 1.0625rem;
+    --text-control: 0.9375rem;
+    --text-control--line-height: 1.25rem;
+    --text-control-lg: 1.0625rem;
   }
 }
 
@@ -135,6 +136,7 @@ ${typeBase}
   --radius-lg: var(--radius);
   --radius-xl: 0.75rem;
   --radius-2xl: 0.875rem;
+  --radius-full: 9999px;
 
   /* Only things that float above the page have a shadow. */
   --shadow-low: 0 6px 20px var(--shadow-ink-1);
@@ -164,6 +166,12 @@ ${[...TOKENS.map(([, v]) => v).filter((v) => !v.startsWith("--shadow-ink")), "--
   --accent-mmc: var(--cat-thesis);
   --accent-as: var(--cat-foundation);
   --accent-cse: var(--footer);
+  /* Planned, not yet passed ECTS in today's programme ring (components/programme-ring.tsx). There are no tints any more:
+     the card colour under the ring's own stripes keeps planned apart from passed (solid) and from the empty track. */
+  --cat-programme-tint: var(--card);
+  --cat-foundation-tint: var(--card);
+  --cat-elective-tint: var(--card);
+  --cat-thesis-tint: var(--card);
   --terrain-lit: light-dark(#6ba6e5, #a5cbf3);
   --terrain-shade: light-dark(#1f5288, #316baf);
   --terrain-fail-lit: light-dark(#ddd3d3, #b9aeae);
