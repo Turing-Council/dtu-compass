@@ -39,8 +39,15 @@ To change the Figma file, read [`figma-work/README.md`](figma-work/README.md) (t
 
 ## Still open
 
-- [ ] A person takes the decisions in part 11 of the [code handoff notes](2026-12-23-code-handoff.md). The Figma page Start
-      here shows most of them on its third board, with what the screens show now.
+- [x] Decisions taken on 23 December 2026, all in part 11 of the [code handoff notes](2026-12-23-code-handoff.md)
+- [ ] Put the decisions into the Figma file:
+  - [ ] Library: donut in the plan head, two switches in Share, new rows in the sort menu and the course menu, parts for
+        "Courses like these", AI bar in today's look, Theme row and account menus at launch, new "usual" values
+  - [ ] The Gimbal in place of the drawn compass, light and dark, computer and phone
+  - [ ] Screens: "Courses like these" with its states, Share, planner, account and assistant marked Launch, Danish, click-through
+  - [ ] Dark: all main screens
+  - [ ] Start here: the table When and the board Open questions
+  - [ ] Check by someone who did not build it, new map, new version
 - [ ] A person checks the privacy text, the answer to "Does it track me?" and the words about shared links.
 - [ ] Someone who speaks Danish reads [the Danish words](2026-12-23-danish-words.json).
 - [ ] Try the click-through on a real phone. Nothing was tried on one.

@@ -12,7 +12,7 @@ Read `AGENTS.md`, `web/AGENTS.md` (this Next.js differs from older ones) and the
 | Figma file, pages Components and Foundations | The parts, their properties, colours, sizes, motion |
 | Figma file, page App icons and share images | Every icon and share image, with sizes and rules |
 | Figma file, page Danish and small screens | The longest words, 320 px and 1024 px wide |
-| Figma file, page Dark | Five screens in the dark theme, for after launch |
+| Figma file, page Dark | The main screens in the dark theme |
 | Figma file, page Click through | The main paths to press and try, on a computer and on a phone. Copies: if one differs from its own page, the page is right |
 | [`2026-12-23-figma-map.md`](2026-12-23-figma-map.md) | The layer number and address of every screen, a file name for every part |
 | [`2026-12-23-compass-tokens.css`](2026-12-23-compass-tokens.css) | Colours, sizes, text sizes, shadows, old names |
@@ -88,25 +88,23 @@ A text size may not share its name with a colour: Tailwind then builds only the 
 
 - Delete: the colour block (lines 47-155), `@theme inline` (187-267), `@theme` (270-296), `label-mono` (299-306) and the
   `--tc-*` values (lines 35-42).
-- Keep: the reduced motion rule, `hit-pad`, `edge-fade`, `.scheme-dark`, and for later the `dark` variant and `[data-theme]`.
+- Keep: the reduced motion rule, `hit-pad`, `edge-fade`, `.scheme-dark`, the `dark` variant and `[data-theme]`.
 - Change: `:focus-visible` (lines 322-328) to a 2px outline, offset 2px, no shadow. `::selection` (350-353) and the
   skeleton shimmer (385) use `--tc-*`.
 
-**Light only at launch.** The dark theme ships later, but every colour in the token file is `light-dark(…)` and follows the
-reader's system. Without these three changes everyone with a dark system sees it on the first day:
+**Both themes at launch** (`UX-03`, part 11). Every colour in the token file is `light-dark(…)`, so most of it is there today:
 
-- `color-scheme: light` on `:root` (line 32), not `light dark`.
-- `[data-theme="dark"]` (line 160) does nothing, because people may have `theme` = `dark` stored. The `dark` variant (lines
-  20-29) reacts to `.scheme-dark` only.
-- No `ThemeToggle` in `components/site-header.tsx`.
-
-`UX-03` asks for both themes, so this is on the list of decisions (part 11).
+- `color-scheme: light dark` on `:root` (line 32), `[data-theme]` (line 160) and the `dark` variant (lines 20-29) stay.
+- System, Light or Dark is chosen in the person menu and, on a phone, in the site menu (row Theme). No button in the header any
+  more. It is saved under `theme`, as today.
+- `themeColor` gets two entries, `#FFFFFF` and `#1E1A1B`, each with its `media`. The theme script writes the chosen one into both.
+- The token tests check every pair in both themes. Look at every page in both before it goes live.
 
 **`app/layout.tsx`**
 
 - Lines 2 and 12-22: Inter (`--font-inter`) and Outfit (`--font-outfit`) in place of Poppins. JetBrains Mono stays, but only
   for code text: addresses, commands, formulas and tokens (part 4). Do it in the same change as the tokens.
-- Line 42: `themeColor` is `#030F4F` today and becomes `#FFFFFF`. Line 61: the skip link uses `scheme-dark`.
+- Line 42: `themeColor` is `#030F4F` today and becomes two entries (see above). Line 61: the skip link uses `scheme-dark`.
 - Page titles stay as they are (`CRS-12`): the tab says "02451 Introduction to Machine Learning: grades and evaluations · DTU
   Compass", a link preview only "02451 Introduction to Machine Learning".
 
@@ -151,7 +149,7 @@ reader's system. Without these three changes everyone with a dark system sees it
 | File | Change |
 |---|---|
 | `public/site.webmanifest` | `theme_color` and `background_color`: `#FFFFFF` |
-| `app/layout.tsx` | `themeColor`: `#FFFFFF`. With the dark theme a second entry, `#1E1A1B`, each with its `media`; the theme script then writes the chosen one into both |
+| `app/layout.tsx` | `themeColor`: `#FFFFFF` and `#1E1A1B`, each with its `media`; the theme script writes the chosen one into both |
 | `app/icon.svg`, `app/favicon.ico`, `app/apple-icon.png`, `public/icon-*.png` | new icons on a white ground. Up to 32 px the small mark without the ring marks |
 | `app/opengraph-image.png` | new share image |
 | `app/(site)/course/[code]/opengraph-image.tsx` | `NAVY`, `LAVENDER`, font (lines 15-16). Needs Outfit SemiBold, Outfit Light and Inter SemiBold as files |
@@ -167,14 +165,19 @@ the courses below; it stays a normal link with the cursor, so it works without J
 | File | Used by today |
 |---|---|
 | `components/grade-terrain-{island,live,view}.tsx`, `lib/terrain.ts`, `tests/terrain.test.mjs` | home page |
-| `components/programme-ring.tsx` | `plan/programme.tsx`, styleguide |
 | `app/(site)/course/[code]/prereq-graph.tsx` | `course-page.tsx` |
 | `components/motion/magnetic.tsx` | home, planner, styleguide |
 | `components/motion/liquid-icon.tsx`, `liquid-toggle.tsx` | `search/rows.tsx`, styleguide |
 | `components/footer-strip.tsx` | `site-footer.tsx` |
 | `components/tour*.tsx`, `lib/tour.ts`, `data-tour` attributes | the tour comes back later, made again |
 
-`components/motion/hold-button.tsx` stays: approvals and account use it.
+These stay:
+
+- `components/motion/hold-button.tsx`: approvals and account use it.
+- `components/programme-ring.tsx`: the donut stays, in colour (part 11). Solid is passed, hatched is planned. It takes the new
+  `cat-*` colours.
+- `components/mcp-banner.tsx`: the bar under the header keeps today's look, with the row of logos that lift one by one, the round
+  link and the cross. Only colours and fonts change.
 
 ## 4. Old names to new names
 
@@ -197,7 +200,7 @@ the courses below; it stays a normal link with the cursor, so it works without J
 | `text-label` | `text-tiny` | 22 / 13 |
 | `label-mono` | `text-tiny` or `text-small`, in Inter, no capitals | 132 / 34 |
 | `font-mono` | `font-mono` with `text-code` for code text: `/connect`, How it's calculated, the link field in the planner, a new token, the styleguide. Everything else (hours, course codes, numbers, key hints) is Inter | 42 / 19 |
-| `rounded-full` on buttons, fields, tags | `rounded-md` (circles stay round) | 71 / 35 (all uses) |
+| `rounded-full` on buttons, fields, tags | `rounded-md` (circles stay round, and so does the link in the AI bar) | 71 / 35 (all uses) |
 | `accent-hcai/mmc/as/cse` | none: no colour per study line | 17 / 6 |
 | `glow` | `ring` | 2 / 1 |
 | `terrain-*` | gone with the terrain | 4 / 2 |
@@ -305,8 +308,8 @@ Do not rename old keys: people's data is in them. Name every key on the privacy 
 | `/plan?view=timetable&term=autumn-2026`, `/plan?term=…` | New |
 | `/compare?c=…&differs=1` | `differs` is new |
 | `/connect?client=claude` | New: the picker does not read the address today |
-| `/plans`, `/connect?access=plans`, `/privacy#your-account` | After launch |
-| `/s/{slug}` | After launch. A plan from an account, for anyone with the link (`SHR-08`). There is no such page yet, see part 7 |
+| `/plans`, `/connect?access=plans`, `/privacy#your-account` | For people who are signed in |
+| `/s/{slug}`, `/p/{slug}` | Not built. A plan from an account is shared with the same link as any other plan (part 11) |
 
 Old links keep working: `/random` and `/course/xxxxx` (`SRCH-10`), `/discover` and `/recommender` (`next.config.ts`), and in
 `/search` the keys `xslot`, `xday` (`lib/search-params.ts:13-14`), `like`, `not`, `add` and the sorts `code`, `title`,
@@ -320,22 +323,39 @@ Backend work:
 
 | The design needs | Requirement | Until it is there |
 |---|---|---|
-| A thesis in a plan. `domain/curriculum.py` does not place it (module text, point 6) | `PLAN-13`, `CAT-16` | No "Add master's thesis". Show the required ECTS |
-| Limits for Light / Heavy and Low / High against all DTU courses, and the "usual" value, as new fields of `get_dataset_info` | `CRS-02` | Show the number without a word |
+| A thesis in a plan: start term and ECTS (30, 32.5 or 35), on every path a plan is stored or sent. `domain/curriculum.py` does not place it (module text, point 6). Wanted before launch | `PLAN-13`, `CAT-16` | No "Add master's thesis". Show the required ECTS |
+| The limits for Light / Heavy and Low / High and the "usual" value (table below), as a new field `metric_limits` of `get_dataset_info`, and one function in `domain/` that gives the word | `CRS-02` | Show the number without a word |
 | "In short" on Compare, by the rule below | `PLAN-11` | Leave the block out |
 | Equal matches in a search: the course with the most students first. Today the lower course number wins (`catalogue/search.py:537`, `598`) | `SRCH-06` | The lower number stays first |
 | Three-week courses in the calendar file, if wanted | `PLAN-08` | Say that only autumn and spring weekly teaching is in the file |
-| One limit for "light workload". A search sets `workload_max` 3.0 (`domain/intent.py`), a card says Light below 3.2 | `SRCH-02` | The filter and the card disagree for some courses |
+| One limit for "light workload": 3.1, on the number as shown, for the card, the filter and the search. Today a search sets `workload_max` 3.0 (`domain/intent.py`) | `SRCH-02` | The filter and the card disagree for some courses |
 | Danish "i foråret" and "i efteråret" in a search. `domain/intent.py` reads only "forår" and "efterår" | `SRCH-01` | The season stays a search word |
 | Course codes in front of a prerequisite text become a group too. Today a sentence with a comma and "or" gives none (`_parse_sentence`, `domain/prereqs.py:97`), so 02451 and 02561 have no groups. Keep the pieces in DTU's order | `CAT-09` | DTU's text, with its codes as links |
 | Filters compare the number the page shows. Today they compare the raw one (`catalogue/search.py:472-476`): 3.12 shows as 3.1 and is missing under "At most 3.1" | `SRCH-02` | Some courses are missing at the edge of a filter |
-| After launch: a page for a shared account plan (`/s/{slug}`), a tool that reads it, and the link in the answers of `set_sharing` and `get_plan`. Today `set_sharing` makes the slug and nobody can see or open it | `SHR-02`, `SHR-08` | Share for an account plan makes the same link as without an account |
+| `make_plan_link` takes two choices, both off at first: passed and failed, and grades. Without the first every course in the link is "planned". Old links keep working | `SHR-01` | No switch in Share, and the status leaves the link |
+| A copy of someone else's plan starts as "planned" everywhere, without grades. Moving your own plan to another browser keeps both | `SHR-03` | Whoever copies a plan gets the owner's "passed" |
+| Similar courses name a course once, not once per version (62533 and 62T22 have the same title). The closer one stays | `REC-02` | Two rows with the same name |
 | The words of `domain/formulas.py` ("marked with a dot", "Overworked") changed to the words on How it's calculated, in both languages | `CRS-12` | The page and the tool say different things |
 | A problem report that is deleted also leaves the Discord chat. `purge_feedback` deletes only our own record | `FDB-04` | The privacy page says that the message in the chat stays |
 
-The screens were drawn with these limits, on the number as shown: average grade below 6.7 is Low, above 9.1 High; pass rate
-84.5 and 97.5; rating 3.55 and 4.15; workload 3.2 and 3.6. They are drawing values, not a written rule. Do not build them
-into the web code.
+The words, on the number **as the page shows it** (decided from the data of all 1,761 courses, part 11):
+
+| Number | Low / Light | High / Heavy | Usual at DTU |
+|---|---|---|---|
+| Average grade | 6.9 or lower | 9.3 or higher | 8.3 |
+| Pass rate | 85% or lower | 98% or higher | 94% |
+| Rating | 3.5 or lower | 4.2 or higher | 3.9 |
+| Workload | 3.1 or lower | 3.7 or higher | 3.4 |
+
+- "Low and Light are about the lowest quarter of DTU courses, High and Heavy about the highest quarter." "Usual" is the course in
+  the middle: half of the courses are above it and half below.
+- One set for every level. At least 30 grades (average, pass rate: all grades of the course, not students per term) or 30 answers
+  (rating, workload). Below that it says "Small sample".
+- Heavy means time, not difficulty. A hard course can have a normal workload, so the word for the grades always stands next to it.
+- Round first, then compare. Python's `round(3.15, 1)` gives 3.1 and the page shows 3.2: use `Decimal` with `ROUND_HALF_UP`. On the
+  web `toFixed(1)` has the same fault (`board.tsx:446`), `lib/format.ts` is right.
+- They are fixed values in `domain/metrics.py`. Look at them once a year, after the summer evaluations. Do not build them into the
+  web code.
 
 The rule for "In short" (it belongs in `domain/`, so that an assistant gets the same sentence): grades first, then workload,
 then pass rate, then when the courses are taught. Two sentences at most. "About the same" is less than 0.5 between two
@@ -359,6 +379,43 @@ Web work only (the API has it):
   "I've taken them" writes `taken-before`.
 
 A new thing the user can do needs a registry tool or a place on the web-only list (`AGT-13`, 02-architecture §5.3).
+
+### Courses like these (the basket)
+
+Built today (`REC-01` to `REC-08`) and it stays, in the new look. The address is the same: `/search?like=02451&like=02456&not=02477`.
+
+- **It starts** in the "…" menu of a course: "More like this", and on a list also "Not this". Also from "Similar courses" on the
+  course page and with "Find courses like these" on Saved (the 20 courses saved last).
+- **Heading:** "More like 02451", "More like 02451 and 02456", "More like these 3 courses". Beside it "Closest courses first" in
+  place of the sort button.
+- **Under it** one chip per course ("Like 02451", "Not 02477"), each with a cross, then "Add a course" (opens the search window,
+  a press adds the course) and "Clear". At most 20 courses.
+- **Words in the search field** count for half, the courses for the other half (`REC-01`). Filters work as in every search.
+- **Why a course is there** (`REC-04`), only with two or more inputs: "Because of 02451 60%, 02456 40%". Two inputs at most, then
+  "and 1 more". The words of the search count as "your words".
+- **Prerequisites** (`REC-05`): "With these courses you meet the prerequisites of 4 others", "Show them" opens the list.
+- **Not this** hides the course and says so ("02477 is hidden from this list", Undo). Below the list: "2 courses hidden", "Show
+  them".
+- **Weak match:** "None of these is a close match. Add a course you liked, or use other words." **Left out:** "02999 is left out: it
+  has no description." **Not available:** "We can't find similar courses right now. Try again in a moment."
+- The search window lists it under the last searches ("More like 02451 and 02456"), so it is never lost (`REC-07`).
+
+### Sorting
+
+One menu, one name per direction. "Reverse the order" is the last row (`SRCH-06`). The button shows the name of what is on.
+
+| Key | First press | Reversed |
+|---|---|---|
+| `students_per_term` | Most taken | Least taken |
+| `relevance` (only with words) | Best match | |
+| `avg_grade` | Highest average | Lowest average |
+| `fail_pct` | Lowest fail rate | Highest fail rate |
+| `rating` | Best rated | Lowest rated |
+| `workload` | Lightest workload | Heaviest workload |
+| `best_value` (good rating for little work) | Best value | |
+| `ects` | Fewest ECTS | Most ECTS |
+| `title` | Title, A to Z | Title, Z to A |
+| `code` | Course code | Course code, last first |
 
 ### Plan checks: from the server's code to the row on the page
 
@@ -405,39 +462,42 @@ teaching is over. A course added to a semester that is over starts as Passed.
 
 - The server makes the link (`planLink`, `actions.ts:165`) and checks a plan that is opened from one (`checkPlan`). It stores
   nothing. The part after `#` is not sent when the page opens.
-- A link holds the status of each course (planned, taking it now, passed, failed), never the grade (`tools/plans.py:538-540`).
-  Share says so: "They see which courses you passed or failed, but never your grades." If the status leaves the link (part
-  11), this sentence goes too.
-- Grades are taken out twice, in the browser and on the web server (`actions.ts`), before a plan is sent. Only pasted text goes
-  to the server as it is (`parsePaste`), and nothing is stored.
+- A link holds the courses and their semesters. Two switches in Share add more, both off at first (`SHR-01`): "Show which courses I
+  passed or failed" and "Show my grades". Grades need the first one: switching grades on switches it on, switching it off takes
+  the grades out. Today a link always holds the status and never a grade (`tools/plans.py:538-540`).
+- A switch makes a new link at once. A link that is already sent stays as it was, and Share says so.
+- Whoever copies a plan starts with every course as "planned", also when the owner showed more. "This is my own plan" keeps the
+  status and the grades, for moving a plan to another browser.
+- Everywhere else grades are taken out twice, in the browser and on the web server (`actions.ts`), before a plan is sent. Only
+  pasted text goes to the server as it is (`parsePaste`), and nothing is stored.
 - A plan that is too big for a link: "This plan is too big for a link. Download it instead."
-- Plans in an account (after launch): the tool `set_sharing` can also show grades to people with the link (`share_grades`). The
-  design does not offer it. But an assistant can ask for it, so Share then says that grades are shown and has "Hide my
-  grades".
+- A plan in an account makes the same link. No page of its own and no gallery. An assistant can still switch on sharing for an
+  account plan (`set_sharing`): then Share says so and has "Stop sharing", and "Hide my grades" if grades are shown.
 - An account plan also shows the name from Account. Share says which name that is.
 
 ## 8. Left out on purpose, or later
 
-"Not decided" means: the design does not have it, and nobody has written whether it is dropped or comes later.
+"Not decided" means: the design does not have it, and nobody has said yet whether it is dropped or comes later.
 
 | Today | New design | Requirement it touches |
 |---|---|---|
 | Grade terrain on the home page | Replaced by the compass | ADR-012 |
 | "Surprise me" on the home page | Not decided. Keep `/random` | `SRCH-10` |
 | Personal rows on `/search` | Not decided | `REC-07` |
-| Basket, "More like this", "Not this" | Not decided | `REC-01` to `REC-07` |
-| Sort by title, fail rate, ECTS | Not decided | `SRCH-06` |
+| Basket, "More like this", "Not this" | Stays, in the new look (part 7) | `REC-01` to `REC-08` |
+| Sort by title, fail rate, ECTS | Stays, in the new look (part 7) | `SRCH-06` |
 | Excluded slots and days | Not decided. Old links must work | `SRCH-02` |
 | Prerequisite graph | Text and course codes instead | `CRS-07` asks for a graph |
 | Exam slot row | Not decided | |
 | Start from a template | Later | `SHR-05a` (P0) |
 | Setup checklist | Not decided | |
+| Progress bar in the plan head | Dropped before it was built: the donut stays | `PLAN-13` |
 | Guided tour and video | After launch, made again | |
-| "Ask about this course", assistant | After launch. Today on `/search`, the course page and `/plan`; new on `/plans` | `AGT-06` |
+| "Ask about this course", assistant | Stays at launch, in the new look. Today on `/search`, the course page and `/plan`; new on `/plans` | `AGT-06` |
 | Hold to delete a plan | A question window instead | ADR-015 |
 | "Fits my plan" | After launch | `SRCH-04` (P0) |
-| Sign-in, account, approvals, my plans | After launch (built today) | `ACC-03` |
-| Theme in the menu, dark theme | After launch | `UX-03` |
+| Sign-in, account, approvals, my plans | Stays at launch, in the new look | `ACC-03` |
+| Theme button in the header | A row in the person menu and the phone menu, both themes at launch | `UX-03` |
 | Fill this term | "Suggested" tab, if there is time | `PLAN-07` (P0) |
 | Compare | If there is time | `PLAN-11` |
 
@@ -478,51 +538,60 @@ Each step is one or a few pull requests that can go live alone. Each takes its b
 7. Saved courses, then Compare.
 8. Planner: first move logic out and split the files with no visible change; then the board, the plan head and adding
    courses, progress and checks, sharing and the calendar file.
-9. Info pages, with the new privacy text.
-10. Remove old names and old files.
+9. Sign-in, account, my plans, approvals and the assistant.
+10. Info pages, with the new privacy text.
+11. Remove old names and old files.
 
-After launch: account, assistant, dark theme.
+Sign-in, the account and the assistant work today and stay reachable during the whole rework: they get the new colours in step 1
+and their drawn screens in step 9. Every step is checked in the light and in the dark theme.
 
-## 11. Decisions a person has to take
+## 11. Decisions
 
-- Dark theme at launch or later? Today's site has one, the tokens already hold dark values, and `UX-03` asks for both. The
-  screens say later, so part 3 switches it off.
-- Do Outfit, Inter and DTU red replace `DESIGN.md`? (See below.) `docs/design/README.md` names the council's brand book as the
-  authority, so the people behind it have a say too.
-- The logo changes from the compass rose to a ring with a needle. `docs/design/README.md` says a new mark needs a yes from the
-  council's head of marketing (#26). Who asks?
-- Workload is an answer from 1 to 5, not hours. Are Light / Normal / Heavy the words, and against what limits?
-- Sign-in and the assistant are built but drawn as "after launch". Hide them at launch, or keep them in the old look?
-- Saved courses has no requirement ID. Add one?
-- One `/plan`, or also `/plans`?
-- Thesis: do the backend work before launch?
-- A shared link says which courses someone passed or failed. Keep that, or take the status out of the link? `SHR-01` says pass
-  and fail are never shared unless the owner turns that on.
-- Should a student be able to show grades in a shared plan (`share_grades`, plans in an account)?
-- An assistant that is connected to an account may say yes to its own request to share or delete a plan, after it asked in the
-  chat (ADR-013). The texts say so. Is that what we want?
-- Problem reports stay in the council's Discord chat. Keep that and say so, or delete them there too?
-- "Similar courses" can show the same course twice, once per version (62533 and 62T22, 5 and 10 ECTS). Leave it?
-- Each "Not decided" row in part 8: dropped or later? Several are P0.
-- Today's privacy and FAQ texts say there are no cookies and nothing to sign in to (`lib/i18n.ts:1013`, `1058-1071`, and
-  the Danish ones). The site has sign-in. Who checks the new text?
-- A progress bar in place of the donut?
-- Which compass on the home page, and may it move when nobody touches it?
+### Taken on 23 December 2026
+
+| Question | Answer |
+|---|---|
+| Do Outfit, Inter and DTU red replace `DESIGN.md`? | Yes. ADR-016 is drafted with the code |
+| New logo, the ring with the needle (#26) | Approved |
+| Dark theme | At launch |
+| Limits for Low / High and Light / Heavy | Worked out from the data: the lowest and the highest quarter of DTU courses (part 7) |
+| Master's thesis in a plan | Before launch |
+| Sign-in and the assistant at launch | They stay. The bar for AI assistants keeps today's look |
+| Passed and failed in a shared link (`SHR-01`) | Only if the owner switches it on |
+| Grades in a shared link | The owner may switch them on. Off at first |
+| A public page or gallery for account plans | No, only the link |
+| An assistant may say yes to its own request to share or delete (ADR-013) | Yes, as today |
+| Problem reports stay in the council's Discord | Yes |
+| Which compass on the home page | The Gimbal: a tilted dial held by two hinges, Figma page Compass variants |
+| A progress bar in place of the donut | No. The donut stays, in colour |
+| One plan page, or also My plans | My plans comes with the account |
+| Two versions of one course in Similar courses | No, one is enough. "Versions of one course" is a feature to talk about |
+| A requirement ID for Saved courses | No |
+| Basket; sort by title, fail rate and ECTS | Now, with the launch |
+
+### Still open
+
+- Each "Not decided" row in part 8: dropped or later?
+- Who checks the new privacy text and the answer to "Does it track me?". Today's texts say there are no cookies and nothing to sign
+  in to (`lib/i18n.ts:1013`, `1058-1071`, and the Danish ones). The site has sign-in.
 - Who checks the Danish sentences?
 - Nothing was tried on a real phone. Who does it?
+- May the compass move when nobody touches it? The screens and the code say no.
+- Versions of one course (62533 and 62T22): show them as one line, as a group, or later?
 
 ### Needs a decision record
 
-The new design disagrees with these:
+ADR-016 (drafted with the code) covers these. The new design disagrees with them:
 
 - **`DESIGN.md`, ADR-011, ADR-012** (`DESIGN.md` is the design authority, dark is the reference theme): Poppins, and
   JetBrains Mono for more than code; white primary button and no brand-coloured primary; navy; study-line accents and the
   four-band footer strip; pill buttons and 16px cards (new: 8px and 12px); the course page as a grid of tiles (new: four
   tabs); "No data yet" tiles stay true, check the wording; the grade terrain on Home.
-- **ADR-014** (DTU's four category colours in the ring): the tokens have other colours and a bar replaces the ring.
+- **ADR-014** (DTU's four category colours in the ring): the ring stays, with the token colours. Electives are pink and the thesis is
+  purple, because orange means heavy or bad and red means press.
 - **ADR-015** (springs, magnetic button, liquid toggle, hold to confirm): the design has no bouncing, and a question window
   instead of holding to delete a plan.
 - `docs/rebuild/03-ux-and-product.md` §6 asks for a system font and DTU red as accent only.
 - Also update `docs/design/README.md` (colours, type) and `docs/design/ui-craft-guidelines.md`.
 
-ADR-002 (content security policy) still holds. ADR-010 (sign-in) is not changed, only shipped later in the new look.
+ADR-002 (content security policy) and ADR-010 (sign-in) still hold.
