@@ -611,7 +611,11 @@ export interface paths {
          * @description Recommend DTU courses similar to a basket of courses and/or a free-text description of
          *     interests. Scores are cosine similarity of text embeddings; the basket (mean of its courses)
          *     and the text are weighted 50/50 when both are given. Leaves out the basket, near-duplicates of
-         *     basket courses, and courses that overlap them in credit (point locks). `filter` is the same as
+         *     basket courses, and courses that overlap them in credit (point locks). A course is named once:
+         *     a result with the same English title (ignoring case, spaces and punctuation) as a better result
+         *     or as a basket course is left out, e.g. a 5 and a 10 ECTS version under two codes. Titles that
+         *     only name a kind of course ("Final Thesis", "Programming Project") are never merged, and
+         *     search_courses lists every code. `filter` is the same as
          *     in search_courses (use `filter.within_codes` to rank a list you already have). To fill terms
          *     of a plan, give the plan (`plan_json`, `plan_link`, or on /mcp your `plan_id`) with
          *     `filter.fits_terms` (offered then, no schedule clash, not already in the plan) and
