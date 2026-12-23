@@ -337,7 +337,9 @@ export interface paths {
          *     (code, name, level), `programmes` (the MSc programmes with rules for get_curriculum and
          *     validate_plan's `requirements`: code, name, level, intake_from, source_url), departments,
          *     languages, levels, periods, schedule slots, exam forms, grading scales, campuses, aids,
-         *     examiners, durations, weekdays and sort keys. Pass
+         *     examiners, durations, weekdays and sort keys, plus `metric_limits`: when an average grade,
+         *     pass rate, rating or workload is called Low or High (Light or Heavy) and what is usual at DTU;
+         *     use those words, not your own. Pass
          *     include=["formulas"] to also get `formulas`: how every metric is computed (en and da) with
          *     its thresholds; use that wording to explain numbers. Call it once at the start of a session
          *     instead of guessing values; filters match these strings exactly.
@@ -2000,6 +2002,11 @@ export interface components {
              * @description Licence of the open dataset; credit DTU as the source.
              */
             licence: string;
+            /**
+             * Metric Limits
+             * @description The fixed limits behind the words Low, Normal and High (workload: Light, Normal, Heavy) and 'usual at DTU', one entry per number (CRS-02). Use these words.
+             */
+            metric_limits: components["schemas"]["MetricLimitsOut"][];
             /** Next Steps */
             next_steps: string[];
             /** Periods */
@@ -2611,6 +2618,40 @@ export interface components {
              * @description Give this to the student: opening it shows a preview to import.
              */
             url: string;
+        };
+        /** MetricLimitsOut */
+        MetricLimitsOut: {
+            /**
+             * Decimals
+             * @description Round the number half up to this many decimals before comparing.
+             */
+            decimals: number;
+            /**
+             * High Min
+             * @description High (workload: Heavy) at this shown value or higher.
+             */
+            high_min: number;
+            /**
+             * Low Max
+             * @description Low (workload: Light) at this shown value or lower.
+             */
+            low_max: number;
+            /**
+             * Metric
+             * @description Same names as in search_courses.
+             * @enum {string}
+             */
+            metric: "avg_grade" | "pass_pct" | "rating" | "workload";
+            /**
+             * Min Sample
+             * @description Below this sample say small sample, not a word. The sample is every grade of the course for avg_grade and pass_pct (stats.grade.students, grade_students in search), evaluation answers (votes) for rating and workload.
+             */
+            min_sample: number;
+            /**
+             * Usual
+             * @description The median DTU course: half are above it, half below.
+             */
+            usual: number;
         };
         /** NotFound */
         NotFound: {

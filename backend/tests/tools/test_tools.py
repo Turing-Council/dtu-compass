@@ -246,6 +246,39 @@ async def test_dataset_info(course_snapshot: Snapshot) -> None:
     assert out["weekdays"][0] == "mon" and "best_value" in out["sort_keys"]
 
 
+async def test_dataset_info_gives_the_limits_behind_the_level_words(
+    course_snapshot: Snapshot,
+) -> None:
+    out = await call(course_snapshot, "get_dataset_info")  # always there, nothing to ask for
+    limits = {x["metric"]: x for x in out["metric_limits"]}
+    assert list(limits) == ["avg_grade", "pass_pct", "rating", "workload"]
+    assert limits["workload"] == {
+        "metric": "workload",
+        "low_max": 3.1,
+        "high_min": 3.7,
+        "usual": 3.4,
+        "decimals": 1,
+        "min_sample": 30,
+    }
+    assert [(x["low_max"], x["high_min"], x["usual"]) for x in out["metric_limits"]] == [
+        (6.9, 9.3, 8.3),
+        (85, 98, 94),
+        (3.5, 4.2, 3.9),
+        (3.1, 3.7, 3.4),
+    ]
+    assert limits["pass_pct"]["decimals"] == 0
+
+
+async def test_formulas_explain_the_level_words(course_snapshot: Snapshot) -> None:
+    out = await call(course_snapshot, "get_dataset_info", include=["formulas"])
+    by_id = {f["id"]: f for f in out["formulas"]}
+    assert "lowest quarter" in by_id["levels.words"]["formula_en"]
+    assert "laveste fjerdedel" in by_id["levels.words"]["formula_da"]
+    # the words of "How it's calculated"
+    assert "instead of the word" in by_id["hidden.small_sample"]["formula_en"]
+    assert by_id["evaluations.overworked"]["name_en"] == "More time than expected"
+
+
 async def test_dataset_info_rejects_arguments(course_snapshot: Snapshot) -> None:
     with pytest.raises(ToolError):
         await call(course_snapshot, "get_dataset_info", surprise=1)

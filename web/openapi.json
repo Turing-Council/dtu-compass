@@ -2887,6 +2887,14 @@
             "title": "Licence",
             "type": "string"
           },
+          "metric_limits": {
+            "description": "The fixed limits behind the words Low, Normal and High (workload: Light, Normal, Heavy) and 'usual at DTU', one entry per number (CRS-02). Use these words.",
+            "items": {
+              "$ref": "#/components/schemas/MetricLimitsOut"
+            },
+            "title": "Metric Limits",
+            "type": "array"
+          },
           "next_steps": {
             "items": {
               "type": "string"
@@ -2966,6 +2974,7 @@
           "durations_weeks",
           "weekdays",
           "sort_keys",
+          "metric_limits",
           "next_steps"
         ],
         "title": "GetDatasetInfoOut",
@@ -4468,6 +4477,57 @@
           "next_steps"
         ],
         "title": "MakePlanLinkOut",
+        "type": "object"
+      },
+      "MetricLimitsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "decimals": {
+            "description": "Round the number half up to this many decimals before comparing.",
+            "title": "Decimals",
+            "type": "integer"
+          },
+          "high_min": {
+            "description": "High (workload: Heavy) at this shown value or higher.",
+            "title": "High Min",
+            "type": "number"
+          },
+          "low_max": {
+            "description": "Low (workload: Light) at this shown value or lower.",
+            "title": "Low Max",
+            "type": "number"
+          },
+          "metric": {
+            "description": "Same names as in search_courses.",
+            "enum": [
+              "avg_grade",
+              "pass_pct",
+              "rating",
+              "workload"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "min_sample": {
+            "description": "Below this sample say small sample, not a word. The sample is every grade of the course for avg_grade and pass_pct (stats.grade.students, grade_students in search), evaluation answers (votes) for rating and workload.",
+            "title": "Min Sample",
+            "type": "integer"
+          },
+          "usual": {
+            "description": "The median DTU course: half are above it, half below.",
+            "title": "Usual",
+            "type": "number"
+          }
+        },
+        "required": [
+          "metric",
+          "low_max",
+          "high_min",
+          "usual",
+          "decimals",
+          "min_sample"
+        ],
+        "title": "MetricLimitsOut",
         "type": "object"
       },
       "NotFound": {
@@ -8791,7 +8851,7 @@
     },
     "/api/v1/get_dataset_info": {
       "get": {
-        "description": "Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,\nevaluations), counts, and every valid value for search_courses filter fields: study lines\n(code, name, level), `programmes` (the MSc programmes with rules for get_curriculum and\nvalidate_plan's `requirements`: code, name, level, intake_from, source_url), departments,\nlanguages, levels, periods, schedule slots, exam forms, grading scales, campuses, aids,\nexaminers, durations, weekdays and sort keys. Pass\ninclude=[\"formulas\"] to also get `formulas`: how every metric is computed (en and da) with\nits thresholds; use that wording to explain numbers. Call it once at the start of a session\ninstead of guessing values; filters match these strings exactly.\nTypical sequence: get_dataset_info -> search_courses -> get_courses.",
+        "description": "Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,\nevaluations), counts, and every valid value for search_courses filter fields: study lines\n(code, name, level), `programmes` (the MSc programmes with rules for get_curriculum and\nvalidate_plan's `requirements`: code, name, level, intake_from, source_url), departments,\nlanguages, levels, periods, schedule slots, exam forms, grading scales, campuses, aids,\nexaminers, durations, weekdays and sort keys, plus `metric_limits`: when an average grade,\npass rate, rating or workload is called Low or High (Light or Heavy) and what is usual at DTU;\nuse those words, not your own. Pass\ninclude=[\"formulas\"] to also get `formulas`: how every metric is computed (en and da) with\nits thresholds; use that wording to explain numbers. Call it once at the start of a session\ninstead of guessing values; filters match these strings exactly.\nTypical sequence: get_dataset_info -> search_courses -> get_courses.",
         "operationId": "get_dataset_info",
         "parameters": [
           {

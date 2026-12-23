@@ -282,5 +282,5 @@ def test_formulas_publish_every_threshold_constant_with_its_value() -> None:
                 assert re.search(rf"(?<![\d,.]){re.escape(v)}(?![\d])", text), (f.id, t)
     assert len({f.id for f in FORMULAS}) == len(FORMULAS)
     # every id prefix is a /methodology section (web/lib/methodology.ts, `-` written as `_`)
-    prefixes = {"grades", "hidden", "evaluations", "students", "best_value"}
+    prefixes = {"grades", "levels", "hidden", "evaluations", "students", "best_value"}
     assert {f.id.split(".")[0] for f in FORMULAS} <= prefixes
