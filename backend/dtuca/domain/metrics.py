@@ -6,8 +6,10 @@ separate `GradeState`s. Rounding follows v1: averages 2 dp, percentages and rati
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from statistics import mean, median
+from typing import Literal
 
 # --- thresholds ---------------------------------------------------------------------------------
 # Named once here; `formulas.py` publishes them. Used by the backend: MIN_VOTES_BEST_VALUE,
@@ -23,6 +25,69 @@ MIN_VOTES_BEST_VALUE = 10  # evaluation votes a course needs to be in the best-v
 PASS_FAIL_ONLY_RATIO = 10  # pass/fail-only when numeric grades * this <= passed + failed
 REAL_RUN_BASE = 0.05  # real-term threshold: mean(students) * (this + mean(share not passed)) * ...
 REAL_RUN_FACTOR = 1.5  # ... * this
+
+# --- level words (CRS-02) ----------------------------------------------------------------------
+# The one place that says what is Low or High (workload: Light or Heavy). The limits are the lowest
+# and the highest quarter of the DTU courses with at least SMALL_SAMPLE grades or answers (release
+# of December 2026). They are fixed, not computed per release: a course's word must not change
+# because another course was added. Check them once a year, after the summer evaluations.
+
+LevelMetric = Literal["avg_grade", "pass_pct", "rating", "workload"]  # the names search uses
+
+
+class Level(StrEnum):
+    LOW = "low"  # workload: light
+    NORMAL = "normal"
+    HIGH = "high"  # workload: heavy
+    SMALL_SAMPLE = "small_sample"  # too few grades or answers for a word
+
+
+@dataclass(frozen=True, slots=True)
+class MetricLimits:
+    metric: LevelMetric
+    low_max: float  # low at this shown value or lower
+    high_min: float  # high at this shown value or higher
+    usual: float  # the median course
+    decimals: int  # the page shows this many, and the words and filters compare that number
+    min_sample: int = SMALL_SAMPLE  # grades (avg_grade, pass_pct) or answers (rating, workload)
+
+
+METRIC_LIMITS: Mapping[LevelMetric, MetricLimits] = {
+    x.metric: x
+    for x in (
+        MetricLimits("avg_grade", low_max=6.9, high_min=9.3, usual=8.3, decimals=1),
+        MetricLimits("pass_pct", low_max=85, high_min=98, usual=94, decimals=0),
+        MetricLimits("rating", low_max=3.5, high_min=4.2, usual=3.9, decimals=1),
+        MetricLimits("workload", low_max=3.1, high_min=3.7, usual=3.4, decimals=1),
+    )
+}
+
+
+def shown(value: float, metric: LevelMetric) -> float:
+    """The number as the page shows it: rounded half up on its decimal digits.
+
+    Not ``round``: it gives 3.1 for 3.15 (the float is a little below), and the page shows 3.2.
+    """
+    step = Decimal(1).scaleb(-METRIC_LIMITS[metric].decimals)
+    return float(Decimal(str(value)).quantize(step, ROUND_HALF_UP))
+
+
+def level(metric: LevelMetric, value: float | None, sample: int | None) -> Level | None:
+    """The word for one number; ``None`` without a number (CAT-11).
+
+    ``sample`` is what the number is based on: every grade of the course for ``avg_grade`` and
+    ``pass_pct`` (not students per term), evaluation answers (``votes``) for the other two.
+    """
+    if value is None:
+        return None
+    limits = METRIC_LIMITS[metric]
+    if sample is None or sample < limits.min_sample:
+        return Level.SMALL_SAMPLE
+    number = shown(value, metric)
+    if number <= limits.low_max:
+        return Level.LOW
+    return Level.HIGH if number >= limits.high_min else Level.NORMAL
+
 
 # --- grades -----------------------------------------------------------------------------------
 
