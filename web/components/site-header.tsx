@@ -25,7 +25,7 @@ export async function SiteHeader() {
     <>
     <header className="relative border-b bg-background/60 text-foreground">
       <div className="mx-auto flex max-w-7xl items-center gap-x-2.5 gap-y-1 px-4 py-3 sm:gap-x-8 sm:px-6">
-        <Link href={href("/")} className="-m-1 flex shrink-0 items-center gap-2.5 rounded-md p-1 text-lg font-bold whitespace-nowrap tracking-[-0.02em]">
+        <Link href={href("/")} className="-m-1 flex shrink-0 items-center gap-2.5 rounded-md p-1 font-heading text-lg font-semibold whitespace-nowrap tracking-[-0.01em]">
           <CompassMark small className="size-8" />
           {/* Below 375 px the mark alone (the name is still the link's label). */}
           <span className="max-[374px]:sr-only">DTU Compass</span>

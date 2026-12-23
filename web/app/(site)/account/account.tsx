@@ -31,7 +31,7 @@ type Loaded = { me: Me; tokens: Token[]; max: number; accountUrl: string };
 const FIELD = "h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-body text-card-foreground placeholder:text-muted-foreground focus-visible:border-ring";
 const SECTION = "glass handoff mt-8 rounded-lg border p-5 sm:p-6"; // handoff: the loaded page fades in over the skeleton
 const NONE: Token[] = [];
-const H2 = "text-lg font-semibold tracking-[-0.01em]";
+const H2 = "text-card-title";
 const LINK = "underline underline-offset-4";
 const MORE = `${LINK} inline-flex items-center pointer-coarse:min-h-11`; // a link on its own line: 44px tall on touch
 const fill = (t: string, vars: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
@@ -254,7 +254,7 @@ export function Account({
               {fill(s.newToken, { name: fresh.name })}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <code className="min-w-0 flex-1 rounded-sm bg-muted px-3 py-2 font-mono text-caption [overflow-wrap:anywhere]">{fresh.token}</code>
+              <code className="min-w-0 flex-1 rounded-sm bg-muted px-3 py-2 font-mono text-code [overflow-wrap:anywhere]">{fresh.token}</code>
               <CopyButton text={fresh.token} label={s.copyToken} done={s.copied} />
               <button type="button" className={buttonVariants({ variant: "secondary", size: "lg" })} onClick={() => setFresh(null)}>
                 {s.stored}
@@ -316,7 +316,7 @@ export function Account({
             <fieldset className="flex flex-wrap gap-2">
               <legend className="mb-2 text-caption font-medium">{s.tokenScopes}</legend>
               {(["plans:read", "plans:write"] as const).map((sc) => (
-                <label key={sc} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full border border-border-strong px-4 text-caption has-checked:border-primary has-checked:bg-glass-hover">
+                <label key={sc} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-input px-4 text-caption has-checked:border-primary has-checked:bg-glass-hover">
                   <input
                     type="checkbox"
                     checked={scopes.has(sc)}
@@ -391,7 +391,7 @@ function ProfileSkeleton({ label }: { label: string }) {
               {wide && <div className={`${bar} h-4 w-2/3`} />}
             </div>
           ))}
-          <div className="h-11 w-24 rounded-full bg-muted sm:col-span-2" />
+          <div className="h-11 w-24 rounded-md bg-muted sm:col-span-2" />
         </div>
       </div>
     </div>

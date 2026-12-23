@@ -191,10 +191,6 @@ function Components() {
       </div>
       <div className="flex flex-wrap gap-2">
         <Badge variant="neutral">7.5 ECTS</Badge>
-        <Badge variant="hcai">HCAI</Badge>
-        <Badge variant="mmc">MMC</Badge>
-        <Badge variant="as">AS</Badge>
-        <Badge variant="cse">CSE</Badge>
       </div>
       <Card>
         <CardHeader>

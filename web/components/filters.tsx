@@ -108,15 +108,15 @@ function Facet({
           return (
             <li key={v} className={scroll ? "w-full" : "max-w-full"}>
               {/* Long names (departments, in the scrolling list) get full-width rows: a wrapped pill reads as a blob. */}
-              <label className={`group/pill relative min-h-9 max-w-full items-center gap-1.5 border px-3 text-caption pointer-coarse:min-h-11 ${scroll ? "flex w-full rounded-lg py-1.5" : "inline-flex rounded-full"} has-checked:border-glow/70 has-checked:bg-glow/20 ${n === 0 && !on ? "border-border text-muted-foreground opacity-60" : `cursor-pointer border-border-strong hover:bg-glass-hover ${scroll ? "transition-colors" : "tactile-sm"}`}`}>
-                <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className={`absolute inset-0 size-full cursor-[inherit] appearance-none ${scroll ? "rounded-lg" : "rounded-full"}`} />
+              <label className={`group/pill relative min-h-9 max-w-full items-center gap-1.5 border px-3 text-caption pointer-coarse:min-h-11 ${scroll ? "flex w-full rounded-lg py-1.5" : "inline-flex rounded-md"} has-checked:border-primary has-checked:bg-accent ${n === 0 && !on ? "border-border text-muted-foreground opacity-60" : `cursor-pointer border-input hover:bg-glass-hover ${scroll ? "transition-colors" : "tactile-sm"}`}`}>
+                <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className={`absolute inset-0 size-full cursor-[inherit] appearance-none ${scroll ? "rounded-lg" : "rounded-md"}`} />
                 {/* T3: once the island is live, a tick fades in (120 ms: filters are frequent) when the pill is checked; it is new to
                     the layout, hence @starting-style. Server-rendered ticks never animate. */}
                 <span aria-hidden className="hidden shrink-0 group-has-checked/pill:inline [[data-live]_&]:transition-opacity [[data-live]_&]:duration-120 [[data-live]_&]:starting:opacity-0">
                   ✓
                 </span>
-                <span className={`min-w-0 ${columns ? "font-mono" : ""}`}>{label(v)}</span>
-                {n !== null && !columns && <span className="ml-auto pl-2 font-mono text-label text-muted-foreground tabular-nums">{n}</span>}
+                <span className={`min-w-0 ${columns ? "tabular-nums" : ""}`}>{label(v)}</span>
+                {n !== null && !columns && <span className="ml-auto pl-2 text-label text-muted-foreground tabular-nums">{n}</span>}
               </label>
             </li>
           );
@@ -132,7 +132,7 @@ function Range({ name, label, value, options, any }: { name: string; label: stri
   return (
     <label className="flex min-w-0 flex-col gap-1">
       <span className="label-mono text-muted-foreground">{label}</span>
-      <select name={name} defaultValue={value ?? ""} data-default="" className="h-11 rounded-full border border-border-strong bg-transparent px-3 text-caption text-foreground sm:pointer-fine:h-9">
+      <select name={name} defaultValue={value ?? ""} data-default="" className="h-11 rounded-md border border-input bg-transparent px-3 text-caption text-foreground sm:pointer-fine:h-9">
         <option value="">{any}</option>
         {all.map((v) => (
           <option key={v} value={v}>
@@ -148,7 +148,7 @@ function NumberInput({ name, label, value, placeholder }: { name: string; label:
   return (
     <label className="min-w-0 flex-1">
       <span className="sr-only">{label}</span>
-      <Input type="number" name={name} min={0} step={0.5} inputMode="decimal" defaultValue={value} placeholder={placeholder} className="h-9 rounded-full px-4 pointer-coarse:h-11" />
+      <Input type="number" name={name} min={0} step={0.5} inputMode="decimal" defaultValue={value} placeholder={placeholder} className="h-9 px-3 pointer-coarse:h-11" />
     </label>
   );
 }

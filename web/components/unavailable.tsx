@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { EmptyState } from "@/components/empty-state";
 // Spelled out, not `buttonVariants`: this boundary loads on every route and `cva` in it costs every route ~1 KB gzip (PERF-03). Same look as the lg pills.
-const P = "tactile inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border bg-clip-padding px-5 text-body font-medium";
+const P = "tactile inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-md border bg-clip-padding px-5 text-body font-medium";
 
 // Not in lib/i18n.ts: importing the dictionaries would ship every string to the client for one error state.
 const TEXT = {
@@ -39,10 +39,10 @@ export function Unavailable({ error }: { error: unknown }) {
       actions={
         <>
           {/* A plain reload: retries the server render without any client router code. */}
-          <a href="" className={`${P} press-highlight border-transparent bg-primary text-primary-foreground hover:bg-primary/90`}>
+          <a href="" className={`${P} border-transparent bg-primary text-primary-foreground hover:bg-primary-hover`}>
             {t.retry}
           </a>
-          <a href={l === "da" ? "/da" : "/"} className={`${P} glass border-border-strong text-foreground hover:bg-glass-hover`}>
+          <a href={l === "da" ? "/da" : "/"} className={`${P} glass border-input text-foreground hover:bg-glass-hover`}>
             {t.home}
           </a>
         </>

@@ -66,10 +66,10 @@ export function ProgrammeRing({ req, s, locale, className, wipe }: { req: Requir
             arc(a.start, a.passedEnd, v(a.kind), `${a.kind}-passed`),
           ])}
         </g>
-        <text x={SIZE / 2} y={SIZE / 2 - 2} textAnchor="middle" className="fill-foreground font-mono text-[18px] font-medium tabular-nums">
+        <text x={SIZE / 2} y={SIZE / 2 - 2} textAnchor="middle" className="fill-foreground text-[18px] font-medium tabular-nums">
           {ects(planned, locale)} / {ects(req.total_ects, locale)}
         </text>
-        <text x={SIZE / 2} y={SIZE / 2 + 16} textAnchor="middle" className="fill-muted-foreground font-mono text-[11px] uppercase tracking-widest">
+        <text x={SIZE / 2} y={SIZE / 2 + 16} textAnchor="middle" className="fill-muted-foreground text-[11px]">
           {s.prog_centre}
         </text>
         <text x={SIZE / 2} y={SIZE / 2 + 34} textAnchor="middle" className="fill-muted-foreground text-[11px]">
@@ -83,10 +83,10 @@ export function ProgrammeRing({ req, s, locale, className, wipe }: { req: Requir
             <span className="mt-1.5 size-3 shrink-0 rounded-full" style={{ background: v(c.kind) }} />
             <span className="min-w-0">
               <span className="block text-caption">{categoryName(s, c)}</span>
-              <span className="block font-mono text-label tabular-nums text-muted-foreground">
+              <span className="block text-label tabular-nums text-muted-foreground">
                 {say(s, "prog_legend", { planned: ects(c.planned_ects, locale), required: ects(c.required_ects, locale) })}
               </span>
-              <span className="block font-mono text-label tabular-nums text-muted-foreground">{say(s, "prog_passedOf", { passed: ects(c.passed_ects, locale) })}</span>
+              <span className="block text-label tabular-nums text-muted-foreground">{say(s, "prog_passedOf", { passed: ects(c.passed_ects, locale) })}</span>
             </span>
           </li>
         ))}

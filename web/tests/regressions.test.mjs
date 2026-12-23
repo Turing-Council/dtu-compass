@@ -7,7 +7,7 @@ import { percentShares } from "../lib/grades.ts";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const chart = read("../components/grade-distribution.tsx");
-const css = read("../app/globals.css");
+const css = read("../app/tokens.css");
 
 test("bug08: the grade bars need no script file (v1's gradegraph.js was a 404)", () => {
   assert.ok(!/gradegraph|<script|next\/script/i.test(chart), "the chart is server-rendered SVG");
@@ -17,16 +17,17 @@ test("bug08: the grade bars need no script file (v1's gradegraph.js was a 404)",
 });
 
 // v1 gave Pass and 7 the same colour with colour as the only cue, and its labels were transparent. Here
-// every bar carries a text label, the 7-step bars are solid, Pass of a pass/fail group is green and dotted,
-// and failing bars are orange-brown and hatched (UX-01: colour never carries the grade). The rendered check is the e2e test `bug18`.
+// every bar carries a text label, the 7-step bars are solid, Pass of a pass/fail group is dotted,
+// and failing bars are grey and hatched (UX-01: colour never carries the grade). The rendered check is the e2e test `bug18`.
 test("bug18: failing grades differ from passing ones, and the percentage labels are visible", () => {
   const token = (name) => css.match(new RegExp(`--${name}:\\s*light-dark\\((#[0-9a-f]{6}),\\s*(#[0-9a-f]{6})\\)`, "i"));
-  const [, barLight, barDark] = token("chart-bar");
+  // Passed bars (`chart-pass`, and its old name `chart-bar`) are the good blue.
+  assert.match(css, /--chart-pass:\s*var\(--good\);/);
+  assert.match(css, /--chart-bar:\s*var\(--chart-pass\);/);
+  const [, passLight, passDark] = token("good");
   const [, failLight, failDark] = token("chart-fail");
-  assert.notEqual(barLight, failLight);
-  assert.notEqual(barDark, failDark);
-  const [, passLight, passDark] = token("chart-pass"); // Pass of a pass/fail group: its own tone too (§5 #18)
-  assert.ok(new Set([barLight, passLight, failLight]).size === 3 && new Set([barDark, passDark, failDark]).size === 3);
+  assert.notEqual(passLight, failLight);
+  assert.notEqual(passDark, failDark);
   assert.match(chart, /b\.fail \? "stroke-chart-fail" : b\.pass \? "stroke-chart-pass" : "fill-chart-bar"/); // fail and pass bars: own colour...
   assert.match(chart, /fill=\{b\.fail \? `url\(#\$\{hatch\}\)` : b\.pass \? `url\(#\$\{dots\}\)`/); // ...and a pattern: colour is not the only signal
   assert.ok(!/transparent|opacity-0|invisible/.test(chart), "labels must not be transparent");

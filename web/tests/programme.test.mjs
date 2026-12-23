@@ -126,8 +126,8 @@ test("only https links are linked", () => {
   assert.equal(httpsUrl("http://x.dk"), null);
 });
 
-// Colour tokens: the tint must read as a different colour from the solid, and the tokens stay in the one place DESIGN.md allows.
-const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+// Colour tokens: passed (solid) and planned (the tint under stripes) must read apart, and the tokens stay in a few places.
+const css = readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8");
 const lum = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -140,20 +140,23 @@ const ratio = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-test("category tokens: DTU's colours, and each tint differs from its solid in both themes", () => {
-  const solids = { programme: "#2f3eea", foundation: "#1fd082", elective: "#fc7634", thesis: "#e83f48" };
-  for (const [kind, hex] of Object.entries(solids)) {
-    assert.match(css, new RegExp(`--cat-${kind}:\\s*${hex};`));
-    const tint = css.match(new RegExp(`--cat-${kind}-tint:\\s*light-dark\\(\\s*(#[0-9a-f]{6})\\s*,\\s*(#[0-9a-f]{6})\\s*\\)`));
-    assert.ok(tint, `--cat-${kind}-tint`);
-    for (const t of [tint[1], tint[2]]) assert.ok(ratio(hex, t) >= 1.4, `${kind} ${t} vs solid: ${ratio(hex, t).toFixed(2)}`);
-  }
+test("category tokens: four different colours, and each differs from its tint (the card) in both themes", () => {
+  const pair = (name) => css.match(new RegExp(`--${name}:\\s*light-dark\\(\\s*(#[0-9a-f]{6})\\s*,\\s*(#[0-9a-f]{6})\\s*\\)`))?.slice(1);
+  const card = pair("card");
+  const solids = ["programme", "foundation", "elective", "thesis"].map((kind) => {
+    const solid = pair(`cat-${kind}`);
+    assert.ok(solid, `--cat-${kind}`);
+    assert.match(css, new RegExp(`--cat-${kind}-tint:\\s*var\\(--card\\);`));
+    for (const i of [0, 1]) assert.ok(ratio(solid[i], card[i]) >= 3, `${kind} ${solid[i]} vs card: ${ratio(solid[i], card[i]).toFixed(2)}`);
+    return solid;
+  });
+  for (const i of [0, 1]) assert.equal(new Set(solids.map((s) => s[i])).size, 4);
 });
 
 // DESIGN.md / ADR-014: the category colours live in the ring, its legend and the panel's heading dots, nowhere else.
-test("--cat- tokens are used only in the ring, the requirements panel, globals.css and this test", () => {
+test("--cat- tokens are used only in the ring, the requirements panel, the token files and this test", () => {
   const root = new URL("../", import.meta.url);
-  const allowed = ["app/globals.css", "components/programme-ring.tsx", "app/(site)/plan/requirements.tsx", "tests/programme.test.mjs"];
+  const allowed = ["app/tokens.css", "components/programme-ring.tsx", "app/(site)/plan/requirements.tsx", "tests/programme.test.mjs"];
   const found = [];
   const walk = (dir) => {
     for (const e of readdirSync(new URL(dir, root), { withFileTypes: true })) {

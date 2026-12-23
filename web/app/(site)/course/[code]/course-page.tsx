@@ -176,7 +176,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
               </p>
             )}
             <p className="mt-4 flex flex-wrap gap-2">
-              {c.ects != null && <Badge variant="cse">{ects(c.ects, tag)} ECTS</Badge>}
+              {c.ects != null && <Badge variant="neutral">{ects(c.ects, tag)} ECTS</Badge>}
               {c.offered_periods.map((p) => (
                 <Badge key={p} variant="neutral">
                   {periodLabel(p, t.periods)}
@@ -478,7 +478,7 @@ function Panel({ id, code, title, meta, i, still, className, children }: { id: s
       style={{ "--i": i } as CSSProperties}
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h2 id={`${id}-h`} className="text-xl font-semibold tracking-[-0.01em]">
+        <h2 id={`${id}-h`} className="text-card-title">
           {title}
         </h2>
         {meta}
@@ -536,7 +536,7 @@ function Workload({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="flex items-baseline gap-1 text-h1 font-bold tabular-nums">
+        <p className="flex items-baseline gap-1 text-number tabular-nums">
           {fixed(m.average, 1, tag)}
           <span className="text-body font-medium text-muted-foreground">/ 5</span>
         </p>
@@ -552,7 +552,7 @@ function Workload({ ev, i18n, thresholds }: { ev: Schemas["EvalInfo"]; i18n: I18
                   className="h-10 w-full rounded-md border border-accent-hcai/50"
                   style={{ backgroundColor: `color-mix(in srgb, var(--accent-hcai) ${Math.round((x / top) * 100)}%, transparent)` }}
                 />
-                <span className="font-mono text-label">{k + 1}</span>
+                <span className="text-label">{k + 1}</span>
                 <span className="text-caption font-normal text-muted-foreground tabular-nums">{n >= thresholds.minShareN ? shareLabel(x, pct[k]) : x}</span>
               </div>
             ))}
@@ -739,7 +739,7 @@ function LinkPicker({ label, items, current, align, page, i18n }: { label: strin
   const c18 = i18n.t.course;
   const earlier = items[current + 1];
   const later = items[current - 1];
-  const step = "inline-flex size-9 shrink-0 items-center justify-center rounded-full border hover:bg-glass-hover pointer-coarse:size-11";
+  const step = "inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-input hover:bg-glass-hover pointer-coarse:size-11";
   // T22: a chevron's tip carries less mass than its tails, so it sits half a pixel toward the side it points to.
   const stepLink = (it: (typeof items)[number] | undefined, word: string, Icon: typeof ChevronLeft, nudge: string) =>
     it ? (
@@ -756,7 +756,7 @@ function LinkPicker({ label, items, current, align, page, i18n }: { label: strin
       {stepLink(earlier, c18.earlier, ChevronLeft, "-translate-x-[0.5px]")}
       {/* Opened from the keyboard (summary :focus-visible; a mouse click doesn't set it) the menu just appears. */}
       <details key={items[current]?.key} className="group relative [&:has(>summary:focus-visible)>div]:animate-none">
-        <summary className="tactile-sm inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border bg-glass px-3.5 text-caption whitespace-nowrap hover:bg-glass-hover pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+        <summary className="tactile-sm inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border border-input bg-glass px-3.5 text-caption whitespace-nowrap hover:bg-glass-hover pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
           <span className="tabular-nums">{items[current]?.label}</span>
           {/* `rotate`, not `transform`: Tailwind 4's rotate-* sets the rotate property (T27). Nudged toward its tip (T22). */}
           <ChevronDown aria-hidden className="size-4 translate-y-[0.5px] transition-[rotate,translate] duration-150 group-open:rotate-180 group-open:-translate-y-[0.5px]" />
@@ -776,7 +776,7 @@ function LinkPicker({ label, items, current, align, page, i18n }: { label: strin
                   href={it.href}
                   scroll={!!page}
                   aria-current={i === current ? (page ? "page" : "true") : undefined}
-                  className="flex min-h-9 items-center rounded-[12px] px-3 text-caption tabular-nums hover:bg-glass-hover aria-[current]:bg-primary aria-[current]:text-primary-foreground pointer-coarse:min-h-11"
+                  className="flex min-h-9 items-center rounded-md px-3 text-caption tabular-nums hover:bg-glass-hover aria-[current]:bg-primary aria-[current]:text-primary-foreground pointer-coarse:min-h-11"
                 >
                   {it.label}
                 </Link>
@@ -973,7 +973,7 @@ function Answers({ counts, ends, label, i18n, minShareN }: { counts: number[]; e
             <div className="mt-1 flex h-12 w-full items-end border-b">
               <div className="w-full rounded-t-sm bg-chart-bar" style={{ height: x ? `${Math.max(4, (x / max) * 100)}%` : 0 }} />
             </div>
-            <span className="mt-1 font-mono text-label">{i + 1}</span>
+            <span className="mt-1 text-label">{i + 1}</span>
           </div>
         ))}
       </div>

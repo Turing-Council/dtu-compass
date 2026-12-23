@@ -8,19 +8,14 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground [a]:hover:bg-primary-hover",
         secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-accent",
         outline: "border-border text-foreground [a]:hover:bg-accent",
         // Status: foreground text with a coloured dot, never coloured text (brand contrast rule).
         success: "gap-1.5 border-border text-foreground before:size-2 before:rounded-full before:bg-success",
         warning: "gap-1.5 border-border text-foreground before:size-2 before:rounded-full before:bg-warning",
         destructive: "gap-1.5 border-border text-foreground before:size-2 before:rounded-full before:bg-destructive",
-        // Study-line tags: the line's colour as a 14% fill and hairline, text stays foreground (brand contrast rules).
-        neutral: "border-border-strong bg-glass-hover text-foreground",
-        hcai: "border-accent-hcai/40 bg-accent-hcai/14 text-foreground",
-        mmc: "border-accent-mmc/40 bg-accent-mmc/14 text-foreground",
-        as: "border-accent-as/40 bg-accent-as/14 text-foreground",
-        cse: "border-accent-cse/40 bg-accent-cse/14 text-foreground",
+        neutral: "border-border bg-muted text-secondary-foreground",
       },
     },
     defaultVariants: {
@@ -29,7 +24,7 @@ const badgeVariants = cva(
   }
 )
 
-/** Tag in JetBrains Mono caps, 8 px radius: course codes, ECTS, terms, status. Status variants are text with a coloured dot; `hcai`/`mmc`/`as`/`cse` tint the tag with one study line, `neutral` is plain glass. */
+/** Small tag: course codes, ECTS, terms, status. Status variants are text with a coloured dot; `neutral` is a quiet box. */
 function Badge({
   className,
   variant = "default",

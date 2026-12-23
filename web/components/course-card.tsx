@@ -53,7 +53,7 @@ export function CourseCard({
     // ::after mid-press, so a press outside the title would release outside the link and lose the click.
     <li className="glass @container relative flex flex-col gap-3 rounded-lg border p-5 transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover hover:bg-glass-hover has-[a:focus-visible]:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring motion-safe:has-[>a:active]:scale-[.985]">
       <div className="flex flex-wrap items-center gap-2">
-        {vt("code", <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>)}
+        {vt("code", <span className="label-mono rounded-md border bg-muted px-1.5 py-0.5">{c.code}</span>)}
         {c.ects != null ? <Badge variant="neutral">{ects(c.ects, tag)} ECTS</Badge> : <span className="text-caption text-muted-foreground">{t.common.noData}</span>}
         {c.discontinued && <span className="label-mono text-muted-foreground">{t.course.discontinued}</span>}
       </div>
@@ -94,7 +94,7 @@ export function CourseCard({
  * A small sample mutes the value; its tooltip and screen-reader text say how many it is based on (UX-05).
  */
 function Metric({ label, value, unit, missing, fill, steps, warm, sample }: { label: string; value: string | null; unit?: string; missing: string; fill: number; steps?: boolean; warm?: boolean; sample?: { text: string; small: boolean } }) {
-  const on = warm ? "bg-warning" : "bg-chart-bar";
+  const on = warm ? "bg-chart-normal" : "bg-chart-bar";
   return (
     <div className="min-w-0">
       <dt className="label-mono text-muted-foreground">{label}</dt>

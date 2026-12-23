@@ -76,7 +76,7 @@ export function SeeAlso({ current, i18n }: { current: (typeof PAGES)[number]; i1
       <ul className="mt-3 flex flex-wrap gap-2">
         {PAGES.filter((p) => p !== current).map((p) => (
           <li key={p}>
-            <Link href={href(`/${p}`)} className="tactile inline-flex min-h-11 items-center rounded-full border border-border-strong bg-glass px-4 text-caption font-medium hover:bg-glass-hover">
+            <Link href={href(`/${p}`)} className="tactile inline-flex min-h-11 items-center rounded-md border border-input bg-glass px-4 text-caption font-medium hover:bg-glass-hover">
               {t.footer.pages[p]}
             </Link>
           </li>

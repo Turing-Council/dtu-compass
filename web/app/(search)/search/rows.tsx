@@ -103,7 +103,7 @@ export function Row({ id, title, reason, more, children }: { id: string; title: 
   return (
     <section aria-labelledby={id} className="min-w-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 id={id} className="text-xl font-semibold tracking-[-0.01em]">
+        <h2 id={id} className="text-card-title">
           {title}
         </h2>
         {more && (

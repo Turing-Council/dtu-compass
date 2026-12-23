@@ -3,7 +3,7 @@
  * here is keyed to a class or data attribute those components (or server markup toggled by an island) set.
  * Transform and opacity; blur only on small icons (≤ 200 ms); clip-path and mask only for reveals and fills.
  * Reduced motion: nothing moves, the state still shows (see the block at the end).
- * Frozen after WP2: area work packages ask before changing it.
+ * Three durations: 120, 180 and 260 ms (--duration-fast/base/slow). Nothing overshoots or bounces.
  */
 
 /* Component rules sit in the components layer, so Tailwind utilities on the same element still win. */
@@ -18,9 +18,9 @@
     grid-area: 1 / 1;
     display: inline-flex;
     transition:
-      opacity 200ms var(--ease-out),
-      scale 200ms var(--ease-out),
-      filter 200ms var(--ease-out);
+      opacity var(--duration-base) var(--ease-out),
+      scale var(--duration-base) var(--ease-out),
+      filter var(--duration-base) var(--ease-out);
   }
   .icon-swap:not([data-on]) > [data-icon="to"],
   .icon-swap[data-on] > [data-icon="from"] {
@@ -40,24 +40,21 @@
     filter: blur(4px);
   }
 
-  /* ---- T1 ConfirmCheck: the check draws when an ancestor is done (or an IconSwap shows it); the host pulses once. ---- */
+  /* ---- T1 ConfirmCheck: the check draws when an ancestor is done (or an IconSwap shows it). ---- */
   .confirm-check path {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    transition: stroke-dashoffset 200ms var(--ease-out) 40ms;
+    transition: stroke-dashoffset var(--duration-base) var(--ease-out) 40ms;
   }
   :is([data-done], .icon-swap[data-on]) .confirm-check path {
     stroke-dashoffset: 0;
-  }
-  .confirm-host[data-done]:not([data-done="still"]) {
-    animation: confirm-pulse 260ms var(--ease-out);
   }
   /* "still" (already done at load): the check is simply there, no crossfade or draw. Removing it animates back. */
   .confirm-host[data-done="still"] :is(.icon-swap > [data-icon], .confirm-check path) {
     transition: none;
   }
 
-  /* ---- T20 Liquid toggle: fill rises from the bottom (data-on), squash-overshoot-settle on a user's toggle-on (data-pop). ---- */
+  /* ---- T20 Liquid toggle: fill rises from the bottom (data-on). ---- */
   .liquid-icon {
     display: inline-grid;
     place-items: center;
@@ -69,14 +66,11 @@
   }
   .liquid-icon > [data-fill] {
     clip-path: inset(100% 0 0 0);
-    transition: clip-path 200ms var(--ease-out);
+    transition: clip-path var(--duration-base) var(--ease-out);
   }
   .liquid[data-on] .liquid-icon > [data-fill] {
     clip-path: inset(0);
-    transition-duration: 300ms;
-  }
-  .liquid[data-pop] .liquid-icon {
-    animation: liquid-squash 400ms var(--ease-out);
+    transition-duration: var(--duration-slow);
   }
 
   /* ---- T12 HoldButton: the fill tracks --hold (0–1), set per frame by the component; no CSS transition. ---- */
@@ -119,8 +113,8 @@
     white-space: nowrap;
     user-select: none;
     transition:
-      color 150ms var(--ease-out),
-      scale 150ms var(--ease-out);
+      color var(--duration-fast) var(--ease-out),
+      scale var(--duration-fast) var(--ease-out);
   }
   .progress-button[data-tone="secondary"] {
     --pb-color: var(--glass);
@@ -145,8 +139,8 @@
     border-radius: inherit;
     background-color: var(--pb-color);
     transition:
-      transform 240ms var(--ease-out),
-      background-color 240ms var(--ease-out);
+      transform var(--duration-slow) var(--ease-out),
+      background-color var(--duration-slow) var(--ease-out);
   }
   .progress-button[data-state="pending"] .pb-track {
     transform: scaleY(0.15);
@@ -160,8 +154,8 @@
     transform: scaleX(var(--p, 0));
     opacity: 0;
     transition:
-      transform 200ms var(--ease-out),
-      opacity 150ms var(--ease-out);
+      transform var(--duration-base) var(--ease-out),
+      opacity var(--duration-fast) var(--ease-out);
   }
   .progress-button[data-state="pending"] .pb-bar {
     opacity: 1;
@@ -174,8 +168,8 @@
   }
   .pb-label {
     transition:
-      opacity 150ms var(--ease-out),
-      filter 150ms var(--ease-out);
+      opacity var(--duration-fast) var(--ease-out),
+      filter var(--duration-fast) var(--ease-out);
   }
   .progress-button:not([data-state="idle"]) .pb-label {
     opacity: 0;
@@ -189,13 +183,13 @@
     justify-content: center;
     gap: 0.375rem;
     opacity: 0;
-    transition: opacity 150ms var(--ease-out);
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
   .progress-button[data-state="done"] .pb-done {
     opacity: 1;
   }
 
-  /* ---- T11 Switch: the knob stretches while it travels and lands round; pressing widens it. ---- */
+  /* ---- T11 Switch: the knob slides to the other side. ---- */
   .switch {
     position: relative;
     display: inline-flex;
@@ -207,7 +201,7 @@
     background-color: color-mix(in srgb, var(--foreground) 14%, transparent);
     box-shadow: inset 0 0 0 1px var(--border-strong);
     cursor: pointer;
-    transition: background-color 150ms var(--ease-out);
+    transition: background-color var(--duration-fast) var(--ease-out);
   }
   .switch[data-checked] {
     background-color: var(--primary);
@@ -225,23 +219,14 @@
     background-color: var(--foreground);
     transform-origin: left center;
     transition:
-      translate 220ms var(--ease-out),
-      scale 150ms var(--ease-out),
-      background-color 150ms var(--ease-out);
+      translate var(--duration-base) var(--ease-out),
+      scale var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
   }
   .switch[data-checked] .switch-thumb {
     translate: 1.25rem 0;
     background-color: var(--primary-foreground);
     transform-origin: right center;
-  }
-  .switch:active:not([data-disabled]) .switch-thumb {
-    scale: 1.2 1;
-  }
-  .switch[data-moved][data-checked] .switch-thumb {
-    animation: knob-on 220ms var(--ease-out);
-  }
-  .switch[data-moved][data-unchecked] .switch-thumb {
-    animation: knob-off 220ms var(--ease-out);
   }
 
   /* ---- T14 Tab glide: a 1px span moved and stretched to the active tab (Base UI sets the transform). ---- */
@@ -253,21 +238,13 @@
     height: 2px;
     color: var(--foreground);
     transform-origin: left center;
-    transition: transform 240ms var(--ease-out);
+    transition: transform var(--duration-slow) var(--ease-out);
     pointer-events: none;
   }
   .tab-glide-bar {
     position: absolute;
     inset: 0;
     background-color: currentColor;
-  }
-  .tab-glide[data-activation-direction="right"] .tab-glide-bar {
-    transform-origin: left center;
-    animation: glide-stretch 240ms var(--ease-out);
-  }
-  .tab-glide[data-activation-direction="left"] .tab-glide-bar {
-    transform-origin: right center;
-    animation: glide-stretch 240ms var(--ease-out);
   }
 
   /* ---- T14 SegmentedControl: equal segments; the pill sits at --i of --n. ---- */
@@ -286,7 +263,7 @@
     left: 3px;
     width: calc((100% - 6px) / var(--n, 2));
     translate: calc(var(--i, 0) * 100%) 0;
-    transition: translate 240ms var(--ease-out);
+    transition: translate var(--duration-slow) var(--ease-out);
     pointer-events: none;
   }
   .segmented-bar {
@@ -294,14 +271,6 @@
     inset: 0;
     border-radius: 9999px;
     background-color: var(--primary);
-  }
-  .segmented-bar[data-dir="right"] {
-    transform-origin: left center;
-    animation: glide-stretch 240ms var(--ease-out);
-  }
-  .segmented-bar[data-dir="left"] {
-    transform-origin: right center;
-    animation: glide-stretch 240ms var(--ease-out);
   }
   .segmented-option {
     position: relative;
@@ -316,7 +285,7 @@
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
-    transition: color 150ms var(--ease-out);
+    transition: color var(--duration-fast) var(--ease-out);
   }
   .segmented-option[data-checked] {
     color: var(--primary-foreground);
@@ -338,7 +307,7 @@
     mask-size: 100% 0%;
   }
   [data-reveal="in"] {
-    animation: reveal-mask 400ms var(--ease-out) backwards;
+    animation: reveal-mask var(--duration-slow) var(--ease-out) backwards;
   }
   [data-reveal="in"][data-reveal-dir="up"] {
     animation-name: reveal-mask-up;
@@ -358,47 +327,12 @@
   border-color: transparent;
 }
 
-@keyframes confirm-pulse {
-  40% {
-    scale: 1.04;
-  }
-}
-@keyframes liquid-squash {
-  15% {
-    scale: 1.25 0.75;
-  }
-  35% {
-    scale: 0.9 1.12;
-  }
-  55% {
-    scale: 1.06 0.95;
-  }
-  75% {
-    scale: 0.98 1.02;
-  }
-}
 @keyframes pb-sweep {
   from {
     translate: -35% 0;
   }
   to {
     translate: 100% 0;
-  }
-}
-/* Two names with the same frames, so every toggle restarts the squash. */
-@keyframes knob-on {
-  40% {
-    scale: 1.25 1;
-  }
-}
-@keyframes knob-off {
-  40% {
-    scale: 1.25 1;
-  }
-}
-@keyframes glide-stretch {
-  35% {
-    scale: 1.18 1;
   }
 }
 @keyframes reveal-mask {
@@ -438,18 +372,18 @@
   view-transition-name: nav-current;
 }
 ::view-transition-group(nav-current) {
-  animation-duration: 250ms;
+  animation-duration: var(--duration-slow);
   animation-timing-function: var(--ease-out);
 }
 ::view-transition {
   pointer-events: none; /* clicks during a transition reach the live page */
 }
 ::view-transition-group(.vt-morph) {
-  animation-duration: 300ms;
+  animation-duration: var(--duration-slow);
   animation-timing-function: var(--ease-out);
 }
 ::view-transition-group(.vt-move) {
-  animation-duration: 250ms;
+  animation-duration: var(--duration-slow);
   animation-timing-function: var(--ease-out);
 }
 ::view-transition-old(.vt-morph),
@@ -481,16 +415,8 @@
     scale: 1 !important;
     filter: none !important;
   }
-  .confirm-host[data-done],
-  .liquid[data-pop] .liquid-icon,
-  .switch-thumb,
-  .tab-glide-bar,
-  .segmented-bar,
   [data-reveal] {
     animation: none !important;
-  }
-  .switch:active .switch-thumb {
-    scale: 1;
   }
   [data-reveal="pending"] {
     mask-image: none;

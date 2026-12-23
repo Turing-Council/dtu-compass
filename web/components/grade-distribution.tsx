@@ -121,7 +121,7 @@ export function GradeDistribution({
                       strokeWidth={b.fail || b.pass ? 1.5 : undefined}
                     />
                   </svg>
-                  <span className="mt-1 font-mono text-label font-medium">{b.label}</span>
+                  <span className="mt-1 text-label font-medium">{b.label}</span>
                   {n >= thresholds.minShareN && (
                     <span className="text-caption font-normal text-muted-foreground tabular-nums">{b.count}</span>
                   )}

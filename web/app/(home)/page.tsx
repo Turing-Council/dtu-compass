@@ -199,7 +199,7 @@ function CourseSkeleton() {
           <div className="skeleton h-48" />
           <div className="skeleton h-48" />
         </div>
-        <div className="skeleton mt-10 h-10 w-48 rounded-full" />
+        <div className="skeleton mt-10 h-10 w-48" />
       </div>
     </div>
   );

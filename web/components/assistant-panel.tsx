@@ -14,7 +14,7 @@ type Msg = Turn & { note?: Note; tools?: string[] };
 
 const CODE = /^[0-9A-Z]{5}$/; // the api's course_code pattern
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const BTN = "tactile-sm inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-border-strong bg-glass px-3.5 text-caption font-medium hover:bg-glass-hover disabled:pointer-events-none disabled:opacity-50";
+const BTN = "tactile-sm inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-input bg-glass px-3.5 text-caption font-medium hover:bg-glass-hover disabled:pointer-events-none disabled:opacity-50";
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"; // --ease-out, for WAAPI
 
 /**
@@ -210,7 +210,7 @@ export default function AssistantPanel({ s, locale, open, onClose, from, courseC
         </header>
         <ol ref={list} aria-busy={busy} className="edge-fade-y flex min-h-24 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
           {msgs.map((m, i) => (
-            <li key={i} className={m.role === "user" ? "max-w-[85%] self-end rounded-[12px] rounded-br-sm bg-accent-cse px-3 py-2 text-white" : "max-w-[92%] self-start rounded-[12px] rounded-bl-sm border bg-glass px-3 py-2"}>
+            <li key={i} className={m.role === "user" ? "max-w-[85%] self-end rounded-[12px] rounded-br-sm bg-inverse px-3 py-2 text-inverse-foreground" : "max-w-[92%] self-start rounded-[12px] rounded-bl-sm border bg-glass px-3 py-2"}>
               <span className="sr-only">{m.role === "user" ? s.you : s.bot}: </span>
               {m.role === "user" ? (
                 <p className="whitespace-pre-wrap break-words">{m.content}</p>
@@ -240,7 +240,7 @@ export default function AssistantPanel({ s, locale, open, onClose, from, courseC
                 </p>
               )}
               {!!m.tools?.length && (
-                <p className="mt-2 border-t pt-2 font-mono text-label break-all text-muted-foreground">
+                <p className="mt-2 border-t pt-2 text-label break-all text-muted-foreground">
                   <span className="label-mono">{s.tool}:</span> {m.tools.join(" · ")}
                 </p>
               )}

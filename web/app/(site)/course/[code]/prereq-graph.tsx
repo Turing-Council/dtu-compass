@@ -75,7 +75,7 @@ export function PrereqGraph({ c, titles, fade, i18n, title }: { c: Course; title
         <Edges side="l" boxes={left} H={H} into />
         <div className="flex flex-col md:h-(--h) md:justify-center">
           <span aria-hidden className="mx-auto block h-6 w-px bg-border-strong md:hidden" />
-          <p style={{ height: NODE }} className="flex min-w-0 items-center gap-2 rounded-md bg-accent-cse px-3 text-white">
+          <p style={{ height: NODE }} className="flex min-w-0 items-center gap-2 rounded-md bg-inverse px-3 text-inverse-foreground">
             <span className="label-mono shrink-0">{c.code}</span>
             <span className="min-w-0 truncate text-caption">{title}</span>
           </p>
@@ -170,7 +170,7 @@ function Node({ code, titles, fade, grouped, i18n }: { code: string; titles: Map
       style={{ height: NODE }}
       className={cn(
         "tactile-card relative flex min-w-0 items-center gap-2 border bg-glass px-3 text-caption after:ml-auto after:shrink-0 after:text-muted-foreground hover:border-border-hover hover:bg-glass-hover",
-        grouped ? "rounded-[10px]" : "rounded-md",
+        grouped ? "rounded-sm" : "rounded-md",
       )}
     >
       <span className="label-mono shrink-0">{code}</span>

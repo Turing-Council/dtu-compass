@@ -71,7 +71,7 @@ export function AssistantLauncher(props: AssistantProps) {
         onKeyDown={(e) => {
           if (e.key === "Escape" && warming) setOpen(false);
         }}
-        className={`${DOCK} tactile relative flex h-12 max-w-md items-center justify-center gap-3 rounded-full px-5 text-body hover:bg-popover`}
+        className={`${DOCK} tactile relative flex h-12 max-w-md items-center justify-center gap-3 rounded-lg px-5 text-body hover:bg-popover`}
       >
         {warming ? props.s.warming : props.s.open}
         {/* Warming up (T16): an indeterminate sweep along the pill's bottom edge; the chunk can't report real progress. */}

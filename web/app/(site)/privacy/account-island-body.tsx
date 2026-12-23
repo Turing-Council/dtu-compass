@@ -92,7 +92,7 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
                 <legend className="label-mono mb-1">{s.sharedTitle}</legend>
                 <p className="text-caption">{s.sharedText}</p>
                 {shared.map((p) => (
-                  <label key={p.plan_id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full border border-border-strong px-4 py-2 text-caption font-medium text-foreground has-checked:border-primary has-checked:bg-glass-hover">
+                  <label key={p.plan_id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-input px-4 py-2 text-caption font-medium text-foreground has-checked:border-primary has-checked:bg-glass-hover">
                     <input
                       type="checkbox"
                       checked={keep.has(p.plan_id)}

@@ -106,14 +106,14 @@ export function Approvals({ s, locale, focus }: { s: S; locale: "en" | "da"; foc
             <p className="label-mono text-muted-foreground [overflow-wrap:anywhere]">{a.plan_title_untrusted}</p>
             <h2 className="mt-1 text-body font-semibold">{s[`action_${a.action}`]}</h2>
             <p className="mt-2 text-caption font-normal">{s.requested}</p>
-            <ul className="mt-2 rounded-md border bg-card px-3 py-2 font-mono text-caption [overflow-wrap:anywhere]">
+            <ul className="mt-2 rounded-md border bg-card px-3 py-2 text-caption [overflow-wrap:anywhere]">
               {a.requested_untrusted.map((line, i) => (
                 <li key={i}>{line}</li>
               ))}
             </ul>
             <p className="mt-3 text-caption font-normal text-muted-foreground tabular-nums">
               {a.requested_by === "assistant" ? s.byAssistant : s.byAgent}
-              {a.client_id_untrusted && <span className="font-mono [overflow-wrap:anywhere]"> ({a.client_id_untrusted})</span>}
+              {a.client_id_untrusted && <span className="[overflow-wrap:anywhere]"> ({a.client_id_untrusted})</span>}
               {" · "}
               {fill(s.asked, { when: when(a.created_at) })} · {fill(s.expires, { when: when(a.expires_at) })}
             </p>
@@ -155,8 +155,8 @@ function ApprovalSkeleton({ label }: { label: string }) {
         <div className="mt-2 h-9 rounded-md border bg-card" />
         <div className={`${bar} mt-3 h-4 w-3/4`} />
         <div className="mt-4 flex gap-2 border-t pt-4">
-          <div className="h-11 w-28 rounded-full bg-muted" />
-          <div className="h-11 w-24 rounded-full border" />
+          <div className="h-11 w-28 rounded-md bg-muted" />
+          <div className="h-11 w-24 rounded-md border" />
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { TourIsland } from "@/components/tour-island";
 import { getI18n } from "@/lib/i18n-server";
 
 /**
- * Global footer: always navy (`scheme-dark`, the kit only has the TC lockup for dark backgrounds). Wordmark and
+ * Global footer: always dark (`scheme-dark`, the kit only has the TC lockup for dark backgrounds). Wordmark and
  * tagline, links in three labelled groups, the Turing Council endorsement (the real kit lockup), data freshness, and a thin four-band
  * study-line strip along the bottom edge (whole-council motif).
  * `dataAsOf` is the dataset's ISO date (`get_dataset_info`); `null` hides the line until data exists.
@@ -42,11 +42,11 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
   const link = "inline-flex min-h-6 items-center self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"; // 24 px high: WCAG 2.5.8
   return (
     <>
-    <footer className="scheme-dark mt-auto border-t bg-background text-foreground">
+    <footer className="scheme-dark mt-auto border-t bg-footer text-foreground">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-4">
           <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-h2 font-bold tracking-[-0.02em]">DTU Compass</span>
+            <span className="text-section">DTU Compass</span>
             <span className="text-caption font-normal text-muted-foreground">{t.footer.tagline}</span>
           </p>
           <p className="label-mono mt-2 text-muted-foreground">{t.footer.madeBy}</p>

@@ -176,12 +176,12 @@ export function CommandPill({ href, text, label, palette }: { href: string; text
           setLoaded(true);
           setOpen(true);
         }}
-        className="glass hit-pad inline-flex size-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border-strong text-caption text-muted-foreground transition-colors hover:bg-glass-hover hover:text-foreground lg:w-auto lg:pr-1.5 lg:pl-3"
+        className="glass hit-pad inline-flex size-9 shrink-0 items-center justify-center gap-2 rounded-md border border-input text-caption text-muted-foreground transition-colors hover:bg-glass-hover hover:text-foreground lg:w-auto lg:pr-1.5 lg:pl-3"
       >
         {/* Optical centre: the lens is heavier than the handle, so the icon alone (phones) sits half a pixel down-right. */}
         <SearchIcon aria-hidden className="size-4 shrink-0 max-lg:translate-x-[0.5px] max-lg:translate-y-[0.5px]" />
         <span className="hidden lg:inline">{text}</span>
-        <KeyHint className="hidden rounded-full border px-2 py-0.5 font-mono text-label lg:inline" />
+        <KeyHint className="hidden rounded-sm border px-2 py-0.5 text-label lg:inline" />
         <span className="sr-only">{label}</span>
       </a>
       {loaded && <Palette open={open} onOpenChange={setOpen} origin={origin} action={href} s={palette} />}

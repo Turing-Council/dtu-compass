@@ -14,5 +14,5 @@ export const PlanIsland = dynamic(() => import("./plan-island-body"), { ssr: fal
  * in the server HTML too, so the hero never shows a blank gap; the real button fades in over it (handoff).
  */
 export function PlanSkeleton() {
-  return <div aria-hidden className="skeleton h-11 w-40 rounded-full!" />;
+  return <div aria-hidden className="skeleton h-11 w-40" />;
 }

@@ -67,18 +67,19 @@ test("bug18: failing grade bars are hatched and every bar has a visible label", 
   expect(await label.evaluate((e) => getComputedStyle(e).color)).not.toMatch(/, 0\)$|transparent/);
 });
 
-test("bug18: Pass in a pass/fail group differs from the 7-step bars in tone and pattern", async ({ page }) => {
+test("bug18: Pass in a pass/fail group has its own pattern, and fail its own tone and pattern", async ({ page }) => {
   const mark = (rect: ReturnType<typeof page.locator>) =>
     rect.evaluate((e) => ({ fill: e.getAttribute("fill"), colour: getComputedStyle(e).fill !== "none" && !e.getAttribute("fill") ? getComputedStyle(e).fill : getComputedStyle(e).stroke }));
   await page.goto("/course/00105");
-  const step = await mark(page.locator("figure svg rect.fill-chart-bar").first()); // a 7-step bar: solid navy (light) / lilac (dark)
+  const step = await mark(page.locator("figure svg rect.fill-chart-bar").first()); // a passed 7-step bar: solid
   await page.goto("/course/00700"); // pass/fail only
   const pass = await mark(page.locator("figure svg rect.stroke-chart-pass").first());
   const fail = await mark(page.locator("figure svg rect.stroke-chart-fail").first());
   expect(step.fill).toBeNull(); // solid
   expect(pass.fill).toMatch(/^url\(#/); // dotted
   expect(fail.fill).toMatch(/^url\(#/); // hatched
-  expect(new Set([step.colour, pass.colour, fail.colour]).size).toBe(3); // three tones
+  expect(pass.colour).toBe(step.colour); // passed is one colour everywhere
+  expect(fail.colour).not.toBe(pass.colour);
   await expect(page.getByText("Dotted: passed (pass/fail)")).toBeVisible(); // the legend names it
   expect(await page.locator("figure svg pattern").evaluateAll((ps) => new Set(ps.map((p) => p.innerHTML.includes("<circle"))).size)).toBe(2); // dot and stripe patterns
 });
@@ -176,6 +177,21 @@ test("course 404s are server-rendered with the theme script, the shell and noind
     // Cached under the same CSP as any /course page: inline scripts allowed, no nonce.
     expect(res.headers()["content-security-policy"], path).toContain("script-src 'self' 'unsafe-inline'");
   }
+});
+
+// The browser's own bar follows the chosen theme, not only the system's (UX-03).
+test("theme-color: a chosen theme is in every tag, the system's theme gives each tag its own", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/about");
+  const colours = () => page.locator('meta[name="theme-color"]').evaluateAll((ms) => ms.map((m) => `${/dark/.test((m as HTMLMetaElement).media) ? "dark" : "light"} ${(m as HTMLMetaElement).content}`).sort());
+  expect([...new Set(await colours())]).toEqual(["dark #1E1A1B", "light #FFFFFF"]);
+  const toggle = page.getByRole("button", { name: /theme/i });
+  await toggle.click(); // light
+  await expect.poll(async () => [...new Set(await colours())]).toEqual(["dark #FFFFFF", "light #FFFFFF"]);
+  await toggle.click(); // dark
+  await expect.poll(async () => [...new Set(await colours())]).toEqual(["dark #1E1A1B", "light #1E1A1B"]);
+  await page.reload();
+  await expect.poll(async () => [...new Set(await colours())]).toEqual(["dark #1E1A1B", "light #1E1A1B"]);
 });
 
 test("a saved dark theme applies to a course 404", async ({ page }) => {

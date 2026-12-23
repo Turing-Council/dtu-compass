@@ -37,7 +37,7 @@ export default async function CourseNotFound() {
   const { code = "", year, suggestions = [], available_years: years = [] } = readMiss((await headers()).get("x-course-miss"));
   const c = t.notFound;
 
-  const chip = "label-mono inline-flex min-h-11 items-center rounded-full border border-border-strong bg-glass px-4 text-foreground hover:bg-glass-hover";
+  const chip = "label-mono inline-flex min-h-11 items-center rounded-md border border-input bg-glass px-4 text-foreground hover:bg-glass-hover";
 
   return (
     <EmptyState

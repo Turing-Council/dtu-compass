@@ -10,7 +10,7 @@ type Me = { display_name: string } | null | false;
 // Concentric with the menu (rounded-lg, p-1): 16 − 4 = 12 px. 44 px tall on touch screens.
 const ITEM = "tactile rounded-inner [--pad:--spacing(1)] mt-1 flex w-full cursor-pointer items-center px-3 py-2 text-left pointer-coarse:min-h-11 hover:bg-foreground/8 focus-visible:bg-foreground/8 focus-visible:outline-hidden aria-disabled:cursor-progress";
 // Sign in: the primary pill (white on navy, navy on paper), written out for the same bundle reason as below.
-const PILL = "tactile press-highlight hit-pad inline-flex h-9 items-center rounded-full bg-primary px-4 text-caption font-medium text-primary-foreground hover:bg-primary/90";
+const PILL = "tactile hit-pad inline-flex h-9 items-center rounded-md bg-primary px-4 text-caption font-medium text-primary-foreground hover:bg-primary-hover";
 
 /**
  * Sign in, or an avatar menu (who is signed in, the account page, sign out) in the header (#87, ACC-03). Asks the api who is signed in from the

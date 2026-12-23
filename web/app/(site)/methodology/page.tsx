@@ -48,7 +48,7 @@ export default async function MethodologyPage() {
       {!formulas?.length && <p className="mt-8 text-muted-foreground">{m.formulasDown}</p>}
       <p className="mt-8 text-caption font-normal text-muted-foreground">
         {m.source}{" "}
-        <a href="https://github.com/Turing-Council/dtu-compass/blob/main/backend/dtuca/domain/formulas.py" className="font-mono text-link underline">
+        <a href="https://github.com/Turing-Council/dtu-compass/blob/main/backend/dtuca/domain/formulas.py" className="font-mono text-code text-link underline">
           backend/dtuca/domain/formulas.py
         </a>
         .

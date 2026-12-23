@@ -51,7 +51,7 @@ export function MetricTile({
   return (
     <dl className={cn("glass flex min-w-0 flex-wrap content-start items-baseline gap-x-3 gap-y-1 rounded-lg border p-4 text-card-foreground", className)}>
       <dt className="label-mono order-first max-w-full shrink-0 grow text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
-      <dd className="order-1 flex min-h-11 basis-full items-baseline gap-1 text-h1 font-bold tabular-nums">
+      <dd className="order-1 flex min-h-11 basis-full items-baseline gap-1 text-number tabular-nums">
         {absent ? (
           <span className="text-h2 text-muted-foreground">{MISSING[missing][0]}</span>
         ) : (

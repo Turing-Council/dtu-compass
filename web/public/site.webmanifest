@@ -3,8 +3,8 @@
   "short_name": "DTU Compass",
   "description": "Grades, course evaluations and prerequisites for DTU courses.",
   "start_url": "/",
-  "theme_color": "#030F4F",
-  "background_color": "#030F4F",
+  "theme_color": "#FFFFFF",
+  "background_color": "#FFFFFF",
   "display": "standalone",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

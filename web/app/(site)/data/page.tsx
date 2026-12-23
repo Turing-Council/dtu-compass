@@ -63,7 +63,7 @@ export default async function DataPage() {
         <dl className="mt-4 border-t">
           {d.sources.map(([name, url, text]) => (
             <div key={name} className="grid gap-1 border-b py-3 sm:grid-cols-[12rem_1fr] sm:gap-6">
-              <dt className="font-mono text-caption">
+              <dt className="text-caption">
                 <a href={url} className="hit-pad text-link underline">
                   {name}
                 </a>

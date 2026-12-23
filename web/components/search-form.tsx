@@ -45,7 +45,7 @@ export function SearchForm({
         />
         {/* Concentric with the box: its radius less the 12 px inset (T23). */}
         {lg && (
-          <KeyHint className="rounded-inner pointer-events-none absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 border px-2 py-0.5 font-mono text-label text-muted-foreground transition-opacity duration-150 peer-focus:opacity-0 sm:block [--pad:--spacing(3)]" />
+          <KeyHint className="rounded-inner pointer-events-none absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 border px-2 py-0.5 text-label text-muted-foreground transition-opacity duration-150 peer-focus:opacity-0 sm:block [--pad:--spacing(3)]" />
         )}
       </label>
       {lg && (

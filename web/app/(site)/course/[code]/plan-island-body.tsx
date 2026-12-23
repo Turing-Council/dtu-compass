@@ -57,7 +57,7 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
   if (!store) return null;
   const active = store.plans.find((p) => p.id === store.active);
   const mine = active ? current(active).items.filter((i) => i.status !== "failed" && CODE.test(i.code)) : [];
-  const css = mine.map((i) => `[data-plan-chip="${i.code}"]::after{content:${JSON.stringify(i.status === "passed" ? s.passedChip : s.inPlan)};font-family:var(--font-mono),monospace;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}`).join("");
+  const css = mine.map((i) => `[data-plan-chip="${i.code}"]::after{content:${JSON.stringify(i.status === "passed" ? s.passedChip : s.inPlan)};font-size:.75rem;white-space:nowrap}`).join("");
   const target = store.plans.find((p) => p.id === planId);
   const already = target ? current(target).items.find((i) => i.code === code) : undefined;
 
@@ -114,7 +114,7 @@ export default function PlanIslandBody({ code, periods, s, locale }: { code: str
         {done?.created && <p className="text-caption font-normal text-muted-foreground">{s.saved}</p>}
         {open && (
           // T17: grows out of the button above it (origin top left), 150 ms; closes instantly. T23: 20 px = the selects' 8 px + 12 px padding.
-          <div id={id} className={`flex flex-wrap items-end gap-3 rounded-[20px] border bg-glass p-3 ${pop ? "origin-top-left animate-in fade-in-0 zoom-in-95 duration-150" : ""}`}>
+          <div id={id} className={`flex flex-wrap items-end gap-3 rounded-lg border bg-glass p-3 ${pop ? "origin-top-left animate-in fade-in-0 zoom-in-95 duration-150" : ""}`}>
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label-mono text-muted-foreground">{s.choosePlan}</span>
               <select className={`${SELECT} h-11 max-w-60`} value={planId} onChange={(e) => setPlanId(e.target.value)}>

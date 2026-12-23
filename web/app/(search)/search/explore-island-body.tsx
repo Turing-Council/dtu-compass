@@ -235,10 +235,8 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
       const a = e.target instanceof Element ? e.target.closest<HTMLElement>("a[data-plan], a[data-compare], a[data-like]") : null;
       if (!a) return;
       if (a.dataset.like) {
-        // T20: the thumb fills and squashes while the next results load (the old page stays up during the transition).
+        // T20: the thumb fills while the next results load (the old page stays up during the transition).
         a.dataset.on = "";
-        a.dataset.pop = "";
-        a.addEventListener("animationend", () => delete a.dataset.pop, { once: true });
         // The link itself navigates (next/link); keep the course in the basket for "More like your basket" (REC-07).
         try {
           const next = withBasketCode(localStorage.getItem(BASKET_KEY), a.dataset.like);
@@ -310,13 +308,13 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
             <>
               <ul className="flex min-w-0 flex-1 flex-wrap gap-2">
                 {tray.map((code) => (
-                  <li key={code} className="inline-flex h-11 items-center gap-1 rounded-full border pl-3 tabular-nums sm:pointer-fine:h-9">
+                  <li key={code} className="inline-flex h-11 items-center gap-1 rounded-md border pl-3 tabular-nums sm:pointer-fine:h-9">
                     <span className="label-mono">{code}</span>
                     <button
                       type="button"
                       onClick={() => saveTray(tray.filter((c) => c !== code))}
                       aria-label={fill(s.remove, { code })}
-                      className="tactile-sm inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground sm:pointer-fine:size-9"
+                      className="tactile-sm inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground sm:pointer-fine:size-9"
                     >
                       <span aria-hidden>×</span>
                     </button>

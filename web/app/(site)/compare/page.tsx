@@ -87,7 +87,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
               <header className="glass relative rounded-lg border p-5">
                 <p className="flex flex-wrap items-center gap-2">
                   <CourseTransition code={c.code} part="code">
-                    <span className="label-mono rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>
+                    <span className="label-mono rounded-md border bg-muted px-1.5 py-0.5">{c.code}</span>
                   </CourseTransition>
                   <span className="label-mono text-muted-foreground">{c.academic_year}</span>
                 </p>

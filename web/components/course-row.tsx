@@ -87,7 +87,7 @@ export function CourseRow({
   const title = (
     <>
       {rank !== undefined && <span className="label-mono mr-2 tabular-nums">{rank}.</span>}
-      {vt("code", <span className="label-mono mr-2 inline-block rounded-md border bg-glass-hover px-1.5 py-0.5">{c.code}</span>)}
+      {vt("code", <span className="label-mono mr-2 inline-block rounded-md border bg-muted px-1.5 py-0.5">{c.code}</span>)}
       {vt(
         "title",
         <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">

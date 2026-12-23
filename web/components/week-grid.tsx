@@ -55,7 +55,7 @@ export function WeekGrid({
             <tbody>
               {rows.map((half) => (
                 <tr key={half}>
-                  <th scope="row" className="pr-1 text-right font-mono text-label font-normal whitespace-nowrap text-muted-foreground tabular-nums">
+                  <th scope="row" className="pr-1 text-right text-label font-normal whitespace-nowrap text-muted-foreground tabular-nums">
                     {half === 2 ? "18–22" : HALVES[half]}
                   </th>
                   {days.map((d, day) => {
@@ -65,10 +65,10 @@ export function WeekGrid({
                         key={d}
                         style={hit ? ({ "--i": Math.min(booked++, 8) } as CSSProperties) : undefined}
                         className={cn(
-                          "h-9 rounded-md font-mono text-label",
+                          "h-9 rounded-md text-label",
                           // Booked: an indigo fill with white text (the code says it, not the colour); free: a dashed glass cell.
                           hit
-                            ? "bg-accent-cse text-white in-data-[wipe=in]:animate-[week-wipe_220ms_var(--ease-out)_both] in-data-[wipe=in]:[animation-delay:calc(var(--i)*25ms)] in-data-[wipe=pending]:[clip-path:inset(0_100%_0_0)]"
+                            ? "bg-inverse text-inverse-foreground in-data-[wipe=in]:animate-[week-wipe_220ms_var(--ease-out)_both] in-data-[wipe=in]:[animation-delay:calc(var(--i)*25ms)] in-data-[wipe=pending]:[clip-path:inset(0_100%_0_0)]"
                             : "border border-dashed bg-glass",
                         )}
                       >

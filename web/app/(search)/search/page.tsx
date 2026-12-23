@@ -104,7 +104,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/search">
               maxLength={500}
               className="h-14 rounded-lg pl-12 text-body sm:pr-20"
             />
-            <KeyHint className="pointer-events-none absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 rounded-md border px-2 py-0.5 font-mono text-label text-muted-foreground sm:block" />
+            <KeyHint className="pointer-events-none absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 rounded-md border px-2 py-0.5 text-label text-muted-foreground sm:block" />
           </label>
           {/* Live with JS (no button needed); without it, this submits the whole form. */}
           <noscript>
@@ -205,7 +205,7 @@ async function SearchResults({
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b pb-3">
         <div>
           {browsing && <p className="label-mono text-muted-foreground">{t.explore.allCourses}</p>}
-          <h2 id="results-heading" className="text-xl font-semibold tracking-[-0.01em] tabular-nums" aria-live="polite">
+          <h2 id="results-heading" className="text-card-title tabular-nums" aria-live="polite">
             {result instanceof ApiError ? s18.noResults : plural(result.total, t.units.course[0], t.units.course[1], tag)}
           </h2>
           {!browsing && <Ask i18n={i18n} />}
@@ -307,7 +307,7 @@ async function Recommendations({ state, i18n, info, thresholds }: { state: Searc
             : d.unavailable;
     return (
       <>
-        <h2 id="results-heading" className="text-xl font-semibold tracking-[-0.01em]">
+        <h2 id="results-heading" className="text-card-title">
           {t.explore.likeResults(like.join(", "))}
         </h2>
         <Notice>{msg}</Notice>
@@ -319,7 +319,7 @@ async function Recommendations({ state, i18n, info, thresholds }: { state: Searc
   return (
     <>
       <div className="border-b pb-3">
-        <h2 id="results-heading" className="text-xl font-semibold tracking-[-0.01em]" aria-live="polite">
+        <h2 id="results-heading" className="text-card-title" aria-live="polite">
           {t.explore.likeResults(res.basket_used.join(", ") || d.yourInterests)}
         </h2>
         <p className="mt-1 text-caption text-muted-foreground tabular-nums">
@@ -360,7 +360,7 @@ async function Recommendations({ state, i18n, info, thresholds }: { state: Searc
                   <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-caption">
                     {split.top.map((r) => (
                       <li key={r.code ?? "text"}>
-                        {d.basedOn(r.code ?? d.yourInterests)} <span className="font-mono text-label text-muted-foreground tabular-nums">{r.pct}%</span>
+                        {d.basedOn(r.code ?? d.yourInterests)} <span className="text-label text-muted-foreground tabular-nums">{r.pct}%</span>
                       </li>
                     ))}
                     {split.more > 0 && <li className="text-muted-foreground">{d.more(split.more)}</li>}
@@ -415,7 +415,7 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
   const { t, href } = i18n;
   const s18 = t.searchPage;
   const active = activeFilters(state);
-  const pill = "tactile-sm inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-strong px-3 text-caption hover:bg-glass-hover sm:pointer-fine:min-h-9";
+  const pill = "tactile-sm inline-flex min-h-11 items-center gap-1.5 rounded-md border border-input px-3 text-caption hover:bg-glass-hover sm:pointer-fine:min-h-9";
   if (active.length === 0) return null;
   return (
     <ul aria-label={s18.activeFilters} className="mt-2 flex flex-wrap items-center gap-2">
@@ -440,7 +440,7 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
                         prefetch={false}
                         scroll={false}
                         href={href(searchHref(state, { [key]: [...(state[key] ?? []).filter((x) => x !== value), v] }))}
-                        className="flex min-h-11 items-center rounded-[12px] px-3 text-caption hover:bg-accent"
+                        className="flex min-h-11 items-center rounded-md px-3 text-caption hover:bg-accent"
                       >
                         {chipLabel(key, v, info, tname, i18n)}
                       </Link>
@@ -589,7 +589,7 @@ function Select({
         name={name}
         defaultValue={value ?? fallback}
         data-default={fallback}
-        className="glass h-11 rounded-full border border-border-strong px-3 text-caption text-foreground sm:pointer-fine:h-9"
+        className="glass h-11 rounded-md border border-input px-3 text-caption text-foreground sm:pointer-fine:h-9"
       >
         {options.map(([v, text]) => (
           <option key={v} value={v}>
