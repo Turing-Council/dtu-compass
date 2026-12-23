@@ -7,8 +7,11 @@ Read `AGENTS.md`, `web/AGENTS.md` (this Next.js differs from older ones) and the
 
 | Source | What it answers |
 |---|---|
+| Figma file, page Start here | What is on which page, and in which order to read it |
 | Figma file, pages Find courses, Course page, Compare and saved, Planner, Info pages, Account and assistant | What each screen looks like, desktop and phone. The note above a screen says what a press does and what is saved |
 | Figma file, pages Components and Foundations | The parts, their properties, colours, sizes, motion |
+| Figma file, page App icons and share images | Every icon and share image, with sizes and rules |
+| Figma file, page Danish and small screens | The longest words, 320 px and 1024 px wide |
 | [`2026-12-23-figma-map.md`](2026-12-23-figma-map.md) | The layer number and address of every screen, a file name for every part |
 | [`2026-12-23-compass-tokens.css`](2026-12-23-compass-tokens.css) | Colours, sizes, text sizes, shadows, old names |
 | This file | What the other three do not say |
@@ -30,10 +33,9 @@ Where Figma and this file disagree:
 
 - **Calendar file.** Do not write one in the web code. The tool `export_plan` makes it
   (`backend/dtuca/tools/export.py`), so agents can do the same (`AGT-13`).
-- **Shared plan.** Some notes give `/plan/shared`. There is no such page. A link `/plan/import#v1…` opens the view-only
-  page; pasted text or a file opens the preview.
-- **Exam length.** A card may say "4 hours" or "To pass". `get_courses` has no such field
-  (`backend/dtuca/tools/courses.py:421-422` has exam forms and slot only).
+- **Shared plan.** The address is `/plan/import#v1…`: it opens the view-only page. Pasted text or a file opens the preview.
+- **Exam length.** "4 hours" stands only inside DTU's own exam text. `get_courses` has no field for it
+  (`backend/dtuca/tools/courses.py:421-422` has exam forms and slot only), so do not build one.
 
 ## 2. What stays
 
@@ -202,10 +204,36 @@ Same name, new meaning. Check each use:
   the workload word is worked out in three places (`components/course-card.tsx:84`, `course-page.tsx:543`,
   `course-glance.tsx:46`).
 - "Small sample" (under 30 answers) replaces the level word everywhere.
+- Grade bars take their height from `grade_counts`; the highest bar is always as high as the chart. The number beside the
+  average ("4,845 grades") counts the grades −3 to 12 only, not the people who did not show up. Same on share images.
+- A name that does not fit on the ring of the compass is left out. Its number stays.
 - Loading, empty and error are states of the same part, at the same size. `null` is missing, never zero (`CAT-11`).
 - Text from DTU or people is in `*_untrusted` or cleaned HTML. Show it as text or through `components/safe-html.tsx`.
 - Build pop-ups on `@base-ui/react`, already in the project.
 - First-load JS stays under 200 KB per page (`scripts/check-bundle.mjs`, `PERF-03`).
+
+### Widths
+
+| Width | Layout |
+|---|---|
+| 320 to 767 px | Phone |
+| 768 to 1023 px | Phone, with two columns of course cards |
+| 1024 to 1279 px | Desktop, 32 px of space on each side |
+| from 1280 px | Desktop as drawn, content 1280 px wide |
+
+- Nothing is dropped on a small screen. A row that does not fit wraps.
+- A heading never breaks inside a word. What stands to the right of it gives way first: the short tag ("Heavy"), then the
+  next line.
+- The four number tiles: `grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))`. One column at 320 px.
+- More than four semesters: the row of semesters scrolls sideways inside its box, never the page.
+
+### Danish
+
+- Texts are longer, so every fixed width has to hold the Danish word. The Figma page Danish and small screens shows the
+  hardest cases.
+- Numbers: `1.761`, `5,3`, `74 %`. "gns." for "average" on the phone. Course names and DTU's own texts come from the API in
+  Danish. Study lines keep their English names.
+- The Danish words in Figma were written by an AI. Someone who speaks Danish has to read them before launch.
 
 ## 6. Browser storage and new addresses
 
@@ -250,6 +278,10 @@ Backend work:
 | Limits for Light / Heavy and Low / High against all DTU courses, and the "usual" value | `CRS-02` | Show the number without a word |
 | Rules for "In short" on Compare | `PLAN-11` | Leave the block out |
 | Three-week courses in the calendar file, if wanted | `PLAN-08` | Say that only autumn and spring weekly teaching is in the file |
+| One limit for "light workload". A search sets `workload_max` 3.0 (`domain/intent.py`), a card says Light below 3.2 | `SRCH-02` | The filter and the card disagree for some courses |
+| Danish "i foråret" and "i efteråret" in a search. `domain/intent.py` reads only "forår" and "efterår" | `SRCH-01` | The season stays a search word |
+| The words of `domain/formulas.py` ("marked with a dot", "Overworked") changed to the words on How it's calculated, in both languages | `CRS-12` | The page and the tool say different things |
+| A problem report that is deleted also leaves the Discord chat. `purge_feedback` deletes only our own record | `FDB-04` | The privacy page says that the message in the chat stays |
 
 The screens were drawn with these limits, on the number as shown: average grade below 6.7 is Low, above 9.1 High; pass rate
 84.5 and 97.5; rating 3.55 and 4.15; workload 3.2 and 3.6. They are drawing values, not a written rule. Do not build them
@@ -268,6 +300,47 @@ Web work only (the API has it):
   "I've taken them" writes `taken-before`.
 
 A new thing the user can do needs a registry tool or a place on the web-only list (`AGT-13`, 02-architecture §5.3).
+
+### Plan checks: from the server's code to the row on the page
+
+`validate_plan` sends one issue per finding. The page groups them and words them from the facts (`codes`, `term`,
+`missing_any_of`, `ects`, `target`), never from `message`. The Figma screen "Every check, in words" (page Planner) shows each
+row. At most four rows, then "Show all".
+
+| `code` | Server | On the page | Row | Fix |
+|---|---|---|---|---|
+| `schedule_clash` | error | Problem | Two courses at the same time in Autumn 2027 | Move, Remove |
+| `schedule_clash`, both three-week courses | error | Problem | Two courses in January 2028 | Move, Remove |
+| `schedule_clash` with three or more `codes` | error | Problem | These three courses can't fit together in Autumn 2027 | Move, Remove |
+| `exam_clash` | error | Problem | Two exams at the same time in Autumn 2027 | Move, Remove |
+| `mandatory_prereq_missing` | error | Problem | 28412 needs 28311 first | Add the course, or Move |
+| `point_lock_overlap` | error | Problem | 02451 and 02452 overlap | Remove |
+| `unknown_course` | error | Problem | We don't know the code 02999 | Remove |
+| `not_offered` | warning | Warning | 02582 is not offered in Autumn 2027 | Move |
+| `ects_off_target`, too few | warning | Warning, one row for all semesters | 3 semesters have fewer than 30 ECTS | Add courses |
+| `ects_off_target`, too many | warning | Warning, one row for all semesters | 1 semester has more than 30 ECTS | Move a course |
+| `duplicate_course` | warning | Warning | 02456 is in your plan twice | Remove |
+| `beng_not_allowed` | warning | Warning | 62533 does not count in your plan | Remove |
+| `bsc_elective_cap` | warning | Warning | 02465 does not count as an elective | Remove |
+| `recommended_prereq_missing` | warning | **Tip**, one row per course | 02282 builds on two courses | I've taken them |
+| `schedule_unknown` | info | Tip | 41882 has no published time | Open on kurser.dtu.dk |
+| `ects_unknown` | info | Tip | 41E16 has no published ECTS | Open on kurser.dtu.dk |
+
+The fixes are the server's `fix_ops`. Do not work out a check again in the web code (`OPS-02`).
+
+### Without a connection
+
+- Move, remove and status work. They save in this browser.
+- The week marks a slot with two courses itself (`board.tsx:1086`). Everything else comes from the server and stays as it was
+  at the last connection, with the time.
+- Search, Share and Add to calendar need the connection. They are off and say why.
+
+### What a shared plan holds
+
+- The server makes the link (`planLink`, `actions.ts:165`) and checks a plan that is opened from one (`checkPlan`). It stores
+  nothing. The part after `#` is not sent when the page opens.
+- A link holds the status of each course (planned, taking it now, passed, failed), never the grade (`tools/plans.py:538-540`).
+- A plan that is too big for a link: "This plan is too big for a link. Download it instead."
 
 ## 8. Left out on purpose, or later
 
@@ -344,6 +417,11 @@ After launch: account, assistant, dark theme.
 - Saved courses has no requirement ID. Add one?
 - One `/plan`, or also `/plans`?
 - Thesis: do the backend work before launch?
+- A shared link says which courses someone passed or failed. Keep that, or take the status out of the link?
+- An assistant that is connected to an account may say yes to its own request to share or delete a plan, after it asked in the
+  chat (ADR-013). The texts say so. Is that what we want?
+- Problem reports stay in the council's Discord chat. Keep that and say so, or delete them there too?
+- "Similar courses" can show the same course twice, once per version (62533 and 62T22, 5 and 10 ECTS). Leave it?
 - Each "Not decided" row in part 8: dropped or later? Several are P0.
 - Today's privacy and FAQ texts say there are no cookies and nothing to sign in to (`lib/i18n.ts:1013`, `1058-1071`, and
   the Danish ones). The site has sign-in. Who checks the new text?

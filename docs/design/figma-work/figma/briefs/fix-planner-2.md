@@ -41,3 +41,25 @@ Desktop and phone tell the same story: when you change a sentence, look for its 
 Library, done already: Plan checks on the phone (words), Menu "Plan item" with "Show my grade", Plan head and Plans menu "Edit plan" and "Download my plan", Plan form
 title, Timetable cell "Add course", Plans menu with a second group ("Show plans in this browser", for signed-in people). Phone parts now bend with the width:
 run `settle()` first and look at the screens it names.
+
+## Sentences the desktop uses now (23 Dec, second round done). The phone says the same
+- **Share:** "Our server gets the plan without grades, makes the link and stores nothing."
+- **Share, too big:** "This plan is too big for a link. Download it instead." Only the button "Download my plan".
+- **Shared plan:** "The part after # is not sent when the page opens. The plan then goes to our server without grades to be checked. Nothing is stored."
+- **Status:** "The status goes with the plan to the checks and into a shared link, the grade never does."
+- **Grades:** "02 to 12 set Passed. 00 and −3 set Failed and the ECTS stop counting. The course then says Passed, 10 or Failed, 00. No grade leaves only Passed."
+  And: "Add my grade shows only once the semester has started."
+- **Offline banner:** "Your plan is safe on this device. The checks are from today 14:05 and run again with the connection. Share and Add to calendar need it too."
+- **Offline note:** "Move, remove and status work and save in this browser. The week marks a slot with two courses itself. All other checks, exam clashes too, come from
+  the server and stay as they were at the last connection, with the time. Searching needs the connection."
+- **Offline, add course** (desktop 157:89867): title "Searching needs the connection", text "Move, remove and status work without it.", button "Try again".
+  Beside the week: "You can add courses when you are online again."
+- **Limits:** "One row for semesters with too few ECTS, another for too many. The limit is 5 ECTS away from ECTS per semester (Edit plan)."
+- **Create a plan:** "An answer is needed. Another programme or exchange is an answer too. Bachelor’s programmes are in the list too. They have no degree rules yet,
+  so the plan shows only the total."
+- **Edit plan:** "Opens from Edit plan in the head and in the Plans menu. The same form as New plan, plus ECTS per semester, 20 to 35: the checks use it."
+- **Exam clash:** "02517 and 02458. Their exams are at the same time. You can only sit one of them."
+- **Plans menu:** "Make a copy makes Copy of My HCAI plan and opens it. With 5 plans, New plan, Import a plan and Make a copy open the message about 5 plans."
+- **Undo:** "four places: the toast, Cmd Z, the Plans menu and the version history."
+- **Everything a plan can hold** (desktop 150:84957): 02452 "Passed, 7", 02456 "Failed, 00", 02810 "Taking it now", 38400 planned: Autumn 2026 stays 15 ECTS, total 92.5, programme 32.5 of 50.
+- Open: what the Saved tab shows without a connection (decided: the same list from this browser, without search; the add button works, the check comes later).

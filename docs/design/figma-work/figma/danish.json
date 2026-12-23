@@ -174,7 +174,8 @@
 },
 "Planner": {
 "MSc in Human-Centered Artificial Intelligence, started autumn 2026": "Kandidat i Human-Centered Artificial Intelligence, startet efterår 2026",
-"Edit details": "Rediger",
+"Edit plan": "Rediger plan",
+"Download my plan": "Hent min plan",
 "Add to calendar": "Føj til kalender",
 "of 120 ECTS planned": "af 120 ECTS planlagt",
 "of 30 ECTS": "af 30 ECTS",
@@ -201,7 +202,6 @@
 "Other fixes": "Andre løsninger",
 "3 semesters have fewer than 30 ECTS": "3 semestre har under 30 ECTS",
 "2 semesters have fewer than 30 ECTS": "2 semestre har under 30 ECTS",
-"3 semesters under 30 ECTS": "3 semestre under 30 ECTS",
 "Autumn 2026 has 20, spring 2027 has 17.5 and autumn 2027 has 15.": "Efterår 2026 har 20, forår 2027 har 17,5 og efterår 2027 har 15.",
 "Autumn 2026 has 20, spring 2027 has 17.5 and autumn 2027 has 10.": "Efterår 2026 har 20, forår 2027 har 17,5 og efterår 2027 har 10.",
 "Autumn 2026 has 20 and spring 2027 has 17.5.": "Efterår 2026 har 20, og forår 2027 har 17,5.",

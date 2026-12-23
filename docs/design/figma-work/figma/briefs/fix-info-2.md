@@ -18,5 +18,7 @@ Pages "Info pages" (id 111:27773) and "App icons and share images" (id 140:31962
    `domain/formulas.py` change to these words, English and Danish. Low, Usual and High limits are new fields the server has to send."
 8. Something broke 111:64108, note: "Light at launch. Dark with the dark theme."
 9. App icons, Colours for the browser 140:43040: at launch one entry, #FFFFFF. The dark value is marked "After launch, with the dark theme".
-10. App icons, In use 140:51206: today's title rule stays (CRS-12, `seo.courseTitle`): "02451 Introduction to Machine Learning: grades and evaluations". Look up the exact
-    form in `web/app/(site)/course/[code]/page.tsx` and use it in the tab and in the link preview.
+10. App icons, In use 140:51206: today's title rule stays (CRS-12). Two different forms, checked in
+    `web/app/(site)/course/[code]/course-page.tsx:75-96` and `web/app/layout.tsx:33`:
+    - browser tab: "02451 Introduction to Machine Learning: grades and evaluations · DTU Compass";
+    - link preview: only "02451 Introduction to Machine Learning".
