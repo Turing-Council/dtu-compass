@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRightIcon, InfoIcon, LinkIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { BitGridStrip } from "@/components/bit-grid-strip";
-import { CompassMark } from "@/components/compass-mark";
+import { CompassMark, Logo } from "@/components/compass-mark";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution } from "@/components/grade-distribution";
 import { MetricTile } from "@/components/metric-tile";
@@ -267,16 +267,14 @@ export default function StyleguidePage() {
         <div className="flex flex-wrap items-center gap-6">
           <CompassMark className="size-24" title="DTU Compass" />
           <CompassMark className="size-12" />
-          <CompassMark small className="size-8" />
-          <CompassMark small className="size-4" />
-          <div className="scheme-dark flex items-center gap-3 rounded-lg bg-background px-5 py-4 text-foreground">
-            <CompassMark tile={false} small className="size-7" />
-            <span className="font-semibold tracking-[-0.01em]">DTU Compass</span>
+          <Logo />
+          <div className="scheme-dark rounded-lg bg-background px-5 py-4 text-foreground">
+            <Logo on="footer" />
           </div>
         </div>
         <p className="mt-4 max-w-2xl text-caption font-normal text-muted-foreground">
-          Draft pending brand approval (#26). At 32 px and below the simplified drawing is used (
-          <code className="font-mono">small</code>).
+          The colours come from the theme. Icon files up to 32 px use a small drawing with a thicker ring and a wider needle
+          (<code className="font-mono">app/icon.svg</code>).
         </p>
       </Section>
 
