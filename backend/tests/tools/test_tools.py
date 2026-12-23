@@ -215,6 +215,30 @@ async def test_full_limit_message_names_the_fix(course_snapshot: Snapshot) -> No
     assert "at most 10" in e.value.message and "detail=stats" in e.value.message
 
 
+async def test_in_short_compares_courses_only_when_asked(course_snapshot: Snapshot) -> None:
+    out = await call(course_snapshot, "get_courses", codes=["01001", "02105"])
+    assert "in_short" not in out
+    out = await call(course_snapshot, "get_courses", codes=["01001", "02105"], include=["in_short"])
+    assert out["in_short"] == {
+        "text_en": "01001 has the highest grades. 01001 has the lightest workload.",
+        "text_da": "01001 har de højeste karakterer. 01001 har den letteste arbejdsbyrde.",
+    }
+    # one course (or one found): nothing to compare, so nothing is said
+    one = await call(course_snapshot, "get_courses", codes=["01001", "99999"], include=["in_short"])
+    assert "in_short" not in one
+
+
+async def test_in_short_takes_four_courses_at_most(course_snapshot: Snapshot) -> None:
+    with pytest.raises(ToolError) as e:
+        await call(
+            course_snapshot,
+            "get_courses",
+            codes=["01001", "01002", "02101", "02105", "02110"],
+            include=["in_short"],
+        )
+    assert e.value.status == 422 and "2 to 4" in e.value.message
+
+
 # --- get_dataset_info ------------------------------------------------------------------------
 
 

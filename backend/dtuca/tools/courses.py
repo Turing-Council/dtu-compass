@@ -30,6 +30,7 @@ from dtuca.catalogue.search import (
 from dtuca.catalogue.search import search as run_search
 from dtuca.catalogue.snapshot import DataAsOf, Offering, Snapshot, TermView
 from dtuca.domain.codes import normalise_code
+from dtuca.domain.compare import MAX_COURSES, MIN_COURSES, Compared, in_short
 from dtuca.domain.metrics import GradeState, SummaryStats
 from dtuca.domain.terms import parse_term
 from dtuca.tools.plan_store import resolve_plan
@@ -269,6 +270,22 @@ class GetCoursesIn(_Model):
         ),
     )
 
+    include: list[Literal["in_short"]] = Field(
+        default_factory=list,
+        max_length=1,
+        description=f"in_short: add `in_short`, one or two sentences that compare {MIN_COURSES} to "
+        f"{MAX_COURSES} courses; at most {MAX_COURSES} codes with it.",
+    )
+
+    @model_validator(mode="after")
+    def _compare_is_small(self) -> Self:
+        if "in_short" in self.include and len(self.codes) > MAX_COURSES:
+            raise ValueError(
+                f"include=in_short compares {MIN_COURSES} to {MAX_COURSES} courses, got "
+                f"{len(self.codes)} codes"
+            )
+        return self
+
     @model_validator(mode="after")
     def _full_is_small(self) -> Self:
         if self.detail == "full" and len(self.codes) > MAX_FULL_CODES:
@@ -441,6 +458,11 @@ class CourseOut(_Model):
     text: CourseTextOut | None = section()
 
 
+class InShortOut(_Model):
+    text_en: str
+    text_da: str
+
+
 class GetCoursesOut(_Model):
     release_id: int
     data_as_of: DataAsOf
@@ -448,7 +470,30 @@ class GetCoursesOut(_Model):
         description="In the order requested; unknown codes are left out."
     )
     not_found: list[NotFound]
+    in_short: InShortOut | None = section(
+        "Only with include=['in_short']: one or two sentences on how the courses differ (grades, "
+        "workload, pass rate, when taught), from codes and numbers, no small samples; quote them "
+        "as they are. Left out when fewer than 2 courses were found or there is nothing to say."
+    )
     next_steps: list[str]
+
+
+def _in_short(found: list[Offering]) -> InShortOut | None:
+    said = in_short(
+        [
+            Compared(
+                code=o.code,
+                avg_grade=o.stats.grade.average,
+                pass_pct=o.stats.grade.pass_pct,
+                workload=o.stats.eval.workload.average,
+                grade_students=o.stats.grade.total_students,
+                votes=o.stats.votes,
+                periods=() if o.discontinued else o.offered_periods,
+            )
+            for o in found
+        ]
+    )
+    return InShortOut(text_en=said.en, text_da=said.da) if said else None
 
 
 def _suggest(snap: Snapshot, code: str) -> list[Suggestion]:
@@ -622,7 +667,8 @@ def _course(snap: Snapshot, o: Offering, detail: str) -> CourseOut:
     f"""
     Batch lookup of DTU courses by code (up to 100; 10 with detail="full"). Use it after
     search_courses, or for codes you read elsewhere (study regulations, a student's plan). To
-    compare courses, pass all their codes in one call with detail="stats".
+    compare courses, pass all their codes in one call with detail="stats"; for 2 to 4 courses add
+    include=["in_short"] to get the main differences in one or two sentences.
     detail="summary": identity, ects, levels, languages, offered periods, schedule slots (`slots`:
     all named; `schedule_groups`: the alternative schedules, attend one group), exam.
     detail="stats": adds grade statistics (avg_grade on the 7-step scale, pass_pct, fail_pct),
@@ -640,6 +686,7 @@ def _course(snap: Snapshot, o: Offering, detail: str) -> CourseOut:
 def get_courses(ctx: ToolCtx, inp: GetCoursesIn) -> GetCoursesOut:
     snap = ctx.snapshot
     courses: list[CourseOut] = []
+    found: list[Offering] = []
     missing: list[NotFound] = []
     seen: set[str] = set()
     for raw in inp.codes:
@@ -668,6 +715,7 @@ def get_courses(ctx: ToolCtx, inp: GetCoursesIn) -> GetCoursesOut:
             )
         else:
             o = snap.offerings[(code, year)] if year else snap.latest[code]
+            found.append(o)
             courses.append(_course(snap, o, inp.detail))
     if not courses:
         raise ToolError(
@@ -688,5 +736,6 @@ def get_courses(ctx: ToolCtx, inp: GetCoursesIn) -> GetCoursesOut:
         data_as_of=ctx.data_as_of,
         courses=courses,
         not_found=missing,
+        in_short=_in_short(found) if "in_short" in inp.include else None,
         next_steps=steps,
     )

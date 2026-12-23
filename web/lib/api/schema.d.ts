@@ -270,7 +270,8 @@ export interface paths {
          * get_courses
          * @description Batch lookup of DTU courses by code (up to 100; 10 with detail="full"). Use it after
          *     search_courses, or for codes you read elsewhere (study regulations, a student's plan). To
-         *     compare courses, pass all their codes in one call with detail="stats".
+         *     compare courses, pass all their codes in one call with detail="stats"; for 2 to 4 courses add
+         *     include=["in_short"] to get the main differences in one or two sentences.
          *     detail="summary": identity, ects, levels, languages, offered periods, schedule slots (`slots`:
          *     all named; `schedule_groups`: the alternative schedules, attend one group), exam.
          *     detail="stats": adds grade statistics (avg_grade on the 7-step scale, pass_pct, fail_pct),
@@ -1919,6 +1920,8 @@ export interface components {
              */
             courses: components["schemas"]["CourseOut"][];
             data_as_of: components["schemas"]["DataAsOf"];
+            /** @description Only with include=['in_short']: one or two sentences on how the courses differ (grades, workload, pass rate, when taught), from codes and numbers, no small samples; quote them as they are. Left out when fewer than 2 courses were found or there is nothing to say. */
+            in_short?: components["schemas"]["InShortOut"] | null;
             /** Next Steps */
             next_steps: string[];
             /** Not Found */
@@ -2368,6 +2371,13 @@ export interface components {
              * @enum {string}
              */
             reason: "unknown_code" | "no_embedding";
+        };
+        /** InShortOut */
+        InShortOut: {
+            /** Text Da */
+            text_da: string;
+            /** Text En */
+            text_en: string;
         };
         /** IntentChip */
         IntentChip: {
@@ -4605,6 +4615,8 @@ export interface operations {
                 academic_year?: string | null;
                 /** @description summary: identity, ects, levels, languages, periods, slots, exam. stats: adds grade and evaluation statistics and per-term history. full: adds teachers, prerequisites, unlocks, replaced_by, available_years and the course text (at most 10 codes). */
                 detail?: "summary" | "stats" | "full";
+                /** @description in_short: add `in_short`, one or two sentences that compare 2 to 4 courses; at most 4 codes with it. */
+                include?: "in_short"[];
             };
             header?: never;
             path?: never;
