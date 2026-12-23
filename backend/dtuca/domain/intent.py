@@ -7,8 +7,9 @@ searched by meaning. A phrase that needs data this function does not have ("fits
 slots are busy is in the student's plan) is returned in ``unmatched`` or as ``needs_plan``, never
 guessed.
 
-The two thresholds are rules, not catalogue data: workload runs 1..5 with 3 = "as expected", and
-"well rated" means 4 or more of 5. Each is shown to the student as a chip they can change.
+The two thresholds are the limits of the level words in ``metrics``: "light workload" is what a
+course page calls Light, "well rated" is what it calls High. Each is shown to the student as a chip
+they can change.
 """
 
 import re
@@ -16,8 +17,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
 
-LIGHT_WORKLOAD_MAX = 3.0
-WELL_RATED_MIN = 4.0
+from dtuca.domain.metrics import METRIC_LIMITS
+
+LIGHT_WORKLOAD_MAX = METRIC_LIMITS["workload"].low_max
+WELL_RATED_MIN = METRIC_LIMITS["rating"].high_min
 
 _PERIODS = {
     "autumn": "autumn",

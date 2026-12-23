@@ -55,7 +55,8 @@ def test_best_value_sort_alone_never_calls_a_course_what_its_numbers_deny(
 ) -> None:
     page = run(snap, "best_value", min_votes=10)
     assert reasons(page)["01002"] == []  # rating 3.0, workload 4.5: neither well rated nor light
-    assert [k for k, _, _ in reasons(page)["01001"]] == ["well_rated", "light_workload"]
+    assert [k for k, _, _ in reasons(page)["KU181"]] == ["well_rated", "light_workload"]
+    assert [k for k, _, _ in reasons(page)["01001"]] == ["light_workload"]  # 4.0 is not High
     assert reasons(run(snap, "best_value", within_codes=["02001"])) == {"02001": []}
 
 
