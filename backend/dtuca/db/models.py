@@ -306,6 +306,8 @@ class Plan(Base):
     template_kind: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
     ects_target: Mapped[int] = mapped_column(SmallInteger, server_default="30")
+    # What the plan holds besides courses (``domain.plan.Extras``, today the thesis); NULL: nothing.
+    extras_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     star_count: Mapped[int] = mapped_column(Integer, server_default="0")
     fork_count: Mapped[int] = mapped_column(Integer, server_default="0")
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

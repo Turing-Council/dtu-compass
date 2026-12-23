@@ -66,8 +66,8 @@ class RequirementsOut(_Model):
     source_url: str = Field(description="DTU's curriculum page.")
     spec_url: str = Field(description="DTU's programme specification (all intakes).")
     categories: list[CategoryProgressOut] = Field(
-        description="foundation, programme, elective, thesis. The thesis shows its required ECTS "
-        "only: it is not placed yet."
+        description="foundation, programme, elective, thesis. The thesis category fills with the "
+        "plan's `thesis`; what a 32.5 or 35 ECTS thesis has above it counts as elective."
     )
     item_category: list[ItemCategoryOut]
     not_counted: list[str] = Field(
