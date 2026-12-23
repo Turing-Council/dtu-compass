@@ -8,12 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from dtuca.catalogue.curricula import served
 from dtuca.catalogue.search import SortKey
-from dtuca.catalogue.snapshot import DataAsOf
+from dtuca.catalogue.snapshot import DataAsOf, Snapshot
 from dtuca.domain import metrics
 from dtuca.domain.formulas import FORMULAS
 from dtuca.domain.slots import Weekday
 from dtuca.pipeline.opendata import LICENCE
-from dtuca.tools.registry import ToolCtx, tool
+from dtuca.tools.registry import ToolCtx, section, tool
 
 
 class _Model(BaseModel):
@@ -21,10 +21,11 @@ class _Model(BaseModel):
 
 
 class GetDatasetInfoIn(_Model):
-    include: list[Literal["formulas"]] = Field(
+    include: list[Literal["formulas", "workloads"]] = Field(
         default_factory=list,
-        max_length=1,
-        description="formulas: add how each metric is computed (en and da) with its thresholds.",
+        max_length=2,
+        description="formulas: add how each metric is computed (en and da) with its thresholds. "
+        "workloads: add every current course with a workload, for drawing them all (large).",
     )
 
 
@@ -91,6 +92,21 @@ class MetricLimitsOut(_Model):
     )
 
 
+class CourseWorkloadOut(_Model):
+    code: str
+    title_en: str | None
+    title_da: str | None
+    department_code: str | None
+    workload: float = Field(
+        description="1 much less time than expected .. 5 much more, as the pages show it (1 "
+        "decimal, rounded half up)."
+    )
+    avg_grade: float | None = Field(
+        description="7-step scale; null without one, or with too few students to show it."
+    )
+    votes: int = Field(description="Evaluation answers; see metric_limits.min_sample.")
+
+
 class GetDatasetInfoOut(_Model):
     release_id: int
     licence: str = Field(description="Licence of the open dataset; credit DTU as the source.")
@@ -133,7 +149,32 @@ class GetDatasetInfoOut(_Model):
         description="Only with include=['formulas']: how each metric is computed, en and da; "
         "the same text as /methodology.",
     )
+    workloads: list[CourseWorkloadOut] | None = section(
+        "Only with include=['workloads']: every current course that has a workload, by code."
+    )
     next_steps: list[str]
+
+
+def _workloads(snap: Snapshot) -> list[CourseWorkloadOut]:
+    out = []
+    for code in sorted(snap.current):
+        o = snap.latest[code]
+        if (workload := o.stats.eval.workload.average) is None:
+            continue
+        students = o.stats.grade.total_students or 0
+        out.append(
+            CourseWorkloadOut(
+                code=code,
+                title_en=o.title_en,
+                title_da=o.title_da,
+                department_code=o.department_code,
+                workload=metrics.shown(workload, "workload"),
+                # no counts in this list, so the "too few to show" rule is applied here
+                avg_grade=o.stats.grade.average if students >= metrics.MIN_SHARE_N else None,
+                votes=o.stats.votes or 0,
+            )
+        )
+    return out
 
 
 def _downloads() -> DatasetDownloads | None:
@@ -160,7 +201,10 @@ def _downloads() -> DatasetDownloads | None:
     pass rate, rating or workload is called Low or High (Light or Heavy) and what is usual at DTU;
     use those words, not your own. Pass
     include=["formulas"] to also get `formulas`: how every metric is computed (en and da) with
-    its thresholds; use that wording to explain numbers. Call it once at the start of a session
+    its thresholds; use that wording to explain numbers. include=["workloads"] adds every current
+    course with a workload (code, titles, department, workload, average grade, answers): more than
+    a thousand entries, only for drawing them all; to find light courses use search_courses with
+    filter.workload_max. Call it once at the start of a session
     instead of guessing values; filters match these strings exactly.
     Typical sequence: get_dataset_info -> search_courses -> get_courses.
     """,
@@ -231,5 +275,6 @@ def get_dataset_info(ctx: ToolCtx, inp: GetDatasetInfoIn) -> GetDatasetInfoOut:
         ]
         if "formulas" in inp.include
         else [],
+        workloads=_workloads(snap) if "workloads" in inp.include else None,
         next_steps=["search_courses(filter={...}) with these values to find courses."],
     )

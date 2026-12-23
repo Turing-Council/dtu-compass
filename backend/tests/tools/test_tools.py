@@ -1,9 +1,11 @@
 """The three tools called through the registry, on a fixture snapshot (no database)."""
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from catalogue.course_fixtures import INJECTION
+from catalogue.factories import offering, snapshot, stats
 
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.tools import registry as reg
@@ -301,6 +303,55 @@ async def test_formulas_explain_the_level_words(course_snapshot: Snapshot) -> No
     # the words of "How it's calculated"
     assert "instead of the word" in by_id["hidden.small_sample"]["formula_en"]
     assert by_id["evaluations.overworked"]["name_en"] == "More time than expected"
+
+
+async def test_dataset_info_lists_workloads_only_when_asked(course_snapshot: Snapshot) -> None:
+    assert "workloads" not in await call(course_snapshot, "get_dataset_info")
+    assert "workloads" not in await call(course_snapshot, "get_dataset_info", include=["formulas"])
+    out = await call(course_snapshot, "get_dataset_info", include=["workloads", "formulas"])
+    assert out["formulas"]
+    assert out["workloads"] == [
+        {
+            "code": "01001",
+            "title_en": "Mathematics 1",
+            "title_da": "Matematik 1",
+            "department_code": "01",
+            "workload": 3.0,
+            "avg_grade": 8.0,
+            "votes": 50,
+        },
+        {
+            "code": "02105",
+            "title_en": "Algorithms and Data Structures 2",
+            "title_da": None,
+            "department_code": "02",
+            "workload": 4.0,
+            "avg_grade": 7.0,
+            "votes": 30,
+        },
+    ]
+
+
+async def test_workloads_are_the_shown_numbers_of_current_courses() -> None:
+    s = snapshot(
+        offering("01001", stats=stats(workload=3.15, avg=6.95, votes=12)),
+        offering("01002", stats=stats(workload=3.0, votes=12), discontinued=True),
+        offering("01003", stats=stats(avg=7.0)),  # no workload: nothing to draw
+        offering("01004", stats=stats(workload=2.0, votes=3, hidden=True)),
+    )
+    out = await call(s, "get_dataset_info", include=["workloads"])
+    assert [(w["code"], w["workload"], w["avg_grade"]) for w in out["workloads"]] == [
+        ("01001", 3.2, 6.95),
+        ("01004", 2.0, None),
+    ]
+
+
+async def test_workloads_give_no_average_of_too_few_students() -> None:
+    o = offering("01001", stats=stats(workload=3.0, avg=12.0, votes=12))
+    grade = replace(o.stats.grade, total_students=4)  # under MIN_SHARE_N: no average is shown
+    s = snapshot(o.model_copy(update={"stats": o.stats.model_copy(update={"grade": grade})}))
+    out = await call(s, "get_dataset_info", include=["workloads"])
+    assert out["workloads"][0]["avg_grade"] is None
 
 
 async def test_dataset_info_rejects_arguments(course_snapshot: Snapshot) -> None:

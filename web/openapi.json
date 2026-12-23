@@ -1317,6 +1317,81 @@
         "title": "CourseTextOut",
         "type": "object"
       },
+      "CourseWorkloadOut": {
+        "additionalProperties": false,
+        "properties": {
+          "avg_grade": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "7-step scale; null without one, or with too few students to show it.",
+            "title": "Avg Grade"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "department_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Code"
+          },
+          "title_da": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Da"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "votes": {
+            "description": "Evaluation answers; see metric_limits.min_sample.",
+            "title": "Votes",
+            "type": "integer"
+          },
+          "workload": {
+            "description": "1 much less time than expected .. 5 much more, as the pages show it (1 decimal, rounded half up).",
+            "title": "Workload",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "title_en",
+          "title_da",
+          "department_code",
+          "workload",
+          "avg_grade",
+          "votes"
+        ],
+        "title": "CourseWorkloadOut",
+        "type": "object"
+      },
       "CreatePersonalTokenIn": {
         "additionalProperties": false,
         "properties": {
@@ -2974,6 +3049,21 @@
             },
             "title": "Weekdays",
             "type": "array"
+          },
+          "workloads": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CourseWorkloadOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with include=['workloads']: every current course that has a workload, by code.",
+            "title": "Workloads"
           }
         },
         "required": [
@@ -8923,21 +9013,24 @@
     },
     "/api/v1/get_dataset_info": {
       "get": {
-        "description": "Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,\nevaluations), counts, and every valid value for search_courses filter fields: study lines\n(code, name, level), `programmes` (the MSc programmes with rules for get_curriculum and\nvalidate_plan's `requirements`: code, name, level, intake_from, source_url), departments,\nlanguages, levels, periods, schedule slots, exam forms, grading scales, campuses, aids,\nexaminers, durations, weekdays and sort keys, plus `metric_limits`: when an average grade,\npass rate, rating or workload is called Low or High (Light or Heavy) and what is usual at DTU;\nuse those words, not your own. Pass\ninclude=[\"formulas\"] to also get `formulas`: how every metric is computed (en and da) with\nits thresholds; use that wording to explain numbers. Call it once at the start of a session\ninstead of guessing values; filters match these strings exactly.\nTypical sequence: get_dataset_info -> search_courses -> get_courses.",
+        "description": "Describe the loaded DTU catalogue: release id, `data_as_of` dates (course info, grades,\nevaluations), counts, and every valid value for search_courses filter fields: study lines\n(code, name, level), `programmes` (the MSc programmes with rules for get_curriculum and\nvalidate_plan's `requirements`: code, name, level, intake_from, source_url), departments,\nlanguages, levels, periods, schedule slots, exam forms, grading scales, campuses, aids,\nexaminers, durations, weekdays and sort keys, plus `metric_limits`: when an average grade,\npass rate, rating or workload is called Low or High (Light or Heavy) and what is usual at DTU;\nuse those words, not your own. Pass\ninclude=[\"formulas\"] to also get `formulas`: how every metric is computed (en and da) with\nits thresholds; use that wording to explain numbers. include=[\"workloads\"] adds every current\ncourse with a workload (code, titles, department, workload, average grade, answers): more than\na thousand entries, only for drawing them all; to find light courses use search_courses with\nfilter.workload_max. Call it once at the start of a session\ninstead of guessing values; filters match these strings exactly.\nTypical sequence: get_dataset_info -> search_courses -> get_courses.",
         "operationId": "get_dataset_info",
         "parameters": [
           {
-            "description": "formulas: add how each metric is computed (en and da) with its thresholds.",
+            "description": "formulas: add how each metric is computed (en and da) with its thresholds. workloads: add every current course with a workload, for drawing them all (large).",
             "in": "query",
             "name": "include",
             "required": false,
             "schema": {
-              "description": "formulas: add how each metric is computed (en and da) with its thresholds.",
+              "description": "formulas: add how each metric is computed (en and da) with its thresholds. workloads: add every current course with a workload, for drawing them all (large).",
               "items": {
-                "const": "formulas",
+                "enum": [
+                  "formulas",
+                  "workloads"
+                ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "title": "Include",
               "type": "array"
             }

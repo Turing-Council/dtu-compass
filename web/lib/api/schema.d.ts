@@ -342,7 +342,10 @@ export interface paths {
          *     pass rate, rating or workload is called Low or High (Light or Heavy) and what is usual at DTU;
          *     use those words, not your own. Pass
          *     include=["formulas"] to also get `formulas`: how every metric is computed (en and da) with
-         *     its thresholds; use that wording to explain numbers. Call it once at the start of a session
+         *     its thresholds; use that wording to explain numbers. include=["workloads"] adds every current
+         *     course with a workload (code, titles, department, workload, average grade, answers): more than
+         *     a thousand entries, only for drawing them all; to find light courses use search_courses with
+         *     filter.workload_max. Call it once at the start of a session
          *     instead of guessing values; filters match these strings exactly.
          *     Typical sequence: get_dataset_info -> search_courses -> get_courses.
          */
@@ -1381,6 +1384,32 @@ export interface components {
             /** Scope And Form Untrusted */
             scope_and_form_untrusted: string | null;
         };
+        /** CourseWorkloadOut */
+        CourseWorkloadOut: {
+            /**
+             * Avg Grade
+             * @description 7-step scale; null without one, or with too few students to show it.
+             */
+            avg_grade: number | null;
+            /** Code */
+            code: string;
+            /** Department Code */
+            department_code: string | null;
+            /** Title Da */
+            title_da: string | null;
+            /** Title En */
+            title_en: string | null;
+            /**
+             * Votes
+             * @description Evaluation answers; see metric_limits.min_sample.
+             */
+            votes: number;
+            /**
+             * Workload
+             * @description 1 much less time than expected .. 5 much more, as the pages show it (1 decimal, rounded half up).
+             */
+            workload: number;
+        };
         /** CreatePersonalTokenIn */
         CreatePersonalTokenIn: {
             /**
@@ -2041,6 +2070,11 @@ export interface components {
              * @description Values for filter.exclude_days.
              */
             weekdays: string[];
+            /**
+             * Workloads
+             * @description Only with include=['workloads']: every current course that has a workload, by code.
+             */
+            workloads?: components["schemas"]["CourseWorkloadOut"][] | null;
         };
         /** GetMeIn */
         GetMeIn: Record<string, never>;
@@ -4735,8 +4769,8 @@ export interface operations {
     get_dataset_info: {
         parameters: {
             query?: {
-                /** @description formulas: add how each metric is computed (en and da) with its thresholds. */
-                include?: "formulas"[];
+                /** @description formulas: add how each metric is computed (en and da) with its thresholds. workloads: add every current course with a workload, for drawing them all (large). */
+                include?: ("formulas" | "workloads")[];
             };
             header?: never;
             path?: never;

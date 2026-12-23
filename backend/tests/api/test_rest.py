@@ -55,6 +55,12 @@ def test_in_short_over_get(client: TestClient) -> None:
     assert body["in_short"]["text_en"].startswith("01001 has the highest grades.")
 
 
+def test_workloads_over_get(client: TestClient) -> None:
+    body = client.get("/api/v1/get_dataset_info", params={"include": "workloads"}).json()
+    assert [w["code"] for w in body["workloads"]] == ["01001", "02105"]
+    assert "workloads" not in client.get("/api/v1/get_dataset_info").json()
+
+
 def test_new_course_fields_and_random_seed_over_rest(client: TestClient) -> None:
     c = client.get("/api/v1/get_courses", params={"codes": "01001", "detail": "stats"}).json()
     course = c["courses"][0]
