@@ -25,7 +25,7 @@ const rem = (px) => `${+(px / 16).toFixed(4)}rem`;
 const TYPE = [
   ["display", 44, 46, 72, 72, -0.025, 600], ["title", 30, 36, 40, 48, -0.015, 600], ["section", 24, 30, 28, 36, -0.01, 600], ["card-title", 20, 26, 22, 28, -0.005, 600],
   ["number", 24, 30, 30, 36, -0.02, 600], ["number-sm", 19, 26, 22, 28, -0.01, 600], ["course", 17, 24, 17, 24, 0, 600], ["control-lg", 16, 24, 17, 24], ["control", 16, 22, 15, 20],
-  ["body", 15, 22, 15, 22], ["button", 15, 20, 15, 20, 0, 600], ["detail", 14, 20, 14, 20], ["small", 13, 18, 13, 18], ["tiny", 12, 16, 12, 16],
+  ["body", 15, 22, 15, 22], ["button", 15, 20, 15, 20, 0, 600], ["detail", 14, 20, 14, 20], ["small", 13, 18, 13, 18], ["tiny", 12, 16, 12, 16], ["code", 13, 20, 13, 20],
 ];
 const typeBase = TYPE.map(([n, s, l, , , ls, w]) => [`  --text-${n}: ${rem(s)};`, `  --text-${n}--line-height: ${rem(l)};`, ls ? `  --text-${n}--letter-spacing: ${ls}em;` : "", w ? `  --text-${n}--font-weight: ${w};` : ""].filter(Boolean).join("\n")).join("\n");
 const bigger = TYPE.filter(([n, s, l, S, L]) => (s !== S || l !== L) && !n.startsWith("control")).map(([n, , , S, L]) => `    --text-${n}: ${rem(S)};\n    --text-${n}--line-height: ${rem(L)};`).join("\n");
@@ -41,7 +41,8 @@ const out = `/*
  * 3. The block "Old names" at the end keeps pages alive that are not rebuilt yet. Delete a line when its last use is gone.
  *
  * Theme: html[data-theme] as today. Palette: html[data-palette="evergreen|signal|harbour|plum"], nothing for Campus.
- * Fonts: load Inter as --font-inter and Outfit as --font-outfit in app/layout.tsx, in place of Poppins.
+ * Fonts: load Inter as --font-inter and Outfit as --font-outfit in app/layout.tsx, in place of Poppins. JetBrains Mono
+ * stays, for code text only.
  */
 
 /* Declared on every scheme root, because the build turns light-dark() into variables per element. */
@@ -62,7 +63,8 @@ ${main.join("\n")}
 /* Other palettes: only what differs from Campus */
 ${["Evergreen", "Signal", "Harbour", "Plum"].map(palette).join("\n")}
 
-/* Sizes. Phone first. The page grows at 768, 1024 and 1280 px (Figma: Foundations, Widths and layouts). */
+/* Sizes. Phone first. Everything grows once, at 1024 px. Only the space at the sides has more steps: 16 px, 32 from 768,
+   80 from 1280 (Figma: Foundations, Widths and layouts). */
 :root {
   --radius: 0.625rem;
   --header-height: 3.5rem;
@@ -83,16 +85,15 @@ ${["Evergreen", "Signal", "Harbour", "Plum"].map(palette).join("\n")}
 }
 @media (width >= 48rem) {
   :root {
-    --header-height: 4.5rem;
     --gutter: 2rem;
-    --page-end: 4.5rem;
-    --card-pad: 1.25rem;
-${bigger}
   }
 }
 @media (width >= 64rem) {
   :root {
-    --gutter: 2.5rem;
+    --header-height: 4.5rem;
+    --page-end: 4.5rem;
+    --card-pad: 1.25rem;
+${bigger}
   }
 }
 @media (width >= 80rem) {
@@ -101,7 +102,7 @@ ${bigger}
   }
 }
 /* Buttons and fields get smaller only where there is a mouse: a tablet keeps 44 px for fingers. */
-@media (width >= 48rem) and (pointer: fine) {
+@media (width >= 64rem) and (pointer: fine) {
   :root {
     --control-sm: 2.25rem;
     --control-md: 2.5rem;
@@ -114,7 +115,8 @@ ${bigger}
   }
 }
 
-/* Text sizes: text-display, text-title, text-body, … Add every name to \`cn\` in lib/utils.ts. */
+/* Text sizes: text-display, text-title, text-body, … Add every name to \`cn\` in lib/utils.ts.
+   text-code goes with font-mono, only for addresses, commands, formulas and tokens. */
 @theme {
 ${typeBase}
 

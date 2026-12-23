@@ -9,7 +9,8 @@
  * 3. The block "Old names" at the end keeps pages alive that are not rebuilt yet. Delete a line when its last use is gone.
  *
  * Theme: html[data-theme] as today. Palette: html[data-palette="evergreen|signal|harbour|plum"], nothing for Campus.
- * Fonts: load Inter as --font-inter and Outfit as --font-outfit in app/layout.tsx, in place of Poppins.
+ * Fonts: load Inter as --font-inter and Outfit as --font-outfit in app/layout.tsx, in place of Poppins. JetBrains Mono
+ * stays, for code text only.
  */
 
 /* Declared on every scheme root, because the build turns light-dark() into variables per element. */
@@ -247,7 +248,8 @@
   --cat-thesis: light-dark(#6b5b00, #cdbb4a);
 }
 
-/* Sizes. Phone first. The page grows at 768, 1024 and 1280 px (Figma: Foundations, Widths and layouts). */
+/* Sizes. Phone first. Everything grows once, at 1024 px. Only the space at the sides has more steps: 16 px, 32 from 768,
+   80 from 1280 (Figma: Foundations, Widths and layouts). */
 :root {
   --radius: 0.625rem;
   --header-height: 3.5rem;
@@ -268,8 +270,12 @@
 }
 @media (width >= 48rem) {
   :root {
-    --header-height: 4.5rem;
     --gutter: 2rem;
+  }
+}
+@media (width >= 64rem) {
+  :root {
+    --header-height: 4.5rem;
     --page-end: 4.5rem;
     --card-pad: 1.25rem;
     --text-display: 4.5rem;
@@ -286,18 +292,13 @@
     --text-number-sm--line-height: 1.75rem;
   }
 }
-@media (width >= 64rem) {
-  :root {
-    --gutter: 2.5rem;
-  }
-}
 @media (width >= 80rem) {
   :root {
     --gutter: 5rem;
   }
 }
 /* Buttons and fields get smaller only where there is a mouse: a tablet keeps 44 px for fingers. */
-@media (width >= 48rem) and (pointer: fine) {
+@media (width >= 64rem) and (pointer: fine) {
   :root {
     --control-sm: 2.25rem;
     --control-md: 2.5rem;
@@ -310,7 +311,8 @@
   }
 }
 
-/* Text sizes: text-display, text-title, text-body, … Add every name to `cn` in lib/utils.ts. */
+/* Text sizes: text-display, text-title, text-body, … Add every name to `cn` in lib/utils.ts.
+   text-code goes with font-mono, only for addresses, commands, formulas and tokens. */
 @theme {
   --text-display: 2.75rem;
   --text-display--line-height: 2.875rem;
@@ -354,6 +356,8 @@
   --text-small--line-height: 1.125rem;
   --text-tiny: 0.75rem;
   --text-tiny--line-height: 1rem;
+  --text-code: 0.8125rem;
+  --text-code--line-height: 1.25rem;
 
   --container-content: 80rem;
   --container-reading: 42.5rem;

@@ -37,6 +37,7 @@ Where Figma and this file disagree:
 - **Calendar file.** Do not write one in the web code. The tool `export_plan` makes it
   (`backend/dtuca/tools/export.py`), so agents can do the same (`AGT-13`).
 - **Shared plan.** The address is `/plan/import#v1…`: it opens the view-only page. Pasted text or a file opens the preview.
+- **Example on the first visit.** It is today's `lib/example-plan.json` (9 courses, 60 ECTS).
 - **Exam length.** "4 hours" stands only inside DTU's own exam text. `get_courses` has no field for it
   (`backend/dtuca/tools/courses.py:421-422` has exam forms and slot only), so do not build one.
 
@@ -102,10 +103,9 @@ reader's system. Without these three changes everyone with a dark system sees it
 
 **`app/layout.tsx`**
 
-- Lines 2 and 12-22: Inter (`--font-inter`) and Outfit (`--font-outfit`) in place of Poppins and JetBrains Mono.
-- Do it in the same change as the tokens: `--font-mono` has no fallback inside `var()`, so without JetBrains Mono every
-  `font-mono` becomes invalid. Remove or redefine it.
-- Line 42: `themeColor: "#030F4F"`. Line 61: the skip link uses `scheme-dark`.
+- Lines 2 and 12-22: Inter (`--font-inter`) and Outfit (`--font-outfit`) in place of Poppins. JetBrains Mono stays, but only
+  for code text: addresses, commands, formulas and tokens (part 4). Do it in the same change as the tokens.
+- Line 42: `themeColor` is `#030F4F` today and becomes `#FFFFFF`. Line 61: the skip link uses `scheme-dark`.
 - Page titles stay as they are (`CRS-12`): the tab says "02451 Introduction to Machine Learning: grades and evaluations · DTU
   Compass", a link preview only "02451 Introduction to Machine Learning".
 
@@ -114,7 +114,7 @@ reader's system. Without these three changes everyone with a dark system sees it
 `knob-on`, `knob-off` and `glide-stretch` (lines 361-399).
 
 **`lib/utils.ts:8-10`**: add `title`, `section`, `card-title`, `number`, `number-sm`, `course`, `control`, `control-lg`,
-`button`, `detail`, `small`, `tiny` to `cn`. Keep the old ones until their last use is gone.
+`button`, `detail`, `small`, `tiny`, `code` to `cn`. Keep the old ones until their last use is gone.
 
 **`tests/tokens.test.mjs`**
 
@@ -195,7 +195,7 @@ the courses below; it stays a normal link with the cursor, so it works without J
 | `text-caption` | `text-small` | 239 / 49 |
 | `text-label` | `text-tiny` | 22 / 13 |
 | `label-mono` | `text-tiny` or `text-small`, in Inter, no capitals | 132 / 34 |
-| `font-mono` | gone | 42 / 19 |
+| `font-mono` | `font-mono` with `text-code` for code text: `/connect`, How it's calculated, the link field in the planner, a new token, the styleguide. Everything else (hours, course codes, numbers, key hints) is Inter | 42 / 19 |
 | `rounded-full` on buttons, fields, tags | `rounded-md` (circles stay round) | 71 / 35 (all uses) |
 | `accent-hcai/mmc/as/cse` | none: no colour per study line | 17 / 6 |
 | `glow` | `ring` | 2 / 1 |
@@ -222,7 +222,9 @@ Same name, new meaning. Check each use:
   the workload word is worked out in three places (`components/course-card.tsx:84`, `course-page.tsx:543`,
   `course-glance.tsx:46`).
 - "Small sample" (under 30 answers) replaces the level word everywhere.
-- A button that stays pressed (Save, Compare) has `aria-pressed`, and its name stays the same.
+- An icon button that stays pressed (Save, Compare) has `aria-pressed`, and its name stays the same. The two buttons with
+  words on the desktop course page change their words (Saved, In compare) and have no `aria-pressed`.
+- `Sample` on Grade bars, Grade chart, Split bar and Answer row is only for our screens. In code these parts take numbers.
 - Sheets on phones and tablets: at most 90% of the height and 640 px wide. The content scrolls, the head and the foot stay.
 - A toast stands above the tab bar or the bottom button, 16 px from both sides, and long text wraps.
 - Failed grade bars are hollow, passed ones solid. The words Failed and Passed stand below in the same seven columns (two and
@@ -240,10 +242,12 @@ Same name, new meaning. Check each use:
 | Width | Layout |
 |---|---|
 | 320 to 767 px | Phone |
-| 768 to 1023 px | Phone, with two columns of course cards |
+| 768 to 1023 px | Phone, with two columns of course cards and 32 px of space on each side |
 | 1024 to 1279 px | Desktop, 32 px of space on each side |
 | from 1280 px | Desktop as drawn, content 1280 px wide |
 
+- Text sizes, the header and the space in cards change once, at 1024 px. So `md:` is only for the side space and the second
+  column of cards, `lg:` for everything else. Buttons and fields get smaller from 1024 px, and only with a mouse.
 - Nothing is dropped on a small screen. A row that does not fit wraps.
 - A heading never breaks inside a word. What stands to the right of it gives way first: the short tag ("Heavy"), then the
   next line.
@@ -283,6 +287,10 @@ Same name, new meaning. Check each use:
 
 Do not rename old keys: people's data is in them. Name every key on the privacy page.
 
+- `plans-deleted` goes. Deleting a plan writes a hidden copy to it today (`planner.tsx:421`, `799`), but the page says "gone for
+  good". Stop writing it, and empty it once when the planner opens.
+- `plans-backup` stays: it keeps a plan that this version of the site can't read. The privacy page says so.
+
 | Address | Note |
 |---|---|
 | `/saved` | New. Last saved first; the order is in the address. A stopped course stays and opens its last year |
@@ -291,6 +299,7 @@ Do not rename old keys: people's data is in them. Name every key on the privacy 
 | `/compare?c=…&differs=1` | `differs` is new |
 | `/connect?client=claude` | New: the picker does not read the address today |
 | `/plans`, `/connect?access=plans`, `/privacy#your-account` | After launch |
+| `/s/{slug}` | After launch. A plan from an account, for anyone with the link (`SHR-08`). There is no such page yet, see part 7 |
 
 Old links keep working: `/random` and `/course/xxxxx` (`SRCH-10`), `/discover` and `/recommender` (`next.config.ts`), and in
 `/search` the keys `xslot`, `xday` (`lib/search-params.ts:13-14`), `like`, `not`, `add` and the sorts `code`, `title`,
@@ -311,6 +320,9 @@ Backend work:
 | Three-week courses in the calendar file, if wanted | `PLAN-08` | Say that only autumn and spring weekly teaching is in the file |
 | One limit for "light workload". A search sets `workload_max` 3.0 (`domain/intent.py`), a card says Light below 3.2 | `SRCH-02` | The filter and the card disagree for some courses |
 | Danish "i foråret" and "i efteråret" in a search. `domain/intent.py` reads only "forår" and "efterår" | `SRCH-01` | The season stays a search word |
+| Course codes in front of a prerequisite text become a group too. Today a sentence with a comma and "or" gives none (`_parse_sentence`, `domain/prereqs.py:97`), so 02451 and 02561 have no groups. Keep the pieces in DTU's order | `CAT-09` | DTU's text, with its codes as links |
+| Filters compare the number the page shows. Today they compare the raw one (`catalogue/search.py:472-476`): 3.12 shows as 3.1 and is missing under "At most 3.1" | `SRCH-02` | Some courses are missing at the edge of a filter |
+| After launch: a page for a shared account plan (`/s/{slug}`), a tool that reads it, and the link in the answers of `set_sharing` and `get_plan`. Today `set_sharing` makes the slug and nobody can see or open it | `SHR-02`, `SHR-08` | Share for an account plan makes the same link as without an account |
 | The words of `domain/formulas.py` ("marked with a dot", "Overworked") changed to the words on How it's calculated, in both languages | `CRS-12` | The page and the tool say different things |
 | A problem report that is deleted also leaves the Discord chat. `purge_feedback` deletes only our own record | `FDB-04` | The privacy page says that the message in the chat stays |
 
@@ -333,6 +345,9 @@ Web work only (the API has it):
 - One date per source in the footer: `data_as_of` has `info`, `grades`, `evals` (`CAT-12`).
 - Similar courses: the same call as today, `recommend_courses` with `basket_codes: [code]` and `limit: 5` (`course-page.tsx:71`).
   The page shows the first four. "More like this" (`/search?like=…`) shows the same list, longer, in the same order.
+- "Fits my week" when you add a course: `search_courses` with `fits_terms` for this one semester, and the plan as it is.
+  "Fits my plan" is the same filter on `/search` and a line on Compare. Both come after launch (`SRCH-04`): on Compare leave the
+  line out until then.
 - ECTS warnings: one row for all semesters. Missing-prerequisite hints: one row per course, four rows, then "Show all".
   "I've taken them" writes `taken-before`.
 
@@ -363,7 +378,11 @@ row. At most four rows, then "Show all".
 | `schedule_unknown` | info | Tip | 41882 has no published time | Open on kurser.dtu.dk |
 | `ects_unknown` | info | Tip | 41E16 has no published ECTS | Open on kurser.dtu.dk |
 
-The fixes are the server's `fix_ops`. Do not work out a check again in the web code (`OPS-02`).
+The fixes are the server's `fix_ops`. Do not work out a check again in the web code (`OPS-02`). A fix button names the course:
+"Move 02561 to autumn 2028".
+
+While a check runs, the old rows stay. If the server does not answer (`planner.tsx:284-297`) they stay too, the box says "We
+can't check your plan right now" with "Try again", and Plan checks has the state "Not checked".
 
 Nothing in a plan changes by itself: a course stays "Taking it now" until the student says something else, also when the
 teaching is over. A course added to a semester that is over starts as Passed.
@@ -380,9 +399,15 @@ teaching is over. A course added to a semester that is over starts as Passed.
 - The server makes the link (`planLink`, `actions.ts:165`) and checks a plan that is opened from one (`checkPlan`). It stores
   nothing. The part after `#` is not sent when the page opens.
 - A link holds the status of each course (planned, taking it now, passed, failed), never the grade (`tools/plans.py:538-540`).
+  Share says so: "They see which courses you passed or failed, but never your grades." If the status leaves the link (part
+  11), this sentence goes too.
+- Grades are taken out twice, in the browser and on the web server (`actions.ts`), before a plan is sent. Only pasted text goes
+  to the server as it is (`parsePaste`), and nothing is stored.
 - A plan that is too big for a link: "This plan is too big for a link. Download it instead."
-- Plans in an account (after launch): the tool `set_sharing` can also show grades to people with the link (`share_grades`). No
-  screen has a switch for it, and the design does not offer it.
+- Plans in an account (after launch): the tool `set_sharing` can also show grades to people with the link (`share_grades`). The
+  design does not offer it. But an assistant can ask for it, so Share then says that grades are shown and has "Hide my
+  grades".
+- An account plan also shows the name from Account. Share says which name that is.
 
 ## 8. Left out on purpose, or later
 
@@ -401,7 +426,7 @@ teaching is over. A course added to a semester that is over starts as Passed.
 | Start from a template | Later | `SHR-05a` (P0) |
 | Setup checklist | Not decided | |
 | Guided tour and video | After launch, made again | |
-| "Ask about this course", assistant | After launch | `AGT-06` |
+| "Ask about this course", assistant | After launch. Today on `/search`, the course page and `/plan`; new on `/plans` | `AGT-06` |
 | Hold to delete a plan | A question window instead | ADR-015 |
 | "Fits my plan" | After launch | `SRCH-04` (P0) |
 | Sign-in, account, approvals, my plans | After launch (built today) | `ACC-03` |
@@ -420,7 +445,8 @@ Every part keeps these (`UX-01`, `UX-02`):
 - Works from 320 px with no sideways page scroll.
 - Colour never works alone: a word, icon or pattern too. Failed grade bars are hollow (hatched today,
   `components/grade-distribution.tsx:119-120`).
-- Every number shows how many it is based on (`UX-05`).
+- The course page shows how many answers or grades a number is based on (`UX-05`). Cards and Compare show it where it is
+  drawn. Fewer than 30: "Small sample" takes the place of the level word.
 - Visible focus: 2px outline, offset 2px.
 - Windows, sheets and menus: focus goes in, Esc and a click outside close, focus goes back to the button that opened it.
 - Tabs and result lists move with arrow keys. ⌘K / Ctrl K opens search. Cmd Z undoes, Shift Cmd Z redoes, not while typing.
@@ -479,10 +505,10 @@ After launch: account, assistant, dark theme.
 
 The new design disagrees with these:
 
-- **`DESIGN.md`, ADR-011, ADR-012** (`DESIGN.md` is the design authority, dark is the reference theme): Poppins and
-  JetBrains Mono; white primary button and no brand-coloured primary; navy; study-line accents and the four-band footer
-  strip; pill buttons and 16px cards (new: 10px); the course page as a grid of tiles (new: four tabs); "No data yet" tiles
-  stay true, check the wording; the grade terrain on Home.
+- **`DESIGN.md`, ADR-011, ADR-012** (`DESIGN.md` is the design authority, dark is the reference theme): Poppins, and
+  JetBrains Mono for more than code; white primary button and no brand-coloured primary; navy; study-line accents and the
+  four-band footer strip; pill buttons and 16px cards (new: 8px and 12px); the course page as a grid of tiles (new: four
+  tabs); "No data yet" tiles stay true, check the wording; the grade terrain on Home.
 - **ADR-014** (DTU's four category colours in the ring): the tokens have other colours and a bar replaces the ring.
 - **ADR-015** (springs, magnetic button, liquid toggle, hold to confirm): the design has no bouncing, and a question window
   instead of holding to delete a plan.
