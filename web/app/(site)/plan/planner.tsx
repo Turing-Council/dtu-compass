@@ -15,11 +15,9 @@ import {
   type AccountPlan,
   type AccountSummary,
   accountOps,
-  addTerms,
   backup,
   canRedo,
   canUndo,
-  cleanPlan,
   DELETED_KEY,
   commit,
   importToAccount,
@@ -28,12 +26,9 @@ import {
   KEY,
   type LocalPlan,
   loadStore,
-  mainTerms,
   MAX_PLANS,
-  newItemId,
   newLocal,
   nextOfferedTerm,
-  ordinal,
   parseStore,
   type Plan,
   planChoices,
@@ -53,18 +48,19 @@ import { type Checked, checkPlan, courseInfo, type Failed, parsePaste, planLink,
 import { DISMISSED_KEY, type Me, progress, remember, REVIEWED_KEY, showSetup } from "@/lib/onboarding";
 import { Board } from "./board";
 import { ProgrammeFields, ProgressCard } from "./programme";
-import { intakeName, type Programme, START_OPTIONS } from "@/lib/programme";
+import type { Programme } from "@/lib/programme";
 import { Setup } from "./setup";
-import { BTN, BTN_PRIMARY, ectsText, FIELD, fill, type Info, issueText, plural, type S, SELECT, summary, termName } from "./shared";
+import { type Check, previewFindings, verdicts } from "@/lib/plan-checks";
+import { addCourseChange, programmeChange, renameChange, targetChange, targetOptions } from "@/lib/plan-changes";
+import { blankPlan, blankStart as startFor, exampleInfo, examplePlan, pastedPlan, planTerms, startOptions } from "@/lib/plan-new";
+import { ectsText, fill, issueText, planFileName, planNotes, plural, type S, type Sync, type SyncState, termName } from "@/lib/plan-text";
+import { type Info, summary } from "@/lib/plan-view";
+import { BTN, BTN_PRIMARY, FIELD, SELECT } from "./shared";
 import EXAMPLE from "@/lib/example-plan.json";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
 const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
-/** `key`: the plan (as posted) the result is for, so a result is never taken for another plan's. */
-export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited"; key?: string };
-
-/** Starts the student can pick: the next autumn and spring terms from today. */
-const starts = (now: Date) => mainTerms(defaultStart(now), START_OPTIONS);
+export type { Check };
 
 /** The planner (PLAN-01…12): plan store, undo/redo, checks, start options and export. `mode="import"`: /plan/import. */
 export default function Planner({ s, a: as, locale, mode, programmes, onReady }: { s: S; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; programmes: Programme[]; onReady?: () => void }) {
@@ -83,7 +79,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
   const [, setReviewed] = useState(false); // re-renders once the review prompt is copied (the flag lives in localStorage)
   // `undo`: "Assistant changed… · Undo" (AGT-08): what Undo restores (`to`), offered while the plan is at version `at`.
   const [open, setOpen] = useState<{ a: AccountPlan; local: LocalPlan; undo?: { to: number; at: number } } | null>(null);
-  const [sync, setSync] = useState<{ id: string | null; state: SyncState; tries?: number; wait?: number } | null>(null);
+  const [sync, setSync] = useState<Sync>(null);
   const [kick, setKick] = useState(0); // a save ended: look again for changes made meanwhile
   const turnBase = useRef<{ id: string; version: number } | null>(null); // the open plan when the assistant's turn began
   const area = useRef<HTMLDivElement>(null);
@@ -384,22 +380,21 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
   const note = (text: string) => <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{text}</p>;
   const notes = (
     <div role="status">
-      {flags.unreadable && note(s.unreadable)}
-      {flags.newer ? note(s.newerStore) : flags.frozen && note(s.otherTab)}
-      {flags.saveFailed && note(s.saveFailed)}
-      {flags.addFailed && !flags.frozen && note(s.saveError)}
-      {sync && NOTES[sync.state] && (sync.id === null || sync.id === open?.a.id) && (
-        <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">
-          {s[NOTES[sync.state]!]}
-          {sync.state === "signedOut" && (
-            <>
-              {" "}
-              <a href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`} className="text-link underline">
-                {s.signInAgain}
-              </a>
-            </>
-          )}
-        </p>
+      {planNotes(flags, sync, open?.a.id).map(
+        (n, i) =>
+          n && (
+            <p key={i} className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">
+              {s[n.key]}
+              {n.signIn && (
+                <>
+                  {" "}
+                  <a href={`/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`} className="text-link underline">
+                    {s.signInAgain}
+                  </a>
+                </>
+              )}
+            </p>
+          ),
       )}
     </div>
   );
@@ -480,8 +475,9 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
   /** "+ Plan" in the requirements: the term is chosen as Explore's "+ Plan" does, the next one the course runs in. */
   function addFromProgramme(code: string, periods: string[]) {
     const term = nextOfferedTerm(periods, new Date(), firstTerm); // the rules count only items from the intake on
-    edit((p) => ({ ...p, items: [...p.items, { item_id: newItemId(p), code, start_term: term, status: "planned" }] }), `+ ${code} · ${tn(term)}`);
-    say(fill(s.added, { code, term: tn(term) }));
+    const change = addCourseChange(s, tn, code, term);
+    edit(change.edit, change.label);
+    say(change.said!);
   }
 
   return (
@@ -565,17 +561,6 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
     </>
   );
 }
-
-type SyncState = "saving" | "retry" | "signedOut" | "gone" | "refused" | "conflict" | "unavailable";
-/** The note each state shows (saving: the toolbar's status line says it). */
-const NOTES: Partial<Record<SyncState, string>> = {
-  retry: "acctRetry",
-  signedOut: "acctSignedOut",
-  gone: "acctGone",
-  refused: "acctRefused",
-  conflict: "acctConflict",
-  unavailable: "acctUnavailable",
-};
 
 /** `plan` with the grades `from` has for the same items (an account plan created from `from`, whose grades call failed). */
 const withGrades = (plan: Plan, from: Plan): Plan => ({
@@ -753,8 +738,8 @@ function Toolbar({
   }, [active.id, claimTitle]);
 
   function rename() {
-    const next = title.trim().slice(0, 120);
-    if (next && next !== plan.title) edit((p) => ({ ...p, title: next }), `“${next}”`);
+    const change = renameChange(plan, title);
+    if (change) edit(change.edit, change.label);
     else setTitle(plan.title);
   }
 
@@ -779,7 +764,7 @@ function Toolbar({
     const blob = new Blob([JSON.stringify(stripGrades(plan), null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${(plan.title || "plan").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "plan"}.json`;
+    a.download = planFileName(plan.title);
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -804,10 +789,7 @@ function Toolbar({
   const versions = active.versions;
   const picked = account ? `acct:${active.id}` : active.id;
   const { total, goal, semesters } = summary(plan, active, info, check.result);
-  const issues = check.result?.issues ?? [];
-  // Courses that clash, counted once per pair (a pair can clash weekly and at the exam).
-  const clashes = new Set(issues.filter((i) => i.code === "schedule_clash" || i.code === "exam_clash").map((i) => [i.item_id, ...i.related].sort().join())).size;
-  const prereqs = issues.filter((i) => i.code.endsWith("_prereq_missing")).length;
+  const { clashes, prereqs } = verdicts(check.result?.issues ?? []);
   return (
     <div className="glass flex flex-col gap-5 rounded-lg border p-5 max-md:gap-3 max-md:p-4 md:p-8">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4 max-md:gap-x-4 max-md:gap-y-3">
@@ -910,15 +892,15 @@ function Toolbar({
           </label>
           <label className="flex w-40 flex-col gap-1">
             <span className="label-mono text-muted-foreground">{s.target}</span>
-            <select className={`${SELECT} h-11`} value={plan.ects_target} onChange={(e) => edit((p) => ({ ...p, ects_target: Number(e.target.value) }), `ECTS ${e.target.value}`)}>
-              {[...new Set([20, 22.5, 25, 27.5, 30, 32.5, 35, plan.ects_target])]
-                .filter((n) => !account || Number.isInteger(n)) // an account plan's target is whole ECTS (edit_plan)
-                .sort((a, b) => a - b)
-                .map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
+            <select className={`${SELECT} h-11`} value={plan.ects_target} onChange={(e) => {
+              const change = targetChange(Number(e.target.value));
+              edit(change.edit, change.label);
+            }}>
+              {targetOptions(plan.ects_target, !!account).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
             </select>
           </label>
           {programmes.length > 0 && (
@@ -928,12 +910,10 @@ function Toolbar({
               programmes={programmes}
               programme={plan.programme ?? null}
               start={plan.start_term}
-              onChange={(v) =>
-                edit(
-                  (p) => ({ ...p, programme: v.programme, start_term: v.start_term }),
-                  v.programme === (plan.programme ?? null) ? intakeName(s, v.start_term) : v.programme ? (programmes.find((x) => x.code === v.programme)?.name ?? v.programme) : s.prog_noProgramme,
-                )
-              }
+              onChange={(v) => {
+                const change = programmeChange(s, programmes, plan, v);
+                edit(change.edit, change.label);
+              }}
             />
           )}
         </div>
@@ -1055,7 +1035,7 @@ function Verdict({ warn, children }: { warn: boolean; children: React.ReactNode 
 
 /** First visit and "New plan": from a programme template, blank, or an import (ACC-01: always a new plan). */
 function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; setup: boolean; programmes: Programme[]; onCreate: (p: Plan, label: string) => boolean | Promise<boolean>; onCancel?: () => void }) {
-  const options = useMemo(() => starts(new Date()), []);
+  const options = useMemo(() => startOptions(defaultStart(new Date())), []);
   const [list, setList] = useState<Template[] | "failed" | null>(null);
   const [tpl, setTpl] = useState("");
   const [tplStart, setTplStart] = useState(options.find((t) => t.endsWith("autumn")) ?? options[0]);
@@ -1098,11 +1078,9 @@ function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCan
       if (isFailed(res)) return setMsg(res.error === "limited" ? s.limited : s.paused);
       if (!res.items.length) return setMsg(s.importNone);
       const start = options[0];
-      const terms = res.items.map((i) => i.term).filter((t): t is string => !!t).sort((a, b) => ordinal(a) - ordinal(b));
-      const items = res.items.map((i, n) => ({ item_id: `i${n + 1}`, code: i.code, start_term: i.term ?? start, status: i.status, ...(i.grade != null ? { grade: i.grade } : {}) }));
-      const plan = cleanPlan({ title: s.untitled, start_term: terms[0] ?? start, ects_target: 30, items });
-      if (!plan) return setMsg(s.importNone);
-      setPreview({ plan, warnings: res.items.some((i) => !i.term) ? [fill(s.pasteNoTerm, { term: tn(start) })] : [], fromLink: false, label: s.importH });
+      const pasted = pastedPlan(res.items, s.untitled, start);
+      if (!pasted) return setMsg(s.importNone);
+      setPreview({ plan: pasted.plan, warnings: pasted.noTerm ? [fill(s.pasteNoTerm, { term: tn(start) })] : [], fromLink: false, label: s.importH });
     } finally {
       setBusy(false);
     }
@@ -1184,7 +1162,7 @@ function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCan
           className={card}
           onSubmit={(e) => {
             e.preventDefault();
-            onCreate({ title: blankTitle.trim() || s.untitled, programme: blankProgramme, start_term: blankStart, ects_target: 30, items: [] }, s.create);
+            onCreate(blankPlan(blankTitle, s.untitled, blankProgramme, blankStart), s.create);
           }}
         >
           <h3 className="font-semibold">{s.blank}</h3>
@@ -1201,7 +1179,7 @@ function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCan
               start={blankStart}
               onChange={(v) => {
                 setBlankProgramme(v.programme);
-                setBlankStart(v.programme || options.includes(v.start_term) ? v.start_term : options[0]);
+                setBlankStart(startFor(v, options));
               }}
             />
           )}
@@ -1270,27 +1248,9 @@ type ExampleProps = { s: S; locale: "en" | "da"; tn: (t: string) => string; star
 const Example = (props: ExampleProps) => <ExampleBoard {...props} example={EXAMPLE} />;
 
 function ExampleBoard({ s, locale, tn, start, full, onCreate, example }: ExampleProps & { example: ExampleData }) {
-  const years = Number(start.slice(0, 4)) - Number(example.plan.start_term.slice(0, 4));
-  const plan = useMemo<Plan>(
-    () => ({
-      title: s.exampleTitle,
-      programme: example.plan.programme,
-      start_term: addTerms(example.plan.start_term, 6 * years),
-      ects_target: example.plan.ects_target,
-      items: example.plan.items.map((i) => ({ ...i, status: "planned" as const, start_term: addTerms(i.start_term, 6 * years) })),
-    }),
-    [s.exampleTitle, years, example],
-  );
-  const info = useMemo<Info>(
-    () =>
-      Object.fromEntries(
-        Object.entries(example.courses).map(([code, c]) => [
-          code,
-          { code, title: locale === "da" ? c.title_da : c.title_en, ects: c.ects, slots: c.slots, schedule_groups: c.schedule_groups, periods: c.offered_periods, weeks: c.duration_weeks, span: c.span_periods },
-        ]),
-      ),
-    [locale, example],
-  );
+  const year = start.slice(0, 4); // only the year moves it: another term of the same year keeps the same plan
+  const plan = useMemo(() => examplePlan(example, s.exampleTitle, year), [s.exampleTitle, year, example]);
+  const info = useMemo(() => exampleInfo(example, locale), [locale, example]);
   const local = useMemo(() => newLocal(plan, "example", s.exampleLabel, 0), [plan, s.exampleLabel]);
   const go = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault();
@@ -1369,9 +1329,8 @@ function Preview({
   useEffect(() => {
     void checkPlan(stripGrades(plan)).then((r) => setChecked(isFailed(r) ? "failed" : r), () => setChecked("failed"));
   }, [plan]);
-  const terms = [...new Set(plan.items.map((i) => i.start_term))].sort((a, b) => ordinal(a) - ordinal(b));
-  const found = checked && checked !== "failed" ? checked.issues.filter((i) => i.severity !== "info") : [];
-  const errors = found.filter((i) => i.severity === "error").length;
+  const terms = planTerms(plan);
+  const { found, errors, warnings: hints } = previewFindings(checked === "failed" ? null : checked);
   return (
     <section aria-labelledby="preview-h" className="glass mt-8 rounded-lg border p-5">
       <p className="label-mono text-muted-foreground">{s.previewH}</p>
@@ -1392,7 +1351,7 @@ function Preview({
           s.previewUnchecked
         ) : found.length ? (
           <>
-            <p>{fill(s.previewIssues, { problems: plural(s, "problems", errors), warnings: plural(s, "warnings", found.length - errors) })}</p>
+            <p>{fill(s.previewIssues, { problems: plural(s, "problems", errors), warnings: plural(s, "warnings", hints) })}</p>
             <ul className="mt-1 list-disc pl-5 text-muted-foreground">
               {found.slice(0, 5).map((i, n) => (
                 <li key={n} className="[overflow-wrap:anywhere]">

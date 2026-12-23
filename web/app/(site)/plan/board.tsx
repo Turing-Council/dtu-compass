@@ -9,13 +9,17 @@ import { startMove } from "@/components/motion/move";
 import { Switch } from "@/components/motion/switch";
 import { useInViewOnce } from "@/components/motion/use-in-view-once";
 import { MoveTransition } from "@/components/motion/view-transition";
-import { alternatives, assignAlternatives, HALVES, slotCell, slotTimes } from "@/lib/format";
-import { addTerms, applyOps, type FixOp, GRADES, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, semesterOf, type Status, STATUSES, stripGrades, termAt } from "@/lib/plan";
+import { HALVES, slotTimes } from "@/lib/format";
+import { GRADES, isMain, type Item, type LocalPlan, type Plan, type Status, STATUSES, stripGrades, termAt } from "@/lib/plan";
 import { type CategoryKind, itemCategories } from "@/lib/programme";
 import { type CourseInfo, type Failed, fillTerm, findCourses, type Issue } from "./actions";
 import { DRAG_CSS, dragCard } from "./board-drag";
-import type { Check } from "./planner";
-import { BTN, ectsText, fill, HATCH, type Info, issueText, itemShares, itemTerms, PHONE, type S, SELECT, summary } from "./shared";
+import { addCourseChange, type Change, fixChange, gradeChange, keepChange, moveChange, removeChange, statusChange } from "@/lib/plan-changes";
+import { type Check, checkRows, checkStatus, clashPairs, fillFits, issuesFor as issuesOf, problemsOf, semesterProblems } from "@/lib/plan-checks";
+import { ectsText, fill, fixText, gradeText, issueText, type S } from "@/lib/plan-text";
+import { cardFacts, type Info, itemTerms, laterTerms, moveTargets, nextSemesterEnd, offeredIn, pastSemesters, semesterEcts, semesterGroups, sheetTerms, summary } from "@/lib/plan-view";
+import { weekGrid } from "@/lib/plan-week";
+import { BTN, HATCH, PHONE, SELECT } from "./shared";
 
 type Edit = (fn: (p: Plan) => Plan, label: string) => void;
 /** Where keyboard focus goes after the next render: a moved card (`glide`: it moved in a view transition), or the term a card was removed from. */
@@ -113,9 +117,9 @@ export function Board({
   };
   const { terms, ects, total, goal } = summary(plan, local, info, check.result);
   const issues = check.result?.issues ?? [];
-  const issuesFor = (id: string) => issues.filter((x) => x.item_id === id || x.related.includes(id));
-  const semesters = [...new Set(terms.map(semesterOf))].map((sem) => terms.filter((t) => semesterOf(t) === sem));
-  const later = [1, 2, 3, 4, 5, 6].map((n) => addTerms(terms.at(-1)!, n)).filter((t) => !/(jul|aug)$/.test(t) || local.summer);
+  const issuesFor = (id: string) => issuesOf(issues, id);
+  const semesters = semesterGroups(terms);
+  const later = laterTerms(terms.at(-1)!, local.summer);
   const [sheet, setSheet] = useState<{ item: string; term: string } | null>(null);
   // The card ids on the board at the last render, per plan: a card not among them was just added. Children's layout
   // effects read it before this effect updates it; none on first render or after switching plans.
@@ -125,18 +129,10 @@ export function Board({
   });
   const isNew = (id: string) => seen.current?.plan === local.id && !seen.current.ids.has(id);
   const addInfo = (c: CourseInfo) => setInfo((old) => (old[c.code] ? old : { ...old, [c.code]: c }));
-  const semesterEcts = (term: string) => [...ects].filter(([t]) => semesterOf(t) === semesterOf(term)).reduce((a, [, n]) => a + n, 0);
-  const problems = issues.filter((i) => i.severity !== "info");
-  const issueSemester = (i: Issue) => {
-    const t = i.term ?? plan.items.find((x) => x.item_id === i.item_id)?.start_term;
-    return t ? semesterOf(t) : null;
-  };
+  const problems = problemsOf(issues);
   // Phones (D6): one vertical timeline of every semester; a semester folds to one line (ECTS, issues), and the ones
   // already over start folded. Wider screens always show every semester.
-  const [folded, setFolded] = useState(() => {
-    const now = ordinal(termAt(new Date()));
-    return new Set(semesters.filter((g) => ordinal(g.at(-1)!) < now).map((g) => g[0]));
-  });
+  const [folded, setFolded] = useState(() => new Set(pastSemesters(semesters, termAt(new Date()))));
   const [checksToggled, setChecksOpen] = useState<boolean | null>(null);
   const checksOpen = checksToggled ?? problems.length > 0;
   const checksId = useId();
@@ -229,11 +225,11 @@ export function Board({
               key={group[0]}
               ctx={ctx}
               group={group}
-              sum={semesterEcts(group[0])}
+              sum={semesterEcts(ects, group[0])}
               addInfo={addInfo}
               folded={folded.has(group[0])}
               onFold={(to) => fold(group[0], to)}
-              issues={problems.filter((i) => issueSemester(i) === semesterOf(group[0])).length}
+              issues={semesterProblems(issues, plan, group[0])}
             />
           ))}
           {!readOnly && (
@@ -254,13 +250,6 @@ export function Board({
       {!readOnly && <div aria-hidden className="h-16 md:hidden" />}
     </>
   );
-}
-
-/** The 3-week period after the next main term: adding a semester shows its main term and its January or June. */
-function nextSemesterEnd(last: string): string {
-  let t = addTerms(last, 1);
-  while (!isMain(t)) t = addTerms(t, 1);
-  return addTerms(t, 1);
 }
 
 /** Semester ECTS against the target; past it, the bar runs on, hatched, and says by how much (PLAN-05, PLAN-06). */
@@ -303,7 +292,7 @@ function Semester({
   onFold: (to: boolean) => void;
   issues: number;
 }) {
-  const { s, tn, plan, edit, say, locale } = ctx;
+  const { s, tn, plan, locale } = ctx;
   const bodyId = useId();
   // `wipe`: opened by a click, so the grid wipes in once (keyboard-opened UI doesn't animate, DESIGN.md § Motion).
   const [week, setWeek] = useState<{ wipe: boolean } | null>(null);
@@ -321,8 +310,7 @@ function Semester({
 
   function add(c: CourseInfo, term: string) {
     addInfo(c);
-    edit((p) => ({ ...p, items: [...p.items, { item_id: newItemId(p), code: c.code, start_term: term, status: "planned" }] }), `+ ${c.code} · ${tn(term)}`);
-    say(fill(s.added, { code: c.code, term: tn(term) }));
+    apply(ctx, addCourseChange(s, tn, c.code, term));
   }
 
   async function open(kind: "add" | "fill", term: string, e: MouseEvent<HTMLButtonElement>) {
@@ -337,7 +325,7 @@ function Semester({
     const res = await fillTerm(stripGrades(plan), term).catch((): Failed => ({ error: "unavailable" }));
     if ("error" in res) return setSuggest(res.error === "limited" ? s.limited : s.paused);
     // Don't suggest a course that takes the semester more than 5 ECTS over the target (PLAN-05's own margin).
-    const fits = res.filter((c) => c.ects == null || sum + c.ects <= plan.ects_target + 5);
+    const fits = fillFits(res, sum, plan.ects_target);
     setSuggest(fits.length ? { list: fits, over: res.length - fits.length } : res.length ? fill(s.fillOver, { n: res.length }) : s.fillNone);
   }
 
@@ -546,19 +534,7 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
   const button = useRef<HTMLButtonElement>(null);
   const self = useRef<HTMLLIElement>(null);
   const c = info[item.code];
-  const spanned = itemTerms(item, info);
-  const k = spanned.indexOf(term);
-  const shares = itemShares(item, info);
-  const share = shares.get(term);
-  const whole = [...shares.values()].reduce((a, b) => a + b, 0);
-  const problems = issuesFor(item.item_id).filter((x) => x.severity !== "info");
-  const clashIssue = problems.find((x) => CLASHES.has(x.code));
-  const clash = !!clashIssue;
-  const clashSlot = clashIssue?.slot ?? clashIssue?.exam_slot;
-  // The slots this course is taught in, in this term's season (autumn E…, spring F…); none in the 3-week periods.
-  const season = period(term) === "autumn" ? "E" : period(term) === "spring" ? "F" : null;
-  const slots = season ? [...new Set(c?.slots.filter((x) => x[0] === season))] : [];
-  const worst = problems.some((x) => x.severity === "error") ? "error" : problems.length ? "warning" : null;
+  const { spanned, part: k, share, whole, slots, issues: problems, clash, clashSlot, worst } = cardFacts(item, term, info, issuesFor(item.item_id));
   const offered = (t: string) => offeredIn(c, t);
   useEffect(() => {
     const hit = k === 0 && claim({ item: item.item_id });
@@ -663,14 +639,12 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
             <label className="flex min-w-0 flex-1 items-center justify-between gap-2 text-caption">
               {s.moveTo}
               <select className={`${SELECT} min-w-0 flex-1`} value={to} onChange={(e) => setTo(e.target.value)}>
-                {[...new Set([item.start_term, ...terms])]
-                  .sort((a, b) => ordinal(a) - ordinal(b))
-                  .map((t) => (
-                    <option key={t} value={t}>
-                      {tn(t)}
-                      {offered(t) ? "" : ` (${s.notOffered})`}
-                    </option>
-                  ))}
+                {moveTargets(item.start_term, terms).map((t) => (
+                  <option key={t} value={t}>
+                    {tn(t)}
+                    {offered(t) ? "" : ` (${s.notOffered})`}
+                  </option>
+                ))}
               </select>
             </label>
             <button type="button" className={`${BTN} h-9 pointer-coarse:min-h-11`} onClick={move} disabled={to === item.start_term}>
@@ -690,23 +664,25 @@ function ItemCard({ ctx, item, term }: { ctx: Ctx; item: Item; term: string }) {
 const Wrap = ({ ref, ...props }: React.ComponentProps<"button"> & { ref?: React.Ref<HTMLButtonElement> }) =>
   props.type ? <button ref={ref} {...props} /> : <div {...(props as React.ComponentProps<"div">)} />;
 
-const offeredIn = (c: CourseInfo | undefined, t: string) => !c?.periods.length || c.periods.includes(period(t));
+/** Makes a change: one undo step, and its announcement. */
+function apply(ctx: Ctx, change: Change) {
+  ctx.edit(change.edit, change.label);
+  if (change.said) ctx.say(change.said);
+}
 
 function moveItem(ctx: Ctx, item: Item, to: string) {
-  const { s, tn, edit, say } = ctx;
-  edit((p) => applyOps(p, [{ type: "update", item_id: item.item_id, start_term: to }]), `${item.code} → ${tn(to)}`);
-  say(fill(s.moved, { code: item.code, term: tn(to) }));
+  apply(ctx, moveChange(ctx.s, ctx.tn, item, to));
 }
 
 /** Status, the private grade, Keep and Remove: inline on wide screens, in the bottom sheet on phones. */
 function ItemActions({ ctx, item, onRemove }: { ctx: Ctx; item: Item; onRemove: () => void }) {
-  const { s, edit, say } = ctx;
+  const { s } = ctx;
   const row = "flex items-center justify-between gap-2 text-caption max-md:min-h-11 max-md:text-body";
   return (
     <>
       <label className={row}>
         {s.status}
-        <select className={SELECT} value={item.status} onChange={(e) => edit((p) => patch(p, item.item_id, { status: e.target.value as Status }), `${item.code}: ${s[e.target.value]}`)}>
+        <select className={SELECT} value={item.status} onChange={(e) => apply(ctx, statusChange(s, item, e.target.value as Status))}>
           {STATUSES.map((st) => (
             <option key={st} value={st}>
               {s[st]}
@@ -720,12 +696,12 @@ function ItemActions({ ctx, item, onRemove }: { ctx: Ctx; item: Item; onRemove: 
           <select
             className={SELECT}
             value={item.grade ?? ""}
-            onChange={(e) => edit((p) => patch(p, item.item_id, { grade: e.target.value === "" ? null : Number(e.target.value) }), `${item.code}: ${s.grade}`)}
+            onChange={(e) => apply(ctx, gradeChange(s, item, e.target.value === "" ? null : Number(e.target.value)))}
           >
             <option value="">{s.noGrade}</option>
             {GRADES.map((g) => (
               <option key={g} value={g}>
-                {g === 0 ? "00" : g === 2 ? "02" : g}
+                {gradeText(g)}
               </option>
             ))}
           </select>
@@ -733,7 +709,7 @@ function ItemActions({ ctx, item, onRemove }: { ctx: Ctx; item: Item; onRemove: 
       )}
       <div className="flex flex-wrap gap-2">
         {item.suggested && (
-          <button type="button" className={`${BTN} h-8 pointer-coarse:min-h-11`} onClick={() => edit((p) => patch(p, item.item_id, { suggested: false }), `${item.code}: ${s.keep}`)}>
+          <button type="button" className={`${BTN} h-8 pointer-coarse:min-h-11`} onClick={() => apply(ctx, keepChange(s, item))}>
             {s.keep}
           </button>
         )}
@@ -742,8 +718,7 @@ function ItemActions({ ctx, item, onRemove }: { ctx: Ctx; item: Item; onRemove: 
           className={`${BTN} h-8 pointer-coarse:min-h-11`}
           onClick={() => {
             onRemove();
-            edit((p) => applyOps(p, [{ type: "remove", item_id: item.item_id }]), `− ${item.code}`);
-            say(fill(s.removed, { code: item.code }));
+            apply(ctx, removeChange(s, item));
           }}
         >
           {fill(s.remove, { code: item.code })}
@@ -788,13 +763,9 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
     const term = document.querySelector<HTMLElement>(`[data-term="${CSS.escape(t.term ?? "")}"]`);
     return (isMain(t.term ?? "") ? term?.closest("section")?.querySelector<HTMLElement>("h2 > button") : term?.querySelector<HTMLElement>("h3")) ?? true;
   }
-  const all = item ? [...new Set([item.start_term, ...terms])].sort((x, y) => ordinal(x) - ordinal(y)) : [];
+  const all = item ? moveTargets(item.start_term, terms) : [];
   // The term before, its own and the next two in reach; the rest behind "More terms", in time order around them (T9).
-  const here = item ? Math.max(all.indexOf(item.start_term), 0) : 0;
-  const lo = Math.max(0, here - 1);
-  const earlier = all.slice(0, lo);
-  const near = all.slice(lo, here + 3);
-  const later = all.slice(here + 3);
+  const { earlier, near, later } = sheetTerms(all, item?.start_term ?? "");
   const row = (t: string) =>
     item && (
       <li key={t}>
@@ -873,21 +844,6 @@ function Sheet({ ctx, at, onClose }: { ctx: Ctx; at: { item: string; term: strin
   );
 }
 
-function patch(p: Plan, id: string, change: Partial<Item>): Plan {
-  return {
-    ...p,
-    items: p.items.map((i) => {
-      if (i.item_id !== id) return i;
-      const next = { ...i, ...change };
-      if (next.grade == null || next.status !== "passed") delete next.grade;
-      if (!next.suggested) delete next.suggested;
-      return next;
-    }),
-  };
-}
-
-const CLASHES = new Set(["schedule_clash", "exam_clash"]);
-
 /**
  * Progressive enhancement: a dashed orange curve on the right of a term between two of its courses that clash. The
  * cards' "Clash · slot" line carries the meaning; this is decoration (aria-hidden), measured from the DOM after each
@@ -897,13 +853,7 @@ function ClashLinks({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
   const svg = useRef<SVGSVGElement>(null);
   const [paths, setPaths] = useState<string[]>([]);
   // One curve per pair, however many clash issues (weekly, exam; one per side) name it.
-  const pairs = ids.flatMap((id) =>
-    ctx
-      .issuesFor(id)
-      .filter((x) => CLASHES.has(x.code) && x.item_id === id)
-      .flatMap((x) => x.related.filter((r) => ids.includes(r)).map((r) => [id, r].sort().join(">"))),
-  );
-  const key = [...new Set(pairs)].join(" ");
+  const key = clashPairs(ids.flatMap((id) => ctx.issuesFor(id)), ids).join(" ");
   useLayoutEffect(() => {
     const list = svg.current?.parentElement;
     if (!list || !key) return setPaths([]);
@@ -1059,51 +1009,12 @@ function AddCourse({ s, label, unroll, onPick, onClose }: { s: S; label: string;
 function Week({ ctx, group, wipe }: { ctx: Ctx; group: string[]; wipe: boolean }) {
   const { s, plan, info, tn, locale } = ctx;
   const weekId = useId();
-  const main = group.find(isMain)!;
-  const inMain = plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(main));
-  const cells = new Map<string, string[]>();
-  const maybe = new Map<string, string[]>(); // cells of the alternatives not taken
-  const unknown: string[] = [];
-  const season = main.endsWith("spring") ? "F" : "E";
-  const add = (to: Map<string, string[]>, key: string, code: string) => {
-    const list = to.get(key) ?? [];
-    if (!list.includes(code)) to.set(key, [...list, code]);
-  };
-  const courses: { code: string; alts: string[][] }[] = [];
-  for (const i of inMain) {
-    const c = info[i.code];
-    const alts = alternatives(c?.slots ?? [], c?.schedule_groups, season).map((g) =>
-      g.map((s) => slotCell(s)!).map((x) => `${x.day}-${x.half}`),
-    );
-    if (!alts.length) unknown.push(i.code);
-    else if (!courses.some((x) => x.code === i.code)) courses.push({ code: i.code, alts });
-  }
-  const pick = assignAlternatives(courses.map((x) => x.alts));
-  const used = new Set<string>();
-  const chosen = courses.map(() => 0);
-  if (pick) pick.forEach((n, k) => (chosen[k] = n));
-  else {
-    // No overlap-free assignment: it is a clash. Courses with one schedule first, then the first free alternative.
-    const order = courses.map((_, k) => k).sort((a, b) => courses[a].alts.length - courses[b].alts.length || a - b);
-    for (const k of order) {
-      const free = courses[k].alts.findIndex((g) => g.every((key) => !used.has(key)));
-      chosen[k] = Math.max(free, 0);
-      courses[k].alts[chosen[k]].forEach((key) => used.add(key));
-    }
-  }
-  courses.forEach(({ code, alts }, k) => {
-    for (const key of alts[chosen[k]]) add(cells, key, code);
-    if (alts.length > 1) for (const key of alts.flat()) if (!alts[chosen[k]].includes(key)) add(maybe, key, code);
-  });
-  const evening = [...cells.keys(), ...maybe.keys()].some((k) => k.endsWith("-2"));
-  const halves = evening ? [0, 1, 2] : [0, 1];
+  const { main, cells, maybe, unknown, halves, short } = weekGrid(plan, info, group);
   const days = locale === "da" ? ["Man", "Tir", "Ons", "Tor", "Fre"] : ["Mon", "Tue", "Wed", "Thu", "Fri"];
   const time = (h: number) => (h === 2 ? s.evening : HALVES[h]);
-  const short = group.filter((t) => !isMain(t));
   // Opened by a click: the grid wipes in from the left once (globals.css week-wipe). The class stays put, so the check's
   // re-renders never replay it.
   const grow = wipe ? "animate-[week-wipe_220ms_var(--ease-out)_both]" : "";
-  const lane = short.map((t) => [t, plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(t)).map((i) => i.code)] as const);
   const Cell = ({ codes, or = [] }: { codes: string[]; or?: string[] }) => (
     <>
       {codes.join(", ")}
@@ -1185,7 +1096,7 @@ function Week({ ctx, group, wipe }: { ctx: Ctx; group: string[]; wipe: boolean }
         <div className="mt-3 border-t pt-2">
           <p className="label-mono text-muted-foreground">{s.shortLane}</p>
           <ul className="mt-1 flex flex-col gap-1">
-            {lane.map(([t, codes]) => (
+            {short.map(({ term: t, codes }) => (
               <li key={t} className={`flex flex-wrap gap-x-3 rounded-sm px-1.5 py-1 text-caption ${codes.length > 1 ? "border-2 border-destructive" : ""}`} style={codes.length > 1 ? HATCH : undefined}>
                 <span className="label-mono w-28 text-muted-foreground">{tn(t)}</span>
                 <span className="font-mono">{codes.join(", ") || "—"}</span>
@@ -1205,36 +1116,15 @@ function Week({ ctx, group, wipe }: { ctx: Ctx; group: string[]; wipe: boolean }
  * course with a link to the card and offers "Apply fix" (the issue's fix_ops, one undo step), only on fresh results.
  */
 function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Check; id: string; open: boolean; setOpen: (o: boolean) => void }) {
-  const { s, plan, info, tn, edit, say, locale } = ctx;
+  const { s, plan, info, tn, locale } = ctx;
   const code = (id: string | null) => plan.items.find((i) => i.item_id === id)?.code ?? "";
-  const issues = (check.result?.issues ?? []).filter((i) => i.severity !== "info" || i.item_id);
-  const groups = new Map<string, Issue[]>();
-  for (const i of issues) {
-    const key = i.term ?? plan.items.find((x) => x.item_id === i.item_id)?.start_term ?? "";
-    groups.set(key, [...(groups.get(key) ?? []), i]);
-  }
-  const order = [...groups.keys()].sort((a, b) => (a ? ordinal(a) : Infinity) - (b ? ordinal(b) : Infinity));
-  const fresh = check.state === "idle";
-  const stale = !!check.result && (check.state === "paused" || check.state === "offline" || check.state === "limited");
-  const status = check.state === "paused" ? s.paused : check.state === "offline" ? s.offline : check.state === "limited" ? s.limited : check.state === "busy" && !check.result ? s.checking : null;
-  const problems = issues.filter((i) => i.severity !== "info").length;
+  const { groups, problems } = checkRows(check.result, plan);
+  const { fresh, stale, status } = checkStatus(check);
 
-  function fixLabel(ops: FixOp[]): string {
-    return ops
-      .map((o) =>
-        o.type === "update"
-          ? fill(s.fixMove, { code: code(o.item_id ?? null), term: tn(o.start_term ?? "") })
-          : o.type === "remove"
-            ? fill(s.fixRemove, { code: code(o.item_id ?? null) })
-            : fill(s.fixAdd, { code: o.code ?? "", term: tn(o.start_term ?? "") }),
-      )
-      .join(" · ");
-  }
-  function apply(i: Issue) {
-    const moved = i.fix_ops.find((o) => o.type === "update")?.item_id;
-    if (moved) ctx.aim({ item: moved });
-    edit((p) => applyOps(p, i.fix_ops, Object.fromEntries(Object.values(info).map((c) => [c.code, c.span]))), fixLabel(i.fix_ops));
-    say(fill(s.fixed, { what: fixLabel(i.fix_ops) }));
+  function fix(i: Issue) {
+    const change = fixChange(s, tn, plan, info, i);
+    if (change.moved) ctx.aim({ item: change.moved });
+    apply(ctx, change);
   }
 
   return (
@@ -1268,16 +1158,16 @@ function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Check; id:
           ))}
         </div>
       ) : (
-        status && <p className="mt-3 rounded-md border border-dashed px-3 py-2 text-caption font-normal">{status}</p>
+        status && <p className="mt-3 rounded-md border border-dashed px-3 py-2 text-caption font-normal">{s[status]}</p>
       )}
       {stale && <p className="mt-2 text-caption font-normal">{s.stale}</p>}
       <div id={`${id}-list`} className={open ? "" : "max-lg:hidden"}>
       {check.result && problems === 0 && !stale && <p className="mt-3 text-caption font-normal">{s.allClear}</p>}
       {check.result?.truncated && <p className="mt-3 text-caption font-normal">{s.truncated}</p>}
       <div className={`mt-3 flex flex-col gap-3 transition-opacity duration-150 ${fresh ? "" : "opacity-80"}`}>
-        {order.map((term) => (
-          <Group key={term || "plan"} title={term ? tn(term) : s.wholePlan} count={groups.get(term)!.length}>
-            {groups.get(term)!.map((i, n) => (
+        {groups.map(({ term, issues }) => (
+          <Group key={term || "plan"} title={term ? tn(term) : s.wholePlan} count={issues.length}>
+            {issues.map((i, n) => (
               <li key={`${i.code}-${i.item_id}-${n}`} className="rounded-lg border bg-glass px-3 py-2">
                 <p className="flex items-start gap-2 text-caption">
                   <Marker severity={i.severity} />
@@ -1297,8 +1187,8 @@ function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Check; id:
                     </button>
                   )}
                   {i.fix_ops.length > 0 && (
-                    <button type="button" className={`${BTN} h-auto min-h-9 py-1 text-left pointer-coarse:min-h-11`} disabled={!fresh} onClick={() => apply(i)}>
-                      {fill(s.applyFix, { what: fixLabel(i.fix_ops) })}
+                    <button type="button" className={`${BTN} h-auto min-h-9 py-1 text-left pointer-coarse:min-h-11`} disabled={!fresh} onClick={() => fix(i)}>
+                      {fill(s.applyFix, { what: fixText(s, tn, code, i.fix_ops) })}
                     </button>
                   )}
                 </div>
