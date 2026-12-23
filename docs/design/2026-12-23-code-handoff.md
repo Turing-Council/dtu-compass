@@ -476,6 +476,8 @@ teaching is over. A course added to a semester that is over starts as Passed.
   passed or failed" and "Show my grades". Grades need the first one: switching grades on switches it on, switching it off takes
   the grades out. Today a link always holds the status and never a grade (`tools/plans.py:538-540`).
 - A switch makes a new link at once. A link that is already sent stays as it was, and Share says so.
+- A shared plan without the status shows no status anywhere: no word on a course, the ring filled in one way (all solid), and no line
+  "Solid: passed. Striped: planned."
 - Whoever copies a plan starts with every course as "planned", also when the owner showed more. "This is my own plan" keeps the
   status and the grades, for moving a plan to another browser.
 - Everywhere else grades are taken out twice, in the browser and on the web server (`actions.ts`), before a plan is sent. Only
