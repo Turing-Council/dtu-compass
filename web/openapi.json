@@ -620,6 +620,18 @@
           "grade_state": {
             "$ref": "#/components/schemas/GradeState"
           },
+          "grade_students": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every grade and pass/fail result of the course over all terms (get_courses stats.grade.students): the sample behind avg_grade and pass_pct, not students per term. Null when hidden or no data.",
+            "title": "Grade Students"
+          },
           "grading_scale": {
             "anyOf": [
               {
@@ -794,6 +806,7 @@
           "grading_scale",
           "discontinued",
           "grade_state",
+          "grade_students",
           "avg_grade",
           "pass_pct",
           "fail_pct",
@@ -6000,6 +6013,18 @@
           "grade_state": {
             "$ref": "#/components/schemas/GradeState"
           },
+          "grade_students": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every grade and pass/fail result of the course over all terms (get_courses stats.grade.students): the sample behind avg_grade and pass_pct, not students per term. Null when hidden or no data.",
+            "title": "Grade Students"
+          },
           "grading_scale": {
             "anyOf": [
               {
@@ -6179,6 +6204,7 @@
           "grading_scale",
           "discontinued",
           "grade_state",
+          "grade_students",
           "avg_grade",
           "pass_pct",
           "fail_pct",

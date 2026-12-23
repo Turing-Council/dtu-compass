@@ -1229,6 +1229,11 @@ export interface components {
              */
             fits_terms?: string[] | null;
             grade_state: components["schemas"]["GradeState"];
+            /**
+             * Grade Students
+             * @description Every grade and pass/fail result of the course over all terms (get_courses stats.grade.students): the sample behind avg_grade and pass_pct, not students per term. Null when hidden or no data.
+             */
+            grade_students: number | null;
             /** Grading Scale */
             grading_scale: string | null;
             /** Language */
@@ -3229,6 +3234,11 @@ export interface components {
              */
             fits_terms?: string[] | null;
             grade_state: components["schemas"]["GradeState"];
+            /**
+             * Grade Students
+             * @description Every grade and pass/fail result of the course over all terms (get_courses stats.grade.students): the sample behind avg_grade and pass_pct, not students per term. Null when hidden or no data.
+             */
+            grade_students: number | null;
             /** Grading Scale */
             grading_scale: string | null;
             /** Language */

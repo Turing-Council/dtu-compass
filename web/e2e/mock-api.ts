@@ -72,6 +72,7 @@ function hit(c: S["CourseOut"]): S["CourseHit"] {
     grading_scale: c.grading_scale,
     discontinued: c.discontinued,
     grade_state: s.grade.state,
+    grade_students: s.grade.students,
     avg_grade: s.grade.avg_grade,
     pass_pct: s.grade.pass_pct,
     fail_pct: s.grade.fail_pct,

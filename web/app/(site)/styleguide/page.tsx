@@ -85,6 +85,7 @@ const SAMPLE_HIT: CourseHit = {
   fail_pct: 10,
   feedback: null,
   grade_state: "ok",
+  grade_students: 1176,
   grading_scale: "7-step scale",
   language: ["English"],
   learning: null,

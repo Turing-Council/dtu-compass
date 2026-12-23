@@ -388,3 +388,14 @@ def test_summary_values(snap: Snapshot) -> None:
     assert summary["avg_grade"].mean == pytest.approx(7.0)
     empty = run(snap, summary=True, f={"languages": ["Klingon"]}).summary
     assert empty is not None and empty["rating"].mean is None
+
+
+def test_a_hit_carries_the_sample_behind_average_and_pass_rate() -> None:
+    # CRS-02: the word for these two needs every grade of the course, not students per term.
+    s = snapshot(
+        offering("01001", stats=stats(avg=8.0, fail=10.0, students=25)),
+        offering("01002", stats=stats(hidden=True)),
+        offering("02001"),
+    )
+    got = {h.code: (h.grade_students, h.students_per_term) for h in run(s).items}
+    assert got == {"01001": (100, 25), "01002": (None, None), "02001": (None, None)}

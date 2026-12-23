@@ -287,6 +287,11 @@ class CourseHit(BaseModel):
     grading_scale: str | None
     discontinued: bool
     grade_state: GradeState  # "hidden" (<= 3 students) is not "no_data"
+    grade_students: int | None = Field(
+        description="Every grade and pass/fail result of the course over all terms (get_courses "
+        "stats.grade.students): the sample behind avg_grade and pass_pct, not students per term. "
+        "Null when hidden or no data."
+    )
     avg_grade: float | None
     pass_pct: float | None
     fail_pct: float | None
@@ -370,6 +375,7 @@ def hit(
         grading_scale=o.grading_scale,
         discontinued=o.discontinued,
         grade_state=o.stats.grade.state,
+        grade_students=o.stats.grade.total_students,
         avg_grade=r.avg_grade,
         pass_pct=r.pass_pct,
         fail_pct=r.fail_pct,
