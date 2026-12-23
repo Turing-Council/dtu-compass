@@ -10,8 +10,8 @@ cosine to that input.
 Left out: the basket itself, near-duplicates (a cosine to any basket course of at least
 ``duplicate_cosine``, calibrated per model: renamed or cloned courses), point-lock courses (credit
 overlap with a basket course, in either direction), and whatever the shared ``CourseFilter`` drops
-(REC-03). A course is named once: of two versions with the same title the closer one stays, and none
-when it is the title of a basket course (``_title_key``).
+(REC-03). A course is named once: of two versions with the same title the one most students take
+stays, and none when it is the title of a basket course (``_title_key``).
 Pure given the snapshot and the text vector; paging reuses the search cursor.
 """
 
@@ -118,11 +118,11 @@ def _title_key(title: str | None) -> str | None:
     return " ".join(words)
 
 
-def _once(snap: Snapshot, basket: list[str], ranked: list[str]) -> list[str]:
-    """``ranked`` without the courses whose title a basket course or an earlier one already has."""
+def _once(snap: Snapshot, basket: list[str], codes: list[str]) -> list[str]:
+    """``codes`` without the courses whose title a basket course or an earlier one already has."""
     seen = {_title_key(snap.latest[b].title_en) for b in basket if b in snap.latest}
     out = []
-    for code in ranked:
+    for code in codes:
         key = _title_key(snap.latest[code].title_en)
         if key is None or key not in seen:
             out.append(code)
@@ -213,8 +213,8 @@ def recommend(
             continue
         candidates.append(c)
     ties = most_taken_first(snap, candidates)  # the order among equal scores (SRCH-06)
-    ranked = sorted(ties, key=lambda c: -score[emb.index[c]])
-    order = _once(snap, basket, ranked)  # before paging, so totals and pages agree
+    versions = _once(snap, basket, ties)  # before ranking: the version most students take stays
+    order = sorted(versions, key=lambda c: -score[emb.index[c]])
 
     fp = _fingerprint(req, fit)
     start = decode_offset(req.cursor, snap.release_id, fp) if req.cursor else 0

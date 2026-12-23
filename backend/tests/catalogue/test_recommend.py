@@ -81,15 +81,40 @@ def test_a_course_is_named_once(embedder: FakeEmbedder) -> None:
         ("C1", "Databases", "data storage"),
     )
     page = run(snap, embedder, basket=["A1"])
-    assert codes(page) == ["B1", "C1"] and page.total == 2  # the closer version stays
+    assert codes(page) == ["B1", "C1"] and page.total == 2  # one of the two versions
     assert [p.code for p in page.items[0].breakdown] == ["A1"]  # REC-04 as before
     # the next page starts where the first ended: nothing twice, nothing missing
     first = run(snap, embedder, basket=["A1"], limit=1)
     second = run(snap, embedder, basket=["A1"], limit=1, cursor=first.next_cursor)
     assert codes(first) + codes(second) == ["B1", "C1"] and second.next_cursor is None
-    # the closer version fails the filter: the other one is listed
+    # that version fails the filter: the other one is listed
     without = run(snap, embedder, basket=["A1"], filter={"within_codes": ["B2", "C1"]})
     assert sorted(codes(without)) == ["B2", "C1"]
+
+
+def test_of_two_versions_the_one_most_students_take_stays(embedder: FakeEmbedder) -> None:
+    """62T22 (no term, 6 students) hid 62533 (every spring, 11 students) when it was closer."""
+    title = "Applied Machine Learning and Big Data"
+    offs = (
+        offering("A1", title_en="Statistics", text=CourseText(description="data models")),
+        offering(
+            "B1",
+            title_en=title,
+            text=CourseText(description="data models"),
+            stats=stats(students=6),
+        ),
+        offering(
+            "B2",
+            title_en=title,
+            text=CourseText(description="pipelines"),
+            stats=stats(students=11),
+        ),
+    )
+    snap = snapshot(*offs, embeddings=recs_for(embedder, offs))
+    assert codes(run(snap, embedder, basket=["A1"])) == ["B2"]
+    # the filter decides first: the other version when only that one passes
+    only = run(snap, embedder, basket=["A1"], filter={"within_codes": ["B1"]})
+    assert codes(only) == ["B1"]
 
 
 @pytest.mark.parametrize("vectorless", [False, True])
