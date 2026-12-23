@@ -25,6 +25,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
 from dtuca.db.models import Plan, PlanItem
+from dtuca.domain.plan import extras_from_json, extras_json
 from dtuca.domain.terms import Period, parse_term, realign_year
 from dtuca.tools.plans import PlanItemIn, PlanJsonIn
 from dtuca.tools.registry import ToolCtx, ToolError, tool
@@ -368,11 +369,15 @@ def get_shared_plan(ctx: ToolCtx, inp: GetSharedPlanIn) -> GetSharedPlanOut:
     if any(i.suggested for i in items):
         notes.append("Items marked suggested are electives to swap for the student's own pick.")
     start = str(wanted) if wanted else plan.start_term
+    extras = extras_from_json(plan.extras_json)
+    if stored and wanted:
+        extras = extras.moved(lambda t: realign_year(t, stored, wanted))
     plan_json = PlanJsonIn(
         programme=plan.programme_code,
         start_term=start,
         tags=[],
         ects_target=float(plan.ects_target),
+        **extras_json(extras),
         items=[
             PlanItemIn(
                 item_id=i.item_id,

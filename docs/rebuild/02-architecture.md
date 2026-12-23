@@ -114,7 +114,7 @@ app_user(id uuid, idp_subject unique, display_name, programme_code, start_term, 
 web_session(id, user_id, refresh_token_enc, expires_at, auth_time)  -- cookie holds only the opaque id
 plan(id uuid, owner_id, title, description, programme_code, start_term, visibility[private|unlisted|public],
      slug unique (random ≥96 bits, base62, resettable), share_grades bool, forked_from_id, template_kind[null|starter|curated],
-     tags text[], ects_target smallint default 30, star_count, fork_count, hidden_at, version int, created_at, updated_at)
+     tags text[], ects_target smallint default 30, extras_json null, star_count, fork_count, hidden_at, version int, created_at, updated_at)
 plan_item(plan_id, item_id, course_code, start_term, span_periods, status[planned|enrolled|passed|failed], grade smallint null, suggested bool, position)
 plan_version(plan_id, version, items_json, meta_json, actor_user_id, actor_kind[web|assistant|mcp], client_id, created_at)
 pending_approval(id, plan_id, action[publish|unlist|share_grades|delete|edit], change_json, requested_by_kind, client_id, expires_at,
@@ -131,6 +131,7 @@ feedback(id uuid, created_at, source[web|mcp], category[data_issue|bug|idea|assi
 How the requirements map onto these tables:
 - **`term` format:** strings like `2027-autumn`, `2028-jan`, `2028-spring`, `2028-jun`, `2028-jul`, `2028-aug`. The domain module defines their order. A `plan_item` occupies `span_periods` consecutive periods starting at `start_term`, and ECTS are split across them by duration (PLAN-12).
 - **`plan_version`:**
+  - `plan.extras_json` holds what a plan has besides courses (today only `thesis`; NULL when nothing) as one value that every path passes on whole: `domain.plan.Extras`, `PlanExtras` in the tools, `Extras` in `web/lib/plan.ts`. A version keeps it in `meta_json.extras`, only when there is any.
   - Every write stores a full snapshot of the plan after the change. Plans are tiny (under 60 items), so this costs almost nothing.
   - **Undo** means restoring version N−1, or any listed version (PLAN-10).
   - The **"Assistant changed…" bar** is the diff between two versions (AGT-08).
@@ -209,7 +210,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 
 **Schema rules** (checked in CI against OpenAI strict mode and one small open model):
 - **Flat inputs.** No nested unions. Alternatives are sibling optional fields with an "exactly one of" check, e.g. `plan_id` / `plan_json` / `plan_link`.
-- **Small op set.** `edit_plan` has 5 op types, each a flat object with a `type` field: `add`, `remove`, `update`, `set_meta`, `replace_items`.
+- **Small op set.** `edit_plan` has 7 op types, each a flat object with a `type` field: `add`, `remove`, `update`, `set_meta`, `replace_items`, `set_thesis`, `remove_thesis`.
 - **Shared filter.** `CourseFilter` is one flat object shared by `search_courses`, `recommend_courses` and the web UI.
 
 **Entry points generated from the registry:**
@@ -253,7 +254,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 | `get_courses(codes[1..100], academic_year?, detail=summary\|stats\|full)` | Batch course lookup | **`detail=full`:** at most 10 codes. Adds teachers with `person_id`, prerequisite OR-groups, `unlocks` (subsequent courses), `replaced_by` (successor of a discontinued course), `available_years`, and from M4 the k-anonymous `often_planned_with` and `planned_by_count`. <br>**`academic_year`:** returns that year's offering. <br>**Replaces:** `get_course` and `compare_courses`. |
 | `recommend_courses(basket_codes[]?, interests_text?, filter, limit, cursor?)` | The full recommender | 50/50 basket and text weighting, per-input breakdown, exclusions, and a `prereqs_unlocked` summary. <br>**Rank inside a list:** use `within_codes`. <br>**Fill several terms in one call:** use `fits_terms[]` and `prereqs_met`; each result says which terms it fits. <br>**Replaces:** `find_similar_courses`. |
 | `validate_plan(plan_id \| plan_json \| plan_link, groups?)` | Runs all PLAN-05 checks | **Returns:** the normalised plan (so it also decodes a plan link), issues with `fix_ops`, and ECTS totals per term (the target is checked per semester). <br>**`groups`:** optional list of `{label, codes[]}` (labels unique; a map would not pass strict mode), e.g. categories an agent read from the study regulations, gives ECTS sums per group. **`requirements`:** when the plan's programme and intake are covered (CAT-16, ADR-014), ECTS per programme category and group, each item's category, and the elective-cap issues; progress, not a graduation verdict. <br>**Access:** `plan_id` only on `/mcp`, for the owner. |
-| `make_plan_link(plan_json)` | Returns `{url, issues}` | **URL:** `…/plan/import#v1.<base64url(deflate(json))>`. The plan is in the URL fragment, which browsers don't send in HTTP requests, so it never reaches our CDN or access logs. The import page decodes it in the browser and validates it with a POST that carries no grades. <br>**Stripped and capped:** grades are always removed; at most 100 items, 4 KB compressed, 64 KB inflated; titles and descriptions are length-capped plain text. |
+| `make_plan_link(plan_json, include_status=false, include_grades=false)` | Returns `{url, issues, includes_status, includes_grades}` | **URL:** `…/plan/import#v1.<base64url(deflate(json))>`. The plan is in the URL fragment, which browsers don't send in HTTP requests, so it never reaches our CDN or access logs. The import page decodes it in the browser and validates it with a POST that carries no grades. <br>**Results only by choice (SHR-01):** every item is `planned` without grades unless the owner asks for `include_status`, or `include_grades` (which brings the status along); a failed attempt with a retake is left out. An assistant sets them only when the student asked for exactly that. <br>**Capped:** at most 100 items, 4 KB compressed, 64 KB inflated; titles and descriptions are length-capped plain text. |
 | `parse_study_planner_text(text≤20k)` | Turns a studieplan.dtu.dk paste into items | **Returns:** `items[] {code, term, status, grade?}` plus the lines it didn't recognise (REC-06). |
 | `parse_search_intent(text≤300)` | Turns a sentence ("something with ML, not too heavy, autumn") into search filters by keyword rules (no model, `POST`) | **Returns:** `query_untrusted`, `mode`, `filter` (for `search_courses` / `recommend_courses`), `chips[] {field, value, text_untrusted}` for the UI to edit, `needs_plan`, `unmatched_untrusted[]` (the student's own words, SEC-06). Search and recommend items also carry `reasons[]` (`fits_terms`, `prereqs_met`, `study_line`, `well_rated` / `light_workload` with `votes`, `similar_to`): the proactive Explore rows are `search_courses` / `recommend_courses` calls with the matching filter and sort. |
 | `get_shared_plan(slug \| template_id, start_term?)` | Read a public or link-only plan or a template | **`start_term`:** returns it shifted to that start (whole years, realigned for the other semester, with flags); works without sign-in. <br>**Output:** text is `*_untrusted`; grades only if the owner shares them. |
@@ -270,8 +271,8 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 | `get_me()` | Your profile and plans | Programme, start term, locale, plus a summary of your plans (id, title, version, visibility). <br>**Replaces:** `list_my_plans`. |
 | `update_me(programme?, start_term?, locale?)` | Change low-risk profile fields | Display name and opt-ins stay web-only. |
 | `get_plan(plan_id, history=false, diff_against_version? \| diff_against_plan_id?)` | Plan with validation and pending approvals | **`history=true`:** lists versions. <br>**`diff_against_*`:** compares with an earlier version or another of your plans (PLAN-09). |
-| `create_plan(title, programme?, start_term?, from_template_id? \| from_plan_id? \| from_shared_slug? \| from_plan_json? \| from_plan_link?)` | Create a plan | **Sources:** blank, from a template, a duplicate of your own plan, a fork of a shared plan (records `forked_from`), or from plan JSON or a link (e.g. built anonymously or from `parse_study_planner_text`). <br>**Copy rules:** see §5.2. |
-| `edit_plan(plan_id, ops[1..100], expect_version?, message?, return_plan=false)` | Atomic batch of changes | **Ops:** <br>• `add {code, start_term, status?, grade?, suggested?}` returns new `item_id`s <br>• `remove {item_id}` <br>• `update {item_id, start_term?, status?, grade?, suggested?}` <br>• `set_meta {title?, description?, programme?, start_term?, tags?, ects_target?}` <br>• `replace_items {items[]}` <br>**Semantics:** see §5.2. |
+| `create_plan(title, programme?, start_term?, from_template_id? \| from_plan_id? \| from_shared_slug? \| from_plan_json? \| from_plan_link?, as_copy?)` | Create a plan | **Sources:** blank, from a template, a duplicate of your own plan, a fork of a shared plan (records `forked_from`), or from plan JSON or a link (e.g. built anonymously or from `parse_study_planner_text`). <br>**Copy rules:** see §5.2. |
+| `edit_plan(plan_id, ops[1..100], expect_version?, message?, return_plan=false)` | Atomic batch of changes | **Ops:** <br>• `add {code, start_term, status?, grade?, suggested?}` returns new `item_id`s <br>• `remove {item_id}` <br>• `update {item_id, start_term?, status?, grade?, suggested?}` <br>• `set_meta {title?, description?, programme?, start_term?, tags?, ects_target?}` <br>• `replace_items {items[]}` <br>• `set_thesis {start_term, ects}` and `remove_thesis {}` (at most one thesis; not in a BSc or BEng programme) <br>**Semantics:** see §5.2. |
 | `restore_plan_version(plan_id, version, expect_version)` | Undo or redo for agents | |
 | `star_plan(slug, starred)` | Star or unstar a plan | |
 | `set_sharing(plan_id, visibility?, share_grades?, reset_link?)` | All sharing changes in one tool | **Owner approval:** from an agent, making a plan public or unlisted, or turning on `share_grades`, creates one `pending_approval` for the whole call, which the agent approves with `decide_approval` after asking the student (ADR-013); the owner's own web session applies it directly. <br>**Applied directly:** making a plan private, turning grades off and resetting the link, because they only reduce exposure. A call mixing both waits for approval as a whole. <br>**Replaces:** `set_plan_visibility`. |
@@ -300,7 +301,8 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
   - The description is dropped; the title is kept as plain text.
   - `forked_from` is recorded.
   - Hidden plans (`hidden_at`) are refused.
-- **Plan JSON or link.** Grades in the input are rejected, and statuses are accepted as given (they come from the student or their agent).
+- **Plan JSON.** Grades in the input are rejected, and statuses are accepted as given (they come from the student or their agent).
+- **Plan link.** It may be someone else's plan, so every status is reset to `planned` and grades are dropped (SHR-03). `as_copy=false` keeps what the link holds, for the student's own plan.
 
 **Limits** (SEC-03): at most 100 items per plan, 20 plans per user and a 64 KB request body.
 

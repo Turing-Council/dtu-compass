@@ -61,13 +61,19 @@ def test_inputs_are_flat(d: reg.ToolDef) -> None:
             assert node["additionalProperties"] is False
     # Shape: the root holds scalars, scalar lists, one object level (the shared filter, a plan)
     # and lists of flat objects (plan items, groups, ops); a flat object holds scalars and
-    # scalar lists only; a one-level object may also hold lists of flat objects.
+    # scalar lists only; a one-level object may also hold lists of flat objects, and a plan its one
+    # flat `thesis` object or null (PLAN-13).
     for prop in schema["properties"].values():
         for sub in prop.get("anyOf", [prop]):
             sub = resolve(schema, sub)
             if sub.get("type") == "object":
-                for inner in sub["properties"].values():
+                for name, inner in sub["properties"].items():
                     inner = resolve(schema, inner)
+                    if name == "thesis":
+                        thesis = next(x for x in inner["anyOf"] if x != _NULL)
+                        flat = resolve(schema, thesis)["properties"].values()
+                        assert all(_is_scalar_or_scalars(schema, p) for p in flat)
+                        continue
                     if inner.get("type") == "array" and _is_object(schema, inner["items"]):
                         flat = resolve(schema, inner["items"])["properties"].values()
                         assert all(_is_scalar_or_scalars(schema, p) for p in flat)

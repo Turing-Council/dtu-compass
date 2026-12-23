@@ -45,7 +45,7 @@ export function RequirementsPanel({
               {ects(c.planned_ects, locale)} / {ects(c.required_ects, locale)} ECTS
             </span>
           </h3>
-          {c.groups.length === 0 && c.kind === "thesis" && <p className="mt-3 text-caption text-muted-foreground">{s.prog_notPlaced}</p>}
+          {c.kind === "thesis" && c.planned_ects === 0 && <p className="mt-3 text-caption text-muted-foreground">{s.prog_notPlaced}</p>}
           <ul className="divide-y">
             {/* What is still to do comes first. */}
             {[...c.groups].sort((a, b) => Number(a.met) - Number(b.met)).map((g) => (

@@ -16,6 +16,7 @@ import {
   type AccountSummary,
   accountOps,
   addTerms,
+  asCopy,
   backup,
   canRedo,
   canUndo,
@@ -23,6 +24,7 @@ import {
   DELETED_KEY,
   commit,
   importToAccount,
+  isPlanLink,
   current,
   defaultStart,
   KEY,
@@ -1092,7 +1094,8 @@ function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCan
     setBusy(true);
     setMsg("");
     try {
-      const linked = await readImport(text);
+      const read = await readImport(text);
+      const linked = read && isPlanLink(text) ? asCopy(read) : read; // SHR-03; a JSON file is the student's own
       if (linked) return setPreview({ plan: { ...linked, title: linked.title || s.untitled }, warnings: [], fromLink: true, label: s.importH });
       const res = await parsePaste(text).catch((): Failed => ({ error: "unavailable" }));
       if (isFailed(res)) return setMsg(res.error === "limited" ? s.limited : s.paused);
@@ -1472,7 +1475,7 @@ function ImportLink({ s, locale, tn, prefix, full, onAdd, notes }: { s: S; local
     void decode();
     async function decode() {
       const p = location.hash.length > 4 ? await readImport(location.hash.slice(1)) : null;
-      setPlan(p ? { ...p, title: p.title || s.untitled } : "none");
+      setPlan(p ? { ...asCopy(p), title: p.title || s.untitled } : "none"); // SHR-03
     }
   }, [s.untitled]);
   if (plan === null) return <p className="mt-6 min-h-96 text-muted-foreground">{s.loading}</p>;

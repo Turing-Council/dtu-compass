@@ -28,7 +28,15 @@ from sqlalchemy.orm import Session
 
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
 from dtuca.db import models as m
-from dtuca.domain.plan import Issue, Plan, PlanItem, PlanReport, Status
+from dtuca.domain.plan import (
+    Issue,
+    Plan,
+    PlanItem,
+    PlanReport,
+    Status,
+    extras_json,
+    without_results,
+)
 from dtuca.domain.planedit import (
     MAX_OPS,
     Applied,
@@ -44,15 +52,20 @@ from dtuca.domain.terms import Term, parse_term
 from dtuca.tools import plan_store as store
 from dtuca.tools.plans import (
     IssueOut,
+    PlanExtras,
     PlanItemIn,
     PlanJsonIn,
     SevenStep,
     TermEctsOut,
+    ThesisEcts,
     check_plan,
+    check_thesis,
     decode_plan_link,
+    extras_of,
     issue_counts,
     issue_out,
     normalise_plan,
+    takes_thesis,
 )
 from dtuca.tools.programmes import RequirementsOut
 from dtuca.tools.registry import CallerKind, ToolCtx, ToolError, missing_scope_fix, tool
@@ -84,7 +97,7 @@ class ItemOut(_Model):
     suggested: bool
 
 
-class PlanDetailOut(_Model):
+class PlanDetailOut(PlanExtras):
     plan_id: str
     version: int = Field(description="Pass as expect_version to edit_plan to detect other edits.")
     title_untrusted: str
@@ -144,6 +157,10 @@ class DiffOut(_Model):
     removed: list[ItemRefOut]
     changed: list[ItemChangeOut]
     meta_changed: list[str] = Field(description="Names of title, description, ... that changed.")
+    extras_changed: list[FieldChangeOut] = Field(
+        description="What changed besides courses: `thesis.start_term` and `thesis.ects`, old or "
+        "new null when the thesis was added or removed."
+    )
 
 
 class ResolvedIssueOut(_Model):
@@ -179,7 +196,7 @@ class GetPlanOut(PlanDetailOut):
 
 
 def _plan(doc: Doc) -> Plan:
-    return Plan(doc.items, float(doc.meta.ects_target))
+    return Plan(doc.items, float(doc.meta.ects_target), doc.extras)
 
 
 def _checked(snap: Snapshot, doc: Doc) -> tuple[PlanReport, RequirementsOut | None]:
@@ -218,6 +235,9 @@ def _diff_out(d: Diff) -> DiffOut:
             for c in d.changed
         ],
         meta_changed=list(d.meta_changed),
+        extras_changed=[
+            FieldChangeOut(field=f.field, old=f.old, new=f.new) for f in d.extras_changed
+        ],
     )
 
 
@@ -236,6 +256,7 @@ def _detail(plan: m.Plan, doc: Doc) -> dict[str, Any]:
         "forked_from_id": str(plan.forked_from_id) if plan.forked_from_id else None,
         "created_at": plan.created_at,
         "updated_at": plan.updated_at,
+        **extras_json(doc.extras),
         "items": [
             ItemOut(
                 item_id=i.item_id,
@@ -562,12 +583,12 @@ class GetPlanIn(_Model):
     "get_plan",
     f"""
     Read one of your plans: details, items (with item_id, grades included: they are private), the
-    validation `issues` as they are now (each with `fix_ops` you can pass to edit_plan), ECTS per
-    term, `requirements` (progress in the plan's MSc programme when its `programme` is a code from
-    get_dataset_info `programmes`, as in validate_plan; else null) and `pending_approvals`
-    (sharing or delete requests waiting for the student). `history=true` lists versions (who
-    changed what, when). `diff_against_version=N` shows what changed from version N to now;
-    `diff_against_plan_id` compares with another of your plans.
+    master's `thesis` if there is one, the validation `issues` as they are now (each with `fix_ops`
+    you can pass to edit_plan), ECTS per term, `requirements` (progress in the plan's MSc programme
+    when its `programme` is a code from get_dataset_info `programmes`, as in validate_plan; else
+    null) and `pending_approvals` (sharing or delete requests waiting for the student).
+    `history=true` lists versions (who changed what, when). `diff_against_version=N` shows what
+    changed from version N to now; `diff_against_plan_id` compares with another of your plans.
     Use `version` as `expect_version` when you edit. Needs `plans:read`.
     Typical sequence: get_me -> get_plan -> edit_plan -> get_plan(history=true) to review.
     {_UNTRUSTED}
@@ -647,6 +668,13 @@ class CreatePlanIn(_Model):
     from_plan_link: str | None = Field(
         default=None, max_length=8192, description="A make_plan_link URL."
     )
+    as_copy: bool | None = Field(
+        default=None,
+        description="true: every item starts as planned, without grades. Default: true for "
+        "from_plan_link (it may be someone else's plan), false for from_plan_json and "
+        "from_plan_id. false with from_plan_link keeps the statuses and grades the link holds: "
+        "only for the student's own plan. A template or a shared plan is always a copy.",
+    )
 
     @model_validator(mode="after")
     def _one_source(self) -> Self:
@@ -663,31 +691,25 @@ class CreatePlanIn(_Model):
         ]
         if len(given) > 1:
             raise ValueError(f"give at most one source, not {', '.join(given)}")
+        if self.as_copy is False and given and given[0] in ("from_template_id", "from_shared_slug"):
+            raise ValueError(f"{given[0]} is always a copy: leave as_copy out")
         return self
 
 
-def _copied(items: list[PlanItem]) -> tuple[PlanItem, ...]:
-    """Items of a shared plan or template: planned, no grade (AGT-08, PRIV-02)."""
-    return tuple(
-        PlanItem(i.item_id, i.code, i.start_term, i.span_periods, Status.PLANNED, None, i.suggested)
-        for i in items
-    )
-
-
 def _from_json(snap: Snapshot, inp: CreatePlanIn, raw: PlanJsonIn) -> Doc:
-    if any(i.grade is not None for i in raw.items):
+    """The plan of ``from_plan_json`` or ``from_plan_link``. Only a link may hold grades (the owner
+    put them there); they are kept only for ``as_copy=false``, the student's own plan (SHR-03)."""
+    linked = inp.from_plan_link is not None
+    if not linked and any(i.grade is not None for i in raw.items):
         raise ToolError(
             "grades_not_accepted",
             "The plan JSON contains grades.",
             "Remove the grade fields; add grades afterwards with edit_plan on the new plan.",
             status=422,
         )
-    plan = normalise_plan(snap, raw)
-    items = tuple(
-        PlanItem(i.item_id, i.code, i.start_term, i.span_periods, i.status, None, r.suggested)
-        for i, r in zip(plan.items, raw.items, strict=True)
-    )
     programme = inp.programme or raw.programme
+    plan = normalise_plan(snap, raw.model_copy(update={"programme": programme}))
+    copy = linked if inp.as_copy is None else inp.as_copy
     _check_programme(snap, programme)
     meta = Meta(
         inp.title,
@@ -697,7 +719,7 @@ def _from_json(snap: Snapshot, inp: CreatePlanIn, raw: PlanJsonIn) -> Doc:
         tuple(raw.tags),
         _whole(raw.ects_target),
     )
-    return Doc(meta, items)
+    return Doc(meta, without_results(plan.items) if copy else plan.items, plan.extras)
 
 
 @tool(
@@ -706,12 +728,15 @@ def _from_json(snap: Snapshot, inp: CreatePlanIn, raw: PlanJsonIn) -> Doc:
     Create a new plan, always private with grades not shared. Sources (give at most one):
     nothing (blank); `from_template_id` (a starter template from list_templates, shifted to
     `start_term`); `from_plan_id` (duplicate your own plan: items, statuses and grades kept);
-    `from_shared_slug` (fork a shared plan); `from_plan_json` or `from_plan_link` (e.g. one you
-    built with parse_study_planner_text or make_plan_link; statuses are kept, grades are refused:
-    add them later with edit_plan). Copies of a template or shared plan start with every item
-    `planned`, no grades, no description or tags, and remember where they came from. `title` is
-    always yours. At most 20 plans per account, 100 items per plan. Returns the plan as get_plan
-    does, with its validation issues. Needs `plans:write`.
+    `from_shared_slug` (fork a shared plan); `from_plan_json` (e.g. one you built with
+    parse_study_planner_text; statuses are kept, grades are refused: add them later with
+    edit_plan); `from_plan_link` (a make_plan_link URL; every item starts as `planned` without
+    grades, because the link may be someone else's plan). `as_copy=false` with a link keeps the
+    statuses and grades it holds: only when the student says that it is their own plan. Copies of a
+    template or shared plan start with every item `planned`, no grades, no description or tags, and
+    remember where they came from. A `thesis` always comes along. `title` is always yours. At most
+    20 plans per account, 100 items per plan. Returns the plan as get_plan does, with its validation
+    issues. Needs `plans:write`.
     Typical sequence: list_templates -> create_plan(from_template_id, start_term) -> get_plan ->
     edit_plan with the issues' fix_ops.
     {_UNTRUSTED}
@@ -767,6 +792,7 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
                 )
                 for i in shared.items
             ),
+            extras_of(shared.plan_json),
         )
         forked = UUID(shared.template_id)
     elif inp.from_plan_json is not None or inp.from_plan_link is not None:
@@ -787,7 +813,8 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
                     old.meta.tags,
                     old.meta.ects_target,
                 ),
-                old.items,
+                without_results(old.items) if inp.as_copy else old.items,
+                old.extras,
             )
         elif inp.from_shared_slug is not None:
             src = s.scalar(
@@ -817,9 +844,11 @@ def create_plan(ctx: ToolCtx, inp: CreatePlanIn) -> GetPlanOut:
                     (),
                     old.meta.ects_target,
                 ),
-                _copied(list(old.items)),
+                without_results(old.items),  # AGT-08, PRIV-02
+                old.extras,
             )
             forked = src.id
+        check_thesis(snap, doc.meta.programme, doc.extras)  # `programme` may be another one now
         store.lock_user(s, ctx)
         plan = store.create(s, ctx, doc, forked_from=forked)
         if forked:
@@ -841,6 +870,8 @@ _ALLOWED: dict[str, set[str]] = {
     "update": {"item_id", "start_term", "status", "grade", "clear_grade", "suggested"},
     "set_meta": {"title", "description", "programme", "start_term", "tags", "ects_target"},
     "replace_items": {"items"},
+    "set_thesis": {"start_term", "ects"},
+    "remove_thesis": set(),
 }
 _REQUIRED: dict[str, set[str]] = {
     "add": {"code", "start_term"},
@@ -848,6 +879,8 @@ _REQUIRED: dict[str, set[str]] = {
     "update": {"item_id"},
     "set_meta": set(),
     "replace_items": {"items"},
+    "set_thesis": {"start_term", "ects"},
+    "remove_thesis": set(),
 }
 
 
@@ -855,7 +888,9 @@ class OpIn(_Model):
     """One change. Every field is optional here; `type` decides which apply. A field that does
     not apply to the type must be left out or null."""
 
-    type: Literal["add", "remove", "update", "set_meta", "replace_items"]
+    type: Literal[
+        "add", "remove", "update", "set_meta", "replace_items", "set_thesis", "remove_thesis"
+    ]
     item_id: str | None = Field(
         default=None, max_length=32, description="remove, update: the item (from get_plan)."
     )
@@ -863,7 +898,8 @@ class OpIn(_Model):
     start_term: str | None = Field(
         default=None,
         max_length=12,
-        description="add, update: the term, e.g. 2027-autumn. set_meta: the plan's first term.",
+        description="add, update: the term, e.g. 2027-autumn. set_meta: the plan's first term. "
+        "set_thesis: the semester it starts in, YYYY-autumn or YYYY-spring.",
     )
     status: Literal["planned", "enrolled", "passed", "failed"] | None = Field(
         default=None, description="add (default planned), update."
@@ -893,6 +929,7 @@ class OpIn(_Model):
         max_length=100,
         description="replace_items: the whole new item list (item_id kept when given).",
     )
+    ects: ThesisEcts | None = Field(default=None, description="set_thesis: 30, 32.5 or 35.")
 
     def given(self) -> dict[str, Any]:
         """The fields that carry a value; null means "not given" (strict-mode clients send null
@@ -935,8 +972,8 @@ class EditPlanIn(_Model):
     expect_version: int | None = Field(
         default=None,
         ge=1,
-        description="The plan version you based this on. Optional for add, remove and update "
-        "only; required with set_meta or replace_items.",
+        description="The plan version you based this on. Required with set_meta or "
+        "replace_items, optional for the other ops.",
     )
     message: str | None = Field(
         default=None, max_length=200, description="Why, in a few words (shown in the history)."
@@ -990,6 +1027,7 @@ def _apply(snap: Snapshot, doc: Doc, ops: list[Op]) -> Applied:
             known_code=lambda c: c in snap.all_codes,
             known_programme=lambda c: c in snap.study_lines,
             span_of=lambda c: (o.span_periods if (o := snap.latest.get(c)) else None) or 1,
+            takes_thesis=lambda programme: takes_thesis(snap, programme),
         )
     except OpsRejected as e:
         raise _ops_rejected(e) from e
@@ -1042,18 +1080,21 @@ def _outcome(
     suggested?}} (new item_ids come back in `new_item_ids`); `remove` {{item_id}} (an item that is
     already gone is ignored); `update` {{item_id, start_term?, status?, grade? or clear_grade?,
     suggested?}}; `set_meta` {{title?, description?, programme?, start_term?, tags?,
-    ects_target?}}; `replace_items` {{items[]}} (the whole list). Ops run in order. Only structural
+    ects_target?}}; `replace_items` {{items[]}} (the whole list, the thesis stays); `set_thesis`
+    {{start_term, ects}} (the one master's thesis, autumn or spring, ects 30, 32.5 or 35; replaces
+    the one there is; MSc programmes or a plan without a programme only); `remove_thesis` {{}}. Ops
+    run in order. Only structural
     mistakes fail the batch (unknown course code, malformed term, unknown item_id, more than 100
     items): `errors` lists each failing op with a fix, and nothing is applied. Clashes, missing
     prerequisites and ECTS are not errors: `new_issues` and `resolved_issues` show what this change
     caused or fixed, each issue with `fix_ops` (the same op shapes). `expect_version` (from
-    get_plan) is optional for add, remove and update and required for set_meta and replace_items;
-    a mismatch fails with `version_conflict`: re-read and retry. This tool cannot change
-    visibility, sharing or deletion (set_sharing, delete_plan). From the built-in assistant, a batch
-    with set_meta on a plan that is not private is not applied: it returns `status:
-    "pending_approval"` (see next_steps). Needs `plans:write`; at most 5 write calls a second, so
-    batch. To fill a term: recommend_courses or search_courses with `filter.fits_terms` and
-    `filter.prereqs_met` and this plan_id, then one edit_plan with the `add` ops.
+    get_plan) is required for set_meta and replace_items and optional for the other ops; a mismatch
+    fails with `version_conflict`: re-read and retry. This tool cannot change visibility, sharing or
+    deletion (set_sharing, delete_plan). From the built-in assistant, a batch with set_meta on a
+    plan that is not private is not applied: it returns `status: "pending_approval"` (see
+    next_steps). Needs `plans:write`; at most 5 write calls a second, so batch. To fill a term:
+    recommend_courses or search_courses with `filter.fits_terms` and `filter.prereqs_met` and this
+    plan_id, then one edit_plan with the `add` ops.
     Typical sequence: get_plan -> edit_plan(ops from fix_ops, expect_version) -> read new_issues.
     {_UNTRUSTED}
     """,
@@ -1234,16 +1275,19 @@ def _approval_steps(approval_id: UUID, url: str) -> list[str]:
     ]
 
 
+_NO_PAGE = "This site has no page for a shared plan: to give someone a plan, use make_plan_link."
+
+
 @tool(
     "set_sharing",
-    """
+    f"""
     Change who can see a plan. `visibility` private | unlisted (anyone with the link) | public
     (listed); `share_grades` (show grades to viewers); `reset_link` (replace the share link). Making
     a plan unlisted or public, or turning on share_grades, is never applied by this call alone: it
     files a request and returns `status: "pending_approval"` with an `approval_id` (24 hours).
     Ask the student, then approve it with decide_approval; or give them the `approve_url`.
     Changes that only reduce exposure (private, grades off, reset_link) are applied at once
-    (`status: "applied"`). A call that mixes both waits for approval as a whole. Needs
+    (`status: "applied"`). A call that mixes both waits for approval as a whole. {_NO_PAGE} Needs
     `plans:write`. (The student's own signed-in web app applies everything directly.)
     Typical sequence: set_sharing(visibility="unlisted") -> ask the student -> decide_approval.
     """,
@@ -1266,6 +1310,7 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
         widens = (
             inp.visibility in ("unlisted", "public") and inp.visibility != plan.visibility
         ) or (inp.share_grades is True and not plan.share_grades)
+        no_page = [_NO_PAGE] if inp.visibility in ("unlisted", "public") else []
         if widens and ctx.caller != CallerKind.WEB_SESSION:  # the owner in the web decides
             change: dict[str, Any] = {
                 k: v
@@ -1293,7 +1338,7 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
                 approval_id=str(row.id),
                 approve_url=url,
                 expires_at=row.expires_at,
-                next_steps=_approval_steps(row.id, url),
+                next_steps=[*_approval_steps(row.id, url), *no_page],
             )
         applied = apply_sharing(s, ctx, plan, inp)
         return SetSharingOut(
@@ -1304,7 +1349,10 @@ def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
             approval_id=None,
             approve_url=None,
             expires_at=None,
-            next_steps=["Done."] if applied else ["Nothing to change: it is already so."],
+            next_steps=[
+                "Done." if applied else "Nothing to change: it is already so.",
+                *no_page,
+            ],
         )
 
 

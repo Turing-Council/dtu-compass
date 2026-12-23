@@ -490,10 +490,15 @@ function validateIn(b: S["ValidatePlanIn"]): [number, unknown] {
 }
 
 function link(b: S["MakePlanLinkIn"]): [number, unknown] {
-  const checked = validate(b.plan_json);
-  const body = { ...b.plan_json, items: checked.plan.items.map((n, k) => ({ ...n, ...(b.plan_json.items[k].suggested ? { suggested: true } : {}) })) };
+  const withStatus = b.include_status || b.include_grades;
+  const plan = { ...b.plan_json, items: b.plan_json.items.map((i) => ({ ...i, status: withStatus ? i.status : ("planned" as const) })) };
+  const checked = validate(plan);
+  const body = {
+    ...plan,
+    items: checked.plan.items.map((n, k) => ({ ...n, ...(b.include_grades && plan.items[k].grade != null ? { grade: plan.items[k].grade } : {}), ...(plan.items[k].suggested ? { suggested: true } : {}) })),
+  };
   const payload = "v1." + deflateSync(JSON.stringify(body)).toString("base64url");
-  return [200, { url: `http://compass.example/plan/import#${payload}`, issues: checked.issues, issue_counts: checked.issue_counts, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] }];
+  return [200, { url: `http://compass.example/plan/import#${payload}`, includes_status: withStatus, includes_grades: b.include_grades, issues: checked.issues, issue_counts: checked.issue_counts, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] }];
 }
 
 function templates(): S["ListTemplatesOut"] {
