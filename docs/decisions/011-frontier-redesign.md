@@ -1,6 +1,6 @@
 # ADR-011: "Frontier" visual redesign replaces the calm timetable look
 
-- **Status:** Proposed (the maintainer asked for the redesign; to be accepted with the final PR). Partly superseded by [ADR-012](012-unslop-and-landing-3d.md): the "frontier AI product" look is dropped and 3D is allowed on the landing page.
+- **Status:** Proposed (the maintainer asked for the redesign; to be accepted with the final PR). Partly superseded by [ADR-012](012-unslop-and-landing-3d.md): the "frontier AI product" look is dropped and 3D is allowed on the landing page. Partly superseded by [ADR-016](016-campus-redesign.md): the navy canvas, dark as the reference theme, pill buttons, the bento course page and the timeline planner are replaced.
 - **Date:** 2026-12-06
 - **Related Issue / Requirement:** `UX-01`, `UX-03`, `UX-05`, `UX-06`, `PERF-03`, ADR-002
 

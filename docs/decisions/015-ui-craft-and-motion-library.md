@@ -1,6 +1,6 @@
 # ADR-015: UI craft guidelines and a lazily loaded motion library
 
-- **Status:** Accepted (maintainer decision, 2026-12-17)
+- **Status:** Accepted (maintainer decision, 2026-12-17). Partly superseded by [ADR-016](016-campus-redesign.md): nothing springs or bounces, other durations and shadows, and a question window instead of holding to delete a plan. The `motion` library stands.
 - **Date:** 2026-12-17
 - **Related Issue / Requirement:** `UX-01`, `UX-05`, `UX-06`, `PERF-03`, ADR-002, ADR-012;
   [`docs/design/ui-craft-guidelines.md`](../design/ui-craft-guidelines.md)
