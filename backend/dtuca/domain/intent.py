@@ -19,18 +19,21 @@ from functools import partial
 LIGHT_WORKLOAD_MAX = 3.0
 WELL_RATED_MIN = 4.0
 
+_SUMMER = ("jun", "jul", "aug")  # the three-week periods of the summer
 _PERIODS = {
-    "autumn": "autumn",
-    "efterår": "autumn",
-    "spring": "spring",
-    "forår": "spring",
-    "january": "jan",
-    "januar": "jan",
-    "june": "jun",
-    "juni": "jun",
-    "july": "jul",
-    "juli": "jul",
-    "august": "aug",
+    "autumn": ("autumn",),
+    "efterår": ("autumn",),
+    "spring": ("spring",),
+    "forår": ("spring",),
+    "january": ("jan",),
+    "januar": ("jan",),
+    "june": ("jun",),
+    "juni": ("jun",),
+    "july": ("jul",),
+    "juli": ("jul",),
+    "august": ("aug",),
+    "summer": _SUMMER,
+    "sommer": _SUMMER,
 }
 _DAYS = {
     "monday": "mon",
@@ -62,9 +65,33 @@ _RAW_RULES: list[tuple[str, str, str | float]] = [
         "rating_min",
         WELL_RATED_MIN,
     ),
+    (
+        r"\b(?:3|tre|three)[- ]?"
+        r"(?:uger?s?(?:[- ]?(?:kursus|kurset|kurser(?:ne)?|perioden?))?|weeks?(?: periods?)?)\b",
+        "durations",
+        3,
+    ),
 ]
 _RULES = [(re.compile(p, re.IGNORECASE), f, v) for p, f, v in _RAW_RULES]
-_PERIOD = re.compile(r"\b(" + "|".join(_PERIODS) + r")\b", re.IGNORECASE)
+# Danish writes the season into one word with what follows ("forårssemesteret"). Only these endings
+# count, so that "efterårsferie" or "sommerhus" stay words of a topic or a title.
+_DANISH_ENDING = (
+    r"(?:s?[- ]?(?:semest(?:er(?:et)?|ret)|perioden?|kursus|kurset|kurser(?:ne)?)"
+    r"|s(?=-(?!\w))"  # "forårs- eller efterårssemester"
+    r"|(?:et|en)s?)?"  # "foråret", "sommeren"
+)
+_SEASON = (
+    rf"(?:(?P<da>efterår|forår|januar|juni|juli|august|sommer){_DANISH_ENDING}"
+    r"|(?P<en>autumn|january|june|july|(?:spring|summer)(?!\s+(?:school|university))))"
+)
+_PERIOD = re.compile(
+    rf"\b(?:(?:(?:det )?(?:næste|kommende)|dette|next|this) )?{_SEASON}\b", re.IGNORECASE
+)
+_AVOID_PERIOD = re.compile(
+    r"\b(?:no|not|avoid|except|without|ikke|ingen|undgå|uden)(?: (?:in|the|i|om|på))*"
+    rf"\s+{_SEASON}\b",
+    re.IGNORECASE,
+)
 _AVOID_DAY = re.compile(
     rf"\b(?:no|not(?: on)?|avoid|except|without|ikke(?: (?:om|på))?|ingen|undgå)\s+{_DAY}\b",
     re.IGNORECASE,
@@ -78,7 +105,7 @@ _FILLER = frozenset(
     "a an the some something anything course courses with about on in of for to that which is are "
     "i me my we want wanna like would learn find looking look need please and or but not too "
     "fit fits kurser kursus kurset noget om med jeg vil gerne have der som til af en et og på ikke "
-    "for".split()
+    "for eller".split()
 )
 
 
@@ -118,17 +145,22 @@ def parse_intent(text: str) -> Intent:
     def avoid(m: re.Match[str]) -> None:
         add("exclude_days", _DAYS[m.group(1).lower()], m.group(0))
 
+    def season(m: re.Match[str]) -> None:
+        for period in _PERIODS[(m["da"] or m["en"]).lower()]:
+            add("periods", period, m.group(0))
+
     def fits_day(m: re.Match[str]) -> None:
         out.needs_plan = True
         out.unmatched.append(m.group(0).strip())
 
     take(_AVOID_DAY, avoid)  # before periods and days of "fits my"
     take(_FITS_DAY, fits_day)
+    take(_AVOID_PERIOD, lambda m: out.unmatched.append(m.group(0).strip()))  # before periods
     take(_STUDY_LINE, lambda m: out.unmatched.append(m.group(0).strip()))
     take(_NEEDS_PLAN, lambda m: setattr(out, "needs_plan", True))
     for pattern, field_, value in _RULES:
         take(pattern, partial(lambda m, f, v: add(f, v, m.group(0)), f=field_, v=value))
-    take(_PERIOD, lambda m: add("periods", _PERIODS[m.group(1).lower()], m.group(0)))
+    take(_PERIOD, season)
     words = [w for w in re.findall(r"\w[\w+#.'-]*", rest) if w.lower().strip(".'-") not in _FILLER]
     out.query = " ".join(words) or None
     return out
