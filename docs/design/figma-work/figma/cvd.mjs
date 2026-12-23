@@ -1,0 +1,10 @@
+import assert from "node:assert"; import { cr } from "./check.mjs"; import { MODES, VALUES, TOKENS, ALIAS } from "./tokens.mjs";
+assert(Math.abs(cr("#777777", "#FFFFFF") - 4.48) < 0.01); assert(Math.abs(cr("#000000", "#FFFFFF") - 21) < 0.01);
+const lin = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), rgb = (h) => [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16)));
+const M = { normal: [[1,0,0],[0,1,0],[0,0,1]], protan: [[0.152286,1.052583,-0.204868],[0.114503,0.786281,0.099216],[-0.003882,-0.048116,1.051998]], deutan: [[0.367322,0.860646,-0.227968],[0.280085,0.672501,0.047413],[-0.01182,0.04294,0.968881]], tritan: [[1.255528,-0.076749,-0.178779],[-0.078411,0.930809,0.147602],[0.004733,0.691367,0.3039]] };
+const lab = ([r, g, b]) => { const l = Math.cbrt(Math.max(0, 0.4122214708*r+0.5363325363*g+0.0514459929*b)), m = Math.cbrt(Math.max(0, 0.2119034982*r+0.6806995451*g+0.1073969566*b)), s = Math.cbrt(Math.max(0, 0.0883024619*r+0.2817188376*g+0.6299787005*b)); return [0.2104542553*l+0.793617785*m-0.0040720468*s, 1.9779984951*l-2.428592205*m+0.4505937099*s, 0.0259040371*l+0.7827717662*m-0.808675766*s]; };
+const sim = (h, k) => { const c = rgb(h); return lab(M[k].map((r) => r.reduce((a, x, i) => a + x * c[i], 0))); }, dE = (a, b, k) => 100 * Math.hypot(...sim(a, k).map((x, i) => x - sim(b, k)[i]));
+const deg = ["degree/programme", "degree/foundation", "degree/electives", "degree/thesis"], pairs = [["good/main", "bad/main"], ["data/pass", "data/fail"], ["press/main", "good/main"], ["press/main", "bad/main"], ...deg.flatMap((a, i) => deg.slice(i + 1).map((b) => [a, b]))];
+let low = 0; for (const m of MODES) for (const [a, b] of pairs) { const w = Object.keys(M).map((k) => [k, dE(VALUES[m][a], VALUES[m][b], k)]).sort((x, y) => x[1] - y[1])[0]; if (w[1] < 8) { low++; console.log(`${m}: ${a} vs ${b} ${w[1].toFixed(1)} (${w[0]})`); } }
+console.log("close pairs:", low);
+console.log(TOKENS.map(([t]) => t + "|" + (ALIAS[t] ? "=" + ALIAS[t] : MODES.map((m) => VALUES[m][t].slice(1)).join(" "))).join("\n"));

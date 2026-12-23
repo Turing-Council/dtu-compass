@@ -1,0 +1,31 @@
+{
+ "file": "DLq0KMn7CnHkYqAPLe6yQg",
+ "session": "7af65b62-5176-4e32-8617-c66599d506f9",
+ "colour": "VariableCollectionId:66:499",
+ "size": "VariableCollectionId:69:499",
+ "phoneMode": "69:1",
+ "desktopMode": "69:0",
+ "colourModes": {
+  "Campus light": "66:0",
+  "Campus dark": "66:1",
+  "Evergreen light": "66:2",
+  "Evergreen dark": "66:3",
+  "Signal light": "66:4",
+  "Signal dark": "66:5",
+  "Harbour light": "66:6",
+  "Harbour dark": "66:7",
+  "Plum light": "66:8",
+  "Plum dark": "66:9"
+ },
+ "done": [
+  "54 colour variables",
+  "62 size variables",
+  "20 text styles Compass/*",
+  "5 effect styles Compass/*"
+ ],
+ "tools": {
+  "page": "70:499",
+  "lib": "70:501",
+  "registry": "70:500"
+ }
+}
