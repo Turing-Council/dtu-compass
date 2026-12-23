@@ -2671,12 +2671,12 @@
             "type": "string"
           },
           "formula_en": {
-            "description": "How the number is computed; quote it when explaining.",
+            "description": "How the number is computed, in words; the formula itself, if there is one, is the last line. Quote it when explaining.",
             "title": "Formula En",
             "type": "string"
           },
           "id": {
-            "description": "Section.metric, e.g. grades.average, hidden.few, best_value.pool.",
+            "description": "Section.metric, e.g. grades.average, hidden.few, best_value.score.",
             "title": "Id",
             "type": "string"
           },

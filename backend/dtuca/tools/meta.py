@@ -69,10 +69,15 @@ class ThresholdOut(_Model):
 
 
 class FormulaOut(_Model):
-    id: str = Field(description="Section.metric, e.g. grades.average, hidden.few, best_value.pool.")
+    id: str = Field(
+        description="Section.metric, e.g. grades.average, hidden.few, best_value.score."
+    )
     name_en: str
     name_da: str
-    formula_en: str = Field(description="How the number is computed; quote it when explaining.")
+    formula_en: str = Field(
+        description="How the number is computed, in words; the formula itself, if there is one, is "
+        "the last line. Quote it when explaining."
+    )
     formula_da: str
     thresholds: list[ThresholdOut] = Field(description="Cut-offs the formula depends on.")
 
