@@ -443,11 +443,16 @@ row. At most four rows, then "Show all".
 | `duplicate_course` | warning | Warning | 02456 is in your plan twice | Remove |
 | `beng_not_allowed` | warning | Warning | 62533 does not count in your plan | Remove |
 | `bsc_elective_cap` | warning | Warning | 02465 does not count as an elective | Remove |
+| `thesis_too_early` | warning | Warning | Your thesis starts early | Move thesis |
 | `recommended_prereq_missing` | warning | **Tip**, one row per course | 02282 builds on two courses | I've taken them |
 | `schedule_unknown` | info | Tip | 41882 has no published time | Open on kurser.dtu.dk |
 | `ects_unknown` | info | Tip | 41E16 has no published ECTS | Open on kurser.dtu.dk |
 
-The fixes are the server's `fix_ops`. Do not work out a check again in the web code (`OPS-02`). A fix button names the course:
+`thesis_too_early` is about the thesis, not about a course (`item_id` is null): `ects` is what is still open besides the thesis, `target`
+is 15, `term` its semester. The text says "17.5 ECTS of other courses are still open when it starts. At most 15 may be. You can ask DTU
+for an exemption." The page makes this fix itself: it opens the thesis to choose another semester.
+
+The other fixes are the server's `fix_ops`. Do not work out a check again in the web code (`OPS-02`). A fix button names the course:
 "Move 02561 to autumn 2028".
 
 While a check runs, the old rows stay. If the server does not answer (`planner.tsx:284-297`) they stay too, the box says "We
