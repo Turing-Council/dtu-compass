@@ -103,13 +103,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 2.5rem;
+    height: var(--control-md);
     padding-inline: 1rem;
-    border-radius: 9999px;
+    border-radius: var(--radius-md);
     color: var(--pb-ink);
-    font-size: var(--text-caption);
-    line-height: var(--text-caption--line-height);
-    font-weight: 500;
+    font-size: var(--text-button);
+    line-height: var(--text-button--line-height);
+    font-weight: 600;
     white-space: nowrap;
     user-select: none;
     transition:
@@ -117,12 +117,12 @@
       scale var(--duration-fast) var(--ease-out);
   }
   .progress-button[data-tone="secondary"] {
-    --pb-color: var(--glass);
+    --pb-color: var(--field);
     --pb-ink: var(--foreground);
     --pb-rail: var(--border-strong);
   }
   .progress-button[data-tone="secondary"] .pb-track {
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+    box-shadow: inset 0 0 0 1px var(--input);
   }
   .progress-button:active:not([aria-disabled]) {
     scale: 0.97;
@@ -194,39 +194,39 @@
     position: relative;
     display: inline-flex;
     flex-shrink: 0;
+    align-items: center;
     width: 2.75rem;
-    height: 1.5rem;
-    padding: 2px;
+    height: 1.625rem;
+    padding: 3px;
+    border: 1px solid var(--input);
     border-radius: 9999px;
-    background-color: color-mix(in srgb, var(--foreground) 14%, transparent);
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+    background-color: var(--muted);
     cursor: pointer;
-    transition: background-color var(--duration-fast) var(--ease-out);
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
   }
   .switch[data-checked] {
+    border-color: var(--primary);
     background-color: var(--primary);
-    box-shadow: none;
   }
   .switch[data-disabled] {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
   .switch-thumb {
     display: block;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.125rem;
+    height: 1.125rem;
     border-radius: 9999px;
-    background-color: var(--foreground);
-    transform-origin: left center;
+    background-color: var(--input);
     transition:
       translate var(--duration-base) var(--ease-out),
-      scale var(--duration-fast) var(--ease-out),
       background-color var(--duration-fast) var(--ease-out);
   }
   .switch[data-checked] .switch-thumb {
-    translate: 1.25rem 0;
+    translate: 1.125rem 0;
     background-color: var(--primary-foreground);
-    transform-origin: right center;
   }
 
   /* ---- T14 Tab glide: a 1px span moved and stretched to the active tab (Base UI sets the transform). ---- */
@@ -235,8 +235,8 @@
     left: 0;
     top: 0;
     width: 1px;
-    height: 2px;
-    color: var(--foreground);
+    height: 3px;
+    color: var(--primary);
     transform-origin: left center;
     transition: transform var(--duration-slow) var(--ease-out);
     pointer-events: none;
@@ -252,16 +252,16 @@
     position: relative;
     display: inline-grid;
     grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
-    padding: 3px;
-    border-radius: 9999px;
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+    padding: 4px;
+    border-radius: var(--radius-md);
+    background-color: var(--muted);
   }
   .segmented-pill {
     position: absolute;
-    top: 3px;
-    bottom: 3px;
-    left: 3px;
-    width: calc((100% - 6px) / var(--n, 2));
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / var(--n, 2));
     translate: calc(var(--i, 0) * 100%) 0;
     transition: translate var(--duration-slow) var(--ease-out);
     pointer-events: none;
@@ -269,26 +269,119 @@
   .segmented-bar {
     position: absolute;
     inset: 0;
-    border-radius: 9999px;
-    background-color: var(--primary);
+    border: 1px solid var(--input);
+    border-radius: var(--radius-sm);
+    background-color: var(--card);
   }
   .segmented-option {
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 2rem;
-    padding-inline: 0.75rem;
-    border-radius: 9999px;
+    min-height: var(--control-sm);
+    padding-inline: 0.875rem;
+    border-radius: var(--radius-sm);
     color: var(--muted-foreground);
-    font-size: var(--text-caption);
+    font-size: var(--text-detail);
+    line-height: var(--text-detail--line-height);
     font-weight: 500;
-    white-space: nowrap;
+    text-align: center;
     cursor: pointer;
     transition: color var(--duration-fast) var(--ease-out);
   }
+  .segmented-option:hover {
+    color: var(--foreground);
+  }
   .segmented-option[data-checked] {
-    color: var(--primary-foreground);
+    color: var(--foreground);
+    font-weight: 600;
+  }
+
+  /* ---- RangeSlider: native range inputs lie over one drawn track; --from and --to (0-1) are the ends of the filled part. ---- */
+  .range-slider {
+    --thumb: var(--checkbox);
+    --line: var(--input);
+    position: relative;
+    height: 2.75rem;
+  }
+  .range-slider::before,
+  .range-slider::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 2px);
+    height: 4px;
+  }
+  .range-slider::before {
+    inset-inline: 0;
+    border-radius: 2px;
+    background-color: var(--chart-track);
+  }
+  .range-slider::after {
+    left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from));
+    right: calc(var(--thumb) / 2 + (100% - var(--thumb)) * (1 - var(--to)));
+    background-color: var(--border-strong);
+  }
+  .range-slider[data-handles="at-most"]::after {
+    left: 0;
+  }
+  .range-slider[data-handles="at-least"]::after {
+    right: 0;
+  }
+  .range-slider[data-set] {
+    --line: var(--primary);
+  }
+  .range-slider[data-set]::after {
+    background-color: var(--primary);
+  }
+  .range-slider > input {
+    position: absolute;
+    z-index: 1; /* over the drawn track */
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    background: none;
+    outline: none;
+    pointer-events: none;
+  }
+  .range-slider[data-handles^="at"] > input {
+    pointer-events: auto; /* one handle: a press anywhere on the track moves it */
+    cursor: pointer;
+  }
+  .range-slider > input::-webkit-slider-runnable-track {
+    background: none;
+  }
+  .range-slider > input::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 2px solid var(--line);
+    border-radius: 9999px;
+    background-color: var(--field);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .range-slider > input::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 2px solid var(--line);
+    border-radius: 9999px;
+    background-color: var(--field);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .range-slider > input:focus-visible {
+    z-index: 3;
+  }
+  .range-slider > input:focus-visible::-webkit-slider-thumb {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .range-slider > input:focus-visible::-moz-range-thumb {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   /* ---- T5 Reveal once (useInViewOnce): wipe in the reading direction, or bottom up for bars. A mask, not clip-path:

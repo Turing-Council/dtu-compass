@@ -132,7 +132,7 @@
     background: var(--ring-halo);
   }
   @media (prefers-reduced-motion: reduce) {
-    *,
+    :not(.skeleton-late),
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
@@ -171,6 +171,12 @@
   to {
     transform: translateX(100%);
   }
+}
+
+/* A loading shape shows only after 300 ms: a fast answer never flashes one. The base rule for less motion leaves it out,
+   because a wait is not a movement. */
+@utility skeleton-late {
+  animation: handoff var(--duration-fast) var(--ease-out) 300ms both;
 }
 
 /* Stagger reveal: add `reveal` and set `--i` (0, 1, 2 …) per item; 35 ms apart, capped after the sixth item so a long
@@ -446,7 +452,7 @@
   @supports (position-area: bottom) {
     .info-popover {
       inset: auto;
-      margin: 6px 0;
+      margin: 6px 1rem 6px 0; /* 1rem free at the edge of the screen; flips with the side */
       position-area: bottom span-right;
       position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     }

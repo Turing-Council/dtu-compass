@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRightIcon, InfoIcon, LinkIcon, PlusIcon, SparklesIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { BitGridStrip } from "@/components/bit-grid-strip";
 import { CompassMark } from "@/components/compass-mark";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution } from "@/components/grade-distribution";
+import { Toaster } from "@/components/toast";
 import { MetricTile } from "@/components/metric-tile";
 import type { CourseHit } from "@/lib/api/client";
 import { FALLBACK_THRESHOLDS } from "@/lib/thresholds";
@@ -13,15 +14,12 @@ import { SearchForm } from "@/components/search-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { SAMPLE_COURSE } from "@/lib/sample-data";
 import { EN } from "@/lib/i18n";
 import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
 import { MotionDemo } from "./motion-demo";
+import { PartsDemo } from "./parts-demo";
 import { ProgrammeDemo } from "./programme-demo";
 
 export const metadata: Metadata = {
@@ -31,44 +29,42 @@ export const metadata: Metadata = {
 
 const GRADED = { one: "graded", other: "graded" };
 
-const PALETTE = [
-  ["Navy", "#030F4F"],
-  ["Navy 900", "#02092F"],
-  ["Navy 700", "#17225D"],
-  ["Navy 500", "#2E386D"],
-  ["Navy 300", "#8187A7"],
-  ["Navy 100", "#DCDDE6"],
-  ["Paper", "#F4F4F8"],
-  ["White", "#FFFFFF"],
-  ["Lilac", "#C3C6EC"],
-];
-
-const LINES = [
-  ["HCAI", "#FC7634"],
-  ["MMC", "#79238E"],
-  ["AS", "#1FD082"],
-  ["CSE", "#2F3EEA"],
-];
-
 const SEMANTIC = [
   ["background", "bg-background"],
-  ["glass", "glass"],
-  ["glass-hover", "bg-glass-hover"],
-  ["surface-raised", "bg-surface-raised"],
   ["card", "bg-card"],
   ["muted", "bg-muted"],
+  ["accent", "bg-accent"],
+  ["field", "bg-field"],
+  ["inverse", "bg-inverse"],
+  ["footer", "bg-footer"],
   ["primary", "bg-primary"],
+  ["primary-hover", "bg-primary-hover"],
   ["border", "bg-border"],
-  ["ring", "bg-ring"],
-  ["chart-bar", "bg-chart-bar"],
+  ["border-strong", "bg-border-strong"],
+  ["border-float", "bg-border-float"],
+  ["input", "bg-input"],
+  ["good", "bg-good"],
+  ["good-surface", "bg-good-surface"],
+  ["bad", "bg-bad"],
+  ["bad-surface", "bg-bad-surface"],
+  ["check", "bg-check"],
+  ["check-surface", "bg-check-surface"],
+  ["star", "bg-star"],
+  ["chart-pass", "bg-chart-pass"],
   ["chart-fail", "bg-chart-fail"],
-  ["error", "bg-error"],
+  ["chart-absent", "bg-chart-absent"],
+  ["chart-normal", "bg-chart-normal"],
+  ["chart-track", "bg-chart-track"],
+  ["cat-programme", "bg-cat-programme"],
+  ["cat-foundation", "bg-cat-foundation"],
+  ["cat-elective", "bg-cat-elective"],
+  ["cat-thesis", "bg-cat-thesis"],
 ];
 
 const RADII = [
-  ["Card · 16 px", "rounded-lg"],
-  ["Input, tag · 8 px", "rounded-md"],
-  ["Button, chip · pill", "rounded-full"],
+  ["Card · 12 px", "rounded-xl"],
+  ["Button, field, chip · 8 px", "rounded-md"],
+  ["Window · 14 px", "rounded-2xl"],
 ];
 
 /** A fictional search hit (the made-up 00000 course), so the row specimen never shows a real course's numbers. */
@@ -103,12 +99,19 @@ const SAMPLE_HIT: CourseHit = {
 };
 
 const TYPE = [
-  ["Display", "text-display", "Poppins Bold 64/64 −3%", "Know the course"],
-  ["H1", "text-h1", "Poppins Bold 40/44 −2%", "Example course"],
-  ["H2", "text-h2", "Poppins SemiBold 28/34 −1%", "Grade distribution"],
-  ["Body", "text-body", "Poppins Regular 16/26", "Every number shows how many students it is based on."],
-  ["Caption", "text-caption", "Poppins Medium 13/18", "Exam term · 294 students"],
-  ["Label", "label-mono", "JetBrains Mono Medium 12/16 caps +10%", "12 Nov · 18:00 · Building 324"],
+  ["Display", "text-display", "Outfit 600", "Know the course"],
+  ["Title", "text-title", "Outfit 600", "Example course"],
+  ["Section", "text-section", "Outfit 600", "Grade distribution"],
+  ["Card title", "text-card-title", "Outfit 600", "Name your plan"],
+  ["Number", "text-number", "Inter 600", "6.9"],
+  ["Small number", "text-number-sm", "Inter 600", "90%"],
+  ["Course name", "text-course", "Inter 600", "Example course"],
+  ["Body", "text-body", "Inter 400", "Every number shows how many students it is based on."],
+  ["Button", "text-button", "Inter 600", "Add to plan"],
+  ["Detail", "text-detail", "Inter 400", "Autumn, Monday 8 to 12"],
+  ["Small", "text-small", "Inter 400", "294 students"],
+  ["Tiny", "text-tiny", "Inter 400", "⌘K"],
+  ["Code", "font-mono text-code", "JetBrains Mono 400", "https://example.org/mcp"],
 ];
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -135,7 +138,7 @@ function ThemePair({ children, className, stacked }: { children: ReactNode; clas
             className,
           )}
         >
-          <p className="label-mono mb-4 text-muted-foreground">{scheme === "light" ? "Light · paper" : "Dark · navy"}</p>
+          <p className="label-mono mb-4 text-muted-foreground">{scheme === "light" ? "Light" : "Dark"}</p>
           {children}
         </div>
       ))}
@@ -143,43 +146,14 @@ function ThemePair({ children, className, stacked }: { children: ReactNode; clas
   );
 }
 
-function Swatch({ name, hex }: { name: string; hex: string }) {
-  return (
-    <div className="min-w-0">
-      <div className="h-14 rounded-md border" style={{ background: hex }} />
-      <p className="mt-2 text-caption">{name}</p>
-      <p className="label-mono text-muted-foreground">{hex}</p>
-    </div>
-  );
-}
-
 function Components() {
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap gap-2">
-        <Button>
-          <PlusIcon aria-hidden /> Add to plan
-        </Button>
-        <Button variant="outline">Compare</Button>
-        <Button variant="secondary">Share</Button>
-        <Button variant="ghost">Cancel</Button>
-        <Button variant="link">
-          Methodology <ArrowRightIcon aria-hidden />
-        </Button>
-        <Button variant="destructive">Remove</Button>
-        <Button variant="assistant">
-          <SparklesIcon aria-hidden /> Ask the assistant
-        </Button>
-      </div>
       <div className="flex flex-col gap-3">
         {/* A specimen, shown once per theme: hidden from AT and inert, so the page keeps one search landmark (the header's). */}
         <div aria-hidden inert>
           <SearchForm />
         </div>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-caption">Plan name</span>
-          <Input defaultValue="BSc Software Technology, start 2027" />
-        </label>
       </div>
       <div className="flex flex-wrap gap-2">
         <Badge>{SAMPLE_COURSE.code}</Badge>
@@ -211,42 +185,6 @@ function Components() {
           </Button>
         </CardFooter>
       </Card>
-      <div className="flex flex-wrap items-center gap-2 text-caption">
-        Rating 4.1 / 5
-        {/* Explanations use a Popover (tap, keyboard and screen reader friendly). */}
-        <Popover>
-          <PopoverTrigger render={<Button variant="ghost" size="icon-sm" aria-label="How the rating is calculated" />}>
-            <InfoIcon aria-hidden />
-          </PopoverTrigger>
-          <PopoverContent align="start">
-            <PopoverTitle className="font-medium">How the rating is calculated</PopoverTitle>
-            <PopoverDescription>Mean of the learning, motivation and feedback answers across 812 responses (sample data).</PopoverDescription>
-          </PopoverContent>
-        </Popover>
-        {/* Tooltips only repeat an accessible name. */}
-        <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Copy link" />}>
-            <LinkIcon aria-hidden />
-          </TooltipTrigger>
-          <TooltipContent>Copy link</TooltipContent>
-        </Tooltip>
-      </div>
-      <Tabs defaultValue="grades">
-        <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="grades">Grades</TabsTrigger>
-          <TabsTrigger value="reviews">Reviews</TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview" className="text-muted-foreground">
-          Design and analysis of algorithms and data structures.
-        </TabsContent>
-        <TabsContent value="grades">
-          <GradeDistribution grades={SAMPLE_COURSE.grades} caption={SAMPLE_COURSE.caption} thresholds={FALLBACK_THRESHOLDS} />
-        </TabsContent>
-        <TabsContent value="reviews" className="text-muted-foreground">
-          Evaluation distributions go here.
-        </TabsContent>
-      </Tabs>
     </div>
   );
 }
@@ -280,23 +218,10 @@ export default function StyleguidePage() {
       </Section>
 
       <Section id="colour" title="Colour">
-        <p className="max-w-2xl text-muted-foreground">
-          A navy 900 canvas with a soft aurora and a faint dot grid, glass surfaces, white and lilac text. Study-line
-          colours are small accents. Blue and purple are never text on navy; orange, green and lilac are never text on
-          white.
+        <p className="mb-6 max-w-2xl text-muted-foreground">
+          The values are in <code className="font-mono text-code">app/tokens.css</code>, with what each one is for. Red is for what you
+          press and for where you are. Blue is good or information, orange is bad or heavy, yellow is a warning.
         </p>
-        <div className="mt-6 grid grid-cols-3 gap-4 sm:grid-cols-5 lg:grid-cols-9">
-          {PALETTE.map(([n, h]) => (
-            <Swatch key={n} name={n} hex={h} />
-          ))}
-        </div>
-        <p className="label-mono mt-8 mb-3 text-muted-foreground">Study lines · accents only</p>
-        <div className="grid grid-cols-4 gap-4 lg:w-1/2">
-          {LINES.map(([n, h]) => (
-            <Swatch key={n} name={n} hex={h} />
-          ))}
-        </div>
-        <p className="label-mono mt-8 mb-3 text-muted-foreground">Semantic tokens</p>
         <ThemePair>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {SEMANTIC.map(([n, cls]) => (
@@ -341,10 +266,23 @@ export default function StyleguidePage() {
                 <p className="text-caption">{name}</p>
                 <p className="label-mono text-muted-foreground">{spec}</p>
               </div>
-              <p className={cn(cls, cls === "text-display" && "text-h1 md:text-display", "min-w-0 break-words")}>{sample}</p>
+              <p className={cn(cls, "min-w-0 break-words")}>{sample}</p>
             </div>
           ))}
         </div>
+      </Section>
+
+      <Section id="parts" title="Parts">
+        <p className="max-w-2xl text-muted-foreground">
+          The plain parts, each with its states. Hover and focus are live. Menus, lists, windows and messages open in the theme of
+          the page: change it in the header.
+        </p>
+        <div className="mt-6">
+          <ThemePair>
+            <PartsDemo />
+          </ThemePair>
+        </div>
+        <Toaster label="Messages" />
       </Section>
 
       <Section id="components" title="Components">

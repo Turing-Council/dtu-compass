@@ -165,21 +165,21 @@ export function MotionDemo({ t }: { t: Dict["common"] }) {
   const [deleted, setDeleted] = useState(0);
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Demo title="T3 IconSwap + T1 ConfirmCheck (useConfirm)" note="Copy → check crossfades with scale and blur; the check draws, the button pulses once, back after 1.5 s.">
+      <Demo title="T3 IconSwap + T1 ConfirmCheck (useConfirm)" note="Copy → check crossfades; the check draws, back after 1.5 s.">
         <CopyDemo t={t} />
       </Demo>
-      <Demo title="T1 CSS-only (data-done)" note="Server markup: an island only flips data-done on the host. data-done=&quot;still&quot; shows it without a pulse.">
+      <Demo title="T1 CSS-only (data-done)" note="Server markup: an island only flips data-done on the host. data-done=&quot;still&quot; shows it without motion.">
         <AttributeDemo t={t} />
         <span className={`confirm-host ${buttonVariants({ variant: "ghost", size: "sm" })}`} data-done="still">
           <IconSwap from={<PlusIcon />} to={<ConfirmCheck />} on={false} /> In plan
         </span>
       </Demo>
-      <Demo title="T20 LiquidToggle" note="On: squash, overshoot, settle while the fill rises. Off: it drains. aria-pressed toggle.">
+      <Demo title="T20 LiquidToggle" note="On: the fill rises. Off: it drains. aria-pressed toggle.">
         <LiquidToggle pressed={liked} onPressedChange={setLiked} label="More like this" icon={<HeartIcon />} filled={<HeartIcon fill="currentColor" />} className={buttonVariants({ variant: "ghost", size: "icon" })} />
         <span className="liquid inline-flex" data-on="">
           <LiquidIcon icon={<HeartIcon />} filled={<HeartIcon fill="currentColor" />} />
         </span>
-        <span className="text-caption text-muted-foreground">server markup, already on: no squash</span>
+        <span className="text-caption text-muted-foreground">server markup, already on: no motion</span>
       </Demo>
       <Demo title="T12 HoldButton" note="Hold 1.2 s (pointer, Enter or Space). Early release drains. A screen reader click arms “Press again to confirm”.">
         <HoldButton
@@ -191,7 +191,7 @@ export function MotionDemo({ t }: { t: Dict["common"] }) {
       <Demo title="T16 ProgressButton" note="The pill flattens into the bar in place, then grows back and confirms. Indeterminate only while pending.">
         <ProgressDemo t={t} />
       </Demo>
-      <Demo title="T11 Switch" note="The knob stretches while it travels and lands round; pressing widens it.">
+      <Demo title="T11 Switch" note="The knob slides to the other side.">
         <label className="flex items-center gap-3 text-caption">
           <Switch checked={summer} onCheckedChange={setSummer} /> Show summer
         </label>
