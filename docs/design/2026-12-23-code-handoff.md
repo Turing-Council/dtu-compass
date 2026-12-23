@@ -12,11 +12,14 @@ Read `AGENTS.md`, `web/AGENTS.md` (this Next.js differs from older ones) and the
 | Figma file, pages Components and Foundations | The parts, their properties, colours, sizes, motion |
 | Figma file, page App icons and share images | Every icon and share image, with sizes and rules |
 | Figma file, page Danish and small screens | The longest words, 320 px and 1024 px wide |
+| Figma file, page Dark | Five screens in the dark theme, for after launch |
 | [`2026-12-23-figma-map.md`](2026-12-23-figma-map.md) | The layer number and address of every screen, a file name for every part |
 | [`2026-12-23-compass-tokens.css`](2026-12-23-compass-tokens.css) | Colours, sizes, text sizes, shadows, old names |
-| This file | What the other three do not say |
+| [`2026-12-23-danish-words.json`](2026-12-23-danish-words.json) | The Danish words on the screens, for `lib/i18n.ts`. An AI wrote them |
+| This file | What the others do not say |
 
-Every screen note starts with when it ships: **Launch**, **Launch if there is time** or **After launch**.
+Every screen note starts with when it ships: **Launch**, **Launch if there is time** or **After launch**. Notes on the thesis
+add that the server has to learn it first (part 7).
 
 How to read a Figma part:
 
@@ -49,7 +52,7 @@ The view changes. The logic does not.
 | `lib/search-params.ts` | The whole `/search` state in the address: filters, sorts, links without one filter |
 | `lib/format.ts`, `lib/grades.ts` | Numbers, ECTS, terms, schedule slots, grade shares, plurals |
 | `lib/programme.ts` | Degree requirements and progress |
-| `lib/report.ts` | Problem report: kinds, 4,096 byte limit, clean-up |
+| `lib/report.ts` | Problem report: kinds, 4,096 byte limit, clean-up. The counter on the form counts bytes too (`noteBytes`) |
 | `lib/thresholds.ts` | "Small sample", "few answers" limits (read with `getThresholds`, `lib/api/client.ts:110`) |
 | `lib/course-miss.ts`, `lib/onboarding.ts` | Missing course page; first-steps state |
 | `lib/i18n.ts`, `lib/i18n-server.ts`, `lib/seo.ts` | Texts in English and Danish, page metadata |
@@ -83,9 +86,19 @@ A text size may not share its name with a colour: Tailwind then builds only the 
 
 - Delete: the colour block (lines 47-155), `@theme inline` (187-267), `@theme` (270-296), `label-mono` (299-306) and the
   `--tc-*` values (lines 35-42).
-- Keep: `color-scheme: light dark`, the `dark` variant, `[data-theme]`, the reduced motion rule, `hit-pad`, `edge-fade`.
+- Keep: the reduced motion rule, `hit-pad`, `edge-fade`, `.scheme-dark`, and for later the `dark` variant and `[data-theme]`.
 - Change: `:focus-visible` (lines 322-328) to a 2px outline, offset 2px, no shadow. `::selection` (350-353) and the
   skeleton shimmer (385) use `--tc-*`.
+
+**Light only at launch.** The dark theme ships later, but every colour in the token file is `light-dark(…)` and follows the
+reader's system. Without these three changes everyone with a dark system sees it on the first day:
+
+- `color-scheme: light` on `:root` (line 32), not `light dark`.
+- `[data-theme="dark"]` (line 160) does nothing, because people may have `theme` = `dark` stored. The `dark` variant (lines
+  20-29) reacts to `.scheme-dark` only.
+- No `ThemeToggle` in `components/site-header.tsx`.
+
+`UX-03` asks for both themes, so this is on the list of decisions (part 11).
 
 **`app/layout.tsx`**
 
@@ -93,6 +106,8 @@ A text size may not share its name with a colour: Tailwind then builds only the 
 - Do it in the same change as the tokens: `--font-mono` has no fallback inside `var()`, so without JetBrains Mono every
   `font-mono` becomes invalid. Remove or redefine it.
 - Line 42: `themeColor: "#030F4F"`. Line 61: the skip link uses `scheme-dark`.
+- Page titles stay as they are (`CRS-12`): the tab says "02451 Introduction to Machine Learning: grades and evaluations · DTU
+  Compass", a link preview only "02451 Introduction to Machine Learning".
 
 **`app/motion.css`** and the motion rules in `globals.css`: durations become 120, 180 and 260 ms
 (`--duration-fast/base/slow`); today they run from 150 to 400 ms. No overshoot: see `confirm-pulse`, `liquid-squash`,
@@ -135,13 +150,16 @@ A text size may not share its name with a colour: Tailwind then builds only the 
 | File | Change |
 |---|---|
 | `public/site.webmanifest` | `theme_color` and `background_color`: `#FFFFFF` |
-| `app/layout.tsx` | `themeColor`: `#FFFFFF` in light, `#1E1A1B` in dark (two entries with `media`). The theme script updates them when someone picks a theme |
+| `app/layout.tsx` | `themeColor`: `#FFFFFF`. With the dark theme a second entry, `#1E1A1B`, each with its `media`; the theme script then writes the chosen one into both |
 | `app/icon.svg`, `app/favicon.ico`, `app/apple-icon.png`, `public/icon-*.png` | new icons on a white ground. Up to 32 px the small mark without the ring marks |
 | `app/opengraph-image.png` | new share image |
 | `app/(site)/course/[code]/opengraph-image.tsx` | `NAVY`, `LAVENDER`, font (lines 15-16). Needs Outfit SemiBold, Outfit Light and Inter SemiBold as files |
 | `components/compass-mark.tsx`, `public/brand/*.svg` | navy inside. `tests/brand-mark.test.mjs` wants the mark equal to `assets/brand/` |
 
 All icons and share images are drawn, with sizes and rules, on the Figma page App icons and share images.
+
+**`app/(search)/search/page.tsx`**: `PAGE_SIZE` (line 36) becomes 24, so rows of two and three are always full. "Show 24 more" adds
+the courses below; it stays a normal link with the cursor, so it works without JavaScript. The page never loads more by itself.
 
 **Files that go at the end** (check imports again first)
 
@@ -204,6 +222,11 @@ Same name, new meaning. Check each use:
   the workload word is worked out in three places (`components/course-card.tsx:84`, `course-page.tsx:543`,
   `course-glance.tsx:46`).
 - "Small sample" (under 30 answers) replaces the level word everywhere.
+- A button that stays pressed (Save, Compare) has `aria-pressed`, and its name stays the same.
+- Sheets on phones and tablets: at most 90% of the height and 640 px wide. The content scrolls, the head and the foot stay.
+- A toast stands above the tab bar or the bottom button, 16 px from both sides, and long text wraps.
+- Failed grade bars are hollow, passed ones solid. The words Failed and Passed stand below in the same seven columns (two and
+  five) and may wrap.
 - Grade bars take their height from `grade_counts`; the highest bar is always as high as the chart. The number beside the
   average ("4,845 grades") counts the grades −3 to 12 only, not the people who did not show up. Same on share images.
 - A name that does not fit on the ring of the compass is left out. Its number stays.
@@ -225,6 +248,12 @@ Same name, new meaning. Check each use:
 - A heading never breaks inside a word. What stands to the right of it gives way first: the short tag ("Heavy"), then the
   next line.
 - The four number tiles: `grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))`. One column at 320 px.
+- Course cards: three in a row from 940 px of space, two from 600 px. On the home page four from 1200 px, three from 900 px.
+- Between 1024 and 1279 px: the filters stay 304 px wide beside two cards. The course page is a main column and 296 px at the
+  side. Semesters stand two by two. The bar of an answer is 120 to 230 px wide and the question gets the rest. On Compare the
+  first column is 200 px and four courses get 190 px each.
+- Charts fill their card and share the width between their bars or terms.
+- Search field below 360 px: the short words "Find a course" (Danish "Find et kursus").
 - More than four semesters: the row of semesters scrolls sideways inside its box, never the page.
 
 ### Danish
@@ -233,7 +262,8 @@ Same name, new meaning. Check each use:
   hardest cases.
 - Numbers: `1.761`, `5,3`, `74 %`. "gns." for "average" on the phone. Course names and DTU's own texts come from the API in
   Danish. Study lines keep their English names.
-- The Danish words in Figma were written by an AI. Someone who speaks Danish has to read them before launch.
+- The words are in [`2026-12-23-danish-words.json`](2026-12-23-danish-words.json), grouped by page. An AI wrote them. Someone who
+  speaks Danish has to read them before launch.
 
 ## 6. Browser storage and new addresses
 
@@ -275,8 +305,9 @@ Backend work:
 | The design needs | Requirement | Until it is there |
 |---|---|---|
 | A thesis in a plan. `domain/curriculum.py` does not place it (module text, point 6) | `PLAN-13`, `CAT-16` | No "Add master's thesis". Show the required ECTS |
-| Limits for Light / Heavy and Low / High against all DTU courses, and the "usual" value | `CRS-02` | Show the number without a word |
-| Rules for "In short" on Compare | `PLAN-11` | Leave the block out |
+| Limits for Light / Heavy and Low / High against all DTU courses, and the "usual" value, as new fields of `get_dataset_info` | `CRS-02` | Show the number without a word |
+| "In short" on Compare, by the rule below | `PLAN-11` | Leave the block out |
+| Equal matches in a search: the course with the most students first. Today the lower course number wins (`catalogue/search.py:537`, `598`) | `SRCH-06` | The lower number stays first |
 | Three-week courses in the calendar file, if wanted | `PLAN-08` | Say that only autumn and spring weekly teaching is in the file |
 | One limit for "light workload". A search sets `workload_max` 3.0 (`domain/intent.py`), a card says Light below 3.2 | `SRCH-02` | The filter and the card disagree for some courses |
 | Danish "i foråret" and "i efteråret" in a search. `domain/intent.py` reads only "forår" and "efterår" | `SRCH-01` | The season stays a search word |
@@ -287,6 +318,10 @@ The screens were drawn with these limits, on the number as shown: average grade 
 84.5 and 97.5; rating 3.55 and 4.15; workload 3.2 and 3.6. They are drawing values, not a written rule. Do not build them
 into the web code.
 
+The rule for "In short" (it belongs in `domain/`, so that an assistant gets the same sentence): grades first, then workload,
+then pass rate, then when the courses are taught. Two sentences at most. "About the same" is less than 0.5 between two
+averages, less than 0.3 in workload, less than 5 points in pass rate. A small sample is never used.
+
 Web work only (the API has it):
 
 - More filters: `study_lines`, `aids`, `examiners`, `durations` (`SRCH-02`; add to `FILTERS`).
@@ -296,6 +331,8 @@ Web work only (the API has it):
 - Calendar: `export_plan` is not in `lib/api/client.ts`. It takes autumn and spring only, skips three-week courses, and
   knows dates from autumn 2026 to spring 2029.
 - One date per source in the footer: `data_as_of` has `info`, `grades`, `evals` (`CAT-12`).
+- Similar courses: the same call as today, `recommend_courses` with `basket_codes: [code]` and `limit: 5` (`course-page.tsx:71`).
+  The page shows the first four. "More like this" (`/search?like=…`) shows the same list, longer, in the same order.
 - ECTS warnings: one row for all semesters. Missing-prerequisite hints: one row per course, four rows, then "Show all".
   "I've taken them" writes `taken-before`.
 
@@ -328,6 +365,9 @@ row. At most four rows, then "Show all".
 
 The fixes are the server's `fix_ops`. Do not work out a check again in the web code (`OPS-02`).
 
+Nothing in a plan changes by itself: a course stays "Taking it now" until the student says something else, also when the
+teaching is over. A course added to a semester that is over starts as Passed.
+
 ### Without a connection
 
 - Move, remove and status work. They save in this browser.
@@ -341,6 +381,8 @@ The fixes are the server's `fix_ops`. Do not work out a check again in the web c
   nothing. The part after `#` is not sent when the page opens.
 - A link holds the status of each course (planned, taking it now, passed, failed), never the grade (`tools/plans.py:538-540`).
 - A plan that is too big for a link: "This plan is too big for a link. Download it instead."
+- Plans in an account (after launch): the tool `set_sharing` can also show grades to people with the link (`share_grades`). No
+  screen has a switch for it, and the design does not offer it.
 
 ## 8. Left out on purpose, or later
 
@@ -376,8 +418,8 @@ Every part keeps these (`UX-01`, `UX-02`):
   Switch.
 - Things fixed to the bottom (tab bar, bottom action, sheets) add `env(safe-area-inset-bottom)`.
 - Works from 320 px with no sideways page scroll.
-- Colour never works alone: a word, icon or pattern too. Failed grade bars are hatched today
-  (`components/grade-distribution.tsx:119-120`); the new grey still needs a label or pattern.
+- Colour never works alone: a word, icon or pattern too. Failed grade bars are hollow (hatched today,
+  `components/grade-distribution.tsx:119-120`).
 - Every number shows how many it is based on (`UX-05`).
 - Visible focus: 2px outline, offset 2px.
 - Windows, sheets and menus: focus goes in, Esc and a click outside close, focus goes back to the button that opened it.
@@ -410,14 +452,17 @@ After launch: account, assistant, dark theme.
 
 ## 11. Decisions a person has to take
 
-- Dark theme at launch or later? Today's site has one, the tokens already hold dark values, and `UX-03` asks for both.
+- Dark theme at launch or later? Today's site has one, the tokens already hold dark values, and `UX-03` asks for both. The
+  screens say later, so part 3 switches it off.
 - Do Outfit, Inter and DTU red replace `DESIGN.md`? (See below.)
 - Workload is an answer from 1 to 5, not hours. Are Light / Normal / Heavy the words, and against what limits?
 - Sign-in and the assistant are built but drawn as "after launch". Hide them at launch, or keep them in the old look?
 - Saved courses has no requirement ID. Add one?
 - One `/plan`, or also `/plans`?
 - Thesis: do the backend work before launch?
-- A shared link says which courses someone passed or failed. Keep that, or take the status out of the link?
+- A shared link says which courses someone passed or failed. Keep that, or take the status out of the link? `SHR-01` says pass
+  and fail are never shared unless the owner turns that on.
+- Should a student be able to show grades in a shared plan (`share_grades`, plans in an account)?
 - An assistant that is connected to an account may say yes to its own request to share or delete a plan, after it asked in the
   chat (ADR-013). The texts say so. Is that what we want?
 - Problem reports stay in the council's Discord chat. Keep that and say so, or delete them there too?

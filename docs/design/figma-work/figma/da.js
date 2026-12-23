@@ -1,5 +1,5 @@
 // Danish copies of screens. Used after lib.js, in the same script: `const { da } = …; const left = await da(frame);`
-// WORDS = all sections of danish.json in one object. Returns the visible words it could not translate.
+// WORDS = all sections of docs/design/2026-12-23-danish-words.json in one object, plus the Danish course names (title_da). Returns the visible words it could not translate.
 const DAY = { Mon: "Man", Tue: "Tir", Wed: "Ons", Thu: "Tor", Fri: "Fre", Monday: "Mandag", Tuesday: "Tirsdag", Wednesday: "Onsdag", Thursday: "Torsdag", Friday: "Fredag" }, SEASON = { Spring: "Forår", Autumn: "Efterår", January: "Januar", June: "Juni", July: "Juli", August: "August" };
 const KEEP = new Set(["DTU Compass", "Compute", "Aqua", "Bio", "Space", "Management", "Engineering Tech", "KU", "Claude", "ChatGPT", "kurser.dtu.dk", "karakterer.dtu.dk", "evaluering.dtu.dk", "Bjørn Sand Jensen", "Morten Mørup", "Georgios Arvanitidis", "My HCAI plan", "/5", "⌘K"]);
 const num = (s) => s.replace(/(\d),(\d{3})/g, "$1#$2").replace(/(\d)\.(\d)/g, "$1,$2").replace(/#/g, ".").replace(/(\d)%/g, "$1 %");

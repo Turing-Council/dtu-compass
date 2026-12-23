@@ -4,8 +4,8 @@
  *
  * How to use it:
  * 1. Copy it to web/app/tokens.css and import it in globals.css, after the other imports.
- * 2. In globals.css delete the two blocks with colour values (keep the line color-scheme: light dark), the two
- *    @theme blocks and the utility label-mono. Everything else there can stay.
+ * 2. In globals.css delete the two blocks with colour values (keep color-scheme: it says light until the dark theme
+ *    ships, see the code handoff), the two @theme blocks and the utility label-mono. Everything else there can stay.
  * 3. The block "Old names" at the end keeps pages alive that are not rebuilt yet. Delete a line when its last use is gone.
  *
  * Theme: html[data-theme] as today. Palette: html[data-palette="evergreen|signal|harbour|plum"], nothing for Campus.

@@ -7,11 +7,12 @@ const comps = JSON.parse(readFileSync(here("components.json"))), screens = JSON.
 const TAG = /^(After launch|Launch if there is time|Launch)/;
 // An address counts only right after the launch tag. An address later in a note is where something on the screen leads.
 const address = (note) => {
-  const rest = note.replace(TAG, "").replace(/^\s*(?:·\s*)?(?:route\s+)?/, "");
-  if (rest.startsWith("the same address plus &differs=1")) return "/compare?c=…&differs=1";
+  const rest = note.replace(TAG, "").replace(/^[^·/]*·\s*/, "").replace(/^\s*(?:route\s+)?/, "");
   return (rest.match(/^\/search\?q=[^·]*?(?= ·)|^\/\S*/)?.[0] ?? "").replace(/[.,]+$/, "");
 };
 const NONE = "opens on top of a page";
+// The thesis is for launch, but the server has to learn it first.
+const when = (note) => (/^Launch, the thesis needs work on the server/.test(note) ? "Launch, after work on the server" : note.match(TAG)?.[1] ?? "?");
 // This repo is public: the map gives layer ids, never the address of our file.
 const link = (id) => "`" + id + "`", esc = (s) => s.replace(/\|/g, " / ");
 const order = ["Find courses", "Course page", "Compare and saved", "Planner", "Info pages", "Account and assistant"];
@@ -31,10 +32,16 @@ sheet or menu, or a page without a fixed address (page not found, site unavailab
 let total = 0;
 for (const p of order) {
   const s = screens[p], rows = new Map();
-  for (const [sec, name, id, note] of s.rows) { total++; const r = rows.get(name) ?? { d: "", p: "", url: "", tag: "" }; r[sec.startsWith("Phone") ? "p" : "d"] = link(id); r.tag ||= note.match(TAG)?.[1] ?? "?"; r.url ||= address(note); rows.set(name, r); }
+  for (const [sec, name, id, note] of s.rows) { total++; const r = rows.get(name) ?? { d: "", p: "", url: "", tag: "" }; r[sec.startsWith("Phone") ? "p" : "d"] = link(id); r.tag ||= when(note); r.url ||= address(note); rows.set(name, r); }
   const tags = new Set([...rows.values()].map((r) => r.tag));
   out += `### ${p} (${s.rows.length} screens, page ${link(s.pageId)})\n\n${tags.size === 1 ? `All: **${[...tags][0]}**.\n\n` : ""}| Screen | Desktop | Phone | Address |${tags.size > 1 ? " When |" : ""}\n|---|---|---|---|${tags.size > 1 ? "---|" : ""}\n`;
   for (const [n, r] of rows) out += `| ${n} | ${r.d} | ${r.p} | ${r.url ? "`" + r.url + "`" : NONE} |${tags.size > 1 ? ` ${r.tag} |` : ""}\n`;
+  out += "\n";
+}
+for (const p of ["Danish and small screens", "Dark"]) {
+  const s = screens[p]; total += s.rows.length;
+  out += `### ${p} (${s.rows.length} screens, page ${link(s.pageId)})\n\nCopies of screens above, to check long words, narrow windows and dark colours. Nothing new to build.\n\n| Screen | Layer | Shown as |\n|---|---|---|\n`;
+  for (const [sec, name, id] of s.rows) out += `| ${name} | ${link(id)} | ${sec} |\n`;
   out += "\n";
 }
 out += `## Components\n\n${comps.length} components on the page Components. "new" means that the file does not exist yet. The variants are the props.\n\n`;
