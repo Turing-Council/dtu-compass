@@ -1,6 +1,7 @@
 """Free text to filters by keyword rules (SRCH-01/02)."""
 
 from dtuca.domain.intent import LIGHT_WORKLOAD_MAX, WELL_RATED_MIN, parse_intent
+from dtuca.domain.metrics import METRIC_LIMITS
 
 
 def fields(text: str) -> dict[str, list[str | float]]:
@@ -20,6 +21,14 @@ def test_the_example_sentence() -> None:
     # Which slots are busy is in the plan, not in the sentence: said, not guessed.
     assert i.needs_plan and i.unmatched == ["fits my Tuesday"]
     assert not any(c.field == "exclude_days" for c in i.chips)
+
+
+def test_the_filters_use_the_limits_of_the_words_light_and_high() -> None:
+    # SRCH-02, CRS-02: a search for "light" or "well rated" and the word on a course agree.
+    assert fields("light workload") == {"workload_max": [METRIC_LIMITS["workload"].low_max]}
+    assert fields("highly rated") == {"rating_min": [METRIC_LIMITS["rating"].high_min]}
+    assert fields("light workload") == {"workload_max": [3.1]}
+    assert fields("well rated") == {"rating_min": [4.2]}
 
 
 def test_chips_keep_the_words_they_came_from() -> None:

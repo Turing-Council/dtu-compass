@@ -70,6 +70,17 @@ FORMULAS: tuple[Formula, ...] = (
         "Antallene fra alle terminer lægges sammen først. Gennemsnit af gennemsnit bruges aldrig.",
     ),
     Formula(
+        "levels.words",
+        "Low and high",
+        "Lav og høj",
+        "Low and Light are about the lowest quarter of DTU courses, High and Heavy about the "
+        "highest quarter. Usual at DTU: half of the courses are above this number and half are "
+        "below.",
+        "Lav og Let er cirka den laveste fjerdedel af kurserne på DTU, Høj og Tung cirka den "
+        "højeste fjerdedel. Normalt på DTU: Halvdelen af kurserne ligger over dette tal, og "
+        "halvdelen ligger under.",
+    ),
+    Formula(
         "hidden.hidden",
         "Hidden",
         "Skjult",
@@ -81,8 +92,8 @@ FORMULAS: tuple[Formula, ...] = (
     ),
     Formula(
         "hidden.few",
-        "Too few",
-        "For få",
+        "Too few to say",
+        "For få til at sige noget",
         f"Under {m.MIN_SHARE_N} students we show the count, but no average, pass rate or "
         f"percentage shares.",
         f"Under {m.MIN_SHARE_N} studerende viser vi antal, men intet gennemsnit, beståelsesprocent "
@@ -93,30 +104,28 @@ FORMULAS: tuple[Formula, ...] = (
         "hidden.small_sample",
         "Small sample",
         "Lille stikprøve",
-        f"Under {m.SMALL_SAMPLE} students or responses, a number is marked with a dot and the "
-        f"words “small sample”.",
-        f"Under {m.SMALL_SAMPLE} studerende eller besvarelser er et tal markeret med en prik og "
-        f"ordene “lille stikprøve”.",
+        f"Under {m.SMALL_SAMPLE} students or answers we show the number with the label “Small "
+        f"sample” instead of the word.",
+        f"Under {m.SMALL_SAMPLE} studerende eller svar viser vi tallet med mærket “Lille "
+        f"stikprøve” i stedet for ordet.",
         ("SMALL_SAMPLE",),
     ),
     Formula(
         "hidden.few_responses",
-        "Few evaluation responses",
-        "Få evalueringsbesvarelser",
-        f"Under {m.FEW_RESPONSES} evaluation responses, a short warning appears under the "
-        f"question.",
-        f"Under {m.FEW_RESPONSES} evalueringsbesvarelser vises der en kort advarsel under "
-        f"spørgsmålet.",
+        "Few answers",
+        "Få svar",
+        f"Under {m.FEW_RESPONSES} evaluation answers you see an extra warning.",
+        f"Under {m.FEW_RESPONSES} evalueringssvar ser du en ekstra advarsel.",
         ("FEW_RESPONSES",),
     ),
     Formula(
         "hidden.no_data",
-        "No data",
-        "Ingen data",
-        "No data and 0 are different things. A missing number shows as “No data” and is skipped "
-        "in averages and sorting.",
-        "Ingen data og 0 er to forskellige ting. Et manglende tal vises som “Ingen data” og "
-        "springes over i gennemsnit og sortering.",
+        "No data yet",
+        "Ingen data endnu",
+        "No data and 0 are different things. A missing number shows as “No data yet”. We leave it "
+        "out of averages and put the course last when you sort.",
+        "Ingen data og 0 er to forskellige ting. Et manglende tal vises som “Ingen data endnu”. "
+        "Det tæller ikke med i gennemsnit, og kurset kommer sidst, når du sorterer.",
     ),
     Formula(
         "evaluations.average",
@@ -145,13 +154,13 @@ FORMULAS: tuple[Formula, ...] = (
     ),
     Formula(
         "evaluations.overworked",
-        "Overworked",
-        "Overbelastet",
+        "More time than expected",
+        "Mere tid end forventet",
         f"Students who answered 4 or 5 on workload ÷ students who answered the workload "
-        f"question, to 1 decimal. Shown from {m.FEW_RESPONSES} responses.",
+        f"question, to 1 decimal. Shown when there are at least {m.FEW_RESPONSES} answers.",
         f"Studerende, der svarede 4 eller 5 på arbejdsbyrde ÷ studerende, der svarede på "
-        f"spørgsmålet om arbejdsbyrde, med 1 decimal. Vises først fra {m.FEW_RESPONSES} "
-        f"besvarelser.",
+        f"spørgsmålet om arbejdsbyrde, med 1 decimal. Vises, når der er mindst {m.FEW_RESPONSES} "
+        f"svar.",
         ("FEW_RESPONSES",),
     ),
     Formula(

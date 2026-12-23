@@ -49,6 +49,12 @@ def test_get_courses_with_repeated_codes(client: TestClient) -> None:
     assert "stats" in r.json()["courses"][0]
 
 
+def test_in_short_over_get(client: TestClient) -> None:
+    q = {"codes": ["01001", "02105"], "include": ["in_short"]}
+    body = client.get("/api/v1/get_courses", params=q).json()
+    assert body["in_short"]["text_en"].startswith("01001 has the highest grades.")
+
+
 def test_new_course_fields_and_random_seed_over_rest(client: TestClient) -> None:
     c = client.get("/api/v1/get_courses", params={"codes": "01001", "detail": "stats"}).json()
     course = c["courses"][0]

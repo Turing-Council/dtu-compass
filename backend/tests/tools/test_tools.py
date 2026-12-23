@@ -215,6 +215,30 @@ async def test_full_limit_message_names_the_fix(course_snapshot: Snapshot) -> No
     assert "at most 10" in e.value.message and "detail=stats" in e.value.message
 
 
+async def test_in_short_compares_courses_only_when_asked(course_snapshot: Snapshot) -> None:
+    out = await call(course_snapshot, "get_courses", codes=["01001", "02105"])
+    assert "in_short" not in out
+    out = await call(course_snapshot, "get_courses", codes=["01001", "02105"], include=["in_short"])
+    assert out["in_short"] == {
+        "text_en": "01001 has the highest grades. 01001 has the lightest workload.",
+        "text_da": "01001 har de højeste karakterer. 01001 har den letteste arbejdsbyrde.",
+    }
+    # one course (or one found): nothing to compare, so nothing is said
+    one = await call(course_snapshot, "get_courses", codes=["01001", "99999"], include=["in_short"])
+    assert "in_short" not in one
+
+
+async def test_in_short_takes_four_courses_at_most(course_snapshot: Snapshot) -> None:
+    with pytest.raises(ToolError) as e:
+        await call(
+            course_snapshot,
+            "get_courses",
+            codes=["01001", "01002", "02101", "02105", "02110"],
+            include=["in_short"],
+        )
+    assert e.value.status == 422 and "2 to 4" in e.value.message
+
+
 # --- get_dataset_info ------------------------------------------------------------------------
 
 
@@ -244,6 +268,39 @@ async def test_dataset_info(course_snapshot: Snapshot) -> None:
     assert "3 students or fewer" in hidden["formula_en"] and "3 studerende" in hidden["formula_da"]
     assert "E1A" in out["slots"] and "Written" in out["exam_forms"]
     assert out["weekdays"][0] == "mon" and "best_value" in out["sort_keys"]
+
+
+async def test_dataset_info_gives_the_limits_behind_the_level_words(
+    course_snapshot: Snapshot,
+) -> None:
+    out = await call(course_snapshot, "get_dataset_info")  # always there, nothing to ask for
+    limits = {x["metric"]: x for x in out["metric_limits"]}
+    assert list(limits) == ["avg_grade", "pass_pct", "rating", "workload"]
+    assert limits["workload"] == {
+        "metric": "workload",
+        "low_max": 3.1,
+        "high_min": 3.7,
+        "usual": 3.4,
+        "decimals": 1,
+        "min_sample": 30,
+    }
+    assert [(x["low_max"], x["high_min"], x["usual"]) for x in out["metric_limits"]] == [
+        (6.9, 9.3, 8.3),
+        (85, 98, 94),
+        (3.5, 4.2, 3.9),
+        (3.1, 3.7, 3.4),
+    ]
+    assert limits["pass_pct"]["decimals"] == 0
+
+
+async def test_formulas_explain_the_level_words(course_snapshot: Snapshot) -> None:
+    out = await call(course_snapshot, "get_dataset_info", include=["formulas"])
+    by_id = {f["id"]: f for f in out["formulas"]}
+    assert "lowest quarter" in by_id["levels.words"]["formula_en"]
+    assert "laveste fjerdedel" in by_id["levels.words"]["formula_da"]
+    # the words of "How it's calculated"
+    assert "instead of the word" in by_id["hidden.small_sample"]["formula_en"]
+    assert by_id["evaluations.overworked"]["name_en"] == "More time than expected"
 
 
 async def test_dataset_info_rejects_arguments(course_snapshot: Snapshot) -> None:

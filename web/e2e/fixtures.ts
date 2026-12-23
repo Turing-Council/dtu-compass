@@ -515,6 +515,12 @@ export const DATASET: S["GetDatasetInfoOut"] = {
   weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
   sort_keys: ["relevance", "code", "title", "rating", "workload", "avg_grade", "ects", "fail_pct", "best_value"],
   // Thresholds mirror backend/dtuca/domain/metrics.py (tests/thresholds.test.mjs checks the web's own copies).
+  metric_limits: [
+    { metric: "avg_grade", low_max: 6.9, high_min: 9.3, usual: 8.3, decimals: 1, min_sample: 30 },
+    { metric: "pass_pct", low_max: 85, high_min: 98, usual: 94, decimals: 0, min_sample: 30 },
+    { metric: "rating", low_max: 3.5, high_min: 4.2, usual: 3.9, decimals: 1, min_sample: 30 },
+    { metric: "workload", low_max: 3.1, high_min: 3.7, usual: 3.4, decimals: 1, min_sample: 30 },
+  ],
   formulas: [
     { id: "grades.average", name_en: "Average grade", name_da: "Karaktergennemsnit", formula_en: "Σ(grade × students) ÷ students with a 7-step grade.", formula_da: "Σ(karakter × studerende) ÷ studerende med en 7-trinskarakter.", thresholds: [] },
     { id: "grades.pass_fail_only", name_en: "Pass/fail course", name_da: "Bestået/ikke bestået-kursus", formula_en: "At most one in 10 of those graded pass or fail has a 7-step grade.", formula_da: "Højst 1/10 af dem, der er bedømt bestået eller ikke bestået, har en 7-trinskarakter.", thresholds: [{ name: "PASS_FAIL_ONLY_RATIO", value: 10 }] },

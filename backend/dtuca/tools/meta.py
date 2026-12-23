@@ -76,6 +76,21 @@ class FormulaOut(_Model):
     thresholds: list[ThresholdOut] = Field(description="Cut-offs the formula depends on.")
 
 
+class MetricLimitsOut(_Model):
+    metric: metrics.LevelMetric = Field(description="Same names as in search_courses.")
+    low_max: float = Field(description="Low (workload: Light) at this shown value or lower.")
+    high_min: float = Field(description="High (workload: Heavy) at this shown value or higher.")
+    usual: float = Field(description="The median DTU course: half are above it, half below.")
+    decimals: int = Field(
+        description="Round the number half up to this many decimals before comparing."
+    )
+    min_sample: int = Field(
+        description="Below this sample say small sample, not a word. The sample is every grade of "
+        "the course for avg_grade and pass_pct (stats.grade.students, grade_students in search), "
+        "evaluation answers (votes) for rating and workload."
+    )
+
+
 class GetDatasetInfoOut(_Model):
     release_id: int
     licence: str = Field(description="Licence of the open dataset; credit DTU as the source.")
@@ -109,6 +124,10 @@ class GetDatasetInfoOut(_Model):
     durations_weeks: list[int]
     weekdays: list[str] = Field(description="Values for filter.exclude_days.")
     sort_keys: list[str] = Field(description="Values for search_courses.sort.")
+    metric_limits: list[MetricLimitsOut] = Field(
+        description="The fixed limits behind the words Low, Normal and High (workload: Light, "
+        "Normal, Heavy) and 'usual at DTU', one entry per number (CRS-02). Use these words."
+    )
     formulas: list[FormulaOut] = Field(
         default_factory=list,
         description="Only with include=['formulas']: how each metric is computed, en and da; "
@@ -137,7 +156,9 @@ def _downloads() -> DatasetDownloads | None:
     (code, name, level), `programmes` (the MSc programmes with rules for get_curriculum and
     validate_plan's `requirements`: code, name, level, intake_from, source_url), departments,
     languages, levels, periods, schedule slots, exam forms, grading scales, campuses, aids,
-    examiners, durations, weekdays and sort keys. Pass
+    examiners, durations, weekdays and sort keys, plus `metric_limits`: when an average grade,
+    pass rate, rating or workload is called Low or High (Light or Heavy) and what is usual at DTU;
+    use those words, not your own. Pass
     include=["formulas"] to also get `formulas`: how every metric is computed (en and da) with
     its thresholds; use that wording to explain numbers. Call it once at the start of a session
     instead of guessing values; filters match these strings exactly.
@@ -196,6 +217,7 @@ def get_dataset_info(ctx: ToolCtx, inp: GetDatasetInfoIn) -> GetDatasetInfoOut:
         durations_weeks=sorted(int(d) for d in facet["durations"]),
         weekdays=[d.value for d in Weekday],
         sort_keys=list(get_args(SortKey)),
+        metric_limits=[MetricLimitsOut(**asdict(x)) for x in metrics.METRIC_LIMITS.values()],
         formulas=[
             FormulaOut(
                 **{

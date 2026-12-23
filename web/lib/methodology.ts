@@ -13,6 +13,11 @@ export const METHODOLOGY_PROSE: Record<Locale, Section[]> = {
       ],
     },
     {
+      id: "levels",
+      title: "Low and high",
+      paras: ["The rule looks at the number you see on the page."],
+    },
+    {
       id: "hidden",
       title: "Hidden and too few",
       paras: ["Small groups say little about a course, so we are careful with them."],
@@ -51,6 +56,11 @@ export const METHODOLOGY_PROSE: Record<Locale, Section[]> = {
       paras: [
         "Karaktererne kommer fra karakterer.dtu.dk som antal studerende pr. karakter for hver eksamenstermin. DTU samler syge, udeblevne og ikke godkendte som “fraværende”.",
       ],
+    },
+    {
+      id: "levels",
+      title: "Lav og høj",
+      paras: ["Reglen ser på det tal, du ser på siden."],
     },
     {
       id: "hidden",
