@@ -58,7 +58,7 @@ class ParseSearchIntentOut(_Model):
     "parse_search_intent",
     f"""
     Turn a sentence of what a student wants into explicit search filters, with keyword rules (no
-    model, same answer every time). Understands study period (autumn, spring, january, ...),
+    model, same answer every time). Understands study period (autumn, forår, summer, 3-week),
     language, level (BSc, MSc), "not too heavy" (`workload_max` 3.1, what is called Light),
     "highly rated" (`rating_min` 4.2, what is called High), and "avoid Fridays" (`exclude_days`);
     the words left over are the topic `query_untrusted`, to be searched with mode semantic.

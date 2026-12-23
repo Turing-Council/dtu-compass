@@ -1,5 +1,7 @@
 """Free text to filters by keyword rules (SRCH-01/02)."""
 
+import pytest
+
 from dtuca.domain.intent import LIGHT_WORKLOAD_MAX, WELL_RATED_MIN, parse_intent
 from dtuca.domain.metrics import METRIC_LIMITS
 
@@ -90,3 +92,85 @@ def test_danish_filler_and_negated_day() -> None:
     # Neuter and adjective forms, as Danes write them (found by the launch-kit check).
     for text in ("ikke for tungt", "ikke for svært", "lav arbejdsbyrde", "let arbejdsbyrde"):
         assert fields(f"maskinlæring, {text}") == {"workload_max": [LIGHT_WORKLOAD_MAX]}, text
+
+
+@pytest.mark.parametrize(
+    ("text", "periods"),
+    [
+        ("i foråret", ["spring"]),
+        ("til foråret", ["spring"]),
+        ("om efteråret", ["autumn"]),
+        ("efterårets kurser", ["autumn"]),
+        ("næste forår", ["spring"]),
+        ("i det kommende efterår", ["autumn"]),
+        ("forårssemesteret", ["spring"]),
+        ("efterårssemestret", ["autumn"]),
+        ("forårskurser", ["spring"]),
+        ("efterårs-kursus", ["autumn"]),
+        ("forårs- eller efterårssemester", ["spring", "autumn"]),
+        ("i januarperioden", ["jan"]),
+        ("junikurser", ["jun"]),
+        ("i sommer", ["jun", "jul", "aug"]),
+        ("om sommeren", ["jun", "jul", "aug"]),
+        ("sommerkurser", ["jun", "jul", "aug"]),
+        ("in the summer", ["jun", "jul", "aug"]),
+        ("summer courses", ["jun", "jul", "aug"]),
+        ("next spring", ["spring"]),
+        ("this autumn", ["autumn"]),
+    ],
+)
+def test_the_forms_of_a_season(text: str, periods: list[str]) -> None:
+    i = parse_intent(f"robotics {text}")
+    assert [c.value for c in i.chips if c.field == "periods"] == periods
+    assert i.query == "robotics", text  # no leftover of the season is searched for
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "3-ugers kursus",
+        "3 ugers kurser",
+        "3-ugerskursus",
+        "treugersperioden",
+        "3-week course",
+        "three week courses",
+        "3-week period",
+    ],
+)
+def test_three_week_courses(text: str) -> None:
+    i = parse_intent(f"robotics {text}")
+    assert [(c.field, c.value) for c in i.chips] == [("durations", 3)]
+    assert i.query == "robotics", text
+
+
+def test_three_weeks_in_a_month_are_two_filters_and_13_weeks_are_none() -> None:
+    assert fields("3-ugers kurser i januar") == {"durations": [3], "periods": ["jan"]}
+    assert fields("13-ugers kursus") == fields("13-week course") == {}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Efterårsferie",
+        "forårsrengøring",
+        "sommerfugle",
+        "sommerhus arkitektur",
+        "Sommeruniversitet",
+        "Summer School in Gravity Field",
+        "Generative Modeling Spring School",
+        "Matematik 2 (summer university)",
+    ],
+)
+def test_a_title_with_a_season_in_it_is_no_filter(text: str) -> None:
+    i = parse_intent(text)
+    assert i.chips == [] and i.query is not None
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["ikke i foråret", "ikke om efteråret", "undgå sommeren", "not in autumn", "no summer courses"],
+)
+def test_a_season_that_is_ruled_out_is_not_asked_for(text: str) -> None:
+    # No filter leaves a season out, so the words are reported and nothing is set.
+    i = parse_intent(f"robotics, {text}")
+    assert i.chips == [] and i.query == "robotics" and len(i.unmatched) == 1, text

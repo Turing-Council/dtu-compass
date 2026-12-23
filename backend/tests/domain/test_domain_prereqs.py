@@ -1,3 +1,5 @@
+import pytest
+
 from dtuca.domain.prereqs import PrereqKind, PrereqParse, parse_prereqs
 
 M, R, L = PrereqKind.MANDATORY, PrereqKind.RECOMMENDED, PrereqKind.LEGACY
@@ -112,3 +114,69 @@ def test_hints_carry_codes_but_never_edges() -> None:
     assert parse.groups == ()
     assert parse.hints[0].codes == ("02323",)
     assert parse_prereqs("Basic skills").hints[0].codes == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "groups", "rest"),
+    [
+        (  # 02451
+            "(01001/01002/01003/01004/01005).(02402/02403)."
+            "(02002/02101/02102/02525/02631/02632/02633/02692) , Basic course in linear algebra "
+            "and calculus, basic knowledge of probability theory or statistics, basic knowledge "
+            "of Python",
+            [
+                ("01001", "01002", "01003", "01004", "01005"),
+                ("02402", "02403"),
+                ("02002", "02101", "02102", "02525", "02631", "02632", "02633", "02692"),
+            ],
+            "Basic course in linear algebra and calculus, basic knowledge of probability theory "
+            "or statistics, basic knowledge of Python",
+        ),
+        (  # 02561
+            "(01002/01004).(02002/02003/02100/02312/02635) , Programming experience (for "
+            "instance Python, Java, C/C++, JavaScript, or Matlab)",
+            [("01002", "01004"), ("02002", "02003", "02100", "02312", "02635")],
+            "Programming experience (for instance Python, Java, C/C++, JavaScript, or Matlab)",
+        ),
+        (  # commas between the codes themselves are AND, as everywhere
+            "02101, 02105 , Knowledge of statistics or probability theory",
+            [("02101",), ("02105",)],
+            "Knowledge of statistics or probability theory",
+        ),
+    ],
+)
+def test_codes_in_front_of_a_text_with_or_become_groups(
+    text: str, groups: list[tuple[str, ...]], rest: str
+) -> None:
+    parse = parse_prereqs(text, R)
+    assert _groups(parse) == [(codes, R) for codes in groups]  # DTU's order
+    assert [h.text for h in parse.hints] == [rest]  # one piece, as DTU wrote it
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # the text offers something else instead of the codes
+        "02402 , or a similar course in elementary statistics",
+        "02402/02403/02323 , or another introductory course in statistics",
+        "10102/10104.10317 , Or corresponding courses",
+        "10112 , or equivalent courses",
+        "02686 / 02687 , A course in numerical methods or similar scientific computing course",
+        "02101 , Programming experience, or a course in Python",
+        "02101 , and/or programming experience in Java or C",
+        "02101 , Programming experience (or equivalent), in Java or C",
+        "01005 eller 01015 , eller tilsvarende kurser",
+        # codes after the comma: does "or" bind only two of them, or all?
+        "02101 , 02102 or 02105",
+        "02101 , Python or 02105",
+        # not DTU's "codes , text": the comma belongs to the sentence
+        "02101, programming experience or an interest in it",
+        # the front part is not only codes, or is itself unclear
+        "Basic statistics 02402 , Python or R",
+        "02101, 02102 or 02105 , Python or R",
+    ],
+)
+def test_an_unclear_sentence_with_or_stays_without_a_group(text: str) -> None:
+    parse = parse_prereqs(text)
+    assert parse.groups == ()
+    assert [h.text for h in parse.hints] == [text]

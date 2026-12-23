@@ -11,7 +11,9 @@ it (``metrics.shown``): 3.12 is shown as 3.1 and is found by "at most 3.1" (SRCH
 ``schedule`` orders by the earliest slot in the week (Monday 8-12 first, Tuesday evening after
 Tuesday afternoon, ...); a course without a known slot has no schedule and sorts last.
 
-Sorting puts courses with no data last in either direction (§5 #19) and breaks ties by code.
+Sorting puts courses with no data last in either direction (§5 #19). Equal matches and equal
+values put the course with the most students per term first, then go by code (SRCH-06); a sort by
+code is by code alone, as is a listing without words.
 
 Semantic stage (§4.3, SRCH-01): ``mode="semantic"`` always embeds the query; ``mode="submit"`` (an
 explicit Enter, not autocomplete) does so for a query of 3+ words whose best fuzzy score is below
@@ -464,6 +466,16 @@ def _fuse(*rankings: list[str]) -> dict[str, float]:
     return out
 
 
+def most_taken_first(snap: Snapshot, codes: Iterable[str]) -> list[str]:
+    """The order among equals (SRCH-06): most students per term, none counts as least, then code."""
+
+    def key(code: str) -> tuple[bool, int, str]:
+        students = snap.rows[code].students_per_term
+        return students is None, -(students or 0), code
+
+    return sorted(codes, key=key)
+
+
 def _semantic_ranking(
     snap: Snapshot, q: str, embed: QueryEmbed, among: frozenset[str], min_cosine: float
 ) -> list[str]:
@@ -476,7 +488,8 @@ def _semantic_ranking(
     sims = emb.matrix[[emb.index[c] for c in codes]] @ embed(q)
     k = min(SEMANTIC_TOP_K, len(codes))
     best = [i for i in np.argpartition(-sims, k - 1)[:k] if sims[i] >= min_cosine]
-    return [codes[i] for i in sorted(best, key=lambda i: (-sims[i], codes[i]))]
+    scores = {codes[i]: float(sims[i]) for i in best}
+    return sorted(most_taken_first(snap, scores), key=lambda c: -scores[c])
 
 
 # --- filtering ------------------------------------------------------------------------------
@@ -568,12 +581,13 @@ def _order(
     text: dict[str, float] | None,
     seed: int | None = None,
 ) -> list[str]:
-    ordered = sorted(codes)  # ties break by code ascending (reverse sort keeps this stable)
     if sort == "random":  # a seeded hash order: stable for a seed + release, so cursors work
         salt = f"{seed or 0}|{snap.release_id}|"
-        return sorted(ordered, key=lambda c: hashlib.blake2s((salt + c).encode()).digest())
+        return sorted(sorted(codes), key=lambda c: hashlib.blake2s((salt + c).encode()).digest())
     if sort == "relevance" and text is None:
         sort, desc = "code", False  # nothing to rank by
+    # Equal values keep this order, also in a reverse sort (Python's sort is stable).
+    ordered = sorted(codes) if sort == "code" else most_taken_first(snap, codes)
 
     def value(code: str) -> float | str | None:
         if sort == "relevance":
@@ -629,7 +643,7 @@ def search(
         passing = base.intersection(*facet_sets.values())
         near = _semantic_ranking(snap, req.q, embed, passing, min_cosine)
         scores = text or {}
-        fuzzy = sorted((c for c in scores if c in passing), key=lambda c: (-scores[c], c))
+        fuzzy = sorted(most_taken_first(snap, passing & scores.keys()), key=lambda c: -scores[c])
         text, semantic = _fuse(near, fuzzy), True
     if text is not None:
         base = base.intersection(text)

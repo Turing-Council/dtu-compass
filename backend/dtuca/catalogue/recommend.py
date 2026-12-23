@@ -10,10 +10,14 @@ cosine to that input.
 Left out: the basket itself, near-duplicates (a cosine to any basket course of at least
 ``duplicate_cosine``, calibrated per model: renamed or cloned courses), point-lock courses (credit
 overlap with a basket course, in either direction), and whatever the shared ``CourseFilter`` drops
-(REC-03). Pure given the snapshot and the text vector; paging reuses the search cursor.
+(REC-03). A course is named once: of two versions with the same title the closer one stays, and none
+when it is the title of a basket course (``_title_key``).
+Pure given the snapshot and the text vector; paging reuses the search cursor.
 """
 
 import hashlib
+import re
+import unicodedata
 from typing import Literal
 
 import numpy as np
@@ -30,12 +34,20 @@ from dtuca.catalogue.search import (
     encode_cursor,
     hit,
     matching,
+    most_taken_first,
 )
 from dtuca.catalogue.snapshot import Snapshot
 
 TEXT_WEIGHT = 0.5
 MAX_BASKET = 20
 UNLOCKED_LIMIT = 50
+# A title made only of these words says what kind of course it is, not what it is about: "Final
+# Thesis" and "Programming Project" are each the name of several different courses.
+_KIND_NOUNS = frozenset("thesis project projects internship special".split())
+_KIND_WORDS = _KIND_NOUNS | frozenset(
+    "course courses work final individual introductory programming engineering bachelor bachelors "
+    "master masters beng bsc meng msc phd diploma of in the a and".split()
+)
 
 
 class RecommendRequest(BaseModel):
@@ -87,6 +99,35 @@ class RecommendPage(BaseModel):
     basket_ignored: list[IgnoredCode]
     text_weight: float = Field(description="Weight of the text input actually applied, 0..1.")
     prereqs_unlocked: PrereqsUnlocked
+
+
+def _words(title: str) -> list[str]:
+    """Lower case without punctuation; + and # stay, so C, C++ and C# differ."""
+    plain = re.sub("['\u2019]", "", unicodedata.normalize("NFKC", title).casefold())
+    return re.findall(r"[\w+#]+", plain)
+
+
+def _title_key(title: str | None) -> str | None:
+    """What two versions of one course share: the English title, without case, punctuation or extra
+    spaces. None when that says nothing: no title, or only the kind of course (a note in brackets
+    does not count, as in "Project Course (Physics and Engineering)")."""
+    words = _words(title or "")
+    core = set(_words(re.sub(r"\([^)]*\)", " ", title or "")))
+    if not words or (core & _KIND_NOUNS and core <= _KIND_WORDS):
+        return None
+    return " ".join(words)
+
+
+def _once(snap: Snapshot, basket: list[str], ranked: list[str]) -> list[str]:
+    """``ranked`` without the courses whose title a basket course or an earlier one already has."""
+    seen = {_title_key(snap.latest[b].title_en) for b in basket if b in snap.latest}
+    out = []
+    for code in ranked:
+        key = _title_key(snap.latest[code].title_en)
+        if key is None or key not in seen:
+            out.append(code)
+            seen.add(key)
+    return out
 
 
 def _unlocked(snap: Snapshot, basket: set[str]) -> list[Unlocked]:
@@ -171,7 +212,9 @@ def recommend(
         if any(b in snap.latest[c].point_lock_codes for b in basket):
             continue
         candidates.append(c)
-    order = sorted(candidates, key=lambda c: -score[emb.index[c]])  # stable: ties by code
+    ties = most_taken_first(snap, candidates)  # the order among equal scores (SRCH-06)
+    ranked = sorted(ties, key=lambda c: -score[emb.index[c]])
+    order = _once(snap, basket, ranked)  # before paging, so totals and pages agree
 
     fp = _fingerprint(req, fit)
     start = decode_offset(req.cursor, snap.release_id, fp) if req.cursor else 0

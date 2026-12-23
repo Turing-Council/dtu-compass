@@ -557,7 +557,7 @@ export interface paths {
         /**
          * parse_search_intent
          * @description Turn a sentence of what a student wants into explicit search filters, with keyword rules (no
-         *     model, same answer every time). Understands study period (autumn, spring, january, ...),
+         *     model, same answer every time). Understands study period (autumn, forår, summer, 3-week),
          *     language, level (BSc, MSc), "not too heavy" (`workload_max` 3.1, what is called Light),
          *     "highly rated" (`rating_min` 4.2, what is called High), and "avoid Fridays" (`exclude_days`);
          *     the words left over are the topic `query_untrusted`, to be searched with mode semantic.
@@ -618,7 +618,11 @@ export interface paths {
          * @description Recommend DTU courses similar to a basket of courses and/or a free-text description of
          *     interests. Scores are cosine similarity of text embeddings; the basket (mean of its courses)
          *     and the text are weighted 50/50 when both are given. Leaves out the basket, near-duplicates of
-         *     basket courses, and courses that overlap them in credit (point locks). `filter` is the same as
+         *     basket courses, and courses that overlap them in credit (point locks). A course is named once:
+         *     a result with the same English title (ignoring case, spaces and punctuation) as a better result
+         *     or as a basket course is left out, e.g. a 5 and a 10 ECTS version under two codes. Titles that
+         *     only name a kind of course ("Final Thesis", "Programming Project") are never merged, and
+         *     search_courses lists every code. `filter` is the same as
          *     in search_courses (use `filter.within_codes` to rank a list you already have). To fill terms
          *     of a plan, give the plan (`plan_json`, `plan_link`, or on /mcp your `plan_id`) with
          *     `filter.fits_terms` (offered then, no schedule clash, not already in the plan) and
@@ -3503,7 +3507,7 @@ export interface components {
             seed?: number | null;
             /**
              * Sort
-             * @description relevance (needs query, else code order), code, title, rating, workload, avg_grade, ects, schedule, best_value (high rating and light workload), random (see seed), ... Courses with no data for the sort field come last.
+             * @description relevance (needs query, else code order), code, title, rating, workload, avg_grade, ects, schedule, best_value (high rating and light workload), random (see seed), ... Courses with no data for the sort field come last. Equal matches and equal values: most students per term first, then course code (a sort by code is by code alone).
              * @default relevance
              * @enum {string}
              */
@@ -5774,7 +5778,7 @@ export interface operations {
                 fits_terms?: string[];
                 /** @description Needs a plan: keep courses whose mandatory prerequisites the plan covers (passed, or planned before the term; with fits_terms, per term). Without fits_terms: any course of the plan counts. */
                 prereqs_met?: boolean;
-                /** @description relevance (needs query, else code order), code, title, rating, workload, avg_grade, ects, schedule, best_value (high rating and light workload), random (see seed), ... Courses with no data for the sort field come last. */
+                /** @description relevance (needs query, else code order), code, title, rating, workload, avg_grade, ects, schedule, best_value (high rating and light workload), random (see seed), ... Courses with no data for the sort field come last. Equal matches and equal values: most students per term first, then course code (a sort by code is by code alone). */
                 sort?: "relevance" | "code" | "title" | "rating" | "workload" | "avg_grade" | "ects" | "students_per_term" | "schedule" | "fail_pct" | "votes" | "learning" | "motivation" | "feedback" | "best_value" | "random";
                 /** @description Default: desc for relevance and best_value, else asc. */
                 order?: ("asc" | "desc") | null;
