@@ -594,6 +594,8 @@ and their drawn screens in step 9. Every step is checked in the light and in the
 - Versions of one course (62533 and 62T22): show them as one line, as a group, or later?
 - `CRS-07` asks for a graph of the prerequisites. The design has groups in rows with links, on a tab of their own. Change the
   requirement, or draw the graph?
+- `CRS-02` asks for a percentile within the department or level. The words Low and High compare with all of DTU. Is that enough, or
+  should a course also be compared with its department?
 - The privacy page (Figma page Info pages) says only what the code shows. A person has to confirm: which service runs the assistant,
   how long it keeps a question and that it does not learn from it; how long logs and backups are kept; whether Cloudflare sets a
   cookie; what the sign-in service stores; that Sentry keeps reports for 90 days and no IP address; that no visitor statistics run at
