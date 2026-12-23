@@ -6,7 +6,7 @@ import pytest
 from dtuca.catalogue.recommend import RecommendPage, RecommendRequest, recommend
 from dtuca.catalogue.snapshot import Snapshot
 
-from .factories import offering, snapshot
+from .factories import offering, snapshot, stats
 from .fake_embedder import FakeEmbedder, recs_for
 
 DUP = 0.99
@@ -123,6 +123,16 @@ def test_paging(embedded_snapshot: Snapshot, embedder: FakeEmbedder) -> None:
     assert codes(other) == codes(run(embedded_snapshot, embedder, basket=["02210"], limit=2))
     last = run(embedded_snapshot, embedder, basket=["02101"], limit=len(everything))
     assert last.next_cursor is None
+
+
+def test_equal_scores_put_the_most_students_first(embedder: FakeEmbedder) -> None:
+    offs = (
+        offering("A1", title_en="Alpha"),
+        offering("B1", title_en="Robotics", stats=stats(students=10)),
+        offering("B2", title_en="Robotics", stats=stats(students=200)),
+    )
+    snap = snapshot(*offs, embeddings=recs_for(embedder, offs))
+    assert codes(run(snap, embedder, basket=["A1"]))[0] == "B2"
 
 
 def test_unknown_and_vectorless_codes_are_reported_not_fatal(embedder: FakeEmbedder) -> None:

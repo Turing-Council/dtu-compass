@@ -257,7 +257,7 @@ def test_no_data_course_is_not_zero_percent_fail(snap: Snapshot) -> None:
 
 def test_sort_by_code_and_ties(snap: Snapshot) -> None:
     assert codes(run(snap, sort="code", order="desc"))[:2] == ["KU181", "02002"]
-    # equal ects (5.0): code ascending even when the sort is descending
+    # equal ects (5.0): the most students first, also when the sort is descending
     desc = codes(run(snap, sort="ects", order="desc"))
     assert desc[:2] == ["01002", "KU181"] and desc[2:] == ["01001", "02001", "02002"]
 
@@ -265,6 +265,38 @@ def test_sort_by_code_and_ties(snap: Snapshot) -> None:
 def test_relevance_defaults_and_falls_back_to_code(snap: Snapshot) -> None:
     assert codes(run(snap)) == sorted(codes(run(snap)))
     assert codes(run(snap, q="01001"))[0] == "01001"
+
+
+def tied() -> Snapshot:
+    """Four courses that match "robotics" equally well; only the students per term differ."""
+    students = {"00001": None, "00002": 10, "00003": 200, "00004": 10}
+    return snapshot(
+        *(
+            offering(c, title_en="Robotics", ects=5.0, stats=stats(students=n))
+            for c, n in students.items()
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "query", [{"q": "robotics"}, {"q": "0000"}, {"sort": "ects"}, {"sort": "ects", "order": "desc"}]
+)
+def test_equal_matches_put_the_most_students_first(query: dict[str, str]) -> None:
+    # A missing number counts as least; the same number goes by course code.
+    assert codes(run(tied(), **query)) == ["00003", "00002", "00004", "00001"]
+
+
+def test_a_listing_by_code_ignores_the_students() -> None:
+    by_code = ["00001", "00002", "00003", "00004"]
+    assert codes(run(tied())) == by_code  # no words: nothing to match, so by code
+    assert codes(run(tied(), sort="code")) == by_code
+    assert codes(run(tied(), q="robotics", sort="code", order="desc")) == by_code[::-1]
+
+
+def test_cursor_walks_equal_matches_once() -> None:
+    first = run(tied(), q="robotics", limit=3)
+    second = run(tied(), q="robotics", limit=3, cursor=first.next_cursor)
+    assert codes(first) + codes(second) == ["00003", "00002", "00004", "00001"]
 
 
 def test_schedule_sort_uses_the_earliest_slot_and_puts_unknown_last() -> None:

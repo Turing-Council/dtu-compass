@@ -81,7 +81,9 @@ class SearchCoursesIn(PlanSource):
         description=(
             "relevance (needs query, else code order), code, title, rating, workload, avg_grade, "
             "ects, schedule, best_value (high rating and light workload), "
-            "random (see seed), ... Courses with no data for the sort field come last."
+            "random (see seed), ... Courses with no data for the sort field come last. Equal "
+            "matches and equal values: most students per term first, then course code (a sort by "
+            "code is by code alone)."
         ),
     )
     order: Literal["asc", "desc"] | None = Field(

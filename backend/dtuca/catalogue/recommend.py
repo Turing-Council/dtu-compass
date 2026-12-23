@@ -30,6 +30,7 @@ from dtuca.catalogue.search import (
     encode_cursor,
     hit,
     matching,
+    most_taken_first,
 )
 from dtuca.catalogue.snapshot import Snapshot
 
@@ -171,7 +172,8 @@ def recommend(
         if any(b in snap.latest[c].point_lock_codes for b in basket):
             continue
         candidates.append(c)
-    order = sorted(candidates, key=lambda c: -score[emb.index[c]])  # stable: ties by code
+    ties = most_taken_first(snap, candidates)  # the order among equal scores (SRCH-06)
+    order = sorted(ties, key=lambda c: -score[emb.index[c]])
 
     fp = _fingerprint(req, fit)
     start = decode_offset(req.cursor, snap.release_id, fp) if req.cursor else 0

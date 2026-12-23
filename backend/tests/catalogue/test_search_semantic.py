@@ -13,7 +13,8 @@ from dtuca.catalogue.search import (
 )
 from dtuca.catalogue.snapshot import Snapshot
 
-from .fake_embedder import FakeEmbedder
+from .factories import offering, snapshot, stats
+from .fake_embedder import FakeEmbedder, recs_for
 
 
 class Spy:
@@ -141,6 +142,19 @@ def test_pages_are_stable_and_cursors_work(
     )
     everything = run(embedded_snapshot, spy, q="programming python", mode="semantic", limit=50)
     assert codes(first) + codes(second) == codes(everything)[: len(codes(first) + codes(second))]
+
+
+@pytest.mark.parametrize("min_cosine", [0.0, 0.99])  # by meaning and title; by title only
+def test_equal_matches_by_meaning_put_the_most_students_first(
+    embedder: FakeEmbedder, min_cosine: float
+) -> None:
+    twins = tuple(
+        offering(c, title_en="Robotics", stats=stats(students=n))  # same text, same vector
+        for c, n in (("00001", 10), ("00002", 200))
+    )
+    snap = snapshot(*twins, embeddings=recs_for(embedder, twins))
+    page = run(snap, Spy(embedder), min_cosine=min_cosine, q="robotics", mode="semantic")
+    assert page.semantic and codes(page) == ["00002", "00001"]
 
 
 def test_the_semantic_stage_returns_at_most_top_k(

@@ -3407,7 +3407,7 @@ export interface components {
             seed?: number | null;
             /**
              * Sort
-             * @description relevance (needs query, else code order), code, title, rating, workload, avg_grade, ects, schedule, best_value (high rating and light workload), random (see seed), ... Courses with no data for the sort field come last.
+             * @description relevance (needs query, else code order), code, title, rating, workload, avg_grade, ects, schedule, best_value (high rating and light workload), random (see seed), ... Courses with no data for the sort field come last. Equal matches and equal values: most students per term first, then course code (a sort by code is by code alone).
              * @default relevance
              * @enum {string}
              */
@@ -5676,7 +5676,7 @@ export interface operations {
                 fits_terms?: string[];
                 /** @description Needs a plan: keep courses whose mandatory prerequisites the plan covers (passed, or planned before the term; with fits_terms, per term). Without fits_terms: any course of the plan counts. */
                 prereqs_met?: boolean;
-                /** @description relevance (needs query, else code order), code, title, rating, workload, avg_grade, ects, schedule, best_value (high rating and light workload), random (see seed), ... Courses with no data for the sort field come last. */
+                /** @description relevance (needs query, else code order), code, title, rating, workload, avg_grade, ects, schedule, best_value (high rating and light workload), random (see seed), ... Courses with no data for the sort field come last. Equal matches and equal values: most students per term first, then course code (a sort by code is by code alone). */
                 sort?: "relevance" | "code" | "title" | "rating" | "workload" | "avg_grade" | "ects" | "students_per_term" | "schedule" | "fail_pct" | "votes" | "learning" | "motivation" | "feedback" | "best_value" | "random";
                 /** @description Default: desc for relevance and best_value, else asc. */
                 order?: ("asc" | "desc") | null;
