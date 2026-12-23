@@ -9,7 +9,7 @@ export type PaletteStrings = Dict["header"]["palette"];
 export type PaletteOrigin = { x: number; y: number } | null;
 
 /**
- * The ⌘K search palette: a centred solid modal on a 70% navy scrim that dims the page (DESIGN.md: no translucent
+ * The ⌘K search palette: a centred solid modal on a scrim that dims the page (DESIGN.md: no translucent
  * layer over another). Base UI's Dialog traps focus, closes on Esc and returns focus to where it was. The field is a
  * plain GET form, so Enter goes to `/search?q=…` with no router code.
  * Motion: opened with the pointer it grows out of the pill (`origin`), the pill's round ends straightening into the
@@ -31,11 +31,11 @@ export default function CommandPalette({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className={`fixed inset-0 z-50 bg-background/70 ${origin ? "transition-opacity duration-150 data-starting-style:opacity-0" : ""}`} />
+        <Dialog.Backdrop className={`fixed inset-0 z-50 bg-scrim ${origin ? "transition-opacity duration-150 data-starting-style:opacity-0" : ""}`} />
         <Dialog.Popup
           // The pill's centre in the popup's own box: it is centred (left 50%, translated back by half its width), 16vh down.
           style={origin ? { transformOrigin: `calc(${origin.x}px - 50vw + min(38rem, 100vw - 2rem) / 2) calc(${origin.y}px - 16vh)` } : undefined}
-          className={`fixed top-[16vh] left-1/2 z-50 w-[min(38rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border border-border-strong bg-popover text-popover-foreground shadow-float ${origin ? "transition-[opacity,scale,border-radius] duration-150 data-starting-style:scale-[0.4] data-starting-style:rounded-md data-starting-style:opacity-0" : ""}`}
+          className={`fixed top-[16vh] left-1/2 z-50 w-[min(38rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-float ${origin ? "transition-[opacity,scale,border-radius] duration-150 data-starting-style:scale-[0.4] data-starting-style:rounded-md data-starting-style:opacity-0" : ""}`}
         >
           <Dialog.Title className="sr-only">{s.title}</Dialog.Title>
           <form action={action} method="get" role="search">

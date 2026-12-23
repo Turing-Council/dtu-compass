@@ -45,6 +45,7 @@
   /* Lines */
   --border: light-dark(#e3dada, #3a3132); /* Around cards and between rows */
   --border-strong: light-dark(#cfc3c3, #54484a); /* Empty slots you can pick, connecting lines */
+  --border-float: light-dark(#e3dada, #54484a); /* Around what floats above the page: menus, panels, windows */
   --input: light-dark(#8c8282, #908485); /* Around everything you press or fill in, 3 to 1 or more */
 
   /* Good and information (blue) */
@@ -57,6 +58,7 @@
   --bad: light-dark(#c2511f, #eb8252); /* Bad or heavy: solid marks */
   --bad-text: light-dark(#8f3a14, #f7b597); /* Bad or heavy: words */
   --bad-surface: light-dark(#fcede5, #3b2116); /* Bad or heavy: tint */
+  --bad-on-inverse: light-dark(#c2511f, #c2511f); /* The mark of a problem in a short message */
 
   /* Warnings you can live with (yellow) */
   --check: light-dark(#e0a100, #e9b949); /* A warning you can live with: solid mark */
@@ -127,6 +129,7 @@
   --footer-accent: light-dark(#3cc2a8, #3cc2a8);
   --border: light-dark(#d6e5e0, #234038);
   --border-strong: light-dark(#b5ccc5, #355a50);
+  --border-float: light-dark(#d6e5e0, #355a50);
   --input: light-dark(#748c85, #6e8f86);
   --check: light-dark(#f2a93b, #ffb84d);
   --chart-fail: light-dark(#84958f, #7f958e);
@@ -162,6 +165,7 @@
   --footer-accent: light-dark(#c6f24e, #c6f24e);
   --border: light-dark(#e4e6dc, #2e2d36);
   --border-strong: light-dark(#cdd0c2, #474552);
+  --border-float: light-dark(#e4e6dc, #474552);
   --input: light-dark(#85847f, #83818d);
   --chart-fail: light-dark(#92918f, #85838f);
   --chart-absent: light-dark(#dadbd3, #3c3b45);
@@ -194,6 +198,7 @@
   --footer-accent: light-dark(#7fa8f5, #7fa8f5);
   --border: light-dark(#d8e0e9, #26374a);
   --border-strong: light-dark(#bcc8d5, #3b5067);
+  --border-float: light-dark(#d8e0e9, #3b5067);
   --input: light-dark(#768495, #738499);
   --good: light-dark(#0d7f74, #43bdb0);
   --good-text: light-dark(#075e55, #8adbd2);
@@ -234,6 +239,7 @@
   --footer-accent: light-dark(#e58bbe, #e58bbe);
   --border: light-dark(#e5dae1, #3a2c35);
   --border-strong: light-dark(#d0c1ca, #56444f);
+  --border-float: light-dark(#e5dae1, #56444f);
   --input: light-dark(#8e7f88, #91828c);
   --chart-fail: light-dark(#998c94, #90828b);
   --chart-absent: light-dark(#ddd2d9, #4b3d46);
@@ -403,6 +409,7 @@
   --color-ring: var(--ring);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-border-float: var(--border-float);
   --color-input: var(--input);
   --color-good: var(--good);
   --color-good-text: var(--good-text);
@@ -411,6 +418,7 @@
   --color-bad: var(--bad);
   --color-bad-text: var(--bad-text);
   --color-bad-surface: var(--bad-surface);
+  --color-bad-on-inverse: var(--bad-on-inverse);
   --color-check: var(--check);
   --color-check-text: var(--check-text);
   --color-check-surface: var(--check-surface);

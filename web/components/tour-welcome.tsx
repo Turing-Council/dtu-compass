@@ -88,7 +88,7 @@ export default function TourWelcome({ s, course, prefix }: { s: TourStrings; cou
     <section
       aria-labelledby="tour-welcome"
       style={{ bottom: lift + 16 }}
-      className="reveal fixed inset-x-4 z-50 rounded-lg border border-border-strong bg-popover p-4 text-popover-foreground shadow-float sm:right-auto sm:max-w-sm"
+      className="reveal fixed inset-x-4 z-50 rounded-lg border border-border-float bg-popover p-4 text-popover-foreground shadow-float sm:right-auto sm:max-w-sm"
     >
       <p id="tour-welcome" className="text-caption">
         {s.welcome}

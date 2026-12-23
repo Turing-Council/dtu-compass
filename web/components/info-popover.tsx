@@ -23,7 +23,7 @@ export function InfoPopover({ id, label, aria, children }: { id: string; label: 
         popover="auto"
         role="note"
         aria-label={label}
-        className="info-popover w-72 max-w-[calc(100vw-2rem)] rounded-lg border bg-popover p-3 text-caption font-normal text-popover-foreground"
+        className="info-popover w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border-float bg-popover p-3 text-caption font-normal text-popover-foreground"
       >
         <p className="mb-1 font-medium">{label}</p>
         {children}

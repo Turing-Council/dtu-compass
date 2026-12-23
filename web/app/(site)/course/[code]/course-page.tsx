@@ -765,7 +765,7 @@ function LinkPicker({ label, items, current, align, page, i18n }: { label: strin
             scrolls with faded edges (T28) — two elements, because both are `animation`s. Items: 16 − 4 = 12 px (T23). */}
         <div
           className={cn(
-            "absolute z-20 mt-2 w-max rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg group-open:animate-in group-open:fade-in-0 group-open:zoom-in-95 group-open:duration-150",
+            "absolute z-20 mt-2 w-max rounded-lg border border-border-float bg-popover p-1 text-popover-foreground shadow-lg group-open:animate-in group-open:fade-in-0 group-open:zoom-in-95 group-open:duration-150",
             align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left",
           )}
         >

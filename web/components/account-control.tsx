@@ -94,7 +94,7 @@ export function AccountControl({ texts, accountHref }: { texts: Texts; accountHr
       >
         {initial}
       </summary>
-      <div className="absolute right-0 z-50 mt-2 w-56 origin-top-right rounded-lg border bg-popover p-1 text-caption text-popover-foreground shadow-float">
+      <div className="absolute right-0 z-50 mt-2 w-56 origin-top-right rounded-lg border border-border-float bg-popover p-1 text-caption text-popover-foreground shadow-float">
         <div className="border-b px-3 py-2">
           <div className="text-muted-foreground">{texts.signedInAs.replace("{name}", "").trim()}</div>
           <div className="truncate font-medium">{me.display_name}</div>

@@ -21,7 +21,7 @@ export type PanelProps = AssistantProps & { open: boolean; onClose: () => void; 
 type PanelType = ComponentType<PanelProps>;
 
 /** The dock's surface: floating chrome, so frosted and opaque enough for text over any page, with the floating shadow. */
-export const DOCK = "pointer-events-auto w-full rounded-lg border border-border-strong bg-popover/90 text-popover-foreground shadow-float backdrop-blur-xl";
+export const DOCK = "pointer-events-auto w-full rounded-lg border border-border-float bg-popover/90 text-popover-foreground shadow-float backdrop-blur-xl";
 
 /**
  * The built-in assistant (AGT-06) for a signed-in student, when the api has it on: `/api/auth/me` says both, and that

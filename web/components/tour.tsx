@@ -142,7 +142,7 @@ export default function Tour({ s, step, onGo, onEnd }: TourProps) {
           e.preventDefault();
         }}
         style={{ top: 12, left: 12 }}
-        className="fixed z-[61] w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-border-strong bg-popover p-4 text-popover-foreground shadow-float outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="fixed z-[61] w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-border-float bg-popover p-4 text-popover-foreground shadow-float outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="flex items-center justify-between gap-3">
           <p className="label-mono text-muted-foreground tabular-nums">{s.count.replace("{n}", String(step + 1)).replace("{total}", String(STEPS.length))}</p>

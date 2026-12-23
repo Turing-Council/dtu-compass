@@ -10,7 +10,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground hover:bg-primary-hover",
+        default: "border-transparent bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100",
         outline: "border-input bg-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",
         secondary: "glass border-input text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover",
         ghost: "border-transparent hover:bg-glass-hover aria-expanded:bg-glass-hover",

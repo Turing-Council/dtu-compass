@@ -299,7 +299,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
         <div
           ref={trayBox}
           hidden={!shown}
-          className="pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-float transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0"
+          className="pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-lg border border-border-float bg-popover p-3 text-popover-foreground shadow-float transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0"
         >
           <p aria-live="polite" className="basis-full text-caption empty:hidden">
             {status}

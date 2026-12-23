@@ -433,7 +433,7 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
                   </span>
                 </summary>
                 {/* T17: grows from its chip (top left), 150 ms; opened from the keyboard it just appears. Items 16 − 4 = 12 px (T23). */}
-                <ul className="absolute top-full left-0 z-20 mt-1 min-w-40 origin-top-left rounded-lg border bg-popover p-1 text-popover-foreground shadow-float group-open/chip:animate-in group-open/chip:fade-in-0 group-open/chip:zoom-in-95 group-open/chip:duration-150 group-open/chip:ease-out group-has-[>summary:focus-visible]/chip:animate-none">
+                <ul className="absolute top-full left-0 z-20 mt-1 min-w-40 origin-top-left rounded-lg border border-border-float bg-popover p-1 text-popover-foreground shadow-float group-open/chip:animate-in group-open/chip:fade-in-0 group-open/chip:zoom-in-95 group-open/chip:duration-150 group-open/chip:ease-out group-has-[>summary:focus-visible]/chip:animate-none">
                   {options.map((v) => (
                     <li key={v}>
                       <Link

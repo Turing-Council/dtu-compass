@@ -78,7 +78,7 @@ export function HeaderMenu({ label, menu, controls }: { label: string; menu: Rea
   return (
     <>
       {/* Scrim: dims the page behind (stage the focus) and is one big tap target to close. */}
-      {open && <div ref={scrim} aria-hidden onClick={() => setOpenOn(null)} className={`absolute inset-x-0 top-full z-30 h-dvh bg-background/50 lg:hidden ${animate ? "transition-opacity duration-150 starting:opacity-0" : ""}`} />}
+      {open && <div ref={scrim} aria-hidden onClick={() => setOpenOn(null)} className={`absolute inset-x-0 top-full z-30 h-dvh bg-scrim lg:hidden ${animate ? "transition-opacity duration-150 starting:opacity-0" : ""}`} />}
       <div
         ref={panel}
         id="site-menu"

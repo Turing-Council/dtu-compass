@@ -50,6 +50,7 @@ const pairs = [
   ...on(["secondary-foreground"], ["muted"], 4.5),
   ...on(["primary-foreground"], ["primary", "primary-hover", "bad"], 4.5),
   ...on(["inverse-foreground", "good-on-inverse"], ["inverse"], 4.5),
+  ...on(["bad-on-inverse"], ["inverse", "primary-foreground"], 3),
   ...on(["footer-foreground"], ["footer"], 4.5),
   ...on(["footer-strong"], ["footer"], 7),
   ...on(["footer-accent"], ["footer"], 3),
