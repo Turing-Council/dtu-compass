@@ -216,6 +216,9 @@ Same name, new meaning. Check each use:
   `course`, `home`).
 - Props named like in Figma. One part per thing: if two screens need it, neither gets its own copy.
 - No texts inside parts. They come from `lib/i18n.ts`, both languages; `da` must have the shape of `en`.
+- Icons: the name in Figma is the name in `lucide-react`, which the project already has. 24 px box, stroke 1.75.
+  `bookmark-filled` is `bookmark` with a fill. Seven are our own drawings: `star-filled`, `triangle-up`, `triangle-down`, `bang`,
+  and `bars-1` to `bars-3` for the workload. Copy them as SVG from the page Components into `components/icons.tsx`, new.
 - Server components by default. A part is a client component only if there is a press. Today's pattern: a small
   `*-island.tsx` loads the heavy `*-island-body.tsx` later, and gets its strings as props. No client file imports the
   dictionary.

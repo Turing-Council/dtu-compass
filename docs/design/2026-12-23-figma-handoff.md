@@ -32,10 +32,10 @@ To change the Figma file, read [`figma-work/README.md`](figma-work/README.md) (t
 - [x] Colour palettes page (5 palettes, light and dark)
 - [x] Independent review and fixes (3 reviewers, 104 findings; then 4 fresh reviewers over all pages, all findings fixed)
 - [x] App icons and share images
-- [x] Pages Start here and Dark, click-through prototype (53 screens on a computer, 60 on a phone, 9 starting points)
+- [x] Pages Start here and Dark, click-through prototype (54 screens on a computer, 61 on a phone, 9 starting points)
 - [x] Check at 320 px and 1024 px, check with Danish and long names
 - [x] Code handoff notes, colour and size file, Danish words, map of all screens and parts
-- [ ] Clean up: page order, delete "zz Build tools", save a version
+- [x] Clean up: page order, delete "zz Build tools", save a version ("Ready to build, 23 December 2026")
 
 ## Still open
 

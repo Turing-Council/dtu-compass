@@ -22,10 +22,5 @@
   "62 size variables",
   "20 text styles Compass/*",
   "5 effect styles Compass/*"
- ],
- "tools": {
-  "page": "70:499",
-  "lib": "70:501",
-  "registry": "70:500"
- }
+ ]
 }
