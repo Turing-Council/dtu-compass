@@ -113,6 +113,98 @@ const en = {
     Internal: "Internal",
     External: "External",
   } as Record<string, string>,
+  // The shared course parts (course card, tiles, charts, week …). Plain strings only, no functions: a client part gets the
+  // whole section as props (`i18n.parts`, type PartLabels). {n} stands for a value. Pairs are [one, many].
+  parts: {
+    periodsIn: { autumn: "autumn", jan: "January", spring: "spring", jun: "June", jul: "July", aug: "August" } as Record<string, string>, // inside a sentence
+    daysIn: ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    or: "or",
+    threeWeeks: "3 weeks",
+    noTime: "No fixed time",
+    noTimeIn: "no fixed time",
+    noTerm: "Term not given",
+    low: "Low",
+    normal: "Normal",
+    high: "High",
+    light: "Light",
+    heavy: "Heavy",
+    lightLong: "Light workload",
+    normalLong: "Normal workload",
+    heavyLong: "Heavy workload",
+    smallSample: "Small sample",
+    metrics: { avg_grade: "Average grade", pass_pct: "Pass rate", workload: "Workload", rating: "Student rating" },
+    usual: "Usual at DTU: {n}",
+    grades: ["{n} grade", "{n} grades"] as Unit,
+    signUps: ["{n} sign-up", "{n} sign-ups"] as Unit,
+    answers: ["{n} answer", "{n} answers"] as Unit,
+    ratingIs: "Student rating {n} of 5",
+    noRating: "No rating yet",
+    average: "average",
+    averageShort: "average",
+    averagePass: "average, {n} pass",
+    pass: "pass",
+    passShare: "{n} pass",
+    passFail: "Pass or fail",
+    noGrades: "No grades yet",
+    noGradesLong: "No grades yet. They come after the first exam.",
+    hidden: "Grades hidden",
+    hiddenLong: "DTU hides these grades: 3 students or fewer.",
+    few: "Too few grades",
+    fewLong: ["Only {n} student got a grade.", "Only {n} students got a grade."] as Unit,
+    new: "New",
+    hiddenShort: "Hidden",
+    fewShort: "Too few",
+    chosen: "Chosen",
+    stopped: "No longer offered",
+    tile: {
+      few: "Too few to say",
+      fewAnswers: ["Only {n} student answered.", "Only {n} students answered."] as Unit,
+      hidden: "Hidden by DTU",
+      hiddenWhy: "3 students or fewer sat the exam.",
+      passFail: "No average",
+      passFailWhy: "This course is pass or fail.",
+      none: "Not yet",
+      noGradesWhy: "It comes after the first exam.",
+      noAnswersWhy: "It comes after the first evaluation.",
+    },
+    chart: {
+      failed: "Failed",
+      passed: "Passed",
+      sentence: "Grades: {list}. Based on {n}.",
+      passFail: "This course is pass or fail",
+      passFailWhy: "{share} of {n} passed. There is no average.",
+      students: ["{n} student", "{n} students"] as Unit,
+      few: "Too few grades to show",
+      fewWhy: ["Only {n} student got a grade, so we show no average and no shares.", "Only {n} students got a grade, so we show no average and no shares."] as Unit,
+      hidden: "DTU hides these grades",
+      hiddenWhy: "That happens when 3 students or fewer sat the exam.",
+      none: "No grades yet",
+      noneWhy: "They come after the first exam.",
+    },
+    split: {
+      passed: "passed",
+      failed: "failed",
+      noShow: "no-show",
+      less: "less time than expected",
+      lessShort: "less",
+      expected: "as expected",
+      more: "more time",
+      moreShort: "more",
+    },
+    agree: "{n} agree",
+    disagree: "{n} disagree",
+    scale: ["strongly disagree", "disagree", "neutral", "agree", "strongly agree"],
+    sameTime: ["{n} course", "{n} courses"] as Unit,
+    showing: "Showing {n} of {total} courses",
+    showMore: "Show {n} more",
+    loading: "Loading…",
+    loadProblem: "We couldn’t load more courses",
+    tryAgain: "Try again",
+    all: ["That’s the only course", "That’s all {n} courses"] as Unit,
+    back: "Back",
+    save: "Save {code}",
+    saveProblem: "We couldn’t save this course. Your browser does not let this site store anything.",
+  },
   sample: {
     small: "Small sample",
     smallShort: "small",
@@ -1351,6 +1443,96 @@ const da: Dict = {
     Internal: "Intern",
     External: "Ekstern",
   },
+  parts: {
+    periodsIn: { autumn: "efterår", jan: "januar", spring: "forår", jun: "juni", jul: "juli", aug: "august" },
+    daysIn: ["man", "tir", "ons", "tor", "fre"],
+    or: "eller",
+    threeWeeks: "3 uger",
+    noTime: "Ingen fast tid",
+    noTimeIn: "ingen fast tid",
+    noTerm: "Periode ikke angivet",
+    low: "Lav",
+    normal: "Normal",
+    high: "Høj",
+    light: "Let",
+    heavy: "Tung",
+    lightLong: "Let arbejdsbyrde",
+    normalLong: "Normal arbejdsbyrde",
+    heavyLong: "Tung arbejdsbyrde",
+    smallSample: "Lille stikprøve",
+    metrics: { avg_grade: "Karaktergennemsnit", pass_pct: "Beståelsesprocent", workload: "Arbejdsbyrde", rating: "Vurdering" },
+    usual: "Normalt på DTU: {n}",
+    grades: ["{n} karakter", "{n} karakterer"],
+    signUps: ["{n} tilmeldt", "{n} tilmeldte"],
+    answers: ["{n} svar", "{n} svar"],
+    ratingIs: "Vurdering {n} af 5",
+    noRating: "Ingen vurdering endnu",
+    average: "gennemsnit",
+    averageShort: "gns.",
+    averagePass: "gennemsnit, {n} består",
+    pass: "består",
+    passShare: "{n} består",
+    passFail: "Bestået/ikke bestået",
+    noGrades: "Ingen karakterer endnu",
+    noGradesLong: "Ingen karakterer endnu. De kommer efter den første eksamen.",
+    hidden: "Skjulte karakterer",
+    hiddenLong: "DTU skjuler karaktererne: 3 studerende eller færre.",
+    few: "For få karakterer",
+    fewLong: ["Kun {n} studerende har fået en karakter.", "Kun {n} studerende har fået en karakter."],
+    new: "Nyt",
+    hiddenShort: "Skjult",
+    fewShort: "For få",
+    chosen: "Valgt",
+    stopped: "Udbydes ikke længere",
+    tile: {
+      few: "For få til at sige noget",
+      fewAnswers: ["Kun {n} studerende har svaret.", "Kun {n} studerende har svaret."],
+      hidden: "Skjult af DTU",
+      hiddenWhy: "3 studerende eller færre var til eksamen.",
+      passFail: "Intet gennemsnit",
+      passFailWhy: "Kurset er bestået/ikke bestået.",
+      none: "Ikke endnu",
+      noGradesWhy: "Det kommer efter den første eksamen.",
+      noAnswersWhy: "Det kommer efter den første evaluering.",
+    },
+    chart: {
+      failed: "Ikke bestået",
+      passed: "Bestået",
+      sentence: "Karakterer: {list}. Baseret på {n}.",
+      passFail: "Kurset er bestået/ikke bestået",
+      passFailWhy: "{share} af {n} bestod. Der er intet gennemsnit.",
+      students: ["{n} studerende", "{n} studerende"],
+      few: "For få karakterer til at vise",
+      fewWhy: ["Kun {n} studerende har fået en karakter, så vi viser intet gennemsnit og ingen andele.", "Kun {n} studerende har fået en karakter, så vi viser intet gennemsnit og ingen andele."],
+      hidden: "DTU skjuler karaktererne",
+      hiddenWhy: "Det sker, når 3 studerende eller færre var til eksamen.",
+      none: "Ingen karakterer endnu",
+      noneWhy: "De kommer efter den første eksamen.",
+    },
+    split: {
+      passed: "bestod",
+      failed: "bestod ikke",
+      noShow: "udeblev",
+      less: "mindre tid end forventet",
+      lessShort: "mindre",
+      expected: "som forventet",
+      more: "mere tid",
+      moreShort: "mere",
+    },
+    agree: "{n} enige",
+    disagree: "{n} uenige",
+    scale: ["helt uenig", "uenig", "neutral", "enig", "helt enig"],
+    sameTime: ["{n} kursus", "{n} kurser"],
+    showing: "Viser {n} af {total} kurser",
+    showMore: "Vis {n} flere",
+    loading: "Indlæser…",
+    loadProblem: "Vi kunne ikke hente flere kurser",
+    tryAgain: "Prøv igen",
+    all: ["Det er det eneste kursus", "Det er alle {n} kurser"],
+    back: "Tilbage",
+    save: "Gem {code}",
+    saveProblem: "Vi kunne ikke gemme kurset. Din browser lader ikke siden gemme noget.",
+  },
   sample: {
     small: "Lille stikprøve",
     smallShort: "lille",
@@ -2499,12 +2681,27 @@ export function count(n: number, unit: Unit, locale: Locale = "en"): string {
   return `${n.toLocaleString(numberLocale(locale))} ${n === 1 ? unit[0] : unit[1]}`;
 }
 
+/** The texts of the shared course parts in one locale. Plain data, so a server page can hand it to a client part. */
+export type PartLabels = Dict["parts"] & {
+  /** Number format locale. */
+  tag: string;
+  locale: Locale;
+  /** What course links start with: "" or "/da". */
+  base: string;
+  periods: Record<string, string>;
+  days: string[];
+  /** BSc, MSc, BEng, PhD as the page writes them. */
+  levels: Record<string, string>;
+};
+
 /** Everything a component needs to render in one locale. Components default to English (`EN`). */
-export type I18n = { locale: Locale; t: Dict; tag: string; href: (path: string) => string; label: (apiValue: string) => string };
+export type I18n = { parts: PartLabels; locale: Locale; t: Dict; tag: string; href: (path: string) => string; label: (apiValue: string) => string };
 
 export function makeI18n(locale: Locale): I18n {
   const t = dictionaries[locale];
-  return { locale, t, tag: numberLocale(locale), href: (path) => localePath(locale, path), label: (v) => t.values[v] ?? v };
+  const levels = Object.fromEntries(["BSc", "MSc", "BEng", "PhD"].map((l) => [l, t.values[l]]));
+  const parts: PartLabels = { ...t.parts, tag: numberLocale(locale), locale, base: locale === "da" ? "/da" : "", periods: t.periods, days: t.days, levels };
+  return { parts, locale, t, tag: numberLocale(locale), href: (path) => localePath(locale, path), label: (v) => t.values[v] ?? v };
 }
 
 export const EN = makeI18n("en");

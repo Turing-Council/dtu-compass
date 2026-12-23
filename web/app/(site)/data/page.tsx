@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { InfoPage, SeeAlso } from "@/components/info-page";
 import { api, ApiError, type DatasetInfo } from "@/lib/api/client";
+import { dateText } from "@/lib/format";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
 
@@ -18,9 +19,8 @@ export default async function DataPage() {
     if (e instanceof ApiError) return null; // a calm "not available" below, not an error page: this page is mostly text
     throw e;
   });
-  const date = new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const when = (iso: string | null | undefined) =>
-    iso ? <time dateTime={iso}>{date.format(new Date(iso))}</time> : <span className="text-muted-foreground">{d.unknownDate}</span>;
+    iso ? <time dateTime={iso}>{dateText(iso, locale, "long")}</time> : <span className="text-muted-foreground">{d.unknownDate}</span>;
   const n = (v: number) => v.toLocaleString(tag);
 
   return (

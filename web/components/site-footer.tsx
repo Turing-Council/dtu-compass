@@ -1,5 +1,6 @@
 import { FooterStrip } from "@/components/footer-strip";
 import { TourIsland } from "@/components/tour-island";
+import { dateText } from "@/lib/format";
 import { getI18n } from "@/lib/i18n-server";
 
 /**
@@ -10,7 +11,6 @@ import { getI18n } from "@/lib/i18n-server";
  */
 export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
   const { t, locale, href } = await getI18n();
-  const date = new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const groups: [string, [string, string][]][] = [
     [
       t.footer.groups.start,
@@ -72,7 +72,7 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
       {dataAsOf && (
         <div className="border-t">
           <p className="label-mono mx-auto max-w-7xl px-4 py-4 text-muted-foreground sm:px-6">
-            {t.footer.dataAsOf} <time dateTime={dataAsOf} className="tabular-nums">{date.format(new Date(dataAsOf))}</time>
+            {t.footer.dataAsOf} <time dateTime={dataAsOf} className="tabular-nums">{dateText(dataAsOf, locale)}</time>
           </p>
         </div>
       )}
