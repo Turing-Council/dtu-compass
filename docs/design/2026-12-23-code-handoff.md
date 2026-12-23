@@ -13,6 +13,7 @@ Read `AGENTS.md`, `web/AGENTS.md` (this Next.js differs from older ones) and the
 | Figma file, page App icons and share images | Every icon and share image, with sizes and rules |
 | Figma file, page Danish and small screens | The longest words, 320 px and 1024 px wide |
 | Figma file, page Dark | Five screens in the dark theme, for after launch |
+| Figma file, page Click through | The main paths to press and try, on a computer and on a phone. Copies: if one differs from its own page, the page is right |
 | [`2026-12-23-figma-map.md`](2026-12-23-figma-map.md) | The layer number and address of every screen, a file name for every part |
 | [`2026-12-23-compass-tokens.css`](2026-12-23-compass-tokens.css) | Colours, sizes, text sizes, shadows, old names |
 | [`2026-12-23-danish-words.json`](2026-12-23-danish-words.json) | The Danish words on the screens, for `lib/i18n.ts`. An AI wrote them |
@@ -226,7 +227,9 @@ Same name, new meaning. Check each use:
   words on the desktop course page change their words (Saved, In compare) and have no `aria-pressed`.
 - `Sample` on Grade bars, Grade chart, Split bar and Answer row is only for our screens. In code these parts take numbers.
 - Sheets on phones and tablets: at most 90% of the height and 640 px wide. The content scrolls, the head and the foot stay.
-- A toast stands above the tab bar or the bottom button, 16 px from both sides, and long text wraps.
+- A toast on desktop stands at the bottom right, in line with the content and 24 px above the edge of the window, or 16 px
+  above the compare bar. On a phone it stands 16 px from both sides and 16 px above the tab bar, the bottom button or the
+  compare bar. Long text wraps.
 - Failed grade bars are hollow, passed ones solid. The words Failed and Passed stand below in the same seven columns (two and
   five) and may wrap.
 - Grade bars take their height from `grade_counts`; the highest bar is always as high as the chart. The number beside the
@@ -267,7 +270,8 @@ Same name, new meaning. Check each use:
 - Numbers: `1.761`, `5,3`, `74 %`. "gns." for "average" on the phone. Course names and DTU's own texts come from the API in
   Danish. Study lines keep their English names.
 - The words are in [`2026-12-23-danish-words.json`](2026-12-23-danish-words.json), grouped by page. An AI wrote them. Someone who
-  speaks Danish has to read them before launch.
+  speaks Danish has to read them before launch. A name with a place in brackets ("Saved (header, tab bar and footer)") means
+  that Danish needs another word there: "Gemte" for the page, "Gemt" for "your plan is saved".
 
 ## 6. Browser storage and new addresses
 
@@ -480,7 +484,10 @@ After launch: account, assistant, dark theme.
 
 - Dark theme at launch or later? Today's site has one, the tokens already hold dark values, and `UX-03` asks for both. The
   screens say later, so part 3 switches it off.
-- Do Outfit, Inter and DTU red replace `DESIGN.md`? (See below.)
+- Do Outfit, Inter and DTU red replace `DESIGN.md`? (See below.) `docs/design/README.md` names the council's brand book as the
+  authority, so the people behind it have a say too.
+- The logo changes from the compass rose to a ring with a needle. `docs/design/README.md` says a new mark needs a yes from the
+  council's head of marketing (#26). Who asks?
 - Workload is an answer from 1 to 5, not hours. Are Light / Normal / Heavy the words, and against what limits?
 - Sign-in and the assistant are built but drawn as "after launch". Hide them at launch, or keep them in the old look?
 - Saved courses has no requirement ID. Add one?
