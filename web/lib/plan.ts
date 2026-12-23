@@ -14,7 +14,11 @@ export type Item = {
   grade?: number | null;
   suggested?: boolean;
 };
-export type Plan = {
+/** The master's thesis (PLAN-13): the semester it starts in, and 30, 32.5 or 35 ECTS. */
+export type Thesis = { start_term: string; ects: 30 | 32.5 | 35 };
+/** What a plan holds besides courses, as the api's `PlanExtras`: a key is there only when the plan has one. */
+export type Extras = { thesis?: Thesis | null };
+export type Plan = Extras & {
   title: string;
   programme?: string | null;
   start_term: string;
@@ -36,6 +40,7 @@ export const MAX_VERSIONS = 50;
 export const MAX_ITEMS = 100;
 export const STATUSES: readonly Status[] = ["planned", "enrolled", "passed", "failed"];
 export const GRADES: readonly number[] = [12, 10, 7, 4, 2, 0, -3];
+export const THESIS_ECTS: readonly Thesis["ects"][] = [30, 32.5, 35];
 export const PERIODS = ["autumn", "jan", "spring", "jun", "jul", "aug"] as const;
 export const TERM = /^(\d{4})-(autumn|jan|spring|jun|jul|aug)$/;
 const CODE = /^[A-Z0-9]{1,10}$/;
@@ -100,6 +105,7 @@ export function termAt(now: Date): string {
  * academic year. July and August only when asked for (`summer`) or when an item uses them.
  */
 export function timeline(plan: Plan, ends: string[], until?: string | null, summer?: boolean): string[] {
+  if (plan.thesis) ends = [...ends, plan.thesis.start_term];
   const first = ordinal(plan.start_term);
   let last = Math.max(first + (period(plan.start_term) === "autumn" ? 3 : 1), ...ends.map(ordinal).filter((n) => !Number.isNaN(n)), until ? ordinal(until) : -Infinity);
   if (summer && last % 6 >= 2) last = Math.floor(last / 6) * 6 + 5; // through August of that year
@@ -116,6 +122,13 @@ export function timeline(plan: Plan, ends: string[], until?: string | null, summ
 // --- validation of untrusted plan data (localStorage, imports, links) ------------------------
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) : "");
+
+/** The extras in untrusted plan JSON: only the keys that hold something valid, so a plan without any is as before. */
+export function cleanExtras(raw: Extras | Record<string, unknown>): Extras {
+  const t = raw.thesis as Partial<Record<keyof Thesis, unknown>> | null | undefined;
+  const start = typeof t?.start_term === "string" ? t.start_term.trim().toLowerCase() : "";
+  return TERM.test(start) && isMain(start) && THESIS_ECTS.includes(t?.ects as Thesis["ects"]) ? { thesis: { start_term: start, ects: t!.ects as Thesis["ects"] } } : {};
+}
 
 /** A plan from untrusted JSON (storage, a file, a link), cleaned; null when it isn't a plan at all. */
 export function cleanPlan(raw: unknown): Plan | null {
@@ -141,8 +154,9 @@ export function cleanPlan(raw: unknown): Plan | null {
   }
   const startRaw = typeof r.start_term === "string" ? r.start_term.trim().toLowerCase() : "";
   const earliest = items.map((i) => i.start_term).sort((a, b) => ordinal(a) - ordinal(b))[0];
-  const start = TERM.test(startRaw) ? startRaw : earliest;
-  if (!start) return null; // no start and no items: nothing to place on a timeline
+  const extras = cleanExtras(r);
+  const start = TERM.test(startRaw) ? startRaw : (earliest ?? extras.thesis?.start_term);
+  if (!start) return null; // no start, no items and no thesis: nothing to place on a timeline
   const target = Number(r.ects_target);
   return {
     title: text(r.title, 120),
@@ -150,6 +164,7 @@ export function cleanPlan(raw: unknown): Plan | null {
     start_term: start,
     ects_target: Number.isFinite(target) && target >= 1 && target <= 100 ? Math.round(target * 2) / 2 : 30, // the api's range
     items,
+    ...extras,
   };
 }
 
@@ -165,7 +180,7 @@ function nextId(taken: Iterable<string>): string {
 /** A fresh item id for `plan` (i1, i2, … like validate_plan's own). */
 export const newItemId = (plan: Plan) => nextId(plan.items.map((i) => i.item_id));
 
-/** The plan without grades: what links and JSON exports carry (PLAN-01). */
+/** The plan without grades: what checks and JSON exports carry (PLAN-01). */
 export function stripGrades(plan: Plan): Plan {
   return {
     ...plan,
@@ -178,8 +193,23 @@ export function stripGrades(plan: Plan): Plan {
 }
 
 /**
+ * The plan as a copy of someone else's starts (SHR-03): every course planned, no grades. A failed attempt goes when the
+ * course is in the plan again, because the double would tell that it was failed. `suggested` and the thesis stay.
+ * As the api's `without_results`.
+ */
+export function asCopy(plan: Plan): Plan {
+  const kept = plan.items.filter((i, n) => i.status !== "failed" || !plan.items.some((o, m) => o.code === i.code && (o.status !== "failed" || m > n)));
+  return { ...plan, items: stripGrades({ ...plan, items: kept }).items.map((i) => ({ ...i, status: "planned" })) };
+}
+
+/** What the owner puts in a link besides the plan itself (SHR-01), both off unless they turn it on. */
+export type LinkChoices = { status?: boolean; grades?: boolean };
+/** The plan as a link with these choices holds it. Grades bring the status with them, as in make_plan_link. */
+export const forLink = (plan: Plan, { status, grades }: LinkChoices = {}): Plan => (grades ? plan : status ? stripGrades(plan) : asCopy(plan));
+
+/**
  * The edit_plan ops that put a local plan's grades back on its account copy: create_plan(from_plan_json) refuses
- * grades (a link or an agent's JSON must never carry them), so a signed-in import sends the plan without them and
+ * grades (an agent's JSON must never carry them), so a signed-in import sends the plan without them and
  * then this one batch (PLAN-01). Item ids are kept by create_plan, so they still match.
  */
 export const gradeOps = (plan: Plan) =>
@@ -233,7 +263,7 @@ export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
   const r = raw as Record<string, unknown> & { history?: { actor_kind?: unknown }[]; pending_approvals?: { approval_id?: unknown }[] };
   const items = Array.isArray(r.items) ? r.items : [];
   // An account plan may have no start term: the earliest item's, or the coming one for an empty plan.
-  const plan = cleanPlan({ title: r.title_untrusted, programme: r.programme_untrusted, start_term: r.start_term ?? (items.length ? null : defaultStart(now)), ects_target: r.ects_target, items });
+  const plan = cleanPlan({ title: r.title_untrusted, programme: r.programme_untrusted, start_term: r.start_term ?? (items.length ? null : defaultStart(now)), ects_target: r.ects_target, items, thesis: r.thesis });
   if (typeof r.plan_id !== "string" || !Number.isInteger(r.version) || !plan) return null;
   const by = r.history?.[0]?.actor_kind;
   return {
@@ -247,7 +277,7 @@ export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
 
 /**
  * The edit_plan ops that turn the account's `saved` plan into `next`: changed title, target, programme or first term, then the whole item list
- * (item ids kept; a span over the api's limit left out). An empty title is never sent (the api refuses it).
+ * (item ids kept; a span over the api's limit left out), then the thesis. An empty title is never sent (the api refuses it).
  */
 export function accountOps(saved: Plan, next: Plan): object[] {
   const meta = {
@@ -258,7 +288,13 @@ export function accountOps(saved: Plan, next: Plan): object[] {
     ...(next.start_term !== saved.start_term ? { start_term: next.start_term } : {}),
   };
   const items = JSON.stringify(next.items) === JSON.stringify(saved.items) ? null : next.items.map(({ span_periods, ...i }) => (span_periods != null && span_periods <= MAX_SPAN ? { ...i, span_periods } : i));
-  return [...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []), ...(items ? [{ type: "replace_items", items }] : [])];
+  const { thesis } = next;
+  const moved = thesis?.start_term !== saved.thesis?.start_term || thesis?.ects !== saved.thesis?.ects;
+  return [
+    ...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []),
+    ...(items ? [{ type: "replace_items", items }] : []),
+    ...(moved ? [thesis ? { type: "set_thesis", ...thesis } : { type: "remove_thesis" }] : []),
+  ];
 }
 
 /** A same-origin POST of a signed-in tool: the status (0 when offline), the JSON answer and any Retry-After (seconds). */
@@ -527,14 +563,17 @@ async function inflate(bytes: Uint8Array, format: "deflate" | "deflate-raw"): Pr
   return new TextDecoder().decode(await new Blob(chunks as BlobPart[]).arrayBuffer());
 }
 
-/** A pasted plan link or plan JSON (an export of this planner, or an agent's `plan_json`). */
+/** Whether pasted text is a plan link (or its `v1.…` part) rather than plan JSON or a studieplan. */
+export const isPlanLink = (input: string) => /(^|#)v1\./.test(input.trim()) && !input.trim().startsWith("{");
+
+/**
+ * A pasted plan link or plan JSON (an export of this planner, or an agent's `plan_json`), as it was written: a link
+ * holds the status and grades its owner put in it (SHR-01). A plan added from a link goes through `asCopy`.
+ */
 export async function readImport(input: string): Promise<Plan | null> {
   const s = input.trim();
   if (!s) return null;
-  if (/(^|#)v1\./.test(s) && !s.startsWith("{")) {
-    const linked = await decodeLink(s);
-    return linked && stripGrades(linked); // a link never carries grades (PLAN-01): drop any a crafted one has
-  }
+  if (isPlanLink(s)) return decodeLink(s);
   try {
     const data = JSON.parse(s);
     return cleanPlan(data?.plan_json ?? data); // also accepts get_shared_plan's and validate_plan's wrappers

@@ -5,6 +5,7 @@ import { deflateSync } from "node:zlib";
 import {
   accountOps,
   applyOps,
+  asCopy,
   BACKUP_KEY,
   canRedo,
   canUndo,
@@ -13,6 +14,7 @@ import {
   current,
   decodeLink,
   defaultStart,
+  forLink,
   fromAccount,
   gradeOps,
   importToAccount,
@@ -194,7 +196,7 @@ test("applyOps: an issue's fix_ops apply together; ops on missing items are skip
   assert.equal(p.items.length, 2); // the input is not changed
 });
 
-test("links: a make_plan_link payload decodes in the browser; exports never carry grades", async () => {
+test("links: a make_plan_link payload decodes in the browser; JSON exports never carry grades", async () => {
   const withGrade = plan([item("i1", "00105", "2028-spring", { status: "passed", grade: 7, suggested: true })]);
   const exported = stripGrades(withGrade);
   assert.equal("grade" in exported.items[0], false);
@@ -205,15 +207,87 @@ test("links: a make_plan_link payload decodes in the browser; exports never carr
   assert.deepEqual(await readImport(payload), exported);
   assert.deepEqual(await readImport(JSON.stringify({ plan_json: exported })), exported); // agent output
   assert.deepEqual(await readImport(JSON.stringify(exported)), exported); // our JSON download
-  // A crafted link carrying grades: the import drops them.
-  const crafted = "v1." + deflateSync(JSON.stringify(withGrade)).toString("base64url");
-  assert.equal("grade" in (await readImport(`https://x/plan/import#${crafted}`)).items[0], false);
+  // A link whose owner put the grades in (SHR-01) is read as it is; adding it goes through asCopy (SHR-03).
+  const graded = "v1." + deflateSync(JSON.stringify(withGrade)).toString("base64url");
+  assert.deepEqual(await readImport(`https://x/plan/import#${graded}`), withGrade);
   assert.equal(await decodeLink("https://x/plan/import#v1.!!!"), null);
   assert.equal(await decodeLink("https://x/plan/import"), null);
   assert.equal(await readImport("hello"), null);
   // Over the 64 KB inflated cap: refused, not inflated without limit.
   const bomb = "v1." + deflateSync(JSON.stringify({ items: [], title: "x".repeat(200_000) })).toString("base64url");
   assert.equal(await decodeLink(bomb), null);
+});
+
+test("links: one made before links could hold a thesis or grades still opens, unchanged", async () => {
+  // The same link as in backend/tests/tools/test_plan_link.py.
+  const old = await readImport("v1.eNqVjctqxDAMRX8laJ0U21AG8g-F7ssQXFvjGuIHskwbhvz7KFnNohS6u-ge3XMHjrwizPC2DbdIjYcNLcEIHpujWDmWLO37amMeGH9YqkolkE3pePtsbmrlxt-WcGJ0X7msJWxCNbbECyMlwYwyl8l27ilLxTY0mD_gFE6n8DoCOm6LPAVkmM3rixohMqaDvJ9piV6mopYFV_xhV1op_berVZuXihSLlyV9stwlQl1tzuhhH5_nU8z4JDBaq_8IzC8COfUQsLHkmanjft0fyKd8vQ");
+  assert.deepEqual(old, {
+    title: "My first year",
+    programme: "bsc-software-technology",
+    start_term: "2027-autumn",
+    ects_target: 25,
+    items: [item("i1", "01001", "2027-autumn", { span_periods: 1 }), item("mine", "02110", "2027-autumn", { span_periods: 2, suggested: true })],
+  });
+});
+
+const results = () =>
+  plan([
+    item("i1", "01001", "2027-autumn", { status: "failed", grade: 0 }),
+    item("i2", "01001", "2028-autumn", { status: "passed", grade: 7 }),
+    item("i3", "01002", "2028-spring", { status: "enrolled", suggested: true }),
+    item("i4", "01003", "2028-spring", { status: "failed", grade: -3 }),
+  ]);
+const planned = () => plan([item("i2", "01001", "2028-autumn"), item("i3", "01002", "2028-spring", { suggested: true }), item("i4", "01003", "2028-spring")]);
+
+test("a copy starts as planned, without grades and without a sign of a failed attempt (SHR-03)", () => {
+  const mine = { ...results(), thesis: THESIS };
+  assert.deepEqual(asCopy(mine), { ...planned(), thesis: THESIS });
+  assert.deepEqual(mine, { ...results(), thesis: THESIS }); // the plan itself is untouched
+  const twice = plan([item("a", "01001", "2027-autumn", { status: "failed" }), item("b", "01001", "2028-autumn", { status: "failed" })]);
+  assert.deepEqual(asCopy(twice).items.map((i) => i.item_id), ["b"]); // failed twice: in the copy once
+});
+
+test("a link holds status and grades only when the owner chose them (SHR-01)", () => {
+  assert.deepEqual(forLink(results()), planned());
+  assert.deepEqual(forLink(results(), { status: false, grades: false }), planned());
+  assert.deepEqual(forLink(results(), { status: true }), stripGrades(results()));
+  assert.deepEqual(forLink(results(), { grades: true }), results()); // grades bring the status with them
+});
+
+const THESIS = { start_term: "2029-spring", ects: 32.5 };
+
+test("thesis: kept by storage, undo, JSON, links and the account; an invalid one is left out (PLAN-13)", async () => {
+  const p = { ...plan([item("i1", "01001", "2027-autumn")]), thesis: THESIS };
+  assert.deepEqual(cleanPlan(JSON.parse(JSON.stringify(p))), p);
+  assert.equal("thesis" in cleanPlan({ ...p, thesis: null }), false);
+  for (const thesis of [{ ...THESIS, ects: 31 }, { ...THESIS, ects: "30" }, { ...THESIS, start_term: "2029-jan" }, "x", 5, []]) assert.equal("thesis" in cleanPlan({ ...p, thesis }), false);
+  assert.equal(cleanPlan({ items: [], thesis: THESIS }).start_term, "2029-spring"); // only a thesis: starts there
+
+  let local = commit(newLocal(plan(), "a", "new", 0), p, "thesis", 1);
+  local = parseStore(JSON.stringify({ v: 1, active: "a", plans: [local] })).store.plans[0];
+  assert.deepEqual(current(local).thesis, THESIS);
+  assert.equal(current(undo(local)).thesis, undefined);
+  assert.deepEqual(current(redo(undo(local))).thesis, THESIS);
+
+  assert.deepEqual(await readImport(JSON.stringify(stripGrades(p))), p);
+  assert.deepEqual(await readImport("v1." + deflateSync(JSON.stringify(forLink(p))).toString("base64url")), p);
+  assert.equal(timeline(p, ["2027-autumn"]).at(-1), "2029-spring"); // its term is drawn
+
+  const sent = [];
+  await importToAccount(newLocal(p, "a", "new", 0), "Mine", async (path, body) => (sent.push(body), { plan_id: ACCT }));
+  assert.deepEqual(sent[0].from_plan_json.thesis, THESIS);
+  assert.deepEqual(fromAccount({ ...getPlan(), thesis: THESIS }, new Date()).plan.thesis, THESIS);
+  assert.equal("thesis" in fromAccount({ ...getPlan(), thesis: null }, new Date()).plan, false);
+});
+
+test("thesis: the account gets one op when it changed (PLAN-13)", () => {
+  const without = plan([item("i1", "01001", "2027-autumn")]);
+  const p = { ...without, thesis: THESIS };
+  assert.deepEqual(accountOps(p, { ...p, thesis: { ects: 32.5, start_term: "2029-spring" } }), []);
+  assert.deepEqual(accountOps(without, p), [{ type: "set_thesis", ...THESIS }]);
+  assert.deepEqual(accountOps(p, { ...p, thesis: { ...THESIS, ects: 35 } }), [{ type: "set_thesis", start_term: "2029-spring", ects: 35 }]);
+  assert.deepEqual(accountOps(p, without), [{ type: "remove_thesis" }]);
+  assert.deepEqual(accountOps({ ...p, thesis: null }, without), []);
 });
 
 test("account import: the plan goes without grades, then one batch puts exactly the graded items' grades back (PLAN-01)", () => {

@@ -7,7 +7,7 @@
 import { headers } from "next/headers";
 import { api, ApiError, type Schemas } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
-import { cleanPlan, type FixOp, type Plan, stripGrades, TERM } from "@/lib/plan";
+import { cleanExtras, cleanPlan, type FixOp, forLink, type LinkChoices, type Plan, stripGrades, TERM } from "@/lib/plan";
 import type { Requirements } from "@/lib/programme";
 import { type Bucket, clientKey, inCidrs, take } from "@/lib/rate-limit";
 
@@ -37,11 +37,13 @@ async function guarded<T>(cost: number, run: () => Promise<T>): Promise<T | Fail
 
 /**
  * A plan as validate_plan's `plan_json` (defaults written out: the generated types require them). Grades never
- * leave the web server either: the browser strips them before posting, and this strips them again.
+ * leave the web server either: the browser strips them before posting, and this strips them again. The one exception is
+ * `planLink` when the owner puts them in the link.
  */
-function planJson(plan: Plan): Schemas["PlanJsonIn"] {
-  const p = stripGrades(plan);
+function planJson(plan: Plan, grades = false): Schemas["PlanJsonIn"] {
+  const p = grades ? plan : stripGrades(plan);
   return {
+    ...cleanExtras(p),
     title: p.title || null,
     programme: p.programme ?? null,
     start_term: p.start_term,
@@ -161,12 +163,17 @@ export async function findCourses(query: unknown): Promise<CourseInfo[]> {
   }
 }
 
-/** PLAN-01: the plan as a link (make_plan_link). Grades are stripped here and again by the tool. */
-export async function planLink(raw: unknown): Promise<{ fragment: string } | Failed> {
+/**
+ * PLAN-01, SHR-01: the plan as a link (make_plan_link). Every course is `planned` in it unless the owner chose to put
+ * the status, or the grades (and the status with them), in this link.
+ */
+export async function planLink(raw: unknown, choices?: LinkChoices): Promise<{ fragment: string } | Failed> {
   const plan = cleanPlan(raw);
   if (!plan) return { error: "invalid" };
+  const grades = choices?.grades === true;
+  const status = grades || choices?.status === true;
   return guarded(1, async () => {
-    const { url } = await api.makePlanLink({ plan_json: planJson(plan) });
+    const { url } = await api.makePlanLink({ plan_json: planJson(forLink(plan, { status, grades }), grades), include_status: status, include_grades: grades });
     // The page builds the URL on its own origin and language; only the `v1.…` payload is taken from the tool.
     return { fragment: url.split("#").at(-1) ?? "" };
   });
