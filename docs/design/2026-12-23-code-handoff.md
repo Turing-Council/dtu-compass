@@ -471,9 +471,9 @@ teaching is over. A course added to a semester that is over starts as Passed.
 - Everywhere else grades are taken out twice, in the browser and on the web server (`actions.ts`), before a plan is sent. Only
   pasted text goes to the server as it is (`parsePaste`), and nothing is stored.
 - A plan that is too big for a link: "This plan is too big for a link. Download it instead."
-- A plan in an account makes the same link. No page of its own and no gallery. An assistant can still switch on sharing for an
-  account plan (`set_sharing`): then Share says so and has "Stop sharing", and "Hide my grades" if grades are shown.
-- An account plan also shows the name from Account. Share says which name that is.
+- A plan in an account makes the same link and Share looks the same: no page of its own, no gallery, no name of the owner, and
+  nothing to stop, because the link holds the plan itself. The tool `set_sharing` stays for now, but nothing on the site opens a plan
+  by its slug, so its description points to `make_plan_link`.
 
 ## 8. Left out on purpose, or later
 
