@@ -5,6 +5,9 @@ assistant. Filtering is set algebra (OR within a facet, AND across facets), rang
 values, free text is a case-insensitive code prefix, else rapidfuzz on the en + da titles. User
 input is never compiled into a regular expression (SEC-02, §5 #5).
 
+A bound on the average grade, pass rate, rating or workload compares the number as the pages show
+it (``metrics.shown``): 3.12 is shown as 3.1 and is found by "at most 3.1" (SRCH-02).
+
 ``schedule`` orders by the earliest slot in the week (Monday 8-12 first, Tuesday evening after
 Tuesday afternoon, ...); a course without a known slot has no schedule and sorts last.
 
@@ -42,7 +45,7 @@ from rapidfuzz.utils import default_process
 from dtuca.catalogue.fit import PlanFit
 from dtuca.catalogue.snapshot import FACETS, Row, Snapshot
 from dtuca.domain.intent import LIGHT_WORKLOAD_MAX, WELL_RATED_MIN
-from dtuca.domain.metrics import GradeState, SummaryStats, summarise
+from dtuca.domain.metrics import GradeState, LevelMetric, SummaryStats, shown, summarise
 from dtuca.domain.slots import Weekday
 from dtuca.domain.terms import parse_term
 
@@ -174,22 +177,37 @@ class CourseFilter(BaseModel):
     ects_min: float | None = Field(default=None, ge=0, description="Minimum ECTS points.")
     ects_max: float | None = Field(default=None, ge=0, description="Maximum ECTS points.")
     avg_grade_min: float | None = Field(
-        default=None, ge=-3, le=12, description="Minimum average grade (7-step scale, -3..12)."
+        default=None,
+        ge=-3,
+        le=12,
+        description="Minimum average grade (7-step scale, -3..12), on the number as shown "
+        "(1 decimal).",
     )
     avg_grade_max: float | None = Field(
-        default=None, ge=-3, le=12, description="Maximum average grade (7-step scale, -3..12)."
+        default=None,
+        ge=-3,
+        le=12,
+        description="Maximum average grade (7-step scale, -3..12), on the number as shown "
+        "(1 decimal).",
     )
     pass_pct_min: float | None = Field(
-        default=None, ge=0, le=100, description="Minimum pass rate in percent."
+        default=None,
+        ge=0,
+        le=100,
+        description="Minimum pass rate in percent, on the number as shown (whole percent).",
     )
     rating_min: float | None = Field(
-        default=None, ge=1, le=5, description="Minimum student rating, 1..5."
+        default=None,
+        ge=1,
+        le=5,
+        description="Minimum student rating, 1..5, on the number as shown (1 decimal).",
     )
     workload_max: float | None = Field(
         default=None,
         ge=1,
         le=5,
-        description="Maximum workload, 1 (much less than expected) .. 5 (much more).",
+        description="Maximum workload, 1 (much less than expected) .. 5 (much more), on the number "
+        "as shown (1 decimal).",
     )
     min_votes: int | None = Field(
         default=None, ge=0, description="Minimum number of evaluation responses."
@@ -341,10 +359,11 @@ def why(
         out.append(Reason(kind="prereqs_met"))
     if lines := sorted(set(f.study_lines) & set(o.study_lines)):
         out.append(Reason(kind="study_line", study_lines=lines))
-    if r.rating is not None and r.rating >= (f.rating_min or WELL_RATED_MIN):
+    if r.rating is not None and shown(r.rating, "rating") >= (f.rating_min or WELL_RATED_MIN):
         if f.rating_min is not None or sort == "best_value":
             out.append(Reason(kind="well_rated", value=r.rating, votes=ev.rating.votes))
-    if r.workload is not None and r.workload <= (f.workload_max or LIGHT_WORKLOAD_MAX):
+    light = f.workload_max or LIGHT_WORKLOAD_MAX
+    if r.workload is not None and shown(r.workload, "workload") <= light:
         if f.workload_max is not None or sort == "best_value":
             out.append(Reason(kind="light_workload", value=r.workload, votes=ev.workload.votes))
     return out
@@ -468,17 +487,26 @@ def _union(sets: Iterable[frozenset[str]]) -> frozenset[str]:
 
 
 def _in_ranges(r: Row, f: CourseFilter) -> bool:
-    def ok(v: float | None, lo: float | None = None, hi: float | None = None) -> bool:
+    def ok(
+        v: float | None,
+        lo: float | None = None,
+        hi: float | None = None,
+        metric: LevelMetric | None = None,
+    ) -> bool:
         if lo is None and hi is None:
             return True
-        return v is not None and (lo is None or v >= lo) and (hi is None or v <= hi)
+        if v is None:
+            return False
+        if metric:
+            v = shown(v, metric)
+        return (lo is None or v >= lo) and (hi is None or v <= hi)
 
     return (
         ok(r.ects, f.ects_min, f.ects_max)
-        and ok(r.avg_grade, f.avg_grade_min, f.avg_grade_max)
-        and ok(r.pass_pct, f.pass_pct_min)
-        and ok(r.rating, f.rating_min)
-        and ok(r.workload, hi=f.workload_max)
+        and ok(r.avg_grade, f.avg_grade_min, f.avg_grade_max, "avg_grade")
+        and ok(r.pass_pct, f.pass_pct_min, metric="pass_pct")
+        and ok(r.rating, f.rating_min, metric="rating")
+        and ok(r.workload, hi=f.workload_max, metric="workload")
         and ok(r.votes, f.min_votes)
     )
 

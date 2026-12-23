@@ -1066,12 +1066,12 @@ export interface components {
             aids?: string[];
             /**
              * Avg Grade Max
-             * @description Maximum average grade (7-step scale, -3..12).
+             * @description Maximum average grade (7-step scale, -3..12), on the number as shown (1 decimal).
              */
             avg_grade_max?: number | null;
             /**
              * Avg Grade Min
-             * @description Minimum average grade (7-step scale, -3..12).
+             * @description Minimum average grade (7-step scale, -3..12), on the number as shown (1 decimal).
              */
             avg_grade_min?: number | null;
             /**
@@ -1152,7 +1152,7 @@ export interface components {
             min_votes?: number | null;
             /**
              * Pass Pct Min
-             * @description Minimum pass rate in percent.
+             * @description Minimum pass rate in percent, on the number as shown (whole percent).
              */
             pass_pct_min?: number | null;
             /**
@@ -1168,7 +1168,7 @@ export interface components {
             prereqs_met: boolean;
             /**
              * Rating Min
-             * @description Minimum student rating, 1..5.
+             * @description Minimum student rating, 1..5, on the number as shown (1 decimal).
              */
             rating_min?: number | null;
             /**
@@ -1193,7 +1193,7 @@ export interface components {
             within_codes?: string[];
             /**
              * Workload Max
-             * @description Maximum workload, 1 (much less than expected) .. 5 (much more).
+             * @description Maximum workload, 1 (much less than expected) .. 5 (much more), on the number as shown (1 decimal).
              */
             workload_max?: number | null;
         };
@@ -5706,15 +5706,15 @@ export interface operations {
                 ects_min?: number | null;
                 /** @description Maximum ECTS points. */
                 ects_max?: number | null;
-                /** @description Minimum average grade (7-step scale, -3..12). */
+                /** @description Minimum average grade (7-step scale, -3..12), on the number as shown (1 decimal). */
                 avg_grade_min?: number | null;
-                /** @description Maximum average grade (7-step scale, -3..12). */
+                /** @description Maximum average grade (7-step scale, -3..12), on the number as shown (1 decimal). */
                 avg_grade_max?: number | null;
-                /** @description Minimum pass rate in percent. */
+                /** @description Minimum pass rate in percent, on the number as shown (whole percent). */
                 pass_pct_min?: number | null;
-                /** @description Minimum student rating, 1..5. */
+                /** @description Minimum student rating, 1..5, on the number as shown (1 decimal). */
                 rating_min?: number | null;
-                /** @description Maximum workload, 1 (much less than expected) .. 5 (much more). */
+                /** @description Maximum workload, 1 (much less than expected) .. 5 (much more), on the number as shown (1 decimal). */
                 workload_max?: number | null;
                 /** @description Minimum number of evaluation responses. */
                 min_votes?: number | null;

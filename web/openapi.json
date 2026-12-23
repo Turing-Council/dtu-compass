@@ -241,7 +241,7 @@
                 "type": "null"
               }
             ],
-            "description": "Maximum average grade (7-step scale, -3..12).",
+            "description": "Maximum average grade (7-step scale, -3..12), on the number as shown (1 decimal).",
             "title": "Avg Grade Max"
           },
           "avg_grade_min": {
@@ -255,7 +255,7 @@
                 "type": "null"
               }
             ],
-            "description": "Minimum average grade (7-step scale, -3..12).",
+            "description": "Minimum average grade (7-step scale, -3..12), on the number as shown (1 decimal).",
             "title": "Avg Grade Min"
           },
           "campuses": {
@@ -413,7 +413,7 @@
                 "type": "null"
               }
             ],
-            "description": "Minimum pass rate in percent.",
+            "description": "Minimum pass rate in percent, on the number as shown (whole percent).",
             "title": "Pass Pct Min"
           },
           "periods": {
@@ -442,7 +442,7 @@
                 "type": "null"
               }
             ],
-            "description": "Minimum student rating, 1..5.",
+            "description": "Minimum student rating, 1..5, on the number as shown (1 decimal).",
             "title": "Rating Min"
           },
           "slots": {
@@ -496,7 +496,7 @@
                 "type": "null"
               }
             ],
-            "description": "Maximum workload, 1 (much less than expected) .. 5 (much more).",
+            "description": "Maximum workload, 1 (much less than expected) .. 5 (much more), on the number as shown (1 decimal).",
             "title": "Workload Max"
           }
         },
@@ -10301,7 +10301,7 @@
             }
           },
           {
-            "description": "Minimum average grade (7-step scale, -3..12).",
+            "description": "Minimum average grade (7-step scale, -3..12), on the number as shown (1 decimal).",
             "in": "query",
             "name": "avg_grade_min",
             "required": false,
@@ -10316,12 +10316,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Minimum average grade (7-step scale, -3..12).",
+              "description": "Minimum average grade (7-step scale, -3..12), on the number as shown (1 decimal).",
               "title": "Avg Grade Min"
             }
           },
           {
-            "description": "Maximum average grade (7-step scale, -3..12).",
+            "description": "Maximum average grade (7-step scale, -3..12), on the number as shown (1 decimal).",
             "in": "query",
             "name": "avg_grade_max",
             "required": false,
@@ -10336,12 +10336,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Maximum average grade (7-step scale, -3..12).",
+              "description": "Maximum average grade (7-step scale, -3..12), on the number as shown (1 decimal).",
               "title": "Avg Grade Max"
             }
           },
           {
-            "description": "Minimum pass rate in percent.",
+            "description": "Minimum pass rate in percent, on the number as shown (whole percent).",
             "in": "query",
             "name": "pass_pct_min",
             "required": false,
@@ -10356,12 +10356,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Minimum pass rate in percent.",
+              "description": "Minimum pass rate in percent, on the number as shown (whole percent).",
               "title": "Pass Pct Min"
             }
           },
           {
-            "description": "Minimum student rating, 1..5.",
+            "description": "Minimum student rating, 1..5, on the number as shown (1 decimal).",
             "in": "query",
             "name": "rating_min",
             "required": false,
@@ -10376,12 +10376,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Minimum student rating, 1..5.",
+              "description": "Minimum student rating, 1..5, on the number as shown (1 decimal).",
               "title": "Rating Min"
             }
           },
           {
-            "description": "Maximum workload, 1 (much less than expected) .. 5 (much more).",
+            "description": "Maximum workload, 1 (much less than expected) .. 5 (much more), on the number as shown (1 decimal).",
             "in": "query",
             "name": "workload_max",
             "required": false,
@@ -10396,7 +10396,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Maximum workload, 1 (much less than expected) .. 5 (much more).",
+              "description": "Maximum workload, 1 (much less than expected) .. 5 (much more), on the number as shown (1 decimal).",
               "title": "Workload Max"
             }
           },
