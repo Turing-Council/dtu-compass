@@ -396,11 +396,13 @@ Built today (`REC-01` to `REC-08`) and it stays, in the new look. The address is
 - **Under it** one chip per course ("Like 02451", "Not 02477"), each with a cross, then "Add a course" (opens the search window,
   a press adds the course) and "Clear". At most 20 courses.
 - **Words in the search field** count for half, the courses for the other half (`REC-01`). Filters work as in every search.
-- **Why a course is there** (`REC-04`), only with two or more inputs: "Because of 02451 60%, 02456 40%". Two inputs at most, then
-  "and 1 more". The words of the search count as "your words".
+- **Why a course is there** (`REC-04`): "Most like 02456". Only with two or more courses, and only when one is clearly nearer: its
+  `similarity` in `breakdown` is at least 0.01 above the next. Otherwise no line. No percentages: the shares are always about half and
+  half, also for very different courses (02451 with 42101: 51 and 49). Words do not count here, they always score lower.
+- **Two versions of one course** (62533 and 62T22): the server keeps the one most students take.
 - **Prerequisites** (`REC-05`): "With these courses you meet the prerequisites of 4 others", "Show them" opens the list.
-- **Not this** hides the course and says so ("02477 is hidden from this list", Undo). Below the list: "2 courses hidden", "Show
-  them".
+- **Not this** hides this one course, nothing like it, and says so ("02477 is hidden from this list", Undo). Below the list: "2
+  courses hidden", "Show them". Ask the server for as many more as are hidden, so the list does not get shorter.
 - **Weak match:** "None of these is a close match. Add a course you liked, or use other words." **Left out:** "02999 is left out: it
   has no description." **Not available:** "We can't find similar courses right now. Try again in a moment."
 - The search window lists it under the last searches ("More like 02451 and 02456"), so it is never lost (`REC-07`).
