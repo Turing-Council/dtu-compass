@@ -185,7 +185,7 @@ export function Board({
     <>
       {!readOnly && (
         // Phones: what the plan adds up to and Undo stay on screen, at the bottom within thumb reach, while the timeline scrolls (I-5).
-        <div data-tour="plan-bar" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t bg-background px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:px-6 md:hidden">
+        <div data-plan-bar className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t bg-background px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:px-6 md:hidden">
           <button
             type="button"
             className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
@@ -1238,7 +1238,7 @@ function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Check; id:
   }
 
   return (
-    <aside id={id} data-tour="plan-checks" data-checks aria-labelledby="checks-h" className="edge-fade-y min-w-0 scroll-mt-16 transition-opacity duration-150 md:order-first lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+    <aside id={id} data-checks aria-labelledby="checks-h" className="edge-fade-y min-w-0 scroll-mt-16 transition-opacity duration-150 md:order-first lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
       {/* Below lg the checks sit above the board: one line with the count, the list on demand (I-5). */}
       <h2 className="lg:hidden">
         <button type="button" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen(!open)} className="tactile-card flex min-h-11 w-full items-center gap-2 border-b text-left select-none">

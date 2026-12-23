@@ -83,7 +83,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/search">
       <form id="search-form" action={href("/search")} method="get" role="search" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-12">
         <h1 className="text-h2">{e.title}</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">{e.lead}</p>
-        <div data-tour="search" className="mt-6 flex max-w-3xl gap-2">
+        <div className="mt-6 flex max-w-3xl gap-2">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">{e.queryLabel}</span>
             {/* T10: the island turns the glass into a spinner while it reads the words or loads results (data-on). */}

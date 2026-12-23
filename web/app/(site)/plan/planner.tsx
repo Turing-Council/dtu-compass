@@ -79,7 +79,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
   // like a local plan (its undo steps) and saved through edit_plan after every change. `sync`: how the last save or
   // load went, for one plan (`id`) or for none in particular (null); its note shows only next to that plan.
   const [acct, setAcct] = useState<Account | null>(null);
-  const [setupOk, setSetupOk] = useState(false); // "Get set up" may show (not dismissed, the tour out of the way)
+  const [setupOk, setSetupOk] = useState(false); // "Get set up" may show (not dismissed)
   const [, setReviewed] = useState(false); // re-renders once the review prompt is copied (the flag lives in localStorage)
   // `undo`: "Assistant changed… · Undo" (AGT-08): what Undo restores (`to`), offered while the plan is at version `at`.
   const [open, setOpen] = useState<{ a: AccountPlan; local: LocalPlan; undo?: { to: number; at: number } } | null>(null);
@@ -107,7 +107,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
     // Saved by a newer planner: read-only here (no saves at all), so that version's data survives this one.
     setFlags((f) => ({ ...f, unreadable: unreadable && !newer, frozen: newer, newer }));
     onReady?.();
-    setSetupOk(showSetup(localStorage, sessionStorage));
+    setSetupOk(showSetup(localStorage));
     try {
       setInfo(JSON.parse(localStorage.getItem(INFO_KEY) ?? "{}") ?? {});
     } catch {
@@ -1131,7 +1131,7 @@ function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCan
   return (
     <>
     {!onCancel && <Example s={s} locale={locale} tn={tn} start={tplStart} full={full} onCreate={onCreate} />}
-    <section data-tour="plan-start" aria-labelledby="start-h" className="mt-8">
+    <section aria-labelledby="start-h" className="mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h2 id="start-h" tabIndex={-1} className="text-[1.375rem] font-semibold leading-tight outline-none">

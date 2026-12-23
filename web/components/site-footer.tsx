@@ -1,5 +1,4 @@
 import { FooterStrip } from "@/components/footer-strip";
-import { TourIsland } from "@/components/tour-island";
 import { getI18n } from "@/lib/i18n-server";
 
 /**
@@ -16,8 +15,6 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
       t.footer.groups.start,
       [
         [href("/help"), t.help.nav],
-        // #tour starts the tour (components/tour-welcome.tsx).
-        [`${href("/search")}#tour`, t.tour.replay],
         [href("/connect"), t.footer.connect],
       ],
     ],
@@ -78,9 +75,6 @@ export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
       )}
       <FooterStrip />
     </footer>
-    {/* I-6: outside <footer>, whose last children globals.css counts. The demo course 02105 has grades and
-        evaluations in production; e2e sets TOUR_COURSE to a fictional one. */}
-    <TourIsland s={t.tour} course={process.env.TOUR_COURSE || "02105"} prefix={locale === "da" ? "/da" : ""} />
     </>
   );
 }
