@@ -32,10 +32,10 @@ sheet or menu, or a page without a fixed address (page not found, site unavailab
 let total = 0;
 for (const p of order) {
   const s = screens[p], rows = new Map();
-  for (const [sec, name, id, note] of s.rows) { total++; const r = rows.get(name) ?? { d: "", p: "", url: "", tag: "" }; r[sec.startsWith("Phone") ? "p" : "d"] = link(id); r.tag ||= when(note); r.url ||= address(note); rows.set(name, r); }
+  for (const [sec, name, id, note] of s.rows) { total++; const r = rows.get(name) ?? { d: "", p: "", url: "", tag: "" }; r[sec.startsWith("Phone") ? "p" : "d"] = link(id); r.tag ||= when(note); r.url ||= address(note); r.none = /no address, a reference/.test(note) ? "a list for developers, not a page" : NONE; rows.set(name, r); }
   const tags = new Set([...rows.values()].map((r) => r.tag));
   out += `### ${p} (${s.rows.length} screens, page ${link(s.pageId)})\n\n${tags.size === 1 ? `All: **${[...tags][0]}**.\n\n` : ""}| Screen | Desktop | Phone | Address |${tags.size > 1 ? " When |" : ""}\n|---|---|---|---|${tags.size > 1 ? "---|" : ""}\n`;
-  for (const [n, r] of rows) out += `| ${n} | ${r.d} | ${r.p} | ${r.url ? "`" + r.url + "`" : NONE} |${tags.size > 1 ? ` ${r.tag} |` : ""}\n`;
+  for (const [n, r] of rows) out += `| ${n} | ${r.d} | ${r.p} | ${r.url ? "`" + r.url + "`" : r.none} |${tags.size > 1 ? ` ${r.tag} |` : ""}\n`;
   out += "\n";
 }
 for (const p of ["Danish and small screens", "Dark"]) {
