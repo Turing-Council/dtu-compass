@@ -20,3 +20,4 @@ Short, immutable records of significant technical choices made during DTU Compas
 | [013](013-agent-parity.md) | Agents can do what the signed-in student does, except tokens and account deletion | Accepted | 2026-12-11 |
 | [014](014-msc-programme-rules.md) | MSc programme rules as reviewed files; DTU's category colours in the programme ring | Accepted | 2026-12-14 |
 | [015](015-ui-craft-and-motion-library.md) | UI craft guidelines and a lazily loaded motion library | Accepted | 2026-12-17 |
+| [017](017-plans-are-shared-by-link-only.md) | Plans are shared by a link that holds the plan, and in no other way | Proposed | 2026-12-23 |
