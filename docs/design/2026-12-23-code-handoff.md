@@ -590,6 +590,12 @@ and their drawn screens in step 9. Every step is checked in the light and in the
 - Nothing was tried on a real phone. Who does it?
 - May the compass move when nobody touches it? The screens and the code say no.
 - Versions of one course (62533 and 62T22): show them as one line, as a group, or later?
+- `CRS-07` asks for a graph of the prerequisites. The design has groups in rows with links, on a tab of their own. Change the
+  requirement, or draw the graph?
+- The privacy page (Figma page Info pages) says only what the code shows. A person has to confirm: which service runs the assistant,
+  how long it keeps a question and that it does not learn from it; how long logs and backups are kept; whether Cloudflare sets a
+  cookie; what the sign-in service stores; that Sentry keeps reports for 90 days and no IP address; that no visitor statistics run at
+  launch; who is responsible for the data.
 
 ### Needs a decision record
 
