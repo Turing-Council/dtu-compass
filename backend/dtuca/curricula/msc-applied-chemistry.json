@@ -1,0 +1,94 @@
+{
+  "programme_code": "msc-applied-chemistry",
+  "name": "Applied Chemistry",
+  "level": "MSc",
+  "total_ects": 120,
+  "intake_from": "2024-autumn",
+  "source_url": "https://www.dtu.dk/english/education/graduate/msc-programmes/applied-chemistry/curriculum",
+  "spec_url": "https://student.dtu.dk/en/programme-specifications/master-of-science-in-engineering/applied-chemistry",
+  "checked_on": "2026-12-24",
+  "bsc_cap_ects": 10,
+  "notes_untrusted": [
+    "DTU lists 47339 and 26134 as alternatives (\"or\") among the core competence courses. If you plan both, the planner counts both.",
+    "The 38401, 38403 and 38405 courses (Facilitating Innovation in Multidisciplinary Teams) are an alternative to 38400, 38402 and 38404 only for students with advanced innovation competences. They are listed as eligible here; whether you qualify is not checked.",
+    "Programme-specific courses beyond the 50 ECTS minimum count as electives.",
+    "Electives: any MSc course at DTU. Up to 10 ECTS may be bachelor-level courses (at DTU or at an equivalent level elsewhere). The specification also allows up to 10 ECTS of general engineering courses, but bachelor-level and general engineering courses together may not exceed 10 ECTS.",
+    "The master's thesis is 30 ECTS; 32.5 or 35 ECTS is also allowed. Since the total stays 120 ECTS, a larger thesis reduces the electives needed (derived, not stated on the page).",
+    "BEng-level courses cannot be taken by MSc students and do not count.",
+    "DTU expects a master's thesis with a significant content of chemistry. If in doubt, contact the Head of Study.",
+    "Not covered: the September 2023 and spring 2024 intakes (polytechnical foundation 5 ECTS and programme-specific 55 ECTS) and earlier intakes."
+  ],
+  "categories": [
+    {
+      "kind": "foundation",
+      "min_ects": 10,
+      "groups": [
+        {
+          "id": "sustainability",
+          "label": "Quantitative sustainability",
+          "codes": ["12100", "12101", "12105", "12106"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one of the Quantitative methods to assess sustainability courses (5 ECTS)."
+        },
+        {
+          "id": "innovation",
+          "label": "Innovation in engineering",
+          "codes": ["38400", "38402", "38404", "38401", "38403", "38405"],
+          "also_before": {
+            "2026-autumn": ["42500", "42501", "42504", "42502", "42503", "42505"]
+          },
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one Innovation in Engineering course (5 ECTS). Students with advanced innovation competences may take Facilitating Innovation in Multidisciplinary Teams instead."
+        }
+      ]
+    },
+    {
+      "kind": "programme",
+      "min_ects": 50,
+      "groups": [
+        {
+          "id": "innovation-ii",
+          "label": "Innovation course II",
+          "codes": ["26620", "28311", "28485"],
+          "min_ects": 5,
+          "max_ects": 5,
+          "rule_text_untrusted": "Innovation course II: choose 5 ECTS among these courses. More than 5 ECTS count as electives."
+        },
+        {
+          "id": "core",
+          "label": "Core competence",
+          "codes": ["26231", "26317", "26422", "26433", "28212", "28315", "47339", "26134"],
+          "min_ects": 20,
+          "rule_text_untrusted": "Core competence courses: choose 20 ECTS among these courses, with either 47339 or 26134. The extra ECTS count as programme-specific courses."
+        },
+        {
+          "id": "programme-specific",
+          "label": "Programme-specific courses",
+          "codes": [
+            "02452", "10339", "22117", "22210", "22281", "22508", "23522", "26130", "26236", "26241",
+            "26263", "26325", "26416", "26438", "26444", "26446", "26455", "26510", "27325", "27330",
+            "27423", "27430", "28213", "28214", "28242", "28316", "28434", "28443", "28855", "28857",
+            "28872", "41737", "41739", "47301", "47305", "47333", "47336", "47342"
+          ],
+          "also_before": {
+            "2025-autumn": [
+              "02450", "26125", "26245", "26261", "26290", "26426", "26436", "28530", "28811", "47302",
+              "47304"
+            ]
+          },
+          "rule_text_untrusted": "Choose 25 ECTS among the rest of the programme-specific courses."
+        }
+      ]
+    },
+    {
+      "kind": "elective",
+      "min_ects": 30
+    },
+    {
+      "kind": "thesis",
+      "min_ects": 30
+    }
+  ]
+}
