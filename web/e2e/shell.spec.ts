@@ -328,6 +328,32 @@ test.describe("a part that does not load", () => {
     await expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
+  test("there is one message for the page, and the next press takes it away", async ({ page }) => {
+    await lazy(page);
+    await page.goto("/about");
+    await page.waitForLoadState("networkidle");
+    await page.route(chunks, (r) => r.abort());
+    const button = page.getByRole("button", { name: "Menu", exact: true });
+    await button.click();
+    await expect(problem(page)).toHaveCount(1);
+    await page.keyboard.press("Control+k");
+    await expect(problem(page)).toHaveCount(1);
+    // Closed, it stays closed: the pointer over the button fetches again, but nobody asked.
+    await problem(page).getByRole("button", { name: "Close" }).click();
+    await page.mouse.move(5, 300);
+    const again = page.waitForEvent("requestfailed");
+    await button.hover();
+    await again;
+    await expect(problem(page)).toHaveCount(0);
+    // The search window failed again: the press on Menu, which works now, takes its message away.
+    await page.keyboard.press("Control+k");
+    await expect(problem(page)).toHaveCount(1);
+    await page.unroute(chunks);
+    await button.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(problem(page)).toHaveCount(0);
+  });
+
   test("both are there soon after the page, so they open without a connection", async ({ page, context }) => {
     const files = () => page.evaluate(() => performance.getEntriesByType("resource").filter((r) => r.name.includes("/_next/static/chunks/")).length);
     await page.goto("/about");
