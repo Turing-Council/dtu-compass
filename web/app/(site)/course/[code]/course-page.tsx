@@ -145,7 +145,7 @@ export async function CoursePage({ code, tab, year, term }: At & { term?: string
         <TabSkeleton />
       </div>
       <AssistantIsland s={t.assistant} locale={locale} courseCode={c.code} />
-      {!c.discontinued && <CourseBottomBar {...actions} />}
+      <CourseBottomBar {...actions} />
     </article>
   );
 }
