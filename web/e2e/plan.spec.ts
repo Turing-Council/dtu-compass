@@ -63,6 +63,26 @@ test.describe("planner", () => {
     await expect(message(page)).toContainText("It counts as passed.");
   });
 
+  test("another plan never shows the checks of the last one, nor their fixes (PLAN-05)", async ({ page }) => {
+    await openPlans(page, [YEAR1, planOf("Second", [item("00450"), item("00102"), item("00115")])]);
+    await expect(checks(page).getByRole("status")).toContainText("2 problems");
+    await page.route("**/plan**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
+    await nameOf(page, "First year").click();
+    await pick(page, "Second");
+    await expect(nameOf(page, "Second")).toBeVisible();
+    await expect(checks(page).getByRole("status")).toHaveText(/^(Checking your plan…|Not checked)$/);
+    await expect(checks(page).getByRole("status")).toHaveText("Not checked");
+    await expect(page.getByText(/taken twice|same time/)).toHaveCount(0);
+    await expect(checks(page).getByRole("button", { name: /^(Move|Remove)/ })).toHaveCount(0);
+  });
+
+  test("a plan the check does not take says why, not “try again” (PLAN-05)", async ({ page }) => {
+    await openPlans(page, [planOf("Bachelor", [item("00101")], { programme: "bsc-software-technology", thesis: { start_term: SPRING, ects: 30 } })]);
+    await expect(checks(page)).toContainText("This plan can’t be checked");
+    await expect(checks(page)).toContainText("Remove the thesis, or choose your master’s programme");
+    await expect(checks(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
+  });
+
 
   test("status and grade: a semester that has not started takes neither; a grade is kept in this browser (PLAN-06)", async ({ page }) => {
     const last = `${YEAR - 2}-autumn`;

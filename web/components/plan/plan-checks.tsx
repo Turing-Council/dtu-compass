@@ -5,11 +5,12 @@ import { Signal } from "@/components/signal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Window, WindowFooter } from "@/components/ui/dialog";
+import { notAccepted } from "@/lib/plan-checks";
 import type { CheckRow as Row, RowAction } from "@/lib/plan-rows";
 import { groupsText } from "@/lib/plan-rows";
 import { fill, plural } from "@/lib/plan-text";
 import { CheckRow, FixOption, ShortCheckRow } from "./check-row";
-import { usePlannerState } from "./planner-context";
+import { useOpenPlan, usePlannerState } from "./planner-context";
 import type { CheckRows } from "./use-check-rows";
 
 const LINK = "hit-pad min-h-6 rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline";
@@ -23,6 +24,7 @@ const TONE = { problem: "bad", warning: "warning", tip: "good" } as const;
  */
 export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks: CheckRows; wide: boolean; mine: boolean; above?: Row[]; onOpen: (row: Row) => void }) {
   const { s, locale, check, checkAgain, connected } = usePlannerState();
+  const { plan } = useOpenPlan();
   const [allTips, setAllTips] = useState(false);
   const [all, setAll] = useState(false);
   const rows = checks.rows.filter((r) => !above.some((x) => x.key === r.key));
@@ -33,6 +35,7 @@ export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks:
   const hidden = tips.length - shownTips.length;
   const tags = (["problem", "warning", "tip"] as const).map((kind) => ({ kind, n: kind === "tip" ? shownTips.length : main.filter((r) => r.kind === kind).length })).filter((x) => x.n);
   const failed = check.state === "paused" || check.state === "offline" || check.state === "limited";
+  const invalid = check.state === "invalid";
   const Item = wide ? CheckRow : ShortCheckRow;
 
   const row = (r: Row) => (wide ? <CheckRow key={r.key} data-check={r.key} kind={r.kind} title={r.title} text={r.text}>{mine && r.actions.length > 0 && r.actions.map((a) => checks.button(r, a))}</CheckRow> : <ShortCheckRow key={r.key} data-check={r.key} kind={r.kind} title={r.title} onOpen={() => onOpen(r)} />);
@@ -78,8 +81,8 @@ export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks:
               {kind === "problem" ? plural(s, "problems", n) : kind === "warning" ? plural(s, "warnings", n) : plural(s, "tips", n)}
             </Badge>
           ))}
-          {!check.result && !failed && <span className="text-detail text-muted-foreground">{s.checkingPlan}</span>}
-          {failed && !check.result && <Badge>{s.notChecked}</Badge>}
+          {!check.result && !failed && !invalid && <span className="text-detail text-muted-foreground">{s.checkingPlan}</span>}
+          {(failed || invalid) && !check.result && <Badge>{s.notChecked}</Badge>}
         </p>
         <div className="ml-auto flex gap-4 max-lg:hidden">{wide && toggles}</div>
       </div>
@@ -98,6 +101,7 @@ export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks:
             </Button>
           </li>
         )}
+        {invalid && <Item kind="warning" title={wide ? s.cantCheckThis : `${s.cantCheckThis}. ${s[notAccepted(plan)]}`} text={s[notAccepted(plan)]} />}
         {check.result && !main.length && !above.length && !failed && <Item kind="good" title={s.noProblems} text={s.noProblemsText} />}
         {shownMain.map(row)}
         {more && <li className="flex min-h-11 items-center lg:border-t lg:px-5">{more}</li>}

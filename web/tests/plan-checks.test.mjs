@@ -1,7 +1,7 @@
 // The check's findings as rows, counts and states (lib/plan-checks.ts; PLAN-05, PLAN-07).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clashesIn, fillFits, inSemester } from "../lib/plan-checks.ts";
+import { checkOf, clashesIn, fillFits, inSemester, notAccepted } from "../lib/plan-checks.ts";
 
 const issue = (code, severity, item_id, more = {}) => ({ code, severity, item_id, related: [], term: null, ...more });
 const ISSUES = [
@@ -25,4 +25,14 @@ test("a shared plan shows the clashes only, each in its semester (SHR-01)", () =
   assert.equal(inSemester(clashes, plan, "2028-spring"), true);
   assert.equal(inSemester(clashes, plan, "2028-autumn"), false);
   assert.equal(inSemester([issue("exam_clash", "error", "b")], plan, "2028-autumn"), true, "without a term it is where the course is");
+});
+
+test("a check is of one plan: another plan never gets its result (PLAN-05)", () => {
+  const check = { result: { issues: [], ects: [], truncated: false, requirements: null }, state: "idle", key: "x", at: 1, of: "a" };
+  assert.equal(checkOf(check, "a"), check);
+  assert.deepEqual(checkOf(check, "b"), { result: null, state: "busy", of: "b" });
+  assert.equal(notAccepted({ programme: "bsc-software-technology", thesis: { start_term: "2027-spring", ects: 30 } }), "invalidThesis");
+  assert.equal(notAccepted({ programme: "BEng in Computer Engineering", thesis: { start_term: "2027-spring", ects: 30 } }), "invalidThesis");
+  assert.equal(notAccepted({ programme: "msc-computer-science-and-engineering", thesis: { start_term: "2027-spring", ects: 30 } }), "invalidOther");
+  assert.equal(notAccepted({ programme: "bsc-software-technology" }), "invalidOther");
 });

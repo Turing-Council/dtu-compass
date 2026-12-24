@@ -2,9 +2,16 @@
 // (OPS-02). Pure: no framework.
 import type { Checked, CourseInfo, Issue } from "../app/(site)/plan/actions.ts";
 import { type Plan, semesterOf } from "./plan.ts";
+import { degreeTotal } from "./plan-view.ts";
 
-/** `key`: the plan (as posted) the result is for, so a result is never taken for another plan's. `at`: when it came. */
-export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited"; key?: string; at?: number };
+/** `key`: the plan (as posted) the result is for, so a result is never taken for another version's. `of`: the id of that plan. `at`: when it came. "invalid": the server does not take this plan. */
+export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited" | "invalid"; key?: string; at?: number; of?: string };
+
+/** The check as the plan `id` may see it: every plan numbers its courses i1, i2, …, so another plan's findings would fit it. */
+export const checkOf = (check: Check, id: string | undefined): Check => (check.of === id ? check : { result: null, state: "busy", of: id });
+
+/** Why the server does not take a plan, as far as we know: the words for it. */
+export const notAccepted = (plan: Pick<Plan, "programme" | "thesis">) => (plan.thesis && (degreeTotal(plan, null) ?? 0) > 120 ? "invalidThesis" : "invalidOther");
 
 /** The clashes among the findings: all that a shared plan shows. */
 export const clashesIn = (issues: Issue[]) => issues.filter((i) => i.code === "schedule_clash" || i.code === "exam_clash");

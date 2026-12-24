@@ -155,7 +155,7 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
   const active = open?.local ?? inBrowser;
   const plan = active ? current(active) : null;
   const { info, addInfo, courseData } = useCourseInfo(plan, online);
-  const { check, sharedKey, checkAgain } = usePlanCheck(plan, online);
+  const { check, sharedKey, checkAgain } = usePlanCheck(plan, online, active?.id);
 
   const isOpen = !!open;
   const setActive = useCallback(

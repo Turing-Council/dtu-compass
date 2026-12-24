@@ -539,6 +539,7 @@ function validateIn(b: S["ValidatePlanIn"]): [number, unknown] {
     }
   }
   if (!plan) return [422, { code: "invalid_input", message: "Give plan_json or plan_link.", fix: "Add one." }];
+  if (plan.thesis && /^(bsc|beng)\b/i.test(plan.programme ?? "")) return [422, { code: "thesis_not_allowed", message: "A bachelor's plan has no master's thesis.", fix: "Remove the thesis." }];
   return [200, validate(plan)];
 }
 
