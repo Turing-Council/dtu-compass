@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.connect.title, description: t.connect.description, alternates: alternates(locale, "/connect") };
 }
 
-const ICONS = { public: [BookOpen, User, Lock], account: [BookOpen, User, Pencil, Lock] };
+const ICONS = { public: [BookOpen, Lock, User], account: [BookOpen, User, Pencil, Lock] };
 
 /**
  * AGT-12: how to add DTU Compass to an AI assistant over MCP. The address holds the two choices, so each one can be sent to
