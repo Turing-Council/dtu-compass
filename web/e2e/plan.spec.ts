@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
-import { kept, nameOf } from "./plan-helpers";
+import { createPlan, kept, nameOf } from "./plan-helpers";
 import { A, AUTUMN, card, checked, checks, dots, item, message, openPlans, openYear1, pick, planOf, S, said, semester, SPRING, step, YEAR, YEAR1 } from "./plan-page";
 
 // The plan itself (PLAN-01, PLAN-02, PLAN-05…07, UX-01…04). Its windows, the first visit, import and sharing: plan-windows.spec.ts.
@@ -224,15 +224,6 @@ test.describe("planner", () => {
     await expect(page.getByRole("button", { name: "See all" })).toHaveCount(0);
   });
 
-  test("import from a studieplan paste adds a new plan after a preview", async ({ page }) => {
-    await page.goto("/plan");
-    await page.getByRole("textbox", { name: "Plan link, plan JSON or studieplan text" }).fill("00101 Introduction to Programming\n00102 Discrete Mathematics");
-    await page.getByRole("button", { name: "Preview" }).last().click();
-    await expect(page.getByText("2 courses over 1 term", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Add as new plan" }).click();
-    await expect(page.getByRole("button", { name: "00101: move, status and more" })).toBeVisible();
-  });
-
   test("a course added is kept when the plan has none of its facts: a code we don't know stays in the plan", async ({ page }) => {
     await openPlans(page, [planOf("Unknown", [item("00101"), item("09999")])]);
     await expect(card(page, "09999", A)).toContainText("We don’t know this code");
@@ -250,53 +241,14 @@ test.describe("planner", () => {
     await expect(page.getByRole("menuitem", { name: "Flyt til et andet semester" })).toBeVisible();
   });
 
-  test("the first visit in Danish", async ({ page }) => {
-    await page.goto("/da/plan");
-    await expect(page.getByRole("heading", { level: 1, name: "Studieplanlægger" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Start en plan" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Planlæg med din AI-assistent" })).toHaveAttribute("href", "/da/connect");
-  });
-
-  test("no approved templates: the template card is left out, blank and import lead, and nothing moves while the list loads", async ({ page }) => {
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let answered!: () => void;
-    const listed = new Promise<void>((resolve) => (answered = resolve));
-    await page.route(
-      (u) => u.pathname === "/plan",
-      async (route) => {
-        if (route.request().method() !== "POST") return route.continue(); // the page itself; the POST is the list_templates server action
-        await held; // the list stays loading until the test has looked
-        await route.continue();
-        answered();
-      },
-    );
-    await page.goto(`http://localhost:${PORTS.noTemplatesWeb}/plan`);
-    await expect(page.getByRole("heading", { name: "Start a plan" })).toBeVisible();
-    const blank = page.getByRole("heading", { name: "Start blank" });
-    await expect(blank).toBeVisible();
-    expect(await page.getByRole("heading", { name: "From my programme" }).count()).toBe(0); // one look, no retry: not while the list is still loading
-    const before = await blank.boundingBox();
-    release();
-    await listed;
-    await page.waitForTimeout(500); // the answer is rendered
-    await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0);
-    expect(await blank.boundingBox()).toEqual(before); // the empty case never moves
-    await expect(page.getByRole("button", { name: "Start blank" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Import" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "From my programme" })).toHaveCount(0);
-    await expect(page.getByText("No programme templates yet")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Plan with your AI assistant" })).toHaveAttribute("href", "/connect"); // the secondary assistant link stays
-  });
-
   test("course page: Add to plan, then it is said on other courses, all in the browser", async ({ page, request }) => {
     const html = await (await request.get("/course/00110")).text();
     expect(html).not.toContain("In your plan</button>"); // the cached page never carries plan state (§4.6)
     await page.goto("/course/00105");
     await page.getByRole("button", { name: "Add to plan", exact: true }).click();
     await page.getByRole("button", { name: "Create a plan" }).or(page.getByRole("link", { name: "Create a plan" })).click();
-    await page.getByRole("button", { name: "Start blank" }).click();
-    await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible(); // it came along, in the next semester it runs
+    await createPlan(page);
+    await expect(dots(page, "00105")).toBeVisible(); // it came along, in the next semester it runs
     await page.goto("/course/00105");
     await expect(page.getByRole("button", { name: "In your plan", exact: true })).toBeVisible();
     await page.goto("/plan");
@@ -307,14 +259,12 @@ test.describe("planner", () => {
 
 // The student's plan never gets lost and never changes by itself (PLAN-01).
 test.describe("keeping the plan", () => {
-  test("a store we can't read is backed up, never lost; a bad import link says so", async ({ page }) => {
+  test("a store we can't read is backed up, never lost", async ({ page }) => {
     // Set before the page's own scripts run: writing it after goto raced the planner's hydration, which saves its own store over it.
     await page.addInitScript(() => localStorage.setItem("plans", "{oops"));
     await page.goto("/plan");
     await expect(page.getByText("We couldn’t read the plans in this browser")).toBeVisible();
     expect(await store(page, "plans-backup")).toBe("{oops");
-    await page.goto("/plan/import#v1.garbage!");
-    await expect(page.getByText("This link has no plan in it.")).toBeVisible();
   });
 
   test("plans from a newer version are never written over, here or from a course page", async ({ page }) => {
@@ -323,7 +273,8 @@ test.describe("keeping the plan", () => {
     await page.evaluate((v) => localStorage.setItem("plans", v), future);
     await page.reload();
     await expect(page.getByText("These plans were saved by a newer version of DTU Compass")).toBeVisible();
-    await page.getByRole("button", { name: "Start blank" }).click();
+    await page.getByRole("button", { name: "Start from this" }).click();
+    await expect(page.getByText("These plans were saved by a newer version of DTU Compass")).toBeVisible();
     expect(await store(page)).toBe(future);
     await page.goto("/course/00105");
     await page.getByRole("button", { name: "Add to plan", exact: true }).click();

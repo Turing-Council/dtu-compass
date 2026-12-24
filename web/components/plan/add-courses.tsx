@@ -147,6 +147,7 @@ export function AddCourses({ s, locale, plan, info, term, tab: firstTab, part, c
     search.current?.focus();
   };
 
+  const without = weekSoFar(plan, info, [], term).ects; // the semester as it is: the thesis goes in without the ticked courses
   const ects = picked.reduce((a, c) => a + (c.ects ?? 0), 0);
   const label = picked.length ? fill(s.addEcts, { add: plural(s, "add", picked.length), ects: ectsText(ects, locale) }) : s.add0;
   const note = !picked.length ? s.selected0 : [fill(s.selected, { n: picked.length }), week.clashes > 0 && plural(s, "clashes", week.clashes)].filter(Boolean).join(", ");
@@ -161,7 +162,7 @@ export function AddCourses({ s, locale, plan, info, term, tab: firstTab, part, c
       contentClassName="gap-0 px-0 pb-0 lg:px-0 lg:pb-0 lg:min-h-0"
       footer={
         onThesis ? (
-          <WindowFooter cancel={s.cancel} note={fill(s.thesisSum, { n: ectsText(week.ects + size, locale), target: ectsText(plan.ects_target, locale) })}>
+          <WindowFooter cancel={s.cancel} note={fill(s.thesisSum, { n: ectsText(without + size, locale), target: ectsText(plan.ects_target, locale) })}>
             <Button onClick={() => onAddThesis({ start_term: term, ects: size })}>{s.thesisAdd}</Button>
           </WindowFooter>
         ) : (
@@ -261,7 +262,7 @@ export function AddCourses({ s, locale, plan, info, term, tab: firstTab, part, c
             ) : (
               shown(suggested, ({ rows }) => {
                 // Not one that takes the semester more than 5 ECTS over the target (PLAN-05's own margin).
-                const good = fillFits(rows, weekSoFar(plan, info, [], term).ects, plan.ects_target) as FoundCourse[];
+                const good = fillFits(rows, without, plan.ects_target) as FoundCourse[];
                 return good.length ? (
                   <>
                     <p className="px-4 pb-4 text-detail text-muted-foreground lg:px-6">{s.suggestedTextPlain}</p>

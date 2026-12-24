@@ -33,3 +33,13 @@ export const kept = (page: Page) =>
     const store = JSON.parse(localStorage.getItem("plans") ?? '{"plans":[]}');
     return store.plans.map((p: { versions: { plan: unknown }[]; cursor: number }) => p.versions[p.cursor].plan) as TestPlan[];
   });
+
+/** The first visit's "Create a plan", for a study without rules: two semesters from the coming one. */
+export async function createPlan(page: Page) {
+  await page.getByRole("button", { name: "Create a plan" }).click();
+  const form = page.getByRole("dialog", { name: "New plan" });
+  await form.getByRole("combobox", { name: "What do you study?" }).click();
+  await page.getByRole("option", { name: /^Another programme or exchange/ }).click();
+  await form.getByRole("button", { name: "Create plan" }).click();
+  await expect(form).toBeHidden();
+}

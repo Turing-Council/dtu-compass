@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
+import { createPlan } from "./plan-helpers";
 
 // The course page: its four tabs, old addresses, and what you can do with a course (CRS-01, CRS-03, CRS-09, CMP-01).
 // The mock's day is fixed, so the semesters to choose from are always the same.
@@ -124,7 +125,7 @@ test.describe("add to plan", () => {
     const box = page.getByRole("dialog", { name: "You have no plan yet" });
     await box.getByRole("link", { name: "Create a plan" }).or(box.getByRole("button", { name: "Create a plan" })).click();
     await expect(page).toHaveURL(/\/plan$/);
-    await page.getByRole("button", { name: "Start blank" }).click();
+    await createPlan(page);
     await expect.poll(() => itemsIn(page)).toEqual(["00105 2027-spring"]);
   });
 
