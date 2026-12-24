@@ -319,7 +319,7 @@
   .range-slider::after {
     left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from));
     right: calc(var(--thumb) / 2 + (100% - var(--thumb)) * (1 - var(--to)));
-    background-color: var(--border-strong);
+    background-color: var(--input);
   }
   .range-slider[data-handles="at-most"]::after {
     left: 0;
