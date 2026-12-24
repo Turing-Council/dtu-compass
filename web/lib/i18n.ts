@@ -1127,6 +1127,17 @@ const en = {
   seo: {
     courseTitle: (heading: string) => `${heading}: grades and evaluations`,
   },
+  // The home page's big compass (ADR-012). `names`: short department names on its ring; one that does not fit is left out.
+  compass: {
+    pointsAt: "The needle points at",
+    eachDot: "Each dot is a course",
+    further: "Further out is heavier",
+    card: { workload: "Workload", of5: "of 5", average: "average", words: { low: "Light workload", normal: "Normal workload", high: "Heavy workload" } },
+    names: {
+      "01": "Maths", "02": "Compute", "10": "Physics", "12": "Environment", "22": "Health", "23": "Food", "25": "Aqua", "26": "Chemistry", "27": "Bio",
+      "28": "Chem Eng", "30": "Space", "34": "Electro", "41": "Civil & Mech", "42": "Management", "46": "Wind", "47": "Energy", "62": "Engineering Tech",
+    },
+  },
   // Home page (I-7): the grade terrain, the featured course and the starter plan.
   landing: {
     terrainCaption: (terms: number) => `Share of students per grade in each of its last ${terms} exam terms, newest in front. Orange bars did not pass.`,
@@ -2353,6 +2364,17 @@ const da: Dict = {
   // WP-F (I-2/I-3): signed-in MCP on /connect.
   seo: {
     courseTitle: (heading) => `${heading}: karakterer og evalueringer`,
+  },
+  // Forsidens store kompas (ADR-012). `names`: korte institutnavne på ringen; et navn, der ikke er plads til, udelades.
+  compass: {
+    pointsAt: "Nålen peger på",
+    eachDot: "Hver prik er et kursus",
+    further: "Længere ude er tungere",
+    card: { workload: "Arbejdsbyrde", of5: "af 5", average: "gennemsnit", words: { low: "Let arbejdsbyrde", normal: "Normal arbejdsbyrde", high: "Tung arbejdsbyrde" } },
+    names: {
+      "01": "Matematik", "02": "Compute", "10": "Fysik", "12": "Miljø", "22": "Sundhed", "23": "Fødevarer", "25": "Aqua", "26": "Kemi", "27": "Bio",
+      "28": "Kemiteknik", "30": "Space", "34": "Elektro", "41": "Byg & Mek", "42": "Management", "46": "Vind", "47": "Energi", "62": "Engineering Tech",
+    },
   },
   // Forside (I-7): karakterterrænet, det udvalgte kursus og startplanen.
   landing: {

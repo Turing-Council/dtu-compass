@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRightIcon, InfoIcon, LinkIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { BitGridStrip } from "@/components/bit-grid-strip";
 import { CompassMark } from "@/components/compass-mark";
+import { CompassStills } from "@/components/compass/stills";
 import { CourseRow, CourseRowHeader } from "@/components/course-row";
 import { GradeDistribution } from "@/components/grade-distribution";
 import { MetricTile } from "@/components/metric-tile";
@@ -22,6 +23,8 @@ import { SAMPLE_COURSE } from "@/lib/sample-data";
 import { EN } from "@/lib/i18n";
 import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
 import { MotionDemo } from "./motion-demo";
+import { CompassDemo } from "./compass-demo";
+import { COMPASS_SAMPLE } from "./compass-sample";
 import { ProgrammeDemo } from "./programme-demo";
 
 export const metadata: Metadata = {
@@ -368,6 +371,16 @@ export default function StyleguidePage() {
             <ProgrammeDemo s={EN.t.plan.client} />
           </ThemePair>
         </div>
+      </Section>
+
+      <Section id="compass" title="Compass">
+        <p className="mb-6 max-w-prose text-muted-foreground">
+          The dial of the home page (ADR-012), here with made-up courses. Dots are courses: the department gives the direction, the workload the
+          distance and the colour. The server draws it; script makes it answer the pointer, results and scrolling. Under less motion each state is there at once.
+        </p>
+        <CompassDemo {...COMPASS_SAMPLE} t={EN.t.compass}>
+          <CompassStills {...COMPASS_SAMPLE} results={[]} />
+        </CompassDemo>
       </Section>
 
       <Section id="motion" title="Loading and motion">
