@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AssistantIsland } from "@/components/assistant-island";
 import { EmptyState } from "@/components/empty-state";
+import { PageHead } from "@/components/page-head";
 import { call, postJson } from "@/components/plan/api";
-import type { useLocalPlans } from "@/components/plan/use-local-plans";
+import { useLocalPlans } from "@/components/plan/use-local-plans";
 import { downloadPlan } from "@/components/plan/use-share";
 import { toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -35,8 +36,9 @@ const newPlan = () => document.getElementById("new-plan");
  * each plan's programme and sums follow (`get_plan`). Every change is one of the student's own tool calls, and the row changes only
  * after the account has said yes. Coming back to the tab, or an answer of the assistant that changed a plan, asks again.
  */
-export function AccountPlans({ first, max, local, title, lead, s, w, when, assistant, locale, programmes, children }: PlansProps & { first: PlanRow[]; max: number; local: ReturnType<typeof useLocalPlans> }) {
+export function AccountPlans({ first, max, title, lead, s, w, when, assistant, locale, programmes, children }: PlansProps & { first: PlanRow[]; max: number }) {
   const router = useRouter();
+  const local = useLocalPlans();
   const prefix = locale === "da" ? "/da" : "";
   const [now] = useState(() => new Date());
   const [rows, setRows] = useState(first);
@@ -197,20 +199,20 @@ export function AccountPlans({ first, max, local, title, lead, s, w, when, assis
   const back = (id: string | undefined) => () => (id ? dots(id) : newPlan()) ?? true;
   return (
     <Frame
-      title={title}
-      lead={lead}
       card={children}
-      actions={
-        !none && (
-          <div className="flex flex-col gap-2 lg:items-end">
-            <div className="flex gap-2.5 max-lg:*:h-(--control-lg) max-lg:*:flex-1">{buttons}</div>
-            {full && (
-              <p id="plans-full" className="text-detail text-muted-foreground">
-                {full}
-              </p>
-            )}
-          </div>
-        )
+      head={
+        <PageHead title={title} text={lead}>
+          {!none && (
+            <div className="flex flex-col gap-2 lg:items-end">
+              <div className="flex gap-2.5 max-lg:*:h-(--control-lg) max-lg:*:flex-1">{buttons}</div>
+              {full && (
+                <p id="plans-full" className="text-detail text-muted-foreground">
+                  {full}
+                </p>
+              )}
+            </div>
+          )}
+        </PageHead>
       }
     >
       {none ? (

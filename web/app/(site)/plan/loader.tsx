@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { AssistantStrings } from "@/components/assistant-launcher";
-import { PAGE_BODY } from "@/components/info-page";
+import { PAGE_BODY } from "@/components/page-body";
 import { Skeleton } from "@/components/skeleton";
 import type { Programme } from "@/lib/programme";
 

@@ -1,6 +1,6 @@
 import { Pencil, Share, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
-import { PAGE_BODY } from "@/components/info-page";
+import { PAGE_BODY } from "@/components/page-body";
 import { PageHead } from "@/components/page-head";
 import { Point, PointCard } from "@/components/point";
 import { getI18n } from "@/lib/i18n-server";

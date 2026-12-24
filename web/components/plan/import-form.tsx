@@ -2,7 +2,7 @@
 
 import { Upload } from "lucide-react";
 import { type RefObject, useRef } from "react";
-import { PAGE_BODY } from "@/components/info-page";
+import { PAGE_BODY } from "@/components/page-body";
 import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";

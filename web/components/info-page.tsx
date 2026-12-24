@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { GoLink } from "@/components/go-link";
 import { OnThisPage, type Part } from "@/components/on-this-page";
+import { PAGE_BODY } from "@/components/page-body";
 import { PageHead } from "@/components/page-head";
 import { SELECT_BOX, SelectArrow } from "@/components/ui/select-box";
 import type { I18n, TextLinkTo } from "@/lib/i18n";
 
-/** The space of a page that is only text, on the page's own ground. */
-export const PAGE_BODY = "mx-auto w-full max-w-360 px-(--gutter) pt-4 pb-6 lg:pt-10 lg:pb-(--page-end)";
 
 /**
  * The text pages (ADM-01): title, the list of parts (`parts`) and one column of text, 680 px wide. Without `parts` there is no

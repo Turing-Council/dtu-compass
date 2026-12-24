@@ -5,6 +5,7 @@ import { SettingsRow } from "@/components/settings-row";
 import { Button } from "@/components/ui/button";
 import { TextLink } from "@/components/ui/text-link";
 import { useCourseInfo } from "@/components/plan/use-course-info";
+import { useLocalPlans } from "@/components/plan/use-local-plans";
 import { useOnline } from "@/components/plan/use-online";
 import { fill } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
@@ -80,3 +81,6 @@ export function BrowserPlans({ plans, save, s, w, locale, programmes }: Props) {
     </section>
   );
 }
+
+/** The same while the account can't be reached. */
+export const StillHere = (props: Omit<Props, "plans" | "save">) => <BrowserPlans {...props} plans={useLocalPlans().store?.plans ?? []} />;

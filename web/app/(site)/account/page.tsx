@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PAGE_BODY } from "@/components/info-page";
+import { PAGE_BODY } from "@/components/page-body";
 import { PageHead } from "@/components/page-head";
 import { api } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";

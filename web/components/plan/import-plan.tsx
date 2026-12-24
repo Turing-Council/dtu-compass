@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Failed, parsePaste } from "@/app/(site)/plan/actions";
-import { PAGE_BODY } from "@/components/info-page";
+import { PAGE_BODY } from "@/components/page-body";
 import { Skeleton } from "@/components/skeleton";
 import { toast } from "@/components/toast";
 import { latest } from "@/lib/latest";

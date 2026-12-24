@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Banner } from "@/components/banner";
 import { CodeBox } from "@/components/code-box";
 import { ExampleCards } from "@/components/example-card";
-import { PAGE_BODY } from "@/components/info-page";
+import { PAGE_BODY } from "@/components/page-body";
 import { LinkField } from "@/components/link-field";
 import { PageHead } from "@/components/page-head";
 import { Point, PointCard } from "@/components/point";

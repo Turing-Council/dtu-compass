@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { PAGE_BODY } from "@/components/info-page";
+import { PAGE_BODY } from "@/components/page-body";
 import { PageHead } from "@/components/page-head";
 import { Signal, type SignalKind } from "@/components/signal";
 import { Button } from "@/components/ui/button";

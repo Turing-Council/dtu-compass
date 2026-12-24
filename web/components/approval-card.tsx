@@ -83,7 +83,7 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
         </p>
       ) : (
         <>
-          <div ref={buttons} className="flex flex-wrap gap-2 max-sm:*:flex-1">
+          <div ref={buttons} className="flex flex-wrap gap-2 max-sm:*:flex-auto max-sm:*:shrink-0">
             {deletes ? (
               <HoldButton
                 onConfirm={() => void decide("approve")}
