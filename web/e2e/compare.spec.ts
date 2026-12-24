@@ -15,7 +15,7 @@ test.describe("computer", () => {
   test("four courses side by side, with the server's sentence", async ({ page }) => {
     await open(page, "/compare?c=00105,00101,00450,00700");
     await expect(page.getByRole("heading", { level: 1, name: "Compare courses" })).toBeVisible();
-    await expect(main(page)).toContainText("In short: 00105 has the highest grades. The workload is about the same.");
+    await expect(main(page)).toContainText("In short: 00105 runs in spring, 00101 in autumn, 00450 and 00700 in autumn and spring.");
     for (const code of ["00105", "00101", "00450", "00700"]) await expect(main(page).getByRole("button", { name: `Remove ${code}` })).toBeVisible();
     await expect(row(page, "ECTS")).toHaveText(["7.5", "5", "5", "2.5"]);
     await expect(row(page, "Average grade").nth(3)).toHaveText("Pass or fail");
@@ -104,7 +104,7 @@ test.describe("computer", () => {
   test("Danish", async ({ page }) => {
     await open(page, "/da/compare?c=00105,00101");
     await expect(page.getByRole("heading", { level: 1, name: "Sammenlign kurser" })).toBeVisible();
-    await expect(main(page)).toContainText("Kort sagt: 00105 har de højeste karakterer.");
+    await expect(main(page)).toContainText("Kort sagt: 00101 har de højeste karakterer. 00105 kører om foråret, 00101 om efteråret.");
     await expect(main(page).getByRole("link", { name: "Algoritmer og datastrukturer 1" })).toHaveAttribute("href", "/da/course/00105");
   });
 });

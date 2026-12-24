@@ -230,6 +230,30 @@ function intent(text: string): S["ParseSearchIntentOut"] {
   return { query_untrusted: words.join(" ") || null, mode: words.length ? "semantic" : null, filter: { include_discontinued: false, prereqs_met: false, ...filter }, chips, needs_plan: !!fits, unmatched_untrusted: unmatched, next_steps: [] };
 }
 
+const RUNS: Record<string, [en: string, da: string]> = { autumn: ["autumn", "om efteråret"], jan: ["January", "i januar"], spring: ["spring", "om foråret"], jun: ["June", "i juni"], jul: ["July", "i juli"], aug: ["August", "i august"] };
+const list = (words: string[], and: string) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)}` : words[0]);
+
+/** `include=in_short`: what is true for these courses about grades and when they run. The server's (domain/compare.py) also reads workload and pass rate. */
+function inShort(courses: S["CourseOut"][]): S["InShortOut"] | undefined {
+  if (courses.length < 2 || courses.length > 4) return undefined;
+  const said: [en: string, da: string][] = [];
+  const grades = courses.flatMap(({ code, stats }) => ((stats?.grade.students ?? 0) >= 30 && stats?.grade.avg_grade != null ? [{ code, avg: stats.grade.avg_grade }] : []));
+  const best = Math.max(...grades.map((g) => g.avg));
+  const top = grades.filter((g) => Number((best - g.avg).toFixed(1)) < 0.5).map((g) => g.code);
+  if (grades.length === courses.length)
+    said.push(top.length === courses.length ? ["The grades are about the same.", "Karaktererne er nogenlunde ens."] : [`${list(top, "and")} ${top.length > 1 ? "have" : "has"} the highest grades.`, `${list(top, "og")} har de højeste karakterer.`]);
+  const runs = Map.groupBy(courses.filter((c) => c.offered_periods.length), (c) => c.offered_periods.join());
+  if (runs.size > 1) {
+    const parts = [...runs].map(([when, cs], n) => {
+      const codes = cs.map((c) => c.code);
+      const words = when.split(",").map((w) => RUNS[w]);
+      return [`${list(codes, "and")} ${n ? "" : codes.length > 1 ? "run " : "runs "}in ${list(words.map((w) => w[0]), "and")}`, `${list(codes, "og")} ${n ? "" : "kører "}${list(words.map((w) => w[1]), "og")}`];
+    });
+    said.push([`${parts.map((x) => x[0]).join(", ")}.`, `${parts.map((x) => x[1]).join(", ")}.`]);
+  }
+  return said.length ? { text_en: said.map((x) => x[0]).join(" "), text_da: said.map((x) => x[1]).join(" ") } : undefined;
+}
+
 function getCourses(p: URLSearchParams): [number, unknown] {
   const year = p.get("academic_year");
   const courses: S["CourseOut"][] = [];
@@ -248,9 +272,7 @@ function getCourses(p: URLSearchParams): [number, unknown] {
   if (courses.length === 0) {
     return [404, { code: "course_not_found", message: "No requested course exists.", fix: "Check the codes.", not_found }];
   }
-  // `include=in_short`: the server's sentence for two to four courses; the real one reads their numbers.
-  const codes = courses.map((c) => c.code);
-  const in_short = p.getAll("include").includes("in_short") && codes.length > 1 ? { text_en: `${codes[0]} has the highest grades. The workload is about the same.`, text_da: `${codes[0]} har de højeste karakterer. Arbejdsbyrden er cirka den samme.` } : undefined;
+  const in_short = p.getAll("include").includes("in_short") ? inShort(courses) : undefined;
   return [200, { release_id: 1, data_as_of: DATA_AS_OF, courses, not_found, next_steps: [], ...(in_short && { in_short }) } satisfies S["GetCoursesOut"]];
 }
 
