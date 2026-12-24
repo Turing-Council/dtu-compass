@@ -55,7 +55,7 @@ export function BrowserPlans({ plans, save, s, w, locale, programmes }: Props) {
                       focusableWhenDisabled
                       aria-describedby={save.full ? "plans-full" : undefined}
                       onClick={() => save.onSave(p)}
-                      className="max-lg:h-(--control-lg) data-disabled:cursor-not-allowed data-disabled:opacity-45 data-disabled:hover:bg-field"
+                      className="data-disabled:cursor-not-allowed data-disabled:opacity-45 data-disabled:hover:bg-field"
                     >
                       {save.busy === p.id ? s.saving : s.save}
                       <span className="sr-only">: {name}</span>

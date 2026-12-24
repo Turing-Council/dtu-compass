@@ -204,7 +204,7 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
         <PageHead title={title} text={lead}>
           {!none && (
             <div className="flex flex-col gap-2 lg:items-end">
-              <div className="flex gap-2.5 max-lg:*:h-(--control-lg) max-lg:*:flex-1">{buttons}</div>
+              <div className="flex gap-2.5 max-lg:*:flex-1">{buttons}</div>
               {full && (
                 <p id="plans-full" className="text-detail text-muted-foreground">
                   {full}
