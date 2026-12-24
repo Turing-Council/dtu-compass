@@ -130,11 +130,11 @@ export interface paths {
         put?: never;
         /**
          * decide_approval
-         * @description Approve or reject one open request (from set_sharing, delete_plan or list_approvals).
-         *     Approving applies exactly the requested change: it can publish or delete a plan, so first ask
-         *     the student in this conversation and approve only on their clear yes. Needs `plans:write`;
-         *     from the web app, approving also needs a sign-in within the last 10 minutes.
-         *     Typical sequence: set_sharing -> ask the student -> decide_approval(approval_id, "approve").
+         * @description Approve or reject one open request (from delete_plan, edit_plan or list_approvals). Approving
+         *     applies exactly the requested change: it can delete a plan, so first ask the student in this
+         *     conversation and approve only on their clear yes. Needs `plans:write`; from the web app,
+         *     approving also needs a sign-in within the last 10 minutes.
+         *     Typical sequence: delete_plan -> ask the student -> decide_approval(approval_id, "approve").
          */
         post: operations["decide_approval"];
         delete?: never;
@@ -405,7 +405,7 @@ export interface paths {
          *     master's `thesis` if there is one, the validation `issues` as they are now (each with `fix_ops`
          *     you can pass to edit_plan), ECTS per term, `requirements` (progress in the plan's MSc programme
          *     when its `programme` is a code from get_dataset_info `programmes`, as in validate_plan; else
-         *     null) and `pending_approvals` (sharing or delete requests waiting for the student).
+         *     null) and `pending_approvals` (requests waiting for the student, e.g. to delete the plan).
          *     `history=true` lists versions (who changed what, when). `diff_against_version=N` shows what
          *     changed from version N to now; `diff_against_plan_id` compares with another of your plans.
          *     Use `version` as `expect_version` when you edit. Needs `plans:read`.
@@ -462,8 +462,8 @@ export interface paths {
         put?: never;
         /**
          * list_approvals
-         * @description The open requests (sharing, delete, or an assistant's edit of a shared plan's text) filed on
-         *     the student's plans, waiting to be approved or rejected with decide_approval. Needs
+         * @description The open requests (delete, or an assistant's edit of a shared plan's text) filed on the
+         *     student's plans, waiting to be approved or rejected with decide_approval. Needs
          *     `plans:read`.
          */
         post: operations["list_approvals"];
@@ -539,7 +539,8 @@ export interface paths {
          *     it. Share the link even with issues, unless you can fix them first with their `fix_ops`.
          *     Input: `plan_json` as for validate_plan (a `thesis` goes along). What the student passed or
          *     failed and their grades stay out of the link unless you ask for them: by default every course
-         *     in it is `planned`, and a failed attempt at a course that is in the plan again is left out.
+         *     in it is `planned`, and a failed attempt at a course that is in the plan again is left out and
+         *     the items are numbered afresh.
          *     `include_status` keeps the statuses, `include_grades` keeps the grades and the statuses. Set
          *     either only when the student asked for exactly that in this conversation, never on your own,
          *     also for a plan from their account: anyone with the link can read them, and a link cannot be
@@ -827,15 +828,10 @@ export interface paths {
         put?: never;
         /**
          * set_sharing
-         * @description Change who can see a plan. `visibility` private | unlisted (anyone with the link) | public
-         *     (listed); `share_grades` (show grades to viewers); `reset_link` (replace the share link). Making
-         *     a plan unlisted or public, or turning on share_grades, is never applied by this call alone: it
-         *     files a request and returns `status: "pending_approval"` with an `approval_id` (24 hours).
-         *     Ask the student, then approve it with decide_approval; or give them the `approve_url`.
-         *     Changes that only reduce exposure (private, grades off, reset_link) are applied at once
-         *     (`status: "applied"`). A call that mixes both waits for approval as a whole. This site has no page for a shared plan: to give someone a plan, use make_plan_link. Needs
-         *     `plans:write`. (The student's own signed-in web app applies everything directly.)
-         *     Typical sequence: set_sharing(visibility="unlisted") -> ask the student -> decide_approval.
+         * @description Close a plan that was opened to other people before: `visibility: "private"`, `share_grades:
+         *     false`, or `reset_link` (its old share address stops working). It cannot open a plan: this site
+         *     has no page for a shared plan. To give someone a plan, use make_plan_link; a link already given
+         *     cannot be taken back. Applied at once. Needs `plans:write`.
          */
         post: operations["set_sharing"];
         delete?: never;
@@ -977,6 +973,7 @@ export interface components {
         ApprovalOut: {
             /**
              * Action
+             * @description publish, unlist and share_grades are old requests: they can only be rejected.
              * @enum {string}
              */
             action: "publish" | "unlist" | "share_grades" | "delete" | "edit";
@@ -2717,7 +2714,7 @@ export interface components {
             };
             /**
              * Issues
-             * @description validate_plan's findings for the plan as linked.
+             * @description validate_plan's findings for the plan as linked: without the status its items are numbered afresh, so an `item_id` is the link's.
              */
             issues: components["schemas"]["IssueOut"][];
             /** Next Steps */
@@ -3625,32 +3622,23 @@ export interface components {
             plan_id: string;
             /**
              * Reset Link
-             * @description Replace the share link: the old one stops working.
+             * @description Replace the plan's old share address: it stops working.
              * @default false
              */
             reset_link: boolean;
             /**
              * Share Grades
-             * @description Show grades to people who can see the plan.
+             * @description Stop showing grades.
              */
-            share_grades?: boolean | null;
+            share_grades?: false | null;
             /**
              * Visibility
-             * @description unlisted = anyone with the link; public = listed in the gallery.
+             * @description Close the plan.
              */
-            visibility?: ("private" | "unlisted" | "public") | null;
+            visibility?: "private" | null;
         };
         /** SetSharingOut */
         SetSharingOut: {
-            /** Approval Id */
-            approval_id: string | null;
-            /**
-             * Approve Url
-             * @description pending_approval: the student can approve it here, signed in.
-             */
-            approve_url: string | null;
-            /** Expires At */
-            expires_at: string | null;
             /** Next Steps */
             next_steps: string[];
             /** Plan Id */
@@ -3664,7 +3652,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "applied" | "pending_approval" | "unchanged";
+            status: "applied" | "unchanged";
             /**
              * Visibility
              * @description As it is now.
