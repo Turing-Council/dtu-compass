@@ -3,15 +3,18 @@
 import { ArrowLeftRightIcon, ArrowUpRightIcon, BookmarkIcon, EllipsisIcon, FlagIcon, PlusIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import { toast } from "@/components/toast";
 import { Menu, MenuDivider, MenuItem } from "@/components/ui/menu";
-import { useCompared } from "@/components/use-compared";
+import { toggleCompared, useCompared } from "@/components/use-compared";
 import { useSaved } from "@/components/use-saved";
-import { addCompare, readCompareHere, readTray, setCompareHere } from "@/lib/compare";
+import { addCompare, setCompareHere } from "@/lib/compare";
 import { fill } from "@/lib/format";
 import type { Dict, Locale } from "@/lib/i18n";
 import { addCourse, current, loadStore, nextOfferedTerm, saveStore, undo } from "@/lib/plan";
 import { termName } from "@/lib/plan-text";
 import { setSavedHere } from "@/lib/saved";
 import { DOTS } from "./course-menu";
+
+/** The menu's words, with the two a press on "Compare" may answer with. */
+export type CourseMenuStrings = Dict["courseMenu"] & Pick<Dict["compareBar"], "tooMany" | "notKept">;
 
 export type CourseMenuProps = {
   code: string;
@@ -20,7 +23,7 @@ export type CourseMenuProps = {
   periods: string[];
   /** The course on kurser.dtu.dk. */
   official: string;
-  s: Dict["courseMenu"];
+  s: CourseMenuStrings;
   closeLabel: string;
   locale: Locale;
   /** "/da" or "". */
@@ -74,11 +77,7 @@ export default function CourseMenuBody({ code, title, periods, official, s, clos
   }
 
   /** Into the bar at the bottom of the list. */
-  function toBar() {
-    const next = addCompare(readTray(readCompareHere()), code);
-    if (next.full) return problem(s.full);
-    if (!setCompareHere(next.codes)) problem(s.saveError);
-  }
+  const toBar = () => void toggleCompared(code, s); // the row is off once the course is in, so this only puts it in
 
   const hide = list?.hide;
   return (
@@ -97,7 +96,7 @@ export default function CourseMenuBody({ code, title, periods, official, s, clos
       {list ? (
         <MenuItem icon={<ArrowLeftRightIcon {...icon} />} label={inBar ? s.inCompare : s.compare} disabled={inBar} onSelect={toBar} />
       ) : (
-        <MenuItem icon={<ArrowLeftRightIcon {...icon} />} label={s.compare} detail={full ? s.full : undefined} disabled={full} href={`${base}/compare?c=${codes.join(",")}`} onSelect={() => void setCompareHere(codes)} />
+        <MenuItem icon={<ArrowLeftRightIcon {...icon} />} label={s.compare} detail={full ? s.tooMany : undefined} disabled={full} href={`${base}/compare?c=${codes.join(",")}`} onSelect={() => void setCompareHere(codes)} />
       )}
       <MenuItem icon={<BookmarkIcon {...icon} fill={saved ? "currentColor" : "none"} />} label={saved ? s.unsave : s.save} onSelect={() => !setSavedHere(code, !saved) && problem(s.saveError)} />
       <MenuItem icon={<ThumbsUpIcon {...icon} />} label={s.like} {...(list ? { onSelect: list.like } : { href: `${base}/search?like=${code}` })} />

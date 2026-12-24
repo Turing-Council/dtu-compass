@@ -1,21 +1,20 @@
 "use client";
 
 import { ArrowLeftRightIcon, BookmarkIcon, CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { BottomAction } from "@/components/bottom-action";
-import { useTray, writeTray } from "@/components/compare/use-tray";
-import type { TrayStrings } from "@/components/compare/compare-tray";
+import { CompareBarIsland } from "@/components/compare-bar-island";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import type { AddCourse, AddStrings } from "@/components/plan/add-to-plan";
 import { useLater } from "@/components/use-later";
 import { clearToast, toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { toggleCompared, useCompared } from "@/components/use-compared";
 import { useSaved } from "@/components/use-saved";
-import { addCompare } from "@/lib/compare";
 import { fill } from "@/lib/format";
+import type { Dict } from "@/lib/i18n";
 import { setSavedHere } from "@/lib/saved";
 import type { MoreStrings } from "./more-sheet";
 import type { ReportStrings } from "./report-window";
@@ -38,21 +37,16 @@ export type ActionStrings = {
   compare: string;
   compared: string;
   compareCode: string;
-  compareAdded: string;
-  compareFull: string;
-  compareProblem: string;
   add: AddStrings;
   more: MoreStrings;
   report: ReportStrings;
-  tray: TrayStrings;
+  bar: Dict["compareBar"];
 };
 type Props = { course: CourseForActions; s: ActionStrings; tag: string; prefix: string };
 
 const loadAdd = () => import("@/components/plan/add-to-plan");
 const loadMore = () => import("./more-sheet");
 const loadReport = () => import("./report-window");
-// It has no button: when its file does not come, only the bar is missing.
-const CompareTray = dynamic(() => import("@/components/compare/compare-tray").then((m) => m.CompareTray).catch(() => () => null), { ssr: false });
 
 type Press = ReturnType<typeof useLater>["button"];
 /** The press takes the last message away, so that it does not lie on what opens. */
@@ -73,17 +67,15 @@ function useSave(code: string, s: ActionStrings) {
 }
 
 function useCompare(code: string, s: ActionStrings, prefix: string) {
-  const tray = useTray();
+  const tray = useCompared();
   const router = useRouter();
   const chosen = tray.includes(code);
   /** `say`: with a message, where no bar shows what was chosen. */
   const toggle = (say: boolean) => {
-    const { codes, full } = chosen ? { codes: tray.filter((c) => c !== code), full: false } : addCompare(tray, code);
-    if (full) return toast({ kind: "problem", text: s.compareFull });
-    if (!writeTray(codes)) return toast({ kind: "problem", text: s.compareProblem });
-    if (say && !chosen) toast({ kind: "done", text: fill(s.compareAdded, { code, n: codes.length }), action: { label: s.compare, onClick: () => router.push(`${prefix}/compare?c=${codes.join(",")}`) } });
+    const codes = toggleCompared(code, s.bar);
+    if (codes && say && !chosen) toast({ kind: "done", text: fill(s.bar.addedMessage, { code, n: codes.length }), action: { label: s.compare, onClick: () => router.push(`${prefix}/compare?c=${codes.join(",")}`) } });
   };
-  return { tray, chosen, toggle };
+  return { chosen, toggle };
 }
 
 const icon = { "aria-hidden": true, strokeWidth: 1.75 } as const;
@@ -115,7 +107,7 @@ export function CourseActions(props: Props) {
   const { course, s, tag, prefix } = props;
   const wide = useMedia(WIDE);
   const { saved, toggle: save } = useSave(course.code, s);
-  const { tray, chosen, toggle: compare } = useCompare(course.code, s, prefix);
+  const { chosen, toggle: compare } = useCompare(course.code, s, prefix);
   const other = buttonVariants({ variant: "secondary" });
   return (
     <>
@@ -130,7 +122,7 @@ export function CourseActions(props: Props) {
         </button>
         {!course.gone && <AddButton {...props} look="head" />}
       </div>
-      {wide && tray.length > 0 && <CompareTray codes={tray} s={s.tray} prefix={prefix} tag={tag} onRemove={(code) => writeTray(tray.filter((c) => c !== code))} onClear={() => writeTray([])} />}
+      {wide && <CompareBarIsland s={s.bar} prefix={prefix} tag={tag} />}
       <TopBar {...props} />
     </>
   );

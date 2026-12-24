@@ -27,7 +27,7 @@ export default async function SavedPage() {
   };
   return (
     <Suspense>
-      <SavedList s={s} sorting={{ ...t.sorting, names: { saved: s.savedSort, ...t.sorting.names } }} menuWords={t.courseMenu} pick={t.planPick} labels={{ save: parts.save, saveProblem: parts.saveProblem, chosen: parts.chosen }} prefix={parts.base} locale={locale} tag={tag} head={head} />
+      <SavedList s={s} sorting={{ ...t.sorting, names: { saved: s.savedSort, ...t.sorting.names } }} menuWords={t.courseMenu} pick={t.planPick} bar={t.compareBar} labels={{ save: parts.save, saveProblem: parts.saveProblem, chosen: parts.chosen }} prefix={parts.base} locale={locale} tag={tag} head={head} />
     </Suspense>
   );
 }

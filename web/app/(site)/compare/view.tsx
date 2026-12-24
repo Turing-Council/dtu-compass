@@ -9,14 +9,13 @@ import type { AddAt } from "@/components/compare/add-course";
 import { Messages } from "@/components/compare/messages";
 import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
 import { usePlanCodes } from "@/components/compare/use-plan";
-import { storedTray, writeTray } from "@/components/compare/use-tray";
 import type { SearchStrings } from "@/components/search-panel";
 import { Skeleton } from "@/components/skeleton";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { SwitchRow } from "@/components/ui/switch-row";
 import { useLater } from "@/components/use-later";
 import { useSaved } from "@/components/use-saved";
-import { addCompare, MAX_COMPARE, readTray } from "@/lib/compare";
+import { addCompare, MAX_COMPARE, readCompareHere, readTray, setCompareHere } from "@/lib/compare";
 import { compareQuery, showCode, shownPair } from "@/lib/compare-view";
 import { countText, fill } from "@/lib/format";
 import type { Dict, Locale } from "@/lib/i18n";
@@ -91,7 +90,7 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
   const none = codes.length === 0 && unknown.length === 0;
   useEffect(() => {
     if (!none) return;
-    const tray = readTray(storedTray());
+    const tray = readTray(readCompareHere());
     if (tray.length) router.replace(`${prefix}/compare${compareQuery(tray)}`, { scroll: false });
   }, [none]); // eslint-disable-line react-hooks/exhaustive-deps -- only on arriving at an empty address
 
@@ -116,7 +115,7 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
   }, [codes.join()]); // eslint-disable-line react-hooks/exhaustive-deps -- the codes are what changes
 
   const go = (next: string[]) => {
-    writeTray(next); // storage blocked: the address still holds them
+    setCompareHere(next); // storage blocked: the address still holds them
     start(() => router.push(`${prefix}/compare${compareQuery(next, differs && next.length > 1)}`, { scroll: false }));
   };
   function add(code: string) {

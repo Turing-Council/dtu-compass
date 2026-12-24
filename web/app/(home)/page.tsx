@@ -160,7 +160,7 @@ function MostTaken({ i18n, data }: { i18n: I18n; data: HomeData }) {
                   transitionName
                   corner={
                     <>
-                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} periods={c.offered_periods} s={t.courseMenu} closeLabel={t.filterMenus.close} locale={i18n.locale} base={parts.base} />
+                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} periods={c.offered_periods} s={{ ...t.courseMenu, tooMany: t.compareBar.tooMany, notKept: t.compareBar.notKept }} closeLabel={t.filterMenus.close} locale={i18n.locale} base={parts.base} />
                       <SaveButton code={c.code} labels={{ save: parts.save, saveProblem: parts.saveProblem }} />
                     </>
                   }

@@ -280,8 +280,10 @@ test.describe("the menu of a course", () => {
     for (const c of codes.slice(0, 4)) await bar.getByRole("button", { name: `Take ${c} out` }).click();
     await expect(bar).toHaveCount(0);
     await press(page, codes[0], "Compare");
-    await bar.getByRole("link", { name: "Compare 1 course" }).click();
-    await expect(page).toHaveURL(new RegExp(`/compare\\?c=${codes[0]}$`));
+    await expect(bar.getByRole("button", { name: "Compare", exact: true })).toHaveAttribute("aria-disabled", "true"); // one is no comparison
+    await press(page, codes[1], "Compare");
+    await bar.getByRole("link", { name: "Compare 2 courses" }).click();
+    await expect(page).toHaveURL(new RegExp(`/compare\\?c=${codes[0]},${codes[1]}$`));
   });
 
   test("More like this starts a list, and Esc gives the focus back", async ({ page }) => {
