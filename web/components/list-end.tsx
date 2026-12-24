@@ -26,6 +26,7 @@ export function ListEnd({
   onMore,
   atOnce,
   closest,
+  later,
   labels,
 }: {
   shown: number;
@@ -39,17 +40,19 @@ export function ListEnd({
   atOnce?: boolean;
   /** A list by likeness, where "all" says nothing: "Showing the 10 closest courses". */
   closest?: boolean;
+  /** Not the first page of the list (a link without scripts): how many came before is not known, so nothing is counted. */
+  later?: boolean;
   labels: Labels;
 }) {
   const n = (v: number) => v.toLocaleString(labels.tag);
   const next = Math.min(step, total - shown);
-  const done = next <= 0;
+  const done = later ? !href && !onMore : next <= 0;
   const cls = `${buttonVariants({ variant: "secondary" })} max-lg:w-full`;
-  const word = state === "loading" ? labels.loading : state === "problem" ? labels.tryAgain : closest ? labels.showMoreShort : fill(labels.showMore, { n: n(next) });
+  const word = state === "loading" ? labels.loading : state === "problem" ? labels.tryAgain : closest || later ? labels.showMoreShort : fill(labels.showMore, { n: n(next) });
   return (
     <div className="flex flex-col items-center gap-3 pt-4 text-center">
-      <p role="status" className="text-detail text-muted-foreground tabular-nums">
-        {state === "problem" ? labels.loadProblem : closest ? countText(shown, labels.closest, labels.tag) : done ? countText(total, atOnce ? labels.allAtOnce : labels.all, labels.tag) : fill(labels.showing, { n: n(shown), total: n(total) })}
+      <p role="status" className="text-detail text-muted-foreground tabular-nums empty:hidden">
+        {state === "problem" ? labels.loadProblem : later ? null : closest ? countText(shown, labels.closest, labels.tag) : done ? countText(total, atOnce ? labels.allAtOnce : labels.all, labels.tag) : fill(labels.showing, { n: n(shown), total: n(total) })}
       </p>
       {done ? null : href ? (
         <Link prefetch={false} scroll={false} href={href} className={cls} aria-disabled={state === "loading" || undefined} onClick={onMore && ((e) => stay(e, state === "loading" ? undefined : onMore))}>

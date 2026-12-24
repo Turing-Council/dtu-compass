@@ -2,6 +2,7 @@
 
 import { type AnchorHTMLAttributes, createContext, type MouseEvent, type ReactNode, use, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/components/toast";
 import type { Dict, FindStrings, PartLabels } from "@/lib/i18n";
 import type { Group, Speech } from "@/lib/search-filters";
 import { readState, searchHref, type SearchState } from "@/lib/search-params";
@@ -30,8 +31,8 @@ type Change = (state: SearchState) => SearchState;
 type Live = PageData & {
   /** The search the student wants: `state`, or already the next one while its courses load. */
   view: SearchState;
-  /** Changes the search. `then` runs when the new courses are on the page. */
-  change: (make: Change, options?: { scroll?: boolean; then?: () => void }) => void;
+  /** Changes the search. `then` runs when the new courses are on the page. False without a connection: nothing changes. */
+  change: (make: Change, options?: { scroll?: boolean; then?: () => void }) => boolean;
   /** The same for a change that has to ask the server first. The last one asked wins. */
   changeAfter: (ask: () => Promise<Change>) => void;
   /** The courses take longer than 0.3 seconds. */
@@ -43,12 +44,15 @@ export const useLive = () => use(Context)!;
 
 const SLOW_MS = 300;
 
+/** Says what went wrong, in the message at the bottom. */
+export const sayProblem = (text: string) => toast({ kind: "problem", text });
+
 /**
  * The live part of /search (SRCH-01, SRCH-07). The address holds the whole search and the server draws it; a change
  * here goes to the address through the router, so nothing reloads and Back works. What was pressed shows at once.
  */
 export function SearchLive({ children, ...data }: PageData & { children: ReactNode }) {
-  const { state, parts } = data;
+  const { state, parts, s } = data;
   const router = useRouter();
   const [pending, start] = useTransition();
   const [view, show] = useOptimistic(state);
@@ -74,11 +78,14 @@ export function SearchLive({ children, ...data }: PageData & { children: ReactNo
   }, [pending]);
 
   const value = useMemo((): Omit<Live, keyof PageData | "view" | "slow"> => {
-    const go = (make: Change, scroll = false) => {
+    // Without a connection the router would leave for the address, and the browser's error page would replace this one.
+    const online = () => navigator.onLine || (sayProblem(s.offline), false);
+    const go = (make: Change, { scroll = false, then }: { scroll?: boolean; then?: () => void } = {}) => {
       const next = readState(make(latest.current));
       const href = searchHref(next);
       if (href === searchHref(latest.current)) return;
       latest.current = next;
+      after.current = then ?? null;
       start(() => {
         show(next);
         router.push(parts.base + href, { scroll });
@@ -86,18 +93,20 @@ export function SearchLive({ children, ...data }: PageData & { children: ReactNo
     };
     return {
       change(make, options) {
-        after.current = options?.then ?? null;
-        go(make, options?.scroll);
+        if (!online()) return false;
+        go(make, options);
+        return true;
       },
       changeAfter(ask) {
+        if (!online()) return;
         const id = ++asked.current;
         start(async () => {
           const make = await ask();
-          if (id === asked.current) go(make);
+          if (id === asked.current && online()) go(make);
         });
       },
     };
-  }, [parts.base, router, show]);
+  }, [parts.base, router, s.offline, show]);
 
   return <Context value={{ ...data, ...value, view, slow }}>{children}</Context>;
 }
@@ -108,8 +117,7 @@ export function ChangeLink({ make, then, onPress, ...props }: { make: Change; th
   const press = (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    onPress?.();
-    change(make, { then });
+    if (change(make, { then })) onPress?.();
   };
   return <a {...props} href={parts.base + searchHref(readState(make(view)))} onClick={press} />;
 }

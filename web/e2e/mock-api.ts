@@ -104,7 +104,8 @@ const FACETS: [string, (h: S["CourseHit"]) => string[]][] = [
   ["within_codes", (h) => [h.code]],
   ["aids", (h) => [COURSES.find((c) => c.code === h.code)?.aids ?? ""]],
   ["examiners", (h) => [COURSES.find((c) => c.code === h.code)?.examiner ?? ""]],
-  ["durations_weeks", (h) => [String(COURSES.find((c) => c.code === h.code)?.duration_weeks ?? "")]],
+  ["campuses", (h) => (h.campus ? [h.campus].flat() : [])],
+  ["durations", (h) => [String(COURSES.find((c) => c.code === h.code)?.duration_weeks ?? "")]],
 ];
 
 /** `include: ["grade_counts"]`: students per grade over all terms, only for courses with grades. */

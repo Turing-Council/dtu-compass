@@ -136,6 +136,27 @@ test("terms, exam periods and initials", () => {
   assert.equal(initials("Ann"), "A");
 });
 
+test("with one of the two seasons chosen, the chosen and the left-out times are of that season only: 02601 is Friday morning in autumn and Thursday afternoon in spring (SRCH-02)", () => {
+  const friday = { slot: ["E4B", "F4B"] };
+  const autumn = toQuery(readState({ ...friday, period: "autumn" }));
+  assert.deepEqual(autumn.slots, ["E4B"]);
+  assert.equal(autumn.exclude_slots.length, 10);
+  assert.ok(autumn.exclude_slots.every((s) => s[0] === "E") && !autumn.exclude_slots.includes("E4B"));
+  const spring = toQuery(readState({ ...friday, period: ["jan", "spring"], xslot: "E1A" }));
+  assert.deepEqual(spring.slots, ["F4B"]);
+  assert.ok(spring.exclude_slots.includes("E1A")); // a time left out by hand stays
+  assert.equal(spring.exclude_slots.length, 11);
+  for (const period of [["autumn", "spring"], ["jan"]]) assert.equal(toQuery(readState({ ...friday, period })).exclude_slots.length, 20);
+  // An old link: a time of the other season only. It still finds what it says, and nothing more.
+  assert.deepEqual(toQuery(readState({ slot: "F4B", period: "autumn" })).slots, ["F4B"]);
+  assert.deepEqual(readState({ ...friday, period: "autumn" }).slot, ["E4B", "F4B"]); // the address keeps the choice
+});
+
+test("the form without scripts sends a choice of two values as one, and it is read as two (SRCH-02)", () => {
+  assert.deepEqual(readState({ period: ["autumn", "jul,aug"], weeks: "16,26", dept: "01,02" }), { period: ["autumn", "jul", "aug"], weeks: ["16", "26"], dept: ["01", "02"] });
+  assert.deepEqual(readState({ campus: "a,b", q: "a,b" }), { campus: ["a,b"], q: ["a,b"] }); // only where a choice has two
+});
+
 test("a chosen time leaves every other time out: the API's `slots` means any of them (SRCH-02)", () => {
   const q = toQuery(readState({ slot: ["E4A", "F4A"], xslot: ["E1A"] }));
   assert.deepEqual(q.slots, ["E4A", "F4A"]);
