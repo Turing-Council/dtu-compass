@@ -9,7 +9,7 @@ import { type Bucket, clientKey, inCidrs, take } from "./rate-limit";
 // - DISCOVER_ALLOWLIST_CIDRS: DTU's egress ranges skip the limit. Campus NAT puts hundreds of students behind one
 //   address, so a per-IP cap there would block real use (SEC-03); the loose default below covers other shared networks.
 // - DISCOVER_RATE_PER_MINUTE: points per client per minute, default 600. Reading the intent box costs 1; the search
-//   panel 2 (read, then search); the personal rows 3 (up to three tool calls); a number in a filter menu 1; the course
+//   panel 2 (read, then search); the next courses of a list 3; "Show them" 1; a number in a filter menu 1; the course
 //   under the home page's compass needle 1.
 const PER_MINUTE = Number(process.env.DISCOVER_RATE_PER_MINUTE) || 600;
 const bucket = new Map<string, Bucket>();

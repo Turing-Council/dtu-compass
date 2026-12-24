@@ -33,8 +33,8 @@ function wayToMerge(start) {
   return null;
 }
 
-test("what every page loads does not bring the class merger into the browser (PERF-03)", () => {
-  for (const file of ["app/layout.tsx", "app/(site)/layout.tsx", "app/(site)/error.tsx", "app/not-found.tsx", "app/global-error.tsx", "components/site-header.tsx", "components/site-footer.tsx"])
+test("what every page loads, and /search, does not bring the class merger into the browser (PERF-03)", () => {
+  for (const file of ["app/layout.tsx", "app/(site)/layout.tsx", "app/(site)/error.tsx", "app/not-found.tsx", "app/global-error.tsx", "app/(search)/layout.tsx", "app/(search)/search/page.tsx", "app/(search)/search/error.tsx", "components/site-header.tsx", "components/site-footer.tsx"])
     assert.equal(wayToMerge(join(root, file)), null, file);
   // The home page too: its cards have a bookmark and a menu button (the menus themselves are chunks of their own).
   for (const file of ["app/(home)/page.tsx", "components/save-button.tsx"]) assert.equal(wayToMerge(join(root, file)), null, file);

@@ -14,7 +14,7 @@ export function CourseMenu(props: CourseMenuProps) {
   if (menu.Part) return <menu.Part {...props} />;
   return (
     <>
-      <button type="button" aria-haspopup="menu" aria-label={fill(props.s.open, { code: props.code })} {...menu.button} className={DOTS}>
+      <button type="button" data-card-menu={props.code} aria-haspopup="menu" aria-label={fill(props.s.open, { code: props.code })} {...menu.button} className={DOTS}>
         <EllipsisIcon aria-hidden strokeWidth={1.75} className="size-5" />
       </button>
       {menu.problem}

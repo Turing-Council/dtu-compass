@@ -1,9 +1,17 @@
 import Link from "next/link";
+import type { MouseEvent } from "react";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { countText, fill } from "@/lib/format";
 import type { PartLabels } from "@/lib/i18n";
 
-type Labels = Pick<PartLabels, "showing" | "showMore" | "loading" | "loadProblem" | "tryAgain" | "all" | "tag">;
+type Labels = Pick<PartLabels, "showing" | "showMore" | "loading" | "loadProblem" | "tryAgain" | "all" | "allAtOnce" | "closest" | "showMoreShort" | "tag">;
+
+/** A plain press adds the courses here; a press for a new tab or window stays the browser's. */
+function stay(e: MouseEvent, then?: () => void) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  then?.();
+}
 
 /**
  * The end of a list of courses: how many are shown, and the next ones. `href` is a normal link to the next part, so it
@@ -16,6 +24,8 @@ export function ListEnd({
   state = "ready",
   href,
   onMore,
+  atOnce,
+  closest,
   labels,
 }: {
   shown: number;
@@ -25,26 +35,30 @@ export function ListEnd({
   state?: "ready" | "loading" | "problem";
   href?: string;
   onMore?: () => void;
+  /** Everything fitted on the first page. */
+  atOnce?: boolean;
+  /** A list by likeness, where "all" says nothing: "Showing the 10 closest courses". */
+  closest?: boolean;
   labels: Labels;
 }) {
   const n = (v: number) => v.toLocaleString(labels.tag);
   const next = Math.min(step, total - shown);
   const done = next <= 0;
   const cls = `${buttonVariants({ variant: "secondary" })} max-lg:w-full`;
-  const word = state === "loading" ? labels.loading : state === "problem" ? labels.tryAgain : fill(labels.showMore, { n: n(next) });
+  const word = state === "loading" ? labels.loading : state === "problem" ? labels.tryAgain : closest ? labels.showMoreShort : fill(labels.showMore, { n: n(next) });
   return (
     <div className="flex flex-col items-center gap-3 pt-4 text-center">
       <p role="status" className="text-detail text-muted-foreground tabular-nums">
-        {done ? countText(total, labels.all, labels.tag) : state === "problem" ? labels.loadProblem : fill(labels.showing, { n: n(shown), total: n(total) })}
+        {state === "problem" ? labels.loadProblem : closest ? countText(shown, labels.closest, labels.tag) : done ? countText(total, atOnce ? labels.allAtOnce : labels.all, labels.tag) : fill(labels.showing, { n: n(shown), total: n(total) })}
       </p>
-      {done ? null : onMore ? (
+      {done ? null : href ? (
+        <Link prefetch={false} scroll={false} href={href} className={cls} aria-disabled={state === "loading" || undefined} onClick={onMore && ((e) => stay(e, state === "loading" ? undefined : onMore))}>
+          {word}
+        </Link>
+      ) : onMore ? (
         <button type="button" className={cls} disabled={state === "loading"} onClick={onMore}>
           {word}
         </button>
-      ) : href ? (
-        <Link prefetch={false} scroll={false} href={href} className={cls}>
-          {word}
-        </Link>
       ) : null}
     </div>
   );
