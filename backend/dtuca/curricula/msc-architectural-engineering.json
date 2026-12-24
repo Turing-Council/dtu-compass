@@ -10,11 +10,10 @@
   "bsc_cap_ects": 10,
   "notes_untrusted": [
     "The 38401, 38403 and 38405 courses (Facilitating Innovation in Multidisciplinary Teams) are an alternative to 38400, 38402 and 38404 only for students with advanced innovation competences. They are listed as eligible here; whether you qualify is not checked.",
-    "12772, 12773, 12775, 28870, 41073 and 41636 may also replace the 12100-series course. The planner does not count 12773 and 12775 there, because they are also core competence courses: if you use one of them as the replacement, check it yourself.",
+    "12772, 12773, 12775, 28870, 41073 and 41636 may also replace the 12100-series course. The planner counts only 28870 and 41636 there: 12773 and 12775 are core competence courses too, and 12772 and 41073 are 10 ECTS, of which only 5 ECTS belong there. If you use one of these four, check it yourself.",
     "41636 Design for Circular Economy is also on the Innovation course II list. It counts in one of the two, not in both.",
-    "12772 and 41073 are 10 ECTS. If one of them replaces the 12100-series course, the planner counts 5 ECTS there and 5 ECTS as programme-specific; DTU's page does not say how the other 5 ECTS count.",
     "38103 X-Tech Entrepreneurship is 10 ECTS. Only 5 ECTS count in the innovation course II group and the other 5 ECTS count as elective.",
-    "Arctic Semester: 30857, 41882, 12856 and 41881 have to be taken together as one package. DTU says that 41881 can count as a core competence course or as a programme-specific course; the planner counts it only as programme-specific. DTU's page does not say what 30857 counts as; the planner counts it as elective.",
+    "Arctic Semester: 30857, 41882, 12856 and 41881 have to be taken together as one package. DTU says that 41881 can count as a core competence course or as a programme-specific course; the planner counts it as core competence. DTU's page does not say what 30857 counts as; the planner counts it as elective.",
     "Programme-specific courses beyond the 50 ECTS minimum count as electives.",
     "Electives: any MSc course at DTU. Up to 10 ECTS may be bachelor-level courses (at DTU or at an equivalent level elsewhere). The specification also allows up to 10 ECTS of general engineering courses, but bachelor-level and general engineering courses together may not exceed 10 ECTS.",
     "The master's thesis is 30 ECTS; 32.5 or 35 ECTS is also allowed. Since the total stays 120 ECTS, a larger thesis reduces the electives needed (derived, not stated on the page).",
@@ -29,7 +28,7 @@
         {
           "id": "sustainability",
           "label": "Quantitative sustainability",
-          "codes": ["12100", "12101", "12105", "12106", "12772", "28870", "41073", "41636"],
+          "codes": ["12100", "12101", "12105", "12106", "28870", "41636"],
           "min_courses": 1,
           "max_ects": 5,
           "rule_text_untrusted": "Mandatory: one of the Quantitative methods to assess sustainability courses (5 ECTS). 12772, 12773, 12775, 28870, 41073 or 41636 may replace it."
@@ -72,10 +71,10 @@
           "label": "Core competence",
           "codes": [
             "02180", "02452", "12773", "12775", "34844", "41463", "41465", "41932", "41934", "41935",
-            "41969", "41972"
+            "41969", "41972", "41881"
           ],
           "min_ects": 10,
-          "rule_text_untrusted": "Core competence courses: choose 10 ECTS among these courses. Extra ECTS count as programme-specific."
+          "rule_text_untrusted": "Core competence courses: choose 10 ECTS among these courses. 41881 (Arctic Semester) can count here too. Extra ECTS count as programme-specific."
         },
         {
           "id": "programme-specific",
