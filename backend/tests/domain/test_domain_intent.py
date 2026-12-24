@@ -174,3 +174,44 @@ def test_a_season_that_is_ruled_out_is_not_asked_for(text: str) -> None:
     # No filter leaves a season out, so the words are reported and nothing is set.
     i = parse_intent(f"robotics, {text}")
     assert i.chips == [] and i.query == "robotics" and len(i.unmatched) == 1, text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "no 3-week courses",
+        "not three-week courses",
+        "without 3-week courses",
+        "ikke 3-ugers kurser",
+        "undgå 3-ugers kurser",
+    ],
+)
+def test_three_week_courses_that_are_ruled_out_are_not_asked_for(text: str) -> None:
+    i = parse_intent(f"robotics, {text}")
+    assert i.chips == [] and i.query == "robotics" and len(i.unmatched) == 1, text
+
+
+@pytest.mark.parametrize(
+    ("text", "ruled_out"),
+    [
+        ("not in january or june", "not in january or june"),
+        ("undgå januar og juni", "undgå januar og juni"),
+        ("no spring, autumn or january courses", "no spring, autumn or january"),
+        ("ikke i januar eller i juni", "ikke i januar eller i juni"),
+        ("neither january nor june", "neither january nor june"),
+        ("without summer or 3-week courses", "without summer or 3-week"),
+        ("no courses in january", "no courses in january"),
+        # Unclear on purpose: "spring courses please" may be a wish of its own, but a comma also
+        # lists what is not wanted. It is read as the list: reported, rather than a filter that may
+        # ask for what was ruled out.
+        ("not in january, spring courses please", "not in january, spring"),
+    ],
+)
+def test_a_list_of_unwanted_periods_is_ruled_out_as_a_whole(text: str, ruled_out: str) -> None:
+    i = parse_intent(text)
+    assert i.chips == [] and i.unmatched == [ruled_out], text
+
+
+def test_what_follows_a_but_is_asked_for() -> None:
+    assert fields("not in spring but autumn") == {"periods": ["autumn"]}
+    assert fields("not in january and not june") == {}

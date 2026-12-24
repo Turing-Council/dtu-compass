@@ -18,6 +18,7 @@ Pure given the snapshot and the text vector; paging reuses the search cursor.
 import hashlib
 import re
 import unicodedata
+from functools import lru_cache
 from typing import Literal
 
 import numpy as np
@@ -107,6 +108,7 @@ def _words(title: str) -> list[str]:
     return re.findall(r"[\w+#]+", plain)
 
 
+@lru_cache(maxsize=8192)  # asked for every candidate on every call; the catalogue's titles repeat
 def _title_key(title: str | None) -> str | None:
     """What two versions of one course share: the English title, without case, punctuation or extra
     spaces. None when that says nothing: no title, or only the kind of course (a note in brackets

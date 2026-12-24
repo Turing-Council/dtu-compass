@@ -51,6 +51,10 @@ _DAYS = {
     "fredag": "fri",
 }
 _DAY = "(" + "|".join(_DAYS) + ")(?:s|en)?"
+_THREE_WEEKS = (
+    r"(?:3|tre|three)[- ]?"
+    r"(?:uger?s?(?:[- ]?(?:kursus|kurset|kurser(?:ne)?|perioden?))?|weeks?(?: periods?)?)"
+)
 _RAW_RULES: list[tuple[str, str, str | float]] = [
     (r"\b(?:in|taught in) english\b|\bpå engelsk\b", "languages", "English"),
     (r"\b(?:in|taught in) danish\b|\bpå dansk\b", "languages", "Danish"),
@@ -68,12 +72,7 @@ _RAW_RULES: list[tuple[str, str, str | float]] = [
         "rating_min",
         WELL_RATED_MIN,
     ),
-    (
-        r"\b(?:3|tre|three)[- ]?"
-        r"(?:uger?s?(?:[- ]?(?:kursus|kurset|kurser(?:ne)?|perioden?))?|weeks?(?: periods?)?)\b",
-        "durations",
-        3,
-    ),
+    (rf"\b{_THREE_WEEKS}\b", "durations", 3),
 ]
 _RULES = [(re.compile(p, re.IGNORECASE), f, v) for p, f, v in _RAW_RULES]
 # Danish writes the season into one word with what follows ("forårssemesteret"). Only these endings
@@ -83,16 +82,21 @@ _DANISH_ENDING = (
     r"|s(?=-(?!\w))"  # "forårs- eller efterårssemester"
     r"|(?:et|en)s?)?"  # "foråret", "sommeren"
 )
-_SEASON = (
-    rf"(?:(?P<da>efterår|forår|januar|juni|juli|august|sommer){_DANISH_ENDING}"
-    r"|(?P<en>autumn|january|june|july|(?:spring|summer)(?!\s+(?:school|university))))"
-)
+_DA_SEASON = r"efterår|forår|januar|juni|juli|august|sommer"
+_EN_SEASON = r"autumn|january|june|july|(?:spring|summer)(?!\s+(?:school|university))"
+_SEASON = rf"(?:(?P<da>{_DA_SEASON}){_DANISH_ENDING}|(?P<en>{_EN_SEASON}))"
 _PERIOD = re.compile(
     rf"\b(?:(?:(?:det )?(?:næste|kommende)|dette|next|this) )?{_SEASON}\b", re.IGNORECASE
 )
+# No filter leaves a period or a course length out, so what is ruled out is only reported: the
+# whole list ("not in january or june"). A comma continues the list, "but" ends it.
+_UNWANTED = rf"(?:(?:{_DA_SEASON}){_DANISH_ENDING}|{_EN_SEASON}|{_THREE_WEEKS})\b"
+_BEFORE_UNWANTED = r"(?:(?:in|the|i|om|på|during|a|an|any|en|et|nogen|courses?|kurser|kursus)\s+)*"
 _AVOID_PERIOD = re.compile(
-    r"\b(?:no|not|avoid|except|without|ikke|ingen|undgå|uden)(?: (?:in|the|i|om|på))*"
-    rf"\s+{_SEASON}\b",
+    r"\b(?:no|not|neither|avoid|except|without|ikke|ingen|hverken|undgå|uden)"
+    rf"\s+{_BEFORE_UNWANTED}{_UNWANTED}"
+    rf"(?:(?:\s*,\s*|\s+(?=(?:or|and|nor|eller|og)\b))(?:(?:or|and|nor|eller|og)\s+)?"
+    rf"{_BEFORE_UNWANTED}{_UNWANTED})*",
     re.IGNORECASE,
 )
 _AVOID_DAY = re.compile(

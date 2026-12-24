@@ -166,6 +166,12 @@ def test_codes_in_front_of_a_text_with_or_become_groups(
         "02101 , and/or programming experience in Java or C",
         "02101 , Programming experience (or equivalent), in Java or C",
         "01005 eller 01015 , eller tilsvarende kurser",
+        # the text takes the demand back
+        "02402 or 02403 , recommended but not required",
+        "02402 or 02403 , unless you have taken statistics abroad",
+        "02402 or 02403 , any other statistics course",
+        "02402 or 02403 , but knowledge from elsewhere is accepted",
+        "02402 eller 02403 , men det er ikke et krav",
         # codes after the comma: does "or" bind only two of them, or all?
         "02101 , 02102 or 02105",
         "02101 , Python or 02105",

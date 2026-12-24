@@ -31,10 +31,12 @@ _FILLER = re.compile(r"\b(?:courses?|kurser?|the)\b|[()]", re.IGNORECASE)
 _BULLET = re.compile(r"^\s*[-*•]\s*")
 # DTU puts a space before the comma that ends the codes and starts the free text.
 _CODES_END = re.compile(r"\s,")
-# Words that make the text an alternative to the codes: "or equivalent", "a similar course".
+# Words that make the text an alternative to the codes ("or equivalent", "a similar course") or
+# take the demand back ("not required", "unless").
 _INSTEAD = re.compile(
     r"\b(?:equivalent|similar|corresponding|comparable|alternativ\w*|either|instead|otherwise"
-    r"|tilsvarende|lignende)\b",
+    r"|tilsvarende|lignende|unless|medmindre|med mindre|any other|another|elsewhere"
+    r"|not (?:a )?(?:required|requirement|mandatory|necessary)|ikke (?:et )?krav)\b",
     re.IGNORECASE,
 )
 _OPENS_WITH_OR = re.compile(r"(?:^|[,:])\s*(?:and\s*/\s*)?(?:or|eller)\b", re.IGNORECASE)

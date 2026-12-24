@@ -2,7 +2,9 @@
 
 At most two sentences, from codes, numbers and teaching periods only: grades first, then workload,
 then pass rate, then when the courses are taught. No opinions. A number that is missing or rests on
-a small sample is never used. Here, and not in the web app, so an assistant says the same words.
+a small sample is never used, and a number is told only when every course has one that may be used:
+a sentence never speaks for a course it did not look at. The one about teaching names its courses.
+Here, and not in the web app, so an assistant says the same words.
 """
 
 from collections.abc import Sequence
@@ -140,7 +142,7 @@ def in_short(courses: Sequence[Compared]) -> InShort | None:
     same: list[_Words] = []
     for w in _METRICS:
         numbers = _numbers(courses, w)
-        if len(numbers) < MIN_COURSES:
+        if len(numbers) < len(courses):
             continue
         top = max(numbers.values(), key=lambda v: v * w.best)
         # rounded: 3.8 - 3.5 is a hair under 0.3 as floats

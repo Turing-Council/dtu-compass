@@ -52,11 +52,25 @@ def test_all_numbers_close_so_it_says_when_they_are_taught() -> None:
     )
 
 
-def test_missing_numbers_are_left_out() -> None:
+def test_a_number_is_told_only_when_every_course_has_it() -> None:
     got = in_short(
         [
-            course("02476", None, 3.6, 94, ("jan",)),
-            course("02820"),
+            course("01034", 4.6, 3.6, 69),
+            course("01035", 4.2, None, 68),  # no workload: the workload is not told
+            course("02467", 9.7, 4.7, 96, ("spring",), students=24),  # too few grades
+        ]
+    )
+    # Nothing is said "about the same" for courses that were not all looked at.
+    assert got == InShort(
+        en="01034 and 01035 run in autumn, 02467 in spring.",
+        da="01034 og 01035 kører om efteråret, 02467 om foråret.",
+    )
+
+
+def test_the_numbers_every_course_has_are_told() -> None:
+    got = in_short(
+        [
+            course("02476", None, 3.6, 94),
             course("02456", 9.9, 4.0, 96),  # the only average: nothing to compare it with
             course("42893", None, 2.7, 95),
         ]
