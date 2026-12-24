@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { EN, makeI18n } from "../lib/i18n.ts";
-import { arcPath, categoryName, codeStatus, curriculumCodes, filterCodes, FOLD_AFTER, groupRule, httpsUrl, intakeName, intakeOf, intakeTerms, itemCategories, metCount, pickProgramme, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
+import { arcPath, codeStatus, curriculumCodes, filterCodes, FOLD_AFTER, groupRule, httpsUrl, intakeName, intakeOf, intakeTerms, itemCategories, metCount, partState, pickProgramme, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
 
 const en = EN.t.plan.client;
 const da = makeI18n("da").t.plan.client;
@@ -90,14 +90,26 @@ const req = {
   notes_untrusted: [],
 };
 
-test("ring summary: totals first, then each category in DTU's order, thesis not placed", () => {
-  assert.deepEqual(ringCategories(req).map((c) => c.kind), ["programme", "thesis", "elective", "foundation"]);
+test("ring summary: the sum first, then each part in the order of the ring", () => {
+  assert.deepEqual(ringCategories(req).map((c) => c.kind), ["programme", "foundation", "elective", "thesis"]);
+  const of = (over = {}) => ({ rules: req, planned: 52.5, passed: 20, total: 120, ...over });
   assert.equal(
-    ringSummary(en, req, "en"),
-    "MSc X: 52.5 of 120 ECTS planned, 20 passed. Programme-specific courses 30 of 50; Thesis · not placed 0 of 30; Electives 12.5 of 30; Polytechnical foundation 10 of 10.",
+    ringSummary(en, of(), "en"),
+    "52.5 of 120 ECTS planned, 20 passed. Programme-specific: 30 of 50. Polytechnical foundation: 10 of 10. Electives: 12.5 of 30. Thesis: 0 of 30.",
   );
-  assert.equal(categoryName(en, { ...req.categories[3], planned_ects: 5 }), "Thesis");
-  assert.equal(categoryName(da, req.categories[3]), "Speciale · ikke placeret");
+  assert.equal(ringSummary(da, of({ rules: null }), "da"), "52,5 af 120 ECTS planlagt, 20 bestået.");
+  assert.equal(ringSummary(en, of({ rules: null, status: false }), "en"), "52.5 of 120 ECTS planned."); // a shared plan that does not say it
+  assert.equal(ringSummary(en, of({ rules: null, total: null }), "en"), "52.5 ECTS planned.");
+});
+
+test("how far a part is, in words", () => {
+  const state = (over, status) => partState(en, cat([], { required_ects: 30, ...over }), "en", status);
+  assert.equal(state({ planned_ects: 30, passed_ects: 30 }), "All passed");
+  assert.equal(state({ planned_ects: 30, passed_ects: 30 }, false), "All planned");
+  assert.equal(state({ planned_ects: 35, passed_ects: 10 }), "All planned");
+  assert.equal(state({ planned_ects: 12.5 }), "12.5 of 30 planned");
+  assert.equal(state({}), "30 ECTS left");
+  assert.equal(state({ kind: "elective" }), "30 ECTS left, free choice");
 });
 
 test("ring arcs: sized by required ECTS, separated, passed within planned within the segment", () => {
@@ -109,8 +121,8 @@ test("ring arcs: sized by required ECTS, separated, passed within planned within
     assert.ok(a.start <= a.passedEnd && a.passedEnd <= a.plannedEnd && a.plannedEnd <= a.end + 1e-9);
     if (i > 0) assert.ok(Math.abs(a.start - arcs[i - 1].end - gap) < 1e-9, "neighbours are one gap apart");
   }
-  assert.equal(arcs[1].plannedEnd, arcs[1].start); // thesis: nothing planned
-  assert.equal(arcs[3].plannedEnd, arcs[3].end); // foundation: full
+  assert.equal(arcs[3].plannedEnd, arcs[3].start); // thesis: nothing planned
+  assert.equal(arcs[1].plannedEnd, arcs[1].end); // foundation: full
   const over = ringArcs([cat([], { required_ects: 10, planned_ects: 99, passed_ects: 99 })], 0);
   assert.equal(over[0].plannedEnd, over[0].end); // clamped
 });
@@ -153,10 +165,10 @@ test("category tokens: four different colours, and each differs from its tint (t
   for (const i of [0, 1]) assert.equal(new Set(solids.map((s) => s[i])).size, 4);
 });
 
-// DESIGN.md / ADR-014: the category colours live in the ring, its legend and the panel's heading dots, nowhere else.
-test("--cat- tokens are used only in the ring, the requirements panel, the token files and this test", () => {
+// DESIGN.md / ADR-014: the category colours stand for a part of the degree and nothing else: the parts take them from part-colours.ts, key.tsx and week-grid.tsx.
+test("--cat- tokens are used only in the requirements panel, the token files and this test", () => {
   const root = new URL("../", import.meta.url);
-  const allowed = ["app/tokens.css", "components/programme-ring.tsx", "app/(site)/plan/requirements.tsx", "tests/programme.test.mjs"];
+  const allowed = ["app/tokens.css", "app/(site)/plan/requirements.tsx", "tests/programme.test.mjs"];
   const found = [];
   const walk = (dir) => {
     for (const e of readdirSync(new URL(dir, root), { withFileTypes: true })) {
