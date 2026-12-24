@@ -49,6 +49,17 @@ test("phone: a clash of the semester stands over the page with its ways out; the
   await openYear1(page);
   const problem = page.getByRole("region", { name: "Two courses at the same time", exact: true });
   await expect(problem).toContainText("Mon 8–12");
+  // "Find a course" leads from the sheet to a window: closing it goes back to the button under both.
+  const other = problem.getByRole("button", { name: "Other fixes" });
+  await other.click();
+  await sheet(page).getByRole("button", { name: "Find a course that fits instead" }).click();
+  const add = page.getByRole("dialog", { name: /^Add to / });
+  await expect(add).toBeVisible();
+  await expect(sheet(page)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(other).toBeFocused();
+
   await problem.getByRole("button", { name: "Other fixes" }).click();
   await sheet(page).getByRole("button", { name: new RegExp(`^Move 00700 to spring ${YEAR + 1}`) }).click();
   await expect(sheet(page)).toBeHidden();
