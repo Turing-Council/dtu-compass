@@ -192,7 +192,7 @@ export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProp
         </div>
       </div>
       {compass && (
-        // First on a phone, over the words. The dial turns as you scroll and moves down behind the edge of the section.
+        // First on a phone, over the words. The dial stays in its place and its rings tip as you scroll.
         <div className="max-lg:order-first">
           <div className="max-lg:relative max-lg:left-1/2 max-lg:w-97.5 max-lg:-translate-x-1/2 overflow-clip min-[26rem]:max-lg:mask-x-from-88% lg:absolute lg:top-3 lg:right-[min(0px,calc((100vw-80rem)*0.04))] lg:w-[min(41.25rem,calc(41vw+7.2rem))] lg:overflow-visible min-[85rem]:top-0">
             <CompassIsland
