@@ -6,12 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "@/components/banner";
 import { CompareTray } from "@/components/compare/compare-tray";
-import { Messages, say } from "@/components/compare/messages";
 import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
 import { usePlanCodes } from "@/components/compare/use-plan";
 import { storedTray, useTray, writeTray } from "@/components/compare/use-tray";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/skeleton";
+import { toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useLater } from "@/components/use-later";
 import { useSaved } from "@/components/use-saved";
@@ -101,7 +101,7 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
     return () => clearTimeout(timer);
   }, [items]);
 
-  const notSaved = () => say({ kind: "problem", text: `${s.blocked}. ${s.blockedText}` });
+  const notSaved = () => toast({ kind: "problem", text: `${s.blocked}. ${s.blockedText}` });
 
   function remove(code: string) {
     const at = before.current.indexOf(code);
@@ -109,7 +109,7 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
     focusNext.current = (items[i + 1] ?? items[i - 1])?.code ?? null;
     // The bookmark has removed it already; the menu has not.
     if (parseSaved(readSaved(() => localStorage)).codes.includes(code) && !setSavedHere(code, false)) return notSaved();
-    say({ kind: "done", text: fill(s.removed, { code }), action: { label: s.undo, onClick: () => void (putBackSavedHere(code, Math.max(at, 0)) || notSaved()) } });
+    toast({ kind: "done", text: fill(s.removed, { code }), action: { label: s.undo, onClick: () => void (putBackSavedHere(code, Math.max(at, 0)) || notSaved()) } });
   }
 
   function compare(code: string) {
@@ -119,7 +119,7 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
       return setSaid(fill(s.tray.removed, { code }));
     }
     const { codes, full } = addCompare(now, code);
-    if (full) return say({ kind: "problem", text: s.tray.full });
+    if (full) return toast({ kind: "problem", text: s.tray.full });
     if (!writeTray(codes)) return notSaved();
     setSaid(fill(s.tray.added, { code, n: codes.length, max: MAX_COMPARE }));
   }
@@ -268,7 +268,6 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
       )}
       {planPick.Part && <planPick.Part course={picking} onClose={() => setPicking(null)} s={pick} locale={locale} />}
       {planPick.problem}
-      <Messages label={pick.messages} />
     </Cards>
   );
 }

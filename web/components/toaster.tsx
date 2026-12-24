@@ -4,26 +4,15 @@ import { Toast } from "@base-ui/react/toast";
 import { Check } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Signal } from "@/components/signal";
+import { type Message, showWith } from "@/components/toast";
 
-type Data = { kind: "done" | "problem" };
+type Data = { kind: Message["kind"] };
 const manager = Toast.createToastManager<Data>();
-let ready = false; // is there a <Toaster> on the page?
-let waiting: Message | null = null;
 
-type Message = { kind: "done"; text: string; action?: { label: string; onClick: () => void } } | { kind: "problem"; text: string };
-
-/**
- * A short message after something you did. `done` may have an action ("Undo"), when it can be undone; `problem` says what
- * went wrong and what to do, and never has one. It stays 6 seconds, longer while the pointer or the focus is on it. A new
- * message takes the place of the last one. Needs one `<Toaster>` on the page; a message from before it has loaded waits for it.
- */
-export function toast(message: Message) {
-  if (!ready) {
-    waiting = message;
-    return;
-  }
-  const action = message.kind === "done" ? message.action : undefined;
+function show(message: Message | null) {
   manager.close(); // one at a time
+  if (!message) return;
+  const action = message.kind === "done" ? message.action : undefined;
   const id = manager.add({
     title: message.text,
     data: { kind: message.kind },
@@ -38,10 +27,10 @@ export function toast(message: Message) {
   });
 }
 
-/** Takes the message away: before something opens that it would lie on (a sheet on a phone). */
-export const clearToast = () => manager.close();
-
 /**
+ * Shows what `toast()` says (toast.ts), one message at a time, for 6 seconds, longer while the pointer or the focus is on it.
+ * One on each page, by its layout (toaster-island.tsx).
+ *
  * Where the messages stand: on a computer at the bottom right, in line with the content; on a phone above the bottom bar, as
  * wide as the screen less 16 px on each side. Whatever is fixed to the bottom of the window (tab bar, compare bar) sets
  * its height as `--bottom-bar` on <html>, safe area included, and the message stands 16 px above it. `label` names the region.
@@ -49,12 +38,7 @@ export const clearToast = () => manager.close();
  */
 export function Toaster({ label }: { label: string }) {
   // Runs after the effects of the provider inside, so it listens by then.
-  useEffect(() => {
-    ready = true;
-    if (waiting) toast(waiting);
-    waiting = null;
-    return () => void (ready = false);
-  }, []);
+  useEffect(() => showWith(show), []);
   return (
     <Toast.Provider toastManager={manager} timeout={6000} limit={1}>
       <Toast.Portal>
