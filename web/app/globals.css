@@ -97,6 +97,8 @@
   body {
     /* A plain canvas: no aurora or dot grid (I-2: decoration that carries no information). */
     @apply bg-background text-body text-foreground;
+    /* A phone on its side: clear of the camera (`viewport-fit=cover`, app/layout.tsx). */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   /* One visible focus style everywhere (UX-01). */
   :focus-visible {
@@ -395,17 +397,11 @@
 }
 
 /* Reduced transparency (DESIGN.md "Colors"): translucent chrome turns solid. Keyed on the utilities those surfaces use
-   (palette and dock: bg-popover/90 + backdrop-blur-xl; header: bg-background/60; MCP banner: bg-card/60), so no component
+   (dock: bg-popover/90 + backdrop-blur-xl), so no component
    needs to know. Unlayered, so it beats the utilities. */
 @media (prefers-reduced-transparency: reduce) {
   .bg-popover\/90 {
     background-color: var(--popover);
-  }
-  .bg-background\/60 {
-    background-color: var(--background);
-  }
-  .bg-card\/60 {
-    background-color: var(--card);
   }
   .backdrop-blur-xl {
     -webkit-backdrop-filter: none;
@@ -459,18 +455,44 @@
   }
 }
 
-/* The assistant dock (components/assistant-launcher.tsx) floats at the bottom of the viewport: a page that shows it
-   keeps the dock's height free at its end, so the closed dock never covers anything: in the footer's last row,
-   above the study-line strip (its last child), so the strip stays on the bottom edge.
-   Depends on components/site-footer.tsx keeping the strip as the footer's last child: move this if that changes. */
-body:has(#assistant-dock) footer > :nth-last-child(2) {
-  padding-bottom: 5.5rem;
+/* Below 1024 px the tab bar (components/tab-bar.tsx) stands at the bottom of the window. `--tab-bar` is its height, 0 where
+   there is none: everything else that is fixed to the bottom stands on it (`bottom-(--tab-bar)`), and the footer keeps it
+   free at its end. A page with its own action at the bottom puts `data-page-bar` on that bar: the tab bar steps aside. */
+:root {
+  --tab-bar: 0px;
+}
+@media (width < 64rem) {
+  :root:has([data-tab-bar]):not(:has([data-page-bar])) {
+    --tab-bar: calc(3.8125rem + env(safe-area-inset-bottom));
+  }
+  :root:has([data-page-bar]) [data-tab-bar] {
+    display: none;
+  }
+  /* Keyboard focus never lands under the bar. */
+  :root {
+    scroll-padding-bottom: calc(var(--tab-bar) + 0.5rem);
+  }
+}
+
+/* The assistant dock (components/assistant-launcher.tsx) floats above it: a page that shows the dock keeps its height
+   free at the end of the footer, so the closed dock never covers anything. */
+:root:has(#assistant-dock) {
+  --dock-room: 5.5rem;
 }
 
 /* Phones: the planner's bottom bar sits where the assistant's dock button would; lift the dock above it. */
+#assistant-dock {
+  bottom: var(--tab-bar);
+}
 @media (width < 48rem) {
+  :root:has([data-plan-bar]) {
+    --dock-room: 3.5rem;
+  }
+  :root:has([data-plan-bar]):has(#assistant-dock) {
+    --dock-room: 9rem;
+  }
   body:has([data-plan-bar]) #assistant-dock {
-    bottom: 3.5rem;
+    bottom: calc(3.5rem + var(--tab-bar));
   }
 }
 

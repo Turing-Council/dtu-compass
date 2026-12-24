@@ -3,7 +3,7 @@ import { EmptyState } from "@/components/empty-state";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { dataAsOf } from "@/lib/api/client";
+import { sourceDates } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 
 export default async function NotFound() {
@@ -30,7 +30,7 @@ export default async function NotFound() {
           <p>{t.notFound.body}</p>
         </EmptyState>
       </main>
-      <SiteFooter dataAsOf={await dataAsOf()} />
+      <SiteFooter dates={await sourceDates()} />
     </>
   );
 }
