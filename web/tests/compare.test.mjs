@@ -3,15 +3,17 @@ import assert from "node:assert/strict";
 import { readCodes, readCompareHere, setCompareHere, subscribeCompare, toggleCompare } from "../lib/compare.ts";
 
 test("readCodes accepts c or codes, commas, spaces and repeats; upper-cases and de-duplicates", () => {
-  assert.deepEqual(readCodes({ c: "02105, 01017" }), { codes: ["02105", "01017"], invalid: [], extra: 0 });
+  assert.deepEqual(readCodes({ c: "02105, 01017" }), { codes: ["02105", "01017"], invalid: [] });
   assert.deepEqual(readCodes({ codes: "02105,01017" }).codes, ["02105", "01017"]);
   assert.deepEqual(readCodes({ c: ["02105", "01017 02105", "kb"] }).codes, ["02105", "01017", "KB"]);
-  assert.deepEqual(readCodes({}), { codes: [], invalid: [], extra: 0 });
+  assert.deepEqual(readCodes({}), { codes: [], invalid: [] });
 });
 
-test("readCodes separates malformed entries and caps at four", () => {
-  assert.deepEqual(readCodes({ c: "02105,<b>,0210501017xx" }), { codes: ["02105"], invalid: ["<B>", "0210501017XX"], extra: 0 });
-  assert.deepEqual(readCodes({ c: "1,2,3,4,5,6" }), { codes: ["1", "2", "3", "4"], invalid: [], extra: 2 });
+test("readCodes separates malformed entries and caps at four, or at as many as are asked for", () => {
+  assert.deepEqual(readCodes({ c: "02105,<b>,0210501017xx" }), { codes: ["02105"], invalid: ["<B>", "0210501017XX"] });
+  assert.deepEqual(readCodes({ c: "1,2,3,4,5,6" }).codes, ["1", "2", "3", "4"]);
+  // The page asks for more than it shows: a code that is no course must not push one that is out.
+  assert.deepEqual(readCodes({ c: "1,2,3,4,5,6" }, 8).codes, ["1", "2", "3", "4", "5", "6"]);
 });
 
 test("the tray in this browser: kept, everyone who listens hears it, and a full or closed storage says no", () => {

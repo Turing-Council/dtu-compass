@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { ComparedTag } from "@/components/compared-tag";
 import { GradeBars } from "@/components/grade-distribution";
 import { WorkloadTag } from "@/components/workload-tag";
-import type { Course } from "@/lib/api/client";
+import type { Course, Schemas } from "@/lib/api/client";
 import { allSame } from "@/lib/compare-view";
 import { countText, ects, fill, fixed, percent, whenParts } from "@/lib/format";
 import { gradeView, sumGrades } from "@/lib/grades";
@@ -34,7 +34,12 @@ type Input = {
   minStudents: number;
   /** `thresholds.fewResponses`: below it the share who took more time is not shown, as on the course page. */
   fewResponses: number;
+  /** `in_short.named`: the numbers the sentence names courses for. */
+  named: Schemas["InShortOut"]["named"];
 };
+
+/** The line that shows each of those numbers. */
+const LINE_OF: Record<string, string> = { avg_grade: "average", pass_pct: "pass", workload: "workload", rating: "rating" };
 
 /** One value: what is compared (`key`), what is shown, and how the "same for all" sentence says it. */
 type Cell = { key: string; node: ReactNode; phrase?: string };
@@ -43,8 +48,9 @@ type Cell = { key: string; node: ReactNode; phrase?: string };
  * The lines of the comparison (PLAN-11), drawn here so no dictionary, limit or number rule is in the browser. Every
  * number and word comes from the parts the cards use.
  */
-export function compareGroups({ courses, s, labels, word, limits, minStudents, fewResponses }: Input): Group[] {
+export function compareGroups({ courses, s, labels, word, limits, minStudents, fewResponses, named: told }: Input): Group[] {
   const { tag } = labels;
+  const apart = new Set(told.map((metric) => LINE_OF[metric]));
   const usual = (metric: MetricLimits["metric"]) => {
     const value = limits.find((l) => l.metric === metric)?.usual;
     if (value == null) return undefined;
@@ -68,7 +74,8 @@ export function compareGroups({ courses, s, labels, word, limits, minStudents, f
 
   const line = (id: string, label: string, cell: (c: Course) => Cell, note?: string, named = true): Line => {
     const cells = courses.map(cell);
-    const same = allSame(cells.map((c) => c.key));
+    // A line "In short" names a course for is never the same, however alike the words are.
+    const same = allSame(cells.map((c) => c.key)) && !apart.has(id);
     const said = cells[0]?.phrase;
     return { id, label, note, cells: cells.map((c, i) => <Fragment key={courses[i].code}>{c.node}</Fragment>), same, phrase: same && said ? (named ? said : `${label.toLocaleLowerCase(tag)}: ${said.toLocaleLowerCase(tag)}`) : undefined };
   };
