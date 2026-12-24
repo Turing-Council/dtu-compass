@@ -11,7 +11,7 @@ async function templatePlan(page: Page) {
   await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
 }
 
-const J1 = ["/", "/search?q=algorithms", "/course/00105", "/da/course/00105", "/search", "/plan", "/connect", "/no-such-page"];
+const J1 = ["/", "/search?q=algorithms", "/course/00105", "/da/course/00105", "/search", "/plan", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"];
 
 test.describe("keyboard", () => {
   test("skip link: first Tab, visible, lands in main", async ({ page }) => {
@@ -155,6 +155,8 @@ test.describe("targets, motion, reflow", () => {
     ["explore", (p: Page) => p.goto("/search")],
     ["plan", templatePlan],
     ["connect", (p: Page) => p.goto("/connect")],
+    ["privacy", (p: Page) => p.goto("/privacy")],
+    ["not found", (p: Page) => p.goto("/no-such-page")],
   ] as const) {
     test(`targets are at least 24x24 CSS px (2.5.8), or sit in running text: ${name}`, async ({ page }) => {
       await setup(page);
@@ -200,7 +202,7 @@ test.describe("targets, motion, reflow", () => {
     // 320 px is WCAG 1.4.10; 640 px is a 1280 px window at 200 % zoom.
     test(`reflow at ${width} px: no horizontal page scroll`, async ({ page }) => {
       await page.setViewportSize({ width, height: 640 });
-      for (const url of ["/", "/search?q=algorithms", "/course/00105", "/course/00700", "/search", "/search?like=00105", "/connect", "/no-such-page"]) {
+      for (const url of ["/", "/search?q=algorithms", "/course/00105", "/course/00700", "/search", "/search?like=00105", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"]) {
         await page.goto(url);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${url} at ${width}`).toBeLessThanOrEqual(0);
       }

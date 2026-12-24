@@ -1960,12 +1960,12 @@ export interface components {
             formula_da: string;
             /**
              * Formula En
-             * @description How the number is computed; quote it when explaining.
+             * @description How the number is computed, in words; the formula itself, if there is one, is the last line. Quote it when explaining.
              */
             formula_en: string;
             /**
              * Id
-             * @description Section.metric, e.g. grades.average, hidden.few, best_value.pool.
+             * @description Section.metric, e.g. grades.average, hidden.few, best_value.score.
              */
             id: string;
             /** Name Da */

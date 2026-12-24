@@ -1,18 +1,14 @@
 "use client"
 
 import { Select } from "@base-ui/react/select"
-import { ChevronDown } from "lucide-react"
 import { useId, useRef, useState } from "react"
 import { useMedia, WIDE } from "@/components/motion/use-media"
 import { Window } from "@/components/ui/dialog"
-import { FIELD_BOX, FieldFrame, type FrameProps } from "@/components/ui/input"
+import { FieldFrame, type FrameProps } from "@/components/ui/input"
 import { FLOAT, ROW, rowLook, RowWords } from "@/components/ui/menu"
+import { SELECT_BOX, SelectArrow } from "@/components/ui/select-box"
 import { moveFocus } from "@/lib/arrow-keys"
 import type { SelectOption } from "@/lib/select-options"
-
-/** The box of a select: like a field, but it grows, because long names wrap and are never cut. */
-export const SELECT_BOX = `${FIELD_BOX} group/select flex min-h-11 cursor-pointer items-center gap-2 py-2.5 text-left select-none aria-expanded:border-primary data-disabled:cursor-not-allowed data-disabled:opacity-50`
-export const SelectArrow = () => <ChevronDown aria-hidden strokeWidth={1.75} className="ml-auto size-4 shrink-0 transition-transform duration-fast group-aria-expanded/select:rotate-180" />
 
 /** One choice from a list, inside forms. Below 1024 px the list is a sheet. For many options with a search field: `SelectList`. */
 export function SelectField({

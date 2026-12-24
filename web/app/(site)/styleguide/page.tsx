@@ -16,6 +16,7 @@ import { SAMPLE_COURSE } from "@/lib/sample-data";
 import { EN, makeI18n } from "@/lib/i18n";
 import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
 import { CoursePartsDemo } from "./course-parts-demo";
+import { InfoDemo } from "./info-demo";
 import { MotionDemo } from "./motion-demo";
 import { CompassDemo } from "./compass-demo";
 import { COMPASS_SAMPLE } from "./compass-sample";
@@ -248,6 +249,10 @@ export default function StyleguidePage() {
           </ThemePair>
         </div>
         <Toaster label="Messages" />
+      </Section>
+
+      <Section id="info-parts" title="Parts of the text pages">
+        <InfoDemo />
       </Section>
 
       <Section id="components" title="Components">

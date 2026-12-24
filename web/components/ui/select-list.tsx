@@ -7,7 +7,7 @@ import { useMedia, WIDE } from "@/components/motion/use-media"
 import { Window } from "@/components/ui/dialog"
 import { FIELD_BOX, FieldFrame, type FrameProps } from "@/components/ui/input"
 import { FLOAT, ROW, rowLook, RowWords } from "@/components/ui/menu"
-import { SELECT_BOX, SelectArrow } from "@/components/ui/select-field"
+import { SELECT_BOX, SelectArrow } from "@/components/ui/select-box"
 import { filterOptions, type SelectOption } from "@/lib/select-options"
 
 /**

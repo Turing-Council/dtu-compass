@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
-import { InfoPage, SeeAlso } from "@/components/info-page";
+import { Banner } from "@/components/banner";
+import { DefinitionRow } from "@/components/definition-row";
+import { GoLink } from "@/components/go-link";
+import { InfoPage } from "@/components/info-page";
+import { SourceRow } from "@/components/source-row";
+import { TextSection } from "@/components/text-section";
+import { TextLink } from "@/components/ui/text-link";
 import { api, ApiError, type DatasetInfo } from "@/lib/api/client";
 import { dateText } from "@/lib/format";
 import { getI18n } from "@/lib/i18n-server";
@@ -10,83 +16,78 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.info.data.title, description: t.info.data.description, alternates: alternates(locale, "/data") };
 }
 
+const CARD = "flex flex-col gap-3 rounded-xl border bg-card p-(--card-pad)";
+
 /** ADM-01: where the data comes from, how fresh each part is (`get_dataset_info`), the licence and the credit. */
 export default async function DataPage() {
   const i18n = await getI18n();
-  const { t, locale, tag } = i18n;
-  const d = t.info.data;
+  const { t, locale, tag, href } = i18n;
+  const { newTab, again, data: d } = t.info;
+  const pages = t.footer.pages;
   const info: DatasetInfo | null = await api.datasetInfo().catch((e: unknown) => {
-    if (e instanceof ApiError) return null; // a calm "not available" below, not an error page: this page is mostly text
+    if (e instanceof ApiError) return null; // only the dates and counts are missing then: this page is mostly text
     throw e;
   });
-  const when = (iso: string | null | undefined) =>
-    iso ? <time dateTime={iso}>{dateText(iso, locale, "long")}</time> : <span className="text-muted-foreground">{d.unknownDate}</span>;
+  const when = (iso: string | null | undefined) => (iso ? <time dateTime={iso}>{dateText(iso, locale, "long")}</time> : d.fresh.none);
   const n = (v: number) => v.toLocaleString(tag);
+  const year = (y: string | undefined) => y?.replace("-", "–") ?? "";
 
+  const parts = [
+    { id: "fresh", title: d.fresh.title },
+    ...(info ? [{ id: "contains", title: d.contains.title }] : []),
+    { id: "sources", title: d.sourcesTitle },
+    { id: d.licence.id, title: d.licence.title },
+    { id: "wrong", title: d.wrong.title },
+  ];
   return (
-    <InfoPage eyebrow="Data" title={d.h1} lead={d.lead}>
-      <section aria-labelledby="fresh-h" className="mt-12 border-t pt-6">
-        <h2 id="fresh-h" className="text-h2">
-          {d.freshness}
-        </h2>
+    <InfoPage i18n={i18n} title={d.h1} lead={d.lead} parts={parts} seeAlso={[["/methodology", pages.methodology], ["/about", pages.about], ["/privacy", pages.privacy]]}>
+      <TextSection id="fresh" title={d.fresh.title}>
         {info ? (
-          <>
-            <dl className="mt-4 border-t">
-              {(
-                [
-                  [d.infoLabel, info.data_as_of.info],
-                  [d.gradesLabel, info.data_as_of.grades],
-                  [d.evalsLabel, info.data_as_of.evals],
-                ] as const
-              ).map(([label, iso]) => (
-                <div key={label} className="grid gap-1 border-b py-3 sm:grid-cols-[12rem_1fr] sm:gap-6">
-                  <dt className="label-mono pt-1 text-muted-foreground">{label}</dt>
-                  <dd className="tabular-nums">{when(iso)}</dd>
-                </div>
-              ))}
-            </dl>
-            <h3 className="mt-8 font-semibold">{d.contains}</h3>
-            <p className="mt-2 text-muted-foreground tabular-nums">
-              {d.counts(n(info.counts.current_courses), n(info.counts.courses), n(info.counts.offerings), n(info.counts.teachers))}
-            </p>
-            <p className="mt-2 text-muted-foreground">{d.years(info.academic_years.join(", "))}</p>
-          </>
+          <dl className={CARD}>
+            <DefinitionRow name={d.fresh.courses} value={when(info.data_as_of.info)} />
+            <DefinitionRow name={d.fresh.grades} value={when(info.data_as_of.grades)} />
+            <DefinitionRow name={d.fresh.evals} value={when(info.data_as_of.evals)} />
+          </dl>
         ) : (
-          <p className="mt-4 text-muted-foreground">{d.freshnessUnavailable}</p>
+          <Banner
+            tone="problem"
+            role="alert"
+            title={d.down.title}
+            action={
+              <TextLink href={href("/data")} prefetch={false} size="sm" kind="underlined">
+                {again}
+              </TextLink>
+            }
+          >
+            {d.down.text}
+          </Banner>
         )}
-      </section>
-
-      <section aria-labelledby="sources-h" className="mt-12 border-t pt-6">
-        <h2 id="sources-h" className="text-h2">
-          {d.sourcesH}
-        </h2>
-        <dl className="mt-4 border-t">
+      </TextSection>
+      {info && (
+        <TextSection id="contains" title={d.contains.title}>
+          <dl className={`${CARD} tabular-nums`}>
+            <DefinitionRow name={d.contains.courses} value={d.contains.coursesValue(n(info.counts.current_courses), n(info.counts.courses))} />
+            <DefinitionRow name={d.contains.offerings} value={d.contains.offeringsValue(n(info.counts.offerings))} />
+            <DefinitionRow name={d.contains.teachers} value={n(info.counts.teachers)} />
+            {info.academic_years.length > 0 && <DefinitionRow name={d.contains.years} value={d.contains.yearsValue(year(info.academic_years.at(-1)), year(info.academic_years[0]))} />}
+          </dl>
+        </TextSection>
+      )}
+      <TextSection id="sources" title={d.sourcesTitle}>
+        <ul className={CARD}>
           {d.sources.map(([name, url, text]) => (
-            <div key={name} className="grid gap-1 border-b py-3 sm:grid-cols-[12rem_1fr] sm:gap-6">
-              <dt className="text-caption">
-                <a href={url} className="hit-pad text-link underline">
-                  {name}
-                </a>
-              </dt>
-              <dd className="text-muted-foreground">{text}</dd>
-            </div>
+            <SourceRow key={name} name={name} href={url} text={text} newTab={newTab} />
           ))}
-        </dl>
-      </section>
-
-      <section aria-labelledby="licence-h" className="mt-12 border-t pt-6">
-        <h2 id="licence-h" className="text-h2">
-          {d.licenceH}
-        </h2>
-        <p className="mt-4 text-muted-foreground">
-          {d.licence}{" "}
-          <a href={d.licenceUrl} className="text-link underline">
-            {d.licenceLink}
-          </a>
-        </p>
-        <p className="mt-4 text-muted-foreground">{d.error}</p>
-      </section>
-      <SeeAlso current="data" i18n={i18n} />
+        </ul>
+      </TextSection>
+      <TextSection id={d.licence.id} title={d.licence.title} paras={d.licence.paras}>
+        {d.licence.link && <GoLink to={d.licence.link} href={href} newTab={newTab} className="-mt-2 self-start" />}
+      </TextSection>
+      <TextSection id="wrong" title={d.wrong.title} paras={[d.wrong.course[0]]}>
+        <GoLink to={d.wrong.course[1]} href={href} newTab={newTab} className="-mt-2 self-start" />
+        <p className="text-body text-secondary-foreground">{d.wrong.other[0]}</p>
+        <GoLink to={d.wrong.other[1]} href={href} newTab={newTab} className="-mt-2 self-start" />
+      </TextSection>
     </InfoPage>
   );
 }

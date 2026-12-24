@@ -1,8 +1,7 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { GoLink } from "@/components/go-link";
 import { InfoPage } from "@/components/info-page";
+import { TextSection } from "@/components/text-section";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
 
@@ -11,34 +10,18 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.help.title, description: t.help.description, alternates: alternates(locale, "/help") };
 }
 
-const VIDEO = "/video/compass-demo.mp4";
-const POSTER = "/video/compass-demo.jpg";
-const inPublic = (path: string) => existsSync(join(process.cwd(), "public", path));
-
-/** I-6: "How to use DTU Compass": one short section per part of the app, each linking to it. */
+/** "How to use DTU Compass": one short step per part of the site, each with a link to it. */
 export default async function HelpPage() {
-  const { t, href } = await getI18n();
-  const h = t.help;
-  // VIDEO SLOT (I-6): the product video, once web/public/video/compass-demo.mp4 exists (its poster .jpg is optional). Until then nothing renders.
-  const video = inPublic(VIDEO);
+  const i18n = await getI18n();
+  const { t, href } = i18n;
+  const { h1, lead, sections } = t.help;
+  const pages = t.footer.pages;
   return (
-    <InfoPage eyebrow={h.eyebrow} title={h.h1} lead={h.lead}>
-      {video && (
-        // Muted, no autoplay, nothing downloaded until played; the captions are burned in (no audio track at all).
-        <video controls muted playsInline preload="none" poster={inPublic(POSTER) ? POSTER : undefined} aria-label={h.video} className="mt-10 aspect-video w-full rounded-lg border">
-          <source src={VIDEO} type="video/mp4" />
-        </video>
-      )}
-      {h.sections.map((sec) => (
-        <section key={sec.id} id={sec.id} aria-labelledby={`${sec.id}-h`} className="mt-12 scroll-mt-4 border-t pt-6">
-          <h2 id={`${sec.id}-h`} className="text-h2">
-            {sec.title}
-          </h2>
-          <p className="mt-4 text-muted-foreground">{sec.body}</p>
-          <Link href={href(sec.link[0])} className="mt-3 inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11">
-            {sec.link[1]}
-          </Link>
-        </section>
+    <InfoPage i18n={i18n} title={h1} lead={lead} parts={sections.map(({ id, title }) => ({ id, title }))} seeAlso={[["/faq", pages.faq], ["/methodology", pages.methodology], ["/about", pages.about]]}>
+      {sections.map(({ link, ...s }) => (
+        <TextSection key={s.id} {...s}>
+          {link && <GoLink to={link} href={href} newTab={t.info.newTab} className="-mt-2 self-start" />}
+        </TextSection>
       ))}
     </InfoPage>
   );

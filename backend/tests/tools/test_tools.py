@@ -302,7 +302,7 @@ async def test_formulas_explain_the_level_words(course_snapshot: Snapshot) -> No
     assert "laveste fjerdedel" in by_id["levels.words"]["formula_da"]
     # the words of "How it's calculated"
     assert "instead of the word" in by_id["hidden.small_sample"]["formula_en"]
-    assert by_id["evaluations.overworked"]["name_en"] == "More time than expected"
+    assert by_id["workload.overworked"]["name_en"] == "More time than expected"
 
 
 async def test_dataset_info_lists_workloads_only_when_asked(course_snapshot: Snapshot) -> None:

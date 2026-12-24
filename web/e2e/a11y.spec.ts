@@ -42,7 +42,7 @@ async function templatePlan(page: Page) {
 }
 
 const DOWN = `http://localhost:${PORTS.downWeb}`;
-const UNAVAILABLE = "The course catalogue is not available right now";
+const UNAVAILABLE = "DTU Compass is not available right now";
 
 /** Opens a page and checks it is the intended state (its h1), so a mock change can't make a case scan some other page. */
 async function reach(page: Page, url: string, heading: string | RegExp) {
@@ -90,6 +90,13 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   },
   { name: "connect", run: (p) => p.goto("/connect") },
   {
+    name: "connect, with my plans",
+    run: async (p) => {
+      await p.goto("/connect?client=codex&access=plans");
+      await expect(p.getByText("Sign in on this site first")).toBeVisible();
+    },
+  },
+  {
     name: "account, signed in",
     run: async (p) => {
       await signIn(p);
@@ -110,6 +117,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await signIn(p);
       await p.goto("/privacy");
+      await p.getByRole("button", { name: "Delete", exact: true }).click();
       await expect(p.getByRole("button", { name: "Hold to delete my account" })).toBeVisible();
     },
   },
@@ -126,6 +134,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "about", run: (p) => p.goto("/about") },
   { name: "faq", run: (p) => p.goto("/faq") },
   { name: "methodology", run: (p) => p.goto("/methodology") },
+  { name: "methodology, API down", run: (p) => reach(p, `${DOWN}/methodology`, "How it's calculated") },
   { name: "data", run: (p) => p.goto("/data") },
   { name: "privacy", run: (p) => p.goto("/privacy") },
   { name: "help", run: (p) => p.goto("/help") },
