@@ -104,7 +104,6 @@ function Words({ text, others, i18n }: { text: string; others: Others; i18n: I18
   );
 }
 
-/** Every code this page says something about besides the course itself. */
 /** DTU's own words about what is required, after the required courses or under a title of their own. */
 function RequiredWords({ text, titled, rows, others, i18n }: { text: string; titled: boolean; rows?: boolean; others: Others; i18n: I18n }) {
   if (!text) return null;
@@ -132,6 +131,7 @@ function Opens({ c, most, others, i18n }: { c: Course; most?: number; others: Ot
   ));
 }
 
+/** Every code this page says something about besides the course itself. */
 export function codesOf(c: Course): string[] {
   return [
     ...(c.prerequisites ?? []).flatMap((g) => g.any_of),
@@ -156,8 +156,8 @@ export function WhereItFits({ c, others, link, i18n }: { c: Course; others: Othe
     <Card id="where-it-fits" title={w.fits} className="max-lg:hidden" side={<Go href={link}>{w.tabs.prerequisites}</Go>}>
       {nothing && <p className="text-body text-muted-foreground">{w.noPrereq}</p>}
       <Needs list={required} required rows others={others} i18n={i18n} />
-      <Needs list={recommended} rows others={others} i18n={i18n} />
       <RequiredWords text={requiredWords} titled={required.length === 0} rows others={others} i18n={i18n} />
+      <Needs list={recommended} rows others={others} i18n={i18n} />
       {required.length + recommended.length === 0 && words && <Words text={words} others={others} i18n={i18n} />}
       {free && recommended.length > 1 && <p className="-mt-3 text-body">{w.withoutThem}</p>}
       {opens > 0 && (
@@ -199,8 +199,8 @@ export function PrerequisitesTab({ c, others, i18n }: { c: Course; others: Other
         {!free ? (
           <>
             <Needs list={required} required others={others} i18n={i18n} />
-            <Needs list={recommended} others={others} i18n={i18n} />
             <RequiredWords text={requiredWords} titled={required.length === 0} others={others} i18n={i18n} />
+            <Needs list={recommended} others={others} i18n={i18n} />
           </>
         ) : (
           groups > 0 && (

@@ -54,8 +54,8 @@ function Tiles({ c, i18n, thresholds, limits }: Shared) {
           key={metric}
           metric={metric}
           {...all[metric]}
-          limits={limits}
           late={!isNewCourse(c)}
+          limits={limits}
           labels={parts}
           info={
             <InfoPopover id={`info-${metric}`} label={parts.metrics[metric]} aria={fill(w.what, { name: parts.metrics[metric] })}>
