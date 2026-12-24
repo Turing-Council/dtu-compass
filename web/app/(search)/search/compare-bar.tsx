@@ -2,14 +2,13 @@
 
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Toaster } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useCompared } from "@/components/use-compared";
 import { MAX_COMPARE, setCompareHere } from "@/lib/compare";
 import { countText, fill } from "@/lib/format";
 import { useLive } from "./live";
 
-/** What stands at the bottom of the window: the messages, and the courses picked to compare (up to four, CRS-08). */
+/** What stands at the bottom of the window: the courses picked to compare (up to four, CRS-08). */
 export function BottomBars() {
   const { s, parts } = useLive();
   const codes = useCompared();
@@ -56,7 +55,6 @@ export function BottomBars() {
   const cross = "inline-flex size-9 items-center justify-center rounded-md hover:bg-muted";
   return (
     <>
-      <Toaster label={s.messages} />
       <p role="status" className="sr-only">
         {said}
       </p>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -15,8 +15,8 @@ function imports(file) {
   });
 }
 
-/** How `start` brings lib/utils.ts (tailwind-merge, 27 KB gzip) into the browser: the files on the way, or null. */
-function wayToMerge(start) {
+/** How `start` brings the file `target` into the browser at once: the files on the way, or null. What is fetched later does not count. */
+function wayTo(target, start) {
   const seen = new Set();
   const todo = [[start, false, []]];
   while (todo.length) {
@@ -27,11 +27,14 @@ function wayToMerge(start) {
     if (seen.has(`${file} ${inBrowser}`)) continue;
     seen.add(`${file} ${inBrowser}`);
     const here = [...way, relative(root, file)];
-    if (inBrowser && file === join(root, "lib/utils.ts")) return here;
+    if (inBrowser && file === join(root, target)) return here;
     for (const next of imports(file)) todo.push([next, inBrowser, here]);
   }
   return null;
 }
+
+/** lib/utils.ts has tailwind-merge, 27 KB gzip. */
+const wayToMerge = (start) => wayTo("lib/utils.ts", start);
 
 test("what every page loads, and /search, does not bring the class merger into the browser (PERF-03)", () => {
   for (const file of ["app/layout.tsx", "app/(site)/layout.tsx", "app/(site)/error.tsx", "app/not-found.tsx", "app/global-error.tsx", "app/(search)/layout.tsx", "app/(search)/search/page.tsx", "app/(search)/search/error.tsx", "components/site-header.tsx", "components/site-footer.tsx"])
@@ -40,4 +43,11 @@ test("what every page loads, and /search, does not bring the class merger into t
   for (const file of ["app/(home)/page.tsx", "components/save-button.tsx"]) assert.equal(wayToMerge(join(root, file)), null, file);
   // The search itself works: a window needs the merger.
   assert.deepEqual(wayToMerge(join(root, "components/ui/dialog.tsx"))?.at(-1), "lib/utils.ts");
+});
+
+test("the part that shows the messages comes after the page, everywhere (PERF-03)", () => {
+  const files = readdirSync(join(root, "app"), { recursive: true }).filter((f) => /(^|\/)(page|layout|error|not-found)\.tsx$/.test(f));
+  assert.ok(files.length > 25, `${files.length} files`);
+  for (const file of files) assert.equal(wayTo("components/toaster.tsx", join(root, "app", file)), null, file);
+  for (const group of ["(home)", "(search)", "(site)"]) assert.match(readFileSync(join(root, "app", group, "layout.tsx"), "utf8"), /<ToasterIsland /, group);
 });

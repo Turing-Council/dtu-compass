@@ -568,7 +568,6 @@ const en = {
     compareClear: "Take all out and close",
     compareShort: "Compare {n}",
     openOfficial: "Open on kurser.dtu.dk",
-    messages: "Messages",
     ask: "Ask about this course",
     report: {
       prompt: "Something wrong?",
@@ -674,7 +673,6 @@ const en = {
     newPlan: "Untitled plan",
     version: "+ {code} · {term}",
     created: "Created",
-    messages: "Messages",
   },
   compare: {
     title: "Compare courses",
@@ -820,7 +818,6 @@ const en = {
     unavailable: "We can’t find similar courses right now",
     unavailableHint: "Try again in a moment.",
     tryAgain: "Try again",
-    messages: "Messages",
     compare: {
       title: "Compare",
       room: "Room for {n} more",
@@ -2593,7 +2590,6 @@ const da: Words = {
     compareClear: "Tag alle ud og luk",
     compareShort: "Sammenlign {n}",
     openOfficial: "Åbn på kurser.dtu.dk",
-    messages: "Beskeder",
     ask: "Spørg om dette kursus",
     report: {
       prompt: "Er noget forkert?",
@@ -2696,7 +2692,6 @@ const da: Words = {
     newPlan: "Plan uden navn",
     version: "+ {code} · {term}",
     created: "Oprettet",
-    messages: "Beskeder",
   },
   compare: {
     title: "Sammenlign kurser",
@@ -2835,7 +2830,6 @@ const da: Words = {
     unavailable: "Vi kan ikke finde lignende kurser lige nu",
     unavailableHint: "Prøv igen om lidt.",
     tryAgain: "Prøv igen",
-    messages: "Beskeder",
     compare: {
       title: "Sammenlign",
       room: "Plads til {n} mere",
