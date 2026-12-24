@@ -5,7 +5,7 @@ import { EN, makeI18n } from "../lib/i18n.ts";
 import { latest } from "../lib/latest.ts";
 import { addCoursesChange, canAddThesis, rowState, sortPicks, startStatus, thesisChange, weekSoFar } from "../lib/plan-add.ts";
 import { calendarFileName, calendarPlan, calendarStart, calendarTerms } from "../lib/plan-calendar.ts";
-import { editChange, firstValues, formPlan, lengthOf, OTHER, proposedName, shortName, startFor, startTerms, valuesOf } from "../lib/plan-form.ts";
+import { aboutPlan, editChange, firstValues, formPlan, lengthOf, OTHER, proposedName, shortName, startFor, startTerms, valuesOf } from "../lib/plan-form.ts";
 import { accountVersions, localVersions, stepText } from "../lib/plan-history.ts";
 import { linkKey, linkNow, NOTHING_MORE, switchChoice } from "../lib/plan-share.ts";
 import { cellTime, freeText, onlyIn, planEcts, planSumText, whenText } from "../lib/plan-words.ts";
@@ -208,4 +208,13 @@ test("PLAN-13: the thesis goes in an autumn or spring of a plan that has none", 
 test("saved courses that fit come first", () => {
   const kinds = { a: "out", b: "clash", c: "fits", d: "builds", e: "none" };
   assert.deepEqual(sortPicks(["a", "b", "c", "d", "e"], (x) => ({ kind: kinds[x] })), ["c", "e", "d", "b", "a"]);
+});
+
+test("a plan says its programme and its start, in the past or still to come", () => {
+  const words = EN.t.plan.client;
+  const now = new Date(2026, 11, 14);
+  const about = (plan) => aboutPlan(words, [{ code: "msc-x", name: "Business Analytics" }], plan, now, "en");
+  assert.equal(about({ programme: "msc-x", start_term: "2026-autumn" }), "MSc in Business Analytics, started autumn 2026");
+  assert.equal(about({ programme: "msc-x", start_term: "2027-autumn" }), "MSc in Business Analytics, starts autumn 2027");
+  assert.equal(about({ programme: null, start_term: "2027-spring" }), "Starts spring 2027");
 });

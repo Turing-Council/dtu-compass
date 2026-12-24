@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
-import { linkOf } from "./plan-helpers";
+import { linkOf, nameOf } from "./plan-helpers";
 import { dots, openYear1, YEAR, YEAR1 } from "./plan-page";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -107,18 +107,37 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "explore, a filter that is not valid", run: (p) => p.goto("/search?q=algorithms&level=XX") },
   { name: "explore, no similar courses now", run: (p) => p.goto("/search?like=00701") },
   {
-    name: "plan, empty",
+    name: "plan, first visit",
     run: async (p) => {
       await p.goto("/plan");
-      await expect(p.getByRole("heading", { name: "Start a plan" })).toBeVisible();
+      await expect(p.getByRole("button", { name: "Start from this" })).toBeVisible();
     },
   },
   {
-    name: "plan, no templates",
+    name: "plan import, a text we can't read (da)",
     run: async (p) => {
-      await p.goto(`http://localhost:${PORTS.noTemplatesWeb}/plan`);
-      await expect(p.getByRole("heading", { name: "Start blank" })).toBeVisible();
-      await p.waitForTimeout(500); // the (empty) template list has answered
+      await p.goto("/da/plan/import");
+      await p.getByRole("textbox", { name: /^Planlink/ }).fill("Hej");
+      await p.getByRole("button", { name: "Vis min plan" }).click();
+      await expect(p.getByText(/^Vi kan ikke læse det her som en plan/)).toBeVisible();
+    },
+  },
+  {
+    name: "plan import, preview",
+    run: async (p) => {
+      await p.goto("/plan/import");
+      await p.getByRole("textbox", { name: /^Plan link/ }).fill("00101 Autumn 2026\n00700 and 00102");
+      await p.getByRole("button", { name: "Show my plan" }).click();
+      await expect(p.getByRole("heading", { level: 1, name: "Is this your plan?" })).toBeVisible();
+      await expect(p.getByText("Checking the plan…")).toBeHidden();
+    },
+  },
+  {
+    name: "shared plan",
+    run: async (p) => {
+      await p.goto(linkOf(YEAR1));
+      await expect(p.getByText("View only")).toBeVisible();
+      await expect(p.getByRole("img", { name: "has a problem" }).first()).toBeVisible();
     },
   },
   { name: "plan with a clash", run: (p) => templatePlan(p) },
@@ -344,10 +363,40 @@ for (const scheme of ["light", "dark"] as const) {
       await scan(page, `timetable, 375 px (${scheme})`);
     });
 
-    test("plan import preview", async ({ page }) => {
-      await page.goto(linkOf(YEAR1));
-      await expect(page.getByText("This plan came from a link or file.")).toBeVisible();
-      await scan(page, `plan import (${scheme})`);
-    });
+    for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
+      test(`the planner's windows, on a ${device}`, async ({ page }) => {
+        test.slow(); // seven scans
+        await page.setViewportSize({ width, height: 844 });
+        await templatePlan(page);
+        const check = async (name: string, role: "dialog" | "alertdialog" | "menu", title: string | RegExp) => {
+          const shown = page.getByRole(role, { name: title });
+          await expect(shown).toBeVisible();
+          await scan(page, `${name}, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+          await page.keyboard.press("Escape");
+          await expect(shown).toBeHidden();
+        };
+        const fromMenu = async (name: string) => {
+          await nameOf(page, "First year").click();
+          await page.getByRole("menuitem", { name }).click();
+        };
+        await fromMenu("New plan");
+        await check("new plan", "dialog", "New plan");
+        await fromMenu("Edit plan");
+        await check("edit plan", "dialog", "Edit plan");
+        await fromMenu("Version history");
+        await check("version history", "dialog", "Version history");
+        await fromMenu("Delete this plan");
+        await check("delete plan", "alertdialog", /^Delete/);
+        await page.getByRole("button", { name: /^Add course/ }).filter({ visible: true }).first().click();
+        await page.getByRole("dialog", { name: /^Add to/ }).getByRole("searchbox").fill("0010");
+        await expect(page.getByRole("dialog").getByRole("checkbox").first()).toBeVisible();
+        await check("add courses", "dialog", /^Add to/);
+        for (const name of ["Share", "Add to calendar"]) {
+          if (width < 1024) await fromMenu(name === "Share" ? "Share this plan" : name);
+          else await page.getByRole("button", { name, exact: true }).click();
+          await check(name, "dialog", /./);
+        }
+      });
+    }
   });
 }

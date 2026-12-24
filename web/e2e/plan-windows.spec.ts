@@ -125,6 +125,32 @@ test.describe("shared plan", () => {
     await expect(nameOf(page, "Friend’s plan")).toBeVisible();
   });
 
+  test("its timetable and the parts of its degree can be looked at, and nothing can be changed there (SHR-01, PLAN-04, PLAN-13)", async ({ page }) => {
+    await page.goto(linkOf(planOf("Friend’s plan", [item("00101"), item("00700"), item("00105", SPRING)], { programme: "msc-computer-science-and-engineering" })));
+    await page.getByRole("tab", { name: "Timetable" }).click();
+    const week = page.getByRole("tabpanel", { name: `Your week in autumn ${YEAR}` });
+    await expect(week.getByRole("table").getByRole("img", { name: "has a problem" }).first()).toBeVisible();
+    await expect(week.getByRole("button")).toHaveCount(0);
+    await page.getByRole("tab", { name: `Spring ${YEAR + 1}` }).click();
+    await expect(page.getByRole("tabpanel", { name: `Your week in spring ${YEAR + 1}` }).getByText("00105").first()).toBeVisible();
+    await page.getByRole("tab", { name: "Semesters" }).click();
+    await expect(page.getByRole("region", { name: `Autumn ${YEAR}` })).toBeVisible();
+    await page.getByRole("button", { name: "See all" }).click();
+    const parts = page.getByRole("dialog", { name: "Parts of your degree" });
+    await expect(parts).toBeVisible();
+    await expect(parts.getByRole("button", { name: /Find courses|Add master/ })).toHaveCount(0);
+    expect(await kept(page)).toEqual([]);
+  });
+
+  test("on a phone the timetable opens from the week, and Plan goes back to the semester (UX-02)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(linkOf(planOf("Friend’s plan", [item("00101"), item("00105", SPRING)])));
+    await page.getByRole("button", { name: "Open timetable" }).click();
+    await expect(page.getByRole("tabpanel", { name: `Your week in autumn ${YEAR}` })).toBeFocused();
+    await page.getByRole("button", { name: "Plan", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 2, name: `Autumn ${YEAR}` })).toBeFocused();
+  });
+
   const RESULTS = planOf("With results", [item("00101", AUTUMN, { status: "passed", grade: 12 }), item("00102", AUTUMN, { status: "failed" })]);
   for (const own of [false, true])
     test(`with results in the link: ${own ? "my own plan keeps them" : "a copy leaves them out"} (SHR-03)`, async ({ page }) => {
@@ -273,8 +299,11 @@ test.describe("add courses", () => {
 
   test("the thesis is one item with its size (PLAN-13)", async ({ page }) => {
     const drawer = await open(page);
+    await drawer.getByRole("searchbox", { name: "Search all courses" }).fill("00102");
+    await drawer.getByRole("checkbox", { name: /00102/ }).check();
     await drawer.getByRole("tab", { name: "Thesis" }).click();
     await drawer.getByRole("radio", { name: /32\.5 ECTS/ }).check();
+    await expect(drawer.getByText("37.5 of 30 ECTS in this semester")).toBeVisible(); // 5 and the thesis: a ticked course does not come along
     await drawer.getByRole("button", { name: "Add master’s thesis" }).click();
     await expect(drawer).toBeHidden();
     expect((await kept(page))[0]).toMatchObject({ thesis: { start_term: AUTUMN, ects: 32.5 } });

@@ -13,7 +13,7 @@ for (const scheme of ["light", "dark"]) {
       await page.screenshot({ path: `${out}/plan-${name}-${width}-${scheme}.png`, fullPage: true });
     };
     await page.goto(`${base}/plan`);
-    await page.getByRole("heading", { name: "Start a plan" }).waitFor();
+    await page.getByRole("button", { name: "Start from this" }).waitFor();
     await shot("empty");
     const year = new Date().getFullYear() + 1;
     const items = [["00101", `${year}-autumn`], ["00102", `${year}-autumn`], ["00700", `${year}-autumn`], ["00120", `${year}-autumn`], ["00110", `${year + 1}-spring`]];
