@@ -6,7 +6,7 @@ import { addCourseChange, type Change, moveChange, removeChange } from "./plan-c
 import { capital, dayNames, ectsText, fill, type Locale, type S, termIn, termName } from "./plan-text.ts";
 import type { Info } from "./plan-view.ts";
 import { listText } from "./plan-words.ts";
-import { isMain, type Item, ordinal, type Plan, semesterOf, termAt } from "./plan.ts";
+import { isMain, type Item, ordinal, type Plan, semesterOf, termAt, type Version } from "./plan.ts";
 import { intakeOf } from "./programme.ts";
 
 /** `change` edits the plan; the others open something: "Add courses" (`term`), the menus with where to move, a link. */
@@ -32,7 +32,8 @@ export type CheckRow = {
   fixes?: { title: string; text: string; options: RowAction[]; term: string };
 };
 
-export type RowContext = { s: S; locale: Locale; plan: Plan; info: Info; terms: string[]; now: Date };
+/** `versions`: those of the plan up to the one shown, for a move back (lib/plan-changes.ts `moveChange`). */
+export type RowContext = { s: S; locale: Locale; plan: Plan; info: Info; terms: string[]; now: Date; versions?: Pick<Version, "plan">[] };
 
 const words = (s: S, key: string) => s[key].split("|");
 const KINDS = { error: "problem", warning: "warning", info: "tip" } as const;
@@ -48,7 +49,7 @@ export function groupsText(groups: string[][], s: S, locale: Locale): string {
 export const groupKey = (codes: string[]) => codes.join("|");
 
 /** What can be done with one item, as rows and buttons. */
-function itemActions({ s, locale, plan, info, terms, now }: RowContext) {
+function itemActions({ s, locale, plan, info, terms, now, versions }: RowContext) {
   const tn = (t: string) => termName(t, locale);
   const inside = (t: string) => termIn(t, locale);
   const last = terms.length ? semesterOf(terms.at(-1)!) : Infinity;
@@ -60,7 +61,7 @@ function itemActions({ s, locale, plan, info, terms, now }: RowContext) {
       icon: "move",
       label: fill(s.f_move, { code: i.code, term: inside(to) }),
       detail: semesterOf(to) > last ? s.f_longer : undefined,
-      change: moveChange(s, tn, i, to, { inside, now }),
+      change: moveChange(s, tn, i, to, { inside, now, versions }),
       item: i.item_id,
     }),
     add: (code: string, term: string): RowAction => ({ kind: "change", icon: "add", label: fill(s.f_add, { code, term: inside(term) }), detail: info[code]?.title ?? undefined, change: addCourseChange(s, tn, code, term, inside, now) }),

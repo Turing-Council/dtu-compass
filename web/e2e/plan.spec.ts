@@ -42,6 +42,28 @@ test.describe("planner", () => {
     expect((await kept(page))[0].items.map((i) => i.code)).toEqual(YEAR1.items.map((i) => i.code)); // in their old order
   });
 
+  test("moving a course says what happens to its status and grade; back again it is as it was (PLAN-02, PLAN-06)", async ({ page }) => {
+    const last = `${YEAR - 2}-autumn`;
+    await openPlans(page, [planOf("Started", [item("00101", last, { status: "passed", grade: 12 }), item("00102", last, { status: "failed", grade: 0 }), item("00700")], { start_term: last })]);
+    const move = async (code: string, year: number) => {
+      await step(page, code, "Move to another semester");
+      await pick(page, new RegExp(`^Autumn ${year}`));
+    };
+    const now = async (code: string) => (await kept(page))[0].items.find((i) => i.code === code);
+    await move("00101", YEAR);
+    await expect(message(page)).toContainText(`00101 moved to autumn ${YEAR}. It is planned again, without its grade 12.`);
+    await move("00102", YEAR);
+    await expect(message(page)).toContainText("It is planned again, without its grade 00.");
+    await move("00102", YEAR - 2);
+    await expect(message(page)).toContainText("It is “Failed” again, with the grade 00.");
+    expect(await now("00102")).toMatchObject({ status: "failed", grade: 0, start_term: last });
+    await move("00101", YEAR - 2);
+    expect(await now("00101")).toMatchObject({ status: "passed", grade: 12, start_term: last });
+    await move("00700", YEAR - 2);
+    await expect(message(page)).toContainText("It counts as passed.");
+  });
+
+
   test("status and grade: a semester that has not started takes neither; a grade is kept in this browser (PLAN-06)", async ({ page }) => {
     const last = `${YEAR - 2}-autumn`;
     await openPlans(page, [planOf("Started", [item("00101", last), item("00102")], { start_term: last })]);

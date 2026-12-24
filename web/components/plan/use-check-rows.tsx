@@ -21,7 +21,7 @@ const nextCheck = () => [...document.querySelectorAll<HTMLElement>("[data-check]
  */
 export function useCheckRows(mine: boolean) {
   const { s, locale, info, check, sharedKey, apply, openWindow, place } = usePlannerState();
-  const { plan } = useOpenPlan();
+  const { plan, active } = useOpenPlan();
   const { terms, now, term } = usePlanTerms();
   const { taken, just, mark, unmark } = useTaken();
   const [solved, setSolved] = useState<{ row: string; of?: string } | null>(null);
@@ -29,7 +29,7 @@ export function useCheckRows(mine: boolean) {
   const ids = new Set(plan.items.map((i) => i.item_id));
   const issues: Issue[] = (check.result?.issues ?? []).filter((i) => (!i.item_id || ids.has(i.item_id)) && i.related.every((id) => ids.has(id)));
   const hidden = solved && check.key === solved.of && sharedKey !== solved.of ? solved.row : null;
-  const rows = planRows(issues, taken, { s, locale, plan, info, terms, now }).filter((r) => r.key !== hidden);
+  const rows = planRows(issues, taken, { s, locale, plan, info, terms, now, versions: active.versions.slice(0, active.cursor + 1) }).filter((r) => r.key !== hidden);
 
   /** Does it, and puts the focus on the next finding, or on the semester when none is left. */
   function run(row: CheckRow, action: RowAction) {

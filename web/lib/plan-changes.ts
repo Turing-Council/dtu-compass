@@ -1,8 +1,8 @@
 // Every change the student can make to a plan (PLAN-02, PLAN-10): the edit itself, the label its version gets in the
 // history and what the live region says. One change is one undo step. Pure: no framework.
-import { fill, type S } from "./plan-text.ts";
+import { fill, gradeText, type S } from "./plan-text.ts";
 import { teachingOver, termStarted } from "./plan-view.ts";
-import { applyOps, type Item, newItemId, type Plan, type Status } from "./plan.ts";
+import { applyOps, type Item, newItemId, type Plan, type Status, type Version } from "./plan.ts";
 
 /** `said`: the announcement, when the change makes one. */
 export type Change = { edit: (p: Plan) => Plan; label: string; said?: string };
@@ -39,15 +39,57 @@ export function movedStatus(status: Status, to: string, now: Date): Status {
   return termStarted(to, now) ? status : "planned";
 }
 
-/** "Move to", a drop on a semester. The status goes with it when it can't stay (`movedStatus`). */
-export const moveChange = (s: S, tn: Tn, item: Item, to: string, { inside = tn, now = new Date() }: { inside?: Tn; now?: Date } = {}): Change => ({
-  edit: (p) => {
-    const at = p.items.find((i) => i.item_id === item.item_id);
-    return at ? patch(applyOps(p, [{ type: "update", item_id: item.item_id, start_term: to }]), item.item_id, { status: movedStatus(at.status, to, now) }) : p;
-  },
-  label: `${item.code} → ${tn(to)}`,
-  said: fill(s.moved, { code: item.code, term: inside(to) }),
-});
+const taken = (i: Item) => i.status === "passed" || i.status === "failed";
+
+/** The course as it was last taken in a version of this plan (`versions`, up to the one shown), also when it was taken out and added again. */
+function takenBefore(item: Item, versions: Pick<Version, "plan">[]): Item | undefined {
+  const others = new Set(versions.at(-1)?.plan.items.map((i) => i.item_id).filter((id) => id !== item.item_id)); // another attempt that is still in the plan
+  for (const { plan } of [...versions].reverse()) {
+    const was = plan.items.find((i) => i.code === item.code && !others.has(i.item_id) && taken(i));
+    if (was) return was;
+  }
+}
+
+/**
+ * "Move to", a drop on a semester, a fix. Status and grade change only as far as they have to (`movedStatus`), and `said`
+ * tells it. Back in a term that is over, a course that had a result in one of the `versions` gets exactly that one.
+ */
+export function moveChange(s: S, tn: Tn, item: Item, to: string, { inside = tn, now = new Date(), versions = [] }: { inside?: Tn; now?: Date; versions?: Pick<Version, "plan">[] } = {}): Change {
+  const result = (i: Item): Pick<Item, "status" | "grade"> => {
+    const status = movedStatus(i.status, to, now);
+    const was = !taken(i) && taken({ ...i, status }) ? takenBefore(i, versions) : undefined;
+    return was ? { status: was.status, grade: was.grade } : { status, grade: i.grade };
+  };
+  const { status, grade } = result(item);
+  const named = `“${s[taken(item) ? item.status : status]}”`;
+  const more =
+    status === item.status ? null
+    : status === "planned" ? (item.grade != null ? fill(s.movedGrade, { grade: gradeText(item.grade) }) : taken(item) ? fill(s.movedNot, { status: named }) : s.movedAgain)
+    : !takenBefore(item, versions) ? s.movedPassed
+    : fill(grade != null ? s.movedBackGrade : s.movedBack, { status: named, grade: grade != null ? gradeText(grade) : "" });
+  const moved = fill(s.moved, { code: item.code, term: inside(to) });
+  return {
+    edit: (p) => {
+      const at = p.items.find((i) => i.item_id === item.item_id);
+      return at ? patch(applyOps(p, [{ type: "update", item_id: item.item_id, start_term: to }]), item.item_id, result(at)) : p;
+    },
+    label: `${item.code} → ${tn(to)}`,
+    said: more ? `${moved}. ${more}` : moved,
+  };
+}
+
+/**
+ * The first course (or "thesis") that is not the same in two versions of a plan: where it is in `to`, or where it was when
+ * it is `gone`. Null: nothing of them changed.
+ */
+export function changedItem(from: Plan, to: Plan): { id: string; term: string; gone: boolean } | null {
+  const now = to.items.find((b) => !from.items.some((a) => a.item_id === b.item_id && a.start_term === b.start_term && a.status === b.status && (a.grade ?? null) === (b.grade ?? null) && !a.suggested === !b.suggested));
+  if (now) return { id: now.item_id, term: now.start_term, gone: false };
+  const lost = from.items.find((a) => !to.items.some((b) => b.item_id === a.item_id));
+  if (lost) return { id: lost.item_id, term: lost.start_term, gone: true };
+  if (from.thesis?.start_term === to.thesis?.start_term && from.thesis?.ects === to.thesis?.ects) return null;
+  return { id: "thesis", term: (to.thesis ?? from.thesis)!.start_term, gone: !to.thesis };
+}
 
 export const removeChange = (s: S, item: Item, inside: Tn): Change => ({
   edit: (p) => applyOps(p, [{ type: "remove", item_id: item.item_id }]),

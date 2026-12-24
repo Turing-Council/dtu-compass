@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dictionaries } from "../lib/i18n.ts";
-import { addCourseChange, gradeChange, keepChange, moveChange, movedStatus, moveThesisChange, patch, removeChange, removeThesisChange, statusChange, targetOptions } from "../lib/plan-changes.ts";
+import { addCourseChange, changedItem, gradeChange, keepChange, moveChange, movedStatus, moveThesisChange, patch, removeChange, removeThesisChange, statusChange, targetOptions } from "../lib/plan-changes.ts";
 import { termIn, termName } from "../lib/plan-text.ts";
 
 const s = dictionaries.en.plan.client;
@@ -62,4 +62,48 @@ test("the thesis moves and goes as one thing", () => {
 test("ECTS targets to choose from: an account plan keeps to steps of 5, a plan of this browser may keep an odd one", () => {
   assert.deepEqual(targetOptions(22.5, true), [20, 25, 30, 35]);
   assert.ok(targetOptions(40, false).includes(40) && targetOptions(40, false).includes(27.5));
+});
+
+test("a move says what happened to the status and grade; back in a semester that is over, the course gets back what it had", () => {
+  const at = (term, status, grade, id = "i1") => ({ item_id: id, code: "01904", start_term: term, status, ...(grade == null ? {} : { grade }) });
+  const of = (...items) => ({ ...plan, items });
+  const move = (item, to, versions = [], locale = "en") => moveChange(dictionaries[locale].plan.client, (t) => termName(t, locale), item, to, { inside: (t) => termIn(t, locale), now, versions: versions.map((p) => ({ plan: p })) });
+  const old = "2025-autumn";
+  const next = "2027-autumn";
+  // To a term that has not begun: planned, and what is gone is named.
+  assert.equal(move(at(old, "passed", 12), next).said, "01904 moved to autumn 2027. It is planned again, without its grade 12.");
+  assert.equal(move(at(old, "failed", 0), next, [], "da").said, "01904 er flyttet til efteråret 2027. Det er planlagt igen, uden karakteren 00.");
+  assert.equal(move(at(old, "failed"), next).said, "01904 moved to autumn 2027. It is planned again, no longer “Failed”.");
+  assert.equal(move(at("2026-autumn", "enrolled"), next).said, "01904 moved to autumn 2027. It is planned again.");
+  assert.equal(move(at("2028-autumn", "planned"), next).said, "01904 moved to autumn 2027");
+  // And back: exactly what it was, failed too.
+  for (const was of [at(old, "failed", 0), at(old, "failed"), at(old, "passed", 12)]) {
+    const there = move(was, next).edit(of(was));
+    const back = move(there.items[0], old, [of(was), there]);
+    assert.deepEqual(back.edit(there).items[0], was);
+  }
+  const failed = at(old, "failed", 0);
+  const there = move(failed, next).edit(of(failed));
+  assert.equal(move(there.items[0], old, [of(failed), there]).said, "01904 moved to autumn 2025. It is “Failed” again, with the grade 00.");
+  // Never taken before: it counts as passed, and that is said.
+  assert.equal(move(at(next, "planned"), old).said, "01904 moved to autumn 2025. It counts as passed.");
+  // Taken out and added again it is still the same course; a second attempt beside the first one is another.
+  const again = at(next, "planned", null, "i7");
+  assert.equal(move(again, old, [of(failed), of(again)]).edit(of(again)).items[0].status, "failed");
+  assert.equal(move(again, "2026-spring", [of(failed, again)]).edit(of(failed, again)).items[1].status, "passed");
+  // Between two terms that are over nothing changes.
+  assert.equal(move(failed, "2026-spring").said, "01904 moved to spring 2026");
+  assert.deepEqual(move(failed, "2026-spring").edit(of(failed)).items[0], { ...failed, start_term: "2026-spring" });
+});
+
+test("what changed between two versions of a plan: where the focus goes after Undo and Redo", () => {
+  const moved = { ...plan, items: [{ ...first, start_term: "2028-spring" }] };
+  assert.deepEqual(changedItem(moved, plan), { id: "i1", term: "2027-autumn", gone: false });
+  assert.deepEqual(changedItem({ ...plan, items: [] }, plan), { id: "i1", term: "2027-autumn", gone: false });
+  assert.deepEqual(changedItem(plan, { ...plan, items: [] }), { id: "i1", term: "2027-autumn", gone: true });
+  assert.deepEqual(changedItem(plan, { ...plan, items: [{ ...first, status: "passed", grade: 7 }] }), { id: "i1", term: "2027-autumn", gone: false });
+  const thesis = { start_term: "2028-spring", ects: 30 };
+  assert.deepEqual(changedItem(plan, { ...plan, thesis }), { id: "thesis", term: "2028-spring", gone: false });
+  assert.deepEqual(changedItem({ ...plan, thesis }, plan), { id: "thesis", term: "2028-spring", gone: true });
+  assert.equal(changedItem(plan, { ...plan, title: "Other" }), null);
 });

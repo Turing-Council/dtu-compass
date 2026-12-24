@@ -28,11 +28,11 @@ function Dots({ item, label, ...props }: { item: string; label: string } & Compo
 
 /** What a course or the thesis can do from its menu and from the plan checks, with the focus where it belongs afterwards. */
 export function useItemActions() {
-  const { s, tn, tin, apply, say, place } = usePlannerState();
+  const { s, tn, tin, active, apply, say, place } = usePlannerState();
   const onPhone = (term: string) => place.setTerm(intakeOf(term)); // only one semester shows there: go with the course
   return {
     move(item: Item, to: string) {
-      apply(moveChange(s, tn, item, to, { inside: tin }));
+      apply(moveChange(s, tn, item, to, { inside: tin, versions: active?.versions.slice(0, active.cursor + 1) }));
       onPhone(to);
       aimFocus(() => menuOf(item.item_id));
     },
