@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
+from functools import lru_cache
 from statistics import mean, median
 from typing import Literal
 
@@ -63,6 +64,7 @@ METRIC_LIMITS: Mapping[LevelMetric, MetricLimits] = {
 }
 
 
+@lru_cache(maxsize=8192)  # filters ask for every course's number on every search
 def shown(value: float, metric: LevelMetric) -> float:
     """The number as the page shows it: rounded half up on its decimal digits.
 
