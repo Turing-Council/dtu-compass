@@ -49,6 +49,7 @@ for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
     await openWith(page, "Actions", menu);
     const off = menu.getByRole("menuitem", { name: "Add my grade You can do this when the exam is over." });
     await expect(off).toHaveAttribute("aria-disabled", "true");
+    await off.hover(); // waits until the sheet has stopped sliding up: a forced click does not, and then the row may still be below the screen
     await off.click({ force: true });
     await expect(menu).toBeVisible();
     await menu.getByRole("menuitem", { name: "Delete this plan" }).click();

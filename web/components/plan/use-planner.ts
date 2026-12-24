@@ -86,16 +86,29 @@ export type PlannerState = {
   showTerm: (term: string) => void;
 };
 
+/** What opens over the page (and the guards around it that catch the Tab key). */
+const OVER_PAGE = "[role=dialog], [role=alertdialog], [role=menu], [data-base-ui-focus-guard]";
+
 /** The one open window and where the focus goes after it. `drop` closes it because another plan is on the screen. */
 function usePlanWindow() {
   const [shown, setShown] = useState<PlanWindow | null>(null);
   const back = useRef<HTMLElement | null>(null);
   const closed = useRef(false); // by closeWindow: the focus is still to be moved
   const dropped = useRef(false);
+  // The last thing on the page itself that had the focus: a window opened from another window or a sheet goes back there,
+  // the button in that one is gone by then.
+  const onPage = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const note = ({ target }: FocusEvent) => {
+      if (target instanceof HTMLElement && !target.closest(OVER_PAGE)) onPage.current = target;
+    };
+    document.addEventListener("focusin", note);
+    return () => document.removeEventListener("focusin", note);
+  }, []);
 
   function openWindow(next: PlanWindow, to?: HTMLElement | null) {
     const focused = document.activeElement === document.body ? null : (document.activeElement as HTMLElement | null); // <body> is nothing to go back to
-    back.current = focusAfterWindow(shown ? back.current : null, to, focused);
+    back.current = focusAfterWindow(shown ? back.current : null, to, focused?.closest(OVER_PAGE) ? onPage.current : focused);
     closed.current = dropped.current = false;
     setShown(next);
   }
