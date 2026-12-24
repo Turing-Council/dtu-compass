@@ -1,4 +1,4 @@
-import { ArrowLeftIcon } from "lucide-react";
+import { ChevronLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { TextLink } from "@/components/ui/text-link";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ export function PageHead({ title, text, back, children, className }: { title: Re
     <header className={cn("flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between lg:gap-6", className)}>
       <div className="flex min-w-0 flex-col gap-2">
         {back && (
-          <TextLink href={back.href} size="sm" startIcon={<ArrowLeftIcon aria-hidden strokeWidth={1.75} />} className="w-fit">
+          <TextLink href={back.href} size="sm" startIcon={<ChevronLeftIcon aria-hidden strokeWidth={1.75} />} className="w-fit">
             {back.text}
           </TextLink>
         )}
