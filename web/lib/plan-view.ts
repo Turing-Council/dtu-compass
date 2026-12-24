@@ -21,6 +21,12 @@ export function itemShares(i: Item, info: Info): Map<string, number> {
   return out;
 }
 
+/** Shares of a course over its terms add up to 9.999…: one decimal is all that is shown. */
+const round = (n: number) => Math.round(n * 10) / 10;
+
+/** The ECTS of the courses that are passed. */
+export const passedEcts = (plan: Plan, info: Info) => round(plan.items.filter((i) => i.status === "passed").reduce((sum, i) => sum + [...itemShares(i, info).values()].reduce((a, b) => a + b, 0), 0));
+
 /**
  * The timeline's terms and ECTS per term: the check's numbers when we have them, otherwise our own sum from the cached
  * course details. `goal`: the per-semester target times the main terms shown (the header's dial).
@@ -33,7 +39,7 @@ export function summary(plan: Plan, local: LocalPlan, info: Info, checked: Check
     for (const i of plan.items) for (const [t, n] of itemShares(i, info)) ects.set(t, (ects.get(t) ?? 0) + n);
     if (plan.thesis) ects.set(plan.thesis.start_term, (ects.get(plan.thesis.start_term) ?? 0) + plan.thesis.ects);
   }
-  const total = [...ects.values()].reduce((a, b) => a + b, 0);
+  const total = round([...ects.values()].reduce((a, b) => a + b, 0));
   const semesters = terms.filter(isMain).length;
   return { terms, ects, total, semesters, goal: plan.ects_target * semesters };
 }
@@ -113,7 +119,7 @@ export const teachingOver = (term: string, now: Date) => passed(term, now, 1);
 export const semesterGroups = (terms: string[]) => [...new Set(terms.map(semesterOf))].map((sem) => terms.filter((t) => semesterOf(t) === sem));
 
 /** A semester's ECTS: all its terms together. `term`: any term of it. */
-export const semesterEcts = (ects: Map<string, number>, term: string) => [...ects].filter(([t]) => semesterOf(t) === semesterOf(term)).reduce((a, [, n]) => a + n, 0);
+export const semesterEcts = (ects: Map<string, number>, term: string) => round([...ects].filter(([t]) => semesterOf(t) === semesterOf(term)).reduce((a, [, n]) => a + n, 0));
 
 /** The 3-week period after the next main term: adding a semester shows its main term and its January or June. */
 export function nextSemesterEnd(last: string): string {

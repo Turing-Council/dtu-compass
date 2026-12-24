@@ -3,13 +3,14 @@
 import { useEffect, useRef } from "react";
 import { PAGE_BODY } from "@/components/page-body";
 import { PageHead } from "@/components/page-head";
-import { Signal, type SignalKind } from "@/components/signal";
+import type { SignalKind } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import type { Plan } from "@/lib/plan";
 import { previewLines } from "@/lib/plan-import";
 import { ectsText, fill, type Locale, plural, type S } from "@/lib/plan-text";
 import type { Info } from "@/lib/plan-view";
 import { planEcts } from "@/lib/plan-words";
+import { CheckRow } from "./check-row";
 
 export type PreviewRow = { kind: SignalKind; title: string; text?: string };
 
@@ -53,13 +54,7 @@ export function ImportPreview({ s, locale, back, plan, info, rows, note, adding,
         </div>
         <ul>
           {rows.map((r, n) => (
-            <li key={n} className={`flex items-center gap-3.5 border-t px-4 py-3.5 lg:px-5 ${r.kind === "problem" ? "bg-bad-surface" : ""}`}>
-              <Signal kind={r.kind} />
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5 [overflow-wrap:anywhere]">
-                <p className="text-body font-semibold">{r.title}</p>
-                {r.text && <p className="text-detail text-muted-foreground">{r.text}</p>}
-              </div>
-            </li>
+            <CheckRow key={n} {...r} />
           ))}
         </ul>
         <p role="status" className="border-t px-4 py-3.5 text-detail text-muted-foreground empty:hidden lg:px-6">

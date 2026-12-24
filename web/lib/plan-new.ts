@@ -1,4 +1,4 @@
-// New plans (ACC-01, I-5): blank, from pasted text, from a link and the first visit's example. Pure: no framework, no
+// New plans (ACC-01, I-5): from pasted text and the first visit's example. Pure: no framework, no
 // clock (callers pass the start terms).
 import type { CourseInfo } from "../app/(site)/plan/actions.ts";
 import { addTerms, cleanPlan, mainTerms, ordinal, type Plan, type Status } from "./plan.ts";
@@ -6,14 +6,6 @@ import { START_OPTIONS } from "./programme.ts";
 
 /** Starts the student can pick: the next autumn and spring terms from `first` (the coming term, `defaultStart`). */
 export const startOptions = (first: string) => mainTerms(first, START_OPTIONS);
-
-/** The terms a plan's courses start in, in time order (the preview). */
-export const planTerms = (plan: Plan) => [...new Set(plan.items.map((i) => i.start_term))].sort((a, b) => ordinal(a) - ordinal(b));
-
-export const blankPlan = (title: string, untitled: string, programme: string | null, start: string): Plan => ({ title: title.trim() || untitled, programme, start_term: start, ects_target: 30, items: [] });
-
-/** A blank plan's first term after the programme fields change: an intake stays, anything else must be a start option. */
-export const blankStart = (v: { programme: string | null; start_term: string }, options: string[]) => (v.programme || options.includes(v.start_term) ? v.start_term : options[0]);
 
 /** A studieplan paste's rows (parse_study_planner_text) as a new plan; a row without a term goes in `start`. */
 export function pastedPlan(rows: { code: string; term: string | null; status: Status; grade: number | null }[], title: string, start: string): { plan: Plan; noTerm: boolean } | null {

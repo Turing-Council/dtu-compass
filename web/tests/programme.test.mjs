@@ -200,12 +200,10 @@ test("curriculum codes and item tags come from the check's requirements", () => 
   assert.deepEqual(itemCategories(null), {});
 });
 
-test("the two programme issues and the picker are worded from facts in English and Danish", () => {
-  for (const [s, cap, beng] of [[en, "ECTS of bachelor-level", "BEng"], [da, "ECTS bachelorkurser", "BEng"]]) {
-    const capped = say(s, "i_bsc_elective_cap", { code: "01005", n: 7.5, target: 10 });
-    assert.ok(capped.startsWith("01005 (7.5 ECTS)") && capped.includes(`10 ${cap}`), capped);
-    assert.ok(say(s, "i_beng_not_allowed", { code: "BE001" }).includes(beng));
-    for (const key of ["prog_mscProgramme", "prog_intake", "prog_noProgramme"]) assert.ok(s[key], key);
+test("the two programme issues and the parts have words in English and Danish", () => {
+  for (const s of [en, da]) {
+    assert.ok(say(s, "c_capText", { n: 10 }).includes("10 ECTS"));
+    assert.ok(s.c_bengText);
     for (const kind of ["foundation", "programme", "elective", "thesis"]) assert.ok(s[`part_${kind}`] && s[`short_${kind}`], kind);
   }
 });

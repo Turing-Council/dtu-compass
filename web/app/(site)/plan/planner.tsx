@@ -33,9 +33,10 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isMain, type Plan, semesterOf } from "@/lib/plan";
 import { keepChange } from "@/lib/plan-changes";
+import { aboutPlan } from "@/lib/plan-form";
 import type { CheckRow } from "@/lib/plan-rows";
-import { ectsText, fill, programmeText, type S, termShort } from "@/lib/plan-text";
-import { itemTerms, MAX_SEMESTERS, nextSemesterEnd, semesterEcts, semesterGroups, summary, termStarted } from "@/lib/plan-view";
+import { ectsText, fill, type S, termShort } from "@/lib/plan-text";
+import { itemTerms, MAX_SEMESTERS, nextSemesterEnd, passedEcts, semesterEcts, semesterGroups, summary } from "@/lib/plan-view";
 import { itemCategories, type Programme } from "@/lib/programme";
 import { AccountImport } from "./account-import";
 
@@ -115,27 +116,15 @@ function PlanView({ a }: { a?: AssistantStrings }) {
   );
 }
 
-/** "MSc in …, started autumn 2026" */
-function useAbout() {
-  const { s, programmes, tin } = usePlannerState();
-  return (plan: Plan, now: Date) => {
-    const known = programmes.find((p) => p.code === plan.programme);
-    const start = fill(termStarted(plan.start_term, now) ? s.startedIn : s.startsIn, { term: tin(plan.start_term) });
-    const what = known ? fill(s.mscIn, { name: known.name }) : plan.programme ? programmeText(plan.programme) : null;
-    return what ? `${what}, ${start}` : start.charAt(0).toUpperCase() + start.slice(1);
-  };
-}
-
 /** The plan is here, but not one of its courses could be loaded: its name, and the ways on. */
 function NoCourseData({ plan }: { plan: Plan }) {
-  const { s, courseData, account } = usePlannerState();
-  const about = useAbout();
+  const { s, courseData, account, programmes, locale } = usePlannerState();
   const [now] = useState(() => new Date());
   return (
     <div className={`${PAGE} flex flex-col gap-10 pt-6 pb-(--page-end) lg:pt-10`}>
       <div className="flex flex-col gap-1">
         <h1 className="text-title [overflow-wrap:anywhere]">{plan.title || s.untitled}</h1>
-        <p className="text-body text-muted-foreground">{about(plan, now)}</p>
+        <p className="text-body text-muted-foreground">{aboutPlan(s, programmes, plan, now, locale)}</p>
       </div>
       <PlanMessages />
       <div role="alert" className="flex flex-col items-start gap-2">
@@ -160,7 +149,6 @@ function OpenPlan() {
   const { plan, active } = useOpenPlan();
   const { terms, semesters, term, total, rules, now } = usePlanTerms();
   const wide = useMedia(WIDE);
-  const about = useAbout();
   const [parts, setParts] = useState(false);
   const [sheet, setSheet] = useState<{ row: CheckRow; open: boolean } | null>(null);
 
@@ -173,7 +161,7 @@ function OpenPlan() {
   // The server's sums when they are about this plan, else our own from the course facts.
   const fresh = check.key === sharedKey ? check.result : null;
   const { ects, total: planned, goal } = summary(plan, active, info, fresh);
-  const passed = [...summary({ ...plan, thesis: null, items: plan.items.filter((i) => i.status === "passed") }, active, info, null).ects.values()].reduce((x, y) => x + y, 0);
+  const passed = passedEcts(plan, info);
   const category = itemCategories(rules);
   const groups = semesterGroups(terms);
   const isEmpty = !plan.items.length && !plan.thesis;
@@ -181,7 +169,7 @@ function OpenPlan() {
   // One problem of the semester that shows stands over the page on a phone, and beside the timetable.
   const here = checks.rows.filter((r) => r.kind === "problem" && r.term && semesterOf(r.term) === semesterOf(term));
   const mark = (t: string): SemesterTab["mark"] => (checks.rows.some((r) => r.kind === "problem" && r.term && semesterOf(r.term) === semesterOf(t)) ? "problem" : semesterEcts(ects, t) > plan.ects_target + 5 ? "warning" : null);
-  const tabs: SemesterTab[] = semesters.map((t) => ({ term: t, title: state.tn(t), short: termShort(t, locale), ects: Math.round(semesterEcts(ects, t) * 10) / 10, target: plan.ects_target, mark: mark(t) }));
+  const tabs: SemesterTab[] = semesters.map((t) => ({ term: t, title: state.tn(t), short: termShort(t, locale), ects: semesterEcts(ects, t), target: plan.ects_target, mark: mark(t) }));
 
   const add = (t: string) => openWindow({ kind: "add", term: t });
   const last = semesters.at(-1);
@@ -240,7 +228,7 @@ function OpenPlan() {
         <PlanHead
           name={name}
           status={status}
-          about={<span>{about(plan, now)}</span>}
+          about={<span>{aboutPlan(s, programmes, plan, now, locale)}</span>}
           aboutAction={
             canChange && (
               <button type="button" onClick={() => openWindow({ kind: "edit" })} className="hit-pad min-h-6 rounded-xs text-button text-link underline-offset-4 hover:underline">
@@ -259,7 +247,7 @@ function OpenPlan() {
             </>
           }
           rules={rules}
-          ects={{ planned: Math.round(planned * 10) / 10, passed, total, goal }}
+          ects={{ planned: planned, passed, total, goal }}
           programme={!!plan.programme}
           loading={loading}
           onSeeAll={rules ? () => setParts(true) : undefined}

@@ -9,10 +9,11 @@ import { toast } from "@/components/toast";
 import { useLater } from "@/components/use-later";
 import { latest } from "@/lib/latest";
 import { defaultStart, type Plan, readImport } from "@/lib/plan";
-import { previewFindings } from "@/lib/plan-checks";
 import { freeTerm, hasResults, linkPart, noTermRow, takeOver } from "@/lib/plan-import";
 import { pastedPlan } from "@/lib/plan-new";
-import { fill, issueText, plural } from "@/lib/plan-text";
+import { planRows } from "@/lib/plan-rows";
+import { fill, plural } from "@/lib/plan-text";
+import { degreeTotal, planTerms } from "@/lib/plan-view";
 import { isFailed } from "./api";
 import { ImportForm, type ImportProblem } from "./import-form";
 import { ImportPreview, type PreviewRow } from "./import-preview";
@@ -131,7 +132,7 @@ export function ImportPlan() {
 
 /** A plan that was read, with its courses' facts and its check, and the way into the student's plans. */
 function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () => void }) {
-  const { s: parts, w: s, locale, prefix, tn, programmes, online, full, addPlan } = usePlannerState();
+  const { s: parts, w: s, locale, prefix, programmes, online, full, addPlan } = usePlannerState();
   const { info } = useCourseInfo(plan, online);
   const { check, sharedKey } = usePlanCheck(plan, online);
   const router = useRouter();
@@ -163,11 +164,12 @@ function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () 
   }
 
   const rows = useMemo(() => {
-    const { found } = previewFindings(checked);
+    const terms = planTerms(plan, info, { total: degreeTotal(plan, checked?.requirements) });
+    const found = planRows(checked?.issues ?? [], new Set(), { s: parts, locale, plan, info, terms, now: new Date() }).filter((r) => r.kind !== "tip");
     const extra = noTermRow(s, noTerm, term, locale);
-    const all: PreviewRow[] = found.map((i, n) => ({ kind: i.severity === "error" ? "problem" : "warning", title: issueText(parts, locale, tn, i), text: n === 0 ? s.fixLater : undefined }));
+    const all: PreviewRow[] = found.map((r, n) => ({ kind: r.kind, title: r.title, text: n === 0 ? `${r.text} ${s.fixLater}`.trim() : r.text }));
     return [...all.slice(0, MOST_ROWS), ...(all.length > MOST_ROWS ? [{ kind: "tip" as const, title: plural(s, "previewMore", all.length - MOST_ROWS) }] : []), ...(extra ? [{ kind: "warning" as const, ...extra }] : [])];
-  }, [checked, noTerm, term, s, parts, locale, tn]);
+  }, [checked, noTerm, term, s, parts, locale, plan, info]);
 
   const known = plan.items.every((i) => info[i.code]) || !!checked || stuck;
   if (link && !known)
