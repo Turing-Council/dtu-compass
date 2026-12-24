@@ -11,6 +11,21 @@ async function templatePlan(page: Page) {
   await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
 }
 
+/** The focused field looks different without the focus. The caret does not count: `screenshot` hides it. */
+async function focusShows(page: Page) {
+  const at = await page.evaluateHandle(() => document.activeElement as HTMLElement);
+  const box = (await at.boundingBox())!;
+  const size = page.viewportSize()!;
+  const [x, y] = [Math.max(0, box.x - 12), Math.max(0, box.y - 12)];
+  const clip = { x, y, width: Math.min(size.width - x, box.width + 24), height: Math.min(size.height - y, box.height + 24) };
+  const look = () => page.screenshot({ clip, animations: "disabled" });
+  const on = await look();
+  await at.evaluate((el) => el.blur());
+  const off = await look();
+  await at.evaluate((el) => el.focus());
+  return !on.equals(off);
+}
+
 const J1 = ["/", "/search?q=algorithms", "/course/00105", "/da/course/00105", "/search", "/plan", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"];
 
 test.describe("keyboard", () => {
@@ -47,10 +62,11 @@ test.describe("keyboard", () => {
           const over = getComputedStyle(el, "::after");
           const ring = outlined(cs) || (over.content !== "none" && over.position === "absolute" && outlined(over));
           const name = `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30)}"`;
-          return { name, ring, onscreen: b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight, label: !!(el.getAttribute("aria-label") || el.textContent?.trim() || (el as HTMLInputElement).labels?.length || el.getAttribute("aria-labelledby")) };
+          return { name, ring, input: el.matches("input"), onscreen: b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight, label: !!(el.getAttribute("aria-label") || el.textContent?.trim() || (el as HTMLInputElement).labels?.length || el.getAttribute("aria-labelledby")) };
         });
         if (!r) return expect(problems).toEqual([]); // reached the end of the page
-        if (!r.ring) problems.push(`no focus ring: ${r.name}`);
+        // A field in a box has the ring on the box, a slider on its handle: there the picture has to change with the focus.
+        if (!r.ring && !(r.input && (await focusShows(page)))) problems.push(`no focus ring: ${r.name}`);
         if (!r.onscreen) problems.push(`focus off screen: ${r.name}`);
         if (!r.label) problems.push(`no name: ${r.name}`);
       }

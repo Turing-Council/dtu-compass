@@ -14,7 +14,7 @@ const chips = (page: Page) => page.getByRole("list", { name: "Chosen filters" })
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 async function press(page: Page, code: string, item: string) {
   await page.getByRole("button", { name: `More about ${code}` }).click();
-  await page.getByRole("menuitem", { name: item }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
 }
 const group = (page: Page, name: string): Locator => page.getByRole("group", { name });
 
@@ -86,11 +86,11 @@ test.describe("searching", () => {
 
   test("a filter this link has wrong is left out, said once, and the address is corrected", async ({ page }) => {
     await hydrated(page, "/search?q=algorithms&level=XX");
-    await expect(page.getByText("One filter in this link is not valid")).toBeVisible();
+    await expect(page.getByText("One filter in this link is not valid", { exact: true })).toBeVisible();
     await expect(heading(page)).toHaveText("2 courses");
     await expect(page).toHaveURL(/\/search\?q=algorithms$/);
     await page.getByRole("button", { name: "Close the message" }).click();
-    await expect(page.getByText("One filter in this link is not valid")).toHaveCount(0);
+    await expect(page.getByText("One filter in this link is not valid", { exact: true })).toHaveCount(0);
   });
 });
 
@@ -178,9 +178,13 @@ test.describe("filters and order", () => {
 test("Show more adds the next courses below and goes to the first of them", async ({ page }) => {
   await hydrated(page, "/search");
   await expect(cards(page)).toHaveCount(24);
-  await page.getByRole("button", { name: /^Show \d+ more$/ }).click();
-  await expect.poll(() => cards(page).count()).toBeGreaterThan(24);
+  await page.getByRole("link", { name: "Show 24 more" }).click();
+  await expect(cards(page)).toHaveCount(48);
   await expect(cards(page).nth(24)).toBeFocused();
+  await page.getByRole("link", { name: "Show 6 more" }).click();
+  await expect(cards(page)).toHaveCount(54);
+  await expect(cards(page).nth(48)).toBeFocused();
+  await expect(page).toHaveURL(/\/search$/);
   await expect(page.getByText(/^That’s all \d+ courses$/)).toBeVisible();
   const codes = await page.locator("[data-card-menu]").evaluateAll((all) => all.map((b) => b.getAttribute("data-card-menu")));
   expect(new Set(codes).size).toBe(codes.length);
@@ -190,7 +194,7 @@ test.describe("courses like these", () => {
   test("the list opens courses, each says which one it needs; what is nearest to one of them says so (REC-01, REC-08)", async ({ page }) => {
     await hydrated(page, "/search?like=00105&like=00700");
     await expect(heading(page)).toHaveText("More like 00105 and 00700");
-    await expect(page.getByText("Closest courses first")).toBeVisible();
+    await expect(page.getByText("Closest courses first", { exact: true })).toBeVisible();
     await expect(cards(page)).toHaveCount(10);
     await expect(page.getByText(/^Most like 00(105|700)$/).first()).toBeVisible();
     await expect(page.getByText(/^Showing the 10 closest courses$/)).toBeVisible();

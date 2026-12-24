@@ -1,9 +1,17 @@
 import Link from "next/link";
+import type { MouseEvent } from "react";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { countText, fill } from "@/lib/format";
 import type { PartLabels } from "@/lib/i18n";
 
 type Labels = Pick<PartLabels, "showing" | "showMore" | "loading" | "loadProblem" | "tryAgain" | "all" | "allAtOnce" | "closest" | "showMoreShort" | "tag">;
+
+/** A plain press adds the courses here; a press for a new tab or window stays the browser's. */
+function stay(e: MouseEvent, then?: () => void) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  then?.();
+}
 
 /**
  * The end of a list of courses: how many are shown, and the next ones. `href` is a normal link to the next part, so it
@@ -43,14 +51,14 @@ export function ListEnd({
       <p role="status" className="text-detail text-muted-foreground tabular-nums">
         {state === "problem" ? labels.loadProblem : closest ? countText(shown, labels.closest, labels.tag) : done ? countText(total, atOnce ? labels.allAtOnce : labels.all, labels.tag) : fill(labels.showing, { n: n(shown), total: n(total) })}
       </p>
-      {done ? null : onMore ? (
+      {done ? null : href ? (
+        <Link prefetch={false} scroll={false} href={href} className={cls} aria-disabled={state === "loading" || undefined} onClick={onMore && ((e) => stay(e, state === "loading" ? undefined : onMore))}>
+          {word}
+        </Link>
+      ) : onMore ? (
         <button type="button" className={cls} disabled={state === "loading"} onClick={onMore}>
           {word}
         </button>
-      ) : href ? (
-        <Link prefetch={false} scroll={false} href={href} className={cls}>
-          {word}
-        </Link>
       ) : null}
     </div>
   );

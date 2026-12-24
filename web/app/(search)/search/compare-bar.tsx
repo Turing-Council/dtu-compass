@@ -79,7 +79,8 @@ export function BottomBars() {
             ))}
           </ul>
           {/* On a phone the codes open the comparison, where courses are taken out. */}
-          <a href={href} aria-label={fill(t.open, { codes: codes.join(", ") })} className="flex min-w-0 flex-1 flex-col rounded-xs lg:hidden">
+          <a href={href} className="flex min-w-0 flex-1 flex-col rounded-xs lg:hidden">
+            <span className="sr-only">{t.title} </span>
             <span className="truncate text-detail font-semibold tabular-nums">{codes.join(", ")}</span>
             <span className="text-small text-muted-foreground">{room}</span>
           </a>

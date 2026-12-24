@@ -66,7 +66,7 @@ export function SearchField({ label, placeholder, placeholderShort, clear }: { l
           autoComplete="off"
           enterKeyHint="search"
           maxLength={500}
-          className="peer h-full min-w-0 flex-1 bg-transparent text-control-lg focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="peer h-full min-w-0 flex-1 bg-transparent text-control-lg focus-visible:outline-transparent [&::-webkit-search-cancel-button]:hidden"
         />
         {/* Two lengths of one placeholder; the field's name says the same. */}
         <span aria-hidden className="pointer-events-none absolute left-0 hidden max-w-full truncate text-control-lg text-muted-foreground peer-placeholder-shown:block">

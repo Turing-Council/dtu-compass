@@ -567,7 +567,6 @@ const en = {
       tooMany: "You can compare 4 courses at a time. Take one out first.",
       added: "{code} added, {n} of 4",
       removed: "{code} taken out, {n} of 4",
-      open: "Compare {codes}",
     },
   },
   plan: {
@@ -2045,7 +2044,6 @@ const da: Dict = {
       tooMany: "Du kan sammenligne 4 kurser ad gangen. Tag et ud først.",
       added: "{code} tilføjet, {n} af 4",
       removed: "{code} taget ud, {n} af 4",
-      open: "Sammenlign {codes}",
     },
   },
   plan: {
