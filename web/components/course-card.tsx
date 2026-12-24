@@ -138,7 +138,7 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
           )}
         </p>
       </div>
-      <div className="mt-1 flex min-h-[4.5rem] items-end justify-between gap-3 border-t pt-2 max-lg:hidden">
+      <div className={`mt-1 min-h-[4.5rem] items-end gap-3 border-t pt-2 max-lg:hidden ${view === "pass_fail" ? "grid grid-cols-[auto_1fr]" : "flex justify-between"}`}>
         {view === "shown" ? (
           <>
             {counts && <GradeBars counts={counts} labels={labels} />}
@@ -152,7 +152,7 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
           </>
         ) : view === "pass_fail" ? (
           <>
-            {/* On a narrow card the words wrap and the tag goes above the number, which keeps its line and its label. */}
+            {/* No room for both: first the tag goes above the number, then the words wrap. The number keeps its line and its label. */}
             <p className="text-detail text-muted-foreground">{labels.passFail}</p>
             <div title={students} className="flex flex-col items-end text-right tabular-nums">
               <p className="flex flex-wrap items-center justify-end gap-x-2">

@@ -131,5 +131,7 @@ test("pass or fail on a computer: the words on the left stay on one line beside 
     expect(box.x + box.width).toBeLessThanOrEqual(tag.x); // and do not lie on the other side
     const pass = (await card.getByText(below, { exact: true }).filter({ visible: true }).boundingBox())!;
     expect(pass.y).toBeGreaterThanOrEqual(tag.y + tag.height - 4);
+    const edge = (await card.boundingBox())!;
+    for (const right of [tag.x + tag.width, pass.x + pass.width]) expect(right).toBeLessThan(edge.x + edge.width); // nothing leaves the card
   }
 });
