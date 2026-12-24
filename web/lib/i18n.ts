@@ -1313,7 +1313,7 @@ const da: Dict = {
     andMore: "{codes} og {n} mere",
     and: "{a} og {b}",
     try: "Prøv",
-    examples: ["let arbejdsbyrde i foråret", "noget med robotter", "maskinlæring, ikke om fredagen"],
+    examples: ["let arbejdsbyrde, forår", "noget med robotter", "maskinlæring, ikke om fredagen"],
     understood: "Forstået som",
     asWords: "{words}: søg efter ordene i stedet",
     workload: "Arbejdsbyrde",

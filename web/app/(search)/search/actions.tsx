@@ -110,7 +110,8 @@ export async function quickSearch(text: unknown, off: unknown): Promise<Quick | 
     const [res, thresholds, i18n] = await Promise.all([find(state, QUICK_ROWS), getThresholds(), getI18n()]);
     let word: string | null = null;
     if (res.total === 0) {
-      const single = [...new Set(words.split(/[\s,.;:!?]+/).filter((w) => w.length > 2))].filter((w) => w !== words).slice(0, 4);
+      // A word that was read as a filter says nothing on its own ("light").
+      const single = [...new Set((intent.query ?? words).split(/[\s,.;:!?]+/).filter((w) => w.length > 2))].filter((w) => w !== words).slice(0, 4);
       const totals = await Promise.all(single.map((w) => find({ q: [w] }, 1).then((r) => r.total, () => 0)));
       word = single[totals.findIndex((n) => n > 0)] ?? null;
     }
