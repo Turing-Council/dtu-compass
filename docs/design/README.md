@@ -2,10 +2,6 @@
 
 DTU Compass is a Turing Council product, so the authority is the TC brand book v1.0 (`Turing-Council/brand-kit`). This page is the short version for people building the web app. The live reference is `/styleguide` (not indexed).
 
-> **A new design is drawn and decided** (23 December 2026). To build it, start with
-> [the code handoff notes](2026-12-23-code-handoff.md); the decisions are in its part 11. This page and
-> [`DESIGN.md`](../../DESIGN.md) describe the site of today and change together with the code (ADR-016).
-
 ![Home, dark theme, 1440 px](img/home-1440-dark.png)
 
 ![Home, light theme, 1440 px](img/home-1440-light.png)

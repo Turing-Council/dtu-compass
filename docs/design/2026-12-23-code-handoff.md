@@ -1,5 +1,8 @@
 # Code handoff: building the new design (23 Dec 2026)
 
+> **Built** (24 December 2026) on the branch `feat/frontend-rework`. These notes are the plan it was built from. Where they and
+> the code differ, the code and its `docs/design/README.md` are right.
+
 For whoever writes the new frontend, person or AI agent. Line numbers are from commit `9bb0a43`; web paths are under `web/`.
 Read `AGENTS.md`, `web/AGENTS.md` (this Next.js differs from older ones) and the requirement IDs you touch first.
 
