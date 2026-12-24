@@ -218,6 +218,18 @@ test.describe("planner", () => {
     await expect(all).toBeFocused();
   });
 
+  test("Find courses of a rule lists the courses of that rule only; the filter can be taken away (PLAN-13)", async ({ page }) => {
+    await openPlans(page, [planOf("Master", [], { programme: "msc-computer-science-and-engineering" })]);
+    await page.getByRole("button", { name: "See all" }).click();
+    await page.getByRole("dialog", { name: "Parts of your degree" }).getByRole("button", { name: "Find courses , Project" }).click();
+    const add = page.getByRole("dialog", { name: /^Add to / });
+    const found = add.getByRole("list", { name: "Search" }).getByRole("listitem");
+    await expect(found).toHaveCount(1);
+    await expect(found).toContainText("00105");
+    await add.getByRole("button", { name: "Remove the filter Project" }).click();
+    await expect(found).not.toHaveCount(1);
+  });
+
   test("a programme or start without rules says so (PLAN-13)", async ({ page }) => {
     await openPlans(page, [planOf("Early", [item("00101", "2023-autumn")], { start_term: "2023-autumn", programme: "msc-computer-science-and-engineering" })]);
     await expect(page.getByText("We have no degree rules for this programme yet, so parts are not shown.")).toBeVisible();

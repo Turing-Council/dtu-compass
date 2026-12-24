@@ -298,10 +298,10 @@ function OpenPlan() {
           rules={rules}
           onFind={
             canChange
-              ? (part) => {
+              ? (part, rule) => {
                   setParts(false);
                   const next = semesters.find((t) => semesterEcts(ects, t) < plan.ects_target && !(semesterOf(t) < semesterOf(term))) ?? term;
-                  openWindow(part === "thesis" ? { kind: "add", term: thesisTerm ?? last ?? term, tab: "thesis" } : { kind: "add", term: next, only: part });
+                  openWindow(part === "thesis" ? { kind: "add", term: thesisTerm ?? last ?? term, tab: "thesis" } : { kind: "add", term: next, only: part, rule });
                 }
               : undefined
           }

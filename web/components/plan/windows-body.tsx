@@ -84,7 +84,8 @@ function Add({ plan, what, ...props }: OfPlan & { what: Extract<PlanWindow, { ki
   const online = useConnected();
   const parts = rulesOf(check.result, plan);
   const kinds = itemCategories(parts);
-  const codes = parts?.categories.filter((c) => c.kind === what.only).flatMap((c) => c.groups.flatMap((g) => g.codes)) ?? [];
+  const groups = parts?.categories.find((c) => c.kind === what.only)?.groups ?? [];
+  const rule = groups.find((g) => g.id === what.rule);
   const term = termIn(what.term, locale);
   const add = (change: Change, said: string) => {
     if (!props.open) return;
@@ -100,7 +101,7 @@ function Add({ plan, what, ...props }: OfPlan & { what: Extract<PlanWindow, { ki
       info={info}
       term={what.term}
       tab={what.tab}
-      part={what.only && { kind: what.only, codes: [...new Set(codes)] }}
+      part={what.only && { name: rule?.label ?? w[`part_${what.only}`], codes: [...new Set((rule ? [rule] : groups).flatMap((g) => g.codes))] }}
       categories={Object.fromEntries(plan.items.flatMap((i) => (kinds[i.item_id] ? [[i.code, kinds[i.item_id]]] : [])))}
       msc={programmes.some((p) => p.code === plan.programme)}
       online={online}

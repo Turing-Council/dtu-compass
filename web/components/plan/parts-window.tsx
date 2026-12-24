@@ -5,13 +5,16 @@ import { Window } from "@/components/ui/dialog";
 import { type CategoryKind, type CategoryProgress, groupRule, type Requirements, ringCategories } from "@/lib/programme";
 import { PartRow } from "./part-row";
 
-/** "Parts of your degree": every part with its bar and its rules (PLAN-13), and "Find courses" for one that is not full (`onFind`, not on a plan to look at). */
-export function PartsWindow({ open, onClose, rules, onFind, s, locale }: { open: boolean; onClose: () => void; rules: Requirements; onFind?: (part: CategoryKind) => void; s: Record<string, string>; locale: string }) {
+/**
+ * "Parts of your degree": every part with its bar and its rules (PLAN-13), and "Find courses" for one that is not full:
+ * `onFind` gets the part and the id of the rule (not on a plan to look at). The names of the rules are in English.
+ */
+export function PartsWindow({ open, onClose, rules, onFind, s, locale }: { open: boolean; onClose: () => void; rules: Requirements; onFind?: (part: CategoryKind, rule?: string) => void; s: Record<string, string>; locale: string }) {
   const parts = ringCategories(rules);
   const groups = parts.flatMap((part) => part.groups.map((g) => ({ part, g })));
-  const find = (part: CategoryProgress, name: string) =>
+  const find = (part: CategoryProgress, name: string, rule?: string) =>
     onFind && (
-      <button type="button" onClick={() => onFind(part.kind)} className="hit-pad min-h-6 shrink-0 rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline">
+      <button type="button" onClick={() => onFind(part.kind, rule)} className="hit-pad min-h-6 shrink-0 rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline">
         {part.kind === "thesis" ? s.addThesis : s.findCourses}
         <span className="sr-only">, {name}</span>
       </button>
@@ -40,13 +43,15 @@ export function PartsWindow({ open, onClose, rules, onFind, s, locale }: { open:
                 <li key={`${part.kind} ${g.id}`} className="flex items-start gap-3 border-b py-3">
                   <Signal kind={done ? "good" : "tip"} label={done ? s.prog_met : optional ? undefined : s.prog_notMet} />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <p className="text-detail font-semibold">{g.label}</p>
+                    <p lang="en" className="text-detail font-semibold">
+                      {g.label}
+                    </p>
                     <p className="text-small text-muted-foreground">
                       {rule}. {progress}
                       {g.courses.length > 0 && `: ${g.courses.join(", ")}`}
                     </p>
                   </div>
-                  {!done && !optional && find(part, g.label)}
+                  {!done && !optional && find(part, g.label, g.id)}
                 </li>
               );
             })}

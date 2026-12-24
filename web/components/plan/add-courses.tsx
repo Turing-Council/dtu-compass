@@ -37,8 +37,8 @@ export type AddCoursesProps = WindowProps & {
   /** Where the courses go: a semester's main term, or a 3-week period. */
   term: string;
   tab?: AddTab;
-  /** One part of the degree to choose from: its courses. It shows as a filter that can be taken away. */
-  part?: { kind: CategoryKind; codes: string[] };
+  /** One part of the degree, or one of its rules, to choose from: its courses. It shows as a filter that can be taken away. */
+  part?: { name: string; codes: string[] };
   /** The part of the degree of the plan's courses, by code, for the colours of the week. */
   categories?: Record<string, CategoryKind>;
   /** The plan is a master's (its programme has rules here): then it can have a thesis. */
@@ -204,13 +204,13 @@ export function AddCourses({ s, locale, plan, info, term, tab: firstTab, part, c
                 {within.length > 0 && part && (
                   <Chip
                     kind="on"
-                    aria-label={fill(s.removeFilter, { name: s[`part_${part.kind}`] })}
+                    aria-label={fill(s.removeFilter, { name: part.name })}
                     onClick={() => {
                       setNarrow(false);
                       search.current?.focus(); // the chip goes away
                     }}
                   >
-                    {s[`part_${part.kind}`]}
+                    {part.name}
                   </Chip>
                 )}
                 <Chip kind="toggle" pressed={fits} onClick={() => setFits(!fits)}>
