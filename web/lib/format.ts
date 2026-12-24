@@ -81,6 +81,17 @@ export function slotCell(slot: string): { season: "E" | "F"; day: number; half: 
   return cell ? { season: m[1] as "E" | "F", day: cell[0], half: cell[1], block: m[2] } : null;
 }
 
+/** The slot codes of one place in the week, autumn and spring: Tuesday 13–17 → E4A, F4A. Empty where DTU has no teaching. */
+export function slotsAt(day: number, half: number): string[] {
+  const block = Object.keys(BLOCKS).find((b) => BLOCKS[b][0] === day && BLOCKS[b][1] === half);
+  return block ? [`E${block}`, `F${block}`] : [];
+}
+
+/** Every slot code of the week that is not in `slots`. */
+export function otherSlots(slots: readonly string[]): string[] {
+  return ["E", "F"].flatMap((season) => Object.keys(BLOCKS).map((b) => season + b)).filter((s) => !slots.includes(s));
+}
+
 /**
  * The alternative schedules of a course in one season (E autumn, F spring), each a list of slot codes to attend
  * together. Without `groups` (a cached older copy, a course with one schedule) the slots are the one alternative; a
