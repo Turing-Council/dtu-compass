@@ -5,13 +5,15 @@ in ``dtuca.domain.plan``; this module decodes the input, builds the catalogue vi
 snapshot (the latest offering of each course in the plan) and shapes the output.
 
 Plan link: ``<origin>/plan/import#v1.<base64url(deflate(json))>`` (``dtuca.tools.plan_codec``).
-Caps from §5.1: at most 100 items, 4 KB compressed, 64 KB inflated. Grades are accepted in a plan
-and dropped; ``make_plan_link`` writes the link ``validate_plan`` reads.
+Caps from §5.1: at most 100 items, 4 KB compressed, 64 KB inflated. ``make_plan_link`` writes the
+link ``validate_plan`` reads. Grades are accepted in a plan and in a link and never returned; the
+one way out is ``make_plan_link(include_grades=true)``, the owner's choice (SHR-01).
 """
 
 import json
 import os
 from dataclasses import replace
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal, Self, cast
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -19,20 +21,26 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationErr
 from dtuca.catalogue.fit import course_info
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
 from dtuca.domain.codes import normalise_code
+from dtuca.domain.curriculum import thesis_issue
 from dtuca.domain.metrics import NUMERIC_GRADES
 from dtuca.domain.plan import (
     DEFAULT_ECTS_TARGET,
     MAX_ITEMS,
+    THESIS_ECTS,
+    Extras,
     Issue,
     Plan,
     PlanItem,
     PlanReport,
     Status,
+    extras_from_json,
+    extras_json,
     validate,
+    without_results,
 )
 from dtuca.domain.studyplanner import MAX_TEXT_CHARS
 from dtuca.domain.studyplanner import parse_study_planner_text as parse_text
-from dtuca.domain.terms import Term, parse_term
+from dtuca.domain.terms import Term, next_term, parse_term
 from dtuca.tools.plan_codec import MAX_LINK_CHARS, PlanLinkError, pack, unpack
 from dtuca.tools.programmes import RequirementsOut, evaluate_programme, requirements_out
 from dtuca.tools.registry import ToolCtx, ToolError, tool
@@ -57,7 +65,58 @@ def _seven_step(grade: int) -> int:
 SevenStep = Annotated[int, Field(ge=-3, le=12), AfterValidator(_seven_step)]
 
 
+def _thesis_size(ects: float) -> float:
+    if ects not in THESIS_ECTS:
+        raise ValueError("a master's thesis is 30, 32.5 or 35 ECTS")
+    return ects
+
+
+ThesisEcts = Annotated[
+    float, AfterValidator(_thesis_size), Field(json_schema_extra={"enum": [30, 32.5, 35]})
+]
+
+
 # --- plan JSON -----------------------------------------------------------------------------
+
+
+class ThesisJson(_Model):
+    start_term: str = Field(
+        max_length=12, description="The semester it starts in: YYYY-autumn or YYYY-spring."
+    )
+    ects: ThesisEcts = Field(description="30, 32.5 or 35.")
+
+
+class PlanExtras(_Model):
+    """What a plan holds besides catalogue courses, the same in every input and output
+    (``dtuca.domain.plan.Extras``)."""
+
+    thesis: ThesisJson | None = Field(
+        default=None,
+        description="The master's thesis, at most one; null when there is none. Only for an MSc "
+        "programme (120 ECTS). A plan without a programme may hold one and is then checked as an "
+        "MSc plan.",
+    )
+
+
+def extras_of(raw: PlanExtras) -> Extras:
+    """The extras of a plan JSON; ``ValueError`` for a malformed one."""
+    return extras_from_json(raw.model_dump(include=set(PlanExtras.model_fields)))
+
+
+def takes_thesis(snap: Snapshot, programme: str | None) -> bool:
+    """False only for a study line that is known not to be an MSc."""
+    line = snap.study_lines.get(programme or "")
+    return line is None or line.level in (None, "MSc")
+
+
+def check_thesis(snap: Snapshot, programme: str | None, extras: Extras) -> None:
+    if extras.thesis and not takes_thesis(snap, programme):
+        raise ToolError(
+            "thesis_not_allowed",
+            f"{programme!r} is not an MSc programme, so the plan cannot hold a master's thesis.",
+            "Leave `thesis` out, or use an MSc programme or none.",
+            status=422,
+        )
 
 
 class PlanItemIn(_Model):
@@ -89,11 +148,11 @@ class PlanItemIn(_Model):
     grade: SevenStep | None = Field(
         default=None,
         description="Private. Accepted so local plans can be validated as they are; never "
-        "returned and never part of a link.",
+        "returned, and part of a link only with make_plan_link's `include_grades`.",
     )
 
 
-class PlanJsonIn(_Model):
+class PlanJsonIn(PlanExtras):
     """The plan JSON shape local plans, plan links and agents share."""
 
     title: str | None = Field(default=None, max_length=120, description="Plain text.")
@@ -187,7 +246,7 @@ class PlanItemOut(_Model):
     status: Literal["planned", "enrolled", "passed", "failed"]
 
 
-class PlanOut(_Model):
+class PlanOut(PlanExtras):
     title_untrusted: str | None
     description_untrusted: str | None
     programme_untrusted: str | None
@@ -209,18 +268,22 @@ class IssueOut(_Model):
         description="schedule_clash, exam_clash, mandatory_prereq_missing, "
         "recommended_prereq_missing, point_lock_overlap, not_offered, ects_off_target, "
         "duplicate_course, unknown_course, schedule_unknown (info), ects_unknown (info); with "
+        "a `thesis`: thesis_too_early (warning; the student can apply for an exemption); with "
         "`requirements`: bsc_elective_cap, beng_not_allowed (warnings)."
     )
     severity: Literal["error", "warning", "info"]
-    item_id: str | None = Field(description="The item to fix; null for ects_off_target.")
+    item_id: str | None = Field(
+        description="The item to fix; null for ects_off_target and thesis_too_early."
+    )
     related_item_ids: list[str] = Field(description="The other items involved.")
     codes: list[str] = Field(
         description="Course codes involved: item_id's course first, then related_item_ids' "
-        "(empty for ects_off_target). Word the issue from these, not from `message`."
+        "(empty for ects_off_target and thesis_too_early). Word the issue from these, not from "
+        "`message`."
     )
     term: str | None = Field(
         description="not_offered: the term; schedule_clash, exam_clash: the first shared term; "
-        "ects_off_target: the semester's first term."
+        "ects_off_target: the semester's first term; thesis_too_early: the thesis's term."
     )
     missing_any_of: list[str] = Field(
         description="mandatory_/recommended_prereq_missing: the OR-group; any one of these "
@@ -235,10 +298,11 @@ class IssueOut(_Model):
     )
     ects: float | None = Field(
         description="ects_off_target: ECTS planned in the semester; bsc_elective_cap: the "
-        "course's ECTS."
+        "course's ECTS; thesis_too_early: the ECTS besides the thesis still open when it starts."
     )
     target: float | None = Field(
-        description="ects_off_target: the plan's ECTS target; bsc_elective_cap: the cap."
+        description="ects_off_target: the plan's ECTS target; bsc_elective_cap: the cap; "
+        "thesis_too_early: the most that may be open (15)."
     )
     message: str
     fix_ops: list[FixOpOut] = Field(
@@ -248,7 +312,10 @@ class IssueOut(_Model):
 
 class TermEctsOut(_Model):
     term: str
-    ects: float = Field(description="Planned, enrolled and passed ECTS in the term (failed: 0).")
+    ects: float = Field(
+        description="Planned, enrolled and passed ECTS in the term (failed: 0); a thesis counts "
+        "in full in the term it starts in."
+    )
     passed_ects: float
 
 
@@ -312,7 +379,8 @@ def decode_plan_link(link: str) -> PlanJsonIn:
 
 def normalise_plan(snap: Snapshot, raw: PlanJsonIn) -> Plan:
     """Domain plan: upper-case codes, parsed terms, ids and spans filled in. A malformed code,
-    term or id is a 422 naming every offender (§5.2: structural errors, not issues)."""
+    term or id is a 422 naming every offender (§5.2: structural errors, not issues), and so is a
+    thesis in a programme that is not an MSc."""
     problems: list[str] = []
     seen: set[str] = set()
     items: list[PlanItem] = []
@@ -330,9 +398,16 @@ def normalise_plan(snap: Snapshot, raw: PlanJsonIn) -> Plan:
             continue
         offering = snap.latest.get(code)
         span = it.span_periods or (offering.span_periods if offering else None) or 1
-        items.append(PlanItem(it.item_id or "", code, term, span, Status(it.status), it.grade))
+        items.append(
+            PlanItem(it.item_id or "", code, term, span, Status(it.status), it.grade, it.suggested)
+        )
     if raw.start_term and parse_term(raw.start_term) is None:
         problems.append("start_term is not YYYY-<period>")
+    extras = Extras()
+    try:
+        extras = extras_of(raw)
+    except ValueError as e:
+        problems.append(str(e))
     if problems:
         raise ToolError(
             "invalid_plan",
@@ -341,9 +416,10 @@ def normalise_plan(snap: Snapshot, raw: PlanJsonIn) -> Plan:
             "and unique item_ids (or omit them).",
             status=422,
         )
+    check_thesis(snap, raw.programme, extras)
     fresh = (f"i{n}" for n in range(1, 2 * len(items) + 1) if f"i{n}" not in seen)
     items = [i if i.item_id else replace(i, item_id=next(fresh)) for i in items]
-    return Plan(tuple(items), raw.ects_target)
+    return Plan(tuple(items), raw.ects_target, extras)
 
 
 # --- validate_plan -------------------------------------------------------------------------
@@ -355,6 +431,10 @@ def issue_counts(report: PlanReport) -> dict[str, int]:
     }
 
 
+def today() -> date:
+    return datetime.now(UTC).date()
+
+
 def check_plan(
     snap: Snapshot,
     plan: Plan,
@@ -363,14 +443,19 @@ def check_plan(
     start: Term | None = None,
 ) -> tuple[PlanReport, RequirementsOut | None]:
     """``validate`` on the snapshot's latest offerings (prerequisites outside the plan included,
-    so an `add` fix can name them). With a served ``programme`` (exact code) the report also
-    carries the programme's issues, and the progress comes back as the second value."""
+    so an `add` fix can name them). A fix never names a term that has begun or that lies before
+    ``start``. With a served ``programme`` (exact code) the report also carries the programme's
+    issues, and the progress comes back as the second value."""
     view = {i.code: course_info(snap.latest[i.code]) for i in plan.items if i.code in snap.latest}
     for info in list(view.values()):
         for group in info.prereqs:
             view.update({c: course_info(snap.latest[c]) for c in group.codes if c in snap.latest})
-    report = validate(plan, view, groups)
-    if (found := evaluate_programme(snap, plan, view, programme, start)) is None:
+    coming = next_term(today())
+    report = validate(plan, view, groups, max(coming, start or coming))
+    found = evaluate_programme(snap, plan, view, programme, start)
+    if early := thesis_issue(plan, view, start, found[1].not_counted if found else ()):
+        report = replace(report, issues=(*report.issues, early))
+    if found is None:
         return report, None
     cur, progress = found
     return replace(report, issues=(*report.issues, *progress.issues)), requirements_out(
@@ -410,13 +495,19 @@ def issue_out(i: Issue) -> IssueOut:
     against `ects_target` (default 30, warned when more than 5 away). Unknown schedules never
     block: they are `info`. Nothing is stored; call it after every change.
     Input: exactly one of `plan_json` (items with code, start_term like 2027-autumn, optional
-    span_periods, status planned|enrolled|passed|failed) or `plan_link` (a make_plan_link URL,
-    which this also decodes). Optional `groups` [{{label, codes}}] returns ECTS sums per group.
+    span_periods, status planned|enrolled|passed|failed; optional `thesis` {{start_term, ects}})
+    or `plan_link` (a make_plan_link URL, which this also decodes). Optional `groups`
+    [{{label, codes}}] returns ECTS sums per group.
     Programme rules: when the plan's `programme` is exactly a code from get_dataset_info
     `programmes` and its `start_term` (or earliest item) is a covered intake, `requirements` gives
     progress per MSc category and group (planned and passed ECTS), the category each item counts
     in, and `not_counted` items; elective-cap problems are added to `issues`. It is progress, never
     a graduation verdict: read its `notes_untrusted` to the student. Otherwise it is null.
+    Master's thesis: `thesis` {{start_term (autumn or spring), ects 30, 32.5 or 35}} is for MSc
+    programmes; it counts in its semester and in the thesis category. The warning
+    `thesis_too_early` says that more than 15 ECTS besides the thesis are still open when it starts
+    (an exemption exists). Without a `programme` the plan is checked as an MSc of 120 ECTS; with a
+    BSc or BEng programme it is refused (`thesis_not_allowed`).
     Returns the normalised plan (item_ids filled in, grades dropped), `issues`
     {{code, severity, item_id, related_item_ids, message, fix_ops}} plus the facts to word them
     yourself (`codes`, `term`, `missing_any_of`, `slot`, `exam_slot`, `offered_periods`, `ects`,
@@ -454,6 +545,7 @@ def validate_plan(ctx: ToolCtx, inp: ValidatePlanIn) -> ValidatePlanOut:
             start_term=str(plan_start) if plan_start else None,
             tags_untrusted=raw.tags,
             ects_target=plan.ects_target,
+            **extras_json(plan.extras),
             items=[
                 PlanItemOut(
                     item_id=i.item_id,
@@ -489,17 +581,35 @@ def validate_plan(ctx: ToolCtx, inp: ValidatePlanIn) -> ValidatePlanOut:
 # --- make_plan_link ------------------------------------------------------------------------
 
 
+_ONLY_WHEN_ASKED = (
+    "Set it only when the student asked for exactly that in this conversation, never on your own."
+)
+
+
 class MakePlanLinkIn(_Model):
-    plan_json: PlanJsonIn = Field(
-        description="The plan, as accepted by validate_plan. Grades are dropped, never linked."
+    plan_json: PlanJsonIn = Field(description="The plan, as accepted by validate_plan.")
+    include_status: bool = Field(
+        default=False,
+        description="Put each course's status (enrolled, passed, failed) in the link. Off: every "
+        "course in the link is planned. " + _ONLY_WHEN_ASKED,
+    )
+    include_grades: bool = Field(
+        default=False,
+        description="Put the grades in the link, and the status with them (it switches "
+        "`include_status` on). Anyone with the link can read them. " + _ONLY_WHEN_ASKED,
     )
 
 
 class MakePlanLinkOut(_Model):
     url: str = Field(description="Give this to the student: opening it shows a preview to import.")
+    includes_status: bool = Field(description="The link says what is enrolled, passed or failed.")
+    includes_grades: bool = Field(description="The link holds the grades the plan has.")
     release_id: int
     data_as_of: DataAsOf
-    issues: list[IssueOut] = Field(description="validate_plan's findings for the plan as linked.")
+    issues: list[IssueOut] = Field(
+        description="validate_plan's findings for the plan as linked: "
+        "without the status its items are numbered afresh, so an `item_id` is the link's."
+    )
     issue_counts: dict[str, int] = Field(description="error, warning and info counts.")
     next_steps: list[str]
 
@@ -515,10 +625,16 @@ def site_url() -> str:
     you built a plan for someone. Returns `url` (`<site>/plan/import#v1.<payload>`; the plan sits
     in the fragment, which browsers never send to a server) and the validate_plan `issues` for
     it. Share the link even with issues, unless you can fix them first with their `fix_ops`.
-    Input: `plan_json` as for validate_plan. Grades are always dropped. Limits: at most 100
-    items, 4 KB compressed (100 ordinary items are about 1 KB), `title` 120 and `description`
-    2000 characters; a plan over the cap is refused with a message saying what to cut. Nothing is
-    stored.
+    Input: `plan_json` as for validate_plan (a `thesis` goes along). What the student passed or
+    failed and their grades stay out of the link unless you ask for them: by default every course
+    in it is `planned`, and a failed attempt at a course that is in the plan again is left out and
+    the items are numbered afresh.
+    `include_status` keeps the statuses, `include_grades` keeps the grades and the statuses. Set
+    either only when the student asked for exactly that in this conversation, never on your own,
+    also for a plan from their account: anyone with the link can read them, and a link cannot be
+    taken back. `suggested` always stays. Limits: at most 100 items, 4 KB compressed (100 ordinary
+    items are about 1 KB), `title` 120 and `description` 2000 characters; a plan over
+    the cap is refused with a message saying what to cut. Nothing is stored.
     Typical sequence: get_shared_plan or search_courses -> validate_plan -> apply fix_ops ->
     make_plan_link.
     {_UNTRUSTED}
@@ -527,28 +643,36 @@ def site_url() -> str:
     http="POST",
 )
 def make_plan_link(ctx: ToolCtx, inp: MakePlanLinkIn) -> MakePlanLinkOut:
-    checked = cast(ValidatePlanOut, validate_plan(ctx, ValidatePlanIn(plan_json=inp.plan_json)))
-    raw = inp.plan_json
+    raw, plan = inp.plan_json, normalise_plan(ctx.snapshot, inp.plan_json)
+    with_status = inp.include_status or inp.include_grades
     items = [
         {
-            "item_id": n.item_id,
-            "code": n.code,
-            "start_term": n.start_term,
-            "span_periods": n.span_periods,
-            "status": n.status,
-            **({"suggested": True} if r.suggested else {}),
-        }  # no grade: the link is shared
-        for r, n in zip(raw.items, checked.plan.items, strict=True)
+            "item_id": i.item_id,
+            "code": i.code,
+            "start_term": str(i.start_term),
+            "span_periods": i.span_periods,
+            "status": i.status.value,
+            **({"grade": i.grade} if inp.include_grades and i.grade is not None else {}),
+            **({"suggested": True} if i.suggested else {}),
+        }
+        for i in (plan.items if with_status else without_results(plan.items))
     ]
+    start = parse_term(raw.start_term) if raw.start_term else None
     meta = {
         "title": raw.title,
         "description": raw.description,
         "programme": raw.programme,
-        "start_term": checked.plan.start_term,
+        "start_term": str(start) if start else None,
         "tags": raw.tags,
-        "ects_target": checked.plan.ects_target,
+        "ects_target": plan.ects_target,
     }
-    body = {k: v for k, v in meta.items() if v not in (None, [])} | {"items": items}
+    body = (
+        {k: v for k, v in meta.items() if v not in (None, [])}
+        | extras_json(plan.extras)
+        | {"items": items}
+    )
+    linked = PlanJsonIn.model_validate(body)  # checked as whoever opens the link will see it
+    checked = cast(ValidatePlanOut, validate_plan(ctx, ValidatePlanIn(plan_json=linked)))
     try:
         payload = pack(json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode())
     except PlanLinkError as e:
@@ -560,6 +684,8 @@ def make_plan_link(ctx: ToolCtx, inp: MakePlanLinkIn) -> MakePlanLinkOut:
         ) from e
     return MakePlanLinkOut(
         url=f"{site_url()}/plan/import#{payload}",
+        includes_status=with_status,
+        includes_grades=inp.include_grades,
         release_id=checked.release_id,
         data_as_of=checked.data_as_of,
         issues=checked.issues,

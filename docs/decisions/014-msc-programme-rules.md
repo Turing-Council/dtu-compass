@@ -1,6 +1,6 @@
 # ADR-014: MSc programme rules as reviewed files; DTU's category colours in the programme ring
 
-- **Status:** Accepted (maintainer, 2026-12-14)
+- **Status:** Accepted (maintainer, 2026-12-14). Partly superseded by [ADR-016](016-campus-redesign.md): the ring keeps four category colours, but in the site's own values instead of DTU's, and planned ECTS are hatched.
 - **Date:** 2026-12-14
 - **Related Issue / Requirement:** `CAT-16`, `PLAN-06` (P2 part), new `PLAN-13`, `AGT-05`, `AGT-13`, `SEC-06`, `UX-01`, `UX-03`. Plan: [`docs/design/2026-12-14-msc-programme-rules.md`](../design/2026-12-14-msc-programme-rules.md). Amends DESIGN.md §Colors (lines 98, 144 and 184) for one component.
 
@@ -95,3 +95,5 @@ Any of these:
 - DTU publishes curricula in a machine-readable form.
 - More than about 10 programmes are covered and keeping the files by hand becomes the bottleneck.
 - The TC brand book defines its own category colours.
+
+2026-12-24: 32 programmes are covered, so the second one is close. The next step is the drift check, which tells us when DTU changes a page ([coverage](../design/2026-12-14-msc-programme-rules.md#coverage-2026-12-24)).

@@ -3,7 +3,7 @@
  * here is keyed to a class or data attribute those components (or server markup toggled by an island) set.
  * Transform and opacity; blur only on small icons (≤ 200 ms); clip-path and mask only for reveals and fills.
  * Reduced motion: nothing moves, the state still shows (see the block at the end).
- * Frozen after WP2: area work packages ask before changing it.
+ * Three durations: 120, 180 and 260 ms (--duration-fast/base/slow). Nothing overshoots or bounces.
  */
 
 /* Component rules sit in the components layer, so Tailwind utilities on the same element still win. */
@@ -18,9 +18,9 @@
     grid-area: 1 / 1;
     display: inline-flex;
     transition:
-      opacity 200ms var(--ease-out),
-      scale 200ms var(--ease-out),
-      filter 200ms var(--ease-out);
+      opacity var(--duration-base) var(--ease-out),
+      scale var(--duration-base) var(--ease-out),
+      filter var(--duration-base) var(--ease-out);
   }
   .icon-swap:not([data-on]) > [data-icon="to"],
   .icon-swap[data-on] > [data-icon="from"] {
@@ -40,43 +40,18 @@
     filter: blur(4px);
   }
 
-  /* ---- T1 ConfirmCheck: the check draws when an ancestor is done (or an IconSwap shows it); the host pulses once. ---- */
+  /* ---- T1 ConfirmCheck: the check draws when an ancestor is done (or an IconSwap shows it). ---- */
   .confirm-check path {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    transition: stroke-dashoffset 200ms var(--ease-out) 40ms;
+    transition: stroke-dashoffset var(--duration-base) var(--ease-out) 40ms;
   }
   :is([data-done], .icon-swap[data-on]) .confirm-check path {
     stroke-dashoffset: 0;
   }
-  .confirm-host[data-done]:not([data-done="still"]) {
-    animation: confirm-pulse 260ms var(--ease-out);
-  }
   /* "still" (already done at load): the check is simply there, no crossfade or draw. Removing it animates back. */
   .confirm-host[data-done="still"] :is(.icon-swap > [data-icon], .confirm-check path) {
     transition: none;
-  }
-
-  /* ---- T20 Liquid toggle: fill rises from the bottom (data-on), squash-overshoot-settle on a user's toggle-on (data-pop). ---- */
-  .liquid-icon {
-    display: inline-grid;
-    place-items: center;
-    vertical-align: middle;
-  }
-  .liquid-icon > * {
-    grid-area: 1 / 1;
-    display: inline-flex;
-  }
-  .liquid-icon > [data-fill] {
-    clip-path: inset(100% 0 0 0);
-    transition: clip-path 200ms var(--ease-out);
-  }
-  .liquid[data-on] .liquid-icon > [data-fill] {
-    clip-path: inset(0);
-    transition-duration: 300ms;
-  }
-  .liquid[data-pop] .liquid-icon {
-    animation: liquid-squash 400ms var(--ease-out);
   }
 
   /* ---- T12 HoldButton: the fill tracks --hold (0–1), set per frame by the component; no CSS transition. ---- */
@@ -99,175 +74,44 @@
     pointer-events: none;
   }
 
-  /* ---- T16 ProgressButton: the pill (.pb-track) flattens into a bar while pending and grows back when done. ---- */
-  .progress-button {
-    --pb-color: var(--primary);
-    --pb-ink: var(--primary-foreground);
-    --pb-rail: color-mix(in srgb, var(--primary) 22%, transparent);
-    position: relative;
-    isolation: isolate;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 2.5rem;
-    padding-inline: 1rem;
-    border-radius: 9999px;
-    color: var(--pb-ink);
-    font-size: var(--text-caption);
-    line-height: var(--text-caption--line-height);
-    font-weight: 500;
-    white-space: nowrap;
-    user-select: none;
-    transition:
-      color 150ms var(--ease-out),
-      scale 150ms var(--ease-out);
-  }
-  .progress-button[data-tone="secondary"] {
-    --pb-color: var(--glass);
-    --pb-ink: var(--foreground);
-    --pb-rail: var(--border-strong);
-  }
-  .progress-button[data-tone="secondary"] .pb-track {
-    box-shadow: inset 0 0 0 1px var(--border-strong);
-  }
-  .progress-button:active:not([aria-disabled]) {
-    scale: 0.97;
-  }
-  .progress-button[data-state="pending"] {
-    color: var(--foreground);
-    cursor: progress;
-  }
-  .pb-track {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    border-radius: inherit;
-    background-color: var(--pb-color);
-    transition:
-      transform 240ms var(--ease-out),
-      background-color 240ms var(--ease-out);
-  }
-  .progress-button[data-state="pending"] .pb-track {
-    transform: scaleY(0.15);
-    background-color: var(--pb-rail);
-  }
-  .pb-bar {
-    position: absolute;
-    inset: 0;
-    background-color: var(--foreground);
-    transform-origin: left center;
-    transform: scaleX(var(--p, 0));
-    opacity: 0;
-    transition:
-      transform 200ms var(--ease-out),
-      opacity 150ms var(--ease-out);
-  }
-  .progress-button[data-state="pending"] .pb-bar {
-    opacity: 1;
-  }
-  /* Indeterminate: a third of the rail sweeping across, only while pending (DESIGN.md). */
-  .progress-button[data-state="pending"] .pb-bar[data-indeterminate] {
-    transform: none;
-    scale: 0.35 1;
-    animation: pb-sweep 1.1s var(--ease-out) infinite;
-  }
-  .pb-label {
-    transition:
-      opacity 150ms var(--ease-out),
-      filter 150ms var(--ease-out);
-  }
-  .progress-button:not([data-state="idle"]) .pb-label {
-    opacity: 0;
-    filter: blur(4px);
-  }
-  .pb-done {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    opacity: 0;
-    transition: opacity 150ms var(--ease-out);
-  }
-  .progress-button[data-state="done"] .pb-done {
-    opacity: 1;
-  }
-
-  /* ---- T11 Switch: the knob stretches while it travels and lands round; pressing widens it. ---- */
+  /* ---- T11 Switch: the knob slides to the other side. ---- */
   .switch {
     position: relative;
     display: inline-flex;
     flex-shrink: 0;
+    align-items: center;
     width: 2.75rem;
-    height: 1.5rem;
-    padding: 2px;
+    height: 1.625rem;
+    padding: 3px;
+    border: 1px solid var(--input);
     border-radius: 9999px;
-    background-color: color-mix(in srgb, var(--foreground) 14%, transparent);
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+    background-color: var(--muted);
     cursor: pointer;
-    transition: background-color 150ms var(--ease-out);
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
   }
   .switch[data-checked] {
+    border-color: var(--primary);
     background-color: var(--primary);
-    box-shadow: none;
   }
   .switch[data-disabled] {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
   .switch-thumb {
     display: block;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.125rem;
+    height: 1.125rem;
     border-radius: 9999px;
-    background-color: var(--foreground);
-    transform-origin: left center;
+    background-color: var(--input);
     transition:
-      translate 220ms var(--ease-out),
-      scale 150ms var(--ease-out),
-      background-color 150ms var(--ease-out);
+      translate var(--duration-base) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
   }
   .switch[data-checked] .switch-thumb {
-    translate: 1.25rem 0;
+    translate: 1.125rem 0;
     background-color: var(--primary-foreground);
-    transform-origin: right center;
-  }
-  .switch:active:not([data-disabled]) .switch-thumb {
-    scale: 1.2 1;
-  }
-  .switch[data-moved][data-checked] .switch-thumb {
-    animation: knob-on 220ms var(--ease-out);
-  }
-  .switch[data-moved][data-unchecked] .switch-thumb {
-    animation: knob-off 220ms var(--ease-out);
-  }
-
-  /* ---- T14 Tab glide: a 1px span moved and stretched to the active tab (Base UI sets the transform). ---- */
-  .tab-glide {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 1px;
-    height: 2px;
-    color: var(--foreground);
-    transform-origin: left center;
-    transition: transform 240ms var(--ease-out);
-    pointer-events: none;
-  }
-  .tab-glide-bar {
-    position: absolute;
-    inset: 0;
-    background-color: currentColor;
-  }
-  .tab-glide[data-activation-direction="right"] .tab-glide-bar {
-    transform-origin: left center;
-    animation: glide-stretch 240ms var(--ease-out);
-  }
-  .tab-glide[data-activation-direction="left"] .tab-glide-bar {
-    transform-origin: right center;
-    animation: glide-stretch 240ms var(--ease-out);
   }
 
   /* ---- T14 SegmentedControl: equal segments; the pill sits at --i of --n. ---- */
@@ -275,51 +119,153 @@
     position: relative;
     display: inline-grid;
     grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
-    padding: 3px;
-    border-radius: 9999px;
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+    padding: 4px;
+    border-radius: var(--radius-md);
+    background-color: var(--muted);
   }
   .segmented-pill {
     position: absolute;
-    top: 3px;
-    bottom: 3px;
-    left: 3px;
-    width: calc((100% - 6px) / var(--n, 2));
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / var(--n, 2));
     translate: calc(var(--i, 0) * 100%) 0;
-    transition: translate 240ms var(--ease-out);
+    transition: translate var(--duration-slow) var(--ease-out);
     pointer-events: none;
   }
   .segmented-bar {
     position: absolute;
     inset: 0;
-    border-radius: 9999px;
-    background-color: var(--primary);
-  }
-  .segmented-bar[data-dir="right"] {
-    transform-origin: left center;
-    animation: glide-stretch 240ms var(--ease-out);
-  }
-  .segmented-bar[data-dir="left"] {
-    transform-origin: right center;
-    animation: glide-stretch 240ms var(--ease-out);
+    border: 1px solid var(--input);
+    border-radius: var(--radius-sm);
+    background-color: var(--card);
   }
   .segmented-option {
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 2rem;
-    padding-inline: 0.75rem;
-    border-radius: 9999px;
+    min-height: var(--control-sm);
+    padding-inline: 0.875rem;
+    border-radius: var(--radius-sm);
     color: var(--muted-foreground);
-    font-size: var(--text-caption);
+    font-size: var(--text-detail);
+    line-height: var(--text-detail--line-height);
     font-weight: 500;
-    white-space: nowrap;
+    text-align: center;
     cursor: pointer;
-    transition: color 150ms var(--ease-out);
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .segmented-option:hover {
+    color: var(--foreground);
   }
   .segmented-option[data-checked] {
-    color: var(--primary-foreground);
+    color: var(--foreground);
+    font-weight: 600;
+  }
+
+  /* ---- RangeSlider: native range inputs lie over one drawn track; --from and --to (0-1) are the ends of the filled part. ---- */
+  .range-slider {
+    --thumb: var(--checkbox);
+    --line: var(--input);
+    position: relative;
+    height: 2.75rem;
+    margin-block: -2px; /* 44 px to press on, 40 px in the page */
+  }
+  .range-slider::before,
+  .range-slider::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 2px);
+    height: 4px;
+  }
+  .range-slider::before {
+    inset-inline: 0;
+    border-radius: 2px;
+    background-color: var(--chart-track);
+  }
+  .range-slider::after {
+    left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from));
+    right: calc(var(--thumb) / 2 + (100% - var(--thumb)) * (1 - var(--to)));
+    background-color: var(--input);
+  }
+  .range-slider[data-handles="at-most"]::after {
+    left: 0;
+  }
+  .range-slider[data-handles="at-least"]::after {
+    right: 0;
+  }
+  .range-slider[data-set] {
+    --line: var(--primary);
+  }
+  .range-slider[data-set]::after {
+    background-color: var(--primary);
+  }
+  .range-slider > input {
+    position: absolute;
+    z-index: 1; /* over the drawn track */
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    background: none;
+    outline: none;
+    pointer-events: none;
+  }
+  .range-slider[data-handles^="at"] > input {
+    pointer-events: auto; /* one handle: a press anywhere on the track moves it */
+    cursor: pointer;
+  }
+  .range-slider > input::-webkit-slider-runnable-track {
+    background: none;
+  }
+  .range-slider > input::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 2px solid var(--line);
+    border-radius: 9999px;
+    background-color: var(--field);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .range-slider > input::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 2px solid var(--line);
+    border-radius: 9999px;
+    background-color: var(--field);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .range-slider > input:focus-visible {
+    z-index: 3;
+  }
+  .range-slider > input:focus-visible::-webkit-slider-thumb {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .range-slider > input:focus-visible::-moz-range-thumb {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* ---- The Beta tag (components/beta-tag.tsx): its scale turns on to the next long tick, 15 px as in lib/beta.ts. It is a
+     piece of the compass, so it takes longer than the three durations. ---- */
+  .beta-scale {
+    transition: transform 700ms var(--ease-out);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .beta-button:focus-visible .beta-scale {
+      transform: translateX(15px);
+    }
+    @media (hover: hover) {
+      .beta-button:hover .beta-scale {
+        transform: translateX(15px);
+      }
+    }
   }
 
   /* ---- T5 Reveal once (useInViewOnce): wipe in the reading direction, or bottom up for bars. A mask, not clip-path:
@@ -338,67 +284,22 @@
     mask-size: 100% 0%;
   }
   [data-reveal="in"] {
-    animation: reveal-mask 400ms var(--ease-out) backwards;
+    animation: reveal-mask var(--duration-slow) var(--ease-out) backwards;
   }
   [data-reveal="in"][data-reveal-dir="up"] {
     animation-name: reveal-mask-up;
   }
 
-  /* The tab list positions the glide indicator. */
-  [role="tablist"]:has(> .tab-glide) {
-    position: relative;
-  }
-
   /* T15 skeleton handoff and T6 stage-the-focus live in globals.css: `handoff`, `dim-siblings`. */
 }
 
-/* Unlayered on purpose: must beat the active tab's own underline utility (`data-active:border-foreground`) once the
-   glide indicator is showing. Until hydration the indicator is hidden and the tab's own underline is the fallback. */
-[role="tablist"]:has(> .tab-glide:not([hidden])) > [role="tab"][data-active] {
-  border-color: transparent;
-}
-
-@keyframes confirm-pulse {
-  40% {
-    scale: 1.04;
-  }
-}
-@keyframes liquid-squash {
-  15% {
-    scale: 1.25 0.75;
-  }
-  35% {
-    scale: 0.9 1.12;
-  }
-  55% {
-    scale: 1.06 0.95;
-  }
-  75% {
-    scale: 0.98 1.02;
-  }
-}
+/* A card's page is on its way: a thin line sweeps along its bottom (components/link-pending.tsx). */
 @keyframes pb-sweep {
   from {
     translate: -35% 0;
   }
   to {
     translate: 100% 0;
-  }
-}
-/* Two names with the same frames, so every toggle restarts the squash. */
-@keyframes knob-on {
-  40% {
-    scale: 1.25 1;
-  }
-}
-@keyframes knob-off {
-  40% {
-    scale: 1.25 1;
-  }
-}
-@keyframes glide-stretch {
-  35% {
-    scale: 1.18 1;
   }
 }
 @keyframes reveal-mask {
@@ -433,23 +334,19 @@
   view-transition-name: none;
 }
 /* The active header link's underline (one per page): it glides from the old page's place to the new one. Named only
-   during a hard navigation (type `page`), so React's same-document transitions (move, to-course) don't capture it. */
+   during a hard navigation (type `page`), so React's same-document transition (to-course) doesn't capture it. */
 :root:active-view-transition-type(page) .vt-nav-current {
   view-transition-name: nav-current;
 }
 ::view-transition-group(nav-current) {
-  animation-duration: 250ms;
+  animation-duration: var(--duration-slow);
   animation-timing-function: var(--ease-out);
 }
 ::view-transition {
   pointer-events: none; /* clicks during a transition reach the live page */
 }
 ::view-transition-group(.vt-morph) {
-  animation-duration: 300ms;
-  animation-timing-function: var(--ease-out);
-}
-::view-transition-group(.vt-move) {
-  animation-duration: 250ms;
+  animation-duration: var(--duration-slow);
   animation-timing-function: var(--ease-out);
 }
 ::view-transition-old(.vt-morph),
@@ -481,40 +378,11 @@
     scale: 1 !important;
     filter: none !important;
   }
-  .confirm-host[data-done],
-  .liquid[data-pop] .liquid-icon,
-  .switch-thumb,
-  .tab-glide-bar,
-  .segmented-bar,
   [data-reveal] {
     animation: none !important;
   }
-  .switch:active .switch-thumb {
-    scale: 1;
-  }
   [data-reveal="pending"] {
     mask-image: none;
-  }
-  /* The pill stays a pill: progress shows as a strip along its bottom, and the label stays. */
-  .progress-button[data-state="pending"] .pb-track {
-    transform: none;
-    background-color: var(--pb-color);
-  }
-  .progress-button[data-state="pending"] {
-    color: var(--pb-ink);
-  }
-  .progress-button[data-state="pending"] .pb-label {
-    opacity: 1;
-    filter: none;
-  }
-  .pb-bar {
-    top: auto;
-    height: 3px;
-    background-color: var(--pb-ink);
-  }
-  .progress-button[data-state="pending"] .pb-bar[data-indeterminate] {
-    scale: 1;
-    opacity: 0.5;
   }
   ::view-transition-group(*),
   ::view-transition-old(*),

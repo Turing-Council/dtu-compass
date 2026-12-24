@@ -21,6 +21,7 @@ from dtuca.catalogue.search import (
     MAX_LIMIT,
     CourseFilter,
     CourseHit,
+    GradeCountsOut,
     InvalidCursorError,
     QueryEmbed,
     SearchMode,
@@ -30,7 +31,8 @@ from dtuca.catalogue.search import (
 from dtuca.catalogue.search import search as run_search
 from dtuca.catalogue.snapshot import DataAsOf, Offering, Snapshot, TermView
 from dtuca.domain.codes import normalise_code
-from dtuca.domain.metrics import GradeState, SummaryStats
+from dtuca.domain.compare import MAX_COURSES, MIN_COURSES, Compared, in_short
+from dtuca.domain.metrics import GradeState, LevelMetric, SummaryStats
 from dtuca.domain.terms import parse_term
 from dtuca.tools.plan_store import resolve_plan
 from dtuca.tools.plans import PlanSource
@@ -81,19 +83,22 @@ class SearchCoursesIn(PlanSource):
         description=(
             "relevance (needs query, else code order), code, title, rating, workload, avg_grade, "
             "ects, schedule, best_value (high rating and light workload), "
-            "random (see seed), ... Courses with no data for the sort field come last."
+            "random (see seed), ... Courses with no data for the sort field come last. Equal "
+            "matches and equal values: most students per term first, then course code (a sort by "
+            "code is by code alone)."
         ),
     )
     order: Literal["asc", "desc"] | None = Field(
         default=None, description="Default: desc for relevance and best_value, else asc."
     )
-    include: list[Literal["facet_counts", "summary_stats"]] = Field(
+    include: list[Literal["facet_counts", "summary_stats", "grade_counts"]] = Field(
         default_factory=list,
-        max_length=2,
+        max_length=3,
         description=(
             "facet_counts: per filter field, how many courses match each value given the other "
             "filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and "
-            "fail_pct over the whole result set."
+            "fail_pct over the whole result set. grade_counts: per item, how many students got "
+            "each grade over all terms."
         ),
     )
     seed: int | None = Field(
@@ -214,6 +219,7 @@ def search_courses(ctx: ToolCtx, inp: SearchCoursesIn) -> SearchCoursesOut:
         cursor=inp.cursor,
         facets="facet_counts" in inp.include,
         summary="summary_stats" in inp.include,
+        grade_counts="grade_counts" in inp.include,
     )
     embed, min_cosine = _query_embed(ctx.snapshot)
     fit = plan_fit(ctx, inp, inp.filter)
@@ -269,6 +275,22 @@ class GetCoursesIn(_Model):
         ),
     )
 
+    include: list[Literal["in_short"]] = Field(
+        default_factory=list,
+        max_length=1,
+        description=f"in_short: add `in_short`, one or two sentences that compare {MIN_COURSES} to "
+        f"{MAX_COURSES} courses; at most {MAX_COURSES} codes with it.",
+    )
+
+    @model_validator(mode="after")
+    def _compare_is_small(self) -> Self:
+        if "in_short" in self.include and len(self.codes) > MAX_COURSES:
+            raise ValueError(
+                f"include=in_short compares {MIN_COURSES} to {MAX_COURSES} courses, got "
+                f"{len(self.codes)} codes"
+            )
+        return self
+
     @model_validator(mode="after")
     def _full_is_small(self) -> Self:
         if self.detail == "full" and len(self.codes) > MAX_FULL_CODES:
@@ -312,23 +334,6 @@ class EvalInfo(_Model):
     rating: EvalMetric = Field(description="Pooled learning, motivation and feedback.")
     overworked_pct: float | None
     answer_counts: EvalAnswerCounts = Field(description="Pooled over all terms (CRS-05).")
-
-
-class GradeCountsOut(BaseModel):
-    """Students per grade in one term; JSON keys are the grade labels."""
-
-    model_config = ConfigDict(extra="forbid", serialize_by_alias=True, validate_by_name=True)
-
-    g12: int = Field(alias="12")
-    g10: int = Field(alias="10")
-    g7: int = Field(alias="7")
-    g4: int = Field(alias="4")
-    g02: int = Field(alias="02")
-    g00: int = Field(alias="00")
-    g_minus3: int = Field(alias="-3")
-    passed: int
-    failed: int
-    absent: int
 
 
 class TermHistory(_Model):
@@ -441,6 +446,14 @@ class CourseOut(_Model):
     text: CourseTextOut | None = section()
 
 
+class InShortOut(_Model):
+    text_en: str
+    text_da: str
+    named: list[LevelMetric] = Field(
+        description="The numbers a sentence names courses for (the courses differ there)."
+    )
+
+
 class GetCoursesOut(_Model):
     release_id: int
     data_as_of: DataAsOf
@@ -448,7 +461,32 @@ class GetCoursesOut(_Model):
         description="In the order requested; unknown codes are left out."
     )
     not_found: list[NotFound]
+    in_short: InShortOut | None = section(
+        "Only with include=['in_short']: one or two sentences on how the courses differ (grades, "
+        "workload, pass rate, when taught), from codes and numbers, no small samples; quote them "
+        "as they are. Left out when fewer than 2 courses were found or there is nothing to say."
+    )
     next_steps: list[str]
+
+
+def _in_short(found: list[Offering]) -> InShortOut | None:
+    said = in_short(
+        [
+            Compared(
+                code=o.code,
+                avg_grade=o.stats.grade.average,
+                pass_pct=o.stats.grade.pass_pct,
+                workload=o.stats.eval.workload.average,
+                grade_students=o.stats.grade.total_students,
+                votes=o.stats.votes,
+                periods=() if o.discontinued else o.offered_periods,
+            )
+            for o in found
+        ]
+    )
+    if said is None:
+        return None
+    return InShortOut(text_en=said.en, text_da=said.da, named=list(said.named))
 
 
 def _suggest(snap: Snapshot, code: str) -> list[Suggestion]:
@@ -622,7 +660,8 @@ def _course(snap: Snapshot, o: Offering, detail: str) -> CourseOut:
     f"""
     Batch lookup of DTU courses by code (up to 100; 10 with detail="full"). Use it after
     search_courses, or for codes you read elsewhere (study regulations, a student's plan). To
-    compare courses, pass all their codes in one call with detail="stats".
+    compare courses, pass all their codes in one call with detail="stats"; for 2 to 4 courses add
+    include=["in_short"] to get the main differences in one or two sentences.
     detail="summary": identity, ects, levels, languages, offered periods, schedule slots (`slots`:
     all named; `schedule_groups`: the alternative schedules, attend one group), exam.
     detail="stats": adds grade statistics (avg_grade on the 7-step scale, pass_pct, fail_pct),
@@ -640,6 +679,7 @@ def _course(snap: Snapshot, o: Offering, detail: str) -> CourseOut:
 def get_courses(ctx: ToolCtx, inp: GetCoursesIn) -> GetCoursesOut:
     snap = ctx.snapshot
     courses: list[CourseOut] = []
+    found: list[Offering] = []
     missing: list[NotFound] = []
     seen: set[str] = set()
     for raw in inp.codes:
@@ -668,6 +708,7 @@ def get_courses(ctx: ToolCtx, inp: GetCoursesIn) -> GetCoursesOut:
             )
         else:
             o = snap.offerings[(code, year)] if year else snap.latest[code]
+            found.append(o)
             courses.append(_course(snap, o, inp.detail))
     if not courses:
         raise ToolError(
@@ -688,5 +729,6 @@ def get_courses(ctx: ToolCtx, inp: GetCoursesIn) -> GetCoursesOut:
         data_as_of=ctx.data_as_of,
         courses=courses,
         not_found=missing,
+        in_short=_in_short(found) if "in_short" in inp.include else None,
         next_steps=steps,
     )

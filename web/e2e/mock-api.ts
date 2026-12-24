@@ -3,7 +3,6 @@
 // search_courses / get_courses / get_dataset_info / recommend_courses / parse_study_planner_text / GET /v1/tools
 // and the planner's validate_plan / make_plan_link / list_templates / get_shared_plan, for the e2e tests and screenshots.
 // `MOCK_UNAVAILABLE=1` answers every tool call with 503, like an API that is still loading its catalogue.
-// `MOCK_NO_TEMPLATES=1` lists no approved starter templates, like production before a human has approved any.
 // `MOCK_GENERIC_404=1` answers every API call with a routing 404 (`{"code":"not_found"}`), like a misconfigured API_URL.
 // `POST /api/v1/report_data_issue` accepts a report for a known course; a note containing `[mock:429]` answers like the
 // real per-IP limit (429 rate_limited with retry_after_seconds), `[mock:503]` like an API that is down.
@@ -11,7 +10,7 @@
 // release that changed backend/dtuca/domain/metrics.py (an empty body restores the fixture's values).
 // `/api/auth/me` and `POST /api/auth/logout` answer like the api with web sign-in and the assistant on (cookie
 // `dtuca_session=mock`, or `assistant` below).
-// Signed in that way, `list_approvals` has one open request (`decide_approval` answers without changing it), and
+// Signed in that way, `list_approvals` has a request to delete a plan and an old one to publish it (`decide_approval` answers without changing them, and refuses to publish), and
 // `create_plan` / `edit_plan` accept a local plan's import; `get_me` lists one account plan, which `get_plan` shows as
 // last changed by a connected agent with an open request (and says `agent_connected: true` with cookie `mock_agent=1`); `list_personal_tokens` has one token and `create_personal_token` answers with a fake one (/account); `delete_plan` answers "deleted" (nothing changes); signed out they answer 401 like the api.
 // `POST /api/assistant/{id}/messages` (cookie `dtuca_session=assistant`, its own signed-in student so parallel specs
@@ -24,20 +23,23 @@ import { deflateSync, inflateSync } from "node:zlib";
 import type { components } from "../lib/api/schema";
 import { addTerms, ordinal, period, semesterOf, spanTerms } from "../lib/plan.ts";
 import { intakeOf } from "../lib/programme.ts";
+import { type GradeCounts, sumGrades } from "../lib/grades.ts";
 import { COURSES, CSE, DATA_AS_OF, DATASET, TEMPLATE, TOOLS } from "./fixtures.ts";
 
 type S = components["schemas"];
 const APPROVAL: S["ApprovalOut"] = {
   approval_id: "00000000-0000-4000-8000-0000000000a1",
   plan_id: "00000000-0000-4000-8000-0000000000b1",
-  plan_title_untrusted: "<b>Shared</b> plan",
-  action: "publish",
-  requested_untrusted: ["visibility=public"],
+  plan_title_untrusted: "<b>Plan B</b> with more robotics",
+  action: "delete",
+  requested_untrusted: ["delete"],
   requested_by: "mcp",
   client_id_untrusted: "oauth:claude-ai",
   created_at: "2026-12-01T10:00:00Z",
   expires_at: "2026-12-02T10:00:00Z",
 };
+// From when plans could be public: the server refuses to do it and says why.
+const OLD_SHARE: S["ApprovalOut"] = { ...APPROVAL, approval_id: "00000000-0000-4000-8000-0000000000a2", plan_title_untrusted: "Thesis track", action: "publish", requested_untrusted: ["visibility=public"], requested_by: "assistant", client_id_untrusted: null };
 const ACCOUNT_PLAN = {
   plan_id: "00000000-0000-4000-8000-0000000000c1",
   version: 1,
@@ -46,7 +48,9 @@ const ACCOUNT_PLAN = {
   start_term: "2027-autumn",
   ects_target: 30,
   items: [{ item_id: "i1", code: "00105", start_term: "2027-autumn", span_periods: 1, status: "passed", grade: 10, suggested: false }],
-  pending_approvals: [{ approval_id: APPROVAL.approval_id, action: "publish", requested: ["visibility=public"], expires_at: APPROVAL.expires_at, approve_url: `/approvals/${APPROVAL.approval_id}` }],
+  ects_by_term: [{ term: "2027-autumn", ects: 7.5, passed_ects: 7.5 }],
+  requirements: null,
+  pending_approvals: [{ approval_id: APPROVAL.approval_id, action: "delete", requested: ["delete"], expires_at: APPROVAL.expires_at, approve_url: `/approvals/${APPROVAL.approval_id}` }],
   history: [{ version: 1, created_at: APPROVAL.created_at, actor_kind: "mcp", client_id: "oauth:claude-ai", message_untrusted: null, item_count: 1 }],
 };
 const port = Number(process.argv[2] ?? 8100);
@@ -72,6 +76,7 @@ function hit(c: S["CourseOut"]): S["CourseHit"] {
     grading_scale: c.grading_scale,
     discontinued: c.discontinued,
     grade_state: s.grade.state,
+    grade_students: s.grade.students,
     avg_grade: s.grade.avg_grade,
     pass_pct: s.grade.pass_pct,
     fail_pct: s.grade.fail_pct,
@@ -95,20 +100,36 @@ const FACETS: [string, (h: S["CourseHit"]) => string[]][] = [
   ["exam_forms", (h) => h.exam_form],
   ["grading_scales", (h) => (h.grading_scale ? [h.grading_scale] : [])],
   ["slots", (h) => h.slots],
+  ["within_codes", (h) => [h.code]],
+  ["aids", (h) => [COURSES.find((c) => c.code === h.code)?.aids ?? ""]],
+  ["examiners", (h) => [COURSES.find((c) => c.code === h.code)?.examiner ?? ""]],
+  ["campuses", (h) => (h.campus ? [h.campus].flat() : [])],
+  ["durations", (h) => [String(COURSES.find((c) => c.code === h.code)?.duration_weeks ?? "")]],
 ];
+
+/** `include: ["grade_counts"]`: students per grade over all terms, only for courses with grades. */
+const withGrades = <T extends { code: string }>(list: T[], include: readonly string[] | null | undefined): T[] =>
+  include?.includes("grade_counts") ? list.map((h) => ({ ...h, grade_counts: sumGrades((COURSES.find((c) => c.code === h.code)?.stats?.history ?? []).map((t) => t.grade_counts as GradeCounts | null)) })) : list;
 
 function search(p: URLSearchParams): S["SearchCoursesOut"] {
   const q = (p.get("query") ?? "").toLowerCase();
   const teacher = p.get("teacher_id");
   let items = COURSES.filter((c) => !c.discontinued || p.get("include_discontinued") === "true")
+    .filter((c) => !p.has("within_codes") || p.getAll("within_codes").includes(c.code))
     .filter((c) => !teacher || c.teachers?.some((t) => t.person_id === teacher))
     .filter((c) => !q || c.code.toLowerCase().startsWith(q) || (c.title_en ?? "").toLowerCase().includes(q))
     .map(hit);
   const facetFilter = (list: S["CourseHit"][], skip?: string) =>
     list.filter((h) => FACETS.every(([key, get]) => key === skip || !p.getAll(key).length || get(h).some((v) => p.getAll(key).includes(v))));
+  const within = p.getAll("within_codes");
+  if (within.length) items = items.filter((h) => within.includes(h.code));
+  for (const [key, field, sign] of [["avg_grade_min", "avg_grade", 1], ["avg_grade_max", "avg_grade", -1], ["pass_pct_min", "pass_pct", 1]] as const)
+    if (p.has(key)) items = items.filter((h) => h[field] != null && sign * (h[field]! - Number(p.get(key))) >= 0);
   const min = p.get("ects_min"), max = p.get("ects_max");
   items = items.filter((h) => (min === null || (h.ects ?? 0) >= Number(min)) && (max === null || (h.ects ?? 0) <= Number(max)));
   items = items.filter((h) => !h.slots.some((s) => p.getAll("exclude_days").some((d) => SLOT_DAY[s.slice(1)] === DAYS[d])));
+  // As the API: a course goes when one of its slots is left out ("Day and time" sends every time that was not chosen).
+  items = items.filter((h) => !h.slots.some((x) => p.getAll("exclude_slots").includes(x)));
   // Explore (I-4): rating / workload / votes bounds, best_value (rating − workload, as a stand-in for the z-scores) and
   // `reasons` for what was asked; study_lines keeps everything (the fixtures have no study-line tags) and says so.
   const ratingMin = p.get("rating_min"), workloadMax = p.get("workload_max"), minVotes = p.get("min_votes");
@@ -149,7 +170,7 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     release_id: 1,
     data_as_of: DATA_AS_OF,
     total: items.length,
-    items: items.slice(start, start + limit),
+    items: withGrades(items.slice(start, start + limit), p.getAll("include")),
     next_cursor: start + limit < items.length ? String(start + limit) : null,
     semantic: false,
     facet_counts: p.getAll("include").includes("facet_counts") ? facet_counts : null,
@@ -187,7 +208,9 @@ function intent(text: string): S["ParseSearchIntentOut"] {
     [/\bhighly rated\b/i, "rating_min", 4],
     [/\bautumn\b/i, "periods", "autumn"],
     [/\bspring\b/i, "periods", "spring"],
+    [/\bjanuary\b/i, "periods", "jan"],
     [/\bin english\b/i, "languages", "English"],
+    [/\bin danish\b/i, "languages", "Danish"], // none of the courses here in January
     [/\bavoid fridays?\b/i, "exclude_days", "fri"],
   ];
   for (const [re, field, value] of rules) {
@@ -207,13 +230,48 @@ function intent(text: string): S["ParseSearchIntentOut"] {
   return { query_untrusted: words.join(" ") || null, mode: words.length ? "semantic" : null, filter: { include_discontinued: false, prereqs_met: false, ...filter }, chips, needs_plan: !!fits, unmatched_untrusted: unmatched, next_steps: [] };
 }
 
+const RUNS: Record<string, [en: string, da: string]> = { autumn: ["autumn", "om efteråret"], jan: ["January", "i januar"], spring: ["spring", "om foråret"], jun: ["June", "i juni"], jul: ["July", "i juli"], aug: ["August", "i august"] };
+const list = (words: string[], and: string) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)}` : words[0]);
+
+/** `include=in_short`: what is true for these courses about grades and when they run, or their workload when they all run at the same time. The server's (domain/compare.py) reads pass rate too. */
+function inShort(courses: S["CourseOut"][]): S["InShortOut"] | undefined {
+  if (courses.length < 2 || courses.length > 4) return undefined;
+  const said: [en: string, da: string][] = [];
+  const named: S["InShortOut"]["named"] = [];
+  const grades = courses.flatMap(({ code, stats }) => ((stats?.grade.students ?? 0) >= 30 && stats?.grade.avg_grade != null ? [{ code, avg: stats.grade.avg_grade }] : []));
+  const best = Math.max(...grades.map((g) => g.avg));
+  const top = grades.filter((g) => Number((best - g.avg).toFixed(1)) < 0.5).map((g) => g.code);
+  if (grades.length === courses.length && top.length < courses.length) named.push("avg_grade");
+  if (grades.length === courses.length)
+    said.push(top.length === courses.length ? ["The grades are about the same.", "Karaktererne er nogenlunde ens."] : [`${list(top, "and")} ${top.length > 1 ? "have" : "has"} the highest grades.`, `${list(top, "og")} har de højeste karakterer.`]);
+  const runs = Map.groupBy(courses.filter((c) => c.offered_periods.length), (c) => c.offered_periods.join());
+  if (runs.size > 1) {
+    const parts = [...runs].map(([when, cs], n) => {
+      const codes = cs.map((c) => c.code);
+      const words = when.split(",").map((w) => RUNS[w]);
+      return [`${list(codes, "and")} ${n ? "" : codes.length > 1 ? "run " : "runs "}in ${list(words.map((w) => w[0]), "and")}`, `${list(codes, "og")} ${n ? "" : "kører "}${list(words.map((w) => w[1]), "og")}`];
+    });
+    said.push([`${parts.map((x) => x[0]).join(", ")}.`, `${parts.map((x) => x[1]).join(", ")}.`]);
+  } else {
+    const loads = courses.flatMap(({ code, stats }) => ((stats?.evaluations.workload.votes ?? 0) >= 30 && stats?.evaluations.workload.average != null ? [{ code, load: stats.evaluations.workload.average }] : []));
+    const least = Math.min(...loads.map((l) => l.load));
+    const lightest = loads.filter((l) => Number((l.load - least).toFixed(1)) < 0.3).map((l) => l.code);
+    if (loads.length === courses.length && lightest.length < courses.length) {
+      named.push("workload");
+      said.push([`${list(lightest, "and")} ${lightest.length > 1 ? "have" : "has"} the lightest workload.`, `${list(lightest, "og")} har den letteste arbejdsbyrde.`]);
+    }
+  }
+  return said.length ? { text_en: said.map((x) => x[0]).join(" "), text_da: said.map((x) => x[1]).join(" "), named } : undefined;
+}
+
 function getCourses(p: URLSearchParams): [number, unknown] {
   const year = p.get("academic_year");
   const courses: S["CourseOut"][] = [];
   const not_found: S["NotFound"][] = [];
   for (const raw of p.getAll("codes")) {
     const code = raw.toUpperCase();
-    const c = COURSES.find((x) => x.code === code);
+    // The course behind the example numbers on /methodology: 00105's numbers under the real code.
+    const c = code === "02451" ? { ...COURSES.find((x) => x.code === "00105")!, code } : COURSES.find((x) => x.code === code);
     if (c && (!year || c.available_years?.includes(year))) courses.push(year ? { ...c, academic_year: year } : c);
     else if (c) not_found.push({ code, reason: "not_offered_in_year", suggestions: [], available_years: c.available_years ?? [] });
     else {
@@ -224,7 +282,8 @@ function getCourses(p: URLSearchParams): [number, unknown] {
   if (courses.length === 0) {
     return [404, { code: "course_not_found", message: "No requested course exists.", fix: "Check the codes.", not_found }];
   }
-  return [200, { release_id: 1, data_as_of: DATA_AS_OF, courses, not_found, next_steps: [] } satisfies S["GetCoursesOut"]];
+  const in_short = p.getAll("include").includes("in_short") ? inShort(courses) : undefined;
+  return [200, { release_id: 1, data_as_of: DATA_AS_OF, courses, not_found, next_steps: [], ...(in_short && { in_short }) } satisfies S["GetCoursesOut"]];
 }
 
 /**
@@ -278,7 +337,7 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
       release_id: 1,
       data_as_of: DATA_AS_OF,
       total: items.length,
-      items: items.slice(start, start + limit),
+      items: withGrades(items.slice(start, start + limit), b.include),
       next_cursor: start + limit < items.length ? String(start + limit) : null,
       basket_used: known,
       basket_ignored: basket.filter((c) => !known.includes(c)).map((code) => ({ code, reason: "unknown_code" as const })),
@@ -289,10 +348,12 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
   ];
 }
 
-/** parse_study_planner_text: every 5-character course code (digits, or letters and digits) in the text. */
+/** parse_study_planner_text: every 5-character course code (digits, or letters and digits) in the text; a line without one was not read. */
 function parse(text: string): S["ParseStudyPlannerTextOut"] {
-  const codes = [...new Set(text.toUpperCase().match(/\b(?:\d{5}|[A-Z]{2}\d{3})\b/g) ?? [])];
-  return { items: codes.map((code) => ({ code, term: null, status: "passed", grade: null })), unrecognised_lines_untrusted: [], next_steps: [] };
+  const CODE = /\b(?:\d{5}|[A-Z]{2}\d{3})\b/g;
+  const codes = [...new Set(text.toUpperCase().match(CODE) ?? [])];
+  const unread = text.split("\n").filter((l) => l.trim() && !l.toUpperCase().match(CODE));
+  return { items: codes.map((code) => ({ code, term: null, status: "passed", grade: null })), unrecognised_lines_untrusted: unread.slice(0, 100).map((l) => l.slice(0, 200)), next_steps: [] };
 }
 
 
@@ -382,6 +443,7 @@ function requirements(plan: PlanIn, active: Item[]): S["RequirementsOut"] | null
   const sum = (gs: S["GroupProgressOut"][], k: "planned_ects" | "passed_ects") => gs.reduce((a, g) => a + g[k], 0);
   const cat = (kind: S["CategoryProgressOut"]["kind"], required: number, groups: S["GroupProgressOut"][]): S["CategoryProgressOut"] => ({ kind, required_ects: required, planned_ects: sum(groups, "planned_ects"), passed_ects: sum(groups, "passed_ects"), groups });
   const free = (k: "planned" | "passed") => elective.filter((i) => k === "planned" || i.status === "passed").reduce((a, i) => a + ects(i), 0);
+  const thesis = plan.thesis?.ects ?? 0;
   return {
     programme: CSE.code,
     programme_name: CSE.name,
@@ -389,10 +451,10 @@ function requirements(plan: PlanIn, active: Item[]): S["RequirementsOut"] | null
     total_ects: 120,
     source_url: CSE.source_url,
     spec_url: CSE.source_url,
-    categories: [cat("foundation", 10, foundation), cat("programme", 50, programme), { kind: "elective", required_ects: 30, planned_ects: free("planned"), passed_ects: free("passed"), groups: [] }, cat("thesis", 30, [])],
+    categories: [cat("foundation", 10, foundation), cat("programme", 50, programme), { kind: "elective", required_ects: 30, planned_ects: free("planned") + Math.max(thesis - 30, 0), passed_ects: free("passed"), groups: [] }, { ...cat("thesis", 30, []), planned_ects: Math.min(thesis, 30) }],
     item_category: counted.map((i) => ({ item_id: i.item_id, category: inGroups.get(i.code) ?? "elective" })),
     not_counted: active.filter((i) => !counted.includes(i)).map((i) => i.item_id),
-    notes_untrusted: [],
+    notes_untrusted: ["Electives: any MSc course at DTU. Up to 10 ECTS may be bachelor-level courses.", "The project (00105) has to be approved by the head of studies."],
   };
 }
 
@@ -435,6 +497,8 @@ function validate(plan: PlanIn): S["ValidatePlanOut"] {
       const ok = active.some((p) => g.any_of.includes(p.code) && (p.status === "passed" || ordinal(terms(p).at(-1)!) < ordinal(x.start_term)));
       if (!ok) issue("mandatory_prereq_missing", "error", x, `${x.code} needs ${g.any_of.join(" or ")} before it (mandatory).`, [], active.filter((p) => g.any_of.includes(p.code)).map((p) => p.item_id), null, { missing_any_of: g.any_of.filter((c) => c !== x.code) });
     }
+    for (const g of (info(x.code)?.prerequisites ?? []).filter((g) => g.kind === "recommended"))
+      if (!active.some((p) => g.any_of.includes(p.code))) issue("recommended_prereq_missing", "info", x, `${x.code} builds on ${g.any_of.join(" or ")}.`, [], [], null, { missing_any_of: g.any_of });
   }
   const byTerm = new Map<string, { ects: number; passed: number }>();
   for (const i of active) {
@@ -448,6 +512,8 @@ function validate(plan: PlanIn): S["ValidatePlanOut"] {
       byTerm.set(t, row);
     });
   }
+  // Like the real one: the thesis counts in full where it starts.
+  if (plan.thesis) byTerm.set(plan.thesis.start_term, { passed: 0, ...byTerm.get(plan.thesis.start_term), ects: (byTerm.get(plan.thesis.start_term)?.ects ?? 0) + plan.thesis.ects });
   const target = plan.ects_target ?? 30;
   const semesters = new Map<number, { first: string; ects: number }>();
   for (const [t, v] of [...byTerm].sort((a, b) => ordinal(a[0]) - ordinal(b[0]))) {
@@ -485,14 +551,29 @@ function validateIn(b: S["ValidatePlanIn"]): [number, unknown] {
     }
   }
   if (!plan) return [422, { code: "invalid_input", message: "Give plan_json or plan_link.", fix: "Add one." }];
+  if (plan.thesis && /^(bsc|beng)\b/i.test(plan.programme ?? "")) return [422, { code: "thesis_not_allowed", message: "A bachelor's plan has no master's thesis.", fix: "Remove the thesis." }];
   return [200, validate(plan)];
 }
 
 function link(b: S["MakePlanLinkIn"]): [number, unknown] {
-  const checked = validate(b.plan_json);
-  const body = { ...b.plan_json, items: checked.plan.items.map((n, k) => ({ ...n, ...(b.plan_json.items[k].suggested ? { suggested: true } : {}) })) };
+  const withStatus = b.include_status || b.include_grades;
+  const plan = { ...b.plan_json, items: b.plan_json.items.map((i) => ({ ...i, status: withStatus ? i.status : ("planned" as const) })) };
+  const checked = validate(plan);
+  const body = {
+    ...plan,
+    items: checked.plan.items.map((n, k) => ({ ...n, ...(b.include_grades && plan.items[k].grade != null ? { grade: plan.items[k].grade } : {}), ...(plan.items[k].suggested ? { suggested: true } : {}) })),
+  };
   const payload = "v1." + deflateSync(JSON.stringify(body)).toString("base64url");
-  return [200, { url: `http://compass.example/plan/import#${payload}`, issues: checked.issues, issue_counts: checked.issue_counts, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] }];
+  return [200, { url: `http://compass.example/plan/import#${payload}`, includes_status: withStatus, includes_grades: b.include_grades, issues: checked.issues, issue_counts: checked.issue_counts, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] }];
+}
+
+/** A calendar with one event per slot of the plan's courses in the asked terms; its contents are not checked here. */
+function calendar(b: S["ExportPlanIn"]): [number, unknown] {
+  const items = b.plan_json?.items ?? [];
+  const events = items.flatMap((i) => info(i.code)?.slots ?? []);
+  const untimed = items.filter((i) => !info(i.code)?.slots.length).map((i) => ({ item_id: i.item_id ?? "", code: i.code, term: i.start_term, reason: "schedule_unknown" as const }));
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", ...events.flatMap((slot) => ["BEGIN:VEVENT", `SUMMARY:${slot}`, "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");
+  return [200, { format: "ics", ics, event_count: events.length, skipped_terms: untimed, thesis: null, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] } satisfies S["ExportPlanOut"]];
 }
 
 function templates(): S["ListTemplatesOut"] {
@@ -502,7 +583,7 @@ function templates(): S["ListTemplatesOut"] {
     data_as_of: DATA_AS_OF,
     next_cursor: null,
     next_steps: [],
-    templates: process.env.MOCK_NO_TEMPLATES ? [] : [
+    templates: [
       {
         template_id: TEMPLATE.template_id,
         title_untrusted: TEMPLATE.title_untrusted,
@@ -562,6 +643,8 @@ const TOKEN = { token_id: "t1", name_untrusted: "Claude Code on my laptop", scop
 
 // The assistant student's account plan (cookie `dtuca_session=assistant`), changed by the scripted turn and by Undo.
 let assistantPlan = ACCOUNT_PLAN;
+/** What the assistant asked this student for in a `[mock:delete]` turn, until it is answered. */
+let assistantAsks: S["ApprovalOut"][] = [];
 const version = (v: number, actor_kind: string) => ({ ...ACCOUNT_PLAN.history[0], version: v, actor_kind });
 let release = 1;
 let thresholdOverrides: Record<string, number> = {};
@@ -587,7 +670,7 @@ createServer(async (req, res) => {
       "content-type": "application/json",
       ...(url.pathname === "/api/auth/logout" ? { "set-cookie": "dtuca_session=; Path=/; Max-Age=0" } : {}),
     });
-    return res.end(JSON.stringify(url.pathname === "/api/auth/me" ? { user: signedIn ? { display_name: "Ada" } : null, assistant: true } : { redirect_to: "/" }));
+    return res.end(JSON.stringify(url.pathname === "/api/auth/me" ? { user: signedIn ? { display_name: "Ada" } : null, account_url: "https://id.example.com/account", assistant: true } : { redirect_to: "/" }));
   }
   calls.push(url.pathname + url.search + (body ? ` ${body}` : ""));
   const send = (status: number, body: unknown) => {
@@ -610,7 +693,11 @@ createServer(async (req, res) => {
   if (url.pathname === "/api/v1/get_dataset_info") {
     // Formulas are opt-in (include=formulas), like the real tool.
     const formulas = DATASET.formulas?.map((f) => ({ ...f, thresholds: f.thresholds.map((t) => ({ ...t, value: thresholdOverrides[t.name] ?? t.value })) }));
-    const info = { ...DATASET, release_id: release };
+    // The workload of every current course, for the compass (include=workloads).
+    const workloads = COURSES.filter((c) => !c.discontinued && c.stats?.evaluations.workload.average != null)
+      .map((c) => ({ code: c.code, title_en: c.title_en, title_da: c.title_da, department_code: c.department_code, workload: c.stats!.evaluations.workload.average!, avg_grade: c.stats!.grade.avg_grade, votes: c.stats!.evaluations.workload.votes }))
+      .sort((a, b) => a.code.localeCompare(b.code));
+    const info = { ...DATASET, release_id: release, ...(url.searchParams.getAll("include").includes("workloads") ? { workloads } : {}) };
     return send(200, url.searchParams.getAll("include").includes("formulas") ? { ...info, formulas } : { ...info, formulas: [] });
   }
   if (url.pathname === "/api/v1/report_data_issue") {
@@ -627,8 +714,24 @@ createServer(async (req, res) => {
     if (!signedIn) return send(401, { code: "auth_required", message: "You are not signed in.", fix: "Sign in." });
     if (!content) return send(422, { code: "invalid_input", message: "content: Field required", fix: "Send a message." });
     if (content.includes("[mock:429]")) return send(429, { code: "assistant_quota_exceeded", message: "You have used today's tokens.", fix: "Ask again after midnight (UTC)." });
+    if (content.includes("[mock:budget]")) return send(429, { code: "assistant_budget_exhausted", message: "This month's budget is used.", fix: "Ask again next month." });
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
     const sse = (event: string, data: unknown) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    if (content.includes("[mock:break]")) return res.end(); // the stream breaks off before an answer
+    if (content.includes("[mock:slow]")) return void sse("tool_call", { name: "search_courses" }); // it goes on until Stop
+    if (content.includes("[mock:delete]")) {
+      sse("tool_call", { name: "delete_plan" });
+      assistantAsks = [{ ...APPROVAL, approval_id: crypto.randomUUID(), plan_title_untrusted: "Plan B with more robotics", requested_by: "assistant", client_id_untrusted: null, created_at: new Date().toISOString() }];
+      sse("tool_result", { name: "delete_plan", ok: true });
+      sse("delta", { text: "Should I delete this plan? It can't be undone. Hold the button to say yes." });
+      sse("done", { tokens_in: 10, tokens_out: 5 });
+      return res.end();
+    }
+    if (content.includes("[mock:courses]")) {
+      for (const text of ["Two courses fit: [00105 Test](/course/00105) and ", "[00106](/course/00106). Both run in the autumn."]) sse("delta", { text });
+      sse("done", { tokens_in: 10, tokens_out: 5 });
+      return res.end();
+    }
     sse("tool_call", { name: "edit_plan" });
     if (assistantUser) assistantPlan = { ...assistantPlan, version: assistantPlan.version + 1, pending_approvals: [], history: [version(assistantPlan.version + 1, "assistant"), ...assistantPlan.history] };
     sse("tool_result", { name: "edit_plan", ok: true });
@@ -643,25 +746,30 @@ createServer(async (req, res) => {
   }
   const SIGNED_IN_TOOLS = ["/api/v1/list_approvals", "/api/v1/decide_approval", "/api/v1/create_plan", "/api/v1/edit_plan", "/api/v1/get_me", "/api/v1/list_personal_tokens", "/api/v1/create_personal_token", "/api/v1/get_plan", "/api/v1/delete_plan"];
   if (SIGNED_IN_TOOLS.includes(url.pathname) && !signedIn) return send(401, { code: "auth_required", message: "You are not signed in.", fix: "Sign in." });
-  if (url.pathname === "/api/v1/list_approvals") return send(200, { approvals: [APPROVAL] });
+  if (url.pathname === "/api/v1/list_approvals") return send(200, { approvals: assistantUser ? assistantAsks : [APPROVAL, OLD_SHARE] });
   if (url.pathname === "/api/v1/decide_approval") {
     const { approval_id, decision } = JSON.parse(body || "{}");
-    return send(200, { status: decision === "approve" ? "applied" : "rejected", approval_id, plan_id: APPROVAL.plan_id, plan_version: 2 });
+    assistantAsks = assistantAsks.filter((a) => a.approval_id !== approval_id);
+    if (approval_id === OLD_SHARE.approval_id && decision === "approve") return send(409, { code: "shared_by_link_only", message: "A plan is shared only by its link now, so this old request cannot be approved.", fix: "Reject it. To give someone the plan, use make_plan_link." });
+    return send(200, { status: decision === "approve" ? "deleted" : "rejected", approval_id, plan_id: APPROVAL.plan_id, plan_version: 2 });
   }
   if (url.pathname === "/api/v1/create_plan") return send(200, { plan_id: "00000000-0000-4000-8000-0000000000c1", version: 1 });
   if (url.pathname === "/api/v1/edit_plan") return send(200, { plan_id: ACCOUNT_PLAN.plan_id, version: 2 });
-  if (url.pathname === "/api/v1/list_personal_tokens") return send(200, { max_tokens: 5, tokens: [TOKEN] });
-  if (url.pathname === "/api/v1/create_personal_token") return send(200, { ...TOKEN, token_id: "t2", name_untrusted: JSON.parse(body || "{}").name, last_used_at: null, token: "dtuca_pat_mock0123456789abcdefghijklmnopqrstuvwxyz" });
+  if (url.pathname === "/api/v1/list_personal_tokens") return send(200, { max_tokens: 10, tokens: [TOKEN], signed_in_recently: true });
+  if (url.pathname === "/api/v1/create_personal_token") return send(200, { ...TOKEN, token_id: "t2", name_untrusted: JSON.parse(body || "{}").name, scopes: JSON.parse(body || "{}").scopes, last_used_at: null, token: "dtuca_pat_mock0123456789abcdefghijklmnopqrstuvwxyz" });
   if (url.pathname === "/api/v1/get_me") return send(200, { display_name_untrusted: "Ada", programme: "cse", start_term: "2024-autumn", locale: "en", plans: [{ plan_id: ACCOUNT_PLAN.plan_id, title_untrusted: ACCOUNT_PLAN.title_untrusted, version: 1, visibility: "private", item_count: 1, updated_at: APPROVAL.created_at }], max_plans: 20, ...(/(?:^|;\s*)mock_agent=1(?:;|$)/.test(req.headers.cookie ?? "") ? { agent_connected: true } : {}) });
   if (url.pathname === "/api/v1/get_plan") return send(200, assistantUser ? assistantPlan : ACCOUNT_PLAN);
   if (url.pathname === "/api/v1/delete_plan") return send(200, { status: "deleted", plan_id: ACCOUNT_PLAN.plan_id });
   if (url.pathname === "/api/v1/search_courses" && req.method === "POST") return send(...searchPost(JSON.parse(body || "{}")));
+  // The API takes at most 200 letters (SearchCoursesIn.query).
+  if (url.pathname === "/api/v1/search_courses" && (url.searchParams.get("query") ?? "").length > 200) return send(422, { code: "invalid_input", message: "query: at most 200 characters.", fix: "Shorten it." });
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
   if (url.pathname === "/api/v1/parse_search_intent") return send(200, intent(String(JSON.parse(body || "{}").text ?? "")));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));
   if (url.pathname === "/api/v1/recommend_courses") return send(...recommend(JSON.parse(body || "{}")));
   if (url.pathname === "/api/v1/parse_study_planner_text") return send(200, parse(JSON.parse(body || "{}").text ?? ""));
   if (url.pathname === "/api/v1/validate_plan") return send(...validateIn(JSON.parse(body || "{}")));
+  if (url.pathname === "/api/v1/export_plan") return send(...calendar(JSON.parse(body || "{}")));
   if (url.pathname === "/api/v1/make_plan_link") return send(...link(JSON.parse(body || "{}")));
   if (url.pathname === "/api/v1/list_templates") return send(200, templates());
   if (url.pathname === "/api/v1/get_shared_plan") return send(...shared(JSON.parse(body || "{}")));

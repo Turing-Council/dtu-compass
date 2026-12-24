@@ -9,6 +9,8 @@ from dtuca.catalogue.search import (
     search,
 )
 from dtuca.catalogue.snapshot import Snapshot, Teacher
+from dtuca.domain.intent import parse_intent
+from dtuca.domain.metrics import level
 
 from .factories import offering, snapshot, stats
 
@@ -257,7 +259,7 @@ def test_no_data_course_is_not_zero_percent_fail(snap: Snapshot) -> None:
 
 def test_sort_by_code_and_ties(snap: Snapshot) -> None:
     assert codes(run(snap, sort="code", order="desc"))[:2] == ["KU181", "02002"]
-    # equal ects (5.0): code ascending even when the sort is descending
+    # equal ects (5.0): the most students first, also when the sort is descending
     desc = codes(run(snap, sort="ects", order="desc"))
     assert desc[:2] == ["01002", "KU181"] and desc[2:] == ["01001", "02001", "02002"]
 
@@ -265,6 +267,38 @@ def test_sort_by_code_and_ties(snap: Snapshot) -> None:
 def test_relevance_defaults_and_falls_back_to_code(snap: Snapshot) -> None:
     assert codes(run(snap)) == sorted(codes(run(snap)))
     assert codes(run(snap, q="01001"))[0] == "01001"
+
+
+def tied() -> Snapshot:
+    """Four courses that match "robotics" equally well; only the students per term differ."""
+    students = {"00001": None, "00002": 10, "00003": 200, "00004": 10}
+    return snapshot(
+        *(
+            offering(c, title_en="Robotics", ects=5.0, stats=stats(students=n))
+            for c, n in students.items()
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "query", [{"q": "robotics"}, {"q": "0000"}, {"sort": "ects"}, {"sort": "ects", "order": "desc"}]
+)
+def test_equal_matches_put_the_most_students_first(query: dict[str, str]) -> None:
+    # A missing number counts as least; the same number goes by course code.
+    assert codes(run(tied(), **query)) == ["00003", "00002", "00004", "00001"]
+
+
+def test_a_listing_by_code_ignores_the_students() -> None:
+    by_code = ["00001", "00002", "00003", "00004"]
+    assert codes(run(tied())) == by_code  # no words: nothing to match, so by code
+    assert codes(run(tied(), sort="code")) == by_code
+    assert codes(run(tied(), q="robotics", sort="code", order="desc")) == by_code[::-1]
+
+
+def test_cursor_walks_equal_matches_once() -> None:
+    first = run(tied(), q="robotics", limit=3)
+    second = run(tied(), q="robotics", limit=3, cursor=first.next_cursor)
+    assert codes(first) + codes(second) == ["00003", "00002", "00004", "00001"]
 
 
 def test_schedule_sort_uses_the_earliest_slot_and_puts_unknown_last() -> None:
@@ -388,3 +422,55 @@ def test_summary_values(snap: Snapshot) -> None:
     assert summary["avg_grade"].mean == pytest.approx(7.0)
     empty = run(snap, summary=True, f={"languages": ["Klingon"]}).summary
     assert empty is not None and empty["rating"].mean is None
+
+
+def test_a_hit_carries_the_sample_behind_average_and_pass_rate() -> None:
+    # CRS-02: the word for these two needs every grade of the course, not students per term.
+    s = snapshot(
+        offering("01001", stats=stats(avg=8.0, fail=10.0, students=25)),
+        offering("01002", stats=stats(hidden=True)),
+        offering("02001"),
+    )
+    got = {h.code: (h.grade_students, h.students_per_term) for h in run(s).items}
+    assert got == {"01001": (100, 25), "01002": (None, None), "02001": (None, None)}
+
+
+def test_filters_compare_the_number_the_page_shows() -> None:
+    # SRCH-02: 3.12 is shown as 3.1, so "at most 3.1" must find it. Half rounds up: 3.15 is 3.2.
+    s = snapshot(
+        offering("01001", stats=stats(avg=6.94, fail=14.6, rating=4.15, workload=3.12, votes=50)),
+        offering("01002", stats=stats(avg=6.95, fail=14.5, rating=4.14, workload=3.15, votes=50)),
+    )
+    assert codes(run(s, f={"workload_max": 3.1})) == ["01001"]
+    assert codes(run(s, f={"rating_min": 4.2})) == ["01001"]
+    assert codes(run(s, f={"avg_grade_min": 7})) == ["01002"]  # shown 7.0
+    assert codes(run(s, f={"avg_grade_max": 6.9})) == ["01001"]  # shown 6.9
+    assert codes(run(s, f={"pass_pct_min": 86})) == ["01002"]  # 85.5 is shown as 86%, 85.4 as 85%
+
+
+def test_totals_facets_and_reasons_follow_the_shown_number() -> None:
+    s = snapshot(
+        offering("01001", level=("BSc",), stats=stats(rating=4.15, workload=3.14, votes=50)),
+        offering("01002", level=("MSc",), stats=stats(rating=4.0, workload=3.15, votes=50)),
+    )
+    page = run(s, f={"workload_max": 3.1, "rating_min": 4.2}, facets=True, summary=True)
+    assert page.total == 1 and page.facets is not None and page.facets["levels"] == {"BSc": 1}
+    assert [r.kind for r in page.items[0].reasons] == ["well_rated", "light_workload"]
+    assert page.summary is not None and page.summary["workload"].maximum == 3.14  # stored number
+    best = run(s, sort="best_value", f={"min_votes": 1})
+    assert {h.code: [r.kind for r in h.reasons] for h in best.items}["01001"] == [
+        "well_rated",
+        "light_workload",
+    ]
+
+
+def test_a_light_workload_search_finds_exactly_the_courses_called_light() -> None:
+    values = [2.5, 3.0, 3.04, 3.05, 3.1, 3.12, 3.14, 3.145, 3.15, 3.2, 3.7]
+    s = snapshot(
+        *(offering(f"010{i:02}", stats=stats(workload=v, votes=40)) for i, v in enumerate(values))
+    )
+    found = parse_intent("light workload").chips[0]
+    light = {h.code for h in run(s, f={found.field: found.value}, limit=50).items}
+    everything = run(s, limit=50).items
+    assert light == {h.code for h in everything if level("workload", h.workload, h.votes) == "low"}
+    assert len(light) == 8  # up to 3.145

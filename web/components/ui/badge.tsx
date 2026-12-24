@@ -1,6 +1,7 @@
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
+import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
@@ -8,19 +9,14 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground [a]:hover:bg-primary-hover",
         secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-accent",
         outline: "border-border text-foreground [a]:hover:bg-accent",
         // Status: foreground text with a coloured dot, never coloured text (brand contrast rule).
         success: "gap-1.5 border-border text-foreground before:size-2 before:rounded-full before:bg-success",
         warning: "gap-1.5 border-border text-foreground before:size-2 before:rounded-full before:bg-warning",
         destructive: "gap-1.5 border-border text-foreground before:size-2 before:rounded-full before:bg-destructive",
-        // Study-line tags: the line's colour as a 14% fill and hairline, text stays foreground (brand contrast rules).
-        neutral: "border-border-strong bg-glass-hover text-foreground",
-        hcai: "border-accent-hcai/40 bg-accent-hcai/14 text-foreground",
-        mmc: "border-accent-mmc/40 bg-accent-mmc/14 text-foreground",
-        as: "border-accent-as/40 bg-accent-as/14 text-foreground",
-        cse: "border-accent-cse/40 bg-accent-cse/14 text-foreground",
+        neutral: "border-border bg-muted text-secondary-foreground",
       },
     },
     defaultVariants: {
@@ -29,18 +25,45 @@ const badgeVariants = cva(
   }
 )
 
-/** Tag in JetBrains Mono caps, 8 px radius: course codes, ECTS, terms, status. Status variants are text with a coloured dot; `hcai`/`mmc`/`as`/`cse` tint the tag with one study line, `neutral` is plain glass. */
+const tagVariants = cva("inline-flex w-fit shrink-0 items-center gap-1 text-small font-semibold whitespace-nowrap [&>svg]:size-3.5 [&>svg]:shrink-0", {
+  variants: {
+    tone: { neutral: "text-secondary-foreground", good: "text-good-text", bad: "text-bad-text", warning: "text-check-text", outline: "font-normal text-muted-foreground" },
+    look: { filled: "h-6.5 rounded-sm px-2", flat: "h-4.5" },
+  },
+  compoundVariants: [
+    { look: "filled", tone: "neutral", className: "bg-muted" },
+    { look: "filled", tone: "good", className: "bg-good-surface" },
+    { look: "filled", tone: "bad", className: "bg-bad-surface" },
+    { look: "filled", tone: "warning", className: "bg-check-surface" },
+    { look: "filled", tone: "outline", className: "border border-border-strong" },
+  ],
+  defaultVariants: { tone: "neutral", look: "filled" },
+})
+
+type TagProps = VariantProps<typeof tagVariants> & { icon?: ReactNode }
+
+/** Tag: a word or two in a tinted box (`look="flat"`: no box), with an icon where the word needs one. `variant` is the old look, for pages not rebuilt yet. */
 function Badge({
   className,
-  variant = "default",
+  variant,
+  tone,
+  look,
+  icon,
+  children,
   render,
   ...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & TagProps) {
   return useRender({
     defaultTagName: "span",
     props: mergeProps<"span">(
       {
-        className: cn(badgeVariants({ variant }), className),
+        className: cn(variant ? badgeVariants({ variant }) : tagVariants({ tone, look }), className),
+        children: (
+          <>
+            {icon}
+            {children}
+          </>
+        ),
       },
       props
     ),

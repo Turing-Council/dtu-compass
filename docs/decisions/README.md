@@ -15,8 +15,10 @@ Short, immutable records of significant technical choices made during DTU Compas
 | [008](008-deploy-on-merge.md) | Deploy to production on every merge to `main` | Accepted | 2026-11-29 |
 | [009](009-sentry-error-tracking.md) | Sentry for errors and tracing | Accepted | 2026-11-29 |
 | [010](010-council-sign-in-keycloak.md) | Council Keycloak as the authorisation server; its access tokens next to PATs | Accepted | 2026-12-01 |
-| [011](011-frontier-redesign.md) | "Frontier" visual redesign replaces the calm timetable look | Proposed, partly superseded by 012 | 2026-12-06 |
-| [012](012-unslop-and-landing-3d.md) | Drop the "AI product" look; allow 3D on the landing page only | Accepted | 2026-12-11 |
+| [011](011-frontier-redesign.md) | "Frontier" visual redesign replaces the calm timetable look | Proposed, partly superseded by 012 and 016 | 2026-12-06 |
+| [012](012-unslop-and-landing-3d.md) | Drop the "AI product" look; allow 3D on the landing page only | Accepted, partly superseded by 016 | 2026-12-11 |
 | [013](013-agent-parity.md) | Agents can do what the signed-in student does, except tokens and account deletion | Accepted | 2026-12-11 |
-| [014](014-msc-programme-rules.md) | MSc programme rules as reviewed files; DTU's category colours in the programme ring | Accepted | 2026-12-14 |
-| [015](015-ui-craft-and-motion-library.md) | UI craft guidelines and a lazily loaded motion library | Accepted | 2026-12-17 |
+| [014](014-msc-programme-rules.md) | MSc programme rules as reviewed files; DTU's category colours in the programme ring | Accepted, partly superseded by 016 | 2026-12-14 |
+| [015](015-ui-craft-and-motion-library.md) | UI craft guidelines and a lazily loaded motion library | Accepted, partly superseded by 016 | 2026-12-17 |
+| [016](016-campus-redesign.md) | Outfit, Inter and DTU red replace the navy look | Accepted | 2026-12-23 |
+| [017](017-plans-are-shared-by-link-only.md) | Plans are shared by a link that holds the plan, and in no other way | Proposed | 2026-12-23 |

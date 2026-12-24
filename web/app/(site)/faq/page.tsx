@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { InfoPage, SeeAlso } from "@/components/info-page";
+import { GoLink } from "@/components/go-link";
+import { InfoPage } from "@/components/info-page";
+import { Question } from "@/components/question";
+import { TextSection } from "@/components/text-section";
 import { getThresholds } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
@@ -11,52 +13,28 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.info.faq.title, description: t.info.faq.description, alternates: alternates(locale, "/faq") };
 }
 
-/** ADM-01: the FAQ (v1's `/faq` keeps working), rewritten for what DTU Compass is today. */
+/** ADM-01: questions and answers. Each answer has its own address, which opens it (`/faq#track`). */
 export default async function FaqPage() {
   const i18n = await getI18n();
   const { t, href } = i18n;
-  const f = t.info.faq;
+  const { h1, lead, groups } = t.info.faq;
+  const pages = t.footer.pages;
   // The answers say "{n}" where the published cut-off goes (#76). Static text: with the API down it still renders.
   const { minShareN } = await getThresholds().catch(() => FALLBACK_THRESHOLDS);
   return (
-    <InfoPage
-      eyebrow="FAQ"
-      title={f.h1}
-      lead={
-        <>
-          {f.lead}{" "}
-          <Link href={href("/methodology")} className="text-link underline">
-            {f.leadLink}
-          </Link>
-          .
-        </>
-      }
-    >
-      <dl className="mt-10 border-t">
-        {f.items.map((item) => (
-          <div key={item.q} className="border-b py-6">
-            <dt className="font-semibold">{item.q}</dt>
-            <dd className="mt-2 text-muted-foreground">
-              {item.a.replace("{n}", String(minShareN))}
-              {item.link && (
-                <>
-                  {" "}
-                  {item.link[0].startsWith("/") ? (
-                    <Link href={href(item.link[0])} className="text-link underline">
-                      {item.link[1]}
-                    </Link>
-                  ) : (
-                    <a href={item.link[0]} className="text-link underline">
-                      {item.link[1]}
-                    </a>
-                  )}
-                </>
-              )}
-            </dd>
+    <InfoPage i18n={i18n} title={h1} lead={lead} parts={groups.map(({ id, title }) => ({ id, title }))} seeAlso={[["/methodology", pages.methodology], ["/data", pages.data], ["/help", pages.help]]}>
+      {groups.map((g) => (
+        <TextSection key={g.id} id={g.id} title={g.title}>
+          <div className="-mt-2 flex flex-col">
+            {g.items.map((item) => (
+              <Question key={item.id} id={item.id} question={item.q}>
+                <p>{item.a.replace("{n}", String(minShareN))}</p>
+                {item.link && <GoLink to={item.link} href={href} newTab={t.info.newTab} />}
+              </Question>
+            ))}
           </div>
-        ))}
-      </dl>
-      <SeeAlso current="faq" i18n={i18n} />
+        </TextSection>
+      ))}
     </InfoPage>
   );
 }

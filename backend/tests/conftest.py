@@ -1,6 +1,7 @@
 import hashlib
 import os
 from collections.abc import Callable, Iterator, Mapping
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,13 @@ def _no_embedding_model(
     reset_embedder()
     yield
     reset_embedder()
+
+
+@pytest.fixture(autouse=True)
+def _august_2026(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fixes of a plan check depend on the day (none names a term that has begun), so every
+    test has the same one: the last month before autumn 2026."""
+    monkeypatch.setattr("dtuca.tools.plans.today", lambda: date(2026, 8, 1))
 
 
 _DEPARTMENT_ROW = "<tr><td><label>Department</label>"

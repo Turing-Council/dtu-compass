@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { InfoPage, SeeAlso, Sections } from "@/components/info-page";
+import { GoLink } from "@/components/go-link";
+import { InfoPage } from "@/components/info-page";
+import { TextSection } from "@/components/text-section";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
 
@@ -11,19 +13,16 @@ export async function generateMetadata(): Promise<Metadata> {
 /** ADM-01: what DTU Compass is, who makes it, and the credit to DTU Course Analyzer (v1). */
 export default async function AboutPage() {
   const i18n = await getI18n();
-  const a = i18n.t.info.about;
+  const { t, href } = i18n;
+  const { h1, lead, sections } = t.info.about;
+  const pages = t.footer.pages;
   return (
-    <InfoPage eyebrow="Turing Council" title={a.h1} lead={a.lead}>
-      <Sections sections={a.sections} />
-      <p className="mt-8 flex flex-wrap gap-x-6 gap-y-1">
-        <a href={a.links.repo} className="inline-flex min-h-11 items-center text-link underline">
-          {a.links.github}
-        </a>
-        <a href={a.links.v1Url} className="inline-flex min-h-11 items-center text-link underline">
-          {a.links.v1}
-        </a>
-      </p>
-      <SeeAlso current="about" i18n={i18n} />
+    <InfoPage i18n={i18n} title={h1} lead={lead} parts={sections.map(({ id, title }) => ({ id, title }))} seeAlso={[["/methodology", pages.methodology], ["/faq", pages.faq], ["/data", pages.data]]}>
+      {sections.map(({ link, ...s }) => (
+        <TextSection key={s.id} {...s}>
+          {link && <GoLink to={link} href={href} newTab={t.info.newTab} className="-mt-2 self-start" />}
+        </TextSection>
+      ))}
     </InfoPage>
   );
 }
