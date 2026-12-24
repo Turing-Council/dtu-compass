@@ -48,4 +48,4 @@ export function SplitBar({ parts, labels, className }: { parts: { kind: Kind; co
 }
 
 /** "74%", "<1%"; Danish "74 %". */
-export const shareText = (count: number, share: number, locale: string) => shareLabel(count, share).replace("%", locale === "da" ? "\u00a0%" : "%");
+export const shareText = (count: number, share: number, locale: string) => shareLabel(count, share).replaceAll("%", locale === "da" ? "\u00a0%" : "%");

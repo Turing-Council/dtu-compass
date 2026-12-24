@@ -7,7 +7,7 @@ export const MCP_BANNER_KEY = "mcp-banner";
 /** The browser's own bar: the header's colour (`--card`) in each theme. */
 export const THEME_COLORS = { light: "#FFFFFF", dark: "#1E1A1B" };
 
-const THEME_COLOR_JS = `var h=document.documentElement,c=${JSON.stringify(THEME_COLORS)},f=function(){var t=h.getAttribute("data-theme");document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){var v=t==="system"?c[/dark/.test(m.media)?"dark":"light"]:c[t]||c.light;if(m.content!==v)m.content=v})};f();new MutationObserver(f).observe(h,{attributes:true,attributeFilter:["data-theme"]});new MutationObserver(f).observe(document.head,{childList:true});`;
+const THEME_COLOR_JS = `var h=document.documentElement,c={light:"${THEME_COLORS.light}",dark:"${THEME_COLORS.dark}"},f=function(){var t=h.getAttribute("data-theme");document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){var v=t==="system"?c[/dark/.test(m.media)?"dark":"light"]:c[t]||c.light;if(m.content!==v)m.content=v})};f();new MutationObserver(f).observe(h,{attributes:true,attributeFilter:["data-theme"]});new MutationObserver(f).observe(document.head,{childList:true});`;
 
 /**
  * Inline script for <head>: applies a saved manual theme and a dismissed MCP banner before first paint (no flash), and sends a visitor

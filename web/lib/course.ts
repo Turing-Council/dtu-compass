@@ -281,6 +281,6 @@ export const yearText = (year: string): string => year.replace("-", "–");
 export function textLines(html: string, width: number): number {
   return html
     .split(/<br\s*\/?>|<\/(?:p|li|ul|ol)>|\n/i)
-    .map((line) => line.replace(/<[^>]*>/g, "").replace(/&\w+;/g, " ").trim().length)
+    .map((line) => line.split(/<[^>]*>/).join("").replace(/&\w+;/g, " ").trim().length)
     .reduce((lines, n) => lines + Math.ceil(n / width), 0);
 }

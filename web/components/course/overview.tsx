@@ -102,7 +102,7 @@ export function OverviewTab({ term, base, links, fits, similar, ...shared }: Sha
     <>
       <Tiles {...shared} />
       <BigLine {...shared} />
-      {c.text?.highlighted_untrusted?.replace(/<[^>]*>|&nbsp;/g, "").trim() && (
+      {c.text?.highlighted_untrusted?.split(/<[^>]*>|&nbsp;/).some((s) => s.trim()) && (
         <Card id="notice" title={w.notice}>
           <Quote from={w.dtuWords} lang={textLang(c.text.highlighted_untrusted, locale)}>
             <SafeHtml html={c.text.highlighted_untrusted} className="max-w-none" />
