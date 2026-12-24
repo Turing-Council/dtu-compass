@@ -7,7 +7,7 @@ const STRAY = `http://localhost:${PORTS.strayWeb}`;
 
 test("search, then open a course page", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Data as of")).toBeVisible(); // footer freshness from get_dataset_info
+  await expect(page.getByText("Courses from kurser.dtu.dk, updated 20 November 2026.")).toBeVisible(); // footer: one date per source (CAT-12)
   await page.getByRole("searchbox", { name: "Search courses" }).fill("algorithms");
   await page.getByRole("button", { name: "Search" }).click();
 
@@ -185,10 +185,14 @@ test("theme-color: a chosen theme is in every tag, the system's theme gives each
   await page.goto("/about");
   const colours = () => page.locator('meta[name="theme-color"]').evaluateAll((ms) => ms.map((m) => `${/dark/.test((m as HTMLMetaElement).media) ? "dark" : "light"} ${(m as HTMLMetaElement).content}`).sort());
   expect([...new Set(await colours())]).toEqual(["dark #1E1A1B", "light #FFFFFF"]);
-  const toggle = page.getByRole("button", { name: /theme/i });
-  await toggle.click(); // light
+  const choose = async (theme: string) => {
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("menuitem", { name: /^Theme/ }).click();
+    await page.getByRole("menuitemradio", { name: theme }).click();
+  };
+  await choose("Light");
   await expect.poll(async () => [...new Set(await colours())]).toEqual(["dark #FFFFFF", "light #FFFFFF"]);
-  await toggle.click(); // dark
+  await choose("Dark");
   await expect.poll(async () => [...new Set(await colours())]).toEqual(["dark #1E1A1B", "light #1E1A1B"]);
   await page.reload();
   await expect.poll(async () => [...new Set(await colours())]).toEqual(["dark #1E1A1B", "light #1E1A1B"]);
@@ -318,9 +322,11 @@ test("pages hydrate and run with zero CSP violations", async ({ page }) => {
     await page.goto(path);
     // The inline theme script ran, on 404s too.
     await expect(page.locator("html"), path).toHaveAttribute("data-theme", "dark");
-    // Hydrated: the client-side theme toggle reacts.
-    await page.getByRole("button", { name: /^(Theme|Tema): (Dark|Mørkt)/ }).click();
-    await expect(page.getByRole("button", { name: /^(Theme|Tema): System/ }), path).toBeVisible();
+    // Hydrated: the menu's code loads under the policy and the theme changes.
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("menuitem", { name: /^(Theme|Tema)/ }).click();
+    await page.getByRole("menuitemradio", { name: /^(Same as device|Som enheden)$/ }).click();
+    await expect(page.locator("html"), path).not.toHaveAttribute("data-theme");
     await page.evaluate(() => localStorage.setItem("theme", "dark"));
   }
   // Client-side navigation from a nonce page into a course page loads its chunks under the policy.
@@ -348,7 +354,7 @@ test("an API that answers a generic 404 gives a 5xx, never a course 404", async 
     const res = await request.get(`${STRAY}${path}`);
     expect(res.status(), path).toBeGreaterThanOrEqual(500);
     expect(res.headers()["cache-control"], path).toContain("no-store");
-    expect(await res.text(), path).not.toContain("No course");
+    expect(await res.text(), path).not.toMatch(/No course \w*\d|Intet kursus \w*\d/); // the heading of a course 404 ("No course matches" is a text of the search window)
   }
   // Malformed codes and years don't need the API to be a 404.
   expect((await request.get(`${STRAY}/course/00105/not-a-year`)).status()).toBe(404);
@@ -522,8 +528,9 @@ test.describe("info pages and SEO files", () => {
 
   test("Data shows freshness from get_dataset_info, the licence and DTU as source", async ({ page }) => {
     await page.goto("/data");
-    await expect(page.getByText("20 November 2026")).toBeVisible();
-    await expect(page.getByText("1 September 2026")).toBeVisible();
+    const main = page.getByRole("main"); // the footer has the dates too
+    await expect(main.getByText("20 November 2026")).toBeVisible();
+    await expect(main.getByText("1 September 2026")).toBeVisible();
     await expect(page.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
     await expect(page.getByText(/Technical University of Denmark/)).toBeVisible();
   });
@@ -538,7 +545,7 @@ test.describe("info pages and SEO files", () => {
   test("the footer links to every info page", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("navigation", { name: "Footer" });
-    for (const [name, href] of [["About", "/about"], ["FAQ", "/faq"], ["How it's calculated", "/methodology"], ["Data", "/data"], ["Privacy", "/privacy"]]) {
+    for (const [name, href] of [["About", "/about"], ["Questions and answers", "/faq"], ["How it's calculated", "/methodology"], ["Data status", "/data"], ["Privacy", "/privacy"]]) {
       await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
     }
   });
