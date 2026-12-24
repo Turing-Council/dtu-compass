@@ -20,7 +20,7 @@ test("the courses most students take, as the server sorts them; four, six or eig
   await expect(cards(page)).toHaveCount(4);
   await expect(page.getByText(/^Showing 4 of/)).toBeVisible();
   await page.getByRole("link", { name: /^Show all \d+ courses$/ }).click();
-  await expect(page).toHaveURL(/\/search\?sort=students_per_term&order=desc$/);
+  await expect(page).toHaveURL(/\/search$/);
 });
 
 test("results come while you type; the needle's card gives way, arrows and Enter open a course, Esc clears and closes", async ({ page }) => {
@@ -45,6 +45,111 @@ test("results come while you type; the needle's card gives way, arrows and Enter
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/course\/\d{5}$/);
 });
+
+/** Holds the server functions' answers back for `ms`; gives the number of questions asked so far. */
+async function slowAnswers(page: Page, ms: number) {
+  let asked = 0;
+  await page.route("**/*", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    asked++;
+    await new Promise((r) => setTimeout(r, ms));
+    await route.continue().catch(() => {}); // the page may be gone
+  });
+  return () => asked;
+}
+
+test("words typed before the scripts are ready stay in the field and are searched", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let go = () => {};
+  const ready = new Promise<void>((r) => (go = r));
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await search(page).click();
+  await page.keyboard.type("algorithm");
+  go();
+  await expect(page.getByRole("option", { name: /00105/ })).toBeVisible();
+  await page.keyboard.type("s");
+  await expect(search(page)).toHaveValue("algorithms");
+  await expect(page.getByRole("option", { name: /00105/ })).toBeVisible();
+});
+
+test("on a phone, words typed before the scripts are ready go along into the search window", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let go = () => {};
+  const ready = new Promise<void>((r) => (go = r));
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await search(page).click();
+  await page.keyboard.type("algorithm");
+  go();
+  const field = page.getByRole("dialog").getByRole("combobox");
+  await expect(async () => {
+    await search(page).click({ timeout: 500 });
+    await expect(field).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(field).toHaveValue("algorithm");
+});
+
+test("Enter before the answer waits for the filters; without an answer it searches the plain words", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await search(page).fill("algorithms spring");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/search\?period=spring&q=algorithms$/);
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  await slowAnswers(page, 20_000);
+  await search(page).fill("algorithms spring");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Search", exact: true })).toHaveAttribute("aria-busy", "true");
+  await expect(page).toHaveURL(/\/search\?q=algorithms(\+|%20)spring$/, { timeout: 4000 });
+});
+
+test("one question at a time: of the words typed meanwhile only the newest are asked", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const asked = await slowAnswers(page, 1200);
+  await search(page).click();
+  await page.keyboard.type("algorithm", { delay: 330 }); // slower than the pause, so every letter is a question
+  await expect(page.getByRole("option", { name: /00105/ })).toBeVisible({ timeout: 10_000 });
+  expect(asked()).toBeLessThanOrEqual(5);
+});
+
+test("more than 200 letters: the panel and the result page both answer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const long = "algorithms and data structures ".repeat(9).trim();
+  await page.goto("/", { waitUntil: "networkidle" });
+  await search(page).fill(long);
+  await expect(page.getByText("No course matches")).not.toHaveCount(0);
+  await expect(page.getByText("We could not search right now")).toHaveCount(0);
+  expect((await page.goto(`/search?q=${encodeURIComponent(long)}`))!.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+});
+
+for (const [width, base] of [[1440, ""], [1024, ""], [1440, "/da"], [1280, "/da"], [1024, "/da"]] as const)
+  test(`the page keeps its length when the panel opens (${width} px${base})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => {
+      localStorage.setItem("searches", JSON.stringify(["thermodynamics", "statistics", "robots"]));
+      localStorage.setItem("discover", JSON.stringify({ basket: [{ code: "00105" }, { code: "00110" }, { code: "00120" }] }));
+    });
+    await page.goto(base || "/", { waitUntil: "networkidle" });
+    const length = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const before = await length();
+    const field = page.getByRole("combobox").first();
+    await field.click();
+    await expect(page.getByRole("option").first()).toBeVisible();
+    expect(await length()).toBe(before);
+    await field.fill("spring");
+    await expect(page.getByRole("option", { name: /^00\d{3}/ })).toHaveCount(3);
+    expect(await length()).toBe(before);
+  });
 
 test("an example fills the field and shows its results; a press beside the empty field closes the panel", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -116,6 +221,11 @@ test("sort and course menu: real addresses, and a saved course stays saved after
   await page.keyboard.press("Escape");
   const first = cards(page).first();
   await first.getByRole("button", { name: /^More for/ }).click();
+  await page.getByRole("menuitem", { name: "Add to plan…" }).click();
+  const planned = () => page.evaluate(() => JSON.parse(localStorage.getItem("plans") ?? "{}").plans?.length ?? 0);
+  await expect.poll(planned).toBe(1);
+  await expect(page.getByText(/ is in My plan, /)).toBeVisible();
+  await first.getByRole("button", { name: /^More for/ }).click();
   await expect(page.getByRole("menuitem", { name: "Open on kurser.dtu.dk" })).toHaveAttribute("target", "_blank");
   await page.getByRole("menuitem", { name: "Save", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveCount(0);
@@ -155,4 +265,12 @@ test.describe("without JavaScript", () => {
 
 test("when the catalogue does not answer, the page says so with a 5xx", async ({ request }) => {
   expect((await request.get(`http://localhost:${PORTS.downWeb}/`)).status()).toBeGreaterThanOrEqual(500);
+});
+
+test("at 1024 px in Danish the names have room", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto("/da", { waitUntil: "networkidle" });
+  await page.getByRole("combobox").first().fill("algorithms");
+  const name = page.getByRole("option", { name: /00105/ }).locator(".text-body");
+  expect((await name.boundingBox())!.width).toBeGreaterThan(180);
 });

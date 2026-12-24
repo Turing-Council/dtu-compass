@@ -8,11 +8,14 @@ import { BASKET_KEY, basketCodes } from "@/lib/explore";
 import { buttonVariants } from "@/components/ui/button-variants";
 import type { Dict } from "@/lib/i18n";
 import { lastSearches, SEARCHES_KEY, withSearch } from "@/lib/last-searches";
+import { oneAtATime } from "@/lib/one-at-a-time";
 
 export type SearchStrings = Dict["searchWindow"];
 
 const PAUSE_MS = 250; // as the box on /search: short enough to feel live
 const SHAPES_AFTER_MS = 300; // a fast answer shows no loading shapes
+const ENTER_WAITS_MS = 2000; // then Enter searches the plain words
+const askSearch = oneAtATime(quickSearch);
 const fill = (tpl: string, values: Record<string, string | number>) => tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
 
 function stored(key: string): string | null {
@@ -33,7 +36,7 @@ function remember(text: string) {
 
 /**
  * Adding a course to a list: a press gives back its code and opens no page. `has`: the codes that are on the list.
- * `all`: a link to the whole result page stands under the rows.
+ * `all`: with the courses' numbers and a link to the whole result page, as on Compare.
  */
 export type Pick = { has: readonly string[]; onPick: (code: string) => void; all?: boolean };
 type Options = { id: string; text: string; setText: (text: string) => void; s: SearchStrings; prefix: string; pick?: Pick; page?: boolean };
@@ -67,20 +70,40 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
   // Adding with a keyboard: the first course not on the list is marked for Enter. A sheet for fingers marks nothing.
   const wide = useMedia(WIDE);
   const latest = useRef("");
+  const asked = useRef<{ key: string; answer: ReturnType<typeof askSearch> } | null>(null);
+  /** The words Enter was pressed with, while their answer is on its way. */
+  const [going, setGoing] = useState(false);
+  const leaving = useRef(false);
+  const leave = (on: boolean) => {
+    leaving.current = on;
+    setGoing(on);
+  };
+  // Back from the browser's memory of the page: it is not going anywhere now.
+  useEffect(() => {
+    const back = () => leave(false);
+    addEventListener("pageshow", back);
+    return () => {
+      leaving.current = false; // the window closed, or another page opened: stay there
+      removeEventListener("pageshow", back);
+    };
+  }, []);
 
   // One question is one key: an answer to an older one is dropped.
   const key = words && JSON.stringify([words, off, tries]);
+  const ask = () => {
+    if (asked.current?.key !== key) asked.current = { key, answer: askSearch(words, off) };
+    return asked.current.answer;
+  };
   useEffect(() => {
     latest.current = key;
     if (!key) return;
-    const ask = setTimeout(() => {
-      quickSearch(words, off)
-        .catch(() => null)
-        .then((res) => latest.current === key && setAnswer({ key, res }));
+    const soon = setTimeout(() => {
+      if (leaving.current) return;
+      void ask().then((res) => res !== undefined && latest.current === key && setAnswer({ key, res }));
     }, PAUSE_MS);
     const wait = setTimeout(() => setSlow(key), PAUSE_MS + SHAPES_AFTER_MS);
     return () => {
-      clearTimeout(ask);
+      clearTimeout(soon);
       clearTimeout(wait);
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` is words, off and tries
@@ -95,9 +118,9 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
   // In a page there is room for less.
   const rowCount = page ? 3 : 5;
   const heads = (
-    <div aria-hidden className="hidden items-center gap-3.5 text-tiny text-muted-foreground lg:flex">
+    <div aria-hidden className="hidden items-center gap-3.5 text-tiny text-muted-foreground lg:flex @max-[29rem]/rows:gap-2.5">
       <span className="w-19">{s.workload}</span>
-      <span className="w-24 text-right">{s.average}</span>
+      <span className="w-24 text-right @max-[29rem]/rows:w-17">{s.average}</span>
     </div>
   );
   const LINE = page ? "gap-2.5 px-4 text-body lg:min-h-9 lg:px-5" : "gap-2.5 px-4 text-body lg:px-5";
@@ -139,13 +162,16 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
     body = null;
   } else if (!key) {
     const [a, b] = basket;
+    // Four lines at most in a page: the last searches and the basket first, the examples fill up.
+    const last = page ? before.slice(0, 2) : before;
+    const room = page ? 4 - last.length - (basket.length > 0 ? 1 : 0) : undefined;
     const like = !b ? a : basket.length === 2 ? fill(s.and, { a, b }) : fill(s.andMore, { codes: `${a}, ${b}`, n: basket.length - 2 });
     body = (
-      <div id={`${id}-list`} role="listbox" aria-label={s.title} className="py-2">
+      <div id={`${id}-list`} role="listbox" aria-label={s.title} className={page ? "py-1" : "py-2"}>
         {(before.length > 0 || basket.length > 0) && (
           <div role="group" aria-label={s.before} className="pb-2">
             {before.length > 0 && <p aria-hidden className="px-4 py-2 text-small font-semibold text-muted-foreground lg:px-5">{s.before}</p>}
-            {before.slice(0, page ? 2 : undefined).map((b) => say(b, <HistoryIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
+            {last.map((b) => say(b, <HistoryIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
             {basket.length > 0 &&
               option(`/search?${basket.map((c) => `like=${c}`).join("&")}`, LINE, [
                 <ThumbsUpIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />,
@@ -155,7 +181,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
         )}
         <div role="group" aria-label={s.try}>
           <p aria-hidden className="px-4 py-2 text-small font-semibold text-muted-foreground lg:px-5">{s.try}</p>
-          {s.examples.filter((x) => !before.includes(x)).slice(0, page ? 3 : undefined).map((x) => say(x, <SearchIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
+          {s.examples.filter((x) => !before.includes(x)).slice(0, room && Math.min(room, 3)).map((x) => say(x, <SearchIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
         </div>
       </div>
     );
@@ -172,7 +198,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
     body = <p className="px-4 py-4 text-muted-foreground lg:px-5">{s.add.nothing}</p>;
   } else if (failed) {
     body = (
-      <Message title={s.failed} hint={s.failedHint}>
+      <Message title={s.failed} hint={s.failedHint} page={page}>
         <button type="button" onClick={() => setTries(tries + 1)} className={BUTTON}>
           {s.again}
         </button>
@@ -180,7 +206,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
     );
   } else if (ready && res && res.total === 0) {
     body = (
-      <Message title={fill(s.nothing, { words })} hint={s.nothingHint}>
+      <Message title={fill(s.nothing, { words })} hint={s.nothingHint} page={page}>
         {res.word && (
           <button
             type="button"
@@ -196,16 +222,21 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
       </Message>
     );
   } else if (pick && res && res.total > 0) {
-    // Adding to a list: the rows of the result list, but a press takes the course; what is on the list says so.
+    // Adding to a list: a press takes the course, and what is on the list says so. `all`: the rows of the result list with
+    // their numbers, and all results under them; without it the code, the name, when, and an "Add" button.
     body = (
       <div aria-busy={!ready} className={ready ? "" : "opacity-60 transition-opacity delay-300"}>
-        {res.chips.length === 0 && (
-          <div className="flex justify-end px-5 lg:pt-3">{heads}</div>
-        )}
-        <ul id={`${id}-list`} role="listbox" aria-label={s.results} className="max-lg:flex max-lg:flex-col max-lg:gap-2 max-lg:px-4 max-lg:pt-3 lg:py-1">
+        {pick.all && res.chips.length === 0 && <div className="flex justify-end px-5 lg:pt-3">{heads}</div>}
+        <ul id={`${id}-list`} role="listbox" aria-label={s.results} className={`max-lg:flex max-lg:flex-col max-lg:gap-2 max-lg:px-4 ${pick.all ? "max-lg:pt-3 lg:py-1" : "max-lg:pb-4 lg:pb-2"}`}>
           {res.rows.map((r) => {
             const i = count++;
             const on = pick.has.includes(r.code);
+            const mark = on && (
+              <span className="flex shrink-0 items-center gap-1.5 text-small font-semibold text-good-text">
+                <CheckIcon aria-hidden strokeWidth={1.75} className="size-4" />
+                {pick.all ? s.add.chosen : s.add.onList}
+              </span>
+            );
             return (
               <li
                 key={r.code}
@@ -214,18 +245,23 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
                 aria-selected={i === active}
                 aria-disabled={on || undefined}
                 onClick={on || !ready ? undefined : () => pick.onPick(r.code)}
-                className={`relative flex min-h-13.5 cursor-pointer items-center gap-3.5 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden hover:bg-muted aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-selected:bg-muted max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:py-2.5 max-lg:before:hidden max-lg:aria-selected:border-primary lg:px-5 lg:py-1.5 ${on ? "**:data-numbers:hidden" : ""}`}
+                className={`group/row relative cursor-pointer items-center before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden aria-disabled:cursor-default max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:before:hidden max-lg:aria-selected:border-primary lg:min-h-13.5 lg:px-5 lg:py-1.5 lg:not-aria-disabled:hover:bg-muted lg:aria-selected:bg-muted ${pick.all ? `flex min-h-13.5 gap-3.5 max-lg:px-3.5 max-lg:py-2.5 ${on ? "**:data-numbers:hidden" : ""}` : "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2.5 max-lg:p-3 lg:gap-x-3.5"}`}
               >
-                <div className="flex min-w-0 grow">{r.row}</div>
-                {on ? (
-                  <span className="flex shrink-0 items-center gap-1 text-small font-semibold text-good-text">
-                    <CheckIcon aria-hidden strokeWidth={1.75} className="size-4" />
-                    {s.add.onList}
-                  </span>
+                {pick.all ? (
+                  <>
+                    <div className="flex min-w-0 grow">{r.row}</div>
+                    {mark || <Plus className="lg:hidden" />}
+                  </>
                 ) : (
-                  <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-input bg-card lg:hidden">
-                    <PlusIcon strokeWidth={1.75} className="size-5" />
-                  </span>
+                  <>
+                    <span className="rounded-sm bg-muted px-1.5 py-0.5 text-small font-semibold tabular-nums lg:row-span-2">{r.code}</span>
+                    <span className="text-body [overflow-wrap:anywhere] max-lg:order-1 max-lg:col-span-2 max-lg:mt-1 max-lg:font-medium lg:truncate lg:self-end">{r.title}</span>
+                    <span className="text-detail text-muted-foreground lg:col-start-2 lg:truncate lg:self-start">
+                      {r.short}
+                      <span className="max-lg:hidden">{r.when.slice(r.short.length)}</span>
+                    </span>
+                    <span className="col-start-3 row-span-2 row-start-1">{mark || <Plus word={s.add.add} />}</span>
+                  </>
                 )}
               </li>
             );
@@ -250,14 +286,14 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
           {res.rows.slice(0, rowCount).map((r) =>
             option(
               `/course/${r.code}`,
-              "min-h-13.5 py-1.5 max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:py-2.5 max-lg:before:hidden max-lg:aria-selected:border-primary lg:px-5",
+              `min-h-13.5 py-1.5 ${page ? "lg:min-h-12.5 lg:py-1" : ""} max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:py-2.5 max-lg:before:hidden max-lg:aria-selected:border-primary lg:px-5`,
               r.row,
               () => remember(words),
             ),
           )}
           {option(
             res.more,
-            `gap-1.5 text-button text-link max-lg:justify-center max-lg:rounded-md lg:border-t ${page ? "lg:px-5" : "justify-center lg:mt-2 lg:min-h-12"}`,
+            `gap-1.5 text-button text-link max-lg:justify-center max-lg:rounded-md lg:border-t ${page ? "lg:min-h-9 lg:px-5" : "justify-center lg:mt-2 lg:min-h-12"}`,
             [<span key="t">{res.total === 1 ? s.showOne : fill(s.showAll, { n: res.total })}</span>, <ArrowRightIcon key="i" aria-hidden strokeWidth={1.75} className="size-4" />],
             () => remember(words),
           )}
@@ -313,7 +349,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
         </div>
       )}
       {key && (chips.length > 0 || (page && ((res && res.total > 0) || (slow === key && !ready)))) && !failed && (
-        <div className={`flex flex-wrap items-center gap-2 px-4 pt-3 text-detail text-muted-foreground lg:bg-background lg:px-5 ${page ? "lg:min-h-12 lg:py-2" : "lg:border-b lg:py-2.5"}`}>
+        <div className={`flex flex-wrap items-center gap-2 px-4 pt-3 text-detail text-muted-foreground lg:bg-background lg:px-5 ${page ? "lg:min-h-11 lg:py-1.5" : "lg:border-b lg:py-2.5"}`}>
           {chips.length > 0 ? s.understood : !res && s.searching}
           {chips.map((c) => (
             <button
@@ -330,8 +366,8 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
               <XIcon aria-hidden strokeWidth={1.75} className="size-4" />
             </button>
           ))}
-          {/* In a page, and when adding to a list, the column heads stand on this line. */}
-          {(page ? res?.total !== 0 : pick && (res?.total ?? 0) > 0) && <span className="ml-auto">{heads}</span>}
+          {/* In a page, and when adding with numbers, the column heads stand on this line. */}
+          {(page ? res?.total !== 0 : pick?.all && (res?.total ?? 0) > 0) && <span className="ml-auto">{heads}</span>}
         </div>
       )}
       {body}
@@ -364,13 +400,22 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
         }
       },
     } as const,
-    /** For the `<form>`: Enter opens the result page, with the filters that were read when the answer is here already. */
+    /** Enter waits for the filters that are read from the words: show it on the form's button. */
+    going,
+    /**
+     * For the `<form>`: Enter opens the result page with the filters that are read from the words. Before the answer is here
+     * it waits for it, two seconds at most; without one it searches the plain words, as the form does without scripts.
+     */
     submit: (e: FormEvent) => {
       if (pick) return e.preventDefault(); // the marked course is added by the field's Enter
       remember(words);
-      if (!ready || !res) return; // the plain form: /search?q=…
+      if (!key || failed) return; // the plain form: /search?q=…
       e.preventDefault();
-      location.assign(prefix + res.more);
+      if (ready && res) return location.assign(prefix + res.more);
+      if (leaving.current) return;
+      leave(true);
+      const late = new Promise<null>((done) => setTimeout(() => done(null), ENTER_WAITS_MS));
+      void Promise.race([ask(), late]).then((found) => leaving.current && location.assign(prefix + (found?.more ?? `/search?${new URLSearchParams({ q: words })}`)));
     },
   };
 }
@@ -378,9 +423,19 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
 const NONE: string[] = [];
 const BUTTON = "tactile inline-flex h-(--control-md) items-center rounded-md border border-input bg-field px-4 text-button hover:bg-muted";
 
-function Message({ title, hint, children }: { title: string; hint: string; children?: ReactNode }) {
+/** The "Add" of a row: the whole row is the button. */
+function Plus({ word, className = "" }: { word?: string; className?: string }) {
   return (
-    <div className="flex flex-col items-start gap-3 px-4 py-6 lg:px-5">
+    <span aria-hidden className={`flex size-11 shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-card text-button group-hover/row:bg-muted lg:h-9 lg:w-auto lg:px-3.5 ${className}`}>
+      <PlusIcon strokeWidth={1.75} className="size-5 lg:size-4" />
+      {word && <span className="max-lg:hidden">{word}</span>}
+    </span>
+  );
+}
+
+function Message({ title, hint, page, children }: { title: string; hint: string; page?: boolean; children?: ReactNode }) {
+  return (
+    <div className={`flex flex-col items-start gap-3 px-4 lg:px-5 ${page ? "py-4" : "py-6"}`}>
       <div className="flex flex-col gap-1">
         <p className="text-section [overflow-wrap:anywhere]">{title}</p>
         <p className="text-muted-foreground">{hint}</p>

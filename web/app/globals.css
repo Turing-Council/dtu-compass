@@ -294,23 +294,25 @@
   background-image: linear-gradient(to bottom, var(--press-highlight, rgb(255 255 255 / 0.2)) 1px, transparent 1px);
 }
 
-/* Fitts (guidelines 4.3): on touch screens a small control gets an invisible hit area of at least 44 × 44 px, centred on
-   it; the visible size stays. Uses ::after. Positions the element only if nothing else does (`:where`, so `absolute`
+/* Fitts (guidelines 4.3): a small control gets an invisible hit area, centred on it: at least 44 × 44 px on touch screens,
+   24 × 24 px with a mouse (WCAG 2.5.8); the visible size stays. Uses ::after. Positions the element only if nothing else does (`:where`, so `absolute`
    etc. win). A parent with overflow-hidden clips the pad; keep pads from overlapping in tight rows (gap ≥ the overhang). */
 @utility hit-pad {
+  --hit: 24px;
   @media (pointer: coarse) {
-    :where(&) {
-      position: relative;
-    }
-    &::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: max(100%, 44px);
-      height: max(100%, 44px);
-      translate: -50% -50%;
-    }
+    --hit: 44px;
+  }
+  :where(&) {
+    position: relative;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--hit));
+    height: max(100%, var(--hit));
+    translate: -50% -50%;
   }
 }
 
@@ -409,20 +411,6 @@
   }
 }
 
-/* Search filters: a closed disclosure on phones; on wide screens an always-open rail without its
-   summary, where ::details-content is supported (elsewhere the summary stays, so nothing is hidden). */
-@media (min-width: 64rem) {
-  @supports selector(::details-content) {
-    .filters-disclosure > summary {
-      display: none;
-    }
-    .filters-disclosure::details-content {
-      content-visibility: visible;
-      display: block;
-    }
-  }
-}
-
 /* InfoPopover: a native [popover] (no client JS). Centred in the viewport by default; where CSS
    anchor positioning exists it opens under its trigger (the implicit anchor) and flips to fit. */
 @layer components {
@@ -474,24 +462,28 @@
   }
 }
 
-/* The assistant dock (components/assistant-launcher.tsx) floats above it: a page that shows the dock keeps its height
-   free at the end of the footer, so the closed dock never covers anything. */
+/* The assistant's button (components/assistant-launcher.tsx) stands in the bottom right corner, above the tab bar, whatever else is
+   fixed to the bottom (`--bottom-bar`) and a short message (`--toast-room`, components/toast.tsx). A page that has it, or the
+   compare bar, keeps the height free at the end of the footer, so the last row can scroll clear of it. */
 :root:has(#assistant-dock) {
+  --dock-room: 5rem;
+}
+:root:has([data-compare-bar]) {
   --dock-room: 5.5rem;
 }
-
-/* Phones: the planner's bottom bar sits where the assistant's dock button would; lift the dock above it. */
-#assistant-dock {
-  bottom: var(--tab-bar);
+:root:has(#assistant-dock):has([data-compare-bar]) {
+  --dock-room: 10rem;
 }
-@media (width < 48rem) {
-  :root:has([data-plan-bar]) {
-    --dock-room: 3.5rem;
+#assistant-dock > button {
+  bottom: calc(1rem + var(--bottom-bar, var(--tab-bar)) + var(--toast-room, 0px));
+}
+@media (width >= 64rem) {
+  #assistant-dock > button {
+    bottom: calc(1.5rem + var(--bottom-bar, 0px) + var(--toast-room, 0px));
   }
-  :root:has([data-plan-bar]):has(#assistant-dock) {
-    --dock-room: 9rem;
-  }
-  body:has([data-plan-bar]) #assistant-dock {
-    bottom: calc(3.5rem + var(--tab-bar));
-  }
+}
+/* While the panel is open a message stands beside it: left of it on a computer, above the sheet on a phone. */
+:root:has(#assistant-panel:not([hidden])) {
+  --toast-right: 28.75rem;
+  --toast-bottom: calc(min(40rem, 100dvh - 6rem) + 1rem);
 }

@@ -26,6 +26,8 @@ type Numbers = {
 /**
  * What stands on a row: code, title and when, then how much work and the grades. Shared by `CourseRow` and the search
  * window, whose rows are lines of a listbox and not links of their own (quickSearch in app/(search)/search/actions.tsx).
+ * In a narrow list (a `@container/rows` under 29rem: the home page at 1024 px) the name gets the room and the word beside the
+ * average goes.
  */
 export function CourseRowBody({ c, limits, minStudents, labels, code = <CourseCode code={c.code} />, title, because, numbers = true }: Numbers & { code?: ReactNode; title: ReactNode; because?: ReactNode; numbers?: boolean }) {
   const { tag } = labels;
@@ -33,7 +35,7 @@ export function CourseRowBody({ c, limits, minStudents, labels, code = <CourseCo
   const metric = view === "shown" ? "avg_grade" : view === "pass_fail" ? "pass_pct" : null;
   const word = view === "few" ? labels.fewShort : view === "hidden" ? labels.hiddenShort : labels.new;
   return (
-    <div className="flex min-w-0 grow flex-col gap-x-3.5 gap-y-1 lg:min-h-[2.625rem] lg:flex-row lg:items-center">
+    <div className="flex min-w-0 grow flex-col gap-x-3.5 gap-y-1 @max-[29rem]/rows:gap-x-2.5 lg:min-h-[2.625rem] lg:flex-row lg:items-center">
       <div className="flex min-w-0 items-center gap-2 lg:contents">
         {code}
         <span className="min-w-0 truncate text-detail text-muted-foreground lg:hidden">{whenLine(c, labels, false)}</span>
@@ -44,7 +46,7 @@ export function CourseRowBody({ c, limits, minStudents, labels, code = <CourseCo
         {because && <div className="text-small text-muted-foreground">{because}</div>}
       </div>
       {numbers && (
-        <div data-numbers className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-small tabular-nums lg:shrink-0 lg:flex-nowrap lg:gap-x-3.5">
+        <div data-numbers className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-small tabular-nums lg:shrink-0 lg:flex-nowrap lg:gap-x-3.5 @max-[29rem]/rows:lg:gap-x-2.5">
           <span title={basedOn(c.votes, labels.answers, labels)} className="lg:min-w-19">
             <span className="sr-only">{labels.metrics.workload}: </span>
             {c.workload == null ? (
@@ -53,10 +55,10 @@ export function CourseRowBody({ c, limits, minStudents, labels, code = <CourseCo
               <WorkloadTag value={c.workload} answers={c.votes} limits={limits} labels={labels} look="flat" />
             )}
           </span>
-          <span title={metric ? basedOn(c.grade_students, labels.chart.students, labels) : undefined} className="flex items-center gap-1.5 lg:min-w-24 lg:justify-end">
+          <span title={metric ? basedOn(c.grade_students, labels.chart.students, labels) : undefined} className="flex items-center gap-1.5 lg:min-w-24 lg:justify-end @max-[29rem]/rows:lg:min-w-17">
             {metric ? (
               <>
-                <ComparedTag metric={metric} value={c[metric]} sample={c.grade_students} limits={limits} labels={labels} hideNormal look="flat" />
+                <ComparedTag metric={metric} value={c[metric]} sample={c.grade_students} limits={limits} labels={labels} hideNormal look="flat" className="@max-[29rem]/rows:hidden" />
                 <span className="whitespace-nowrap">
                   <span className="text-course">{metric === "pass_pct" ? percent(c.pass_pct, tag) : fixed(c.avg_grade, 1, tag)}</span>{" "}
                   <span className={metric === "pass_pct" ? "text-small text-muted-foreground" : "sr-only"}>{metric === "pass_pct" ? labels.pass : labels.average}</span>

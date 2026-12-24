@@ -2,16 +2,26 @@
 // live regions, target sizes (WCAG 2.5.8), reduced motion and reflow at 320 px / 200 % zoom. Method and results:
 // docs/a11y/j1-audit.md.
 import { expect, type Page, test } from "@playwright/test";
+import { A, card, checked, checks, dots, message, openYear1 } from "./plan-page";
 
-async function templatePlan(page: Page) {
-  await page.goto("/plan");
-  await expect(page.getByRole("combobox", { name: "Programme", exact: true })).toHaveValue("bsc-example-2026");
-  await page.getByRole("button", { name: "Preview" }).first().click();
-  await page.getByRole("button", { name: "Add as new plan" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
+const templatePlan = (page: Page) => openYear1(page);
+
+/** The focused field looks different without the focus. The caret does not count: `screenshot` hides it. */
+async function focusShows(page: Page) {
+  const at = await page.evaluateHandle(() => document.activeElement as HTMLElement);
+  const box = (await at.boundingBox())!;
+  const size = page.viewportSize()!;
+  const [x, y] = [Math.max(0, box.x - 12), Math.max(0, box.y - 12)];
+  const clip = { x, y, width: Math.min(size.width - x, box.width + 24), height: Math.min(size.height - y, box.height + 24) };
+  const look = () => page.screenshot({ clip, animations: "disabled" });
+  const on = await look();
+  await at.evaluate((el) => el.blur());
+  const off = await look();
+  await at.evaluate((el) => el.focus());
+  return !on.equals(off);
 }
 
-const J1 = ["/", "/search?q=algorithms", "/course/00105", "/da/course/00105", "/search", "/plan", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"];
+const J1 = ["/", "/search?q=algorithms", "/course/00105", "/course/00105/evaluations", "/course/00701/prerequisites", "/course/00105/official", "/da/course/00105", "/search", "/plan", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"];
 
 test.describe("keyboard", () => {
   test("skip link: first Tab, visible, lands in main", async ({ page }) => {
@@ -47,10 +57,11 @@ test.describe("keyboard", () => {
           const over = getComputedStyle(el, "::after");
           const ring = outlined(cs) || (over.content !== "none" && over.position === "absolute" && outlined(over));
           const name = `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30)}"`;
-          return { name, ring, onscreen: b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight, label: !!(el.getAttribute("aria-label") || el.textContent?.trim() || (el as HTMLInputElement).labels?.length || el.getAttribute("aria-labelledby")) };
+          return { name, ring, input: el.matches("input"), onscreen: b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight, label: !!(el.getAttribute("aria-label") || el.textContent?.trim() || (el as HTMLInputElement).labels?.length || el.getAttribute("aria-labelledby")) };
         });
         if (!r) return expect(problems).toEqual([]); // reached the end of the page
-        if (!r.ring) problems.push(`no focus ring: ${r.name}`);
+        // A field in a box has the ring on the box, a slider on its handle: there the picture has to change with the focus.
+        if (!r.ring && !(r.input && (await focusShows(page)))) problems.push(`no focus ring: ${r.name}`);
         if (!r.onscreen) problems.push(`focus off screen: ${r.name}`);
         if (!r.label) problems.push(`no name: ${r.name}`);
       }
@@ -70,33 +81,47 @@ test.describe("keyboard", () => {
     await expect(trigger).toBeFocused();
   });
 
-  test("plan: History popover and card disclosures work from the keyboard", async ({ page }) => {
+  test("plan: a course's menu works from the keyboard, and Escape gives the focus back", async ({ page }) => {
     await templatePlan(page);
-    const history = page.getByRole("button", { name: /^History/ });
-    await history.focus();
+    const menu = dots(page, "00101", A);
+    await menu.focus();
     await page.keyboard.press("Enter");
-    const pop = page.locator(`#${await history.getAttribute("popovertarget")}`);
-    await expect(pop).toBeVisible();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("menu")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(pop).toBeHidden();
-    await expect(history).toBeFocused();
-
-    const card = page.getByRole("button", { name: /^Edit 00101/ }).first();
-    await card.focus();
-    await page.keyboard.press("Enter");
-    await expect(card).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("Enter");
-    await expect(card).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(menu).toBeFocused();
   });
 
-  test("plan: Move to… announces and keeps focus on the card (live region)", async ({ page }) => {
+  test("plan: every Tab stop shows a focus ring and has a name, nothing traps", async ({ page }) => {
     await templatePlan(page);
-    const live = page.locator("p.sr-only[aria-live=polite]");
-    await page.getByRole("button", { name: /^Edit 00700/ }).click();
-    await page.getByRole("combobox", { name: /^Move to/ }).selectOption({ index: 1 });
-    await page.getByRole("button", { name: "Move", exact: true }).click();
-    await expect(live).toContainText(/00700/);
-    await expect(page.getByRole("button", { name: /^Edit 00700/ })).toBeFocused();
+    await checked(page);
+    const problems: string[] = [];
+    for (let i = 0; i < 120; i++) {
+      await page.keyboard.press("Tab");
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body || el === document.documentElement) return null;
+        const cs = getComputedStyle(el);
+        const over = getComputedStyle(el, "::after");
+        const ring = (s: CSSStyleDeclaration) => s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2;
+        const name = (el.getAttribute("aria-label") || el.textContent || "").trim();
+        return { name, ok: !!name && (ring(cs) || (over.position === "absolute" && ring(over))) };
+      });
+      if (!stop) return expect(problems).toEqual([]);
+      if (!stop.ok) problems.push(stop.name || "no name");
+    }
+    throw new Error("more than 120 Tab stops: a trap or an endless list");
+  });
+
+  test("plan: Move announces and keeps the focus on the course (live region)", async ({ page }) => {
+    await templatePlan(page);
+    await dots(page, "00700", A).click();
+    await page.getByRole("menuitem", { name: "Move to another semester" }).click();
+    await page.getByRole("menuitemradio", { disabled: false, checked: false }).first().click();
+    await expect(message(page)).toContainText(/00700 moved/);
+    await expect(message(page)).toHaveAttribute("aria-live", "polite");
+    await expect(dots(page, "00700")).toBeFocused();
   });
 });
 
@@ -116,7 +141,7 @@ test.describe("semantics", () => {
   }
 
   test("every data table has header cells and a name", async ({ page }) => {
-    for (const url of ["/course/00105", "/course/00700"]) {
+    for (const url of ["/course/00105", "/course/00105/evaluations", "/course/00700"]) {
       await page.goto(url);
       for (const t of await page.locator("table").all()) {
         expect(await t.locator("th").count(), `${url}: table without th`).toBeGreaterThan(0);
@@ -125,7 +150,7 @@ test.describe("semantics", () => {
       }
     }
     await templatePlan(page);
-    await page.getByRole("button", { name: /^Week/ }).first().click();
+    await page.getByRole("tab", { name: "Timetable" }).click();
     const week = page.locator("table").first();
     await expect(week).toBeVisible();
     expect(await week.evaluate((e) => !!(e.querySelector("caption")?.textContent?.trim() || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby")))).toBe(true);
@@ -133,16 +158,16 @@ test.describe("semantics", () => {
 
   test("clashes and issues are never colour alone: a word and a shape come with them", async ({ page }) => {
     await templatePlan(page);
-    await expect(page.getByRole("button", { name: /^Edit 00700/ })).toContainText("Clash");
-    const checks = page.getByRole("complementary", { name: "Checks" });
-    await expect(checks.getByText(/^(Problem|Warning|Note): /).first()).toBeVisible(); // each issue names its severity
-    await page.getByRole("button", { name: /^Week/ }).first().click();
-    await expect(page.locator("main").getByText("Clash", { exact: true }).first()).toBeVisible(); // the week cell says it
+    await expect(card(page, "00700", A)).toContainText("Mon 8–12 is taken twice");
+    await expect(checks(page).getByRole("status")).toContainText("2 problems"); // how many of each kind, in words
+    await expect(card(page, "00700", A).locator("p", { hasText: "is taken twice" }).locator("svg")).toBeVisible(); // a mark beside the words
+    await page.getByRole("tab", { name: "Timetable" }).click();
+    await expect(page.getByRole("table").first().getByRole("img", { name: "Problem" }).first()).toBeVisible(); // the week says it
   });
 
   test("planner checks announce their count politely", async ({ page }) => {
     await templatePlan(page);
-    await expect(page.getByRole("complementary", { name: "Checks" }).locator("[aria-live=polite]")).toBeAttached();
+    await expect(checks(page).getByRole("status")).toBeAttached();
   });
 });
 
@@ -152,6 +177,11 @@ test.describe("targets, motion, reflow", () => {
     ["home", (p: Page) => p.goto("/")],
     ["search", (p: Page) => p.goto("/search?q=algorithms")],
     ["course", (p: Page) => p.goto("/course/00105")],
+    ["course, on a phone", async (p: Page) => {
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.goto("/course/00105/evaluations");
+    }],
+    ["course, prerequisites", (p: Page) => p.goto("/course/00701/prerequisites")],
     ["explore", (p: Page) => p.goto("/search")],
     ["plan", templatePlan],
     ["connect", (p: Page) => p.goto("/connect")],
@@ -167,6 +197,9 @@ test.describe("targets, motion, reflow", () => {
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height || cs.visibility === "hidden" || el.closest("[class*=sr-only]")) continue;
           if (r.width >= 24 && r.height >= 24) continue;
+          // `hit-pad` (globals.css): a press lands on the ::after around it too.
+          const pad = getComputedStyle(el, "::after");
+          if (pad.content !== "none" && pad.position === "absolute" && parseFloat(pad.width) >= 24 && parseFloat(pad.height) >= 24) continue;
           // Inline exception: a link inside a sentence.
           const text = el.closest("p, li, dd")?.textContent ?? "";
           if (el.tagName === "A" && cs.display === "inline" && text.length > (el.textContent?.length ?? 0) + 20) continue;
@@ -186,6 +219,7 @@ test.describe("targets, motion, reflow", () => {
   test("reduced motion: no transition or animation runs longer than a frame", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await templatePlan(page);
+    await checked(page); // the grey shapes are gone: they only wait, and nothing in them moves
     const long = await page.evaluate(() => {
       const ms = (v: string) => Math.max(...v.split(",").map((x) => parseFloat(x) * (x.trim().endsWith("ms") ? 1 : 1000)));
       return [...document.querySelectorAll<HTMLElement>("*")]
@@ -202,13 +236,14 @@ test.describe("targets, motion, reflow", () => {
     // 320 px is WCAG 1.4.10; 640 px is a 1280 px window at 200 % zoom.
     test(`reflow at ${width} px: no horizontal page scroll`, async ({ page }) => {
       await page.setViewportSize({ width, height: 640 });
-      for (const url of ["/", "/search?q=algorithms", "/course/00105", "/course/00700", "/search", "/search?like=00105", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"]) {
+      for (const url of ["/", "/search?q=algorithms", "/course/00105", "/course/00105/evaluations", "/course/00701/prerequisites", "/course/00999/official", "/course/00700", "/search", "/search?like=00105", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"]) {
         await page.goto(url);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${url} at ${width}`).toBeLessThanOrEqual(0);
       }
       await templatePlan(page);
-      await page.getByRole("button", { name: /^Week/ }).first().click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `plan at ${width}`).toBeLessThanOrEqual(0);
+      await page.getByRole("button", { name: "Open timetable" }).first().click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `timetable at ${width}`).toBeLessThanOrEqual(0);
     });
   }
 });

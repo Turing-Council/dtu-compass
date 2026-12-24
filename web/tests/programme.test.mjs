@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { EN, makeI18n } from "../lib/i18n.ts";
-import { arcPath, codeStatus, curriculumCodes, filterCodes, FOLD_AFTER, groupRule, httpsUrl, intakeName, intakeOf, intakeTerms, itemCategories, metCount, partState, pickProgramme, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
+import { arcPath, curriculumCodes, groupRule, intakeName, intakeOf, intakeTerms, itemCategories, partState, pickProgramme, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
 
 const en = EN.t.plan.client;
 const da = makeI18n("da").t.plan.client;
@@ -14,7 +14,7 @@ const cat = (groups, over = {}) => ({ kind: "programme", required_ects: 50, plan
 const text = (c, grp, s = en, locale = "en") => Object.values(groupRule(c, grp, s, locale));
 
 test("rule badge: one of / required / choose N of M", () => {
-  assert.deepEqual(text(cat([]), g({ min_courses: 1, courses: ["00001"] })), ["Mandatory: one of", "1 of 1 planned"]);
+  assert.deepEqual(text(cat([]), g({ min_courses: 1, courses: ["00001"] })), ["Mandatory, one of 3", "1 of 1 planned"]);
   assert.equal(text(cat([]), g({ min_courses: 1, codes: ["00001"] }))[0], "Mandatory");
   assert.deepEqual(text(cat([]), g({ min_courses: 2, courses: ["00001"] })), ["Choose 2 of 3", "1 of 2 planned"]);
 });
@@ -57,19 +57,9 @@ test("rule badge text comes from the fields, in Danish too", () => {
 
 test("every key the helpers use exists in English and Danish", () => {
   const keys = Object.keys(en).filter((k) => k.startsWith("prog_"));
-  assert.ok(keys.length > 30);
+  assert.ok(keys.length > 15);
   assert.deepEqual(Object.keys(da).filter((k) => k.startsWith("prog_")).sort(), keys.sort());
-  for (const k of ["prog_key", "prog_ruleRest", "prog_progPlanned", "prog_matches", "prog_ruleRequired", "prog_ruleOneOf", "prog_ruleChoose", "prog_ruleChooseEcts", "prog_ruleRangeEcts", "prog_ruleAtLeastEcts", "prog_ruleUpTo", "prog_ruleFill", "prog_progCourses", "prog_progEcts"]) assert.ok(en[k], k);
-});
-
-test("filter by code or title (lists over FOLD_AFTER fold away)", () => {
-  assert.equal(FOLD_AFTER, 8);
-  const codes = Array.from({ length: 9 }, (_, i) => `0000${i + 1}`);
-  const titles = { "00003": "Algorithms and Data", "00004": "Databases" };
-  assert.deepEqual(filterCodes(codes, "", titles), codes);
-  assert.deepEqual(filterCodes(codes, "  00005 ", titles), ["00005"]);
-  assert.deepEqual(filterCodes(codes, "DATA", titles), ["00003", "00004"]);
-  assert.deepEqual(filterCodes(codes, "nothing", titles), []);
+  for (const k of ["prog_ruleRest", "prog_progPlanned", "prog_ruleRequired", "prog_ruleOneOf", "prog_ruleChoose", "prog_ruleChooseEcts", "prog_ruleRangeEcts", "prog_ruleAtLeastEcts", "prog_ruleUpTo", "prog_ruleFill", "prog_progCourses", "prog_progEcts"]) assert.ok(en[k], k);
 });
 
 const req = {
@@ -132,13 +122,7 @@ test("arc path: starts at 12 o'clock and flags large arcs", () => {
   assert.match(arcPath(100, 100, 50, 0, 270), / 0 1 1 /);
 });
 
-test("only https links are linked", () => {
-  assert.equal(httpsUrl("https://student.dtu.dk/x"), "https://student.dtu.dk/x");
-  assert.equal(httpsUrl("javascript:alert(1)"), null);
-  assert.equal(httpsUrl("http://x.dk"), null);
-});
-
-// Colour tokens: passed (solid) and planned (the tint under stripes) must read apart, and the tokens stay in a few places.
+// Colour tokens: passed (solid) and planned (stripes on the card) must read apart, and the tokens stay in a few places.
 const css = readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8");
 const lum = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -152,13 +136,12 @@ const ratio = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-test("category tokens: four different colours, and each differs from its tint (the card) in both themes", () => {
+test("category tokens: four different colours, and each stands out from the card in both themes", () => {
   const pair = (name) => css.match(new RegExp(`--${name}:\\s*light-dark\\(\\s*(#[0-9a-f]{6})\\s*,\\s*(#[0-9a-f]{6})\\s*\\)`))?.slice(1);
   const card = pair("card");
   const solids = ["programme", "foundation", "elective", "thesis"].map((kind) => {
     const solid = pair(`cat-${kind}`);
     assert.ok(solid, `--cat-${kind}`);
-    assert.match(css, new RegExp(`--cat-${kind}-tint:\\s*var\\(--card\\);`));
     for (const i of [0, 1]) assert.ok(ratio(solid[i], card[i]) >= 3, `${kind} ${solid[i]} vs card: ${ratio(solid[i], card[i]).toFixed(2)}`);
     return solid;
   });
@@ -166,9 +149,9 @@ test("category tokens: four different colours, and each differs from its tint (t
 });
 
 // DESIGN.md / ADR-014: the category colours stand for a part of the degree and nothing else: the parts take them from part-colours.ts, key.tsx and week-grid.tsx.
-test("--cat- tokens are used only in the requirements panel, the token files and this test", () => {
+test("--cat- tokens are used only in the token files and this test", () => {
   const root = new URL("../", import.meta.url);
-  const allowed = ["app/tokens.css", "app/(site)/plan/requirements.tsx", "tests/programme.test.mjs"];
+  const allowed = ["app/tokens.css", "tests/programme.test.mjs"];
   const found = [];
   const walk = (dir) => {
     for (const e of readdirSync(new URL(dir, root), { withFileTypes: true })) {
@@ -210,19 +193,6 @@ test("picking a programme takes the first term's intake when valid, else the com
   assert.deepEqual(pickProgramme([CSE], "unknown", "2025-autumn", now), { programme: null, start_term: "2025-autumn" });
 });
 
-test("course status: passed if any copy passed, else planned; a failed course can be planned again", () => {
-  const items = [
-    { item_id: "a", code: "02105", status: "planned" },
-    { item_id: "b", code: "02105", status: "passed" },
-    { item_id: "c", code: "02105", status: "enrolled" },
-    { item_id: "d", code: "01001", status: "enrolled" },
-    { item_id: "e", code: "01002", status: "failed" },
-    { item_id: "f", code: "01003", status: "passed" },
-  ];
-  assert.deepEqual(codeStatus(items), { "02105": "passed", "01001": "planned", "01003": "passed" });
-  assert.deepEqual(codeStatus(items, ["f", "a"]), { "02105": "passed", "01001": "planned" }); // "f" is before the intake: not in plan as far as the programme goes
-});
-
 test("curriculum codes and item tags come from the check's requirements", () => {
   const r = { categories: [cat([g({ codes: ["a", "b"] }), g({ codes: ["b", "c"] })]), cat([g({ codes: ["d"] })], { kind: "elective" })], item_category: [{ item_id: "i1", category: "programme" }] };
   assert.deepEqual(curriculumCodes(r), ["a", "b", "c", "d"]);
@@ -230,20 +200,10 @@ test("curriculum codes and item tags come from the check's requirements", () => 
   assert.deepEqual(itemCategories(null), {});
 });
 
-test("the two programme issues and the picker are worded from facts in English and Danish", () => {
-  for (const [s, cap, beng] of [[en, "ECTS of bachelor-level", "BEng"], [da, "ECTS bachelorkurser", "BEng"]]) {
-    const capped = say(s, "i_bsc_elective_cap", { code: "01005", n: 7.5, target: 10 });
-    assert.ok(capped.startsWith("01005 (7.5 ECTS)") && capped.includes(`10 ${cap}`), capped);
-    assert.ok(say(s, "i_beng_not_allowed", { code: "BE001" }).includes(beng));
-    for (const key of ["prog_mscProgramme", "prog_intake", "prog_noProgramme", "prog_uncovered", "prog_requirements"]) assert.ok(s[key], key);
-    for (const kind of ["foundation", "programme", "elective"]) assert.ok(s[`prog_tag_${kind}`], kind);
+test("the two programme issues and the parts have words in English and Danish", () => {
+  for (const s of [en, da]) {
+    assert.ok(say(s, "c_capText", { n: 10 }).includes("10 ECTS"));
+    assert.ok(s.c_bengText);
+    for (const kind of ["foundation", "programme", "elective", "thesis"]) assert.ok(s[`part_${kind}`] && s[`short_${kind}`], kind);
   }
-});
-
-test("requirements met: groups that are met out of all groups", () => {
-  const need = { min_courses: 1 };
-  assert.deepEqual(metCount({ categories: [cat([g({ ...need, met: true }), g(need)]), cat([g({ ...need, met: true })]), cat([], { kind: "thesis" })] }), { met: 2, total: 3 });
-  // an open list without a minimum is not a requirement, even though the API says met
-  assert.deepEqual(metCount({ categories: [cat([g({ met: true }), g({ min_ects: 5 })])] }), { met: 0, total: 1 });
-  assert.equal(say(en, "prog_metCount", { met: 2, total: 3 }), "2 of 3 requirements met");
 });

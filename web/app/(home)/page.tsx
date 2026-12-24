@@ -13,7 +13,7 @@ import { countText, fill } from "@/lib/format";
 import type { I18n } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
-import { sortHref } from "@/lib/sorting";
+import { sortHref } from "@/lib/search-params";
 import { homeData, type HomeData } from "./data";
 
 const COUNCIL = "Turing Council";
@@ -55,7 +55,12 @@ function Hero({ i18n, data }: { i18n: I18n; data: HomeData }) {
             </p>
             <h1 id="home-title" className="text-display">
               {h.title[0]} <br />
-              {h.title[1]}
+              {/* In this tight title l and æ ("læse") almost touch: a hair more between them. */}
+              {h.title[1].split(/(?<=l)(?=æ)/).map((part, i) => (
+                <span key={i} className={i > 0 ? "ml-[0.03em]" : undefined}>
+                  {part}
+                </span>
+              ))}
             </h1>
             <p className="text-detail text-muted-foreground lg:text-control-lg">{h.lead}</p>
           </>
@@ -67,7 +72,7 @@ function Hero({ i18n, data }: { i18n: I18n; data: HomeData }) {
             pack: compass.pack,
             departments,
             limits: compass.limits,
-            strings: t.compass.card,
+            strings: { ...t.compass.card, few: parts.tile.few, smallSample: parts.smallSample },
             titlesHref: `${parts.base}/compass-titles?v=${data.release}`,
             tag,
             needle: {
@@ -155,7 +160,7 @@ function MostTaken({ i18n, data }: { i18n: I18n; data: HomeData }) {
                   transitionName
                   corner={
                     <>
-                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} s={t.courseMenu} closeLabel={t.filterMenus.close} base={parts.base} />
+                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} periods={c.offered_periods} s={t.courseMenu} closeLabel={t.filterMenus.close} locale={i18n.locale} base={parts.base} />
                       <SaveButton code={c.code} labels={{ save: parts.save, saveProblem: parts.saveProblem }} />
                     </>
                   }

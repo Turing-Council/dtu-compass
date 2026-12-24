@@ -1,6 +1,6 @@
 "use client";
 
-import { fill, termName } from "@/app/(site)/plan/shared";
+import { fill, termName } from "@/lib/plan-text";
 import { RowWords, ROW, rowLook } from "@/components/ui/menu";
 import { Window } from "@/components/ui/dialog";
 import { toast } from "@/components/toast";

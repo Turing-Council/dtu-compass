@@ -4,6 +4,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
+import { linkOf } from "./plan-helpers";
+import { dots, openYear1, YEAR, YEAR1 } from "./plan-page";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 // `A11Y_ALL=1 pnpm exec playwright test e2e/a11y.spec.ts` also fails on moderate and minor findings (the audit's view).
@@ -35,16 +37,9 @@ async function compareSaved(page: Page, url: string, codes = ["00105", "00101"])
   await page.goto(url, { waitUntil: "networkidle" });
 }
 
-async function templatePlan(page: Page) {
-  await page.goto("/plan");
-  await expect(page.getByRole("combobox", { name: "Programme", exact: true })).toHaveValue("bsc-example-2026");
-  await page.getByRole("button", { name: "Preview" }).first().click();
-  await page.getByRole("button", { name: "Add as new plan" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
-  // Below lg the checks fold to their count (I-5): open them, so axe scans the issues too.
-  const fold = page.getByRole("button", { name: /^Checks/ });
-  if (await fold.isVisible()) await fold.click();
-  await expect(page.getByRole("complementary", { name: "Checks" }).getByText(/clashes with/)).toBeVisible();
+async function templatePlan(page: Page, prefix = "") {
+  await openYear1(page, prefix);
+  await expect(page.getByText(prefix ? /To kurser på samme tid/ : /Two courses at the same time/).first()).toBeVisible();
 }
 
 const DOWN = `http://localhost:${PORTS.downWeb}`;
@@ -58,6 +53,12 @@ async function reach(page: Page, url: string, heading: string | RegExp) {
 
 const signIn = (p: Page) => p.context().addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
 
+/** The overview of a course: "Similar courses" comes after the rest and fades in, so scan when it is there. */
+async function overview(page: Page, url: string) {
+  await page.goto(url);
+  await expect(page.locator("#similar")).toBeVisible();
+}
+
 const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "home", run: (p) => p.goto("/") },
   {
@@ -70,9 +71,14 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   },
   { name: "search", run: (p) => p.goto("/search?q=algorithms") },
   { name: "search, no results", run: (p) => p.goto("/search?q=nothing-matches") },
-  { name: "course", run: (p) => p.goto("/course/00105") },
-  { name: "course (da)", run: (p) => p.goto("/da/course/00105") },
-  { name: "course, pass/fail", run: (p) => p.goto("/course/00700") },
+  { name: "course", run: (p) => overview(p, "/course/00105") },
+  { name: "course (da)", run: (p) => overview(p, "/da/course/00105") },
+  { name: "course, evaluations", run: (p) => p.goto("/course/00105/evaluations") },
+  { name: "course, prerequisites", run: (p) => p.goto("/course/00701/prerequisites") },
+  { name: "course, official text", run: (p) => p.goto("/course/00105/official") },
+  { name: "course, no longer offered", run: (p) => overview(p, "/course/00100") },
+  { name: "course, too few to say (da)", run: (p) => overview(p, "/da/course/00999") },
+  { name: "course, pass/fail", run: (p) => overview(p, "/course/00700") },
   { name: "compare", run: (p) => reach(p, "/compare?c=00105,00110,00450,00700", "Compare courses") },
   { name: "compare (da)", run: (p) => reach(p, "/da/compare?c=00105,00110", "Sammenlign kurser") },
   { name: "compare, one course", run: (p) => reach(p, "/compare?c=00105", "Compare courses") },
@@ -96,7 +102,10 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   },
   { name: "saved, nothing yet", run: (p) => reach(p, "/saved", "Saved courses") },
   { name: "explore", run: (p) => p.goto("/search") },
-  { name: "explore, more like this", run: (p) => p.goto("/search?like=00105") },
+  { name: "explore, more like this", run: (p) => p.goto("/search?like=00105&like=00199&not=00110") },
+  { name: "explore, filters leave nothing", run: (p) => p.goto("/search?q=algorithms&level=MSc&period=autumn") },
+  { name: "explore, a filter that is not valid", run: (p) => p.goto("/search?q=algorithms&level=XX") },
+  { name: "explore, no similar courses now", run: (p) => p.goto("/search?like=00701") },
   {
     name: "plan, empty",
     run: async (p) => {
@@ -112,12 +121,13 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
       await p.waitForTimeout(500); // the (empty) template list has answered
     },
   },
-  { name: "plan, template with clashes", run: templatePlan },
+  { name: "plan with a clash", run: (p) => templatePlan(p) },
   {
-    name: "plan, week view",
+    name: "plan, timetable",
     run: async (p) => {
       await templatePlan(p);
-      await p.getByRole("button", { name: /^Week/ }).first().click();
+      await p.getByRole("tab", { name: "Timetable" }).click();
+      await expect(p.getByRole("table", { name: `Your week in autumn ${YEAR}` })).toBeVisible();
     },
   },
   { name: "connect", run: (p) => p.goto("/connect") },
@@ -133,7 +143,16 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await signIn(p);
       await reach(p, "/account", "Account");
-      await expect(p.getByText("Claude Code on my laptop")).toBeVisible(); // the token list has loaded
+      await expect(p.getByRole("button", { name: "Revoke Claude Code on my laptop" })).toBeVisible(); // the token list has loaded
+    },
+  },
+  {
+    name: "account, new token",
+    run: async (p) => {
+      await signIn(p);
+      await p.goto("/account");
+      await p.getByRole("button", { name: "New token" }).click();
+      await expect(p.getByRole("dialog", { name: "New token" })).toBeVisible();
     },
   },
   {
@@ -141,7 +160,17 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await signIn(p);
       await reach(p, "/approvals", "Approvals");
-      await expect(p.getByRole("button", { name: "Approve" })).toBeVisible();
+      await expect(p.getByRole("button", { name: "Hold to delete" })).toBeVisible();
+    },
+  },
+  {
+    name: "my plans, with one of this browser",
+    run: async (p) => {
+      await signIn(p);
+      await p.addInitScript(() => localStorage.setItem("plans", JSON.stringify({ v: 1, active: "a", plans: [{ id: "a", versions: [{ plan: { title: "Mine", programme: null, start_term: "2027-autumn", ects_target: 30, items: [] }, label: "x", at: 0 }], cursor: 0 }] })));
+      await reach(p, "/plans", "My plans");
+      await expect(p.getByRole("button", { name: "Save to my account Mine" })).toBeVisible();
+      await expect(p.getByText("7.5 ECTS, changed")).toBeVisible();
     },
   },
   {
@@ -163,6 +192,15 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
       await expect(p.getByRole("heading", { name: "Start en plan" })).toBeVisible();
     },
   },
+  { name: "plan with a clash (da)", run: (p) => templatePlan(p, "/da") },
+  {
+    name: "plan, account plan with a request",
+    run: async (p) => {
+      await signIn(p);
+      await p.goto("/plan");
+      await expect(p.getByText("A request is waiting for your yes")).toBeVisible();
+    },
+  },
   { name: "about", run: (p) => p.goto("/about") },
   { name: "faq", run: (p) => p.goto("/faq") },
   { name: "methodology", run: (p) => p.goto("/methodology") },
@@ -172,10 +210,10 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "help", run: (p) => p.goto("/help") },
   { name: "styleguide", run: (p) => p.goto("/styleguide") },
   { name: "course not found", run: (p) => reach(p, "/course/00199", "No course 00199") },
-  { name: "course not found, year", run: (p) => reach(p, "/course/00105/2019-2020", "00105 wasn’t offered in 2019-2020") },
+  { name: "course not found, year", run: (p) => reach(p, "/course/00105/2019-2020", "00105 wasn’t offered in 2019–2020") },
   { name: "course not found (da)", run: (p) => reach(p, "/da/course/00199", "Intet kursus 00199") },
   { name: "unavailable (503), course", run: (p) => reach(p, `${DOWN}/course/00105`, UNAVAILABLE) },
-  { name: "unavailable (503), search", run: (p) => reach(p, `${DOWN}/search?q=algorithms`, UNAVAILABLE) },
+  { name: "unavailable (503), search", run: (p) => reach(p, `${DOWN}/search?q=algorithms`, "We couldn’t load the courses") },
   // The home page has no error boundary: with the API down it renders in a degraded form, not the unavailable state.
   { name: "home, API down", run: (p) => reach(p, `${DOWN}/`, /./) },
   { name: "error, wrong API_URL", run: (p) => reach(p, `http://localhost:${PORTS.strayWeb}/course/00105`, UNAVAILABLE) },
@@ -218,6 +256,62 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
 
+    for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
+      test(`/search: what opens over the page, on a ${device}`, async ({ page }) => {
+        test.slow(); // four scans
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto("/search?like=00105&like=00700", { waitUntil: "networkidle" });
+        const open = async (name: string | RegExp, shown: ReturnType<Page["getByRole"]>, close = true) => {
+          await page.getByRole("button", { name }).filter({ visible: true }).first().click();
+          await expect(shown).toBeVisible();
+          await scan(page, `${name}, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+          if (close) await page.keyboard.press("Escape");
+        };
+        await open("Add a course", page.getByRole("dialog", { name: "Add a course" }));
+        await open(/^More for/, page.getByRole("menuitem", { name: "Not this" }), false);
+        await page.getByRole("menuitem", { name: "Compare" }).click();
+        await scan(page, `compare bar, ${width} px (${scheme})`);
+        await page.goto("/search?q=algorithms", { waitUntil: "networkidle" });
+        await open(/^Sort by|^Best match/, page.getByRole("menuitemradio", { name: "Title, A to Z" }));
+        if (width < 1024) await open("Filters", page.getByRole("dialog", { name: "Filters" }));
+      });
+
+      test(`course page, what opens over it, on a ${device}`, async ({ page }) => {
+        test.slow(); // up to six scans
+        await page.setViewportSize({ width, height: 844 });
+        const plan = { title: "", programme: null, start_term: "2026-autumn", ects_target: 30, items: [{ item_id: "i", code: "00115", start_term: "2027-autumn", status: "planned" }] };
+        await page.addInitScript((v) => localStorage.setItem("plans", v), JSON.stringify({ v: 1, active: "p", plans: [{ id: "p", cursor: 0, versions: [{ label: "", at: 1, plan }] }] }));
+        await page.goto("/course/00110", { waitUntil: "networkidle" });
+        const look = async (opener: string | RegExp, role: "dialog" | "menu") => {
+          await page.getByRole("button", { name: opener }).filter({ visible: true }).first().click();
+          const shown = page.getByRole(role).last();
+          await expect(shown).toBeVisible();
+          await scan(page, `${opener}, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+        };
+        const close = async () => {
+          await page.keyboard.press("Escape");
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+        };
+        await look("Add to plan", "dialog");
+        await close();
+        await look(/Choose a term$/, "menu");
+        await close();
+        if (width < 1024) {
+          await look("More", "menu");
+          await page.getByRole("menuitem", { name: "Report a problem" }).click();
+        } else await page.getByRole("button", { name: "Report a problem" }).click();
+        await page.getByRole("button", { name: "Send report" }).click(); // nothing chosen: the form says so
+        await expect(page.getByText("Choose what is wrong.")).toBeVisible();
+        await scan(page, `report, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+        await close();
+        // Saved, in compare and with a message.
+        await page.getByRole("button", { name: /^Compare( 00110)?$/ }).filter({ visible: true }).first().click();
+        await page.getByRole("button", { name: /^Save( 00110)?$/ }).filter({ visible: true }).first().click();
+        await page.waitForTimeout(400);
+        await scan(page, `saved and compared, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+      });
+    }
+
     test("what opens over the home page", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 1200 });
       await page.goto("/");
@@ -240,13 +334,18 @@ for (const scheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width: 375, height: 812 });
       await templatePlan(page);
       await scan(page, `plan, 375 px (${scheme})`);
+      await dots(page, "00101").click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await scan(page, `a course's sheet (${scheme})`, "[data-base-ui-focus-guard]");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await page.getByRole("button", { name: "Open timetable" }).first().click();
+      await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+      await scan(page, `timetable, 375 px (${scheme})`);
     });
 
     test("plan import preview", async ({ page }) => {
-      await templatePlan(page);
-      await page.getByRole("button", { name: "Copy link" }).click();
-      const link = await page.getByRole("textbox", { name: "Plan link" }).inputValue();
-      await page.goto(`/plan/import${new URL(link).hash}`);
+      await page.goto(linkOf(YEAR1));
       await expect(page.getByText("This plan came from a link or file.")).toBeVisible();
       await scan(page, `plan import (${scheme})`);
     });

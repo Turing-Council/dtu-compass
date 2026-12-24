@@ -16,7 +16,7 @@ export function AnswerRow({ question, counts, minAnswers, labels, className }: {
   const shares = percentShares(counts);
   const side = (from: number) => fill(from ? labels.agree : labels.disagree, { n: shareText(counts[from] + counts[from + 1], shares[from] + shares[from + 1], labels.locale) });
   return (
-    <div className={cn("grid grid-cols-2 items-center gap-x-4 gap-y-2 border-t py-3.5 text-detail tabular-nums lg:grid-cols-[minmax(0,1fr)_6rem_minmax(7.5rem,14.375rem)_5rem]", className)}>
+    <div className={cn("grid grid-cols-2 items-center gap-x-4 gap-y-2 border-t py-3.5 text-detail tabular-nums lg:max-xl:gap-x-2.5 lg:grid-cols-[minmax(0,1fr)_6rem_12rem_5.5rem] xl:grid-cols-[minmax(0,1fr)_6rem_14.375rem_5.5rem]", className)}>
       <p className="text-body max-lg:col-span-2">{question}</p>
       {n < minAnswers ? (
         <p className="text-muted-foreground max-lg:col-span-2 lg:col-span-3 lg:text-right">{countText(n, labels.answers, labels.tag)}</p>

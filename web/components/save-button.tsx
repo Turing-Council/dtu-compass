@@ -14,7 +14,7 @@ export function SaveButton({ code, labels, onProblem, onChange, className = "" }
   const saved = useSaved().includes(code);
   const [problem, setProblem] = useState(false);
   return (
-    <span className={`relative inline-flex ${className}`}>
+    <span className={`relative inline-flex ${className ?? ""}`}>
       <button
         type="button"
         aria-pressed={saved}

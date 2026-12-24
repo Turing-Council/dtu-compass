@@ -72,7 +72,7 @@ test.describe("desktop", () => {
 
     await button.click();
     await field.fill("algorithms");
-    await expect(row).toContainText("Chosen");
+    await expect(row).toContainText("On the list");
     await expect(row).toHaveAttribute("aria-disabled", "true");
     await expect(row).toHaveAttribute("aria-selected", "false"); // the mark is on the next one
     await row.click({ force: true });
@@ -223,9 +223,9 @@ test.describe("search window", () => {
 test.describe("phones", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("the top bar has no search icon where the page has the field itself", async ({ page }) => {
+  test("the top bar has no search icon where the page has the field itself, or buttons of its own", async ({ page }) => {
     const icon = page.getByRole("banner").getByRole("link", { name: "Search courses" });
-    for (const [path, n] of [["/", 0], ["/da", 0], ["/search", 0], ["/about", 1], ["/course/00105", 1]] as const) {
+    for (const [path, n] of [["/", 0], ["/da", 0], ["/search", 0], ["/about", 1], ["/course/00105", 0]] as const) {
       await page.goto(path);
       await expect(path === "/da" ? page.getByRole("banner").getByRole("link", { name: "Søg i kurser" }) : icon, path).toHaveCount(n);
     }
@@ -246,15 +246,6 @@ test.describe("phones", () => {
         });
       await expect.poll(last, path).toBeLessThanOrEqual(box.y);
     }
-  });
-
-  test("the planner's bar stands on the tab bar", async ({ page }) => {
-    await page.goto("/plan");
-    await page.getByRole("textbox", { name: "Plan name" }).fill("Phone");
-    await page.getByRole("button", { name: "Start blank" }).click();
-    const plan = (await page.locator("[data-plan-bar]").boundingBox())!;
-    const tabs = (await page.locator("[data-tab-bar]").boundingBox())!;
-    expect(Math.round(plan.y + plan.height)).toBe(Math.round(tabs.y));
   });
 
   test("a course page has a way back in place of the logo", async ({ page }) => {
@@ -326,6 +317,32 @@ test.describe("a part that does not load", () => {
     await expect(message).toHaveCount(0);
     await expect(button).toBeFocused();
     await expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("there is one message for the page, and the next press takes it away", async ({ page }) => {
+    await lazy(page);
+    await page.goto("/about");
+    await page.waitForLoadState("networkidle");
+    await page.route(chunks, (r) => r.abort());
+    const button = page.getByRole("button", { name: "Menu", exact: true });
+    await button.click();
+    await expect(problem(page)).toHaveCount(1);
+    await page.keyboard.press("Control+k");
+    await expect(problem(page)).toHaveCount(1);
+    // Closed, it stays closed: the pointer over the button fetches again, but nobody asked.
+    await problem(page).getByRole("button", { name: "Close" }).click();
+    await page.mouse.move(5, 300);
+    const again = page.waitForEvent("requestfailed");
+    await button.hover();
+    await again;
+    await expect(problem(page)).toHaveCount(0);
+    // The search window failed again: the press on Menu, which works now, takes its message away.
+    await page.keyboard.press("Control+k");
+    await expect(problem(page)).toHaveCount(1);
+    await page.unroute(chunks);
+    await button.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(problem(page)).toHaveCount(0);
   });
 
   test("both are there soon after the page, so they open without a connection", async ({ page, context }) => {

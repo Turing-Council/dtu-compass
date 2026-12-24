@@ -1,0 +1,35 @@
+import { deflateSync } from "node:zlib";
+import { expect, type Page } from "@playwright/test";
+
+/** The autumn that comes next year: every plan of these tests lies in the future, whatever the date is. */
+export const YEAR = new Date().getFullYear() + 1;
+export const AUTUMN = `${YEAR}-autumn`;
+export const SPRING = `${YEAR + 1}-spring`;
+
+type Item = { code: string; start_term: string; status?: string; grade?: number };
+export const item = (code: string, start_term = AUTUMN, rest: Partial<Item> = {}): Item => ({ code, start_term, ...rest });
+export const planOf = (title: string, items: Item[], rest: object = {}) => ({ programme: null as string | null, title, start_term: AUTUMN, ects_target: 30, items: items.map((i, n) => ({ item_id: `i${n + 1}`, status: "planned", ...i })), ...rest });
+export type TestPlan = ReturnType<typeof planOf>;
+
+/** A plan link as the server makes it. */
+export const linkOf = (plan: object) => `/plan/import#v1.${deflateSync(JSON.stringify(plan)).toString("base64url")}`;
+
+/** Puts plans in this browser once (a reload keeps what the page changed) and opens the first. */
+export async function openPlans(page: Page, plans: TestPlan[], prefix = "") {
+  const store = { v: 1, active: "p0", plans: plans.map((plan, n) => ({ id: `p${n}`, versions: [{ plan, label: "seed", at: 1 }], cursor: 0 })) };
+  await page.addInitScript((value) => {
+    if (!localStorage.getItem("plans")) localStorage.setItem("plans", value);
+  }, JSON.stringify(store));
+  await page.goto(`${prefix}/plan`);
+  await expect(nameOf(page, plans[0].title)).toBeVisible();
+}
+
+/** The plan's name, which opens the menu of the plans. */
+export const nameOf = (page: Page, title: string) => page.getByRole("heading", { level: 1 }).getByRole("button", { name: title, exact: true });
+
+/** What this browser keeps: the current state of each plan. */
+export const kept = (page: Page) =>
+  page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("plans") ?? '{"plans":[]}');
+    return store.plans.map((p: { versions: { plan: unknown }[]; cursor: number }) => p.versions[p.cursor].plan) as TestPlan[];
+  });

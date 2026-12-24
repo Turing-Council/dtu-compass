@@ -88,7 +88,7 @@ export function GradeChart({
           <span key={g}>{gradeText(g)}</span>
         ))}
       </div>
-      <div className={`${grid} pt-1 text-small`}>
+      <div className={`${grid} pt-1 text-small text-muted-foreground`}>
         <span className="col-span-2 border-t-2 border-chart-fail pt-1">{c.failed}</span>
         <span className="col-span-5 border-t-2 border-chart-pass pt-1">{c.passed}</span>
       </div>

@@ -38,7 +38,7 @@ async function load(release: number): Promise<HomeData> {
     compass:
       limits && needle
         ? {
-            pack: packCourses(workloads, limits),
+            pack: packCourses(workloads, limits, thresholds.minShareN),
             departments: Object.entries(top.facet_counts?.departments ?? {}).map(([code, count]) => ({ code, count })),
             limits: { low_max: limits.low_max, high_min: limits.high_min, decimals: limits.decimals, min_sample: limits.min_sample },
             needle,

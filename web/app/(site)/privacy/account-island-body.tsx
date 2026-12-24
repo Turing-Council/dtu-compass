@@ -9,15 +9,14 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Window, WindowFooter } from "@/components/ui/dialog";
 import { TextLink } from "@/components/ui/text-link";
-import type { components } from "@/lib/api/schema";
+import { signInUrl } from "@/lib/call-tool";
 import type { Dict } from "@/lib/i18n";
+import { getMe } from "@/lib/me";
 
 type Strings = Dict["info"]["privacy"]["account"] & { holding: string; holdCancelled: string; pressAgain: string };
-type Plan = components["schemas"]["PlanSummaryOut"];
-type State = { accountUrl?: string; plans: Plan[] | null } | "out"; // plans null: get_me failed
+type State = { accountUrl?: string } | "out";
 
-/** The way back after signing in. */
-const signInUrl = (extra = "") => `/api/auth/login?${extra}return_to=${encodeURIComponent(`${location.pathname}#your-account`)}`;
+const back = () => `${location.pathname}#your-account`;
 
 /**
  * Download my data and delete my account (ACC-04). Web-only (02-architecture §5.3): /api/account/* takes only the session
@@ -28,23 +27,14 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
   const [state, setState] = useState<State>();
 
   useEffect(() => {
-    (async () => {
-      const r = await fetch("/api/auth/me", { cache: "no-store" });
-      if (!r.ok) return; // this api has no web sign-in
-      const me = (await r.json()) as { user: unknown; account_url?: string };
-      if (!me.user) return setState("out");
-      // Without the list nobody can choose which shared plans to keep: then nothing can be deleted, never "no plans".
-      const plans = await fetch("/api/v1/get_me", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
-        .then(async (r) => (r.ok ? ((await r.json()) as { plans: Plan[] }).plans : null))
-        .catch(() => null);
-      setState({ accountUrl: me.account_url, plans });
-    })().catch(() => {});
+    // No answer, or an api without sign-in: there is nothing to show.
+    void getMe().then((me) => me && setState(me.user ? { accountUrl: me.account_url } : "out"));
   }, []);
 
   if (!state) return null;
   if (state === "out")
     return (
-      <TextLink href={signInUrl()} prefetch={false} className="-mt-2 self-start">
+      <TextLink href={signInUrl(back())} prefetch={false} className="-mt-2 self-start">
         {s.signIn}
       </TextLink>
     );
@@ -57,7 +47,7 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
         </a>
       </SettingsRow>
       <SettingsRow title={s.deleteTitle} text={s.deleteRowText}>
-        <DeleteAccount s={s} plans={state.plans} />
+        <DeleteAccount s={s} />
       </SettingsRow>
       {state.accountUrl && (
         <SettingsRow inline title={s.councilTitle} text={s.councilText}>
@@ -72,18 +62,15 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
 }
 
 /**
- * The window that deletes the account. It asks, per public or link-only plan, whether to keep it online without the owner's
- * name (default: delete), needs the box ticked and then the button held (T12), and needs a recent sign-in: on
- * `reauth_required` it offers a fresh one, back to this section.
+ * The window that deletes the account, with every plan in it. It needs the box ticked and then the button held (T12), and a recent
+ * sign-in: on `reauth_required` it offers a fresh one, back to this section. Home then says that it is done (account-deleted.tsx).
  */
-function DeleteAccount({ s, plans }: { s: Strings; plans: Plan[] | null }) {
-  const [keep, setKeep] = useState<ReadonlySet<string>>(new Set());
+function DeleteAccount({ s }: { s: Strings }) {
   const [sure, setSure] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"reauth" | "failed" | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const shared = plans?.filter((p) => p.visibility !== "private") ?? [];
 
   async function remove() {
     if (pending || !sure) return;
@@ -92,9 +79,13 @@ function DeleteAccount({ s, plans }: { s: Strings; plans: Plan[] | null }) {
     const r = await fetch("/api/account/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ anonymise_plan_ids: [...keep] }),
+      body: JSON.stringify({ anonymise_plan_ids: [] }),
     }).catch(() => null);
-    if (r?.ok) return location.assign(((await r.json()) as { redirect_to: string }).redirect_to);
+    if (r?.ok) {
+      const home = ((await r.json()) as { redirect_to: string }).redirect_to;
+      location.assign(new URL("#account-deleted", new URL(home, location.origin))); // a full load: every part of the site depends on who is signed in
+      return;
+    }
     const code = r ? ((await r.json().catch(() => null)) as { code?: string } | null)?.code : null;
     setError(code === "reauth_required" ? "reauth" : "failed");
     setPending(false);
@@ -111,66 +102,35 @@ function DeleteAccount({ s, plans }: { s: Strings; plans: Plan[] | null }) {
         </Button>
       }
       footer={
-        plans && (
-          <WindowFooter cancel={s.cancel}>
-            <HoldButton
-              onConfirm={remove}
-              disabled={!sure || pending}
-              className={`${buttonVariants({ variant: "destructive" })} max-lg:w-full`}
-              strings={{ label: pending ? s.deleting : s.hold, hint: s.holdHint, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.deleting }}
-            />
-          </WindowFooter>
-        )
+        <WindowFooter cancel={s.cancel}>
+          <HoldButton
+            onConfirm={remove}
+            disabled={!sure || pending}
+            className={`${buttonVariants({ variant: "destructive" })} max-lg:w-full`}
+            strings={{ label: pending ? s.deleting : s.hold, hint: s.holdHint, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.deleting }}
+          />
+        </WindowFooter>
       }
     >
-      {plans === null ? (
-        <p role="alert" className="text-detail text-bad-text">
-          {s.plansFailed}
+      <p>{s.deleteText}</p>
+      <p className="text-detail text-muted-foreground">{s.agentsText}</p>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+        <Checkbox checked={sure} onChange={(e) => setSure(e.target.checked)} aria-describedby={error ? `${id}-err` : undefined} />
+        {s.confirm}
+      </label>
+      {error && (
+        <p id={`${id}-err`} role="alert" className="text-detail text-bad-text">
+          {error === "reauth" ? (
+            <>
+              {s.reauth}{" "}
+              <TextLink href={signInUrl(back(), true)} prefetch={false} size="sm" kind="underlined">
+                {s.reauthLink}
+              </TextLink>
+            </>
+          ) : (
+            s.failed
+          )}
         </p>
-      ) : (
-        <>
-          <p>{s.deleteText}</p>
-          {shared.length > 0 && (
-            <fieldset className="flex flex-col gap-1">
-              <legend className="mb-1 font-semibold">{shared.length === 1 ? s.sharedOne : s.sharedMany.replace("{n}", String(shared.length))}</legend>
-              {shared.map((p) => (
-                <label key={p.plan_id} className="flex min-h-11 cursor-pointer items-center gap-3">
-                  <Checkbox
-                    checked={keep.has(p.plan_id)}
-                    onChange={(e) => {
-                      const next = new Set(keep);
-                      if (e.target.checked) next.add(p.plan_id);
-                      else next.delete(p.plan_id);
-                      setKeep(next);
-                    }}
-                  />
-                  {/* a plan title is text people wrote: shown as plain text (SEC-06) */}
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{s.keep.replace("{title}", () => p.title_untrusted)}</span>
-                </label>
-              ))}
-              <p className="text-detail text-muted-foreground">{shared.length === 1 ? s.keepOne : s.keepMany}</p>
-            </fieldset>
-          )}
-          <p className="text-detail text-muted-foreground">{s.agentsText}</p>
-          <label className="flex min-h-11 cursor-pointer items-center gap-3">
-            <Checkbox checked={sure} onChange={(e) => setSure(e.target.checked)} aria-describedby={error ? `${id}-err` : undefined} />
-            {s.confirm}
-          </label>
-          {error && (
-            <p id={`${id}-err`} role="alert" className="text-detail text-bad-text">
-              {error === "reauth" ? (
-                <>
-                  {s.reauth}{" "}
-                  <TextLink href={signInUrl("reauth=1&")} prefetch={false} size="sm" kind="underlined">
-                    {s.reauthLink}
-                  </TextLink>
-                </>
-              ) : (
-                s.failed
-              )}
-            </p>
-          )}
-        </>
       )}
     </Window>
   );

@@ -19,7 +19,7 @@ export type CompassLiveProps = {
   courseHref: string;
   /** JSON with `{ [code]: [title, average grade or null] }`, fetched when a pointer first enters the dial. */
   titlesHref?: string;
-  strings: { workload: string; of5: string; average: string; words: Record<Load, string> };
+  strings: { workload: string; of5: string; average: string; few: string; smallSample: string; words: Record<Load, string> };
   /** Locale of the numbers. */
   tag?: string;
   onChoose?: (course: Chosen | null) => void;

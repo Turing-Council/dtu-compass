@@ -18,7 +18,7 @@ import type { CategoryProgress, Requirements } from "@/lib/programme";
 
 // Made-up courses (codes 00001…): a plan with one of everything, in the shape the planner has.
 const course = (code: string, title: string, ects: number, slots: string[], rest: Partial<CourseInfo> = {}): CourseInfo => ({ code, title, ects, slots, periods: ["autumn", "spring"], weeks: 13, span: 1, ...rest });
-const INFO = Object.fromEntries(
+export const INFO = Object.fromEntries(
   [
     course("00001", "Example course one", 5, ["E1A"]),
     course("00002", "Example course two with a name that is long enough to need more than two lines in a narrow card, so that it is cut", 7.5, ["E3A", "F2A"]),
@@ -31,7 +31,7 @@ const INFO = Object.fromEntries(
   ].map((c) => [c.code, c]),
 );
 const item = (n: number, code: string, start_term: string, rest: Partial<Item> = {}): Item => ({ item_id: `i${n}`, code, start_term, status: "planned", ...rest });
-const PLAN: Plan = {
+export const PLAN: Plan = {
   title: "Example plan",
   programme: "msc-example",
   start_term: "2026-autumn",
@@ -149,7 +149,9 @@ export function PlanPartsDemo({ id, s, locale }: { id: string; s: S; locale: "en
       <Piece name="A semester while a course is dragged">
         <div className="grid gap-4 lg:grid-cols-3">
           <SemesterCard look="drop" title="Drop" titleId={`${id}-drop`} ects={0} target={30} week={null} add={<AddRow>{s.dropHere}</AddRow>} s={s} locale={locale} />
-          <SemesterCard look="off" title="Off" titleId={`${id}-off`} ects={37.5} target={30} week={null} notice={fill(s.note_notOffered, { season: s.in_autumn })} s={s} locale={locale} />
+          <SemesterCard look="off" title="Off" titleId={`${id}-off`} ects={37.5} target={30} week={null} notice={fill(s.note_notOffered, { season: s.in_autumn })} add={<AddRow>{s.addCourse}</AddRow>} s={s} locale={locale}>
+            <PlanItem code="00001" detail="5 ECTS" title="Example course" part="programme" menu={dots} />
+          </SemesterCard>
           <ShortPeriod title={fill(s.threeWeeks, { month: "2027" })} onAdd={() => {}} s={s} />
         </div>
       </Piece>

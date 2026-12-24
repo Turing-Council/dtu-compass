@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { SearchIcon } from "lucide-react";
 import Link from "next/link";
-import { EmptyState } from "@/components/empty-state";
+import { ClearField } from "@/components/clear-field";
+import { CourseLinkRow } from "@/components/course-link-row";
+import { othersFor, pick } from "@/components/course/course-info";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { Input } from "@/components/ui/input";
+import { yearText } from "@/lib/course";
+import { coursePath } from "@/lib/course-path";
 import { getI18n } from "@/lib/i18n-server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,67 +32,62 @@ function readMiss(raw: string | null): Miss {
 }
 
 /**
- * Unknown course code or year (CRS-01): "did you mean" suggestions, or the years that do exist.
- * Not reached by a URL of its own: proxy.ts rewrites `/course/<unknown>` here with status 404. Doing it
- * there instead of throwing `notFound()` from the course page is what gives a server-rendered 404 inside
- * the root layout (theme script, CSP): Next 16 turns a thrown `notFound()` into an empty client-rendered
- * error shell. The lookup already happened in the proxy, so this page makes no API call.
+ * Unknown course code or year (CRS-01): a search with the code in it and the codes that look like it, or the years that do
+ * exist. Not reached by a URL of its own: proxy.ts rewrites `/course/<unknown>` here with status 404. Doing it there
+ * instead of throwing `notFound()` from the course page is what gives a server-rendered 404 inside the root layout (theme
+ * script, CSP): Next 16 turns a thrown `notFound()` into an empty client-rendered error shell. The lookup already happened
+ * in the proxy; one summary call adds when the suggestions run and their level (without it they have only their names).
  */
 export default async function CourseNotFound() {
-  const { t, href, locale } = await getI18n();
+  const i18n = await getI18n();
+  const { t, href, locale } = i18n;
   const { code = "", year, suggestions = [], available_years: years = [] } = readMiss((await headers()).get("x-course-miss"));
-  const c = t.notFound;
-
-  const chip = "label-mono inline-flex min-h-11 items-center rounded-md border border-input bg-glass px-4 text-foreground hover:bg-glass-hover";
-
+  const n = t.notFound;
+  const noYear = years.length > 0 && year;
+  const others = suggestions.length > 0 ? await othersFor(suggestions.map((s) => s.code), i18n) : null;
   return (
-    <EmptyState
-      page
-      eyebrow="404"
-      title={years.length > 0 && year ? c.notOffered(code, year) : code ? c.noCourse(code) : c.courseTitle}
-      actions={
-        <>
-          <Link href={href(code ? `/search?q=${encodeURIComponent(code.slice(0, 3))}` : "/search")} className={buttonVariants({ size: "lg" })}>
-            {c.searchCatalogue}
-          </Link>
-          <Link href={href("/")} className={buttonVariants({ variant: "secondary", size: "lg" })}>
-            {c.home}
-          </Link>
-        </>
-      }
-    >
-      {years.length > 0 ? (
-        <>
-          <p>{c.years}</p>
-          <ul className="mt-4 flex flex-wrap justify-center gap-2">
+    <div className="mx-auto w-full max-w-[calc(var(--container-content)+2*var(--gutter))] px-(--gutter) pt-6 pb-10 lg:pt-14 lg:pb-18">
+      <div className="flex max-w-160 flex-col">
+        <h1 className="font-heading text-title [overflow-wrap:anywhere]">{noYear ? n.notOffered(code, yearText(year)) : code ? n.noCourse(code) : n.courseTitle}</h1>
+        <p className="mt-1 text-body text-muted-foreground lg:mt-2">{noYear ? n.years : n.unknownCode}</p>
+        {noYear ? (
+          <ul className="mt-5 flex flex-wrap gap-2 lg:mt-6">
             {years.map((y, i) => (
               <li key={y}>
-                <Link href={href(i === 0 ? `/course/${code}` : `/course/${code}/${y}`)} className={chip}>
-                  {y}
+                <Link prefetch={false} href={href(coursePath(code, "overview", i === 0 ? undefined : y))} className={`${buttonVariants({ variant: "secondary" })} tabular-nums`}>
+                  {yearText(y)}
                 </Link>
               </li>
             ))}
           </ul>
-        </>
-      ) : (
-        <>
-          <p>{c.unknownCode}</p>
-          {suggestions.length > 0 && (
-            <>
-              <h2 className="mt-8 font-medium text-foreground">{c.didYouMean}</h2>
-              <ul className="mt-3 flex flex-col items-center gap-1">
-                {suggestions.map((s) => (
-                  <li key={s.code}>
-                    <Link href={href(`/course/${s.code}`)} className="inline-flex min-h-11 items-center text-link underline">
-                      <span className="label-mono">{s.code}</span>&nbsp;{locale === "da" ? (s.title_da ?? s.title_en) : (s.title_en ?? s.title_da)}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </>
-      )}
-    </EmptyState>
+        ) : (
+          <>
+            {/* A plain GET form: works without JavaScript. */}
+            <form action={href("/search")} method="get" role="search" className="relative mt-5 lg:mt-6">
+              <SearchIcon aria-hidden strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" name="q" defaultValue={code} aria-label={n.searchLabel} placeholder={n.placeholder} autoComplete="off" enterKeyHint="search" className="peer h-12.5 pr-38 pl-12 text-ellipsis lg:h-12" />
+              <ClearField label={n.clear} className="absolute top-1/2 right-26 -translate-y-1/2" />
+              <button type="submit" className={`${buttonVariants()} absolute inset-y-[3px] right-[3px] h-auto!`}>
+                {n.search}
+              </button>
+            </form>
+            {suggestions.length > 0 && (
+              <section aria-labelledby="did-you-mean" className="mt-5 rounded-xl border bg-card p-4 lg:mt-6 lg:p-6">
+                <h2 id="did-you-mean" className="mb-3 font-heading text-card-title">
+                  {n.didYouMean}
+                </h2>
+                <ul>
+                  {suggestions.map((s) => (
+                    <li key={s.code}>
+                      <CourseLinkRow code={s.code} title={pick(locale, s.title_en, s.title_da) ?? s.code} detail={[others?.get(s.code)?.detail, others?.get(s.code)?.level].filter(Boolean).join(", ") || undefined} href={href(coursePath(s.code))} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </div>
   );
 }

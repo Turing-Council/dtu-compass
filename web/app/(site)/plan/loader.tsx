@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { AssistantStrings } from "@/components/assistant-launcher";
+import { PAGE_BODY } from "@/components/page-body";
+import { Skeleton } from "@/components/skeleton";
 import type { Programme } from "@/lib/programme";
 
 const Planner = dynamic(() => import("./planner"), { ssr: false, loading: () => null });
@@ -10,9 +12,9 @@ const Planner = dynamic(() => import("./planner"), { ssr: false, loading: () => 
 /**
  * The planner is the heaviest client code on the site. It loads as its own chunk after the page shell and only in
  * the browser (plans live in localStorage, so there is nothing to render on the server): the route's first-load JS
- * stays inside the PERF-03 budget (scripts/check-bundle.mjs) and the heading paints at once. Until the planner has
- * read the plans, a skeleton of its header card and first semesters holds the space (T15, server-rendered, no JS), and
- * the planner fades in over it in the same commit that removes it: never a blank frame.
+ * stays inside the PERF-03 budget (scripts/check-bundle.mjs). Until the planner has read the plans, the shape of its head
+ * and its semesters holds the space (server-rendered, no JS, only seen when it takes longer than 300 ms), and the planner
+ * fades in over it in the same commit that removes it: never a blank frame.
  */
 export function PlanLoader({ s, w, a, locale, mode, programmes = [] }: { s: Record<string, string>; w: Record<string, string>; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; programmes?: Programme[] }) {
   const [ready, setReady] = useState(false);
@@ -26,25 +28,30 @@ export function PlanLoader({ s, w, a, locale, mode, programmes = [] }: { s: Reco
   return (
     <>
       <noscript>
-        <p className="mt-6 rounded-md border border-dashed px-4 py-3">{s.noscript}</p>
+        <p className={PAGE_BODY}>{s.noscript}</p>
       </noscript>
       {!ready && (
-        <div className="mt-6 min-h-[60vh]">
-          <p className="sr-only" aria-live="polite">
-            {s.loading}
+        <div className="min-h-[60vh]">
+          <p className="sr-only" role="status">
+            {s.loadingPlan}
           </p>
-          <div aria-hidden className="glass flex items-center gap-8 rounded-lg border p-5 max-md:p-4 md:p-8">
-            <div className="skeleton size-32 shrink-0 rounded-full max-md:hidden" />
-            <div className="flex min-w-0 flex-1 flex-col gap-3">
-              <div className="skeleton h-3 w-24 max-md:hidden" />
-              <div className="skeleton h-9 w-3/5 max-md:h-7" />
-              <div className="skeleton h-8 w-72 max-w-full" />
+          {mode === "import" ? (
+            <div className={PAGE_BODY}>
+              <h1 className="text-title">{w.importPlan}</h1>
             </div>
-          </div>
-          <div aria-hidden className="mt-6 grid gap-4 md:grid-cols-2">
-            <div className="skeleton h-48 rounded-lg" />
-            <div className="skeleton h-48 rounded-lg max-md:hidden" />
-          </div>
+          ) : (
+            <>
+              <h1 className="sr-only">{w.plannerTitle}</h1>
+              <div className="border-b bg-card">
+                <Skeleton of="plan-head" className="mx-auto w-full max-w-360 px-(--gutter)" />
+              </div>
+              <div className="mx-auto grid w-full max-w-360 gap-4 px-(--gutter) pt-4 lg:grid-cols-2 lg:pt-6 xl:grid-cols-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} of="semester" className={i ? "max-lg:hidden" : ""} />
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
       <div ref={box}>

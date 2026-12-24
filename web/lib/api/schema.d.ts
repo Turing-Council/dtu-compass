@@ -2635,6 +2635,11 @@ export interface components {
             /** Max Tokens */
             max_tokens: number;
             /**
+             * Signed In Recently
+             * @description Whether create_personal_token would accept your last sign-in right now.
+             */
+            signed_in_recently: boolean;
+            /**
              * Tokens
              * @description Your live (unrevoked) tokens, newest first.
              */

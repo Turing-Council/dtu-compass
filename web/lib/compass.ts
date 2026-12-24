@@ -22,32 +22,35 @@ export type CompassDepartment = { code: string; name: string | null; count?: num
 /** The workload entry of get_dataset_info's `metric_limits`. */
 export type WorkloadLimits = { low_max: number; high_min: number; decimals: number; min_sample: number };
 export type Load = "low" | "normal" | "high";
+/** `none`: too few answers for a number; `small`: a number, but no word light or heavy (CRS-02). */
+export type Answers = "none" | "small" | "enough";
 
 // ---------------------------------------------------------------- what the browser gets
 
 const SIGNS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const FEW = 50;
+const NONE = 59;
 /**
  * The courses as one short string, so 1,400 of them stay small on the wire: per department (and first two characters of
  * the code) five signs a course: the rest of the code, the workload in tenths, and the square root of the answers, which is
- * all the size of a dot needs (from FEW on: too few answers for the words light and heavy). The server draws its still
- * from the unpacked string too, so both versions are the same.
+ * all the size of a dot needs (from FEW on: too few answers for the words light and heavy; from NONE on: fewer than
+ * `minAnswers`, too few for a number). The server draws its still from the unpacked string too, so both versions are the same.
  */
-export function packCourses(courses: readonly CompassCourse[], limits: WorkloadLimits): string {
+export function packCourses(courses: readonly CompassCourse[], limits: WorkloadLimits, minAnswers: number): string {
   const groups = new Map<string, string>();
   for (const c of [...courses].sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))) {
     if (c.workload == null || !c.department_code || c.code.length !== 5) continue;
     const key = `${c.department_code}:${c.code.slice(0, 2)}:`;
     const workload = SIGNS[Math.round(Math.min(5, Math.max(0, c.workload)) * 10)];
-    const few = c.votes < limits.min_sample;
-    const size = Math.min(few ? SIGNS.length - 1 - FEW : FEW - 1, Math.round(Math.sqrt(c.votes))) + (few ? FEW : 0);
+    const [from, to] = c.votes < minAnswers ? [NONE, SIGNS.length] : c.votes < limits.min_sample ? [FEW, NONE] : [0, FEW];
+    const size = Math.min(to - 1, from + Math.round(Math.sqrt(c.votes)));
     groups.set(key, (groups.get(key) ?? "") + c.code.slice(2) + workload + SIGNS[size]);
   }
   return [...groups].map(([k, v]) => k + v).join(";");
 }
 
-/** `sample` is false when the course has too few answers for a word; `size` the square root of their number. */
-export type PackedCourse = { code: string; department_code: string; workload: number; sample: boolean; size: number };
+/** `size`: the square root of the number of answers. */
+export type PackedCourse = { code: string; department_code: string; workload: number; answers: Answers; size: number };
 
 export function unpackCourses(pack: string): PackedCourse[] {
   const out: PackedCourse[] = [];
@@ -59,8 +62,8 @@ export function unpackCourses(pack: string): PackedCourse[] {
         code: head + body.slice(i, i + 3),
         department_code,
         workload: SIGNS.indexOf(body[i + 3]) / 10,
-        sample: n < FEW,
-        size: n % FEW,
+        answers: n < FEW ? "enough" : n < NONE ? "small" : "none",
+        size: n - (n < FEW ? 0 : n < NONE ? FEW : NONE),
       });
     }
   }
@@ -72,9 +75,9 @@ export function unpackCourses(pack: string): PackedCourse[] {
 const DEG = Math.PI / 180;
 const TAU = Math.PI * 2;
 
-/** `az` and `r`: where on the card (radians, 1 = card radius); `size` its radius there. `load` colours it; without a `sample` of enough answers nothing calls the course light or heavy
+/** `az` and `r`: where on the card (radians, 1 = card radius); `size` its radius there. `load` colours it; without enough `answers` nothing calls the course light or heavy
  * in words (CRS-02), and its dot is small. */
-export type Dot = { code: string; az: number; r: number; workload: number; load: Load; sample: boolean; size: number; sector: number };
+export type Dot = { code: string; az: number; r: number; workload: number; load: Load; answers: Answers; size: number; sector: number };
 /** A department's part of the card, in radians clockwise from the top. */
 export type Sector = { code: string; name: string | null; from: number; to: number; count: number };
 export type Layout = { sectors: Sector[]; dots: Dot[]; index: Map<string, number> };
@@ -127,7 +130,7 @@ export function compassLayout(courses: readonly PackedCourse[], departments: rea
         r: reach(c.workload + (scatter(`${c.code}r`) - 0.5) * 0.09),
         workload: c.workload,
         load: loadOf(c.workload, limits),
-        sample: c.sample,
+        answers: c.answers,
         size: Math.min(0.0168, 0.0048 + 0.000367 * c.size),
         sector: s,
       });
