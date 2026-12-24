@@ -5,6 +5,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import { Kbd } from "@/components/ui/kbd";
+import { useBackCloses } from "@/components/ui/use-back-closes";
 import { type Pick, type SearchStrings, useSearchPanel } from "./search-panel";
 
 export type { SearchStrings };
@@ -45,6 +46,7 @@ export default function CommandPalette({
     },
   };
   const input = useRef<HTMLInputElement>(null);
+  useBackCloses(open, () => onOpenChange(false));
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>

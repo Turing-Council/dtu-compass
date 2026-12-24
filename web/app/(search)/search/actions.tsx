@@ -79,8 +79,8 @@ export type Quick = {
   chips: IntentChip[];
   /** `/search?…` with the same words and filters (no locale prefix). */
   more: string;
-  /** Nothing found: the first word that finds something on its own. */
-  word: string | null;
+  /** Nothing found: words that find something on their own, or "filters" when everything was read as filters. */
+  way: { word: string } | "filters" | null;
   /** The best matches, more than there are rows: the home page's compass marks them. */
   codes: string[];
 };
@@ -125,12 +125,13 @@ export async function quickSearch(text: unknown, off: unknown): Promise<Quick | 
     if (Object.keys(state).length === 0) state.q = [words];
     if (state.q) state.q = state.q.map(cutQuery); // the filters were read from all of the words
     const [res, thresholds, limits, { parts }] = await Promise.all([find(state, QUICK_CODES), getThresholds(), getLimits(), getI18n()]);
-    let word: string | null = null;
+    let way: Quick["way"] = null;
     if (res.total === 0) {
-      // A word that was read as a filter says nothing on its own ("light").
-      word = await firstWord(intent.query ?? words);
+      // Only words that are searched: one that was read as a filter says nothing on its own ("rated").
+      const word = state.q && (await firstWord(state.q[0], intent.chips.length > 0));
+      way = word ? { word } : state.q ? null : "filters";
     }
-    return { total: res.total, rows: res.items.slice(0, QUICK_ROWS).map((c) => quickRow(c, parts, limits, thresholds.minShareN)), codes: res.items.map((c) => c.code), chips: intent.chips, more: searchHref(state), word };
+    return { total: res.total, rows: res.items.slice(0, QUICK_ROWS).map((c) => quickRow(c, parts, limits, thresholds.minShareN)), codes: res.items.map((c) => c.code), chips: intent.chips, more: searchHref(state), way };
   } catch {
     return null;
   }

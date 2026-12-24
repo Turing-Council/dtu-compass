@@ -7,6 +7,7 @@ import { X } from "lucide-react"
 import { type ComponentProps, createContext, type ReactElement, type ReactNode, use, useRef, useState } from "react"
 import { useMedia, WIDE } from "@/components/motion/use-media"
 import { Button } from "@/components/ui/button"
+import { useBackCloses } from "@/components/ui/use-back-closes"
 import { cn } from "@/lib/utils"
 
 type Kind = "modal" | "drawer" | "sheet"
@@ -183,6 +184,7 @@ export function WindowFooter({ note, cancel, children }: { note?: ReactNode; can
 export function Confirm({ title, children, cancel, action, onConfirm, trigger, finalFocus, ...state }: OpenProps & { title: ReactNode; children?: ReactNode; cancel: string; action: string; onConfirm: () => void; finalFocus?: ComponentProps<typeof AlertDialog.Popup>["finalFocus"] }) {
   const [open, setOpen] = useOpen(state)
   const out = useRef<HTMLButtonElement>(null)
+  useBackCloses(open, () => setOpen(false))
   return (
     <AlertDialog.Root open={open} onOpenChange={setOpen}>
       {trigger && <AlertDialog.Trigger render={trigger} />}

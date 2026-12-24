@@ -65,6 +65,9 @@ const en = {
     nothing: "No course matches “{words}”",
     nothingHint: "Try one word, or describe it another way.",
     searchFor: "Search “{words}”",
+    // Nothing found, and words were read as filters: /search says which one to take away.
+    filtersHint: "Take away a filter to see courses again.",
+    toFilters: "Change the filters",
     failed: "We could not search right now",
     failedHint: "Your words are still here.",
     again: "Try again",
@@ -2198,6 +2201,8 @@ const da: Words = {
     nothing: "Intet kursus passer til “{words}”",
     nothingHint: "Prøv ét ord, eller beskriv det på en anden måde.",
     searchFor: "Søg “{words}”",
+    filtersHint: "Fjern et filter for at se kurser igen.",
+    toFilters: "Ændr filtrene",
     failed: "Vi kunne ikke søge lige nu",
     failedHint: "Dine ord står her stadig.",
     again: "Prøv igen",

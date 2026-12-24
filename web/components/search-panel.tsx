@@ -205,19 +205,27 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
       </Message>
     );
   } else if (ready && res && res.total === 0) {
+    const look = page ? buttonVariants({}) : BUTTON;
+    const { way } = res;
     body = (
-      <Message title={fill(s.nothing, { words })} hint={s.nothingHint} page={page}>
-        {res.word && (
-          <button
-            type="button"
-            onClick={() => {
-              setText(res.word!);
-              document.getElementById(id)?.focus();
-            }}
-            className={page ? buttonVariants({}) : BUTTON}
-          >
-            {fill(s.searchFor, { words: res.word })}
-          </button>
+      <Message title={fill(s.nothing, { words })} hint={way === "filters" ? s.filtersHint : s.nothingHint} page={page}>
+        {way === "filters" ? (
+          <a href={prefix + res.more} onClick={() => remember(words)} className={look}>
+            {s.toFilters}
+          </a>
+        ) : (
+          way && (
+            <button
+              type="button"
+              onClick={() => {
+                setText(way.word);
+                document.getElementById(id)?.focus();
+              }}
+              className={look}
+            >
+              {fill(s.searchFor, { words: way.word })}
+            </button>
+          )
         )}
       </Message>
     );

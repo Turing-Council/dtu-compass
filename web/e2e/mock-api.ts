@@ -208,6 +208,7 @@ function intent(text: string): S["ParseSearchIntentOut"] {
     [/\bhighly rated\b/i, "rating_min", 4],
     [/\bautumn\b/i, "periods", "autumn"],
     [/\bspring\b/i, "periods", "spring"],
+    [/\bjanuary\b/i, "periods", "january"], // no course here runs in January
     [/\bin english\b/i, "languages", "English"],
     [/\bavoid fridays?\b/i, "exclude_days", "fri"],
   ];
