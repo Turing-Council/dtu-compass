@@ -2,18 +2,12 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./motion.css";
+@import "./tokens.css";
 
 /*
- * DTU Compass design tokens: DESIGN.md (the "frontier" spec, ADR-011), brand rules in docs/design/README.md.
- * Dark is the reference theme: navy 900 canvas, solid navy surfaces with white hairlines, white and lilac text. Light: paper,
- * white cards, navy text. Translucency only on floating chrome (palette, assistant dock), solid under reduced transparency.
- *
- * Every semantic colour is `light-dark(<light>, <dark>)`, so the theme follows `color-scheme`:
- * - system default: `color-scheme: light dark` on :root, no JS needed;
- * - manual choice: the inline script in layout.tsx sets html[data-theme];
- * - always-navy regions (header, footer, bit grid) set `scheme-dark` locally.
- * tests/tokens.test.mjs parses these lines and checks WCAG AA for every text/background pair; translucent
- * values (#rrggbbaa) are composited over the canvas first.
+ * Global rules and utilities. Colours, sizes, shadows and text sizes live in tokens.css.
+ * Theme (UX-03): light is the default. Another choice is html[data-theme="dark"] or, for "Same as device",
+ * html[data-theme="system"], set by the inline script in layout.tsx; a region that is always dark sets `scheme-dark` locally.
  */
 
 /* Light and dark follow the scheme; `dark:` utilities match it too. */
@@ -22,140 +16,18 @@
     @slot;
   }
   @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
       @slot;
     }
   }
 }
 
 :root {
-  color-scheme: light dark;
-
-  /* Brand palette (07-colour/tc-colours.css). Raw values: use the semantic tokens below in UI. */
-  --tc-navy: #030f4f;
-  --tc-navy-900: #02092f;
-  --tc-navy-700: #17225d;
-  --tc-navy-500: #2e386d;
-  --tc-navy-300: #8187a7;
-  --tc-navy-100: #dcdde6;
-  --tc-paper: #f4f4f8;
-  --tc-lilac: #c3c6ec;
-}
-
-/* Declared on every scheme root: the build turns light-dark() into per-element variables,
-   so tokens must be re-declared where `scheme-dark` / `scheme-light` switch the scheme locally. */
-:root,
-.scheme-light,
-.scheme-dark {
-  /* Surfaces and text */
-  --background: light-dark(#f4f4f8, #02092f);
-  --foreground: light-dark(#030f4f, #ffffff);
-  --card: light-dark(#ffffff, #030f4f);
-  --card-foreground: light-dark(#030f4f, #ffffff);
-  --popover: light-dark(#ffffff, #17225d);
-  --popover-foreground: light-dark(#030f4f, #ffffff);
-  --primary: light-dark(#030f4f, #ffffff);
-  --primary-foreground: light-dark(#ffffff, #030f4f);
-  --secondary: light-dark(#dcdde6, #17225d);
-  --secondary-foreground: light-dark(#030f4f, #ffffff);
-  --muted: light-dark(#f4f4f8, #17225d);
-  --muted-foreground: light-dark(#2e386d, #c3c6ec);
-  --accent: light-dark(#dcdde6, #17225d);
-  --accent-foreground: light-dark(#030f4f, #ffffff);
-
-  /* Glass (DESIGN.md "Elevation"): white 5% over the canvas with a 10% hairline, 8% / 18% on hover.
-     Light theme: white cards with a navy-10% hairline. `surface-raised` is the solid fallback without blur. */
-  --glass: light-dark(#ffffff, #ffffff0d);
-  --glass-hover: light-dark(#ffffff, #ffffff14);
-  --surface-raised: light-dark(#ffffff, #17225d);
-  --skeleton: light-dark(#dcdde6, #ffffff14);
-
-  /* Lines and focus (non-text: need 3:1). Border is the hairline; border-strong the pill edge (secondary button,
-     ⌘K pill, neutral tag), 3:1 in light where the glass fill is white like the card. All lines are alpha (navy on paper,
-     white on navy) so they take the hue of whatever surface they sit on (guidelines 5.4); tokens.test.mjs checks 3:1 for --input in both themes and
-     --border-strong in light (dark --border-strong is a 15% pill edge; the pill's fill shows the control). */
-  --border: light-dark(#030f4f1a, #ffffff1a);
-  --border-hover: light-dark(#030f4f2e, #ffffff2e);
-  --border-strong: light-dark(#030f4f80, #ffffff26);
-  --input: light-dark(#030f4f80, #ffffff73);
-  --ring: light-dark(#2f3eea, #6f7bff);
-  --focus-shadow: light-dark(#030f4f1f, #02092f99);
-  /* Layered shadow inks (guidelines 5.5): contact, mid and ambient layers. Navy, never black or coloured; stronger in
-     dark, where the canvas is navy already. Used by --shadow-sm/md/lg/float below. */
-  --shadow-ink-1: light-dark(#030f4f0f, #00051466);
-  --shadow-ink-2: light-dark(#030f4f0b, #0005144d);
-  --shadow-ink-3: light-dark(#030f4f08, #00051433);
-
-  /* Links. Brand contrast rules: blue/purple never as text on navy, orange/green/lilac never as
-     text on white. */
-  --link: light-dark(#2f3eea, #c3c6ec);
-  /* Status colours are MARKERS only (dots, borders, rules: 3:1), never text. Status text is
-     foreground, so no green/orange text ever lands on white. */
-  --success: light-dark(#12796b, #1fd082);
-  --warning: light-dark(#8c4840, #fc7634);
-  /* Error (DESIGN.md) for destructive or failed states; light keeps HCAI 2, the dark-only error fails on white. */
-  --error: light-dark(#8c4840, #ff8a7a);
-  --destructive: light-dark(#8c4840, #ff8a7a);
-
-  /* Data: grade bars (pass), pass in pass/fail (also dotted), failing grades (also hatched), bar track */
-  --chart-bar: light-dark(#030f4f, #c3c6ec);
-  --chart-fail: light-dark(#8c4840, #fc7634);
-  /* Pass in a pass/fail group: green + dotted, so it differs from the 7-step bars (navy, solid) and from fail (orange, hatched) */
-  --chart-pass: light-dark(#12796b, #1fd082);
-  --chart-track: light-dark(#dcdde6, #17225d);
-  --chart-1: light-dark(#030f4f, #c3c6ec);
-  --chart-2: light-dark(#2e386d, #8187a7);
-  --chart-3: light-dark(#8187a7, #2e386d);
-  --chart-4: light-dark(#12796b, #1fd082);
-  --chart-5: light-dark(#8c4840, #fc7634);
-  /* Home grade terrain (lib/terrain.ts): each bar face mixes lit → shade by its light, so the bars read as solids.
-     Same hues as the 2D chart (navy / lilac bars, orange for failing grades). Marks only, never text. */
-  --terrain-lit: light-dark(#5c6599, #ffffff);
-  --terrain-shade: light-dark(#02092f, #2e386d);
-  --terrain-fail-lit: light-dark(#e08a62, #ffb48c);
-  --terrain-fail-shade: light-dark(#6e3028, #8c4840);
-  --terrain-floor: light-dark(#e4e5ee, #0a1442);
-  --terrain-edge: light-dark(#02092f33, #02092f80);
-
-  /* Programme-category colours (ADR-014, DESIGN.md "Programme ring"): DTU's own, the ONE exception to the study-line rules.
-     Use them only in components/programme-ring.tsx and the requirements panel's category dots; never for other charts, the
-     board or text. Solid = passed ECTS, tint = planned-but-not-passed (drawn hatched, so it also differs from the track
-     without colour). Raw hues are below 3:1 on some surfaces (ADR-014): text labels and the table carry the meaning. */
-  --cat-programme: #2f3eea;
-  --cat-programme-tint: light-dark(#a1a8f6, #1b29a4);
-  --cat-foundation: #1fd082;
-  --cat-foundation-tint: light-dark(#9aeac7, #12796b);
-  --cat-elective: #fc7634;
-  --cat-elective-tint: light-dark(#fec1a4, #8c4840);
-  --cat-thesis: #e83f48;
-  --cat-thesis-tint: light-dark(#f5a9ad, #81294b);
-
-  /* Bit grid: navy home, so these never flip */
-  --bit-0: #17225d;
-
-  /* Study-line accents: tags, dots, bars, the footer strip. Fills only, never text (brand contrast rules). */
-  --accent-hcai: #fc7634;
-  --accent-mmc: #79238e;
-  --accent-as: #1fd082;
-  --accent-cse: #2f3eea;
-  /* Deprecated (I-2 dropped glows): only search and the planner still use it; remove once they are unslopped. */
-  --glow: #6f7bff;
-
-  /* Cards, panels and modals 16 px; inputs and tags 8 px (rounded-md here = DESIGN.md rounded.DEFAULT); buttons and chips are pills. */
-  --radius: 1rem;
-
-  --sidebar: var(--card);
-  --sidebar-foreground: var(--card-foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
-}
-
-[data-theme="light"] {
   color-scheme: light;
+}
+
+[data-theme="system"] {
+  color-scheme: light dark;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -184,125 +56,33 @@
   display: none;
 }
 
+/* `duration-fast`, `duration-base`, `duration-slow` (120, 180, 260 ms); a bare `transition-*` takes the fast one. */
 @theme inline {
-  --font-sans: var(--font-poppins, Arial), Arial, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  --font-heading: var(--font-sans);
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-error: var(--error);
-  --color-glass: var(--glass);
-  --color-glass-hover: var(--glass-hover);
-  --color-surface-raised: var(--surface-raised);
-  --color-border-hover: var(--border-hover);
-  --color-border-strong: var(--border-strong);
-  --color-glow: var(--glow);
-  --color-accent-hcai: var(--accent-hcai);
-  --color-accent-mmc: var(--accent-mmc);
-  --color-accent-as: var(--accent-as);
-  --color-accent-cse: var(--accent-cse);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-link: var(--link);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-bar: var(--chart-bar);
-  --color-chart-fail: var(--chart-fail);
-  --color-chart-pass: var(--chart-pass);
-  --color-chart-track: var(--chart-track);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-
-  /* Brand colours for accents only (see contrast rules above) */
-  --color-navy: var(--tc-navy);
-  --color-navy-900: var(--tc-navy-900);
-  --color-navy-700: var(--tc-navy-700);
-  --color-navy-500: var(--tc-navy-500);
-  --color-navy-300: var(--tc-navy-300);
-  --color-navy-100: var(--tc-navy-100);
-  --color-paper: var(--tc-paper);
-  --color-lilac: var(--tc-lilac);
-
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: var(--radius);
-  --radius-xl: 1.25rem;
-  --radius-2xl: 1.5rem;
-  --radius-3xl: 2rem;
-  --radius-4xl: 2.5rem;
-
-  /* Layered neutral shadows (DESIGN.md "Elevation", ADR-015): 3–4 faint stacked layers with doubling offsets, replacing
-     Tailwind's single-blur defaults. Inline so the inks resolve per element (scheme-dark regions). Floating things only. */
-  --shadow-sm: 0 1px 1px var(--shadow-ink-1), 0 2px 4px var(--shadow-ink-2), 0 4px 8px var(--shadow-ink-3);
-  --shadow-md: 0 1px 2px var(--shadow-ink-1), 0 2px 4px var(--shadow-ink-2), 0 8px 16px var(--shadow-ink-2), 0 16px 32px var(--shadow-ink-3);
-  --shadow-lg: 0 1px 2px var(--shadow-ink-1), 0 4px 8px var(--shadow-ink-2), 0 12px 24px var(--shadow-ink-2), 0 24px 48px var(--shadow-ink-3);
-  /* Chrome that floats over scrolling content (assistant dock, command palette, tour card). */
-  --shadow-float: 0 1px 2px var(--shadow-ink-1), 0 4px 8px var(--shadow-ink-1), 0 16px 32px var(--shadow-ink-2), 0 32px 64px var(--shadow-ink-3);
+  --transition-duration-fast: var(--duration-fast);
+  --transition-duration-base: var(--duration-base);
+  --transition-duration-slow: var(--duration-slow);
+  --default-transition-duration: var(--duration-fast);
 }
 
-/* Type scale (08-type): text-display, text-h1, text-h2, text-body, text-caption, text-label */
-@theme {
-  --text-display: 4rem;
-  --text-display--line-height: 1;
-  --text-display--letter-spacing: -0.03em;
-  --text-display--font-weight: 700;
-  --text-h1: 2.5rem;
-  --text-h1--line-height: 2.75rem;
-  --text-h1--letter-spacing: -0.02em;
-  --text-h1--font-weight: 700;
-  --text-h2: 1.75rem;
-  --text-h2--line-height: 2.125rem;
-  --text-h2--letter-spacing: -0.01em;
-  --text-h2--font-weight: 600;
-  --text-body: 1rem;
-  --text-body--line-height: 1.625rem;
-  --text-caption: 0.8125rem;
-  --text-caption--line-height: 1.125rem;
-  --text-caption--font-weight: 500;
-  --text-label: 0.75rem;
-  --text-label--line-height: 1rem;
-  --text-label--letter-spacing: 0.1em;
-  --text-label--font-weight: 500;
-
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  /* Every bare `transition` / `transition-colors` eases out with the house curve (guidelines 3.1), not Tailwind's ease-in-out. */
-  --default-transition-timing-function: var(--ease-out);
+/* Titles are Outfit, everything else is Inter: the title sizes bring the font with them. */
+@utility text-display {
+  font-family: var(--font-heading);
 }
-
-/* JetBrains Mono label: dates, codes, numbers. `label-mono` = font, size, caps, tracking. */
-@utility label-mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  line-height: var(--text-label--line-height);
-  letter-spacing: var(--text-label--letter-spacing);
-  font-weight: 500;
-  text-transform: uppercase;
+@utility text-title {
+  font-family: var(--font-heading);
+}
+@utility text-section {
+  font-family: var(--font-heading);
+}
+@utility text-card-title {
+  font-family: var(--font-heading);
+}
+/* Old names of text-title and text-section. */
+@utility text-h1 {
+  font-family: var(--font-heading);
+}
+@utility text-h2 {
+  font-family: var(--font-heading);
 }
 
 @layer base {
@@ -317,14 +97,17 @@
   body {
     /* A plain canvas: no aurora or dot grid (I-2: decoration that carries no information). */
     @apply bg-background text-body text-foreground;
+    /* A phone on its side: clear of the camera (`viewport-fit=cover`, app/layout.tsx). */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
-  /* One visible focus style everywhere (UX-01): 2px ring plus a soft halo and navy shadow (DESIGN.md). */
+  /* One visible focus style everywhere (UX-01). */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
-    box-shadow:
-      0 0 0 2px color-mix(in srgb, var(--ring) 40%, transparent),
-      0 8px 24px var(--focus-shadow);
+  }
+  /* Key hints are plain text: the mono font is for code only. */
+  kbd {
+    font-family: inherit;
   }
   a {
     text-underline-offset: 0.2em;
@@ -348,11 +131,10 @@
     text-wrap-style: auto;
   }
   ::selection {
-    background: var(--tc-lilac);
-    color: var(--tc-navy);
+    background: var(--ring-halo);
   }
   @media (prefers-reduced-motion: reduce) {
-    *,
+    :not(.skeleton-late),
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
@@ -372,7 +154,7 @@
   background-color: var(--glass);
 }
 
-/* Loading placeholder: keeps the final size; a slow diagonal lilac shimmer (transform only). */
+/* Loading placeholder: keeps the final size; a slow diagonal shimmer (transform only). */
 @utility skeleton {
   position: relative;
   overflow: hidden;
@@ -382,7 +164,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--tc-lilac) 22%, transparent) 50%, transparent 70%);
+    background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--card) 55%, transparent) 50%, transparent 70%);
     transform: translateX(-100%);
     animation: skeleton-shimmer 2.4s ease-in-out infinite;
   }
@@ -393,10 +175,16 @@
   }
 }
 
+/* A loading shape shows only after 300 ms: a fast answer never flashes one. The base rule for less motion leaves it out,
+   because a wait is not a movement. */
+@utility skeleton-late {
+  animation: handoff var(--duration-fast) var(--ease-out) 300ms both;
+}
+
 /* Stagger reveal: add `reveal` and set `--i` (0, 1, 2 …) per item; 35 ms apart, capped after the sixth item so a long
    list never waits (guidelines 3.2). */
 @utility reveal {
-  animation: reveal 240ms var(--ease-out) both;
+  animation: reveal var(--duration-slow) var(--ease-out) both;
   animation-delay: calc(min(var(--i, 0), 5) * 35ms);
 }
 @keyframes reveal {
@@ -405,21 +193,15 @@
     transform: translateY(4px);
   }
 }
-/* Faster stagger for lists inside a working page (planner: Fill suggestions): 200 ms, 40 ms apart, capped the same way. */
-@utility reveal-fast {
-  animation: reveal 200ms var(--ease-out) both;
-  animation-delay: calc(min(var(--i, 0), 5) * 40ms);
-}
-
 /* Mask reveal (guidelines 4.5): a one-shot clip-path wipe for large or meaningful entrances (a chart on first view, a
    section just expanded). `reveal-wipe` runs left to right, `reveal-wipe-up` bottom up (bars). The caller decides when
    (useInViewOnce): never on re-render, never on server-rendered above-the-fold content. Up to 400 ms (one-shot draw). */
 @utility reveal-wipe {
-  animation: reveal-wipe 400ms var(--ease-out) both;
+  animation: reveal-wipe var(--duration-slow) var(--ease-out) both;
   animation-delay: calc(min(var(--i, 0), 5) * 35ms);
 }
 @utility reveal-wipe-up {
-  animation: reveal-wipe-up 400ms var(--ease-out) both;
+  animation: reveal-wipe-up var(--duration-slow) var(--ease-out) both;
   animation-delay: calc(min(var(--i, 0), 5) * 35ms);
 }
 @keyframes reveal-wipe {
@@ -432,18 +214,10 @@
     clip-path: inset(100% 0 0 0);
   }
 }
-/* Week grid (components/week-grid.tsx, the planner's Week): booked cells wipe in from the left once. Keyframes only;
-   area code adds e.g. `animate-[week-wipe_220ms_var(--ease-out)_both]` on the cells when the grid is opened by a click. */
-@keyframes week-wipe {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-}
-
 /* Skeleton handoff (guidelines 1.2): a streamed Suspense root fades in over the space its skeleton kept, so the swap
    reads as the same tile filling in. Opacity only: blur is for small elements (guidelines, "Properties"). */
 @utility handoff {
-  animation: handoff 200ms var(--ease-out) both;
+  animation: handoff var(--duration-base) var(--ease-out) both;
 }
 @keyframes handoff {
   from {
@@ -456,7 +230,7 @@
    plain wrappers (it sets their opacity transition). Dim non-text, or check the dimmed text still meets 4.5:1. */
 @utility dim-siblings {
   & > * {
-    transition: opacity 150ms var(--ease-out);
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
   &:has(> [data-focus]) > :not([data-focus]) {
     opacity: 0.6;
@@ -464,7 +238,7 @@
 }
 @utility dim-siblings-hover {
   & > * {
-    transition: opacity 150ms var(--ease-out);
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
     &:has(> :hover) > :not(:hover) {
@@ -476,11 +250,10 @@
 /* Tactile press (guidelines 2.2): pressables shrink on :active, 150 ms ease-out. Uses the individual `scale` property so
    it never fights a `transform`/`translate` on the same element (don't combine with Tailwind `scale-*`), and sets the
    transition list (colours, focus halo, opacity, scale): don't add another transition-* utility next to it.
-   Popup triggers ([aria-haspopup]) and disabled controls don't press. `tactile-sm` (0.96) for icon buttons and chips,
-   `tactile-card` (0.985) for whole cards: put it on the stretched link, not the card, so inner buttons don't press it. */
+   Popup triggers ([aria-haspopup]) and disabled controls don't press. `tactile-sm` (0.96) for icon buttons and chips. */
 @utility tactile {
   transition-property: color, background-color, border-color, outline-color, box-shadow, opacity, scale;
-  transition-duration: 150ms;
+  transition-duration: var(--duration-fast);
   transition-timing-function: var(--ease-out);
   &:active:not(:disabled, [aria-disabled="true"], [data-disabled], [aria-haspopup]) {
     scale: var(--press-scale, 0.97);
@@ -495,41 +268,26 @@
   @apply tactile;
   --press-scale: 0.96;
 }
-@utility tactile-card {
-  @apply tactile;
-  --press-scale: 0.985;
-}
-/* Press depth: a 1px inner top highlight on filled buttons, so they read as raised (guidelines 2.2; not decoration). A
-   background-image, not an inset box-shadow, so it never overrides the :focus-visible halo (a box-shadow, base layer).
-   Paints inside the border (pair with bg-clip-padding). */
-@utility press-highlight {
-  background-image: linear-gradient(to bottom, var(--press-highlight, rgb(255 255 255 / 0.2)) 1px, transparent 1px);
-}
-
-/* Fitts (guidelines 4.3): on touch screens a small control gets an invisible hit area of at least 44 × 44 px, centred on
-   it; the visible size stays. Uses ::after. Positions the element only if nothing else does (`:where`, so `absolute`
+/* Fitts (guidelines 4.3): a small control gets an invisible hit area, centred on it: at least 44 × 44 px on touch screens,
+   24 × 24 px with a mouse (WCAG 2.5.8); the visible size stays. Uses ::after. Positions the element only if nothing else does (`:where`, so `absolute`
    etc. win). A parent with overflow-hidden clips the pad; keep pads from overlapping in tight rows (gap ≥ the overhang). */
 @utility hit-pad {
+  --hit: 24px;
   @media (pointer: coarse) {
-    :where(&) {
-      position: relative;
-    }
-    &::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: max(100%, 44px);
-      height: max(100%, 44px);
-      translate: -50% -50%;
-    }
+    --hit: 44px;
   }
-}
-
-/* Concentric radius (guidelines 5.3): inner radius = outer radius − padding, never below 4 px. Set --outer-r (default
-   the card radius) and --pad on the element or a parent, e.g. `rounded-inner [--pad:--spacing(1.5)]`. */
-@utility rounded-inner {
-  border-radius: max(--theme(--radius-sm), calc(var(--outer-r, var(--radius)) - var(--pad, 0px)));
+  :where(&) {
+    position: relative;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--hit));
+    height: max(100%, var(--hit));
+    translate: -50% -50%;
+  }
 }
 
 /* Masked scroll edges (guidelines 4.4): a scroller fades only the edge that can still scroll; at rest at the start the
@@ -549,20 +307,6 @@
       edge-fade-start linear both,
       edge-fade-end linear both;
     animation-timeline: scroll(self x), scroll(self x);
-    animation-range:
-      0 6rem,
-      calc(100% - 6rem) 100%;
-  }
-}
-@utility edge-fade-y {
-  overscroll-behavior-y: contain;
-  @supports (animation-timeline: scroll()) {
-    mask-image: linear-gradient(to bottom, transparent, #000 var(--edge-fade-start), #000 calc(100% - var(--edge-fade-end)), transparent);
-    mask-clip: no-clip;
-    animation:
-      edge-fade-start linear both,
-      edge-fade-end linear both;
-    animation-timeline: scroll(self y), scroll(self y);
     animation-range:
       0 6rem,
       calc(100% - 6rem) 100%;
@@ -601,43 +345,9 @@
     display: none;
   }
   .reveal,
-  .reveal-fast,
   .reveal-wipe,
   .reveal-wipe-up {
     animation: none !important;
-  }
-}
-
-/* Reduced transparency (DESIGN.md "Colors"): translucent chrome turns solid. Keyed on the utilities those surfaces use
-   (palette and dock: bg-popover/90 + backdrop-blur-xl; header: bg-background/60; MCP banner: bg-card/60), so no component
-   needs to know. Unlayered, so it beats the utilities. */
-@media (prefers-reduced-transparency: reduce) {
-  .bg-popover\/90 {
-    background-color: var(--popover);
-  }
-  .bg-background\/60 {
-    background-color: var(--background);
-  }
-  .bg-card\/60 {
-    background-color: var(--card);
-  }
-  .backdrop-blur-xl {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-/* Search filters: a closed disclosure on phones; on wide screens an always-open rail without its
-   summary, where ::details-content is supported (elsewhere the summary stays, so nothing is hidden). */
-@media (min-width: 64rem) {
-  @supports selector(::details-content) {
-    .filters-disclosure > summary {
-      display: none;
-    }
-    .filters-disclosure::details-content {
-      content-visibility: visible;
-      display: block;
-    }
   }
 }
 
@@ -648,10 +358,10 @@
     margin: auto;
     transform-origin: top left;
     transition:
-      opacity 150ms var(--ease-out),
-      transform 150ms var(--ease-out),
-      overlay 150ms allow-discrete,
-      display 150ms allow-discrete;
+      opacity var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out),
+      overlay var(--duration-fast) allow-discrete,
+      display var(--duration-fast) allow-discrete;
   }
   .info-popover:not(:popover-open) {
     opacity: 0;
@@ -666,29 +376,60 @@
   @supports (position-area: bottom) {
     .info-popover {
       inset: auto;
-      margin: 6px 0;
+      margin: 6px 1rem 6px 0; /* 1rem free at the edge of the screen; flips with the side */
       position-area: bottom span-right;
       position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     }
   }
 }
 
-/* The assistant dock (components/assistant-launcher.tsx) floats at the bottom of the viewport: a page that shows it
-   keeps the dock's height free at its end, so the closed dock never covers anything: in the footer's last row,
-   above the study-line strip (its last child), so the strip stays on the bottom edge.
-   Depends on components/site-footer.tsx keeping the strip as the footer's last child: move this if that changes. */
-body:has(#assistant-dock) footer > :nth-last-child(2) {
-  padding-bottom: 5.5rem;
+/* Below 1024 px the tab bar (components/tab-bar.tsx) stands at the bottom of the window. `--tab-bar` is its height, 0 where
+   there is none: everything else that is fixed to the bottom stands on it (`bottom-(--tab-bar)`), and the footer keeps it
+   free at its end. A page with its own action at the bottom puts `data-page-bar` on that bar: the tab bar steps aside. */
+:root {
+  --tab-bar: 0px;
 }
-
-/* Phones: the planner's bottom bar sits where the assistant's dock button would; lift the dock above it. */
-@media (width < 48rem) {
-  body:has([data-tour="plan-bar"]) #assistant-dock {
-    bottom: 3.5rem;
+@media (width < 64rem) {
+  :root:has([data-tab-bar]):not(:has([data-page-bar])) {
+    --tab-bar: calc(3.8125rem + env(safe-area-inset-bottom));
+  }
+  :root:has([data-page-bar]) [data-tab-bar] {
+    display: none;
+  }
+  /* Keyboard focus never lands under the bar. */
+  :root {
+    scroll-padding-bottom: calc(var(--tab-bar) + 0.5rem);
   }
 }
 
-/* "Get set up" on /plan already leads to /connect: the site-wide MCP banner would say it twice. */
-body:has([data-setup-card]) [data-mcp-banner] {
-  display: none;
+/* The assistant's button (components/assistant-launcher.tsx) stands in the bottom right corner, above the tab bar, whatever else is
+   fixed to the bottom (`--bottom-bar`) and a short message (`--toast-room`, components/toast.tsx). A page that has it, or the
+   compare bar, keeps the height free at the end of the footer, so the last row can scroll clear of it. */
+:root:has(#assistant-dock) {
+  --dock-room: 5rem;
+}
+:root:has([data-compare-bar]) {
+  --dock-room: 5.5rem;
+}
+:root:has(#assistant-dock):has([data-compare-bar]) {
+  --dock-room: 10rem;
+}
+/* The button stands on the course page's own bar, which is not under the footer. */
+@media (width < 64rem) {
+  :root:has(#assistant-dock):has([data-page-bar]) {
+    --dock-room: calc(5rem + var(--bottom-bar, 0px));
+  }
+}
+#assistant-dock > button {
+  bottom: calc(1rem + var(--bottom-bar, var(--tab-bar)) + var(--toast-room, 0px));
+}
+@media (width >= 64rem) {
+  #assistant-dock > button {
+    bottom: calc(1.5rem + var(--bottom-bar, 0px) + var(--toast-room, 0px));
+  }
+}
+/* While the panel is open a message stands beside it: left of it on a computer, above the sheet on a phone. */
+:root:has(#assistant-panel:not([hidden])) {
+  --toast-right: 28.75rem;
+  --toast-bottom: calc(min(40rem, 100dvh - 6rem) + 1rem);
 }

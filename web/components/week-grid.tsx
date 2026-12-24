@@ -1,95 +1,88 @@
-import type { CSSProperties } from "react";
-import { RevealOnce } from "@/components/reveal-once";
-import { alternatives, HALVES, slotCell } from "@/lib/format";
-import { EN, type I18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import type { ComponentProps, ReactNode } from "react";
+import { Signal } from "@/components/signal";
+import { HALVES } from "@/lib/format";
 
-/**
- * Mini week grid of DTU schedule slots (CRS-02): Mon–Fri × morning/afternoon, plus the evening row
- * when a course uses it. One grid per season. Filled cells carry the slot code as text, so colour is
- * never the only signal (UX-01). Codes outside the weekly grid (3-week periods) are not drawn here. A course with
- * alternative schedules (`groups`, attend one) gets one grid per alternative, captioned "Option 1 of 2" (#96).
- */
-export function WeekGrid({
-  slots,
-  groups,
-  className,
-  i18n = EN,
-  revealKey,
-}: {
-  slots: string[];
-  groups?: string[][];
-  className?: string;
-  i18n?: I18n;
-  /** T5: below the fold, the booked cells wipe in from the left once when the grid scrolls in (keyed, never again). */
-  revealKey?: string;
-}) {
-  const { days, periods } = i18n.t;
-  const SEASONS = { E: periods.autumn, F: periods.spring } as const;
-  const seasons = (["E", "F"] as const)
-    .filter((s) => slots.some((c) => slotCell(c)?.season === s))
-    .flatMap((season) => {
-      const alts = alternatives(slots, groups, season, false);
-      return alts.map((alt, n) => ({ season, alt, caption: alts.length > 1 ? `${SEASONS[season]} · ${i18n.t.course.option(n + 1, alts.length)}` : SEASONS[season] }));
-    });
-  if (seasons.length === 0) return null;
-  let booked = 0; // stagger order of the booked cells
-  const grids = (
+const SLOT = {
+  free: "bg-muted",
+  // A course of the plan, by its part of the degree
+  programme: "border-b-[3px] border-cat-programme bg-muted",
+  foundation: "border-b-[3px] border-cat-foundation bg-muted",
+  elective: "border-b-[3px] border-cat-elective bg-muted",
+  planned: "border-b-[3px] border-input bg-muted",
+  /** The course this page is about */
+  course: "bg-inverse text-inverse-foreground",
+  clash: "border-[1.5px] border-bad bg-bad-surface text-bad-text",
+  /** Where a course would go */
+  add: "border-[1.5px] border-dashed border-input",
+  /** Picked in a filter */
+  chosen: "bg-inverse text-inverse-foreground",
+};
+export type SlotKind = keyof typeof SLOT;
+
+/** Joined, not merged: this grid is also in the browser (/search), and the class merger is 27 KB (PERF-03). */
+const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" ");
+const slotClass = (kind: SlotKind) => join("flex h-full min-h-9 w-full min-w-0 items-center justify-center gap-1 rounded-sm px-0.5 py-1 text-tiny font-semibold tabular-nums", SLOT[kind]);
+
+function SlotContent({ kind, children }: { kind: SlotKind; children?: ReactNode }) {
+  return (
     <>
-      {seasons.map(({ season, alt, caption }) => {
-        const mine = alt.map(slotCell).filter((c) => c !== null);
-        const rows = mine.some((c) => c.half === 2) ? [0, 1, 2] : [0, 1];
-        return (
-          <table key={`${season}-${alt.join()}`} className="border-separate border-spacing-1 text-center">
-            <caption className="label-mono mb-1 text-left text-muted-foreground">{caption}</caption>
-            <thead>
-              <tr>
-                <td />
-                {days.map((d) => (
-                  <th key={d} scope="col" className="label-mono w-11 pb-1 font-normal text-muted-foreground sm:w-14">
-                    {d}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((half) => (
-                <tr key={half}>
-                  <th scope="row" className="pr-1 text-right font-mono text-label font-normal whitespace-nowrap text-muted-foreground tabular-nums">
-                    {half === 2 ? "18–22" : HALVES[half]}
-                  </th>
-                  {days.map((d, day) => {
-                    const hit = mine.find((c) => c.day === day && c.half === half);
-                    return (
-                      <td
-                        key={d}
-                        style={hit ? ({ "--i": Math.min(booked++, 8) } as CSSProperties) : undefined}
-                        className={cn(
-                          "h-9 rounded-md font-mono text-label",
-                          // Booked: an indigo fill with white text (the code says it, not the colour); free: a dashed glass cell.
-                          hit
-                            ? "bg-accent-cse text-white in-data-[wipe=in]:animate-[week-wipe_220ms_var(--ease-out)_both] in-data-[wipe=in]:[animation-delay:calc(var(--i)*25ms)] in-data-[wipe=pending]:[clip-path:inset(0_100%_0_0)]"
-                            : "border border-dashed bg-glass",
-                        )}
-                      >
-                        {hit ? `${season}${hit.block}` : null}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        );
-      })}
+      {kind === "clash" && <Signal kind="problem" size="sm" />}
+      {children}
     </>
   );
-  const cls = cn("flex flex-wrap gap-6", className);
-  return revealKey ? (
-    <RevealOnce k={revealKey} attr="data-wipe" className={cls}>
-      {grids}
-    </RevealOnce>
-  ) : (
-    <div className={cls}>{grids}</div>
+}
+
+/** One place in the week. What it says is `children`: a course code, or how many courses clash. */
+export function WeekSlot({ kind, children, className, ...props }: { kind: SlotKind } & ComponentProps<"div">) {
+  return (
+    <div {...props} className={join(slotClass(kind), className)}>
+      <SlotContent kind={kind}>{children}</SlotContent>
+    </div>
+  );
+}
+
+/** The same place as a button: to pick a time or open what is there. Give it a name with the day, the time and the text it shows. */
+export function WeekSlotButton({ kind, children, className, ...props }: { kind: SlotKind; "aria-label": string } & ComponentProps<"button">) {
+  return (
+    <button type="button" {...props} className={join(slotClass(kind), "hover:outline hover:outline-input pointer-coarse:min-h-11", className)}>
+      <SlotContent kind={kind}>{children}</SlotContent>
+    </button>
+  );
+}
+
+/**
+ * The week of DTU's timetable: Monday to Friday, morning and afternoon, and the evening only when it is used. `slot`
+ * draws each place, with WeekSlot or WeekSlotButton. A real table, so a screen reader says the day and the time.
+ * The gap around the outer places hangs over on both sides: they end where the text around the week ends.
+ */
+export function WeekGrid({ days, caption, evening, slot, className }: { days: readonly string[]; caption?: ReactNode; evening?: boolean; slot: (day: number, half: number) => ReactNode; className?: string }) {
+  return (
+    <table className={join("-mx-1 w-[calc(100%+0.5rem)] table-fixed border-separate border-spacing-1", className)}>
+      {caption && <caption className="px-1 pb-1 text-left text-small font-semibold">{caption}</caption>}
+      <thead>
+        <tr className="text-tiny text-muted-foreground">
+          <td className="w-10" />
+          {days.map((d) => (
+            <th key={d} scope="col" className="font-normal">
+              {d}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {(evening ? [0, 1, 2] : [0, 1]).map((half) => (
+          <tr key={half}>
+            <th scope="row" className="text-left text-tiny font-normal whitespace-nowrap text-muted-foreground tabular-nums">
+              {half === 2 ? "18–22" : HALVES[half]}
+            </th>
+            {days.map((d, day) => (
+              <td key={d} className="h-px p-0">
+                {slot(day, half)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

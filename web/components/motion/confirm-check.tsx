@@ -1,11 +1,11 @@
 /**
- * Pulse to confirm (T1, guidelines §2.1): a check that draws itself (~200 ms) when its host gets `data-done`, while the
- * host pulses once (1 → 1.04 → 1, ~260 ms). Server-safe markup, so server-rendered buttons (Explore's `+ Plan`) work
+ * Draw to confirm (T1, guidelines §2.1): a check that draws itself (~200 ms) when its host gets `data-done`.
+ * Server-safe markup, so server-rendered buttons (Explore's `+ Plan`) work
  * by an island setting the attribute; client buttons use `useConfirm()` (./use-confirm.ts).
  *
  * CSS contract (app/motion.css):
- * - host: `confirm-host` class + `data-done` → check drawn, one pulse. `data-done="still"` → drawn, no pulse (a state
- *   that was already true on page load, e.g. "In plan"; it must not pulse on every visit).
+ * - host: `confirm-host` class + `data-done` → the check draws. `data-done="still"` → simply there (a state
+ *   that was already true on page load, e.g. "In plan"; it must not draw on every visit).
  * - Pair with IconSwap (`<IconSwap from={<PlusIcon/>} to={<ConfirmCheck/>} on={done} />`) to crossfade the icon too.
  * - Reduced motion: the check appears, nothing scales.
  * Decorative (aria-hidden): announce the success in text ("Added", "Copied").

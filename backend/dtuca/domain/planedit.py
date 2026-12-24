@@ -11,7 +11,9 @@ Op shapes (``Op.fields`` holds only the keys the caller gave; an empty ``descrip
 ``update {item_id, start_term?, status?, grade?, clear_grade?, suggested?}``,
 ``set_meta {title?, description?, programme?, start_term?, tags?, ects_target?}``,
 ``replace_items {items: [{code, start_term, item_id?, span_periods?, status?, grade?,
-suggested?}]}``. Removing an item that is not there does nothing.
+suggested?}]}``, ``set_thesis {start_term, ects}`` (replaces the one there is), ``remove_thesis``.
+Removing an item or a thesis that is not there does nothing. A thesis needs an MSc programme, or a
+plan without one; that is checked on the result, so the order of the ops does not matter.
 """
 
 import re
@@ -21,7 +23,15 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from dtuca.domain.codes import normalise_code
-from dtuca.domain.plan import MAX_ITEMS, PlanItem, Status
+from dtuca.domain.plan import (
+    MAX_ITEMS,
+    NO_EXTRAS,
+    Extras,
+    PlanItem,
+    Status,
+    extras_from_json,
+    extras_json,
+)
 from dtuca.domain.terms import parse_term
 
 MAX_OPS = 100
@@ -45,6 +55,7 @@ class Meta:
 class Doc:
     meta: Meta
     items: tuple[PlanItem, ...]
+    extras: Extras = NO_EXTRAS
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +107,7 @@ def apply_ops(
     known_code: Callable[[str], bool],
     known_programme: Callable[[str], bool],
     span_of: Callable[[str], int],
+    takes_thesis: Callable[[str | None], bool] = lambda programme: True,
 ) -> Applied:
     """The plan after ``ops``, or ``OpsRejected`` naming every op that failed."""
     errors: list[OpError] = []
@@ -104,7 +116,7 @@ def apply_ops(
             [OpError(0, "too_many_ops", f"{len(ops)} ops given.", f"Send at most {MAX_OPS}.")]
         )
     items = {i.item_id: i for i in doc.items}  # dicts keep insertion order = position
-    meta = doc.meta
+    meta, extras = doc.meta, doc.extras
     new_ids: list[str] = []
     next_id = fresh_ids(set(items))
 
@@ -205,7 +217,16 @@ def apply_ops(
             built = [build(n, i, i.get("item_id") or next_id()) for i in f["items"]]
             if None not in built:
                 items = {i.item_id: i for i in built if i}
-        else:  # the input model only lets the five through
+        elif op.type == "set_thesis":
+            try:
+                thesis = extras_from_json({"thesis": f}).thesis
+            except ValueError as e:
+                fail(n, "invalid_thesis", f"{e}.", "Use e.g. 2028-spring and 30, 32.5 or 35.")
+                continue
+            extras = replace(extras, thesis=thesis)
+        elif op.type == "remove_thesis":
+            extras = replace(extras, thesis=None)
+        else:  # the input model only lets these through
             fail(n, "unknown_op", f"Unknown op type {op.type!r}.", "Use add, remove, update, ...")
     if len(items) > MAX_ITEMS:
         fail(
@@ -214,9 +235,18 @@ def apply_ops(
             f"The plan would have {len(items)} items.",
             f"A plan holds at most {MAX_ITEMS}: remove some first.",
         )
+    if extras.thesis and not takes_thesis(meta.programme):
+        cause = [n for n, o in enumerate(ops) if o.type == "set_thesis" or "programme" in o.fields]
+        fail(
+            cause[-1] if cause else max(len(ops) - 1, 0),
+            "thesis_not_allowed",
+            f"{meta.programme!r} is not an MSc programme, so the plan cannot hold a master's "
+            "thesis.",
+            "Leave the thesis out (remove_thesis), or set an MSc programme or none.",
+        )
     if errors:
         raise OpsRejected(errors)
-    return Applied(Doc(meta, tuple(items.values())), tuple(new_ids))
+    return Applied(Doc(meta, tuple(items.values()), extras), tuple(new_ids))
 
 
 # --- diff ----------------------------------------------------------------------------------
@@ -242,6 +272,7 @@ class Diff:
     removed: tuple[PlanItem, ...]
     changed: tuple[ItemChange, ...]
     meta_changed: tuple[str, ...]  # names only: the values may be untrusted text
+    extras_changed: tuple[FieldChange, ...] = ()  # `thesis.start_term`, `thesis.ects`
 
     @property
     def summary(self) -> str:
@@ -254,13 +285,14 @@ class Diff:
             )
             if x
         ]
-        if self.meta_changed:
-            parts.append("details: " + ", ".join(self.meta_changed))
+        extras = dict.fromkeys(c.field.partition(".")[0] for c in self.extras_changed)
+        if details := (*self.meta_changed, *extras):
+            parts.append("details: " + ", ".join(details))
         return "; ".join(parts) or "no change"
 
 
 def _text(v: object) -> str | None:
-    return None if v is None else str(v)
+    return None if v is None else f"{v:g}" if isinstance(v, float) else str(v)
 
 
 def _item_changes(a: PlanItem, b: PlanItem, fields: Sequence[str]) -> tuple[FieldChange, ...]:
@@ -268,6 +300,18 @@ def _item_changes(a: PlanItem, b: PlanItem, fields: Sequence[str]) -> tuple[Fiel
         FieldChange(f, _text(getattr(a, f)), _text(getattr(b, f)))
         for f in fields
         if getattr(a, f) != getattr(b, f)
+    )
+
+
+def _extras_changes(before: Extras, after: Extras) -> tuple[FieldChange, ...]:
+    a, b = (
+        {f"{name}.{k}": v for name, x in extras_json(e).items() for k, v in x.items()}
+        for e in (before, after)
+    )
+    return tuple(
+        FieldChange(f, _text(a.get(f)), _text(b.get(f)))
+        for f in dict.fromkeys((*a, *b))
+        if a.get(f) != b.get(f)
     )
 
 
@@ -297,4 +341,5 @@ def diff(before: Doc, after: Doc, *, by: str = "item_id") -> Diff:
         tuple(v for k, v in old.items() if k not in new),
         tuple(changed),
         meta,
+        _extras_changes(before.extras, after.extras),
     )

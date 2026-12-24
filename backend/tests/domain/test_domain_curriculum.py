@@ -222,6 +222,25 @@ def test_also_before_codes_count_for_older_intakes_only() -> None:
     assert "42500" not in new.categories[0].groups[1].codes
 
 
+def test_a_group_without_a_course_for_the_intake_is_left_out() -> None:
+    """PLAN-13: a list for older intakes only is no rule for a newer one."""
+    raw = copy.deepcopy(CSE)
+    older = {
+        "id": "older",
+        "label": "Older",
+        "codes": [],
+        "also_before": {"2025-autumn": ["02239"]},
+    }
+    raw["categories"][1]["groups"].append(older)
+    cur = curriculum_from_dict(raw)
+
+    def ids(intake: str) -> list[str]:
+        return [g.id for g in run(intake=intake, cur=cur).categories[1].groups]
+
+    assert ids("2024-autumn") == ["inno2", "core", "rest", "older"]
+    assert ids("2025-autumn") == ["inno2", "core", "rest"]
+
+
 def test_items_before_the_intake_and_failed_items_are_ignored() -> None:
     p = run(item("a", "02101", "2024-autumn"), item("b", "02102", status=Status.FAILED))
     assert p.item_category == () and p.not_counted == ()
@@ -343,9 +362,10 @@ def test_a_non_object_is_rejected() -> None:
 
 # --- property: greedy against brute force -----------------------------------------------------
 #
-# Shape of the real files: groups with a requirement are nested or disjoint (narrower first) and
+# Shape of most real files: groups with a requirement are nested or disjoint (narrower first) and
 # can be met from their own list; a "rest of the list" group without a requirement may overlap
-# anything. With groups that overlap without nesting, declared order can lose (see the PR).
+# anything. With groups that overlap without nesting, declared order can lose, so every file is
+# also checked against an exact solver (tests/catalogue/test_curricula.py).
 
 _SHAPES: list[dict[str, int]] = [
     {"min_courses": 1, "max_ects": 5},  # one of

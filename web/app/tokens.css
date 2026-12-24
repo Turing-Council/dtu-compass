@@ -1,0 +1,510 @@
+/*
+ * DTU Compass design tokens: every colour, size, shadow and text size of the design (UX-03, UX-05). Imported by globals.css.
+ *
+ * Every colour is `light-dark(<light>, <dark>)`, so the theme follows `color-scheme` (html[data-theme], light without it).
+ * Palettes: html[data-palette="evergreen|signal|harbour|plum"], nothing for Campus, the one the site uses.
+ * Fonts: Inter for text and numbers, Outfit for titles, JetBrains Mono for code text only (app/layout.tsx).
+ * tests/tokens.test.mjs parses this file and checks the contrast of every pair in both themes.
+ * The block "Old names" at the end keeps pages alive that are not rebuilt yet. Delete a line when its last use is gone.
+ */
+
+/* Declared on every scheme root, because the build turns light-dark() into variables per element. */
+:root,
+.scheme-light,
+.scheme-dark {
+  /* Surfaces */
+  --background: light-dark(#f6f4f4, #141213); /* The page behind everything */
+  --card: light-dark(#ffffff, #1e1a1b); /* Cards, menus, modals, the header. Always with a line around it */
+  --muted: light-dark(#f1eded, #2a2526); /* Inside a card: course codes, empty slots, quiet boxes */
+  --field: light-dark(#ffffff, #141213); /* Inside anything you fill in or press. Always with line/edge around it */
+  --inverse: light-dark(#1a1717, #f5f1f1); /* Black button, short messages, the slot of this course */
+  --footer: light-dark(#0f0d0d, #0c0a0b); /* The footer */
+  --skeleton: light-dark(#e3dada, #352e2f); /* Shapes while something loads */
+  --scrim: light-dark(#0f0d0d73, #000000a6); /* Over the page when a modal is open */
+
+  /* Text */
+  --foreground: light-dark(#1a1717, #f5f1f1); /* Everything you read first */
+  --muted-foreground: light-dark(#5f5757, #b9aeae); /* Times, notes, sample sizes */
+  --secondary-foreground: light-dark(#3d3636, #d9d0d0); /* The word in a normal tag */
+  --primary-foreground: light-dark(#ffffff, #210a0c); /* On press/main and on solid bad/main */
+  --inverse-foreground: light-dark(#ffffff, #1a1717); /* On surface/inverse */
+  --footer-foreground: light-dark(#cfc6c6, #b9aeae); /* Second text in the footer */
+  --footer-strong: light-dark(#ffffff, #f5f1f1); /* First text in the footer */
+
+  /* Press: what you can press and where you are */
+  --primary: light-dark(#990000, #f0626a); /* The main button, a ticked box, where you are */
+  --primary-hover: light-dark(#7a0000, #f68289); /* The main button under the pointer */
+  --link: light-dark(#990000, #f68289); /* Links and selected words */
+  --accent: light-dark(#fbf3f3, #301c1e); /* A selected or hovered row */
+  --ring-halo: light-dark(#99000029, #f0626a47); /* Soft ring around a focused field */
+  --footer-accent: light-dark(#f0626a, #f0626a); /* The needle in the footer logo */
+
+  /* Focus */
+  --ring: var(--primary); /* Ring around whatever has keyboard focus */
+
+  /* Lines */
+  --border: light-dark(#e3dada, #3a3132); /* Around cards and between rows */
+  --border-strong: light-dark(#cfc3c3, #54484a); /* Empty slots you can pick, connecting lines */
+  --border-float: light-dark(#e3dada, #54484a); /* Around what floats above the page: menus, panels, windows */
+  --input: light-dark(#8c8282, #908485); /* Around everything you press or fill in, 3 to 1 or more */
+
+  /* Good and information (blue) */
+  --good: light-dark(#316baf, #6ba6e5); /* Good or information: solid marks */
+  --good-text: light-dark(#1f5288, #a5cbf3); /* Good or information: words */
+  --good-surface: light-dark(#e9f0f8, #17293c); /* Good or information: tint */
+  --good-on-inverse: light-dark(#8fb9e6, #1f5288); /* The tick in a short message */
+
+  /* Bad or heavy (orange). Red is never bad news */
+  --bad: light-dark(#c2511f, #eb8252); /* Bad or heavy: solid marks */
+  --bad-text: light-dark(#8f3a14, #f7b597); /* Bad or heavy: words */
+  --bad-surface: light-dark(#fcede5, #3b2116); /* Bad or heavy: tint */
+  --bad-on-inverse: light-dark(#c2511f, #c2511f); /* The mark of a problem in a short message */
+
+  /* Warnings you can live with (yellow) */
+  --check: light-dark(#e0a100, #e9b949); /* A warning you can live with: solid mark */
+  --check-text: light-dark(#7a4d00, #f3d27f); /* A warning you can live with: words */
+  --check-surface: light-dark(#fff3d1, #382c10); /* A warning you can live with: tint */
+
+  /* Stars */
+  --star: light-dark(#e9b100, #f2c744); /* Rating stars */
+  --star-edge: light-dark(#b98900, #c99a1b); /* Rating stars, outline */
+
+  /* Numbers */
+  --chart-pass: var(--good); /* Passed grades */
+  --chart-fail: light-dark(#9a8f8f, #8f8485); /* Failed grades. Grey, never the bad colour */
+  --chart-absent: light-dark(#cec4c4, #5f5556); /* Did not show up */
+  --chart-normal: light-dark(#8a8080, #9a8f8f); /* Normal values in dots and meters */
+  --chart-track: light-dark(#e9e2e2, #3a3233); /* Empty part of a bar */
+
+  /* Answer scale, from worst to best */
+  --scale-1: var(--bad); /* Answer scale, worst */
+  --scale-2: light-dark(#e8ac90, #9a5638); /* Answer scale */
+  --scale-3: light-dark(#cec4c4, #5f5556); /* Answer scale, middle */
+  --scale-4: light-dark(#93b7dc, #3f6a99); /* Answer scale */
+  --scale-5: var(--good); /* Answer scale, best */
+
+  /* Parts of the degree */
+  --cat-programme: light-dark(#2f3eea, #7b86f5); /* Programme-specific courses */
+  --cat-foundation: light-dark(#0e8757, #62d9a0); /* Polytechnical foundation */
+  --cat-elective: light-dark(#c9548c, #d9588c); /* Electives */
+  --cat-thesis: light-dark(#79238e, #e4aafe); /* Master's thesis */
+
+  /* Shadow colours, used by --shadow-low/mid/high */
+  --shadow-ink-1: light-dark(#1a171714, #00000052); /* Under the big search field */
+  --shadow-ink-2: light-dark(#1a17172e, #0000007a); /* Under menus and short messages */
+  --shadow-ink-3: light-dark(#1a171738, #00000099); /* Under modals */
+
+  /* Names shadcn/ui expects */
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --accent-foreground: var(--foreground);
+  --destructive: var(--bad);
+}
+
+/* Other palettes: only what differs from Campus */
+[data-palette="evergreen"],
+[data-palette="evergreen"] .scheme-light,
+[data-palette="evergreen"] .scheme-dark {
+  --background: light-dark(#f3f7f5, #0b1a17);
+  --card: light-dark(#ffffff, #102620);
+  --muted: light-dark(#eaf1ee, #1a332c);
+  --field: light-dark(#ffffff, #0b1a17);
+  --inverse: light-dark(#0f2e29, #e7f2ef);
+  --footer: light-dark(#0b1a17, #071210);
+  --skeleton: light-dark(#d6e5e0, #234038);
+  --foreground: light-dark(#0f2e29, #e7f2ef);
+  --muted-foreground: light-dark(#4c665f, #9db9b1);
+  --secondary-foreground: light-dark(#2f4a44, #c4d8d2);
+  --primary-foreground: light-dark(#ffffff, #06201b);
+  --inverse-foreground: light-dark(#ffffff, #0f2e29);
+  --footer-foreground: light-dark(#bfd3cd, #9db9b1);
+  --footer-strong: light-dark(#ffffff, #e7f2ef);
+  --primary: light-dark(#0e6b5c, #3cc2a8);
+  --primary-hover: light-dark(#0a5246, #66d3be);
+  --link: light-dark(#0e6b5c, #66d3be);
+  --accent: light-dark(#eef6f3, #14342c);
+  --ring-halo: light-dark(#0e6b5c2e, #3cc2a847);
+  --footer-accent: light-dark(#3cc2a8, #3cc2a8);
+  --border: light-dark(#d6e5e0, #234038);
+  --border-strong: light-dark(#b5ccc5, #355a50);
+  --border-float: light-dark(#d6e5e0, #355a50);
+  --input: light-dark(#748c85, #6e8f86);
+  --check: light-dark(#f2a93b, #ffb84d);
+  --chart-fail: light-dark(#84958f, #7f958e);
+  --chart-absent: light-dark(#bcc9c4, #3d5750);
+  --chart-normal: light-dark(#778982, #8ba19a);
+  --chart-track: light-dark(#dfeae6, #234038);
+  --scale-3: light-dark(#bcc9c4, #3d5750);
+  --cat-foundation: light-dark(#8a6a12, #ad8f14);
+  --cat-elective: light-dark(#c9548c, #ee6b9e);
+}
+[data-palette="signal"],
+[data-palette="signal"] .scheme-light,
+[data-palette="signal"] .scheme-dark {
+  --background: light-dark(#f7f8f3, #111014);
+  --card: light-dark(#ffffff, #1a191f);
+  --muted: light-dark(#eff1e8, #26252d);
+  --field: light-dark(#ffffff, #111014);
+  --inverse: light-dark(#16141f, #f4f4f6);
+  --footer: light-dark(#111014, #0a090c);
+  --skeleton: light-dark(#e0e3d6, #2e2d36);
+  --foreground: light-dark(#16141f, #f4f4f6);
+  --muted-foreground: light-dark(#5c5a66, #aba9b5);
+  --secondary-foreground: light-dark(#3a3844, #d2d1d8);
+  --primary-foreground: light-dark(#ffffff, #16141f);
+  --inverse-foreground: light-dark(#ffffff, #16141f);
+  --footer-foreground: light-dark(#c9c8d0, #aba9b5);
+  --footer-strong: light-dark(#ffffff, #f4f4f6);
+  --primary: light-dark(#16141f, #c6f24e);
+  --primary-hover: light-dark(#35313f, #d6f77d);
+  --link: light-dark(#456f00, #c6f24e);
+  --accent: light-dark(#f3fadf, #22271a);
+  --ring-halo: light-dark(#b8f03cb3, #c6f24e47);
+  --footer-accent: light-dark(#c6f24e, #c6f24e);
+  --border: light-dark(#e4e6dc, #2e2d36);
+  --border-strong: light-dark(#cdd0c2, #474552);
+  --border-float: light-dark(#e4e6dc, #474552);
+  --input: light-dark(#85847f, #83818d);
+  --chart-fail: light-dark(#92918f, #85838f);
+  --chart-absent: light-dark(#c8c9c4, #575660);
+  --chart-normal: light-dark(#85848a, #95939f);
+  --chart-track: light-dark(#e6e8de, #2e2d36);
+  --scale-3: light-dark(#c8c9c4, #575660);
+}
+[data-palette="harbour"],
+[data-palette="harbour"] .scheme-light,
+[data-palette="harbour"] .scheme-dark {
+  --background: light-dark(#f3f5f8, #0b1420);
+  --card: light-dark(#ffffff, #121e2d);
+  --muted: light-dark(#eaeef3, #1c2a3b);
+  --field: light-dark(#ffffff, #0b1420);
+  --inverse: light-dark(#101c2c, #edf2f8);
+  --footer: light-dark(#0a1420, #070d16);
+  --skeleton: light-dark(#d8e0e9, #26374a);
+  --foreground: light-dark(#101c2c, #edf2f8);
+  --muted-foreground: light-dark(#515e6e, #a3b2c4);
+  --secondary-foreground: light-dark(#334152, #cbd6e2);
+  --primary-foreground: light-dark(#ffffff, #08152b);
+  --inverse-foreground: light-dark(#ffffff, #101c2c);
+  --footer-foreground: light-dark(#c0cbd8, #a3b2c4);
+  --footer-strong: light-dark(#ffffff, #edf2f8);
+  --primary: light-dark(#1b4fb8, #7fa8f5);
+  --primary-hover: light-dark(#153e92, #a0c0fa);
+  --link: light-dark(#1b4fb8, #a0c0fa);
+  --accent: light-dark(#eef3fc, #1a2a45);
+  --ring-halo: light-dark(#1b4fb82e, #7fa8f547);
+  --footer-accent: light-dark(#7fa8f5, #7fa8f5);
+  --border: light-dark(#d8e0e9, #26374a);
+  --border-strong: light-dark(#bcc8d5, #3b5067);
+  --border-float: light-dark(#d8e0e9, #3b5067);
+  --input: light-dark(#768495, #738499);
+  --good: light-dark(#0d7f74, #43bdb0);
+  --good-text: light-dark(#075e55, #8adbd2);
+  --good-surface: light-dark(#e3f3f1, #0f2f2e);
+  --good-on-inverse: light-dark(#8adbd2, #075e55);
+  --chart-fail: light-dark(#8894a2, #7f8ea0);
+  --chart-absent: light-dark(#c8d0d9, #47586c);
+  --chart-normal: light-dark(#7b8796, #8e9dae);
+  --chart-track: light-dark(#dfe5ec, #26374a);
+  --scale-3: light-dark(#c8d0d9, #47586c);
+  --scale-4: light-dark(#83c2bb, #2c756e);
+  --cat-programme: light-dark(#5b3fc4, #7e7aef);
+  --cat-foundation: light-dark(#7a7000, #a38b09);
+  --cat-elective: light-dark(#c9548c, #ee6b9e);
+}
+[data-palette="plum"],
+[data-palette="plum"] .scheme-light,
+[data-palette="plum"] .scheme-dark {
+  --background: light-dark(#f7f4f6, #161014);
+  --card: light-dark(#ffffff, #21181e);
+  --muted: light-dark(#f1ecef, #2d222a);
+  --field: light-dark(#ffffff, #161014);
+  --inverse: light-dark(#211620, #f6f0f4);
+  --footer: light-dark(#150d14, #0d090c);
+  --skeleton: light-dark(#e5dae1, #3a2c35);
+  --foreground: light-dark(#211620, #f6f0f4);
+  --muted-foreground: light-dark(#64565f, #bbacb6);
+  --secondary-foreground: light-dark(#43343e, #daced6);
+  --primary-foreground: light-dark(#ffffff, #2a0a1d);
+  --inverse-foreground: light-dark(#ffffff, #211620);
+  --footer-foreground: light-dark(#d1c4cc, #bbacb6);
+  --footer-strong: light-dark(#ffffff, #f6f0f4);
+  --primary: light-dark(#7a2158, #e58bbe);
+  --primary-hover: light-dark(#5e1743, #efaad0);
+  --link: light-dark(#7a2158, #efaad0);
+  --accent: light-dark(#faf1f6, #35202d);
+  --ring-halo: light-dark(#7a21582e, #e58bbe47);
+  --footer-accent: light-dark(#e58bbe, #e58bbe);
+  --border: light-dark(#e5dae1, #3a2c35);
+  --border-strong: light-dark(#d0c1ca, #56444f);
+  --border-float: light-dark(#e5dae1, #56444f);
+  --input: light-dark(#8e7f88, #91828c);
+  --chart-fail: light-dark(#998c94, #90828b);
+  --chart-absent: light-dark(#cfc4cb, #62545d);
+  --chart-normal: light-dark(#8b7e86, #9d9098);
+  --chart-track: light-dark(#eae1e7, #3a2c35);
+  --scale-3: light-dark(#cfc4cb, #62545d);
+  --cat-thesis: light-dark(#6b5b00, #cdbb4a);
+}
+
+/* Sizes. Phone first. Everything grows once, at 1024 px. Only the space at the sides has more steps: 16 px, 32 from 768,
+   80 from 1280 (Figma: Foundations, Widths and layouts). */
+:root {
+  --radius: 0.625rem;
+  --header-height: 3.5rem;
+  --gutter: 1rem;
+  --page-end: 2.5rem;
+  --card-pad: 1rem;
+  --control-sm: 2.75rem;
+  --control-md: 2.75rem;
+  --control-lg: 3.125rem;
+  --control-hero: 3.625rem;
+  --checkbox: 1.5rem;
+  --icon-sm: 1rem;
+  --icon-md: 1.25rem;
+  --icon-lg: 1.5rem;
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+}
+@media (width >= 48rem) {
+  :root {
+    --gutter: 2rem;
+  }
+}
+@media (width >= 64rem) {
+  :root {
+    --header-height: 4.5rem;
+    --page-end: 4.5rem;
+    --card-pad: 1.25rem;
+    --text-display: 4.5rem;
+    --text-display--line-height: 4.5rem;
+    --text-title: 2.5rem;
+    --text-title--line-height: 3rem;
+    --text-section: 1.75rem;
+    --text-section--line-height: 2.25rem;
+    --text-card-title: 1.375rem;
+    --text-card-title--line-height: 1.75rem;
+    --text-number: 1.875rem;
+    --text-number--line-height: 2.25rem;
+    --text-number-sm: 1.375rem;
+    --text-number-sm--line-height: 1.75rem;
+  }
+}
+@media (width >= 80rem) {
+  :root {
+    --gutter: 5rem;
+  }
+}
+/* Buttons and fields get smaller only where there is a mouse: a tablet keeps 44 px for fingers. */
+@media (width >= 64rem) and (pointer: fine) {
+  :root {
+    --control-sm: 2.25rem;
+    --control-md: 2.5rem;
+    --control-lg: 3rem;
+    --control-hero: 4rem;
+    --checkbox: 1.25rem;
+    --text-control: 0.9375rem;
+    --text-control--line-height: 1.25rem;
+    --text-control-lg: 1.0625rem;
+  }
+}
+
+/* Text sizes: text-display, text-title, text-body, … Add every name to `cn` in lib/utils.ts.
+   text-code goes with font-mono, only for addresses, commands, formulas and tokens. */
+@theme {
+  --text-display: 2.75rem;
+  --text-display--line-height: 2.875rem;
+  --text-display--letter-spacing: -0.025em;
+  --text-display--font-weight: 600;
+  --text-title: 1.875rem;
+  --text-title--line-height: 2.25rem;
+  --text-title--letter-spacing: -0.015em;
+  --text-title--font-weight: 600;
+  --text-section: 1.5rem;
+  --text-section--line-height: 1.875rem;
+  --text-section--letter-spacing: -0.01em;
+  --text-section--font-weight: 600;
+  --text-card-title: 1.25rem;
+  --text-card-title--line-height: 1.625rem;
+  --text-card-title--letter-spacing: -0.005em;
+  --text-card-title--font-weight: 600;
+  --text-number: 1.5rem;
+  --text-number--line-height: 1.875rem;
+  --text-number--letter-spacing: -0.02em;
+  --text-number--font-weight: 600;
+  --text-number-sm: 1.1875rem;
+  --text-number-sm--line-height: 1.625rem;
+  --text-number-sm--letter-spacing: -0.01em;
+  --text-number-sm--font-weight: 600;
+  --text-course: 1.0625rem;
+  --text-course--line-height: 1.5rem;
+  --text-course--font-weight: 600;
+  --text-control-lg: 1rem;
+  --text-control-lg--line-height: 1.5rem;
+  --text-control: 1rem;
+  --text-control--line-height: 1.375rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-button: 0.9375rem;
+  --text-button--line-height: 1.25rem;
+  --text-button--font-weight: 600;
+  --text-detail: 0.875rem;
+  --text-detail--line-height: 1.25rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-tiny: 0.75rem;
+  --text-tiny--line-height: 1rem;
+  --text-code: 0.8125rem;
+  --text-code--line-height: 1.25rem;
+
+  --container-content: 80rem;
+  --container-reading: 42.5rem;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --default-transition-timing-function: var(--ease-out);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter, Arial), Arial, sans-serif;
+  --font-heading: var(--font-outfit, Arial), Arial, sans-serif;
+  --font-logo: var(--font-outfit-light, Arial), var(--font-outfit, Arial), Arial, sans-serif; /* only "DTU" in the logo */
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: var(--radius);
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.875rem;
+  --radius-full: 9999px;
+
+  /* Only things that float above the page have a shadow. */
+  --shadow-low: 0 6px 20px var(--shadow-ink-1);
+  --shadow-mid: 0 10px 30px var(--shadow-ink-2);
+  --shadow-high: 0 24px 60px var(--shadow-ink-3);
+
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-field: var(--field);
+  --color-inverse: var(--inverse);
+  --color-footer: var(--footer);
+  --color-skeleton: var(--skeleton);
+  --color-scrim: var(--scrim);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-footer-foreground: var(--footer-foreground);
+  --color-footer-strong: var(--footer-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-link: var(--link);
+  --color-accent: var(--accent);
+  --color-ring-halo: var(--ring-halo);
+  --color-footer-accent: var(--footer-accent);
+  --color-ring: var(--ring);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-float: var(--border-float);
+  --color-input: var(--input);
+  --color-good: var(--good);
+  --color-good-text: var(--good-text);
+  --color-good-surface: var(--good-surface);
+  --color-good-on-inverse: var(--good-on-inverse);
+  --color-bad: var(--bad);
+  --color-bad-text: var(--bad-text);
+  --color-bad-surface: var(--bad-surface);
+  --color-bad-on-inverse: var(--bad-on-inverse);
+  --color-check: var(--check);
+  --color-check-text: var(--check-text);
+  --color-check-surface: var(--check-surface);
+  --color-star: var(--star);
+  --color-star-edge: var(--star-edge);
+  --color-chart-pass: var(--chart-pass);
+  --color-chart-fail: var(--chart-fail);
+  --color-chart-absent: var(--chart-absent);
+  --color-chart-normal: var(--chart-normal);
+  --color-chart-track: var(--chart-track);
+  --color-scale-1: var(--scale-1);
+  --color-scale-2: var(--scale-2);
+  --color-scale-3: var(--scale-3);
+  --color-scale-4: var(--scale-4);
+  --color-scale-5: var(--scale-5);
+  --color-cat-programme: var(--cat-programme);
+  --color-cat-foundation: var(--cat-foundation);
+  --color-cat-elective: var(--cat-elective);
+  --color-cat-thesis: var(--cat-thesis);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+}
+
+/* Old names, so pages that are not rebuilt yet keep working. Delete a line when its last use is gone. */
+:root,
+.scheme-light,
+.scheme-dark {
+  --glass: var(--card);
+  --glass-hover: var(--accent); /* Hover and pressed: the press tint. A resting surface is --muted */
+  --surface-raised: var(--card);
+  --border-hover: var(--border-strong);
+  --success: var(--good);
+  --warning: var(--check);
+  --error: var(--bad);
+  --chart-bar: var(--chart-pass);
+  --glow: var(--ring);
+  --focus-shadow: transparent;
+  --tc-navy: var(--foreground);
+  --tc-lilac: var(--border-strong);
+  --accent-hcai: var(--chart-pass);
+  --accent-mmc: var(--cat-thesis);
+  --accent-as: var(--cat-foundation);
+  --accent-cse: var(--footer);
+}
+@theme inline {
+  --color-glass: var(--glass);
+  --color-glass-hover: var(--glass-hover);
+  --color-surface-raised: var(--surface-raised);
+  --color-border-hover: var(--border-hover);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-chart-bar: var(--chart-bar);
+  --color-glow: var(--glow);
+  --color-accent-hcai: var(--accent-hcai);
+  --color-accent-mmc: var(--accent-mmc);
+  --color-accent-as: var(--accent-as);
+  --color-accent-cse: var(--accent-cse);
+  --color-lilac: var(--tc-lilac);
+  --color-navy: var(--footer);
+
+  --text-h1: var(--text-title);
+  --text-h1--line-height: var(--text-title--line-height);
+  --text-h1--letter-spacing: var(--text-title--letter-spacing);
+  --text-h1--font-weight: var(--text-title--font-weight);
+  --text-h2: var(--text-section);
+  --text-h2--line-height: var(--text-section--line-height);
+  --text-h2--letter-spacing: var(--text-section--letter-spacing);
+  --text-h2--font-weight: var(--text-section--font-weight);
+  --text-caption: var(--text-small);
+  --text-caption--line-height: var(--text-small--line-height);
+  --text-label: var(--text-tiny);
+  --text-label--line-height: var(--text-tiny--line-height);
+
+  --shadow-sm: var(--shadow-low);
+  --shadow-md: var(--shadow-mid);
+  --shadow-lg: var(--shadow-high);
+  --shadow-float: var(--shadow-high);
+}
+/* Was JetBrains Mono in capitals. Now a plain small text. */
+@utility label-mono {
+  font-size: var(--text-tiny);
+  line-height: var(--text-tiny--line-height);
+}

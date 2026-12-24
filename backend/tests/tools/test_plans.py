@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import zlib
+from datetime import date
 from typing import Any
 
 import pytest
@@ -343,6 +344,24 @@ async def test_a_missing_prerequisite_outside_the_plan_gets_an_add_fix(snap: Sna
         {"type": "add", "item_id": None, "code": "01001", "start_term": "2026-autumn"}
     ]
     assert [i["item_id"] for i in out["plan"]["items"]] == ["e", "x"]  # the view is not the plan
+
+
+async def test_no_fix_names_a_term_that_has_begun_or_lies_before_the_plan(
+    snap: Snapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    items = [
+        {"item_id": "e", "code": "02101", "start_term": "2026-autumn"},
+        {"item_id": "x", "code": "02105", "start_term": "2027-spring"},
+    ]
+
+    async def terms(**plan: str) -> set[str]:
+        out = await call(snap, "validate_plan", plan_json={"items": items, **plan})
+        return {f["start_term"] for i in out["issues"] for f in i["fix_ops"]}
+
+    assert await terms() == {"2026-autumn"}
+    assert await terms(start_term="2027-spring") == set()
+    monkeypatch.setattr("dtuca.tools.plans.today", lambda: date(2026, 10, 1))
+    assert await terms() == set()
 
 
 async def test_error_messages_never_echo_link_text_or_grades(snap: Snapshot) -> None:

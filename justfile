@@ -83,7 +83,7 @@ test-backend:
 test-domain-cov: test-backend
     cd backend && uv run --locked coverage report --include='dtuca/domain/*' --fail-under=90
 
-# Token contrast (UX-01), grade maths, bit-grid files (node:test, no dependencies).
+# Token contrast (UX-01), grade maths, words, parts (node:test, no dependencies).
 test-web:
     cd web && pnpm test
 

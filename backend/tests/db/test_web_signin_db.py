@@ -535,31 +535,26 @@ def test_sign_in_routes_count_against_the_per_client_limit(
 # --- the owner's own web session needs no approval (AGT-08) -------------------------------------
 
 
-def test_sharing_and_deleting_apply_directly_from_the_owners_web_session(
+def test_closing_and_deleting_apply_directly_from_the_owners_web_session(
     client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
 ) -> None:
     sign_in(client, issuer)
     plan = client.post("/api/v1/create_plan", json={"title": "Mine"}, headers=SAME).json()
     pid = plan["plan_id"]
-    r = client.post(
-        "/api/v1/set_sharing",
-        json={"plan_id": pid, "visibility": "public", "share_grades": True},
-        headers=SAME,
-    ).json()
-    assert (r["status"], r["visibility"], r["share_grades"], r["approval_id"]) == (
-        "applied",
-        "public",
-        True,
-        None,
-    )
+    with factory.begin() as s:  # as it could be opened before ADR-017
+        row = s.get_one(m.Plan, UUID(pid))
+        row.visibility, row.share_grades, row.slug = "public", True, "oldlink"
+    for wider in ({"visibility": "unlisted"}, {"share_grades": True}):  # not even the owner
+        r = client.post("/api/v1/set_sharing", json={"plan_id": pid, **wider}, headers=SAME)
+        assert (r.status_code, r.json()["code"]) == (422, "invalid_input")
+    closing = {"plan_id": pid, "visibility": "private", "share_grades": False}
+    r = client.post("/api/v1/set_sharing", json=closing, headers=SAME).json()
+    assert (r["status"], r["visibility"], r["share_grades"]) == ("applied", "private", False)
     with factory() as s:
-        row = s.get(m.Plan, UUID(pid))
-        assert row is not None and row.slug and row.version == 2
+        row = s.get_one(m.Plan, UUID(pid))
+        assert row.slug is None and row.version == 2
         assert s.scalar(select(func.count()).select_from(m.PendingApproval)) == 0
         assert s.scalars(select(m.PlanVersion.actor_kind)).all() == ["web", "web"]
-    r = client.post("/api/v1/set_sharing", json={"plan_id": pid, "visibility": "unlisted"},
-                    headers=SAME).json()  # fmt: skip
-    assert (r["status"], r["visibility"]) == ("applied", "unlisted")
     r = client.post("/api/v1/delete_plan", json={"plan_id": pid}, headers=SAME).json()
     assert (r["status"], r["approval_id"], r["approve_url"]) == ("deleted", None, None)
     with factory() as s:

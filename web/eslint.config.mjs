@@ -8,7 +8,6 @@ const MOTION_ALLOWED = [
   "components/motion/lazy/**",
   "components/command-palette.tsx", // dynamic() in header-nav.tsx
   "components/assistant-panel.tsx", // import() in assistant-launcher.tsx
-  "components/tour.tsx", // import() in tour-welcome.tsx
   // The planner island: plan/loader.tsx loads planner.tsx with dynamic(ssr: false); these are only imported from it.
   "app/\\(site\\)/plan/planner.tsx",
   "app/\\(site\\)/plan/board.tsx",

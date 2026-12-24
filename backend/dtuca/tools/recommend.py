@@ -7,7 +7,7 @@ needed, only the release's vectors.
 """
 
 import os
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -63,6 +63,11 @@ class RecommendCoursesIn(PlanSource):
         default=None, max_length=200, description="next_cursor of the previous page, unchanged."
     )
     limit: int = Field(default=20, ge=1, le=MAX_LIMIT, description="Page size, at most 50.")
+    include: list[Literal["grade_counts"]] = Field(
+        default_factory=list,
+        max_length=1,
+        description="grade_counts: per item, how many students got each grade over all terms.",
+    )
 
     @model_validator(mode="after")
     def _some_input(self) -> Self:
@@ -87,7 +92,11 @@ class RecommendCoursesOut(RecommendPage):
     Recommend DTU courses similar to a basket of courses and/or a free-text description of
     interests. Scores are cosine similarity of text embeddings; the basket (mean of its courses)
     and the text are weighted 50/50 when both are given. Leaves out the basket, near-duplicates of
-    basket courses, and courses that overlap them in credit (point locks). `filter` is the same as
+    basket courses, and courses that overlap them in credit (point locks). A course is named once:
+    of two courses with the same English title (ignoring case, spaces and punctuation), e.g. a 5 and
+    a 10 ECTS version under two codes, the one most students take stays, and none when a basket
+    course has that title. Titles that only name a kind of course ("Final Thesis", "Programming
+    Project") are never merged, and search_courses lists every code. `filter` is the same as
     in search_courses (use `filter.within_codes` to rank a list you already have). To fill terms
     of a plan, give the plan (`plan_json`, `plan_link`, or on /mcp your `plan_id`) with
     `filter.fits_terms` (offered then, no schedule clash, not already in the plan) and
@@ -149,6 +158,7 @@ def recommend_courses(ctx: ToolCtx, inp: RecommendCoursesIn) -> RecommendCourses
         limit=inp.limit,
         cursor=inp.cursor,
         text_weight=_text_weight(),
+        grade_counts="grade_counts" in inp.include,
     )
     try:
         page = recommend(snap, req, vector, spec.duplicate_cosine if spec else 0.99, fit)

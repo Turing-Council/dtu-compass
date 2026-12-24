@@ -34,14 +34,8 @@ export type Requirements = {
   notes_untrusted: string[];
 };
 
-/** A course's state in the plan, by code; a code that is not a key is not in the plan. */
-export type CodeStatus = Record<string, "passed" | "planned">;
-
-/** DTU's diagram order (ADR-014). */
-export const RING_ORDER: CategoryKind[] = ["programme", "thesis", "elective", "foundation"];
-
-/** Lists longer than this fold away behind a disclosure and get a filter box. */
-export const FOLD_AFTER = 8;
+/** The order of the parts of a degree, in the ring (clockwise from 12 o'clock) and in every list. */
+export const RING_ORDER: CategoryKind[] = ["programme", "foundation", "elective", "thesis"];
 
 type Strings = Record<string, string>;
 type Vars = Record<string, string | number | null>;
@@ -49,15 +43,29 @@ type Vars = Record<string, string | number | null>;
 /** Fills `{x}` placeholders in the string `key` (same as the planner's `fill`, which lives in a file that imports `@/`). */
 export const say = (s: Strings, key: string, vars: Vars = {}) => (s[key] ?? key).replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all));
 
-/** Only https links from the data become `href`s. */
-export const httpsUrl = (u: string) => (u.startsWith("https://") ? u : null);
-
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
+export const ringCategories = (r: Requirements) => RING_ORDER.flatMap((k) => r.categories.filter((c) => c.kind === k));
+
+/** The ring's name for a screen reader: the sum first, then each part. `status` false: a plan that does not say what is passed. */
+export function ringSummary(s: Strings, r: { rules: Requirements | null; planned: number; passed: number; total: number | null; status?: boolean }, locale: string) {
+  const n = (v: number) => ects(v, locale);
+  const sumText = r.total === null ? `${n(r.planned)} ${s.ectsPlanned}.` : say(s, r.status === false ? "ringAriaPlain" : "ringAria", { planned: n(r.planned), total: n(r.total), passed: n(r.passed) });
+  const parts = r.rules ? ringCategories(r.rules).map((c) => say(s, "ringAriaPart", { name: s[`part_${c.kind}`], planned: n(c.planned_ects), required: n(c.required_ects) })) : [];
+  return [sumText, ...parts].join(" ");
+}
+
+/** ECTS of most DTU courses: what a mandatory course counts for until it is in the plan and says how many it has. */
+const COURSE_ECTS = 5;
+
+/** What a group takes of its part: its minimum, or what is planned in it and its missing courses if that is more, up to its maximum. */
+const claimed = (g: GroupProgress) =>
+  Math.min(Math.max(g.min_ects ?? 0, g.planned_ects + COURSE_ECTS * Math.max(0, (g.min_courses ?? 0) - g.courses.length)), g.max_ects ?? Infinity);
+
 /**
- * The rule badge and the progress line of a group, built from its fields and never from DTU's wording.
- * A "fill the rest" group's target is what the category needs beyond the other groups: each counts its minimum ECTS or
- * what is planned in it if that is more, capped at its maximum. Nothing left: "Everything else in this block", no number.
+ * What a group of courses asks for, and how far it is, built from its fields and never from DTU's wording.
+ * A "fill the rest" group's target is what the category needs beyond the other groups. Nothing left: "Everything else in
+ * this block", no number.
  */
 export function groupRule(cat: CategoryProgress, g: GroupProgress, s: Strings, locale: string): { rule: string; progress: string } {
   const { min_ects: min, max_ects: max, min_courses: mc } = g;
@@ -65,8 +73,8 @@ export function groupRule(cat: CategoryProgress, g: GroupProgress, s: Strings, l
   const courses = (total: number) => say(s, "prog_progCourses", { n: g.courses.length, total });
   const inEcts = (total: number) => say(s, "prog_progEcts", { n: e(g.planned_ects), total: e(total) });
   if (mc != null && mc > 0) {
-    if (mc === 1) return { rule: say(s, g.codes.length === 1 ? "prog_ruleRequired" : "prog_ruleOneOf"), progress: courses(1) };
-    return { rule: say(s, "prog_ruleChoose", { n: mc, count: g.codes.length }), progress: courses(mc) };
+    const rule = mc >= g.codes.length ? "prog_ruleRequired" : mc === 1 ? "prog_ruleOneOf" : "prog_ruleChoose";
+    return { rule: say(s, rule, { n: mc, count: g.codes.length }), progress: courses(mc) };
   }
   if (min != null) {
     if (max === min) return { rule: say(s, "prog_ruleChooseEcts", { n: e(min) }), progress: inEcts(min) };
@@ -74,35 +82,17 @@ export function groupRule(cat: CategoryProgress, g: GroupProgress, s: Strings, l
     return { rule: say(s, "prog_ruleAtLeastEcts", { n: e(min) }), progress: inEcts(min) };
   }
   if (max != null) return { rule: say(s, "prog_ruleUpTo", { max: e(max) }), progress: inEcts(max) };
-  const claimed = sum(cat.groups.filter((o) => o !== g).map((o) => Math.min(Math.max(o.min_ects ?? 0, o.planned_ects), o.max_ects ?? Infinity)));
-  const rest = cat.required_ects - claimed;
+  const rest = cat.required_ects - sum(cat.groups.filter((o) => o !== g).map(claimed));
   if (rest <= 0) return { rule: say(s, "prog_ruleRest"), progress: say(s, "prog_progPlanned", { n: e(g.planned_ects) }) };
   return { rule: say(s, "prog_ruleFill", { n: e(rest) }), progress: inEcts(rest) };
 }
 
-/** Codes whose code or title contains `q` (case-insensitive); an empty query keeps all. */
-export function filterCodes(codes: string[], q: string, titles: Record<string, string>) {
-  const n = q.trim().toLowerCase();
-  return n ? codes.filter((c) => c.toLowerCase().includes(n) || (titles[c] ?? "").toLowerCase().includes(n)) : codes;
-}
-
-/** The category's name; a thesis that is not placed yet says so (thesis placement is a later phase). */
-export function categoryName(s: Strings, c: CategoryProgress) {
-  return s[c.kind === "thesis" && c.planned_ects === 0 ? "prog_thesisUnplaced" : `prog_${c.kind}`];
-}
-
-export const ringCategories = (r: Requirements) => RING_ORDER.flatMap((k) => r.categories.filter((c) => c.kind === k));
-
-/** The ring's `aria-label`: totals first, then each category. */
-export function ringSummary(s: Strings, r: Requirements, locale: string) {
-  const parts = ringCategories(r).map((c) => say(s, "prog_ariaPart", { name: categoryName(s, c), planned: ects(c.planned_ects, locale), required: ects(c.required_ects, locale) }));
-  return say(s, "prog_aria", {
-    name: r.programme_name,
-    planned: ects(sum(r.categories.map((c) => c.planned_ects)), locale),
-    total: ects(r.total_ects, locale),
-    passed: ects(sum(r.categories.map((c) => c.passed_ects)), locale),
-    parts: parts.join("; "),
-  });
+/** How far a part of the degree is, in a few words: "All planned", "42.5 of 50 planned", "30 ECTS left, free choice". */
+export function partState(s: Strings, c: CategoryProgress, locale: string, status = true): string {
+  if (status && c.passed_ects >= c.required_ects) return s.allPassed;
+  if (c.planned_ects >= c.required_ects) return s.allPlanned;
+  if (c.planned_ects > 0) return say(s, "partPlanned", { n: ects(c.planned_ects, locale), total: ects(c.required_ects, locale) });
+  return say(s, c.kind === "elective" ? "freeChoice" : "ectsLeft", { n: ects(c.required_ects, locale) });
 }
 
 export type Arc = { kind: CategoryKind; start: number; end: number; plannedEnd: number; passedEnd: number };
@@ -148,41 +138,5 @@ export function intakeTerms(from: string, now: Date): string[] {
 /** The intake a first term belongs to (PLAN-05 semester rule): autumn or January is that September, spring to August that February. */
 export const intakeOf = (term: string) => (term.endsWith("-autumn") ? term : term.endsWith("-jan") ? `${Number(term.slice(0, 4)) - 1}-autumn` : `${term.slice(0, 4)}-spring`);
 
-/** "2025-autumn" → "September 2025", "2026-spring" → "February 2026". */
-export const intakeName = (s: Strings, term: string) => say(s, term.endsWith("autumn") ? "prog_intakeAutumn" : "prog_intakeSpring", { year: term.slice(0, 4) });
-
-/**
- * The plan's programme and first term after the student picks `code` ("" = none) while the first term is `start`: the
- * first term becomes its intake when that is a valid one, else the coming one (or the latest covered one).
- */
-export function pickProgramme(programmes: Programme[], code: string, start: string, now: Date): { programme: string | null; start_term: string } {
-  const p = programmes.find((x) => x.code === code);
-  if (!p) return { programme: null, start_term: start };
-  const options = intakeTerms(p.intake_from, now);
-  const coming = defaultStart(now);
-  const at = intakeOf(start);
-  return { programme: p.code, start_term: options.includes(at) ? at : options.includes(coming) ? coming : (options.at(-1) ?? start) };
-}
-
-/**
- * Each course's state in the plan: passed if any copy passed, else planned. A failed course is not "in plan" (it can be
- * planned again), and neither is an item the programme doesn't count (`notCounted`, e.g. before the intake): the chips agree with the counts.
- */
-export function codeStatus(items: { item_id: string; code: string; status: string }[], notCounted: string[] = []): CodeStatus {
-  const out: CodeStatus = {};
-  for (const i of items) if (i.status !== "failed" && !notCounted.includes(i.item_id)) out[i.code] = i.status === "passed" || out[i.code] === "passed" ? "passed" : "planned";
-  return out;
-}
-
-/** Every course code the programme's groups list, once. */
-export const curriculumCodes = (r: Requirements) => [...new Set(r.categories.flatMap((c) => c.groups.flatMap((g) => g.codes)))];
-
 /** Each plan item's category, by item id (`POLY` / `PROG` / `ELEC` on the board). */
 export const itemCategories = (r: Requirements | null | undefined): Record<string, CategoryKind> => Object.fromEntries((r?.item_category ?? []).map((x) => [x.item_id, x.category]));
-
-/** How many of the programme's requirement groups are met. */
-export function metCount(r: Requirements) {
-  // An open list ("fill the rest") has no requirement of its own, so it would count as met while empty.
-  const groups = r.categories.flatMap((c) => c.groups).filter((g) => g.min_ects != null || g.min_courses != null);
-  return { met: groups.filter((g) => g.met).length, total: groups.length };
-}

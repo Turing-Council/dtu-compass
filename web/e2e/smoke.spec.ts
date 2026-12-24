@@ -7,22 +7,22 @@ const STRAY = `http://localhost:${PORTS.strayWeb}`;
 
 test("search, then open a course page", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Data as of")).toBeVisible(); // footer freshness from get_dataset_info
-  await page.getByRole("searchbox", { name: "Search courses" }).fill("algorithms");
-  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText("Courses from kurser.dtu.dk, updated 20 November 2026.")).toBeVisible(); // footer: one date per source (CAT-12)
+  await page.getByRole("combobox", { name: "Search courses" }).fill("algorithms");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
 
   await expect(page).toHaveURL(/\/search\?q=algorithms/);
   await expect(page.getByRole("heading", { name: "2 courses" })).toBeVisible();
-  await expect(page.getByText("Mon 13–17 · Thu 8–12")).toBeVisible(); // decoded slots in the When column
+  await expect(page.getByText(/^Spring · Mon 13–17.*Thu 8–12/)).toBeVisible(); // decoded slots
   await page.getByRole("link", { name: /Algorithms and Data Structures 1/ }).click();
 
   await expect(page).toHaveURL(/\/course\/00105$/);
   await expect(page).toHaveTitle("00105 Algorithms and Data Structures 1: grades and evaluations · DTU Compass");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algorithms and Data Structures 1");
-  await expect(page.getByText("812 responses").first()).toBeVisible();
+  await expect(page.getByText("812 answers").first()).toBeVisible();
   await expect(page.getByText(/\bn = [\d,.]+\s*$/)).toHaveCount(0); // every "n = …" names its unit
-  await expect(page.getByRole("heading", { name: "Fits your week" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Before you start" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Teaching" }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where it fits" }).filter({ visible: true })).toBeVisible();
   // Organization (site-wide), Course and BreadcrumbList; no SearchAction.
   const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(ld.map((j) => JSON.parse(j)["@type"])).toEqual(["Organization", "Course", "BreadcrumbList"]);
@@ -39,110 +39,110 @@ test("a course view makes one full get_courses call for the course", async ({ pa
   expect(calls.filter((c) => c.startsWith("/api/v1/get_courses?codes=00456&detail=summary"))).toHaveLength(1);
 });
 
-test("grade distributions switch by term", async ({ page }) => {
+test("the similar courses end with a link to more of them (CRS-09)", async ({ page }) => {
   await page.goto("/course/00105");
-  await expect(page.getByText("Spring 2026", { exact: true }).first()).toBeVisible();
-  const terms = page.getByRole("navigation", { name: "Exam term" });
-  await terms.locator("summary").click(); // the list is a dropdown; the arrows step one term at a time
-  await terms.getByRole("link", { name: "August 2023 (re-exam)" }).click();
-  await expect(page).toHaveURL(/term=2023-aug/);
-  await expect(page.locator("#grades figcaption").first()).toContainText("August 2023 (re-exam)");
-  await terms.getByRole("link", { name: "Later: Spring 2024" }).click(); // the arrows step one term
-  await expect(page).toHaveURL(/term=2024-spring/);
-  await terms.locator("summary").click();
-  await terms.getByRole("link", { name: "August 2024", exact: true }).click();
-  await expect(page.getByText("Grades are hidden for this term")).toBeVisible();
+  await expect(page.locator("#similar").getByRole("link", { name: "More like this" })).toHaveAttribute("href", "/search?like=00105");
 });
 
-test("bug18: failing grade bars are hatched and every bar has a visible label", async ({ page }) => {
+test("grade distributions switch by term, with an address for each", async ({ page }) => {
+  await page.goto("/course/00105", { waitUntil: "networkidle" });
+  const card = page.locator("#grades");
+  await expect(card.getByText(/^Bars: 1,712 grades/)).toBeVisible();
+  const choose = async (term: string) => {
+    await card.getByRole("button", { name: /Choose a term$/ }).click();
+    await page.getByRole("menuitemradio", { name: term }).or(page.getByRole("menuitem", { name: term })).click();
+  };
+  await choose("August 2023");
+  await expect(page).toHaveURL(/term=2023-aug/);
+  await expect(card.getByText(/Bars: 41 grades .* in August 2023/i)).toBeVisible();
+  await choose("August 2024");
+  await expect(page).toHaveURL(/term=2024-aug/);
+  await expect(card.getByText("DTU hides these grades")).toBeVisible();
+  await page.goBack();
+  await expect(card.getByText(/Bars: 41 grades .* in August 2023/i)).toBeVisible();
+  await choose("All terms");
+  await expect(page).toHaveURL(/\/course\/00105$/);
+});
+
+test("bug18: failed bars are hollow, passed bars solid, and every bar has a visible label", async ({ page }) => {
   await page.goto("/course/00105");
-  const bars = await page
-    .locator("figure svg rect[class*='chart']")
-    .evaluateAll((els) => els.map((e) => ({ fail: e.classList.contains("stroke-chart-fail"), fill: e.getAttribute("fill") })));
-  expect(bars.some((b) => b.fail) && bars.some((b) => !b.fail)).toBe(true);
-  for (const b of bars) expect(b.fail ? b.fill?.startsWith("url(#") : b.fill === null).toBe(true); // colour is not the only signal
-  const label = page.locator("figure span.tabular-nums").first();
+  const chart = page.getByRole("img", { name: /^Grades: −3 / }).first();
+  await expect(chart).toHaveAccessibleName(/12 \d+% \(\d+\)\. Based on [\d,]+ grades\.$/); // one sentence with the numbers (CRS-04)
+  const look = (cls: string) => chart.locator(cls).first().evaluate((e) => ({ fill: getComputedStyle(e).backgroundColor, line: getComputedStyle(e).borderTopWidth }));
+  const failed = await look("[class*='border-chart-fail'][style]");
+  const passed = await look("[class*='bg-chart-pass'][style]");
+  expect(parseFloat(failed.line)).toBeGreaterThan(0); // colour is not the only signal
+  expect(parseFloat(passed.line)).toBe(0);
+  expect(failed.fill).not.toBe(passed.fill);
+  await expect(chart.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(chart.getByText("Passed", { exact: true })).toBeVisible();
+  const label = chart.getByText(/^\d+%$/).first();
   await expect(label).toBeVisible();
   expect(await label.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
   expect(await label.evaluate((e) => getComputedStyle(e).color)).not.toMatch(/, 0\)$|transparent/);
 });
 
-test("bug18: Pass in a pass/fail group differs from the 7-step bars in tone and pattern", async ({ page }) => {
-  const mark = (rect: ReturnType<typeof page.locator>) =>
-    rect.evaluate((e) => ({ fill: e.getAttribute("fill"), colour: getComputedStyle(e).fill !== "none" && !e.getAttribute("fill") ? getComputedStyle(e).fill : getComputedStyle(e).stroke }));
-  await page.goto("/course/00105");
-  const step = await mark(page.locator("figure svg rect.fill-chart-bar").first()); // a 7-step bar: solid navy (light) / lilac (dark)
+test("bug18: a pass or fail course has no bars that look like grades: it says so in words", async ({ page }) => {
   await page.goto("/course/00700"); // pass/fail only
-  const pass = await mark(page.locator("figure svg rect.stroke-chart-pass").first());
-  const fail = await mark(page.locator("figure svg rect.stroke-chart-fail").first());
-  expect(step.fill).toBeNull(); // solid
-  expect(pass.fill).toMatch(/^url\(#/); // dotted
-  expect(fail.fill).toMatch(/^url\(#/); // hatched
-  expect(new Set([step.colour, pass.colour, fail.colour]).size).toBe(3); // three tones
-  await expect(page.getByText("Dotted: passed (pass/fail)")).toBeVisible(); // the legend names it
-  expect(await page.locator("figure svg pattern").evaluateAll((ps) => new Set(ps.map((p) => p.innerHTML.includes("<circle"))).size)).toBe(2); // dot and stripe patterns
+  await expect(page.getByText("This course is pass or fail", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^\d+% of [\d,]+ students passed\. There is no average\.$/)).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Grades: / })).toHaveCount(0);
 });
 
 test("bug07: a missing 'Learning objectives' section is left out, never printed as None", async ({ page }) => {
-  await page.goto("/course/00701"); // every text field is null
+  await page.goto("/course/00701/official"); // every text field is null
   await expect(page.getByRole("heading", { name: "Learning objectives" })).toHaveCount(0);
   await expect(page.getByText("None", { exact: true })).toHaveCount(0);
-  await page.goto("/course/00105");
+  await page.goto("/course/00105/official");
   await expect(page.getByRole("heading", { name: "Learning objectives" })).toHaveCount(1);
 });
 
 test("pass/fail courses say so instead of 'No data'", async ({ page }) => {
   await page.goto("/course/00700");
-  await expect(page.getByText("Pass/fail", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("This course is pass or fail.", { exact: true }).first()).toBeVisible();
 });
 
-test("fits your week names the period of each set of days", async ({ page }) => {
+test("the week names the period of each set of days", async ({ page }) => {
   await page.goto("/course/00700");
-  const week = page.getByRole("region", { name: "Fits your week" });
-  await expect(week.getByText("Autumn: Mon 8–12, Thu 13–17")).toBeVisible();
-  await expect(week.getByText("Spring: times not published")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Course facts" }).getByText(/Monday 8–12 and Thursday 13–17, slots E1A and E1B/)).toBeVisible();
 });
 
-test("alternative schedules are listed with 'or' and drawn as one grid each (#96)", async ({ page }) => {
+test("alternative schedules are drawn as one grid each (#96)", async ({ page }) => {
   await page.goto("/course/00115");
-  const week = page.getByRole("region", { name: "Fits your week" });
-  await expect(week.getByText("Autumn: Mon 8–12, Mon 13–17 or Tue 8–12, Tue 13–17")).toBeVisible();
-  await expect(week.getByText("Autumn · Option 1 of 2")).toBeVisible();
-  await expect(week.getByText("Autumn · Option 2 of 2")).toBeVisible();
-  await expect(week.getByRole("table")).toHaveCount(2);
+  const side = page.getByRole("complementary", { name: "Course facts" });
+  await expect(side.getByText("Autumn, option 1 of 2")).toBeVisible();
+  await expect(side.getByText("Autumn, option 2 of 2")).toBeVisible();
 });
 
-test("a new course says 'no results yet' once", async ({ page }) => {
+test("a new course says once that its numbers come later", async ({ page }) => {
   await page.goto("/course/00701");
-  await expect(page.getByText("No grades or evaluations yet")).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: "Grades" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "What students said" })).toHaveCount(0);
+  await expect(page.getByText("New course. Grades and answers come after the first exam.")).toHaveCount(1);
+  await expect(page.getByText("No grades yet")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "What students say" })).toHaveCount(0);
 });
 
-test("small samples: no average grade below 5 students; hints of one kind share a heading", async ({ page }) => {
+test("small samples: no average grade below 5 students; what DTU recommends you know is a list", async ({ page }) => {
   await page.goto("/course/00999");
   await expect(page.getByText("10.4")).toHaveCount(0);
-  const before = page.getByRole("region", { name: "Before you start" });
-  await expect(before.getByRole("heading", { name: "What DTU says you should know" })).toBeVisible();
-  await expect(before.getByText("Recommended", { exact: true })).toHaveCount(1);
-  await expect(before.getByRole("listitem").filter({ hasText: /^(Python programming|linear algebra|basic statistics)$/ })).toHaveCount(3);
+  await page.goto("/course/00999/prerequisites");
+  for (const words of ["Python programming", "linear algebra", "basic statistics"]) await expect(page.getByRole("main").getByText(words).first()).toBeVisible();
 });
 
 test("filter changes apply right away and keep defaults out of the URL", async ({ page }) => {
-  await page.goto("/search?q=algorithms", { waitUntil: "networkidle" }); // hydrated: AutoSubmit listens
-  await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /BSc/ }).check();
+  await page.goto("/search?q=algorithms", { waitUntil: "networkidle" }); // hydrated
+  await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /Bachelor/ }).check();
   await expect(page).toHaveURL(/level=BSc/);
   await page.waitForLoadState("networkidle"); // the new page is hydrated before the next change (else it can race)
   expect(page.url()).not.toMatch(/sort=|order=/);
-  await page.getByLabel("Sort by").selectOption("title");
+  await page.getByRole("button", { name: /^Sort by/ }).filter({ visible: true }).click();
+  await page.getByRole("menuitemradio", { name: "Title, A to Z" }).click();
   await expect(page).toHaveURL(/sort=title/);
-  await expect(page.getByText("Press Search to apply filter changes.")).toBeHidden(); // <noscript> only
 });
 
 test("metric explanations open as popovers", async ({ page }) => {
   await page.goto("/course/00105");
-  await page.getByRole("button", { name: 'What "Rating" means' }).click();
-  await expect(page.getByRole("note", { name: "Rating" })).toBeVisible();
+  await page.getByRole("button", { name: "What “Student rating” means" }).click();
+  await expect(page.getByRole("note", { name: "Student rating" })).toBeVisible();
 });
 
 test("unknown course is a real 404 with suggestions", async ({ page }) => {
@@ -153,15 +153,29 @@ test("unknown course is a real 404 with suggestions", async ({ page }) => {
 
   const year = await page.goto("/course/00105/2019-2020");
   expect(year?.status()).toBe(404);
-  await expect(page.getByRole("heading", { name: "00105 wasn’t offered in 2019-2020" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "2025-2026" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "00105 wasn’t offered in 2019–2020" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /2025–2026/ })).toBeVisible();
+});
+
+test("a page that is not found says so in the title of the tab, once (UX-03)", async ({ page, request }) => {
+  for (const [path, title] of [
+    ["/nope", "This page doesn’t exist"],
+    ["/da/nope", "Denne side findes ikke"],
+    ["/course/00199", "Course not found"],
+    ["/da/course/00199", "Kurset findes ikke"],
+    ["/course/00105/2019-2020", "Course not found"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(`${title} · DTU Compass`);
+    expect((await (await request.get(path)).text()).match(/<title>/g), path).toHaveLength(1);
+  }
 });
 
 // #56: the 404 is server-rendered inside the root layout (not Next's empty client-side error shell).
 test("course 404s are server-rendered with the theme script, the shell and noindex", async ({ request }) => {
   for (const [path, heading] of [
     ["/course/00199", "No course 00199"],
-    ["/course/00105/2019-2020", "00105 wasn’t offered in 2019-2020"],
+    ["/course/00105/2019-2020", "00105 wasn’t offered in 2019–2020"],
     ["/course/00105/not-a-year", "No course 00105"],
     ["/da/course/00199", "Intet kursus 00199"],
   ] as const) {
@@ -176,6 +190,39 @@ test("course 404s are server-rendered with the theme script, the shell and noind
     // Cached under the same CSP as any /course page: inline scripts allowed, no nonce.
     expect(res.headers()["content-security-policy"], path).toContain("script-src 'self' 'unsafe-inline'");
   }
+});
+
+// Light is the default whatever the device is set to, and the browser's own bar follows the theme (UX-03).
+test("theme: light until somebody chooses another one, Same as device follows it, and the browser's bar has the same colour", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/about");
+  const [LIGHT, DARK] = ["rgb(255, 255, 255)", "rgb(30, 26, 27)"];
+  const look = () => page.getByRole("banner").evaluate((el) => getComputedStyle(el).backgroundColor);
+  const colours = () => page.locator('meta[name="theme-color"]').evaluateAll((ms) => ms.map((m) => `${/dark/.test((m as HTMLMetaElement).media) ? "dark" : "light"} ${(m as HTMLMetaElement).content}`).sort());
+  expect(await look()).toBe(LIGHT);
+  expect([...new Set(await colours())]).toEqual(["dark #FFFFFF", "light #FFFFFF"]);
+  const choose = async (theme: string) => {
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("menuitem", { name: /^Theme/ }).click();
+    await page.getByRole("menuitemradio", { name: theme }).click();
+  };
+  // Each choice holds at once and after a reload.
+  const holds = async (theme: string, tags: string[]) => {
+    await expect.poll(look).toBe(theme);
+    await expect.poll(async () => [...new Set(await colours())]).toEqual(tags);
+    await page.reload();
+    expect(await look()).toBe(theme);
+    await expect.poll(async () => [...new Set(await colours())]).toEqual(tags);
+  };
+  await choose("Same as device");
+  await holds(DARK, ["dark #1E1A1B", "light #FFFFFF"]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await holds(LIGHT, ["dark #1E1A1B", "light #FFFFFF"]);
+  await choose("Dark");
+  await holds(DARK, ["dark #1E1A1B", "light #1E1A1B"]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await choose("Light");
+  await holds(LIGHT, ["dark #FFFFFF", "light #FFFFFF"]);
 });
 
 test("a saved dark theme applies to a course 404", async ({ page }) => {
@@ -226,7 +273,7 @@ test("v1 redirects: /course/xxxxx and /random go to a random course, /browse map
 test("a v1 browse link lands on a working search", async ({ page }) => {
   await page.goto("/browse?eng=language&bsc=course_type");
   await expect(page).toHaveURL(/\/search\?lang=English&level=BSc$/);
-  await expect(page.getByRole("heading", { level: 2, name: /courses?$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /courses?$/ })).toBeVisible();
 });
 
 test("security headers are set", async ({ request }) => {
@@ -250,6 +297,9 @@ const CSP_ROUTES = [
   "/plan/import",
   "/course/00105",
   "/course/00700/2025-2026",
+  "/course/00105/evaluations",
+  "/course/00105/prerequisites",
+  "/course/00105/official",
   "/course/00199",
   "/course/00105/2019-2020",
   "/da",
@@ -302,17 +352,19 @@ test("pages hydrate and run with zero CSP violations", async ({ page }) => {
     await page.goto(path);
     // The inline theme script ran, on 404s too.
     await expect(page.locator("html"), path).toHaveAttribute("data-theme", "dark");
-    // Hydrated: the client-side theme toggle reacts.
-    await page.getByRole("button", { name: /^(Theme|Tema): (Dark|Mørkt)/ }).click();
-    await expect(page.getByRole("button", { name: /^(Theme|Tema): System/ }), path).toBeVisible();
+    // Hydrated: the menu's code loads under the policy and the theme changes.
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("menuitem", { name: /^(Theme|Tema)/ }).click();
+    await page.getByRole("menuitemradio", { name: /^(Same as device|Som enheden)$/ }).click();
+    await expect(page.locator("html"), path).toHaveAttribute("data-theme", "system");
     await page.evaluate(() => localStorage.setItem("theme", "dark"));
   }
   // Client-side navigation from a nonce page into a course page loads its chunks under the policy.
   await page.goto("/search?q=algorithms");
   await page.getByRole("link", { name: /Algorithms and Data Structures 1/ }).click();
   await expect(page).toHaveURL(/\/course\/00105$/);
-  await page.getByRole("button", { name: 'What "Rating" means' }).click();
-  await expect(page.getByRole("note", { name: "Rating" })).toBeVisible();
+  await page.getByRole("button", { name: "What “Student rating” means" }).click();
+  await expect(page.getByRole("note", { name: "Student rating" })).toBeVisible();
   expect(violations).toEqual([]);
 });
 
@@ -323,7 +375,7 @@ test("API unavailable: a 5xx the CDN won't cache, never 200 or 404", async ({ re
     expect(res.headers()["cache-control"], path).toContain("no-store");
   }
   await page.goto(`${DOWN}/course/00105`);
-  await expect(page.getByRole("heading", { name: "The course catalogue is not available right now" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "DTU Compass is not available right now" })).toBeVisible();
 });
 
 // A routing 404 (wrong API_URL, API version mismatch) is a fault, not a missing course: never a 404 a CDN would cache.
@@ -332,7 +384,7 @@ test("an API that answers a generic 404 gives a 5xx, never a course 404", async 
     const res = await request.get(`${STRAY}${path}`);
     expect(res.status(), path).toBeGreaterThanOrEqual(500);
     expect(res.headers()["cache-control"], path).toContain("no-store");
-    expect(await res.text(), path).not.toContain("No course");
+    expect(await res.text(), path).not.toMatch(/No course \w*\d|Intet kursus \w*\d/); // the heading of a course 404 ("No course matches" is a text of the search window)
   }
   // Malformed codes and years don't need the API to be a 404.
   expect((await request.get(`${STRAY}/course/00105/not-a-year`)).status()).toBe(404);
@@ -341,7 +393,7 @@ test("an API that answers a generic 404 gives a 5xx, never a course 404", async 
 for (const width of [320, 375]) {
   test(`no horizontal scroll at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    for (const path of ["/", "/search?q=algorithms", "/search", "/da/search", "/search?like=00105", "/plan", "/da/plan", "/course/00105", "/course/00701", "/course/00999", "/connect", "/da/course/00105", "/da/search?q=algorithms", "/about", "/faq", "/methodology", "/da/methodology", "/data", "/privacy", "/course/00199"]) {
+    for (const path of ["/", "/search?q=algorithms", "/search", "/da/search", "/search?like=00105", "/plan", "/da/plan", "/course/00105", "/course/00701", "/course/00999", "/course/00105/evaluations", "/course/00701/prerequisites", "/course/00999/official", "/da/course/00105/evaluations", "/connect", "/da/course/00105", "/da/search?q=algorithms", "/about", "/faq", "/methodology", "/da/methodology", "/data", "/privacy", "/course/00199"]) {
       await page.goto(path);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, path).toBeLessThanOrEqual(0);
@@ -354,23 +406,23 @@ test.describe("without JavaScript", () => {
 
   test("the search form filters through the URL", async ({ page }) => {
     await page.goto("/search");
-    await page.getByRole("searchbox", { name: "What are you looking for?" }).fill("algorithms");
-    await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /BSc/ }).check();
+    await page.getByRole("searchbox", { name: "Search courses" }).fill("algorithms");
+    await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /Bachelor/ }).check();
     await page.getByRole("button", { name: "Search", exact: true }).click();
 
     await expect(page).toHaveURL(/q=algorithms/);
     await expect(page).toHaveURL(/level=BSc/);
     await expect(page.getByRole("heading", { name: "2 courses" })).toBeVisible();
 
-    await page.getByRole("link", { name: /Level: BSc/ }).click();
+    await page.getByRole("link", { name: "Remove Bachelor (BSc)" }).click();
     await expect(page).not.toHaveURL(/level=BSc/);
     await expect(page).toHaveURL(/q=algorithms/);
   });
 
   test("zero results offer a way out", async ({ page }) => {
     await page.goto("/search?q=algorithms&level=MSc");
-    await expect(page.getByText("No courses match all of these.")).toBeVisible();
-    await page.getByRole("link", { name: "Remove Level: MSc" }).click();
+    await expect(page.getByText("No course matches all of this")).toBeVisible();
+    await page.getByRole("link", { name: "Without Master (MSc): 2 courses" }).click();
     await expect(page.getByRole("heading", { name: "2 courses" })).toBeVisible();
   });
 });
@@ -381,14 +433,13 @@ test.describe("language", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "da");
     await expect(page).toHaveTitle("00105 Algoritmer og datastrukturer 1: karakterer og evalueringer · DTU Compass");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algoritmer og datastrukturer 1");
-    await expect(page.getByRole("heading", { name: "Passer det i din uge" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Før du starter" })).toBeVisible();
-    await expect(page.getByText("812 besvarelser").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Undervisning" }).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Hvor det passer ind" }).filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("812 svar").first()).toBeVisible();
     // Danish number format and periods.
-    await expect(page.getByText("7,5 ECTS")).toBeVisible();
-    await expect(page.getByText("Dansk, Engelsk", { exact: true })).toBeVisible(); // language and level labels are translated
-    await expect(page.getByText("Bachelor", { exact: true })).toBeVisible();
-    await expect(page.locator("#grades summary")).toHaveText(/^(Efterår 2025|Forår 2026)$/); // the term picker
+    await expect(page.getByText("7,5 ECTS", { exact: true })).toBeVisible();
+    for (const tag of ["Dansk", "Engelsk", "Bachelor"]) await expect(page.getByText(tag, { exact: true }).filter({ visible: true }).first()).toBeVisible(); // language and level labels are translated
+    await expect(page.locator("#grades").getByRole("button")).toHaveText("Alle terminer"); // the term picker
     // Links stay in Danish.
     await expect(page.getByRole("link", { name: "Om", exact: true })).toHaveAttribute("href", "/da/about");
     await page.getByRole("link", { name: /^00110/ }).first().click();
@@ -399,7 +450,6 @@ test.describe("language", () => {
     await page.goto("/course/00105");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algorithms and Data Structures 1");
-    await expect(page.getByText("Algoritmer og datastrukturer 1")).toBeVisible(); // the other language's title, as a subtitle
   });
 
   test("canonical, hreflang and Open Graph are per language", async ({ request }) => {
@@ -419,12 +469,12 @@ test.describe("language", () => {
       await request.get("/course/00105", { headers: { cookie: "locale=da; NEXT_LOCALE=da", "accept-language": "da-DK,da;q=0.9", "x-locale": "da" } })
     ).text();
     expect(dressed).toContain('<html lang="en"');
-    expect(dressed).toContain("Fits your week");
-    expect(dressed).not.toContain("Passer det i din uge");
+    expect(dressed).toContain("Where it fits");
+    expect(dressed).not.toContain("Hvor det passer ind");
     expect(dressed).toContain('rel="canonical" href="http://localhost:3200/course/00105"');
     // The same URL is also the same without them: every Danish page has its own /da URL instead.
     const plain = await (await request.get("/course/00105")).text();
-    expect(plain).toContain("Fits your week");
+    expect(plain).toContain("Where it fits");
   });
 
   test("the switch is a plain link to the same page in the other language, without JavaScript", async ({ browser }) => {
@@ -460,8 +510,8 @@ test.describe("language", () => {
 
   test("the search form and links stay in the language", async ({ page }) => {
     await page.goto("/da");
-    await page.getByRole("searchbox", { name: "Søg i kurser" }).fill("algorithms");
-    await page.getByRole("button", { name: "Søg" }).click();
+    await page.getByRole("combobox", { name: "Søg i kurser" }).fill("algorithms");
+    await page.getByRole("button", { name: "Søg", exact: true }).click();
     await expect(page).toHaveURL(/\/da\/search\?q=algorithms/);
     await expect(page.getByRole("heading", { name: "2 kurser" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Algoritmer og datastrukturer 1/ })).toHaveAttribute("href", "/da/course/00105");
@@ -472,14 +522,14 @@ test.describe("info pages and SEO files", () => {
   test("About, FAQ, How it's calculated, Data and Privacy render in both languages", async ({ page }) => {
     for (const [path, h1] of [
       ["/about", "About DTU Compass"],
-      ["/faq", "Frequently asked questions"],
-      ["/methodology", "How it's calculated"],
-      ["/data", "Data and freshness"],
+      ["/faq", "Questions and answers"],
+      ["/methodology", "How it’s calculated"],
+      ["/data", "Data status"],
       ["/privacy", "Privacy"],
       ["/da/about", "Om DTU Compass"],
-      ["/da/faq", "Ofte stillede spørgsmål"],
+      ["/da/faq", "Spørgsmål og svar"],
       ["/da/methodology", "Sådan regner vi"],
-      ["/da/data", "Data og aktualitet"],
+      ["/da/data", "Datastatus"],
       ["/da/privacy", "Privatliv"],
     ]) {
       const res = await page.goto(path);
@@ -496,25 +546,48 @@ test.describe("info pages and SEO files", () => {
 
   test("Methodology states each metric's formula", async ({ page }) => {
     await page.goto("/methodology");
-    for (const id of ["grades", "hidden", "evaluations", "students", "best-value"]) await expect(page.locator(`#${id}`)).toBeVisible();
+    for (const id of ["grades", "levels", "hidden", "evaluations", "workload", "students", "best-value", "limits"]) await expect(page.locator(`#${id}`)).toBeVisible();
     await expect(page.getByText(/Σ\(grade × students\)/)).toBeVisible();
     await expect(page.getByText(/3 students or fewer/)).toBeVisible();
-    await expect(page.getByText(/z-score/)).toBeVisible();
+    await expect(page.getByText("distance of the rating − distance of the workload")).toBeVisible();
     await page.goto("/da/methodology"); // the same formulas from the API, in Danish
     await expect(page.getByText(/Σ\(karakter × studerende\)/)).toBeVisible();
   });
 
   test("Data shows freshness from get_dataset_info, the licence and DTU as source", async ({ page }) => {
     await page.goto("/data");
-    await expect(page.getByText("20 November 2026")).toBeVisible();
-    await expect(page.getByText("1 September 2026")).toBeVisible();
-    await expect(page.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
+    const main = page.getByRole("main"); // the footer has the dates too
+    await expect(main.getByText("20 November 2026")).toBeVisible();
+    await expect(main.getByText("1 September 2026")).toBeVisible();
+    await expect(page.getByRole("link", { name: /CC BY 4\.0/ })).toBeVisible();
     await expect(page.getByText(/Technical University of Denmark/)).toBeVisible();
+  });
+
+  test("How it's calculated: the limits and the example numbers come from the API", async ({ page }) => {
+    await page.goto("/methodology");
+    const row = (name: string) => page.getByRole("row", { name });
+    await expect(row("Average grade")).toContainText("Up to 6.9");
+    await expect(row("Workload, 1 to 5")).toContainText("Heavy, from 3.7");
+    await expect(page.getByText(/^02451: .* sign-ups passed, which is/)).toBeVisible();
+    await page.goto("/da/methodology");
+    await expect(row("Beståelsesprocent")).toContainText("Fra 98\u00a0%");
+    await expect(page.getByText(/^02451: .* tilmeldte bestod, og det er/)).toBeVisible();
+  });
+
+  test("How it's calculated and Data status without the API: a message in place of the numbers, the rest stays", async ({ page }) => {
+    expect((await page.goto(`${DOWN}/methodology`))?.status()).toBe(200);
+    await expect(page.getByRole("alert").filter({ hasText: "The formulas could not load" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/methodology");
+    await expect(page.locator("#grades")).toHaveCount(0);
+    expect((await page.goto(`${DOWN}/data`))?.status()).toBe(200);
+    await expect(page.getByRole("alert").filter({ hasText: "We can’t show the dates right now" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What is in it" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /karakterer\.dtu\.dk/ })).toBeVisible();
   });
 
   test("Privacy says no cookies, and none are set", async ({ page, context }) => {
     await page.goto("/privacy");
-    await expect(page.getByText(/No cookies/).first()).toBeVisible();
+    await expect(page.getByText("You can use DTU Compass without signing in, and then we set no cookies.")).toBeVisible();
     await page.goto("/course/00105");
     expect(await context.cookies()).toEqual([]);
   });
@@ -522,7 +595,7 @@ test.describe("info pages and SEO files", () => {
   test("the footer links to every info page", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("navigation", { name: "Footer" });
-    for (const [name, href] of [["About", "/about"], ["FAQ", "/faq"], ["How it's calculated", "/methodology"], ["Data", "/data"], ["Privacy", "/privacy"]]) {
+    for (const [name, href] of [["About", "/about"], ["Questions and answers", "/faq"], ["How it’s calculated", "/methodology"], ["Data status", "/data"], ["Privacy", "/privacy"]]) {
       await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
     }
   });

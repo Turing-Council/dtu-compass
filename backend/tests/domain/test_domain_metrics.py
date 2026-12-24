@@ -282,5 +282,17 @@ def test_formulas_publish_every_threshold_constant_with_its_value() -> None:
                 assert re.search(rf"(?<![\d,.]){re.escape(v)}(?![\d])", text), (f.id, t)
     assert len({f.id for f in FORMULAS}) == len(FORMULAS)
     # every id prefix is a /methodology section (web/lib/methodology.ts, `-` written as `_`)
-    prefixes = {"grades", "hidden", "evaluations", "students", "best_value"}
+    prefixes = {
+        "grades",
+        "levels",
+        "hidden",
+        "evaluations",
+        "workload",
+        "students",
+        "best_value",
+    }
     assert {f.id.split(".")[0] for f in FORMULAS} <= prefixes
+    # words first, then at most one line with the formula, the same in both languages (/methodology)
+    for f in FORMULAS:
+        assert f.formula_en.count("\n") == f.formula_da.count("\n") <= 1, f.id
+        assert "÷" not in f.formula_en.split("\n")[0], f.id

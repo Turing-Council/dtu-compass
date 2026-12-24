@@ -1,9 +1,11 @@
 """The three tools called through the registry, on a fixture snapshot (no database)."""
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from catalogue.course_fixtures import INJECTION
+from catalogue.factories import offering, snapshot, stats
 
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.tools import registry as reg
@@ -215,6 +217,31 @@ async def test_full_limit_message_names_the_fix(course_snapshot: Snapshot) -> No
     assert "at most 10" in e.value.message and "detail=stats" in e.value.message
 
 
+async def test_in_short_compares_courses_only_when_asked(course_snapshot: Snapshot) -> None:
+    out = await call(course_snapshot, "get_courses", codes=["01001", "02105"])
+    assert "in_short" not in out
+    out = await call(course_snapshot, "get_courses", codes=["01001", "02105"], include=["in_short"])
+    assert out["in_short"] == {
+        "text_en": "01001 has the highest grades. 01001 has the lightest workload.",
+        "text_da": "01001 har de højeste karakterer. 01001 har den letteste arbejdsbyrde.",
+        "named": ["avg_grade", "workload"],
+    }
+    # one course (or one found): nothing to compare, so nothing is said
+    one = await call(course_snapshot, "get_courses", codes=["01001", "99999"], include=["in_short"])
+    assert "in_short" not in one
+
+
+async def test_in_short_takes_four_courses_at_most(course_snapshot: Snapshot) -> None:
+    with pytest.raises(ToolError) as e:
+        await call(
+            course_snapshot,
+            "get_courses",
+            codes=["01001", "01002", "02101", "02105", "02110"],
+            include=["in_short"],
+        )
+    assert e.value.status == 422 and "2 to 4" in e.value.message
+
+
 # --- get_dataset_info ------------------------------------------------------------------------
 
 
@@ -244,6 +271,88 @@ async def test_dataset_info(course_snapshot: Snapshot) -> None:
     assert "3 students or fewer" in hidden["formula_en"] and "3 studerende" in hidden["formula_da"]
     assert "E1A" in out["slots"] and "Written" in out["exam_forms"]
     assert out["weekdays"][0] == "mon" and "best_value" in out["sort_keys"]
+
+
+async def test_dataset_info_gives_the_limits_behind_the_level_words(
+    course_snapshot: Snapshot,
+) -> None:
+    out = await call(course_snapshot, "get_dataset_info")  # always there, nothing to ask for
+    limits = {x["metric"]: x for x in out["metric_limits"]}
+    assert list(limits) == ["avg_grade", "pass_pct", "rating", "workload"]
+    assert limits["workload"] == {
+        "metric": "workload",
+        "low_max": 3.1,
+        "high_min": 3.7,
+        "usual": 3.4,
+        "decimals": 1,
+        "min_sample": 30,
+    }
+    assert [(x["low_max"], x["high_min"], x["usual"]) for x in out["metric_limits"]] == [
+        (6.9, 9.3, 8.3),
+        (85, 98, 94),
+        (3.5, 4.2, 3.9),
+        (3.1, 3.7, 3.4),
+    ]
+    assert limits["pass_pct"]["decimals"] == 0
+
+
+async def test_formulas_explain_the_level_words(course_snapshot: Snapshot) -> None:
+    out = await call(course_snapshot, "get_dataset_info", include=["formulas"])
+    by_id = {f["id"]: f for f in out["formulas"]}
+    assert "lowest quarter" in by_id["levels.words"]["formula_en"]
+    assert "laveste fjerdedel" in by_id["levels.words"]["formula_da"]
+    # the words of "How it's calculated"
+    assert "instead of the word" in by_id["hidden.small_sample"]["formula_en"]
+    assert by_id["workload.overworked"]["name_en"] == "More time than expected"
+
+
+async def test_dataset_info_lists_workloads_only_when_asked(course_snapshot: Snapshot) -> None:
+    assert "workloads" not in await call(course_snapshot, "get_dataset_info")
+    assert "workloads" not in await call(course_snapshot, "get_dataset_info", include=["formulas"])
+    out = await call(course_snapshot, "get_dataset_info", include=["workloads", "formulas"])
+    assert out["formulas"]
+    assert out["workloads"] == [
+        {
+            "code": "01001",
+            "title_en": "Mathematics 1",
+            "title_da": "Matematik 1",
+            "department_code": "01",
+            "workload": 3.0,
+            "avg_grade": 8.0,
+            "votes": 50,
+        },
+        {
+            "code": "02105",
+            "title_en": "Algorithms and Data Structures 2",
+            "title_da": None,
+            "department_code": "02",
+            "workload": 4.0,
+            "avg_grade": 7.0,
+            "votes": 30,
+        },
+    ]
+
+
+async def test_workloads_are_the_shown_numbers_of_current_courses() -> None:
+    s = snapshot(
+        offering("01001", stats=stats(workload=3.15, avg=6.95, votes=12)),
+        offering("01002", stats=stats(workload=3.0, votes=12), discontinued=True),
+        offering("01003", stats=stats(avg=7.0)),  # no workload: nothing to draw
+        offering("01004", stats=stats(workload=2.0, votes=3, hidden=True)),
+    )
+    out = await call(s, "get_dataset_info", include=["workloads"])
+    assert [(w["code"], w["workload"], w["avg_grade"]) for w in out["workloads"]] == [
+        ("01001", 3.2, 6.95),
+        ("01004", 2.0, None),
+    ]
+
+
+async def test_workloads_give_no_average_of_too_few_students() -> None:
+    o = offering("01001", stats=stats(workload=3.0, avg=12.0, votes=12))
+    grade = replace(o.stats.grade, total_students=4)  # under MIN_SHARE_N: no average is shown
+    s = snapshot(o.model_copy(update={"stats": o.stats.model_copy(update={"grade": grade})}))
+    out = await call(s, "get_dataset_info", include=["workloads"])
+    assert out["workloads"][0]["avg_grade"] is None
 
 
 async def test_dataset_info_rejects_arguments(course_snapshot: Snapshot) -> None:
@@ -316,6 +425,28 @@ def term_snapshot() -> Snapshot:
             TermStatRec(code="05001", term="2022-autumn", grade_counts=_grades()),
         ),
     )
+
+
+async def test_search_adds_up_the_grades_of_every_term_on_request(term_snapshot: Snapshot) -> None:
+    out = await call(term_snapshot, "search_courses", sort="code", include=["grade_counts"])
+    counts = {c["code"]: c.get("grade_counts") for c in out["items"]}
+    assert counts["05001"] == {
+        "12": 40, "10": 0, "7": 105, "4": 0, "02": 0, "00": 15, "-3": 0,
+        "passed": 0, "failed": 0, "absent": 0,
+    }  # fmt: skip
+    assert counts["05002"] is None  # no grades: left out, not a row of zeros
+    # The page of results is the same with and without it, so a cursor works for both.
+    plain = await call(term_snapshot, "search_courses", sort="code", limit=1)
+    assert "grade_counts" not in plain["items"][0]
+    nxt = await call(
+        term_snapshot,
+        "search_courses",
+        sort="code",
+        limit=1,
+        cursor=plain["next_cursor"],
+        include=["grade_counts"],
+    )
+    assert codes(nxt) == ["05002"]
 
 
 async def test_history_has_grade_counts_flags_and_answer_counts(term_snapshot: Snapshot) -> None:

@@ -71,8 +71,8 @@ With DTU's approval, ask DTU to add a "See grades, reviews & plan → DTU Course
    - A small sheet asks "Which programme and start term?" and can be skipped.
    - If a programme is chosen, the plan starts from that programme's **starter template** (SHR-05a): the first-year mandatory and polytechnical-foundation courses are already placed, and this course is added on top.
    - The plan is created locally, and a toast offers "Open plan".
-   - A persistent note says "Saved in this browser only. Safari may delete it after 7 days without a visit." It offers "Copy link" (URL-encoded plan, never including grades) and "Sign in with DTU to sync".
-   - Signing in later with a local plan while synced plans already exist asks "Import as new plan" or "Discard"; nothing is merged silently.
+   - A persistent note says "Saved in this browser only. Safari may delete it after 7 days without a visit." It offers "Copy link" (URL-encoded plan, without status and grades unless the student chooses to include them) and "Sign in with DTU to sync".
+   - Signing in later leaves a local plan where it is. My plans offers "Save to my account" for it; nothing is merged silently.
 3. **Course page sections** (sticky tabs on mobile):
    - **Overview:** description and learning objectives.
    - **Grades:** accessible bar chart, per-term trend, re-exam terms marked.
@@ -207,19 +207,21 @@ Covered in J1.
 
 ## 6. Design system
 
+The look is specified in [`DESIGN.md`](../../DESIGN.md) ([ADR-016](../decisions/016-campus-redesign.md)); this is the short version.
+
 - **Components.**
-  - Built from shadcn/ui (Radix primitives, so accessible by default) with Tailwind, styled through tokens.
+  - Built from shadcn/ui (Base UI primitives, so accessible by default) with Tailwind, styled through tokens.
   - One icon set (Lucide).
   - No emoji as labels.
 - **Colour.**
-  - Neutral surfaces with DTU red (`#990000`) used only as the brand accent.
-  - The metric scales use a colour-blind-safe palette (viridis-like) with numbers always visible.
-  - Light and dark themes come from the same tokens and follow the system setting.
-- **Typography.** A system font stack with tabular numbers for metrics; base size 16 px.
+  - Neutral surfaces. DTU red (`#990000`) marks what you can press and where you are, never bad news.
+  - The metric scales run from orange (bad or heavy) over grey to blue (good), with numbers or words always visible.
+  - Light and dark themes come from the same tokens. Light is the default; a student can choose dark, or follow the device.
+- **Typography.** Outfit for headings and big numbers, Inter for the rest, with tabular numbers for metrics; base size 15 px, 16 px in fields on phones.
 - **Charts.**
   - Course-page charts (grade distribution, evaluation bars, trends) are server-rendered SVG with no charting library (PERF-03). A small library is allowed only on interactive planner views, loaded lazily.
   - Every chart has a data table fallback and an `aria-describedby` summary.
-- **Motion.** Subtle and short: drag lifts, list reordering, toasts. All of it respects `prefers-reduced-motion`.
+- **Motion.** Subtle and short (120, 180 or 260 ms, no bouncing): drag lifts, list reordering, toasts. All of it respects `prefers-reduced-motion`.
 - **Copy.**
   - Plain English and Danish, using the words students use ("workload", "pass rate").
   - Every metric has a one-line "what this means" explanation.

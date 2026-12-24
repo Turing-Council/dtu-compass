@@ -7,8 +7,9 @@ searched by meaning. A phrase that needs data this function does not have ("fits
 slots are busy is in the student's plan) is returned in ``unmatched`` or as ``needs_plan``, never
 guessed.
 
-The two thresholds are rules, not catalogue data: workload runs 1..5 with 3 = "as expected", and
-"well rated" means 4 or more of 5. Each is shown to the student as a chip they can change.
+The two thresholds are the limits of the level words in ``metrics``: "light workload" is what a
+course page calls Light, "well rated" is what it calls High. Each is shown to the student as a chip
+they can change.
 """
 
 import re
@@ -16,21 +17,26 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
 
-LIGHT_WORKLOAD_MAX = 3.0
-WELL_RATED_MIN = 4.0
+from dtuca.domain.metrics import METRIC_LIMITS
 
+LIGHT_WORKLOAD_MAX = METRIC_LIMITS["workload"].low_max
+WELL_RATED_MIN = METRIC_LIMITS["rating"].high_min
+
+_SUMMER = ("jun", "jul", "aug")  # the three-week periods of the summer
 _PERIODS = {
-    "autumn": "autumn",
-    "efterår": "autumn",
-    "spring": "spring",
-    "forår": "spring",
-    "january": "jan",
-    "januar": "jan",
-    "june": "jun",
-    "juni": "jun",
-    "july": "jul",
-    "juli": "jul",
-    "august": "aug",
+    "autumn": ("autumn",),
+    "efterår": ("autumn",),
+    "spring": ("spring",),
+    "forår": ("spring",),
+    "january": ("jan",),
+    "januar": ("jan",),
+    "june": ("jun",),
+    "juni": ("jun",),
+    "july": ("jul",),
+    "juli": ("jul",),
+    "august": ("aug",),
+    "summer": _SUMMER,
+    "sommer": _SUMMER,
 }
 _DAYS = {
     "monday": "mon",
@@ -44,7 +50,11 @@ _DAYS = {
     "friday": "fri",
     "fredag": "fri",
 }
-_DAY = "(" + "|".join(_DAYS) + ")(?:s|en)?"
+_DAY = "(" + "|".join(_DAYS) + ")(?:s|e(?:ne?)?)?"
+_THREE_WEEKS = (
+    r"(?:3|tre|three)[- ]?"
+    r"(?:uger?s?(?:[- ]?(?:kursus|kurset|kurser(?:ne)?|perioden?))?|weeks?(?: periods?)?)"
+)
 _RAW_RULES: list[tuple[str, str, str | float]] = [
     (r"\b(?:in|taught in) english\b|\bpå engelsk\b", "languages", "English"),
     (r"\b(?:in|taught in) danish\b|\bpå dansk\b", "languages", "Danish"),
@@ -62,13 +72,50 @@ _RAW_RULES: list[tuple[str, str, str | float]] = [
         "rating_min",
         WELL_RATED_MIN,
     ),
+    (rf"\b{_THREE_WEEKS}\b", "durations", 3),
 ]
 _RULES = [(re.compile(p, re.IGNORECASE), f, v) for p, f, v in _RAW_RULES]
-_PERIOD = re.compile(r"\b(" + "|".join(_PERIODS) + r")\b", re.IGNORECASE)
+# Danish writes the season into one word with what follows ("forårssemesteret"). Only these endings
+# count, so that "efterårsferie" or "sommerhus" stay words of a topic or a title.
+_DANISH_ENDING = (
+    r"(?:s?[- ]?(?:semest(?:er(?:et)?|ret)|perioden?|kursus|kurset|kurser(?:ne)?)"
+    r"|s(?=-(?!\w))"  # "forårs- eller efterårssemester"
+    r"|(?:et|en)s?)?"  # "foråret", "sommeren"
+)
+_DA_SEASON = r"efterår|forår|januar|juni|juli|august|sommer"
+_EN_SEASON = r"autumn|january|june|july|(?:spring|summer)(?!\s+(?:school|university))"
+_SEASON = rf"(?:(?P<da>{_DA_SEASON}){_DANISH_ENDING}|(?P<en>{_EN_SEASON}))"
+_PERIOD = re.compile(
+    rf"\b(?:(?:(?:det )?(?:næste|kommende)|dette|next|this) )?{_SEASON}\b", re.IGNORECASE
+)
+# What a sentence rules out: "not in january", "I don't want courses on Fridays". A day becomes a
+# filter. No filter leaves a period or a course length out, so those are only reported: the whole
+# list ("not in january or june"). "but" ends a list. A comma continues a list of periods; after a
+# day it starts the next wish ("avoid Fridays, autumn"), unless "and" or "or" ends the list.
+_NOT = (
+    r"\b(?:(?:do|does|can|could|would|will|should)\s+not|(?:do|does|ca|could|would|wo|should)n['\u2019]?t"
+    r"|cannot|no|not|nothing|neither|never|avoid|except|without"
+    r"|ikke|ingen|intet|hverken|undgå|uden)"
+)
+_SMALL_WORDS = (
+    r"(?:(?:in|on|the|a|an|any|anything|during|want|like|need|to|have|take|study|attend|courses?"
+    r"|class(?:es)?|lectures?|teaching|i|om|på|en|et|nogen|noget|tage|læse|kurser|kursus"
+    r"|undervisning)\s+)*"
+)
+_UNWANTED = rf"(?:(?:{_DA_SEASON}){_DANISH_ENDING}|{_EN_SEASON}|{_THREE_WEEKS})\b"
+_AND = r"(?:or|and|nor|eller|og)"
 _AVOID_DAY = re.compile(
-    rf"\b(?:no|not(?: on)?|avoid|except|without|ikke(?: (?:om|på))?|ingen|undgå)\s+{_DAY}\b",
+    rf"{_NOT}\s+{_SMALL_WORDS}{_DAY}\b"
+    rf"(?:(?:\s*,\s*{_SMALL_WORDS}{_DAY}\b)*\s*,?\s+{_AND}\s+{_SMALL_WORDS}(?:{_DAY}\b|{_UNWANTED}))*",
     re.IGNORECASE,
 )
+_AVOID_PERIOD = re.compile(
+    rf"{_NOT}\s+{_SMALL_WORDS}{_UNWANTED}"
+    rf"(?:(?:\s*,\s*|\s+(?={_AND}\b))(?:{_AND}\s+)?{_SMALL_WORDS}(?:{_DAY}\b|{_UNWANTED}))*",
+    re.IGNORECASE,
+)
+_A_DAY = re.compile(rf"\b{_DAY}\b", re.IGNORECASE)
+_A_PERIOD = re.compile(rf"\b{_UNWANTED}", re.IGNORECASE)
 _NEEDS_PLAN = re.compile(
     r"\bfits? (?:in )?(?:my|the) (?:plan|schedule|timetable|calendar|terms?)\b", re.IGNORECASE
 )
@@ -78,7 +125,7 @@ _FILLER = frozenset(
     "a an the some something anything course courses with about on in of for to that which is are "
     "i me my we want wanna like would learn find looking look need please and or but not too "
     "fit fits kurser kursus kurset noget om med jeg vil gerne have der som til af en et og på ikke "
-    "for".split()
+    "for eller".split()
 )
 
 
@@ -115,20 +162,28 @@ def parse_intent(text: str) -> Intent:
         if not any(c.field == field_ and c.value == value for c in out.chips):
             out.chips.append(Chip(field_, value, words.strip()))
 
-    def avoid(m: re.Match[str]) -> None:
-        add("exclude_days", _DAYS[m.group(1).lower()], m.group(0))
+    def rule_out(m: re.Match[str]) -> None:
+        for day in _A_DAY.finditer(m.group(0)):
+            add("exclude_days", _DAYS[day.group(1).lower()], m.group(0))
+        if _A_PERIOD.search(m.group(0)):
+            out.unmatched.append(m.group(0).strip())
+
+    def season(m: re.Match[str]) -> None:
+        for period in _PERIODS[(m["da"] or m["en"]).lower()]:
+            add("periods", period, m.group(0))
 
     def fits_day(m: re.Match[str]) -> None:
         out.needs_plan = True
         out.unmatched.append(m.group(0).strip())
 
-    take(_AVOID_DAY, avoid)  # before periods and days of "fits my"
+    take(_AVOID_DAY, rule_out)  # before periods and days of "fits my"
     take(_FITS_DAY, fits_day)
+    take(_AVOID_PERIOD, rule_out)  # before periods
     take(_STUDY_LINE, lambda m: out.unmatched.append(m.group(0).strip()))
     take(_NEEDS_PLAN, lambda m: setattr(out, "needs_plan", True))
     for pattern, field_, value in _RULES:
         take(pattern, partial(lambda m, f, v: add(f, v, m.group(0)), f=field_, v=value))
-    take(_PERIOD, lambda m: add("periods", _PERIODS[m.group(1).lower()], m.group(0)))
+    take(_PERIOD, season)
     words = [w for w in re.findall(r"\w[\w+#.'-]*", rest) if w.lower().strip(".'-") not in _FILLER]
     out.query = " ".join(words) or None
     return out

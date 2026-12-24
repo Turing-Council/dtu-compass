@@ -63,6 +63,19 @@ async def test_older_intake_also_gets_the_courses_that_counted_then(cse: Snapsho
     assert out["intake"] == "2025-autumn" and "42500" in innovation["codes"]
 
 
+async def test_a_list_for_older_intakes_only_is_no_rule_for_a_newer_one() -> None:
+    ba = "msc-business-analytics"
+    snap = snapshot(*(offering(c, ects=5.0) for c in curriculum_codes(load_curricula()[ba])))
+    for start, there in (("2024-autumn", True), ("2025-autumn", False)):
+        rules = await call(snap, "get_curriculum", programme=ba, start_term=start)
+        mine = plan(programme=ba, start_term=start)
+        checked = (await call(snap, "validate_plan", plan_json=mine))["requirements"]
+        for out in (rules, checked):
+            groups = [g for c in out["categories"] for g in c["groups"]]
+            assert all(g["codes"] for g in groups)
+            assert ("earlier-intakes" in [g["id"] for g in groups]) is there
+
+
 async def test_january_start_is_the_september_intake(cse: Snapshot) -> None:
     out = await call(cse, "get_curriculum", programme=CSE, start_term="2026-jan")
     assert out["intake"] == "2025-autumn"
@@ -157,6 +170,17 @@ async def test_validate_plan_returns_requirements_and_appends_programme_issues(
     assert issues["beng_not_allowed"]["item_id"] == "i8"
     assert out["issue_counts"]["warning"] >= 2 and out["next_steps"]
     assert req["notes_untrusted"]
+
+
+async def test_thesis_too_early_leaves_out_what_the_programme_does_not_count(
+    cse: Snapshot,
+) -> None:
+    items = plan(("31001", "2025-autumn"), ("02266", "2025-autumn"), start_term="2025-autumn")
+    items["thesis"] = {"start_term": "2026-autumn", "ects": 30}
+    for programme, still_open in ((CSE, 85), (None, 80)):  # BEng: not in an MSc, else unknown
+        out = await call(cse, "validate_plan", plan_json={**items, "programme": programme})
+        (early,) = [i for i in out["issues"] if i["code"] == "thesis_too_early"]
+        assert early["ects"] == still_open
 
 
 async def test_requirements_follow_the_plan_start_term_not_a_default(cse: Snapshot) -> None:

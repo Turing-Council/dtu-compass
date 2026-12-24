@@ -27,8 +27,8 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: "gap-5 border-b group-data-horizontal/tabs:w-full",
-        line: "gap-5",
+        default: "gap-6 border-b group-data-horizontal/tabs:w-full group-data-horizontal/tabs:overflow-x-auto",
+        line: "gap-6",
       },
     },
     defaultVariants: {
@@ -52,17 +52,20 @@ function TabsList({
   )
 }
 
-/** Tab with an underline indicator (section tabs on course pages). Arrow keys move between tabs (Base UI). */
-function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
+/** Part of a page, with a red line under the one that shows. `count`: how many things are in it. Arrow keys move between tabs (Base UI). */
+function TabsTrigger({ className, count, children, ...props }: TabsPrimitive.Tab.Props & { count?: React.ReactNode }) {
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative -mb-px inline-flex h-10 items-center justify-center gap-1.5 rounded-sm border-b-2 border-transparent px-0.5 text-caption whitespace-nowrap transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-active:border-foreground data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 border-b-3 border-transparent pt-3 pb-2.25 text-body font-medium whitespace-nowrap transition-colors hover:text-foreground focus-visible:rounded-md focus-visible:-outline-offset-2 disabled:pointer-events-none disabled:opacity-45 data-active:border-primary data-active:font-semibold data-active:text-link [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      {count != null && <span className="text-detail font-normal text-muted-foreground tabular-nums">{count}</span>}
+    </TabsPrimitive.Tab>
   )
 }
 
