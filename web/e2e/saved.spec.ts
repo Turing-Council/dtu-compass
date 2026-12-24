@@ -122,6 +122,7 @@ test.describe("computer", () => {
     await saved(page, ["00105", "00101"]);
     await open(page);
     const menu = async (code: string, item: string) => {
+      await expect(page.getByRole("menu")).toHaveCount(0); // the one before has faded out
       await main(page).getByRole("button", { name: `More for ${code}` }).click();
       await page.getByRole("menuitem", { name: item }).click();
     };

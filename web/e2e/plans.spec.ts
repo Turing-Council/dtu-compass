@@ -61,6 +61,7 @@ const kept = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getIte
 
 const row = (page: Page, name: string) => page.locator("main li").filter({ has: page.getByRole("heading", { name, exact: true }) });
 const menu = async (page: Page, name: string, item: string) => {
+  await expect(page.getByRole("menu")).toHaveCount(0); // the one before has faded out
   await page.getByRole("button", { name: `More for ${name}` }).click();
   await page.getByRole("menuitem", { name: item, exact: true }).click();
 };

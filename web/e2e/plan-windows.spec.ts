@@ -4,7 +4,11 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { AUTUMN, item, kept, linkOf, nameOf, openPlans, planOf, SPRING, YEAR } from "./plan-helpers";
 
 const MINE = planOf("My plan", [item("00101"), item("00102")]);
-const pressIn = (page: Page, title: string, name: string) => nameOf(page, title).click().then(() => page.getByRole("menuitem", { name }).or(page.getByRole("menuitemradio", { name })).first().click());
+const pressIn = async (page: Page, title: string, name: string) => {
+  await expect(page.getByRole("menu")).toHaveCount(0); // the one before has faded out
+  await nameOf(page, title).click();
+  await page.getByRole("menuitem", { name }).or(page.getByRole("menuitemradio", { name })).first().click();
+};
 const linkField = (page: Page) => page.getByRole("textbox", { name: "Link to your plan" });
 const inLink = (url: string) => inflateSync(Buffer.from(url.split("#v1.")[1], "base64url")).toString();
 /** Holds back the server actions whose request `matches`, until the returned function lets them go. */

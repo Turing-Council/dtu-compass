@@ -13,6 +13,7 @@ const field = (page: Page) => page.getByRole("searchbox", { name: "Search course
 const chips = (page: Page) => page.getByRole("list", { name: "Chosen filters" });
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 async function press(page: Page, code: string, item: string) {
+  await expect(page.getByRole("menu")).toHaveCount(0); // the one before has faded out
   await page.getByRole("button", { name: `More for ${code}` }).click();
   await page.getByRole("menuitem", { name: item, exact: true }).click();
 }
