@@ -30,8 +30,10 @@ type Input = {
   /** The API's own values (levels, languages, campuses, exam forms, examiners) in the reader's words. */
   word: (value: string) => string;
   limits: readonly MetricLimits[];
-  /** `thresholds.minShareN`: below it there are too few grades to show. */
+  /** `thresholds.minShareN`: below it there are too few grades or answers to show a number. */
   minStudents: number;
+  /** `thresholds.fewResponses`: below it the share who took more time is not shown, as on the course page. */
+  fewResponses: number;
 };
 
 /** One value: what is compared (`key`), what is shown, and how the "same for all" sentence says it. */
@@ -41,7 +43,7 @@ type Cell = { key: string; node: ReactNode; phrase?: string };
  * The lines of the comparison (PLAN-11), drawn here so no dictionary, limit or number rule is in the browser. Every
  * number and word comes from the parts the cards use.
  */
-export function compareGroups({ courses, s, labels, word, limits, minStudents }: Input): Group[] {
+export function compareGroups({ courses, s, labels, word, limits, minStudents, fewResponses }: Input): Group[] {
   const { tag } = labels;
   const usual = (metric: MetricLimits["metric"]) => {
     const value = limits.find((l) => l.metric === metric)?.usual;
@@ -82,14 +84,18 @@ export function compareGroups({ courses, s, labels, word, limits, minStudents }:
     const value = view === "shown" || view === "pass_fail" ? (metric === "avg_grade" ? fixed(g!.avg_grade, 1, tag) : percent(g!.pass_pct, tag)) : null;
     return value ? number(value, <ComparedTag metric={metric} value={g![metric]} sample={g!.students} limits={limits} labels={labels} hideNormal />) : quiet(missing);
   };
+  /** A number from fewer answers than `min` is not shown: the cell says why. */
+  const answered = (value: string | null, answers: number | null | undefined, extra?: ReactNode, min = minStudents): Cell =>
+    value === null ? quiet(s.noData) : (answers ?? 0) < min ? quiet(s.few) : number(value, extra);
   const share = (key: "learning" | "motivation" | "feedback", c: Course): Cell => {
-    const value = percent(c.stats?.evaluations[key].share_4_5_pct, tag);
-    return value ? number(value) : quiet(s.noData);
+    const m = c.stats?.evaluations[key];
+    return answered(percent(m?.share_4_5_pct, tag), m?.votes);
   };
   const workload = (c: Course): Cell => {
     const value = c.stats?.evaluations.workload.average;
     if (value == null) return quiet(s.noData);
-    const answers = c.stats?.votes ?? null;
+    const answers = c.stats?.evaluations.workload.votes ?? null;
+    if ((answers ?? 0) < minStudents) return quiet(s.few);
     const l = level(limits, "workload", value, answers);
     const words = l === "low" ? labels.lightLong : l === "normal" ? labels.normalLong : l === "high" ? labels.heavyLong : null;
     const cell = number(fixed(value, 1, tag)!, <WorkloadTag value={value} answers={answers} limits={limits} labels={labels} />);
@@ -125,10 +131,7 @@ export function compareGroups({ courses, s, labels, word, limits, minStudents }:
       title: s.groups.hard,
       lines: [
         line("workload", labels.metrics.workload, workload, usual("workload")),
-        line("overworked", s.rows.overworked, (c) => {
-          const value = percent(c.stats?.evaluations.overworked_pct, tag);
-          return value ? number(value) : quiet(s.noData);
-        }, undefined, false),
+        line("overworked", s.rows.overworked, (c) => answered(percent(c.stats?.evaluations.overworked_pct, tag), c.stats?.evaluations.workload.votes, undefined, fewResponses), undefined, false),
         line("average", labels.metrics.avg_grade, (c) => gradeNumber("avg_grade", c), usual("avg_grade"), false),
         line("pass", labels.metrics.pass_pct, (c) => gradeNumber("pass_pct", c), usual("pass_pct"), false),
         line("grades", s.rows.grades, (c) => {
@@ -151,9 +154,9 @@ export function compareGroups({ courses, s, labels, word, limits, minStudents }:
       lines: [
         line("rating", labels.metrics.rating, (c) => {
           const value = c.stats?.evaluations.rating.average;
-          return value == null
-            ? quiet(s.noData)
-            : number(fixed(value, 1, tag)!, <ComparedTag metric="rating" value={value} sample={c.stats?.votes ?? null} limits={limits} labels={labels} hideNormal />);
+          // `stats.votes`: how many answered, the number the cards and "Answers from" say.
+          const answers = c.stats?.votes ?? null;
+          return answered(fixed(value, 1, tag), answers, <ComparedTag metric="rating" value={value ?? null} sample={answers} limits={limits} labels={labels} hideNormal />);
         }, usual("rating"), false),
         line("learned", s.rows.learned, (c) => share("learning", c), undefined, false),
         line("motivated", s.rows.motivated, (c) => share("motivation", c), undefined, false),

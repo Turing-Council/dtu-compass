@@ -39,7 +39,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
   return (
     <CompareView
       heads={courses.map((c) => ({ code: c.code, title: hitTitle(c, locale), href: href(`/course/${c.code}`), periods: c.offered_periods, stopped: c.discontinued }))}
-      groups={thresholds ? compareGroups({ courses, s: t.compare, labels: parts, word: label, limits, minStudents: thresholds.minShareN }) : []}
+      groups={thresholds ? compareGroups({ courses, s: t.compare, labels: parts, word: label, limits, minStudents: thresholds.minShareN, fewResponses: thresholds.fewResponses }) : []}
       inShort={inShort}
       overlaps={overlapPairs(courses)}
       unknown={[...codes.filter((code) => !courses.some((c) => c.code === code)), ...invalid].slice(0, 5)}

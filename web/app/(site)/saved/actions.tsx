@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 import { CourseCard, hitTitle } from "@/components/course-card";
 import { allowed } from "@/lib/action-limit";
 import { api, type CourseHit, getLimits, getThresholds } from "@/lib/api/client";
-import { sumGrades } from "@/lib/grades";
 import { getI18n } from "@/lib/i18n-server";
 import type { SortKeys } from "@/lib/saved-sort";
 import { CardActions, CardState } from "./card-actions";
@@ -35,16 +34,15 @@ export async function savedCards(input: unknown): Promise<SavedCards | null> {
         const hits: CourseHit[] = [];
         let cursor: string | undefined;
         do {
-          const page = await api.searchCourses({ within_codes: within, include_discontinued: true, sort: "code", limit: 50, cursor });
+          const page = await api.searchCourses({ within_codes: within, include_discontinued: true, sort: "code", limit: 50, cursor, include: ["grade_counts"] });
           hits.push(...page.items);
           cursor = page.next_cursor ?? undefined;
         } while (cursor);
         if (hits.length === 0) return [];
-        // The grades behind the small bars, and each course's page at DTU.
-        const { courses } = await api.getCourses({ codes: hits.map((h) => h.code), detail: "stats" });
-        const full = new Map(courses.map((c) => [c.code, c]));
+        // Each course's page at DTU, for the card's menu.
+        const { courses } = await api.getCourses({ codes: hits.map((h) => h.code), detail: "summary" });
+        const official = new Map(courses.map((c) => [c.code, c.links.kurser_url]));
         return hits.map((c): SavedCard => {
-          const course = full.get(c.code);
           const title = hitTitle(c, locale);
           return {
             code: c.code,
@@ -60,12 +58,11 @@ export async function savedCards(input: unknown): Promise<SavedCards | null> {
               <CourseCard
                 key={c.code}
                 c={c}
-                counts={sumGrades(course?.stats?.history.map((h) => h.grade_counts) ?? [])}
                 limits={limits}
                 minStudents={thresholds.minShareN}
                 labels={parts}
                 status={<CardState code={c.code} />}
-                corner={<CardActions code={c.code} title={title} periods={c.offered_periods} stopped={c.discontinued} official={course?.links.kurser_url} />}
+                corner={<CardActions code={c.code} title={title} periods={c.offered_periods} stopped={c.discontinued} official={official.get(c.code)} />}
               />
             ),
           };
