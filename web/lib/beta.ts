@@ -3,7 +3,7 @@
 
 /**
  * While the site is a beta. `false` takes away every tag, the box behind the header's tag and the part on the Help page.
- * Only app/opengraph-image.png, a finished picture, then needs its version without the tag back from git.
+ * Only app/opengraph-image.png is a finished picture: replace it with docs/design/img/share-image-after-beta.png then.
  */
 export const BETA: boolean = true;
 

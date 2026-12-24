@@ -118,7 +118,7 @@ A ring and a needle whose red half points up and right, approved with ADR-016 (#
 | `assets/brand/dtu-compass-mark.svg` | Outside the site, on light backgrounds |
 | `assets/brand/dtu-compass-mark-on-dark.svg` | Outside the site, on dark backgrounds |
 | `web/app/icon.svg`, `favicon.ico`, `apple-icon.png`, `web/public/icon-*.png` | Browser tab and home screen, on white. The small sizes have a thicker ring |
-| `web/app/opengraph-image.png` | The picture other apps show for a link |
+| `web/app/opengraph-image.png` | The picture other apps show for a link. It has the Beta tag; `img/share-image-after-beta.png` takes its place when the beta ends |
 
 `node web/scripts/brand-icons.mjs` draws the icon files again from `web/lib/brand.ts`. The Turing Council logo in the footer is the brand kit's own file (`Turing-Council/brand-kit`), never redrawn.
 
