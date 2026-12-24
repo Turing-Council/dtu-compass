@@ -1,0 +1,14 @@
+name: Set up backend
+description: uv, Python, just and backend/'s packages. Run it after the checkout.
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v10.4.2
+      with:
+        python-version: "3.14"
+        enable-cache: true
+        cache-dependency-glob: backend/uv.lock
+    - uses: extractions/setup-just@v4
+    - run: uv sync --locked
+      shell: bash
+      working-directory: backend

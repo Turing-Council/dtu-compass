@@ -199,8 +199,10 @@ const PHONE_AIM = 144.5 * DEG;
 
 export const restTilt = (device: Device): Tilt => LOOK[device].rest;
 
-/** How far the page has scrolled, 0 to 0.51: a computer's rings stop moving after 380 px, a phone's after 156. */
-export const scrollShare = (px: number, device: Device) => Math.min(0.51, Math.max(0, px) / (device === "phone" ? 306 : 744));
+/** After this many px of scrolling the rings stand still. A phone's dial has almost left the screen by then. */
+export const SCROLL_END: Record<Device, number> = { desktop: 380, phone: 320 };
+/** How far the page has scrolled, 0 to 0.51. */
+export const scrollShare = (px: number, device: Device) => 0.51 * Math.min(1, Math.max(0, px) / SCROLL_END[device]);
 /**
  * The rings while the page scrolls (`s` from scrollShare). The rings tip apart, the outer one lies flatter, the card keeps
  * facing the reader.
@@ -213,8 +215,6 @@ export function scrollTilt(s: number, device: Device): Tilt {
 }
 /** On a computer the dial also gets a little smaller while the page scrolls. */
 export const scrollScale = (s: number, device: Device) => (device === "phone" ? 1 : 1 - 0.2 * s);
-/** How far the dial stays behind the page, in px per px scrolled, so that it is in sight while its rings open. */
-export const SCROLL_STAY: Record<Device, number> = { desktop: 0.71, phone: 0.22 };
 
 /** How the dial leans towards a pointer at (x, y) of the frame, to add to its tilt. `amount` 0 to 1. */
 export function lean(x: number, y: number, frame: Frame, amount = 1): { tilt: Tilt; tip: Tip } {
@@ -277,8 +277,6 @@ export type View = {
   tilt?: Tilt;
   tip?: Tip;
   scale?: number;
-  /** Moves the dial, px of the frame. */
-  shift?: { x: number; y: number };
   /** Card turned by this (radians): phones only, see `phoneTurn`. */
   turn?: number;
   /** Where the needle points: angle on the card (radians) and how far its tip reaches. */
@@ -333,9 +331,9 @@ class Camera {
   readonly x: number;
   readonly y: number;
   readonly r: number;
-  constructor(f: Frame, scale: number, shift: { x: number; y: number }) {
-    this.x = f.cx + shift.x;
-    this.y = f.cy + shift.y;
+  constructor(f: Frame, scale: number) {
+    this.x = f.cx;
+    this.y = f.cy;
     this.r = f.r * scale;
   }
   /** Position on a plane (angle, distance, height above it) → space. */
@@ -422,7 +420,7 @@ function frontArc(p: Plane, r: number): [number, number] | null {
 export function compassScene(layout: Layout, view: View, frame: Frame = FRAMES[view.device]): Scene {
   const look = LOOK[view.device];
   const phone = view.device === "phone";
-  const cam = new Camera(frame, view.scale ?? 1, view.shift ?? { x: 0, y: 0 });
+  const cam = new Camera(frame, view.scale ?? 1);
   const parts = rig(view.device, view.tilt ?? look.rest, view.tip ?? { x: 0, y: 0 });
   const { outer, inner, card } = parts;
   const turn = view.turn ?? 0;
@@ -698,7 +696,7 @@ function oval(x: number, y: number, rx: number, ry: number): Path {
 
 /** The place on the card under a point of the frame (1 = card radius, y up on the card); null beside the card. */
 export function cardPoint(view: View, x: number, y: number, frame: Frame = FRAMES[view.device]): { x: number; y: number } | null {
-  const cam = new Camera(frame, view.scale ?? 1, view.shift ?? { x: 0, y: 0 });
+  const cam = new Camera(frame, view.scale ?? 1);
   const { card } = rig(view.device, view.tilt ?? LOOK[view.device].rest, view.tip ?? { x: 0, y: 0 });
   const eye: V3 = [0, 0, CAMERA];
   const ray: V3 = [(x - cam.x) / cam.r, -(y - cam.y) / cam.r, -CAMERA];
@@ -725,7 +723,7 @@ export function nearestCourse(layout: Layout, view: View, at: { x: number; y: nu
 export function pinPoint(layout: Layout, view: View, code: string, frame: Frame = FRAMES[view.device]): [number, number] | null {
   const d = layout.dots[layout.index.get(code) ?? -1];
   if (!d) return null;
-  const cam = new Camera(frame, view.scale ?? 1, view.shift ?? { x: 0, y: 0 });
+  const cam = new Camera(frame, view.scale ?? 1);
   const { card } = rig(view.device, view.tilt ?? restTilt(view.device), view.tip ?? { x: 0, y: 0 });
   return cam.px(cam.at(card, d.az + (view.turn ?? 0), d.r, CARD.h + PIN));
 }
