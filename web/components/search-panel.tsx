@@ -3,6 +3,7 @@
 import { type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ArrowRightIcon, CheckIcon, HistoryIcon, PlusIcon, SearchIcon, ThumbsUpIcon, XIcon } from "lucide-react";
 import { type Quick, quickSearch } from "@/app/(search)/search/actions";
+import { useMedia, WIDE } from "@/components/motion/use-media";
 import { BASKET_KEY, basketCodes } from "@/lib/explore";
 import { buttonVariants } from "@/components/ui/button-variants";
 import type { Dict } from "@/lib/i18n";
@@ -33,8 +34,11 @@ function remember(text: string) {
   }
 }
 
-/** Adding a course to a list: a press gives back its code and opens no page. `has`: the codes that are on the list. */
-export type Pick = { has: readonly string[]; onPick: (code: string) => void };
+/**
+ * Adding a course to a list: a press gives back its code and opens no page. `has`: the codes that are on the list.
+ * `all`: with the courses' numbers and a link to the whole result page, as on Compare.
+ */
+export type Pick = { has: readonly string[]; onPick: (code: string) => void; all?: boolean };
 type Options = { id: string; text: string; setText: (text: string) => void; s: SearchStrings; prefix: string; pick?: Pick; page?: boolean };
 
 /**
@@ -63,6 +67,8 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
   const [slow, setSlow] = useState("");
   const [active, setActive] = useState(-1);
   const [again, setAgain] = useState("");
+  // Adding with a keyboard: the first course not on the list is marked for Enter. A sheet for fingers marks nothing.
+  const wide = useMedia(WIDE);
   const latest = useRef("");
   const asked = useRef<{ key: string; answer: ReturnType<typeof askSearch> } | null>(null);
   /** The words Enter was pressed with, while their answer is on its way. */
@@ -106,7 +112,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
   const list = `${key} ${answer?.key}`;
   if (again !== list) {
     setAgain(list);
-    setActive(pick && answer?.key === key ? (answer?.res?.rows.findIndex((r) => !pick.has.includes(r.code)) ?? -1) : -1);
+    setActive(pick && wide && answer?.key === key ? (answer?.res?.rows.findIndex((r) => !pick.has.includes(r.code)) ?? -1) : -1);
   }
 
   // In a page there is room for less.
@@ -179,6 +185,17 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
         </div>
       </div>
     );
+  } else if (failed && pick) {
+    body = (
+      <div className="flex flex-col items-start gap-3 px-4 py-4 lg:px-5">
+        <p className="text-muted-foreground">{s.add.failed}</p>
+        <button type="button" onClick={() => setTries(tries + 1)} className={BUTTON}>
+          {s.again}
+        </button>
+      </div>
+    );
+  } else if (ready && res && res.total === 0 && pick) {
+    body = <p className="px-4 py-4 text-muted-foreground lg:px-5">{s.add.nothing}</p>;
   } else if (failed) {
     body = (
       <Message title={s.failed} hint={s.failedHint} page={page}>
@@ -205,44 +222,60 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
       </Message>
     );
   } else if (pick && res && res.total > 0) {
+    // Adding to a list: a press takes the course, and what is on the list says so. `all`: the rows of the result list with
+    // their numbers, and all results under them; without it the code, the name, when, and an "Add" button.
     body = (
-      <ul id={`${id}-list`} role="listbox" aria-label={s.results} aria-busy={!ready} className={`max-lg:flex max-lg:flex-col max-lg:gap-2 max-lg:px-4 max-lg:pb-4 lg:pb-2 ${ready ? "" : "opacity-60 transition-opacity delay-300"}`}>
-        {res.rows.map((r) => {
-          const i = count++;
-          const on = pick.has.includes(r.code);
-          return (
-            <li
-              key={r.code}
-              id={`${id}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              aria-disabled={on || undefined}
-              onClick={on || !ready ? undefined : () => pick.onPick(r.code)}
-              className="group/row relative grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg border p-3 before:absolute before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden aria-disabled:cursor-default max-lg:before:inset-y-2 max-lg:pointer-coarse:before:hidden lg:min-h-13.5 lg:gap-x-3.5 lg:rounded-none lg:border-0 lg:px-5 lg:py-1.5 lg:before:inset-y-0 lg:not-aria-disabled:hover:bg-muted lg:aria-selected:bg-muted"
-            >
-              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-small font-semibold tabular-nums lg:row-span-2">{r.code}</span>
-              <span className="text-body [overflow-wrap:anywhere] max-lg:order-1 max-lg:col-span-2 max-lg:mt-1 max-lg:font-medium lg:truncate lg:self-end">{r.title}</span>
-              <span className="text-detail text-muted-foreground lg:col-start-2 lg:truncate lg:self-start">
-                {r.short}
-                <span className="max-lg:hidden">{r.when.slice(r.short.length)}</span>
+      <div aria-busy={!ready} className={ready ? "" : "opacity-60 transition-opacity delay-300"}>
+        {pick.all && res.chips.length === 0 && <div className="flex justify-end px-5 lg:pt-3">{heads}</div>}
+        <ul id={`${id}-list`} role="listbox" aria-label={s.results} className={`max-lg:flex max-lg:flex-col max-lg:gap-2 max-lg:px-4 ${pick.all ? "max-lg:pt-3 lg:py-1" : "max-lg:pb-4 lg:pb-2"}`}>
+          {res.rows.map((r) => {
+            const i = count++;
+            const on = pick.has.includes(r.code);
+            const mark = on && (
+              <span className="flex shrink-0 items-center gap-1.5 text-small font-semibold text-good-text">
+                <CheckIcon aria-hidden strokeWidth={1.75} className="size-4" />
+                {pick.all ? s.add.chosen : s.add.onList}
               </span>
-              <span className="col-start-3 row-span-2 row-start-1">
-                {on ? (
-                  <span className="flex items-center gap-1.5 text-small font-semibold text-good-text">
-                    <CheckIcon aria-hidden strokeWidth={1.75} className="size-4" />
-                    {s.add.onList}
-                  </span>
+            );
+            return (
+              <li
+                key={r.code}
+                id={`${id}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                aria-disabled={on || undefined}
+                onClick={on || !ready ? undefined : () => pick.onPick(r.code)}
+                className={`group/row relative cursor-pointer items-center before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden aria-disabled:cursor-default max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:before:hidden max-lg:aria-selected:border-primary lg:min-h-13.5 lg:px-5 lg:py-1.5 lg:not-aria-disabled:hover:bg-muted lg:aria-selected:bg-muted ${pick.all ? `flex min-h-13.5 gap-3.5 max-lg:px-3.5 max-lg:py-2.5 ${on ? "**:data-numbers:hidden" : ""}` : "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2.5 max-lg:p-3 lg:gap-x-3.5"}`}
+              >
+                {pick.all ? (
+                  <>
+                    <div className="flex min-w-0 grow">{r.row}</div>
+                    {mark || <Plus className="lg:hidden" />}
+                  </>
                 ) : (
-                  <span aria-hidden className="flex size-11 items-center justify-center gap-2 rounded-md border border-input bg-card text-button group-hover/row:bg-muted lg:h-9 lg:w-auto lg:px-3.5">
-                    <PlusIcon strokeWidth={1.75} className="size-4.5 lg:size-4" />
-                    <span className="max-lg:hidden">{s.add.add}</span>
-                  </span>
+                  <>
+                    <span className="rounded-sm bg-muted px-1.5 py-0.5 text-small font-semibold tabular-nums lg:row-span-2">{r.code}</span>
+                    <span className="text-body [overflow-wrap:anywhere] max-lg:order-1 max-lg:col-span-2 max-lg:mt-1 max-lg:font-medium lg:truncate lg:self-end">{r.title}</span>
+                    <span className="text-detail text-muted-foreground lg:col-start-2 lg:truncate lg:self-start">
+                      {r.short}
+                      <span className="max-lg:hidden">{r.when.slice(r.short.length)}</span>
+                    </span>
+                    <span className="col-start-3 row-span-2 row-start-1">{mark || <Plus word={s.add.add} />}</span>
+                  </>
                 )}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+        {pick.all && (
+          <div className="px-4 py-3 lg:border-t lg:px-5">
+            <a href={prefix + res.more} onClick={() => remember(words)} className="hit-pad inline-flex items-center gap-1.5 text-button text-link hover:underline">
+              {res.total === 1 ? s.showOne : fill(s.showAll, { n: res.total })}
+              <ArrowRightIcon aria-hidden strokeWidth={1.75} className="size-4" />
+            </a>
+          </div>
+        )}
+      </div>
     );
   } else if (res && res.total > 0) {
     // Also while the next answer is on its way: the last one stays, a step back.
@@ -333,7 +366,8 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
               <XIcon aria-hidden strokeWidth={1.75} className="size-4" />
             </button>
           ))}
-          {page && res?.total !== 0 && <span className="ml-auto">{heads}</span>}
+          {/* In a page, and when adding with numbers, the column heads stand on this line. */}
+          {(page ? res?.total !== 0 : pick?.all && (res?.total ?? 0) > 0) && <span className="ml-auto">{heads}</span>}
         </div>
       )}
       {body}
@@ -388,6 +422,16 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
 
 const NONE: string[] = [];
 const BUTTON = "tactile inline-flex h-(--control-md) items-center rounded-md border border-input bg-field px-4 text-button hover:bg-muted";
+
+/** The "Add" of a row: the whole row is the button. */
+function Plus({ word, className = "" }: { word?: string; className?: string }) {
+  return (
+    <span aria-hidden className={`flex size-11 shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-card text-button group-hover/row:bg-muted lg:h-9 lg:w-auto lg:px-3.5 ${className}`}>
+      <PlusIcon strokeWidth={1.75} className="size-5 lg:size-4" />
+      {word && <span className="max-lg:hidden">{word}</span>}
+    </span>
+  );
+}
 
 function Message({ title, hint, page, children }: { title: string; hint: string; page?: boolean; children?: ReactNode }) {
   return (

@@ -14,6 +14,16 @@ import { type GradeCounts, gradeView } from "@/lib/grades";
 import type { PartLabels, Unit } from "@/lib/i18n";
 import { level, type MetricLimits } from "@/lib/levels";
 
+/** "✓ In plan" in the head of a card. */
+export function CardStatus({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1 text-small font-semibold text-good-text">
+      <CheckIcon aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
+      <span className="truncate">{children}</span>
+    </span>
+  );
+}
+
 /** The title in the reader's language. A short last word ("1", "II") stays with the word before it. */
 export const hitTitle = (c: Pick<CourseHit, "code" | "title_en" | "title_da">, locale: "en" | "da"): string =>
   ((locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code).replace(/ (\S{1,3})$/, "\u00a0$1");
@@ -55,8 +65,8 @@ export function CourseCard({
   /** `thresholds.minShareN`: below it there are too few grades to show. */
   minStudents: number;
   labels: PartLabels;
-  /** Where the course is in your plan, e.g. "In plan". */
-  status?: string;
+  /** Where the course is in your plan, e.g. "In plan"; or a part that says it, for what only the browser knows. */
+  status?: ReactNode;
   /** Why it is shown. */
   because?: ReactNode;
   /** Buttons in the top right corner: the bookmark, the menu. */
@@ -75,12 +85,7 @@ export function CourseCard({
       <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
         {vt("code", <CourseCode code={c.code} />)}
         {c.ects != null && <span className="text-detail whitespace-nowrap text-muted-foreground tabular-nums">{ects(c.ects, labels.tag)} ECTS</span>}
-        {status && (
-          <span className="flex min-w-0 items-center gap-1 text-small font-semibold text-good-text">
-            <CheckIcon aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
-            <span className="truncate">{status}</span>
-          </span>
-        )}
+        {typeof status === "string" ? status && <CardStatus>{status}</CardStatus> : status}
         {c.discontinued && <span className="min-w-0 truncate text-small text-muted-foreground">{labels.stopped}</span>}
         {corner && <div className="relative z-10 ml-auto flex shrink-0 items-center">{corner}</div>}
       </div>

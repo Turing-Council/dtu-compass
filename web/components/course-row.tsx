@@ -46,7 +46,7 @@ export function CourseRowBody({ c, limits, minStudents, labels, code = <CourseCo
         {because && <div className="text-small text-muted-foreground">{because}</div>}
       </div>
       {numbers && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-small tabular-nums lg:shrink-0 lg:flex-nowrap lg:gap-x-3.5 @max-[29rem]/rows:lg:gap-x-2.5">
+        <div data-numbers className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-small tabular-nums lg:shrink-0 lg:flex-nowrap lg:gap-x-3.5 @max-[29rem]/rows:lg:gap-x-2.5">
           <span title={basedOn(c.votes, labels.answers, labels)} className="lg:min-w-19">
             <span className="sr-only">{labels.metrics.workload}: </span>
             {c.workload == null ? (

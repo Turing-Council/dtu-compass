@@ -29,6 +29,12 @@ async function scan(page: Page, label: string, leaveOut?: string) {
   expect(detail.join("\n"), label).toBe(""); // a string, so a failure lists rules and nodes, not axe's whole result
 }
 
+/** Opens `url` with these courses saved in the browser, and waits for them. */
+async function compareSaved(page: Page, url: string, codes = ["00105", "00101"]) {
+  await page.addInitScript((list) => localStorage.setItem("saved", list), JSON.stringify(codes));
+  await page.goto(url, { waitUntil: "networkidle" });
+}
+
 async function templatePlan(page: Page) {
   await page.goto("/plan");
   await expect(page.getByRole("combobox", { name: "Programme", exact: true })).toHaveValue("bsc-example-2026");
@@ -71,6 +77,24 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "compare (da)", run: (p) => reach(p, "/da/compare?c=00105,00110", "Sammenlign kurser") },
   { name: "compare, one course", run: (p) => reach(p, "/compare?c=00105", "Compare courses") },
   { name: "compare, unknown code", run: (p) => reach(p, "/compare?c=00105,00199", "Compare courses") },
+  { name: "compare, overlap and only what differs", run: (p) => reach(p, "/compare?c=00120,00115&differs=1", "Compare courses") },
+  { name: "compare, nothing chosen", run: (p) => compareSaved(p, "/compare") },
+  { name: "compare, adding a course", run: async (p) => {
+      await compareSaved(p, "/compare?c=00105");
+      await p.getByRole("main").getByRole("button", { name: "Add a course" }).first().click();
+      await p.getByRole("combobox", { name: "Course code or name" }).fill("algorithms");
+      await expect(p.getByRole("option").first()).toBeVisible();
+    },
+  },
+  { name: "saved", run: async (p) => {
+      await compareSaved(p, "/saved", ["00105", "00700", "00999", "00199"]);
+      await expect(p.getByRole("heading", { name: "3 courses" })).toBeVisible();
+      await p.getByRole("button", { name: "More for 00105" }).click();
+      await p.getByRole("menuitem", { name: "Compare" }).click();
+      await expect(p.getByRole("region", { name: "Compare" })).toBeVisible();
+    },
+  },
+  { name: "saved, nothing yet", run: (p) => reach(p, "/saved", "Saved courses") },
   { name: "explore", run: (p) => p.goto("/search") },
   { name: "explore, more like this", run: (p) => p.goto("/search?like=00105&like=00199&not=00110") },
   { name: "explore, filters leave nothing", run: (p) => p.goto("/search?q=algorithms&level=MSc&period=autumn") },

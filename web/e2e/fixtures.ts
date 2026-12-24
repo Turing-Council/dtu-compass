@@ -453,6 +453,7 @@ COURSES.push(
     span_periods: 2,
     duration_weeks: 26,
     slots: ["E4A", "F4A"],
+    point_lock_codes: ["00115"], // e2e/compare.spec.ts: two courses that give ECTS only once
   }),
 );
 

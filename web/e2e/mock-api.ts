@@ -110,6 +110,7 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
   const q = (p.get("query") ?? "").toLowerCase();
   const teacher = p.get("teacher_id");
   let items = COURSES.filter((c) => !c.discontinued || p.get("include_discontinued") === "true")
+    .filter((c) => !p.has("within_codes") || p.getAll("within_codes").includes(c.code))
     .filter((c) => !teacher || c.teachers?.some((t) => t.person_id === teacher))
     .filter((c) => !q || c.code.toLowerCase().startsWith(q) || (c.title_en ?? "").toLowerCase().includes(q))
     .map(hit);
@@ -240,7 +241,10 @@ function getCourses(p: URLSearchParams): [number, unknown] {
   if (courses.length === 0) {
     return [404, { code: "course_not_found", message: "No requested course exists.", fix: "Check the codes.", not_found }];
   }
-  return [200, { release_id: 1, data_as_of: DATA_AS_OF, courses, not_found, next_steps: [] } satisfies S["GetCoursesOut"]];
+  // `include=in_short`: the server's sentence for two to four courses; the real one reads their numbers.
+  const codes = courses.map((c) => c.code);
+  const in_short = p.getAll("include").includes("in_short") && codes.length > 1 ? { text_en: `${codes[0]} has the highest grades. The workload is about the same.`, text_da: `${codes[0]} har de højeste karakterer. Arbejdsbyrden er cirka den samme.` } : undefined;
+  return [200, { release_id: 1, data_as_of: DATA_AS_OF, courses, not_found, next_steps: [], ...(in_short && { in_short }) } satisfies S["GetCoursesOut"]];
 }
 
 /**
