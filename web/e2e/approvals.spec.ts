@@ -107,6 +107,7 @@ test("signed in: the account's plan opens in the planner with the agent's change
   await expect(page.getByRole("main").getByText("Saved", { exact: true })).toBeVisible();
   await expect(page.getByText("A program you connected changed this plan")).toBeVisible();
   await expect(page.getByText("A request is waiting for your yes")).toBeVisible();
+  await expect(page.getByText("An assistant you connected wants to delete “Thesis track”.")).toBeVisible();
   await expect(page.getByRole("link", { name: "See the request" })).toHaveAttribute("href", "/approvals/00000000-0000-4000-8000-0000000000a1");
   const seen = (await calls(page)).length;
   const edits = async () => (await calls(page)).slice(seen).filter((c) => c.startsWith("/api/v1/edit_plan ")).map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1)));

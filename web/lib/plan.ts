@@ -246,7 +246,7 @@ export async function importToAccount(local: LocalPlan, title: string, post: Pos
 /** A plan in get_me's list. */
 export type AccountSummary = { plan_id: string; title_untrusted: string };
 /** An open account plan: the plan as the account has it (`version`), open requests and who changed it last. */
-export type AccountPlan = { id: string; version: number; plan: Plan; pending: string[]; by: "assistant" | "mcp" | null };
+export type AccountPlan = { id: string; version: number; plan: Plan; pending: { id: string; action: unknown }[]; by: "assistant" | "mcp" | null };
 
 /** One entry of the plan switcher: local plans first, then the account's (`key` "acct:<id>"), each labelled by where it lives. */
 export const planChoices = (local: LocalPlan[], account: AccountSummary[]) => [
@@ -256,11 +256,11 @@ export const planChoices = (local: LocalPlan[], account: AccountSummary[]) => [
 
 /**
  * get_plan(history=true)'s answer as the planner's plan (grades included: the owner's own, PLAN-03); null when it
- * isn't one. `pending`: open approval ids (AGT-08). `by`: who made the newest version, when not the student in the web.
+ * isn't one. `pending`: the open requests (AGT-08). `by`: who made the newest version, when not the student in the web.
  */
 export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
   if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown> & { history?: { actor_kind?: unknown }[]; pending_approvals?: { approval_id?: unknown }[] };
+  const r = raw as Record<string, unknown> & { history?: { actor_kind?: unknown }[]; pending_approvals?: { approval_id?: unknown; action?: unknown }[] };
   const items = Array.isArray(r.items) ? r.items : [];
   // An account plan may have no start term: the earliest item's, or the coming one for an empty plan.
   const plan = cleanPlan({ title: r.title_untrusted, programme: r.programme_untrusted, start_term: r.start_term ?? (items.length ? null : defaultStart(now)), ects_target: r.ects_target, items, thesis: r.thesis });
@@ -270,7 +270,7 @@ export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
     id: r.plan_id,
     version: r.version as number,
     plan,
-    pending: (r.pending_approvals ?? []).map((a) => a.approval_id).filter((a): a is string => typeof a === "string" && UUID.test(a)),
+    pending: (r.pending_approvals ?? []).flatMap((a) => (typeof a.approval_id === "string" && UUID.test(a.approval_id) ? [{ id: a.approval_id, action: a.action }] : [])),
     by: by === "assistant" || by === "mcp" ? by : null,
   };
 }

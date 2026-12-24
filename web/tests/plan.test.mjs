@@ -359,7 +359,7 @@ test("account plans: get_plan as the planner's plan, with the owner's grades, op
   assert.equal(a.version, 4);
   assert.equal(a.plan.title, "Thesis track");
   assert.equal(a.plan.items[0].grade, 12); // private, but the owner's own: kept in the planner
-  assert.deepEqual(a.pending, ["00000000-0000-4000-8000-0000000000a1"]);
+  assert.deepEqual(a.pending, [{ id: "00000000-0000-4000-8000-0000000000a1", action: "publish" }]);
   assert.equal(a.by, "mcp");
   assert.equal(fromAccount(getPlan({ history: [{ actor_kind: "web" }] }), new Date()).by, null);
   assert.equal(fromAccount(getPlan({ history: [{ actor_kind: "assistant" }] }), new Date()).by, "assistant");

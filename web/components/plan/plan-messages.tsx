@@ -103,8 +103,8 @@ export function PlanMessages({ empty }: { empty?: boolean }) {
         />
       )}
       {pending.length > 0 && (
-        <Banner tone="info" title={plural(s, "b_request", pending.length)} action={link(pending.length === 1 ? s.seeRequest : s.seeRequests, `${prefix}/approvals${pending.length === 1 ? `/${pending[0]}` : ""}`)}>
-          {s.b_requestText}
+        <Banner tone="info" title={plural(s, "b_request", pending.length)} action={link(pending.length === 1 ? s.seeRequest : s.seeRequests, `${prefix}/approvals${pending.length === 1 ? `/${pending[0].id}` : ""}`)}>
+          {pending.some((p) => p.action === "delete") ? fill(s.b_requestDelete, { name: open?.a.plan.title || s.untitled }) : s.b_requestText}
         </Banner>
       )}
       {empty && !open && !messages.length && !closed.includes("empty") && (
