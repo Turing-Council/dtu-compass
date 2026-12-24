@@ -382,6 +382,25 @@ test.describe("planner", () => {
     await expect(checks(page).getByRole("status")).toContainText("2 problems");
   });
 
+  test("a menu that is opened right after \"Remove from plan\" keeps the focus (UX-01)", async ({ page }) => {
+    await openYear1(page);
+    const next = await dots(page, "00101", A).elementHandle();
+    await dots(page, "00102", A).click();
+    const row = page.getByRole("menuitem", { name: "Remove from plan" });
+    await still(row);
+    await row.evaluate((el, next) => {
+      (el as HTMLElement).click();
+      setTimeout(() => {
+        (next as HTMLElement).focus();
+        (next as HTMLElement).click();
+      }, 150);
+    }, next);
+    await expect(dots(page, "00102")).toHaveCount(0);
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.waitForTimeout(500); // the last try for the place of the focus after the removal is over
+    expect(await page.evaluate(() => !!document.activeElement?.closest("[role=menu]"))).toBe(true);
+  });
+
   test("nothing is said about degree rules while the check is on its way (PLAN-13)", async ({ page }) => {
     let answer!: () => void;
     const held = new Promise<void>((resolve) => (answer = resolve));

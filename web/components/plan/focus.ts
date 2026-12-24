@@ -14,7 +14,8 @@ export function aimFocus(target: () => HTMLElement | null | undefined) {
     setTimeout(() => {
       if (mine !== newest) return;
       const now = document.activeElement;
-      const free = !now || now === document.body || now === last || !now.checkVisibility() || !!now.closest("[role=menu], [role=dialog]:has([role=menu])");
+      // A menu that is still open was opened since; only one on its way out gives the focus away.
+      const free = !now || now === document.body || now === last || !now.checkVisibility() || !!now.closest("[role=menu][data-closed], [role=dialog][data-closed]:has([role=menu])");
       const to = target();
       if (!free || !to || to === now) return;
       to.focus({ preventScroll: true });
