@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 import { createPlan } from "./plan-helpers";
 
@@ -24,6 +24,8 @@ async function open(page: Page, path: string, storage: Record<string, string> = 
 }
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first();
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Parts of this course" }).getByRole("link", { name, exact: true });
+/** A box that opens has come to rest. On something that still moves Playwright scrolls the page to try again, the box goes along, and the press can miss. */
+const still = (box: Locator) => box.evaluate(async (el) => void (await Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished))));
 const itemsIn = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem("plans")!).plans[0];
@@ -287,6 +289,7 @@ test.describe("add to plan", () => {
     expect(await itemsIn(page)).toEqual([]);
 
     await button(page, "Add to plan").click();
+    await still(box);
     await box.getByRole("radio").nth(1).check();
     await box.getByRole("button", { name: "Add to spring 2028" }).click();
     await page.reload();
@@ -330,6 +333,29 @@ test.describe("add to plan", () => {
     await button(page, "Undo").click();
     await expect.poll(active).toBe("p");
   });
+
+  for (const [prefix, saved, parts] of [
+    ["", "Saved", "Parts of this course"],
+    ["/da", "Gemt", "Dele af kurset"],
+  ])
+    test(`the three buttons stay beside the title when their words get longer${prefix && ", in Danish"} (CRS-03)`, async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 900 });
+      await open(page, `${prefix}/course/00105`, { plans: plans(item("00105", "2027-spring")) });
+      const group = page.locator("main button[aria-haspopup=dialog]").filter({ visible: true }).first().locator("..");
+      const place = async () => {
+        const [box, tabs] = [(await group.boundingBox())!, (await page.getByRole("navigation", { name: parts }).boundingBox())!];
+        return { top: box.y, end: Math.round(box.x + box.width), tabs: tabs.y };
+      };
+      for (const width of [1024, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const before = await place();
+        expect(before.end, `${width} px`).toBeGreaterThan(0.8 * width);
+        for (const n of [0, 1]) await group.getByRole("button").nth(n).click(); // Save and Compare
+        await expect(group).toContainText(saved);
+        expect(await place(), `${width} px`).toEqual(before);
+        for (const n of [0, 1]) await group.getByRole("button").nth(n).click();
+      }
+    });
 
   test("the box follows another tab that takes the course out", async ({ page, context }) => {
     await open(page, "/course/00105", { plans: plans(item("00105", "2027-spring")) });
