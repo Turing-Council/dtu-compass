@@ -6,7 +6,8 @@ import { dots, pick, step } from "./plan-page";
 // Owner approvals (AGT-08) and the account's plan in the planner (PLAN-01) against the mock API, signed in with the
 // mock's session cookie. The browser calls the api's tools itself (same origin, proxied as Traefik does in production).
 // The main mock's call log is shared by parallel specs: read with `?keep`, never cleared; only these tests call
-// decide_approval, create_plan and edit_plan, one after another (tests in a file run in order).
+// decide_approval, create_plan and edit_plan, one after another.
+test.describe.configure({ mode: "default" });
 const API = `http://localhost:${PORTS.api}`;
 const signIn = (page: Page) => page.context().addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
 const calls = async (page: Page): Promise<string[]> => (await page.request.get(`${API}/__calls?keep`)).json();
