@@ -212,6 +212,61 @@ def test_a_list_of_unwanted_periods_is_ruled_out_as_a_whole(text: str, ruled_out
     assert i.chips == [] and i.unmatched == [ruled_out], text
 
 
+@pytest.mark.parametrize(
+    ("text", "ruled_out"),
+    [
+        ("I do not want courses in january", "do not want courses in january"),
+        ("I don't want to study in june", "don't want to study in june"),
+        ("I don\u2019t want January", "don\u2019t want January"),
+        ("I can't take courses in the summer", "can't take courses in the summer"),
+        ("nothing in january", "nothing in january"),
+        ("jeg vil ikke have kurser i januar", "ikke have kurser i januar"),
+    ],
+)
+def test_a_whole_sentence_with_not_rules_out_too(text: str, ruled_out: str) -> None:
+    i = parse_intent(text)
+    assert i.chips == [] and i.unmatched == [ruled_out] and i.query is None, text
+
+
+@pytest.mark.parametrize(
+    ("text", "days"),
+    [
+        ("no courses on fridays", ["fri"]),
+        ("I don't want classes on Fridays", ["fri"]),
+        ("I cannot on mondays", ["mon"]),
+        ("jeg vil ikke have kurser om fredagen", ["fri"]),
+        ("ingen kurser på fredage", ["fri"]),
+        ("avoid mondays and fridays", ["mon", "fri"]),
+        ("not on monday, tuesday or a friday", ["mon", "tue", "fri"]),
+        ("ikke om mandagen eller om fredagen", ["mon", "fri"]),
+    ],
+)
+def test_days_that_are_ruled_out_in_a_sentence_or_a_list(text: str, days: list[str]) -> None:
+    i = parse_intent(text)
+    assert [(c.field, c.value) for c in i.chips] == [("exclude_days", d) for d in days], text
+    assert i.unmatched == [] and i.query is None, text
+
+
+def test_days_and_periods_in_one_list_are_both_ruled_out() -> None:
+    for text in ("not on fridays or in january", "not in january or on fridays"):
+        i = parse_intent(text)
+        assert [(c.field, c.value) for c in i.chips] == [("exclude_days", "fri")], text
+        assert i.unmatched == [text] and i.query is None, text
+
+
+def test_a_comma_after_a_day_starts_the_next_wish() -> None:
+    assert fields("robotics, avoid Fridays, autumn, not too heavy") == {
+        "exclude_days": ["fri"],
+        "periods": ["autumn"],
+        "workload_max": [LIGHT_WORKLOAD_MAX],
+    }
+
+
+def test_a_not_about_something_else_leaves_the_period() -> None:
+    for text in ("not too heavy courses in january", "I can't wait to take courses in january"):
+        assert fields(text)["periods"] == ["jan"], text
+
+
 def test_what_follows_a_but_is_asked_for() -> None:
     assert fields("not in spring but autumn") == {"periods": ["autumn"]}
     assert fields("not in january and not june") == {}
