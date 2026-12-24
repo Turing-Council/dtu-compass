@@ -548,6 +548,7 @@ test.describe("keeping the plan", () => {
     await checked(page);
     await context.setOffline(true);
     await expect(page.getByText("You are offline", { exact: true })).toBeVisible();
+    await expect(page.getByText(/The checks are from today \d\d:\d\d and run again with the connection\./)).toBeVisible();
     await expect(page.getByRole("button", { name: "Share" })).toBeDisabled();
     await step(page, "00700", "Remove from plan");
     await expect(checks(page).getByText("We can’t check your plan right now")).toBeVisible();

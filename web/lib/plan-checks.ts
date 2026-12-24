@@ -5,8 +5,11 @@ import { cleanPlan, type LocalPlan, type Plan, semesterOf, stripGrades } from ".
 import { degreeTotal } from "./plan-view.ts";
 import type { Requirements } from "./programme.ts";
 
-/** `key`: the plan (as posted) the result is for, so a result is never taken for another version's. `of`: the id of that plan. `at`: when it came. `kept`: it is from before the plan opened, and there is no answer since. "invalid": the server does not take this plan. */
-export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited" | "invalid"; key?: string; at?: number; of?: string; kept?: boolean };
+/** `key`: the plan (as posted) the result is for, so a result is never taken for another version's. `of`: the id of that plan. `at`: when it came, which can be before the plan opened. "invalid": the server does not take this plan. */
+export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited" | "invalid"; key?: string; at?: number; of?: string };
+
+/** The server could not say anything about the plan as it is now. What is still shown is from the last check. */
+export const notNow = (check: Check) => check.state === "paused" || check.state === "offline" || check.state === "limited";
 
 /** The check as the plan `id` may see it: every plan numbers its courses i1, i2, …, so another plan's findings would fit it. `opened`: what it starts from, if anything is kept. */
 export const checkOf = (check: Check, id: string | undefined, opened?: Check | null): Check => (check.of === id ? check : (opened ?? { result: null, state: "busy", of: id }));
@@ -37,7 +40,7 @@ export const rulesOf = (checked: Checked | null | undefined, plan: Pick<Plan, "p
 
 export const CHECKS_KEY = "plan-checks";
 const KEPT_VERSION = 1; // goes up when `Checked` changes its shape: an answer kept before that is not read
-type KeptChecks = { v: number; of: Record<string, { plan: string; result: Checked }> };
+type KeptChecks = { v: number; of: Record<string, { plan: string; result: Checked; at: number }> };
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /** The plan as storage gives it back, without grades: the same text before and after a reload. */
@@ -61,13 +64,13 @@ function writeChecks(storage: Store, of: KeptChecks["of"]): void {
   }
 }
 
-/** The last answer for plan `id`, when it was for the plan as it is now. */
-export function keptCheck(storage: Store, id: string, plan: Plan): Checked | null {
+/** The last answer for plan `id` and when it came, when it was for the plan as it is now. */
+export function keptCheck(storage: Store, id: string, plan: Plan): { result: Checked; at: number } | null {
   const kept = readChecks(storage)[id];
-  return kept?.result && kept.plan === asKept(plan) ? kept.result : null;
+  return kept?.result && kept.at && kept.plan === asKept(plan) ? { result: kept.result, at: kept.at } : null;
 }
 
-export const keepCheck = (storage: Store, id: string, plan: Plan, result: Checked) => writeChecks(storage, { ...readChecks(storage), [id]: { plan: asKept(plan), result } });
+export const keepCheck = (storage: Store, id: string, plan: Plan, result: Checked, at: number) => writeChecks(storage, { ...readChecks(storage), [id]: { plan: asKept(plan), result, at } });
 
 /** After a deletion: only the answers for the plans left stay. */
 export const forgetChecks = (storage: Store, left: readonly Pick<LocalPlan, "id">[]) => writeChecks(storage, Object.fromEntries(Object.entries(readChecks(storage)).filter(([id]) => left.some((p) => p.id === id))));

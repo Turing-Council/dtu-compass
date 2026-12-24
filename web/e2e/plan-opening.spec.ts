@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 import { linkOf, nameOf } from "./plan-helpers";
-import { A, checked, checks, openPlans, openYear1, pick, planOf, semester, YEAR1 } from "./plan-page";
+import { A, checked, checks, item, openPlans, openYear1, pick, planOf, semester, step, YEAR1 } from "./plan-page";
 
 // What moves when a plan opens (PLAN-05): the findings stand over the semesters, so an answer that comes late pushes them down.
 const MSC = planOf("Master", YEAR1.items, { programme: "msc-computer-science-and-engineering" });
@@ -49,6 +49,14 @@ const delay = (page: Page, wait: Promise<unknown>) =>
     if (isCheck(route.request().postData())) await wait;
     await route.fallback();
   });
+const noAnswer = (page: Page) => page.route("**/plan*", (r) => (isCheck(r.request().postData()) ? r.abort() : r.fallback()));
+/** Makes the kept answers of 24 December 2020. */
+const checkedLongAgo = (page: Page) =>
+  page.evaluate((at) => {
+    const kept = JSON.parse(localStorage.getItem("plan-checks")!);
+    for (const id in kept.of) kept.of[id].at = at;
+    localStorage.setItem("plan-checks", JSON.stringify(kept));
+  }, Date.UTC(2020, 11, 24, 12));
 const keptChecks = (page: Page) => page.evaluate(() => localStorage.getItem("plan-checks"));
 const findings = (page: Page) => page.locator("[data-check]");
 
@@ -88,16 +96,55 @@ for (const { name, ...use } of SIZES)
       expect(await tops(page)).toHaveLength(1);
     });
 
-    test("no answer: the plan is there, and says that it is not checked", async ({ page }) => {
+    test("no answer: what was found last time stays, and says from when it is (PLAN-05)", async ({ page }) => {
       await openYear1(page);
       await checked(page);
-      await page.route("**/plan", (r) => (isCheck(r.request().postData()) ? r.abort() : r.fallback()));
+      const found = await findings(page).count();
+      await checkedLongAgo(page);
+      await noAnswer(page);
       await page.reload();
+      await expect(checks(page).getByText("We can’t check your plan right now")).toBeVisible();
+      await expect(findings(page)).toHaveCount(found);
+      await expect(checks(page).getByText(/These findings are from the last check, 24 December 2020\.$/)).toBeVisible();
+      await expect(checks(page).getByRole("status")).toContainText("From the last check, 24 December 2020");
+      // By itself on the page, and beside the timetable: there the clash says it too.
+      const label = page.locator("[data-check]").getByText("From the last check, 24 December 2020");
+      await expect(label).toHaveCount(name === "phone" ? 1 : 0);
+      await page.goto("/plan?view=timetable");
+      await expect(label).toBeVisible();
+      await expect(checks(page)).toHaveCount(0);
+      // An answer takes the words away.
+      await page.unrouteAll();
+      await page.goto("/plan");
+      await checked(page);
+      await expect(page.getByText(/last check/)).toHaveCount(0);
+    });
+
+    test("no answer after a change: the findings say from when they are, and that the plan is another one now", async ({ page }) => {
+      await openYear1(page);
+      await checked(page);
+      await noAnswer(page);
+      await step(page, "00102", "Remove from plan");
+      await expect(checks(page).getByText(/from the last check, today \d\d:\d\d\. The plan has changed since\.$/)).toBeVisible();
+    });
+
+    test("no answer for a plan without problems: it says that the last check found none", async ({ page }) => {
+      await openPlans(page, [planOf("Good", [item("00101")], { ects_target: 5 })]);
+      await expect(checks(page).getByText("No problems found")).toBeVisible();
+      await checkedLongAgo(page);
+      await noAnswer(page);
+      await page.reload();
+      await expect(checks(page).getByText(/The last check, 24 December 2020, found no problems\.$/)).toBeVisible();
+      await expect(checks(page).getByText("No problems found")).toHaveCount(0);
+    });
+
+    test("no answer the first time: the plan is there, and says that it is not checked", async ({ page }) => {
+      await noAnswer(page);
+      await openYear1(page);
       await expect(semester(page, A)).toBeVisible();
       await expect(checks(page).getByText("We can’t check your plan right now")).toBeVisible();
       await expect(checks(page).getByRole("status")).toHaveText("Not checked");
       await expect(findings(page)).toHaveCount(0);
-      await expect(semester(page, A)).toBeVisible();
     });
 
     test("the first opening waits a moment for the answer, and draws the plan without it", async ({ page }) => {

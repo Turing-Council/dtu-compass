@@ -5,7 +5,7 @@ import { Signal } from "@/components/signal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Window, WindowFooter } from "@/components/ui/dialog";
-import { notAccepted } from "@/lib/plan-checks";
+import { notAccepted, notNow } from "@/lib/plan-checks";
 import type { CheckRow as Row, RowAction } from "@/lib/plan-rows";
 import { groupsText } from "@/lib/plan-rows";
 import { fill, plural } from "@/lib/plan-text";
@@ -17,13 +17,19 @@ const LINK = "hit-pad min-h-6 rounded-xs text-detail font-semibold text-link und
 const MOST = 4; // rows before "Show all"
 const TONE = { problem: "bad", warning: "warning", tip: "good" } as const;
 
+/** On a finding that stands by itself, while the server can't check the plan: from when it is. */
+function LastCheck({ from }: { from: string | null }) {
+  const { s } = usePlannerState();
+  return from && <p className="text-detail text-muted-foreground">{fill(s.lastCheck, { when: from })}</p>;
+}
+
 /**
  * "Plan checks" (PLAN-05): what the server found, the problems first, each with what can be done about it. One tip shows,
  * the others wait behind a button. On a phone a row is one line and opens a sheet (`onOpen`); what already stands over the
  * page there (`above`) is left out. `mine`: the plan can be changed.
  */
 export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks: CheckRows; wide: boolean; mine: boolean; above?: Row[]; onOpen: (row: Row) => void }) {
-  const { s, locale, check, checkAgain, connected } = usePlannerState();
+  const { s, locale, check, sharedKey, checkAgain, connected } = usePlannerState();
   const { plan } = useOpenPlan();
   const [allTips, setAllTips] = useState(false);
   const [all, setAll] = useState(false);
@@ -34,7 +40,9 @@ export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks:
   const shownTips = allTips ? tips : tips.slice(0, 1);
   const hidden = tips.length - shownTips.length;
   const tags = (["problem", "warning", "tip"] as const).map((kind) => ({ kind, n: kind === "tip" ? shownTips.length : main.filter((r) => r.kind === kind).length })).filter((x) => x.n);
-  const failed = check.state === "paused" || check.state === "offline" || check.state === "limited";
+  const failed = notNow(check);
+  const { from } = checks;
+  const old = from && [fill(checks.rows.length ? s.lastCheckFound : s.lastCheckClean, { when: from }), check.key !== sharedKey && s.lastCheckChanged].filter(Boolean).join(" ");
   const invalid = check.state === "invalid";
   const Item = wide ? CheckRow : ShortCheckRow;
 
@@ -83,6 +91,7 @@ export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks:
           ))}
           {!check.result && !failed && !invalid && <span className="text-detail text-muted-foreground">{s.checkingPlan}</span>}
           {(failed || invalid) && !check.result && <Badge>{s.notChecked}</Badge>}
+          {from && <span className="sr-only">{fill(s.lastCheck, { when: from })}</span>}
         </p>
         <div className="ml-auto flex gap-4 max-lg:hidden">{wide && toggles}</div>
       </div>
@@ -93,7 +102,7 @@ export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks:
             <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
               <p className="text-detail font-semibold lg:text-body">{s.cantCheck}</p>
               <p className="text-detail text-muted-foreground">
-                {connected ? s.cantCheckServer : s.cantCheckText} {rows.length > 0 && s.checksOld}
+                {connected ? s.cantCheckServer : s.cantCheckText} {old}
               </p>
             </div>
             <Button variant="secondary" size="sm" onClick={checkAgain}>
@@ -128,6 +137,7 @@ export function ProblemCard({ row, checks, mine, onOther }: { row: Row; checks: 
         <div className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
           <p className="text-body font-semibold">{row.short.title}</p>
           <p className="text-detail">{row.short.text}</p>
+          <LastCheck from={checks.from} />
         </div>
       </div>
       {mine && (out.length > 0 || row.fixes) && (
@@ -231,6 +241,7 @@ export function ClashPanel({ row, checks, mine }: { row: Row; checks: CheckRows;
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-body font-semibold">{row.fixes?.title ?? row.short.title}</h3>
           <p className="text-detail text-muted-foreground">{mine ? (row.fixes?.text ?? row.short.text) : row.short.text}</p>
+          <LastCheck from={checks.from} />
         </div>
       </div>
       {mine && <Fixes row={row} checks={checks} />}

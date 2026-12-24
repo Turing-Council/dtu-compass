@@ -5,13 +5,13 @@ import { Banner } from "@/components/banner";
 import { toast } from "@/components/toast";
 import { signInUrl } from "@/lib/call-tool";
 import { fill, type PlanMessage, planMessages, plural } from "@/lib/plan-text";
+import { checkedWhen } from "@/lib/plan-words";
 import { usePlannerState } from "./planner-context";
 import { aimFocus, planName } from "./focus";
 import { downloadPlan } from "./use-share";
 import { backToPlan, useSignedOut } from "./use-signed-out";
 
 const LINK = "hit-pad min-h-6 rounded-xs text-left font-semibold underline underline-offset-4 hover:no-underline";
-const clock = (at: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(at);
 
 /** A last change that did not hold. */
 const LOST: PlanMessage["key"][] = ["notSaved", "notSavedAccount", "refused", "conflict", "signedOut", "gone"];
@@ -22,7 +22,7 @@ const LOST: PlanMessage["key"][] = ["notSaved", "notSavedAccount", "refused", "c
  * yet, so this is the moment to say where the plan is kept.
  */
 export function PlanMessages({ empty }: { empty?: boolean }) {
-  const { s, prefix, plan, flags, sync, account, connected, check, local, openWindow, dirty } = usePlannerState();
+  const { s, w, locale, prefix, plan, flags, sync, account, connected, check, local, openWindow, dirty } = usePlannerState();
   const [closed, setClosed] = useState<string[]>([]);
   const open = account?.open ?? null;
   const signedOut = useSignedOut();
@@ -72,7 +72,7 @@ export function PlanMessages({ empty }: { empty?: boolean }) {
     if (key === "otherTab") return flags.otherTab === "kept" ? { text: s.b_otherTabText, action: button(s.openHistory, () => openWindow({ kind: "history" })), onClose: seen } : { text: s.b_otherTabPlain, onClose: seen };
     if (key === "gone" && flags.otherTab === "deleted") return { text: s.b_goneText, onClose: seen };
     if (key === "offline") {
-      const times = check.at && plan?.items.length ? fill(s.b_offlineChecks, { time: clock(check.at) }) : null;
+      const times = check.at && plan?.items.length ? fill(s.b_offlineChecks, { when: checkedWhen(w, check.at, new Date().getTime(), locale) }) : null;
       return { text: [open ? s.b_offlineAccount : s.b_offlineSafe, times, s.b_offlineNeeds].filter(Boolean).join(" ") };
     }
     return { text: s[`b_${key}Text`] };
