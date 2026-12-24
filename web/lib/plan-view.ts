@@ -30,11 +30,54 @@ export function summary(plan: Plan, local: LocalPlan, info: Info, checked: Check
   const terms = timeline(plan, plan.items.flatMap((i) => itemTerms(i, info)), local.until, local.summer);
   const ects = new Map<string, number>();
   if (checked) for (const r of checked.ects) ects.set(r.term, r.ects);
-  else for (const i of plan.items) for (const [t, n] of itemShares(i, info)) ects.set(t, (ects.get(t) ?? 0) + n);
+  else {
+    for (const i of plan.items) for (const [t, n] of itemShares(i, info)) ects.set(t, (ects.get(t) ?? 0) + n);
+    if (plan.thesis) ects.set(plan.thesis.start_term, (ects.get(plan.thesis.start_term) ?? 0) + plan.thesis.ects);
+  }
   const total = [...ects.values()].reduce((a, b) => a + b, 0);
   const semesters = terms.filter(isMain).length;
   return { terms, ects, total, semesters, goal: plan.ects_target * semesters };
 }
+
+/** A plan shows at most this many semesters by hand ("Add a semester"); one that holds more shows them all. */
+export const MAX_SEMESTERS = 8;
+
+/** The ECTS of the plan's degree: from its rules, else from the kind of programme ("BSc in …", "bsc-…"). Null when the plan says neither. */
+export function degreeTotal(plan: Pick<Plan, "programme">, rules: { total_ects: number } | null | undefined): number | null {
+  if (rules) return rules.total_ects;
+  const kind = /^(bsc|beng|msc)\b/i.exec(plan.programme ?? "")?.[1].toLowerCase();
+  return kind === "bsc" ? 180 : kind === "beng" ? 210 : kind === "msc" ? 120 : null;
+}
+
+/**
+ * The terms a plan's semesters show: all that hold something, `until` (a semester added by hand), and as many semesters
+ * as the degree takes (`total` ECTS, 30 each). July and August only when a course is there.
+ */
+export function planTerms(plan: Plan, info: Info, { total, until }: { total?: number | null; until?: string | null } = {}): string[] {
+  const first = isMain(plan.start_term) ? plan.start_term : addTerms(plan.start_term, period(plan.start_term) === "jan" ? -1 : -2);
+  let last = addTerms(first, 1);
+  for (let n = 1; n < Math.min((total ?? 0) / 30, MAX_SEMESTERS); n++) last = nextSemesterEnd(last);
+  const used = plan.items.flatMap((i) => itemTerms(i, info));
+  // The last semester is whole: with the three weeks after it.
+  for (const t of [until, plan.thesis?.start_term, ...used]) if (t && ordinal(t) >= ordinal(last)) last = isMain(t) ? addTerms(t, 1) : t;
+  return timeline(plan, [first, ...used], last, false);
+}
+
+/** First day of a term and the day its teaching is over, as [month, day], months from 0. The exams come after the 13 weeks. */
+const DAYS_OF: Record<string, [[number, number], [number, number]]> = {
+  autumn: [[8, 1], [11, 15]],
+  jan: [[0, 1], [1, 1]],
+  spring: [[1, 1], [4, 15]],
+  jun: [[5, 1], [6, 1]],
+  jul: [[6, 1], [7, 1]],
+  aug: [[7, 1], [8, 1]],
+};
+const passed = (term: string, now: Date, which: 0 | 1) => now >= new Date(Number(term.slice(0, 4)), ...DAYS_OF[period(term)][which]);
+
+/** Whether a term has begun: before that a course can only be planned. */
+export const termStarted = (term: string, now: Date) => passed(term, now, 0);
+/** Whether the teaching of a term is over: a course added there is one the student took. */
+export const teachingOver = (term: string, now: Date) => passed(term, now, 1);
 
 // --- semesters and terms ----------------------------------------------------------------------
 

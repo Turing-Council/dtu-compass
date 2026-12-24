@@ -14,7 +14,7 @@ export default async function PlanImportPage() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 md:py-10">
       <h1 className="text-h2">{t.plan.importTitle}</h1>
-      <PlanLoader s={t.plan.client} locale={locale} mode="import" />
+      <PlanLoader s={t.plan.client} w={t.plan.windows} locale={locale} mode="import" />
     </div>
   );
 }

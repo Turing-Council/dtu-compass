@@ -1,33 +1,19 @@
 "use client";
 
 import { AssistantLauncher, type AssistantStrings } from "@/components/assistant-launcher";
-import { useCallback, useRef, useState } from "react";
-import { useAccountPlans } from "@/components/plan/use-account-plans";
-import { useAddPlan } from "@/components/plan/use-add-plan";
-import { useCourseInfo } from "@/components/plan/use-course-info";
-import { useLocalPlans } from "@/components/plan/use-local-plans";
-import { useOnline } from "@/components/plan/use-online";
-import { usePlanCheck } from "@/components/plan/use-plan-check";
+import { useRef } from "react";
+import { PlannerProvider, usePlannerState } from "@/components/plan/planner-context";
+import { usePlanner } from "@/components/plan/use-planner";
 import { useSetupSteps } from "@/components/plan/use-setup-steps";
-import { useUndoKeys } from "@/components/plan/use-undo-keys";
-import {
-  canUndo,
-  commit,
-  current,
-  type LocalPlan,
-  MAX_PLANS,
-  nextOfferedTerm,
-  type Plan,
-  planChoices,
-  undo,
-} from "@/lib/plan";
+import { PlanWindows } from "@/components/plan/windows";
+import { nextOfferedTerm } from "@/lib/plan";
 import { Board } from "./board";
 import { ProgressCard } from "./programme";
 import type { Programme } from "@/lib/programme";
 import { Setup } from "./setup";
 import { type Check } from "@/lib/plan-checks";
 import { addCourseChange } from "@/lib/plan-changes";
-import { planNotes, plural, type S, termName } from "@/lib/plan-text";
+import { planNotes, plural, type S } from "@/lib/plan-text";
 import { BTN } from "./shared";
 import { AccountImport } from "./account-import";
 import { LINK_BTN, Toolbar } from "./toolbar";
@@ -35,50 +21,26 @@ import { ImportLink, Start } from "./new-plan";
 
 export type { Check };
 
-/** The planner (PLAN-01…12): plan store, undo/redo, checks, start options and export. `mode="import"`: /plan/import. */
-export default function Planner({ s, a: as, locale, mode, programmes, onReady }: { s: S; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; programmes: Programme[]; onReady?: () => void }) {
-  const [starting, setStarting] = useState(false);
-  const [said, say] = useState(""); // the live region: what an action just did (moves, removals, fixes)
-  const area = useRef<HTMLDivElement>(null);
-  const prefix = locale === "da" ? "/da" : "";
-  const tn = useCallback((t: string) => termName(t, locale), [locale]);
-  const closeStart = useCallback(() => setStarting(false), []);
-
-  const online = useOnline();
-  const local = useLocalPlans(onReady);
-  const { store, flags } = local;
-  const account = useAccountPlans({ s, mode, online, say, onOpened: closeStart });
-  const { acct, open, sync, dirty, load, loadAccount, leave } = account;
-  const setup = useSetupSteps(acct, open);
-
-  const inBrowser = store?.plans.find((p) => p.id === store.active) ?? null;
-  const active = open?.local ?? inBrowser;
-  const plan = active ? current(active) : null;
-  const { info, addInfo } = useCourseInfo(plan, online);
-  const { check, sharedKey } = usePlanCheck(plan, online);
-
-  const isOpen = !!open;
-  const setActive = useCallback(
-    (fn: (p: LocalPlan) => LocalPlan) => {
-      if (isOpen) account.update(fn);
-      else local.update(fn);
-    },
-    [isOpen], // eslint-disable-line react-hooks/exhaustive-deps -- `update` only calls a state setter
+/** The planner (PLAN-01…12): provides its state (components/plan/use-planner.ts) to the page and its windows. `mode="import"`: /plan/import. */
+export default function Planner({ s, w, a, locale, mode, programmes, onReady }: { s: S; w: S; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; programmes: Programme[]; onReady?: () => void }) {
+  const state = usePlanner({ s, w, locale, mode, programmes, onReady });
+  if (!state) return null; // the loader's placeholder stays until here
+  return (
+    <PlannerProvider value={state}>
+      <TodaysView a={a} mode={mode} />
+      <PlanWindows />
+    </PlannerProvider>
   );
-  const edit = useCallback((fn: (p: Plan) => Plan, label: string) => setActive((p) => commit(p, fn(current(p)), label, Date.now())), [setActive]);
-  useUndoKeys(setActive);
-  const { addPlan, claimTitle } = useAddPlan({ s, account, local, onAdded: closeStart });
+}
 
-  /** The switcher: a key from planChoices. */
-  function pick(key: string) {
-    if (!leave()) return;
-    if (key.startsWith("acct:")) return void load(key.slice(5));
-    account.close();
-    local.activate(key);
-  }
-
-  if (!store || acct === undefined) return null; // the loader's placeholder stays until here
-  const full = acct ? acct.plans.length >= acct.max : store.plans.length >= MAX_PLANS;
+/** Today's page, until the new one takes its place. "New plan" is the "create" window: it shows the start cards. */
+function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "import" }) {
+  const state = usePlannerState();
+  const { s, locale, prefix, tn, programmes, active, plan, info, addInfo, check, sharedKey, edit, say, said, setActive, account, store, flags, sync, dirty, full, addPlan } = state;
+  const { openWindow, closeWindow } = state;
+  const open = account?.open ?? null;
+  const area = useRef<HTMLDivElement>(null);
+  const setup = useSetupSteps(account, open);
 
   const note = (text: string) => <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{text}</p>;
   const notes = (
@@ -108,23 +70,24 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
   const accountImport = !flags.frozen && (
     <AccountImport
       s={s}
-      signedIn={!!acct}
+      signedIn={!!account}
       plans={store.plans}
       onImported={async (id) => {
-        await loadAccount();
-        if (leave()) await load(id);
+        if (!account) return;
+        await account.loadAccount();
+        if (account.leave()) await account.load(id);
       }}
-      onLink={local.link}
-      onRemove={local.drop}
-      onDiscard={local.discardBackup}
+      onLink={state.local.link}
+      onRemove={state.local.drop}
+      onDiscard={state.local.discardBackup}
     />
   );
 
   // Signed in, the assistant (AGT-06) with the open account plan as its page context.
-  const assistant = as && acct && <AssistantLauncher s={as} locale={locale} planId={open?.a.id} onEvent={account.onAssistant} />;
+  const assistant = as && account && <AssistantLauncher s={as} locale={locale} planId={open?.a.id} onEvent={account.onAssistant} />;
   // Signed in, "Get set up" (PLAN-08).
   const { steps } = setup;
-  const empty = !active || !plan || starting;
+  const empty = !active || !plan || state.window?.kind === "create";
   // The card goes away (dismissed, or its last step done): focus moves to the plan, not to <body>.
   const toPlan = () => (area.current ?? document.getElementById("start-import"))?.focus();
   const setupCard = steps?.next && (
@@ -156,7 +119,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
         {setupCard}
         {accountImport}
         {notes}
-        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} setup={!!setupCard} programmes={programmes} onCreate={addPlan} onCancel={active ? () => setStarting(false) : undefined} />
+        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} setup={!!setupCard} programmes={programmes} onCreate={addPlan} onCancel={active ? closeWindow : undefined} />
       </>
     );
   }
@@ -194,7 +157,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
                   className={LINK_BTN}
                   onClick={() => {
                     if (!open.undo) return;
-                    void account.undoAssistant(open.a.id, open.undo);
+                    void account?.undoAssistant(open.a.id, open.undo);
                     area.current?.focus(); // the bar goes away: focus stays in the plan
                   }}
                 >
@@ -204,7 +167,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
                   type="button"
                   className={BTN}
                   onClick={() => {
-                    account.dismissUndo();
+                    account?.dismissUndo();
                     area.current?.focus();
                   }}
                 >
@@ -229,15 +192,15 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
           active={active}
           plan={plan}
           prefix={prefix}
-          claimTitle={claimTitle}
-          onDeleteLocal={() => local.deletePlan(active.id)}
+          claimTitle={state.claimTitle}
+          onDeleteLocal={state.deletePlan}
           setActive={setActive}
           edit={edit}
-          onNew={() => setStarting(true)}
+          onNew={() => openWindow({ kind: "create" })}
           full={full}
-          choices={planChoices(store.plans, acct?.plans ?? [])}
-          pick={pick}
-          account={open && { saving: dirty, onDelete: account.remove }}
+          choices={state.choices}
+          pick={state.pick}
+          account={open && { saving: dirty, onDelete: state.deletePlan }}
           info={info}
           check={check}
           locale={locale}
@@ -257,7 +220,7 @@ export default function Planner({ s, a: as, locale, mode, programmes, onReady }:
           say={say}
           setView={(v) => setActive((p) => ({ ...p, ...v }))}
           tn={tn}
-          undo={{ can: canUndo(active), run: () => setActive(undo) }}
+          undo={{ can: state.canUndo, run: state.undo }}
         />
       </div>
     </>
