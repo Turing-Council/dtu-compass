@@ -12,7 +12,7 @@ import type { CourseHit } from "@/lib/api/client";
 import { ects, fill, fixed, percent, whenParts } from "@/lib/format";
 import { type GradeCounts, gradeView } from "@/lib/grades";
 import type { PartLabels } from "@/lib/i18n";
-import type { MetricLimits } from "@/lib/levels";
+import { level, type MetricLimits } from "@/lib/levels";
 
 /** The title in the reader's language. A short last word ("1", "II") stays with the word before it. */
 export const hitTitle = (c: Pick<CourseHit, "code" | "title_en" | "title_da">, locale: "en" | "da"): string =>
@@ -65,7 +65,7 @@ export function CourseCard({
   return (
     // Press (T29): the card shrinks only while its title link is pressed. On the li, not on the link: a scale on the link
     // would make it the containing block of its stretched ::after, and a press outside the title would lose the click.
-    <li className="relative flex min-w-0 flex-col rounded-xl border bg-card pt-1.5 pr-2 pb-3.5 pl-4 transition-[border-color,box-shadow,scale] duration-150 hover:border-input hover:shadow-low has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-ring has-[[data-card-link]:focus-visible]:ring-offset-2 has-[[data-card-link]:focus-visible]:ring-offset-background motion-safe:has-[[data-card-link]:active]:scale-[.985] lg:pt-2 lg:pb-4">
+    <li className="relative flex min-w-0 flex-col rounded-xl border bg-card pt-1.5 pr-2 pb-3.5 pl-4 transition-[border-color,box-shadow,scale] duration-150 hover:border-input hover:shadow-low has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-ring has-[[data-card-link]:focus-visible]:ring-offset-2 has-[[data-card-link]:focus-visible]:ring-offset-background motion-safe:has-[[data-card-link]:active]:scale-[.985] lg:min-h-64 lg:pt-2 lg:pb-4">
       <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
         {vt("code", <CourseCode code={c.code} />)}
         {c.ects != null && <span className="text-detail whitespace-nowrap text-muted-foreground tabular-nums">{ects(c.ects, labels.tag)} ECTS</span>}
@@ -105,14 +105,16 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
   const average = fixed(c.avg_grade, 1, tag);
   const pass = percent(c.pass_pct, tag);
   const word = <ComparedTag metric="avg_grade" value={c.avg_grade} sample={c.grade_students} limits={limits} labels={labels} hideNormal />;
+  // On a phone the number of answers is not there, so "Small sample" would not say what it belongs to: left out.
+  const few = level(limits, "workload", c.workload, c.votes) === "small_sample";
   const missing = view === "hidden" ? labels.hidden : view === "few" ? labels.few : labels.noGrades;
   const why = view === "hidden" ? labels.hiddenLong : view === "few" ? labels.few : labels.noGradesLong;
   return (
     <div className="mt-auto">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 lg:pt-3">
         <Rating value={c.rating} votes={c.votes} labels={labels} className="max-lg:hidden" />
-        <WorkloadTag value={c.workload} answers={c.votes} limits={limits} labels={labels} long look="flat" className="text-small" />
-        <p className="flex items-center gap-2 text-detail tabular-nums lg:hidden">
+        <WorkloadTag value={c.workload} answers={c.votes} limits={limits} labels={labels} long look="flat" className={few ? "max-lg:hidden" : undefined} />
+        <p className="flex items-center gap-2 text-detail tabular-nums max-lg:ml-auto lg:hidden">
           {view === "shown" ? (
             <>
               {word}

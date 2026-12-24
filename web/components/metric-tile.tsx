@@ -22,7 +22,7 @@ const COUNT = { avg_grade: "grades", pass_pct: "signUps", workload: "answers", r
 
 /**
  * One number of a course on a small card: how it compares with other courses at DTU, a scale with the needle at what is
- * usual, and how many people are behind it (UX-05). Without a value it says why.
+ * usual, and how many people are behind it (UX-05). Without a value it says why, and is only as high as its words.
  */
 export function MetricTile({
   metric,
@@ -54,7 +54,7 @@ export function MetricTile({
 }) {
   const { tag, tile } = labels;
   const grades = metric === "avg_grade" || metric === "pass_pct";
-  const missing: [string, string] | null =
+  const missing: [string, string?] | null =
     view === "hidden"
       ? [tile.hidden, tile.hiddenWhy]
       : view === "few"
@@ -62,7 +62,7 @@ export function MetricTile({
         : view === "pass_fail" && metric === "avg_grade"
           ? [tile.passFail, tile.passFailWhy]
           : value == null || view === "none"
-            ? [tile.none, grades ? tile.noGradesWhy : tile.noAnswersWhy]
+            ? [tile.none]
             : null;
   const l = level(limits, metric, value, sample);
   const usual = limits.find((x) => x.metric === metric);
@@ -70,7 +70,7 @@ export function MetricTile({
   const good = metric === "workload" ? l === "low" : l === "high";
   const bad = metric === "workload" ? l === "high" : l === "low";
   return (
-    <dl className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-3.5 lg:p-4", className)}>
+    <dl className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-3.5 lg:p-4", !missing && "min-h-43", className)}>
       <div className="flex min-h-5 items-center gap-1">
         <dt className="min-w-0 text-detail text-muted-foreground [overflow-wrap:anywhere]">{labels.metrics[metric]}</dt>
         {info && <dd className="flex shrink-0">{info}</dd>}
@@ -78,7 +78,7 @@ export function MetricTile({
       {missing || value == null ? (
         <>
           <dd className="font-heading text-card-title">{missing?.[0]}</dd>
-          <dd className="text-small text-muted-foreground">{missing?.[1]}</dd>
+          {missing?.[1] && <dd className="text-small text-muted-foreground">{missing[1]}</dd>}
         </>
       ) : (
         <>

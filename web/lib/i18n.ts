@@ -162,8 +162,6 @@ const en = {
       passFail: "No average",
       passFailWhy: "This course is pass or fail.",
       none: "Not yet",
-      noGradesWhy: "It comes after the first exam.",
-      noAnswersWhy: "It comes after the first evaluation.",
     },
     chart: {
       failed: "Failed",
@@ -1442,8 +1440,6 @@ const da: Dict = {
       passFail: "Intet gennemsnit",
       passFailWhy: "Kurset er bestået/ikke bestået.",
       none: "Ikke endnu",
-      noGradesWhy: "Det kommer efter den første eksamen.",
-      noAnswersWhy: "Det kommer efter den første evaluering.",
     },
     chart: {
       failed: "Ikke bestået",
