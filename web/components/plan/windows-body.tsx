@@ -29,7 +29,7 @@ import type { PlanWindow } from "./windows";
 /**
  * Draws the open window: it reads `usePlannerState().window` and wires the window's part, which itself knows nothing of
  * the planner. In a file of its own (windows.tsx loads it). A window that closes stays drawn until it is out
- * of sight, with the plan it was opened for.
+ * of sight, with the plan it was opened for; a press on it then does nothing (`open` is false), so nothing is kept twice.
  */
 export default function PlanWindowsBody() {
   const { window, closeWindow, windowFocus, plan } = usePlannerState();
@@ -57,7 +57,7 @@ function Create(props: WindowProps) {
   const { w, locale, programmes, addPlan, full } = usePlannerState();
   const [tooMany] = useState(full); // as it was when this opened: the new plan may be the fifth
   if (tooMany) return <Full {...props} then="create" plan={null} />;
-  return <PlanForm {...props} s={w} locale={locale} programmes={programmes} onCreate={(plan, until) => addPlan(plan, w.didCreate, until)} />;
+  return <PlanForm {...props} s={w} locale={locale} programmes={programmes} onCreate={(plan, until) => !props.open || addPlan(plan, w.didCreate, until)} />;
 }
 
 function Edit({ plan, ...props }: OfPlan) {
@@ -71,7 +71,7 @@ function Edit({ plan, ...props }: OfPlan) {
       plan={plan}
       account={!!account?.open}
       onSave={(change) => {
-        if (change) apply({ ...change, said: w.saved });
+        if (change && props.open) apply({ ...change, said: w.saved });
         props.onOpenChange(false);
       }}
     />
@@ -86,6 +86,7 @@ function Add({ plan, what, ...props }: OfPlan & { what: Extract<PlanWindow, { ki
   const codes = parts?.categories.filter((c) => c.kind === what.only).flatMap((c) => c.groups.flatMap((g) => g.codes)) ?? [];
   const term = termIn(what.term, locale);
   const add = (change: Change, said: string) => {
+    if (!props.open) return;
     apply({ ...change, said });
     props.onOpenChange(false);
   };
@@ -173,7 +174,7 @@ function Versions({ plan, ...props }: OfPlan) {
 }
 
 function Delete({ plan, ...props }: OfPlan) {
-  const { w, account, deletePlan, windowFocus } = usePlannerState();
+  const { w, active, account, deletePlan, windowFocus } = usePlannerState();
   const signedOut = useSignedOut();
   // The last plan is gone: its name is no longer there, the first visit's title is.
   const focus = () => {
@@ -182,6 +183,7 @@ function Delete({ plan, ...props }: OfPlan) {
   };
   const [name] = useState(plan.title || w.untitled); // the next plan is open while this one goes away
   const [where] = useState<"account" | "browser">(account?.open ? "account" : "browser");
+  const [id] = useState(active?.id ?? "");
   return (
     <DeletePlan
       {...props}
@@ -190,7 +192,8 @@ function Delete({ plan, ...props }: OfPlan) {
       name={name}
       where={where}
       onDelete={async () => {
-        const gone = await deletePlan();
+        if (!props.open) return;
+        const gone = await deletePlan(id);
         toast(gone === true ? { kind: "done", text: fill(w.deleted, { name }) } : { kind: "problem", text: gone === "signedOut" ? signedOut() : w.deleteFailed });
       }}
     />

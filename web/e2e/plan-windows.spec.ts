@@ -356,6 +356,41 @@ test.describe("the plans menu", () => {
     await expect(nameOf(page, "One")).toBeVisible();
   });
 
+  test("a window belongs to its plan: when another one opens, because the plan went in another tab, it closes (PLAN-01)", async ({ page, context }) => {
+    await openPlans(page, [planOf("A", [item("00101")]), planOf("B", [item("00102", AUTUMN, { status: "passed", grade: 7 })])]);
+    const other = await context.newPage();
+    await other.goto("/plan");
+    /** Deletes the first plan in the other tab, as that tab would write it. */
+    const deleteThere = () =>
+      other.evaluate(() => {
+        const store = JSON.parse(localStorage.getItem("plans")!);
+        store.plans.shift();
+        store.active = store.plans[0].id;
+        localStorage.setItem("plans", JSON.stringify(store));
+      });
+    await pressIn(page, "A", "Delete this plan");
+    await expect(page.getByRole("alertdialog", { name: "Delete “A”?" })).toBeVisible();
+    await deleteThere();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect((await kept(page)).map((p) => p.title)).toEqual(["B"]);
+  });
+
+  test("the switches of Share are off for a plan they were not switched on for (SHR-01)", async ({ page, context }) => {
+    await openPlans(page, [planOf("A", [item("00101", AUTUMN, { status: "passed", grade: 7 })]), planOf("B", [item("00102", AUTUMN, { status: "passed", grade: 7 })])]);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await page.getByRole("switch", { name: "Show my grades" }).click();
+    const other = await context.newPage();
+    await other.goto("/plan");
+    await other.evaluate(() => {
+      const store = JSON.parse(localStorage.getItem("plans")!);
+      localStorage.setItem("plans", JSON.stringify({ ...store, active: "p1", plans: store.plans.slice(1) }));
+    });
+    await expect(page.getByRole("dialog", { name: "Share this plan" })).toHaveCount(0);
+    await expect(nameOf(page, "B")).toBeVisible();
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(page.getByRole("switch", { name: "Show my grades" })).not.toBeChecked();
+  });
+
   test("switch and copy; the downloaded file says what is passed and holds no grade (PLAN-01)", async ({ page }) => {
     await openPlans(page, [planOf("First", [item("00101", AUTUMN, { status: "passed", grade: 7 })]), planOf("Second", [])]);
     await pressIn(page, "First", "Second");

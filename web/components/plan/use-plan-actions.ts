@@ -33,7 +33,7 @@ export function usePlanActions() {
       return true;
     }
     const id = key.slice(5);
-    if (state.account?.open?.a.id === id) return state.deletePlan();
+    if (state.account?.open?.a.id === id) return state.deletePlan(id);
     const r = await call("/api/v1/delete_plan", { plan_id: id });
     if (r.status === 401) return "signedOut";
     if (r.status !== 200 && r.status !== 404) return false;
