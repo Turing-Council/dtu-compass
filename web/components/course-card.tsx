@@ -138,27 +138,28 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
           )}
         </p>
       </div>
-      <div className="mt-1 flex h-[4.5rem] items-end justify-between gap-3 border-t pt-2 max-lg:hidden">
+      <div className="mt-1 flex min-h-[4.5rem] items-end justify-between gap-3 border-t pt-2 max-lg:hidden">
         {view === "shown" ? (
           <>
             {counts && <GradeBars counts={counts} labels={labels} />}
             <div title={students} className="ml-auto flex flex-col items-end text-right tabular-nums">
-              <p className="flex items-center gap-2">
+              <p className="flex flex-wrap items-center justify-end gap-x-2">
                 {word}
-                <span className="text-number-sm">{average}</span>
+                <span className="text-number-sm whitespace-nowrap">{average}</span>
               </p>
-              <p className="text-small text-muted-foreground">{pass ? fill(labels.averagePass, { n: pass }) : labels.average}</p>
+              <p className="text-small whitespace-nowrap text-muted-foreground">{pass ? fill(labels.averagePass, { n: pass }) : labels.average}</p>
             </div>
           </>
         ) : view === "pass_fail" ? (
           <>
-            <p className="text-detail whitespace-nowrap text-muted-foreground">{labels.passFail}</p>
+            {/* On a narrow card the words wrap and the tag goes above the number, which keeps its line and its label. */}
+            <p className="text-detail text-muted-foreground">{labels.passFail}</p>
             <div title={students} className="flex flex-col items-end text-right tabular-nums">
-              <p className="flex items-center gap-2 whitespace-nowrap">
+              <p className="flex flex-wrap items-center justify-end gap-x-2">
                 {word}
-                <span className="text-number-sm">{pass}</span>
+                <span className="text-number-sm whitespace-nowrap">{pass}</span>
               </p>
-              <p className="text-small text-muted-foreground">{labels.pass}</p>
+              <p className="text-small whitespace-nowrap text-muted-foreground">{labels.pass}</p>
             </div>
           </>
         ) : (
