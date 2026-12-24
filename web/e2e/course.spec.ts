@@ -357,6 +357,7 @@ test.describe("add to plan", () => {
       await page.getByRole("dialog", { name: "00100 is in your plan" }).getByRole("button", { name: "Remove from plan" }).click();
       await expect(button(page, "In your plan")).toHaveCount(0);
       await expect(page.getByRole("dialog", { name: "00100 is in your plan" })).toHaveCount(0);
+      await expect(page.locator("#main")).toBeFocused(); // its button is gone too: not back to the top of the page (UX-01)
       expect(await itemsIn(page)).toEqual([]);
       await button(page, "Undo").click();
       await expect(button(page, "In your plan")).toHaveAttribute("aria-expanded", "false");
