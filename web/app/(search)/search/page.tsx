@@ -105,14 +105,14 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const [word, courses] = await Promise.all([firstWord(q), popular()]);
   return (
     <Page data={{ ...data, heading: fill(f.noMatch, { q }) }} bad={badFilters} i18n={i18n}>
-      <div className="flex flex-col gap-8 lg:gap-12">
+      <div className="flex flex-col gap-8 pt-4 lg:gap-12 lg:pt-6">
         <div className="flex flex-col items-start gap-2">
           <h1 id="list-title" tabIndex={-1} className="text-section outline-none [overflow-wrap:anywhere]">
             {fill(f.noMatch, { q })}
           </h1>
           <p className="text-body text-muted-foreground">{f.noMatchHint}</p>
           {word && (
-            <a href={parts.base + searchHref({ q: [word] })} className={`${buttonVariants()} mt-2.5 max-w-full max-lg:w-full`}>
+            <a href={parts.base + searchHref({ q: [word] })} className={`${buttonVariants({ variant: "secondary" })} mt-2.5 max-w-full max-lg:border-primary max-lg:bg-primary max-lg:text-primary-foreground`}>
               <span className="truncate">{fill(f.searchFor, { word })}</span>
             </a>
           )}
@@ -160,8 +160,9 @@ function Page({ data, bad, i18n, children }: { data: Data; bad: number; i18n: I1
   );
 }
 
-const Columns = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-col gap-4 lg:-mt-1 lg:flex-row lg:gap-5">
+/** `flush`: the parent has the right distance already. */
+const Columns = ({ flush, children }: { flush?: boolean; children: ReactNode }) => (
+  <div className={`flex flex-col gap-4 lg:flex-row lg:gap-5 ${flush ? "" : "lg:-mt-1"}`}>
     <FilterColumn />
     {children}
   </div>
@@ -179,10 +180,10 @@ function List({ state, items, next, i18n }: { state: SearchState; items: Found; 
 function Nothing({ ways, i18n }: { ways: Awaited<ReturnType<typeof waysOut>>; i18n: I18n }) {
   const { t, href } = i18n;
   const f = t.find;
-  const look = `${buttonVariants({ variant: "secondary" })} w-full h-auto! min-h-(--control-md) py-2 whitespace-normal!`;
+  const look = `${buttonVariants({ variant: "secondary" })} w-full h-auto! min-h-12.5 py-2 lg:min-h-(--control-md) whitespace-normal!`;
   return (
     <div className="flex flex-col gap-2 rounded-xl border bg-card p-4 lg:p-8">
-      <h2 className="text-card-title lg:text-section">{f.nothing}</h2>
+      <h2 className="text-section">{f.nothing}</h2>
       <p className="text-body text-muted-foreground">{f.nothingHint}</p>
       <ul className="flex flex-col gap-3 pt-2.5 lg:max-w-100">
         {ways.map((w) => (
@@ -212,7 +213,7 @@ async function Basket({ state, bad, data, i18n }: { state: SearchState; bad: num
   const page = (total: number, children: ReactNode, filters = false) => (
     <Page data={{ ...data, state, total, heading }} bad={bad} i18n={i18n}>
       <BasketHead add={t.searchWindow} filters={filters} />
-      {children}
+      <div className="flex flex-col gap-4 lg:-mt-1 lg:gap-5">{children}</div>
     </Page>
   );
   // A list of unknown codes (422) is a list with nothing in it, not a fault of the page.
@@ -252,7 +253,7 @@ async function Basket({ state, bad, data, i18n }: { state: SearchState; bad: num
       {ignored.length > 0 && <LeftOut codes={ignored} />}
       {weak && <Banner title={f.weak}>{f.weakHint}</Banner>}
       <Unlocked key={`${state.like.join()}-${not.join()}`} courses={opened} />
-      <Columns>
+      <Columns flush>
         <Results>{res.items.length ? <List state={state} items={res.items} next={res.next_cursor} i18n={i18n} /> : <Nothing ways={ways} i18n={i18n} />}</Results>
       </Columns>
     </>,

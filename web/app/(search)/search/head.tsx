@@ -150,8 +150,8 @@ export function BasketHead({ add, filters }: { add: SearchStrings; filters: bool
       <div className="flex flex-wrap items-center gap-2">
         {filters && <FiltersButton />}
         <Chips chips={chips} label={s.list} />
-        <button ref={button} type="button" data-js="" disabled={full} title={full ? s.full : undefined} aria-haspopup="dialog" onClick={load} className={`${chipClass()} font-semibold!`}>
-          <PlusIcon aria-hidden strokeWidth={1.75} />
+        <button ref={button} type="button" data-js="" disabled={full} title={full ? s.full : undefined} aria-haspopup="dialog" onClick={load} className={`${chipClass()} gap-2! px-4! font-semibold!`}>
+          <PlusIcon aria-hidden strokeWidth={1.75} className="size-5!" />
           {s.add}
         </button>
         <ChangeLink make={(): SearchState => ({})} onPress={() => keepBasket([])} then={toHeading} className={`${CLEAR} px-1`}>
@@ -170,7 +170,7 @@ export function NoteBar({ children, action }: { children: ReactNode; action: Rea
       <Info aria-hidden strokeWidth={1.75} className="size-5 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col lg:flex-row lg:items-center lg:justify-between lg:gap-5">
         <p className="font-semibold">{children}</p>
-        <div className="flex items-center max-lg:-mb-3.5 max-lg:min-h-11">{action}</div>
+        <div className="flex items-center max-lg:mt-2 max-lg:-mb-3 max-lg:min-h-11">{action}</div>
       </div>
     </div>
   );
