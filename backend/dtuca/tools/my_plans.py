@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
+from dtuca.catalogue.curricula import served
 from dtuca.catalogue.snapshot import DataAsOf, Snapshot
 from dtuca.db import models as m
 from dtuca.domain.plan import (
@@ -351,8 +352,13 @@ def _whole(target: float) -> int:
     return int(target)
 
 
+def _known_programme(snap: Snapshot, code: str) -> bool:
+    """A study line, or a programme with rules: DTU's course pages do not name every one of them."""
+    return code in snap.study_lines or code in served(snap)
+
+
 def _check_programme(snap: Snapshot, code: str | None) -> None:
-    if code and code not in snap.study_lines:
+    if code and not _known_programme(snap, code):
         raise ToolError(
             "unknown_programme",
             f"{code!r} is not a study line.",
@@ -1025,7 +1031,7 @@ def _apply(snap: Snapshot, doc: Doc, ops: list[Op]) -> Applied:
             doc,
             ops,
             known_code=lambda c: c in snap.all_codes,
-            known_programme=lambda c: c in snap.study_lines,
+            known_programme=lambda c: _known_programme(snap, c),
             span_of=lambda c: (o.span_periods if (o := snap.latest.get(c)) else None) or 1,
             takes_thesis=lambda programme: takes_thesis(snap, programme),
         )

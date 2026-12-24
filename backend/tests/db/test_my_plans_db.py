@@ -7,11 +7,13 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from catalogue.factories import offering, snapshot
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from db.signin import BOTH, PROGRAMME, add_plan, call, ctx_for, make_snapshot, make_user
 from dtuca import auth
+from dtuca.catalogue.curricula import curriculum_codes, load_curricula
 from dtuca.catalogue.snapshot import Snapshot
 from dtuca.db import models as m
 from dtuca.tools import registry as reg
@@ -67,6 +69,24 @@ async def new_plan(snap: Snapshot, f: sessionmaker[Session], token: str, **kw: A
 
 def op_from(fix: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in fix.items() if v is not None}
+
+
+async def test_a_programme_with_rules_needs_no_study_line(
+    factory: sessionmaker[Session], me: tuple[UUID, str]
+) -> None:
+    """DTU's course pages name no study line for Design and Innovation, but we have its rules."""
+    _, tok = me
+    code = "msc-design-and-innovation"
+    snap = snapshot(*map(offering, curriculum_codes(load_curricula()[code])), release_id=9)
+    assert not snap.study_lines
+    p = await new_plan(snap, factory, tok, programme=code)
+    for version, programme in enumerate(("", code), 1):  # "" takes it out
+        op = {"type": "set_meta", "programme": programme}
+        await call(snap, factory, tok, "edit_plan", plan_id=p, ops=[op], expect_version=version)
+        assert plan_row(factory, p).programme_code == (programme or None)
+    out = await call(snap, factory, tok, "get_plan", plan_id=p)
+    assert out["requirements"]["programme"] == code
+    assert (await call(snap, factory, tok, "update_me", programme=code))["programme"] == code
 
 
 # --- get_me / update_me ------------------------------------------------------------------------
