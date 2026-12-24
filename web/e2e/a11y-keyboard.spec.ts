@@ -39,22 +39,23 @@ test.describe("keyboard", () => {
     expect(await page.evaluate(() => !!document.activeElement?.closest("main"))).toBe(true); // not back in the header
   });
 
-  const LANGS = [
-    { lang: "English", path: "/search", skip: "Skip to content", filters: "Filters", autumn: "Autumn", show: /^Show \d+ course/ },
-    { lang: "Danish", path: "/da/search", skip: "Gå til indhold", filters: "Filtre", autumn: "Efterår", show: /^Vis \d+ kurs/ },
-  ];
+  const LANGS = {
+    English: { path: "/search", skips: { main: "Skip to content", results: "Skip to the courses" }, filters: "Filters", autumn: "Autumn", show: /^Show \d+ course/ },
+    Danish: { path: "/da/search", skips: { main: "Gå til indhold", results: "Gå til kurserne" }, filters: "Filtre", autumn: "Efterår", show: /^Vis \d+ kurs/ },
+  };
   for (const [device, size] of [["computer", { width: 1280, height: 800 }], ["phone", { width: 390, height: 844 }]] as const)
-    for (const { lang, path, skip, filters, autumn, show } of LANGS)
-      test(`skip link: it is no step for Back, which takes back the filter that was chosen after it (${device}, ${lang})`, async ({ page }) => {
+    for (const [lang, to] of [["English", "main"], ["English", "results"], ["Danish", "main"], ["Danish", "results"]] as const)
+      test(`skip link to #${to}: it is no step for Back, which takes back the filter that was chosen after it (${device}, ${lang})`, async ({ page }) => {
+        const { path, skips, filters, autumn, show } = LANGS[lang];
         await page.setViewportSize(size);
         await page.goto(path, { waitUntil: "networkidle" });
         const courses = () => page.locator("[data-card-link]").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
         const all = await courses();
         const title = await page.locator("#list-title").innerText();
+        await page.getByRole("link", { name: skips[to] }).press("Enter");
+        await expect(page.locator(`#${to}`)).toBeFocused();
         await page.keyboard.press("Tab");
-        await expect(page.getByRole("link", { name: skip })).toBeFocused();
-        await page.keyboard.press("Enter");
-        await expect(page.locator("main")).toBeFocused();
+        expect(await page.evaluate((id) => !!document.activeElement?.closest(`#${id}`), to)).toBe(true);
         const onPhone = device === "phone";
         if (onPhone) await page.getByRole("button", { name: filters, exact: true }).click();
         const box = (onPhone ? page.getByRole("dialog", { name: filters }) : page).getByRole("checkbox", { name: autumn });

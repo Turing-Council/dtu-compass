@@ -51,7 +51,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {sentry && <meta name="sentry" content={sentry} />}
       </head>
       <body className="flex min-h-full flex-col">
-        <SkipLink className="sr-only z-50 rounded-md bg-primary font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-2">
+        <SkipLink to="main" className="sr-only z-50 rounded-md bg-primary font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-2">
           {t.skip}
         </SkipLink>
         <JsonLd data={organizationLd(SITE)} />
