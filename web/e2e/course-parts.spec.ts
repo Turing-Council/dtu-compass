@@ -80,6 +80,9 @@ test("pass or fail: Low and High stand beside the pass rate, and on a phone it i
   const row = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^Example of a pass or fail course/ }), hasNot: page.getByRole("button") });
   await expect(cardOf(page, "00007").getByText("Low", { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(row.getByText("Low", { exact: true })).toHaveCount(1);
+  const average = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Example course nobody finds special" }), hasNot: page.getByRole("button") }).getByText("8.1", { exact: true });
+  const look = (el: Locator) => el.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight, getComputedStyle(e).color]);
+  expect(await look(row.getByText("82%", { exact: true }))).toEqual(await look(average)); // as strong as an average in the list too
   await expect(cardOf(page, "00001").getByText(/^(Low|Normal|High)$/).filter({ visible: true })).toHaveCount(0); // 94% is usual: no word
   await page.setViewportSize({ width: 390, height: 900 });
   await expect(cardOf(page, "00007").getByText("Low", { exact: true }).filter({ visible: true })).toHaveCount(1);
@@ -110,4 +113,23 @@ test("cards in one row: same height, with the rating and the grades at the same 
   );
   expect(at[1]).toEqual(at[0]);
   expect(at[2]).toEqual(at[0]);
+});
+
+test("pass or fail on a computer: the words on the left stay on one line beside a small sample, in both languages", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/styleguide");
+  for (const [save, left, right, below] of [
+    ["Save 00008", "Pass or fail", "Small sample", "pass"],
+    ["Gem 00008", "Bestået/ikke bestået", "Lille stikprøve", "består"],
+  ]) {
+    const card = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: save, exact: true }) });
+    await card.evaluate((e: HTMLElement) => (e.style.width = "305px")); // three beside the filters
+    const words = card.getByText(left, { exact: true });
+    expect((await words.boundingBox())!.height).toBeLessThan(24);
+    const tag = (await card.getByText(right, { exact: true }).filter({ visible: true }).boundingBox())!;
+    const box = (await words.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(tag.x); // and do not lie on the other side
+    const pass = (await card.getByText(below, { exact: true }).filter({ visible: true }).boundingBox())!;
+    expect(pass.y).toBeGreaterThanOrEqual(tag.y + tag.height - 4);
+  }
 });

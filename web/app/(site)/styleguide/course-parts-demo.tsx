@@ -78,6 +78,7 @@ const NEW: CourseHit = { ...HIT, ...NONE, code: "00002", title_en: "A new exampl
 const HIDDEN: CourseHit = { ...HIT, ...NONE, code: "00003", title_en: "Example of a small advanced course with a long title that needs two lines and more", grade_state: "hidden", votes: 12, workload: 3.4, rating: 4.4, level: ["MSc"] };
 const NORMAL: CourseHit = { ...HIT, code: "00004", title_en: "Example course nobody finds special", avg_grade: 8.1, pass_pct: 93, workload: 3.4, offered_periods: ["autumn", "spring"], slots: [], schedule_groups: [] };
 const PASS_LOW: CourseHit = { ...PASS_FAIL, code: "00007", title_en: "Example of a pass or fail course with a long title that needs two lines", pass_pct: 82, votes: 4, rating: 5 };
+const PASS_FEW: CourseHit = { ...PASS_FAIL, code: "00008", title_en: "Example of a pass or fail course with few students", pass_pct: 100, grade_students: 14 };
 const FEW: CourseHit = { ...HIT, code: "00005", title_en: "Example with few students", avg_grade: 9.8, grade_students: 18, votes: 9, workload: 2.5 };
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
@@ -302,6 +303,7 @@ export function CoursePartsDemo({ labels, id }: { labels: PartLabels; /** Unique
           <CourseCard {...card} c={HIDDEN} corner={corner("00003")} />
           <CourseCard {...card} c={NORMAL} counts={{ "-3": 5, "00": 30, "02": 40, "4": 90, "7": 200, "10": 180, "12": 90 }} corner={corner("00004")} because="Most like 00001" />
           <CourseCard {...card} c={PASS_LOW} corner={corner("00007")} because="Most like 00001" />
+          <CourseCard {...card} c={PASS_FEW} corner={corner("00008")} />
           <CourseCard {...card} c={FEW} corner={corner("00005")} foot={<span className="text-small">A row of buttons</span>} />
         </ul>
       </Part>

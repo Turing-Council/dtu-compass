@@ -8,7 +8,7 @@ import { LinkPending } from "@/components/link-pending";
 import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
 import { WorkloadTag } from "@/components/workload-tag";
 import type { CourseHit } from "@/lib/api/client";
-import { fill, fixed, percent } from "@/lib/format";
+import { fixed, percent } from "@/lib/format";
 import { gradeView } from "@/lib/grades";
 import type { PartLabels } from "@/lib/i18n";
 import type { MetricLimits } from "@/lib/levels";
@@ -49,8 +49,8 @@ export function CourseRow({
   const { tag } = labels;
   const vt = (part: "code" | "title", node: ReactNode) => (transitionName ? <CourseTransition code={c.code} part={part}>{node}</CourseTransition> : node);
   const view = gradeView({ state: c.grade_state, students: c.grade_students, avg_grade: c.avg_grade, pass_pct: c.pass_pct }, minStudents);
-  const pass = percent(c.pass_pct, tag);
-  const word = { shown: null, pass_fail: fill(labels.passShare, { n: pass ?? "" }), few: labels.fewShort, hidden: labels.hiddenShort, none: labels.new }[view];
+  const metric = view === "shown" ? "avg_grade" : view === "pass_fail" ? "pass_pct" : null;
+  const word = view === "few" ? labels.fewShort : view === "hidden" ? labels.hiddenShort : labels.new;
   return (
     <li
       aria-current={here ? "true" : undefined}
@@ -83,19 +83,17 @@ export function CourseRow({
                   <WorkloadTag value={c.workload} answers={c.votes} limits={limits} labels={labels} look="flat" />
                 )}
               </span>
-              <span title={view === "shown" || view === "pass_fail" ? basedOn(c.grade_students, labels.chart.students, labels) : undefined} className="flex items-center gap-1.5 lg:min-w-24 lg:justify-end">
-                {view === "shown" ? (
+              <span title={metric ? basedOn(c.grade_students, labels.chart.students, labels) : undefined} className="flex items-center gap-1.5 lg:min-w-24 lg:justify-end">
+                {metric ? (
                   <>
-                    <ComparedTag metric="avg_grade" value={c.avg_grade} sample={c.grade_students} limits={limits} labels={labels} hideNormal look="flat" />
-                    <span className="text-course">
-                      {fixed(c.avg_grade, 1, tag)} <span className="sr-only">{labels.average}</span>
+                    <ComparedTag metric={metric} value={c[metric]} sample={c.grade_students} limits={limits} labels={labels} hideNormal look="flat" />
+                    <span className="whitespace-nowrap">
+                      <span className="text-course">{metric === "pass_pct" ? percent(c.pass_pct, tag) : fixed(c.avg_grade, 1, tag)}</span>{" "}
+                      <span className={metric === "pass_pct" ? "text-small text-muted-foreground" : "sr-only"}>{metric === "pass_pct" ? labels.pass : labels.average}</span>
                     </span>
                   </>
                 ) : (
-                  <>
-                    {view === "pass_fail" && <ComparedTag metric="pass_pct" value={c.pass_pct} sample={c.grade_students} limits={limits} labels={labels} hideNormal look="flat" />}
-                    <span className="text-detail text-muted-foreground">{word}</span>
-                  </>
+                  <span className="text-detail text-muted-foreground">{word}</span>
                 )}
               </span>
             </div>

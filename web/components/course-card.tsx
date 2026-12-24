@@ -157,13 +157,14 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
           </>
         ) : view === "pass_fail" ? (
           <>
-            <p className="pb-1 text-detail text-muted-foreground">{labels.passFail}</p>
-            <p title={students} className="flex items-center gap-2 tabular-nums">
-              {word}
-              <span>
-                <span className="text-number-sm">{pass}</span> <span className="text-small text-muted-foreground">{labels.pass}</span>
-              </span>
-            </p>
+            <p className="text-detail whitespace-nowrap text-muted-foreground">{labels.passFail}</p>
+            <div title={students} className="flex flex-col items-end text-right tabular-nums">
+              <p className="flex items-center gap-2 whitespace-nowrap">
+                {word}
+                <span className="text-number-sm">{pass}</span>
+              </p>
+              <p className="text-small text-muted-foreground">{labels.pass}</p>
+            </div>
           </>
         ) : (
           <p className="self-center text-detail text-muted-foreground">{why}</p>
