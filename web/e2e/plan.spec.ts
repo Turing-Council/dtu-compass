@@ -131,7 +131,7 @@ test.describe("planner", () => {
   });
 
   test("a mouse drags a course to another period of the same semester (PLAN-02)", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize({ width: 1440, height: 1300 }); // January is away from the edge, where a drag scrolls the page
     await openPlans(page, [planOf("Periods", [item("00102")])]);
     const january = semester(page, A).getByRole("region", { name: "January, 3 weeks" });
     await expect(january.getByRole("button", { name: new RegExp(`^Add 3-week course ?, January ${YEAR + 1}$`) })).toBeVisible();
