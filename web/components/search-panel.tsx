@@ -74,6 +74,8 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
   /** The words Enter was pressed with, while their answer is on its way. */
   const [going, setGoing] = useState(false);
   const leaving = useRef(false);
+  /** Adding: the question Enter was pressed on before its answer was there. */
+  const entered = useRef("");
   const leave = (on: boolean) => {
     leaving.current = on;
     setGoing(on);
@@ -84,6 +86,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
     addEventListener("pageshow", back);
     return () => {
       leaving.current = false; // the window closed, or another page opened: stay there
+      entered.current = "";
       removeEventListener("pageshow", back);
     };
   }, []);
@@ -405,6 +408,18 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
         } else if (e.key === "Enter" && active >= 0) {
           e.preventDefault();
           document.getElementById(`${id}-${active}`)?.click();
+        } else if (e.key === "Enter" && pick && key) {
+          // Faster than the answer: the course is taken when it comes, if there is no doubt which one is meant.
+          e.preventDefault();
+          entered.current = key;
+          void ask().then((res) => {
+            // Typing on asks another question, and Esc takes this one back.
+            if (!res || entered.current !== key || latest.current !== key) return;
+            const fit = res.rows.find((r) => r.code === words.toUpperCase()) ?? (res.total === 1 ? res.rows[0] : undefined);
+            if (fit && !pick.has.includes(fit.code)) pick.onPick(fit.code);
+          });
+        } else if (e.key === "Escape") {
+          entered.current = "";
         }
       },
     } as const,

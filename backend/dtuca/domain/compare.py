@@ -8,7 +8,7 @@ Here, and not in the web app, so an assistant says the same words.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from dtuca.domain.metrics import Level, LevelMetric, level, shown
 from dtuca.domain.terms import Period
@@ -31,6 +31,8 @@ class Compared:
 class InShort:
     en: str
     da: str
+    # The numbers a sentence names courses for: those courses are not the same there.
+    named: tuple[LevelMetric, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +159,7 @@ def in_short(courses: Sequence[Compared]) -> InShort | None:
                 InShort(
                     f"{_list(leaders, 'and')} {have} {w.best_en}.",
                     f"{_list(leaders, 'og')} har {w.best_da}.",
+                    (w.metric,),
                 )
             )
     if len(same) == 1:
@@ -175,4 +178,5 @@ def in_short(courses: Sequence[Compared]) -> InShort | None:
     told = [f for f in facts if f][:MAX_SENTENCES]
     if not told:
         return None
-    return InShort(" ".join(f.en for f in told), " ".join(f.da for f in told))
+    en, da = " ".join(f.en for f in told), " ".join(f.da for f in told)
+    return InShort(en, da, tuple(m for f in told for m in f.named))

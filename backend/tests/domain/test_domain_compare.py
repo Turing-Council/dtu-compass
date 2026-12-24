@@ -132,6 +132,16 @@ def test_teaching_names_courses_that_share_a_period_together() -> None:
     )
 
 
+def test_it_says_which_numbers_it_names_courses_for() -> None:
+    # The page never calls such a line "the same". A third fact that is not told is not named.
+    told = in_short([course("A", 9.0, 2.5, 99), course("B", 7.0, 3.5, 60)])
+    assert told is not None
+    assert told.named == ("avg_grade", "workload")
+    alike = in_short([course("A", 7.0, 3.0, 90), course("B", 7.0, 3.0, 90, ("spring",))])
+    assert alike is not None
+    assert alike.named == ()
+
+
 def test_nothing_to_say() -> None:
     assert in_short([course("A"), course("B")]) is None  # same period, no numbers
     assert in_short([course("A", 7.0, 3.0, 90)]) is None  # one course
