@@ -13,6 +13,7 @@ import { courseLine, namedCourses, newId, PLAN_WRITES, plainText, type Problem, 
 import { callTool, readTool, signInUrl } from "@/lib/call-tool";
 import { fill } from "@/lib/format";
 import type { MetricLimits } from "@/lib/levels";
+import { tellHeader } from "@/lib/me";
 import type { AssistantStrings, PanelProps } from "./assistant-launcher";
 import { rubberBand } from "./motion/math";
 import { REDUCED, useMedia, WIDE } from "./motion/use-media";
@@ -24,6 +25,11 @@ type Msg = Turn & { note?: Note; courses?: Course[]; requests?: Approval[] };
 
 const CODE = /^[0-9A-Z]{5}$/; // the api's course_code pattern
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Whether the reader is at the end of the list: within two lines of it, and not on the way up. */
+const whereIn = (el: Element, before: number) => {
+  const left = el.scrollHeight - el.scrollTop - el.clientHeight;
+  return { top: el.scrollTop, atEnd: left < 2 || (left < 48 && el.scrollTop >= before) };
+};
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"; // --ease-out, for WAAPI
 /** After these the question goes back into the field, to send it again. */
 const AGAIN: ReadonlySet<Note | undefined> = new Set<Note>(["failed", "busy", "tooLong", "off"]);
@@ -97,6 +103,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
   const box = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const reading = useRef({ top: 0, atEnd: true }); // at its end the newest text stays in view
   const panel = useRef<HTMLElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number; v: number } | null>(null);
   const events = useRef(onEvent); // a turn outlives renders: it reports to the page's newest handler
@@ -118,9 +125,20 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
   useEffect(() => {
     if (signedOut) heading.current?.focus(); // the field is gone
   }, [signedOut]);
+  // The list follows a new answer, and a window that gets lower (a phone's keyboard), only while the reader is at its end.
+  const follow = () => {
+    if (reading.current.atEnd) list.current?.scrollTo({ top: list.current.scrollHeight });
+  };
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight }); // newer browsers return a promise: not a cleanup
+    if (msgs.length) follow();
   }, [msgs, activity]);
+  const talking = msgs.length > 0;
+  useEffect(() => {
+    if (!talking || !list.current) return;
+    const size = new ResizeObserver(follow);
+    size.observe(list.current);
+    return () => size.disconnect();
+  }, [talking]);
   useEffect(() => () => ctrl.current?.abort(), []); // leaving the page stops the answer
   // A yes given here or on another card: the plan the page shows may be gone.
   useEffect(() => onAnswered((e) => (e.outcome === "deleted" || e.outcome === "applied") && events.current?.({ type: "write", name: "decide_approval" })), []);
@@ -184,6 +202,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
     const { body } = await callTool("/api/v1/list_approvals");
     if (!body) return [];
     setWaiting(body.approvals.map((a) => a.approval_id));
+    tellHeader({ waiting: body.approvals.length });
     const shown = new Set(msgs.flatMap((m) => m.requests ?? []).map((a) => a.approval_id));
     const mine = body.approvals.filter((a) => a.requested_by === "assistant" && !shown.has(a.approval_id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
     return mine.slice(0, fresh).reverse();
@@ -204,6 +223,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
       mine = { ...mine, ...change };
       setMsgs([...before, { role: "user", content }, mine]);
     };
+    reading.current.atEnd = true;
     show({});
     setDraft("");
     setBusy(true);
@@ -283,7 +303,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
           // Not while an IME is composing, and not from a window that an answer opened.
           if (e.key === "Escape" && !e.nativeEvent.isComposing && e.currentTarget.contains(e.target as Node)) onClose();
         }}
-        className="fixed inset-x-0 bottom-(--keyboard,0px) z-50 mx-auto flex h-160 max-h-[calc(100dvh-6rem-var(--keyboard,0px))] w-full max-w-160 flex-col overflow-hidden rounded-t-2xl border-border-float bg-popover text-body text-popover-foreground shadow-high transition-[opacity,translate] duration-base not-lg:border-t starting:translate-y-4 starting:opacity-0 lg:right-6 lg:bottom-6 lg:left-auto lg:mx-0 lg:h-150 lg:max-h-[calc(100dvh-3rem)] lg:w-105 lg:rounded-2xl lg:border"
+        className="fixed inset-x-0 bottom-(--keyboard,0px) z-50 mx-auto flex h-160 max-h-[calc(var(--room)-clamp(0px,var(--room)-30rem,6rem))] [--room:calc(100dvh-var(--keyboard,0px))] w-full max-w-160 flex-col overflow-hidden rounded-t-2xl border-border-float bg-popover text-body text-popover-foreground shadow-high transition-[opacity,translate] duration-base not-lg:border-t starting:translate-y-4 starting:opacity-0 lg:right-6 lg:bottom-6 lg:left-auto lg:mx-0 lg:h-150 lg:max-h-[calc(100dvh-3rem)] lg:w-105 lg:rounded-2xl lg:border"
       >
         <header className="flex shrink-0 flex-col gap-1.5 pt-2 pr-2 pb-2 pl-4 not-lg:touch-none lg:pt-5 lg:pr-4 lg:pb-3 lg:pl-6" onPointerDown={grab} onPointerMove={pull} onPointerUp={release} onPointerCancel={release}>
           <span aria-hidden className="mx-auto h-1 w-9 shrink-0 rounded-xs bg-border-strong lg:hidden" />
@@ -296,7 +316,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
             </button>
           </div>
         </header>
-        <div ref={list} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pt-3 pb-4 lg:px-6">
+        <div ref={list} onScroll={(e) => (reading.current = whereIn(e.currentTarget, reading.current.top))} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pt-3 pb-4 lg:px-6">
           {signedOut ? (
             <div className="flex flex-col items-start gap-4">
               <p>{s.signedOut}</p>
@@ -310,7 +330,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
               <div className="flex flex-col items-start gap-2">
                 <p className="text-small font-semibold text-muted-foreground">{s.try}</p>
                 {examples.map((x) => (
-                  <button key={x} type="button" className={buttonVariants({ variant: "secondary" })} onClick={() => void send(x)}>
+                  <button key={x} type="button" className={`${buttonVariants({ variant: "secondary" })} h-auto! min-h-(--control-md) py-2 text-left whitespace-normal!`} onClick={() => void send(x)}>
                     {x}
                   </button>
                 ))}

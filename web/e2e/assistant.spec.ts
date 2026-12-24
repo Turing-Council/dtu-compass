@@ -155,6 +155,18 @@ test("phones: dragging the panel's header down closes it and focus returns to th
   await expect(dock).toBeFocused();
 });
 
+for (const width of [390, 320])
+  test(`phones, ${width} px: at the end of the course page the button covers no text of the footer`, async ({ page }) => {
+    await signIn(page);
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 568 });
+    await page.goto("/course/00105");
+    const dock = page.locator('button[aria-controls="assistant-panel"]');
+    await expect(dock).toBeVisible();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const lowest = () => page.locator("footer p").evaluateAll((all) => Math.max(...all.map((p) => p.getBoundingClientRect().bottom)));
+    await expect.poll(async () => (await dock.boundingBox())!.y - (await lowest())).toBeGreaterThan(16);
+  });
+
 const openPanel = async (page: Page, path = "/course/00105") => {
   await signIn(page);
   await page.goto(path);
@@ -238,4 +250,80 @@ test("a deletion waits for your yes under the answer: Keep the plan, or hold", a
   await expect(cards.nth(1).getByText("Approved. The plan is deleted.")).toBeFocused({ timeout: 5000 });
   await page.keyboard.up("Enter");
   expect((await sent(page, "/api/v1/decide_approval")).slice(-2).map((d) => d.decision)).toEqual(["reject", "approve"]);
+});
+
+// An answer that comes in steps, each when the test says so. The rest of the page is the mock's.
+const inSteps = (page: Page) =>
+  page.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = async (to, init) => {
+      if (!String(to).includes("/api/assistant/")) return real(to, init);
+      const body = new ReadableStream({
+        start(c) {
+          const send = (event: string, data: object) => c.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+          Object.assign(window, { say: (text: string) => send("delta", { text }), end: () => (send("done", {}), c.close()) });
+        },
+      });
+      return new Response(body, { status: 200 });
+    };
+  });
+const say = (page: Page, text: string) => page.evaluate((t) => (window as unknown as { say: (t: string) => void }).say(t), text);
+const LONG = "One more line of the answer.\n".repeat(40);
+
+test("who reads back while an answer comes stays there; at the end the list follows, also after sending", async ({ page }) => {
+  await inSteps(page);
+  const { panel, box } = await openPanel(page);
+  const list = panel.locator("ol").locator("xpath=..");
+  const left = () => list.evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight));
+  await box.fill("Tell me more");
+  await box.press("Enter");
+  await expect(panel.getByRole("button", { name: "Stop" })).toBeVisible();
+  await say(page, LONG);
+  await expect(panel.getByText("One more line")).toBeVisible();
+  await expect.poll(left).toBeLessThan(2);
+  await list.evaluate((el) => el.scrollTo({ top: 0 }));
+  await expect.poll(left).toBeGreaterThan(200);
+  await say(page, `${LONG}Last words.`);
+  await expect(panel.getByText("Last words.")).toBeAttached();
+  expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
+  await page.evaluate(() => (window as unknown as { end: () => void }).end());
+  await box.fill("And then?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect.poll(left).toBeLessThan(2);
+});
+
+test("a low window, as with the keyboard up: the sheet uses all of it and the newest text stays in view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await inSteps(page);
+  const { panel, box } = await openPanel(page);
+  const list = panel.locator("ol").locator("xpath=..");
+  await box.fill("Tell me more");
+  await box.press("Enter");
+  await say(page, `${LONG}Last words.`);
+  await expect(panel.getByText("Last words.")).toBeAttached();
+  await page.setViewportSize({ width: 390, height: 400 });
+  await expect.poll(async () => (await panel.boundingBox())!.height).toBeGreaterThan(395);
+  await expect.poll(() => list.evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))).toBeLessThan(2);
+});
+
+test("a small phone, in Danish: the panel opens at its first line and the examples wrap inside it", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signIn(page);
+  await page.goto("/da/plans");
+  await page.getByRole("button", { name: "Spørg assistenten" }).click();
+  const panel = page.locator("#assistant-panel");
+  const examples = panel.getByRole("button", { name: /\?$/ });
+  await expect(examples.first()).toBeVisible();
+  expect(await examples.first().evaluate((el) => el.closest(".overflow-y-auto")!.scrollTop)).toBe(0);
+  for (const box of await examples.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().right))) expect(box).toBeLessThanOrEqual(304);
+});
+
+test("a course under an answer on a phone: no line break inside its times", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { panel, box } = await openPanel(page);
+  await box.fill("[mock:courses]");
+  await box.press("Enter");
+  const times = panel.getByRole("link", { name: /Algorithms and Data Structures 1/ }).getByText(/^\d+–\d+$/);
+  await expect(times).toHaveText(["13–17", "8–12"]);
+  for (const lines of await times.evaluateAll((all) => all.map((el) => el.getClientRects().length))) expect(lines).toBe(1);
 });
