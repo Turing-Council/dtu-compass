@@ -206,11 +206,11 @@ test("Stop ends an answer; a question without an answer goes back into the field
 });
 
 test("signed out meanwhile: the panel asks to sign in again, without a field", async ({ page }) => {
-  const { panel, box } = await openPanel(page);
+  const { panel, box } = await openPanel(page, "/search?q=algorithms&level=MSc");
   await page.context().clearCookies();
   await box.fill("Hello");
   await box.press("Enter");
-  await expect(panel.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fcourse%2F00105");
+  await expect(panel.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fsearch%3Fq%3Dalgorithms%26level%3DMSc"); // the same search
   await expect(box).toHaveCount(0);
   await expect(panel.getByRole("heading", { name: "Assistant" })).toBeFocused();
 });
