@@ -11,6 +11,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { formOf, nameTooLong, type Profile, profileChanges, startTerms } from "@/lib/account";
 import { callTool } from "@/lib/call-tool";
 import { termLabel } from "@/lib/format";
+import { tellHeader } from "@/lib/me";
 import type { SelectOption } from "@/lib/select-options";
 import type { AccountStrings } from "./parts";
 
@@ -41,6 +42,7 @@ export function ProfileForm({ saved, s, periods, lines }: { saved: Profile; s: A
     if (change.display_name !== null) {
       const r = await callTool("/api/v1/update_display_name", { display_name: change.display_name });
       if (r.body) next = r.body;
+      if (r.body) tellHeader({ name: r.body.display_name_untrusted });
       status = r.body ? 200 : r.status;
     }
     if (status === 200 && change.me) {

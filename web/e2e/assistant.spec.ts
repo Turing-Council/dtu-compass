@@ -224,8 +224,10 @@ test("a deletion waits for your yes under the answer: Keep the plan, or hold", a
   const cards = panel.getByRole("article", { name: "Delete “Plan B with more robotics”" });
   await ask();
   await expect(cards.getByText("Asked by your assistant, just now")).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: /, 1 request waiting/ })).toBeVisible(); // the dot, at once
   await cards.getByRole("button", { name: "Keep the plan" }).click();
   await expect(cards.getByText("Rejected. Nothing changed.")).toBeFocused();
+  await expect(page.getByRole("banner").getByRole("button", { name: /waiting/ })).toHaveCount(0);
   await ask();
   await expect(cards).toHaveCount(2); // the answered one stays as it was
   const hold = cards.nth(1).getByRole("button", { name: "Hold to delete" });

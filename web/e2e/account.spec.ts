@@ -64,6 +64,7 @@ test("account: a name that is too long is said at the field and sent nowhere; a 
   await name.press("Enter");
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
   expect(sent).toEqual([{ display_name: "Grace" }]);
+  await expect(page.getByRole("banner").getByRole("button", { name: /^Account, Grace/ })).toBeVisible(); // at once
   expect(rest).toEqual([]);
 });
 
