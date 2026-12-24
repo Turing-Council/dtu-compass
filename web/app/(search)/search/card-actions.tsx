@@ -3,7 +3,8 @@
 import { CourseMenu } from "@/components/course-menu";
 import { SaveButton } from "@/components/save-button";
 import { changed } from "@/lib/search-filters";
-import { useLive } from "./live";
+import { MAX_LIKE } from "@/lib/search-params";
+import { sayProblem, useLive } from "./live";
 
 const links = () => document.querySelectorAll<HTMLElement>("#results [data-card-link]");
 const title = () => document.getElementById("list-title");
@@ -16,9 +17,10 @@ export function CardActions({ code, name, periods, official }: { code: string; n
   const place = () => [...document.querySelectorAll<HTMLElement>("#results [data-card-menu]")].findIndex((b) => b.dataset.cardMenu === code);
   const list = {
     // In a list it joins the courses there; else it starts one.
-    like: () => change((now) => (now.like ? changed(now, { like: [...now.like, code] }) : { like: [code] }), { scroll: true, then: () => title()?.focus({ preventScroll: true }) }),
+    like: () => (state.like?.length ?? 0) >= MAX_LIKE ? sayProblem(s.full) : change((now) => (now.like ? changed(now, { like: [...now.like, code] }) : { like: [code] }), { scroll: true, then: () => title()?.focus({ preventScroll: true }) }),
     ...(state.like && {
       hide(then: () => void) {
+        if ((state.not?.length ?? 0) >= MAX_LIKE) return sayProblem(s.fullNot);
         const at = place();
         change((now) => changed(now, { not: [...(now.not ?? []), code] }), {
           then: () => {

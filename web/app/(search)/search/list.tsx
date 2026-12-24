@@ -35,14 +35,26 @@ export function Results({ children }: { children: ReactNode }) {
   );
 }
 
+/** The courses added under a list: their cards, and where to go on. */
+type More = { parts: { cards: ReactNode; count: number }[]; cursor: string | null };
+/**
+ * What "Show more" added, for each page of the browser's history: after a course and Back the list is as long as it was,
+ * and the browser finds the place again. In memory only: a reload starts with the first courses.
+ */
+const added = new Map<string, More>();
+const KEPT_LISTS = 10;
+/** This page of the history and its address: while a new address is drawn, the history still stands at the old page. A browser without `navigation` has the address alone. */
+const placeOf = (href: string) => `${(window as { navigation?: { currentEntry?: { key: string } | null } }).navigation?.currentEntry?.key ?? ""} ${href}`;
+
 /**
  * The cards and the end of the list. "Show 24 more" puts the next ones below and moves the focus to the first of them;
  * before and without scripts it is a link to the next page.
  */
 export function CourseList({ children, count, next }: { children: ReactNode; count: number; next: string | null }) {
   const { state, total, parts } = useLive();
-  const [more, setMore] = useState<{ cards: ReactNode; count: number }[]>([]);
-  const [cursor, setCursor] = useState(next);
+  const here = searchHref(state, { cursor: state.cursor ?? [] });
+  // Empty after a load of the whole page, so the first drawing is the server's.
+  const [{ parts: more, cursor }, setMore] = useState<More>(() => (typeof window !== "undefined" && added.get(placeOf(here))) || { parts: [], cursor: next });
   const [status, setStatus] = useState<"ready" | "loading" | "problem">("ready");
   const list = useRef<HTMLUListElement>(null);
   const focus = useRef<number | null>(null);
@@ -55,11 +67,15 @@ export function CourseList({ children, count, next }: { children: ReactNode; cou
   const shown = count + more.reduce((n, m) => n + m.count, 0);
   const load = async () => {
     setStatus("loading");
+    const place = placeOf(here);
     const page = await moreCourses(searchHref(state), cursor).catch(() => null);
     if (!page) return setStatus("problem");
     focus.current = shown;
-    setMore((old) => [...old, page]);
-    setCursor(page.next);
+    const longer = { parts: [...more, page], cursor: page.next };
+    added.delete(place);
+    added.set(place, longer); // the newest is last
+    if (added.size > KEPT_LISTS) added.delete(added.keys().next().value!);
+    setMore(longer);
     setStatus("ready");
   };
   return (
@@ -77,6 +93,7 @@ export function CourseList({ children, count, next }: { children: ReactNode; cou
           state={status}
           closest={basket}
           atOnce={more.length === 0}
+          later={!!state.cursor}
           href={cursor ? parts.base + searchHref(state, { cursor: [cursor] }) : undefined}
           onMore={cursor ? load : undefined}
           labels={parts}

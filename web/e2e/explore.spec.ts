@@ -58,6 +58,59 @@ test.describe("searching", () => {
     await expect(chips(page).getByRole("link", { name: "Remove Autumn" })).toBeVisible();
   });
 
+  test("the field says what counts: Clear filters, Back and a cross end the sentence; a filter by hand stays with the next words (SRCH-07)", async ({ page }) => {
+    await hydrated(page, "/search");
+    const ask = async (words: string) => {
+      await field(page).fill(words);
+      await field(page).press("Enter");
+    };
+    await ask("not too heavy autumn");
+    await expect(chips(page).getByRole("link")).toHaveCount(2);
+    await expect(field(page)).toHaveValue("not too heavy autumn");
+    await page.getByRole("link", { name: "Clear filters" }).click();
+    await expect(field(page)).toHaveValue("");
+    await ask("not too heavy");
+    await expect(page).toHaveURL(/workload_max=3/);
+    await page.goBack();
+    await expect(chips(page).getByRole("link")).toHaveCount(0);
+    await expect(field(page)).toHaveValue("");
+
+    await ask("algorithms autumn");
+    await expect(page).toHaveURL(/period=autumn/);
+    await chips(page).getByRole("link", { name: "Remove Autumn" }).click();
+    await expect(field(page)).toHaveValue("algorithms");
+    await group(page, "Term").getByRole("checkbox", { name: "Autumn" }).check();
+    await expect(page).toHaveURL(/period=autumn/);
+    await ask("data");
+    await expect(page).toHaveURL(/q=data/);
+    await expect(page).toHaveURL(/period=autumn/);
+  });
+
+  test("a link with many words keeps its search and blames no filter (SRCH-01)", async ({ page }) => {
+    await page.goto(`/search?q=${"algorithms ".repeat(25)}`);
+    await expect(field(page)).toHaveValue(/^algorithms algorithms/);
+    await expect(heading(page)).toContainText("No course matches");
+    await expect(page.getByText(/filter in this link/)).toHaveCount(0);
+  });
+
+  test("without a connection a filter and a search keep the page and say why (UX-04)", async ({ page, context }) => {
+    await hydrated(page, "/search");
+    await context.setOffline(true);
+    const message = page.getByRole("region", { name: "Messages" }).getByText("You have no internet connection. Try again when you are online.");
+    const autumn = group(page, "Term").getByRole("checkbox", { name: "Autumn" });
+    await autumn.click();
+    await expect(message).toBeVisible();
+    await expect(autumn).not.toBeChecked();
+    await field(page).fill("algorithms");
+    await field(page).press("Enter");
+    await expect(cards(page)).toHaveCount(24);
+    await expect(field(page)).toHaveValue("algorithms");
+    await expect(page).toHaveURL(/\/search$/);
+    await context.setOffline(false);
+    await field(page).press("Enter");
+    await expect(heading(page)).toHaveText("2 courses");
+  });
+
   test("words are shown as text, never as markup (SEC-06)", async ({ page }) => {
     await hydrated(page, "/search");
     await field(page).fill('<img src=x onerror="window.pwned=1">');
@@ -128,6 +181,32 @@ test.describe("filters and order", () => {
     await expect(slider).toBeFocused();
   });
 
+  test("the workload slider stops once at Light and once at Light to normal (SRCH-02)", async ({ page }) => {
+    await hydrated(page, "/search");
+    const slider = page.getByRole("slider", { name: "Workload" });
+    await slider.focus();
+    await page.keyboard.press("Home");
+    await expect(slider).toHaveAttribute("aria-valuetext", "Light");
+    await expect(page).toHaveURL(/workload_max=3.1$/);
+    await page.keyboard.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", "Light to normal");
+    await expect(page).toHaveURL(/workload_max=3.6$/);
+    await page.keyboard.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", "3.7");
+    await page.keyboard.press("End");
+    await expect(page).toHaveURL(/\/search$/);
+  });
+
+  test("the week shows the plan and follows it when another tab adds a course", async ({ page, context }) => {
+    await hydrated(page, "/search");
+    const planned = page.getByRole("button", { name: /00105 in your plan/ });
+    await expect(planned).toHaveCount(0);
+    const other = await context.newPage();
+    await hydrated(other, "/search?q=00105");
+    await press(other, "00105", "Add to plan…");
+    await expect(planned.first()).toBeVisible();
+  });
+
   test("filters that leave nothing offer ways out that give courses (SRCH-05)", async ({ page }) => {
     await page.goto("/search?q=algorithms&level=MSc&period=autumn");
     await expect(page.getByRole("heading", { level: 2, name: "No course matches all of this" })).toBeVisible();
@@ -190,7 +269,45 @@ test("Show more adds the next courses below and goes to the first of them", asyn
   expect(new Set(codes).size).toBe(codes.length);
 });
 
+for (const [device, size] of [["computer", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]] as const)
+  test(`after a course from further down, Back shows the same courses at the same place (${device})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await hydrated(page, "/search");
+    await page.getByRole("link", { name: "Show 24 more" }).click();
+    await page.getByRole("link", { name: "Show 6 more" }).click();
+    await expect(cards(page)).toHaveCount(54);
+    await cards(page).nth(40).scrollIntoViewIfNeeded();
+    const at = await page.evaluate(() => scrollY);
+    expect(at).toBeGreaterThan(1000);
+    await cards(page).nth(40).click();
+    await expect(page).toHaveURL(/\/course\//);
+    await expect(cards(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(cards(page)).toHaveCount(54);
+    await expect(page.getByText(/^That’s all \d+ courses$/)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(at);
+  });
+
 test.describe("courses like these", () => {
+  test("with 20 courses on the list, or 20 hidden, the menu says that it is full (REC-08)", async ({ page }) => {
+    await hydrated(page, "/search");
+    await page.getByRole("link", { name: "Show 24 more" }).click();
+    await expect(cards(page)).toHaveCount(48);
+    const codes = await page.locator("[data-card-menu]").evaluateAll((all) => all.map((b) => b.getAttribute("data-card-menu")!));
+    const messages = page.getByRole("region", { name: "Messages" });
+    const some = codes.filter((c) => c !== "00105").slice(0, 20);
+    for (const [path, item, text] of [
+      [some.map((c) => `like=${c}`).join("&"), "More like this", "You can have 20 courses on the list. Take one out first."],
+      [`like=00105&${some.map((c) => `not=${c}`).join("&")}`, "Not this", "You can hide 20 courses. Show one of them again first."],
+    ]) {
+      await hydrated(page, `/search?${path}`);
+      const url = page.url();
+      await press(page, (await page.locator("[data-card-menu]").first().getAttribute("data-card-menu"))!, item);
+      await expect(messages.getByText(text)).toBeVisible();
+      expect(page.url()).toBe(url);
+    }
+  });
+
   test("the list opens courses, each says which one it needs; what is nearest to one of them says so (REC-01, REC-08)", async ({ page }) => {
     await hydrated(page, "/search?like=00105&like=00700");
     await expect(heading(page)).toHaveText("More like 00105 and 00700");
@@ -357,6 +474,50 @@ test.describe("without JavaScript", () => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/q=algorithms/);
     await expect(heading(page)).toHaveText("2 courses");
+  });
+
+  test("a filter of every kind is there and finds its courses; what needs scripts is not there (SRCH-02)", async ({ page, request }) => {
+    for (const [name, option, sent] of [
+      ["Term", "Autumn", "periods=autumn"],
+      ["Term", "July and August", "periods=jul&periods=aug"],
+      ["Level", /Master/, "levels=MSc"],
+      ["Exam", "Written exam", "exam_forms=Written exam"],
+      ["Exam aids", "All aids", "aids=All aids"],
+      ["Examiner", "External examiner", "examiners=External examiner"],
+      ["Grading", "7-step scale", "grading_scales=7-step scale"],
+      ["Language", "Danish", "languages=Danish"],
+      ["Length", "13 weeks", "durations=13"],
+      ["Department", /^00/, "departments=00"],
+      ["Campus", "Lyngby", "campuses=Lyngby"],
+    ] as const) {
+      const { total } = await (await request.get(`http://localhost:${PORTS.api}/api/v1/search_courses?${sent}`)).json();
+      expect(total, sent).toBeGreaterThan(0);
+      await page.goto("/search");
+      await page.getByRole("group", { name, exact: true }).getByRole("checkbox", { name: option }).check();
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await expect(heading(page), sent).toHaveText(total === 1 ? "1 course" : `${total} courses`);
+      await expect(chips(page).getByRole("link")).toHaveCount(1);
+    }
+    await expect(page.getByRole("slider")).toHaveCount(0);
+    // Half of a joined choice, from an old link, is not lost by the next search.
+    await page.goto("/search?period=jul&period=aug&level=BSc");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(chips(page)).toContainText("July and August");
+    await page.goto("/search?period=jul");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page).toHaveURL(/period=jul$/);
+  });
+
+  test("a later page does not count wrong", async ({ page }) => {
+    await page.goto("/search");
+    await expect(page.getByText(/^Showing 24 of/)).toBeVisible();
+    await page.getByRole("link", { name: "Show 24 more" }).click();
+    await expect(page).toHaveURL(/cursor=/);
+    await expect(page.getByText(/^Showing/)).toHaveCount(0);
+    await page.getByRole("link", { name: "Show more", exact: true }).click();
+    await expect(cards(page)).toHaveCount(6);
+    await expect(page.getByText(/^(Showing|That’s all)/)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Show/ })).toHaveCount(0);
   });
 });
 

@@ -2,7 +2,7 @@
 
 import { SearchIcon, XIcon } from "lucide-react";
 import { type FormEvent, useEffect, useRef } from "react";
-import { applyIntent, type Pair } from "@/lib/explore";
+import { applyIntent, holds, type Pair } from "@/lib/explore";
 import { NUMBERS } from "@/lib/search-params";
 import { interpret } from "./actions";
 import { useLive } from "./live";
@@ -12,34 +12,35 @@ const KEPT = ["teacher", "tname", "sort", "order", "like", "not", "slot", "xslot
 
 /**
  * The search field. Enter or the button reads the sentence (parse_search_intent): what is a filter becomes one, the topic
- * is searched, and the student's own words stay in the field. The next words take away what the last ones set.
+ * is searched, and the student's own words stay in the field for as long as they say what is searched. The next words
+ * take away what the last ones set.
  */
 export function SearchField({ label, placeholder, placeholderShort, clear }: { label: string; placeholder: string; placeholderShort: string; clear: string }) {
-  const { state, changeAfter, parts, s } = useLive();
+  const { state, view, changeAfter, parts, s } = useLive();
   const input = useRef<HTMLInputElement>(null);
-  const fromText = useRef<Pair[]>([]);
-  const q = state.q?.[0] ?? "";
-  // The words we asked for ourselves: when they arrive, the sentence they came from stays. Others (Back) replace it.
-  const expected = useRef(q);
+  const q = view.q?.[0] ?? "";
+  // The sentence in the field and what was read from it. Back, Clear filters or a cross on a chip can end it: then the
+  // field has the words that still count, and the filters that are left belong to the student.
+  const read = useRef<{ text: string; q: string; said: Pair[]; fromText: Pair[] }>({ text: q, q, said: [], fromText: [] });
   useEffect(() => {
-    if (q !== expected.current && input.current) {
-      input.current.value = q;
-      fromText.current = [];
-    }
-    expected.current = q;
-  }, [q]);
+    const last = read.current;
+    const sameWords = q === last.q;
+    if (sameWords && holds(view, last.said)) return;
+    const el = input.current;
+    if (el && (!sameWords || el.value.trim() === last.text)) el.value = q; // new words, not sent yet, stay
+    read.current = { text: q, q, said: [], fromText: [] };
+  }, [view, q]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const text = input.current?.value.trim() ?? "";
     changeAfter(async () => {
       // Unread (over the limit, or no answer), the words are searched as they are.
-      const read = (text && (await interpret(text).catch(() => null))) || { query: text || null, chips: [] };
+      const intent = (text && (await interpret(text).catch(() => null))) || { query: text || null, chips: [] };
       return (now) => {
-        const next = applyIntent(now, fromText.current, read);
-        fromText.current = next.fromText;
-        expected.current = next.state.q?.[0] ?? "";
-        return next.state;
+        const { state: next, said, fromText } = applyIntent(now, read.current.fromText, intent);
+        read.current = { text, q: next.q?.[0] ?? "", said, fromText };
+        return next;
       };
     });
   };

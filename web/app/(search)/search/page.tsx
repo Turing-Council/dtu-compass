@@ -139,9 +139,9 @@ function Page({ data, bad, i18n, children }: { data: Data; bad: number; i18n: I1
   const f = t.find;
   return (
     <>
-      {/* Without scripts all filters are open, and what only works with them is not there. */}
+      {/* Without scripts all filters are open, and what only works with them is not there. `hidden` is important in Tailwind's base layer, and there only the same layer can win. */}
       <noscript>
-        <style>{"[data-nojs]{display:block!important}[data-js]{display:none!important}"}</style>
+        <style>{"@layer base{[data-nojs][data-nojs]{display:block!important}}[data-js]{display:none!important}"}</style>
       </noscript>
       <SearchLive {...data}>
         <div className="mx-auto flex w-full max-w-[calc(var(--container-content)+2*var(--gutter))] flex-col gap-4 px-(--gutter) pt-4 pb-6 lg:gap-6 lg:pt-7 lg:pb-(--page-end)">

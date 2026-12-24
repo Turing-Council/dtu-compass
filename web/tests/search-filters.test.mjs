@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dictionaries } from "../lib/i18n.ts";
-import { changed, chipsOf, chosen, clearChange, moreInUse, SLIDERS, sliderChange, sliderScale, sliderText, sliderValue, sortName, toggled, waysOut, WEEK } from "../lib/search-filters.ts";
+import { changed, chipsOf, chosen, clearChange, moreInUse, SLIDERS, sliderChange, sliderScale, sliderStops, stepText, stopOf, sliderText, sliderValue, sortName, toggled, waysOut, WEEK } from "../lib/search-filters.ts";
 import { readState, searchHref, toQuery } from "../lib/search-params.ts";
 
 const f = dictionaries.en.find;
@@ -66,6 +66,21 @@ test("what a slider says beside its name", () => {
   assert.equal(say("grade", -3, 7), "−3 to 7");
   assert.equal(say("pass", 80, null), "80% or more");
   assert.equal(say("ects", 5, 5), "5");
+});
+
+test("no two stops of a slider say the same: workload stops at the top of Light and of Light to normal (SRCH-02)", () => {
+  assert.deepEqual(sliderStops(slider("workload"), speech), [2.6, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 4, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 5]);
+  for (const s of SLIDERS) {
+    const said = sliderStops(s, speech).map((n) => stepText(s, n, speech));
+    assert.equal(new Set(said).size, said.length, s.id);
+  }
+  assert.equal(sliderStops(slider("grade"), speech).length, 31); // every half grade has its own words
+  assert.equal(sliderStops(slider("workload"), { ...speech, light: 0, normal: 0 }).length, 41); // without limits no number has a word
+});
+
+test("a workload from a link or a sentence stands at the stop with its words", () => {
+  const stops = sliderStops(slider("workload"), speech);
+  assert.deepEqual([null, 1, 2.6, 3, 3.4, 4.05, 5].map((n) => stops[stopOf(stops, n)]), [5, 2.6, 2.6, 3.4, 3.4, 4.1, 5]);
 });
 
 test("every chosen filter is one chip, in the order it was chosen", () => {
