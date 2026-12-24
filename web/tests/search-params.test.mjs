@@ -70,3 +70,16 @@ test("terms, exam periods and initials", () => {
   assert.equal(initials("Anne Marie Jensen"), "AJ");
   assert.equal(initials("Ann"), "A");
 });
+
+test("a chosen time leaves every other time out: the API's `slots` means any of them (SRCH-02)", () => {
+  const q = toQuery(readState({ slot: ["E4A", "F4A"], xslot: ["E1A"] }));
+  assert.deepEqual(q.slots, ["E4A", "F4A"]);
+  assert.equal(q.exclude_slots.length, 20);
+  assert.ok(q.exclude_slots.includes("F2B") && !q.exclude_slots.includes("E4A"));
+  assert.equal(toQuery(readState({ q: "ml" })).exclude_slots, undefined);
+  assert.equal(searchHref({}, { slot: ["E4A"] }), "/search?slot=E4A"); // the address has only the choice
+});
+
+test("the most taken courses are a sort in the address (SRCH-06)", () => {
+  assert.equal(toQuery(readState({ sort: "students_per_term", order: "desc" })).sort, "students_per_term");
+});

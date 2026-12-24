@@ -28,7 +28,10 @@ export function LocaleSwitch({ to, text, label }: { to: "en" | "da"; text: strin
       hrefLang={to}
       // The name starts with what is seen (WCAG 2.5.3).
       aria-label={`${text}, ${label}`}
-      onClick={() => rememberLocale(to)}
+      onClick={(e) => {
+        e.currentTarget.hash = location.hash; // the same part of the page; the server never sees it
+        rememberLocale(to);
+      }}
       className="tactile hidden h-10 shrink-0 items-center rounded-md px-2 text-detail font-semibold hover:bg-muted lg:inline-flex"
     >
       {text}

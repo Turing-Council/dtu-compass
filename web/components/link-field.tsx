@@ -1,13 +1,12 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef } from "react";
+import { useLater } from "./use-later";
 
 export type SheetLink = { href: string; label: string; current: boolean };
 
-const load = () => import("./link-sheet");
 /** Only when it is needed: the window it opens is most of the size of a text page (PERF-03). */
-const LinkSheet = dynamic(load, { ssr: false });
+const load = () => import("./link-sheet");
 
 /**
  * A field that looks like a select and opens links in a sheet, for a phone: where you can go on this page, or which version of
@@ -15,8 +14,7 @@ const LinkSheet = dynamic(load, { ssr: false });
  * `box` and `arrow` (components/ui/select-box.tsx), so their code stays off the page.
  */
 export function LinkField({ label, value, title, links, current, closeLabel, box, arrow }: { label?: string; value: string; title: string; links: readonly SheetLink[]; current: "location" | "true"; closeLabel: string; box: string; arrow: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [wanted, setWanted] = useState(false);
+  const sheet = useLater(load);
   const field = useRef<HTMLButtonElement>(null);
   const id = useId();
   return (
@@ -31,20 +29,15 @@ export function LinkField({ label, value, title, links, current, closeLabel, box
         id={id}
         type="button"
         aria-haspopup="dialog"
-        aria-expanded={open}
         aria-labelledby={label ? `${id}-label ${id}` : undefined}
-        onPointerDown={() => void load()}
-        onFocus={() => void load()}
-        onClick={() => {
-          setWanted(true);
-          setOpen(true);
-        }}
+        {...sheet.button}
         className={box}
       >
         {value}
         {arrow}
       </button>
-      {wanted && <LinkSheet open={open} onOpenChange={setOpen} title={title} links={links} current={current} closeLabel={closeLabel} field={field} />}
+      {sheet.Part && <sheet.Part open={sheet.open} onOpenChange={sheet.setOpen} title={title} links={links} current={current} closeLabel={closeLabel} field={field} />}
+      {sheet.problem}
     </div>
   );
 }

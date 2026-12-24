@@ -21,7 +21,7 @@ import {
   SunIcon,
   UserIcon,
 } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type KeyboardEvent, type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import { Window } from "@/components/ui/dialog";
@@ -150,7 +150,7 @@ export default function SiteMenuBody({
       to === locale ? (
         <Row key={to} label={name} detail={detail} lang={to} selected onPress={() => change(false)} />
       ) : (
-        <Row key={to} label={name} detail={detail} lang={to} selected={false} href={inLocale(path, search, to)} onPress={() => rememberLocale(to)} />
+        <Row key={to} label={name} detail={detail} lang={to} selected={false} href={inLocale(path, search, to) + location.hash} onPress={() => rememberLocale(to)} />
       ),
     );
   } else if (view === "theme") {
@@ -224,8 +224,15 @@ export default function SiteMenuBody({
   }
 
   const title = view === "main" ? (me ? me.display_name : s.menu) : s[view];
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    // Tab leaves a menu, so it closes, and the focus is on its button. In the sheet Tab goes to the cross.
+    if (wide && e.key === "Tab") {
+      e.preventDefault();
+      change(false);
+    } else moveFocus(e, "[role^=menuitem]");
+  };
   const menu = (
-    <div ref={list} role="menu" aria-label={title} onKeyDown={(e) => moveFocus(e, "[role^=menuitem]")}>
+    <div ref={list} role="menu" aria-label={title} onKeyDown={onKeyDown}>
       {rows}
     </div>
   );

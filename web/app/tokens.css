@@ -467,12 +467,6 @@
   --accent-mmc: var(--cat-thesis);
   --accent-as: var(--cat-foundation);
   --accent-cse: var(--footer);
-  --terrain-lit: light-dark(#6ba6e5, #a5cbf3);
-  --terrain-shade: light-dark(#1f5288, #316baf);
-  --terrain-fail-lit: light-dark(#ddd3d3, #b9aeae);
-  --terrain-fail-shade: light-dark(#8c8282, #5f5757);
-  --terrain-floor: light-dark(#e9e2e2, #2a2526);
-  --terrain-edge: light-dark(#1a171733, #00000080);
 }
 @theme inline {
   --color-glass: var(--glass);
