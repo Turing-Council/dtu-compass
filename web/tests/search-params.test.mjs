@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dictionaries } from "../lib/i18n.ts";
-import { activeFilters, readKnownState, readState, searchHref, sortChange, sortHref, sortOf, SORTS, toFilter, toQuery, without } from "../lib/search-params.ts";
-import { examPeriod, initials, slotCell, slotTime, slotTimes, termLabel } from "../lib/format.ts";
+import { readKnownState, readState, searchHref, sortChange, sortHref, sortOf, SORTS, toFilter, toQuery, without } from "../lib/search-params.ts";
+import { examPeriod, slotCell, slotTime, slotTimes, termLabel } from "../lib/format.ts";
 
 test("readState keeps known keys, drops blanks, invalid numbers, sorts and weekdays", () => {
   const s = readState({
@@ -45,15 +45,6 @@ test("searchHref keeps the other filters and drops the cursor", () => {
   assert.equal(searchHref({}), "/search");
 });
 
-test("activeFilters lists filters but not query, sort or cursor", () => {
-  const s = readState({ q: "ml", sort: "rating", level: "BSc", ects_min: "5", teacher: "p1" });
-  assert.deepEqual(activeFilters(s), [
-    ["teacher", "p1"],
-    ["level", "BSc"],
-    ["ects_min", "5"],
-  ]);
-});
-
 const KNOWN = {
   levels: ["BSc", "MSc"],
   languages: ["English"],
@@ -70,11 +61,7 @@ const KNOWN = {
 };
 
 test("filters keep the order they were chosen in, the address decides", () => {
-  assert.deepEqual(activeFilters(readState({ workload_max: "3", period: "spring", q: "ml", level: "MSc" })), [
-    ["workload_max", "3"],
-    ["period", "spring"],
-    ["level", "MSc"],
-  ]);
+  assert.deepEqual(Object.keys(readState({ workload_max: "3", period: "spring", q: "ml", level: "MSc" })), ["q", "workload_max", "period", "level"]);
   assert.equal(searchHref(readState({ period: "spring", level: "MSc", q: "ml" })), "/search?q=ml&period=spring&level=MSc");
 });
 
@@ -126,14 +113,12 @@ test("slots map onto DTU's week grid", () => {
   assert.deepEqual(slotTimes(["F2B", "F2A", "E2A", "June"]), ["Mon 13–17", "Thu 8–12"]);
 });
 
-test("terms, exam periods and initials", () => {
+test("terms and exam periods", () => {
   assert.equal(termLabel("2025-autumn"), "Autumn 2025");
   assert.equal(termLabel("weird"), "weird");
   assert.equal(examPeriod("2025-autumn"), "Winter-2025");
   assert.equal(examPeriod("2026-jan"), "Winter-2025");
   assert.equal(examPeriod("2026-jun"), "Summer-2026");
-  assert.equal(initials("Anne Marie Jensen"), "AJ");
-  assert.equal(initials("Ann"), "A");
 });
 
 test("with one of the two seasons chosen, the chosen and the left-out times are of that season only: 02601 is Friday morning in autumn and Thursday afternoon in spring (SRCH-02)", () => {

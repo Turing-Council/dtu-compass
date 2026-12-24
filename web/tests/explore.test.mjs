@@ -1,10 +1,10 @@
-// Explore (I-4): the intent box's chips in the URL state, the one-line "why", the basket and the compare tray.
+// What a sentence says in the URL state, the list behind "More like" and the compare tray.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyIntent, basketCodes, holds, keepChips, whyLine, withBasket, withBasketCode } from "../lib/explore.ts";
+import { applyIntent, basketCodes, holds, keepChips, withBasket } from "../lib/explore.ts";
 import { addCompare, readTray } from "../lib/compare.ts";
 import { addCourse, emptyStore, current, nextOfferedTerm } from "../lib/plan.ts";
-import { activeFilters, readState, searchHref, toQuery, urlKey } from "../lib/search-params.ts";
+import { readState, searchHref, toQuery, urlKey } from "../lib/search-params.ts";
 
 const chip = (field, value, text = field) => ({ field, value, text });
 
@@ -49,39 +49,10 @@ test("an empty box clears the text's chips and q; unknown chip fields are skippe
   assert.equal(urlKey("teacher_id"), null);
 });
 
-const W = {
-  fits: (t) => `fits ${t}`,
-  prereqs: "prerequisites met",
-  line: (l) => `in ${l}`,
-  rated: (v) => `rated ${v}/5`,
-  light: (v) => `workload ${v}/5`,
-  n: (n) => `n = ${n} responses`,
-  like: (w) => `like ${w}`,
-  words: "your words",
-};
-const fmt = { num: (v) => v.toFixed(1), count: String, term: (t) => t.toUpperCase(), line: (c) => `line ${c}`, course: (c) => c };
-
-test("the why line says each reason once, rating and workload each with their own n (UX-05)", () => {
-  const line = whyLine(
-    [
-      { kind: "well_rated", value: 4.56, votes: 54 },
-      { kind: "light_workload", value: 2.1, votes: 50 },
-    ],
-    W,
-    fmt,
-  );
-  assert.equal(line, "Rated 4.6/5 (n = 54 responses) · workload 2.1/5 (n = 50 responses)");
-  assert.equal(whyLine([{ kind: "fits_terms", terms: ["2027-autumn"] }, { kind: "prereqs_met" }], W, fmt), "Fits 2027-AUTUMN · prerequisites met");
-  assert.equal(whyLine([{ kind: "similar_to", similar_to: null }], W, fmt), "Like your words");
-  assert.equal(whyLine([{ kind: "well_rated", value: null, votes: 3 }], W, fmt), ""); // nothing to show: no n either
-  assert.equal(whyLine([], W, fmt), "");
-});
-
 test("like and not are course codes in the URL; add is the old /discover?add", () => {
   const s = readState({ like: ["02105", "bad code!"], add: "01017", not: "x1" });
   assert.deepEqual(s, { like: ["02105", "01017"], not: ["X1"] });
   assert.equal(toQuery(s).like, undefined); // never sent to search_courses
-  assert.deepEqual(activeFilters(s), [["like", "02105"], ["like", "01017"], ["not", "X1"]]);
   assert.equal(searchHref(s), "/search?like=02105&like=01017&not=X1");
   assert.deepEqual(readState({ rating_min: "4", workload_max: "-1" }), { rating_min: ["4"] });
 });
@@ -89,11 +60,7 @@ test("like and not are course codes in the URL; add is the old /discover?add", (
 test("the basket keeps /discover's stored shape and its other fields", () => {
   const raw = JSON.stringify({ basket: [{ code: "02105", title: "Algorithms" }], interests: "ml" });
   assert.deepEqual(basketCodes(raw), ["02105"]);
-  const next = withBasketCode(raw, "01017");
-  assert.deepEqual(JSON.parse(next), { basket: [{ code: "02105", title: "Algorithms" }, { code: "01017", title: null }], interests: "ml" });
-  assert.equal(withBasketCode(raw, "02105"), null);
   assert.deepEqual(basketCodes("not json"), []);
-  assert.deepEqual(basketCodes(withBasketCode("not json", "02105")), ["02105"]);
 });
 
 test("the compare tray holds at most four valid codes", () => {

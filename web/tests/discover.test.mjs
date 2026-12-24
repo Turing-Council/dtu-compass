@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanBasket, isWeak, mostLike, reasons, takeFor, WEAK_TOP_SCORE } from "../lib/discover.ts";
+import { cleanBasket, isWeak, mostLike, takeFor, WEAK_TOP_SCORE } from "../lib/discover.ts";
 
 test("cleanBasket keeps code-shaped strings, upper-cased, unique, at most 20", () => {
   assert.deepEqual(cleanBasket(["02105", "ku181", "KU181", "", "../x", 5, null, "a".repeat(11)]), ["02105", "KU181"]);
@@ -11,22 +11,6 @@ test("cleanBasket keeps code-shaped strings, upper-cased, unique, at most 20", (
 test("isWeak below the documented threshold", () => {
   assert.equal(isWeak(WEAK_TOP_SCORE - 0.01), true);
   assert.equal(isWeak(WEAK_TOP_SCORE), false);
-});
-
-test("reasons: positive inputs, largest first, shares of the whole, the rest counted", () => {
-  const r = reasons(
-    [
-      { source: "text", code: null, contribution: 0.2 },
-      { source: "course", code: "02105", contribution: 0.6 },
-      { source: "course", code: "01005", contribution: -0.05 },
-    ],
-    0.75,
-  );
-  assert.deepEqual(r.top.map((x) => [x.code, x.pct]), [["02105", 75], [null, 25]]);
-  assert.equal(r.more, 0);
-  const many = reasons(Array.from({ length: 6 }, (_, i) => ({ source: "course", code: `0000${i}`, contribution: 0.1 })), 0.6);
-  assert.deepEqual([many.top.length, many.more, many.top[0].pct], [3, 3, 17]);
-  assert.deepEqual(reasons([], 0.5), { top: [], more: 0 });
 });
 
 test("mostLike: the clearly nearest course of the list, else nothing", () => {

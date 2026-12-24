@@ -262,10 +262,3 @@ export function without(state: SearchState, key: string, value?: string): Search
 export function urlKey(apiField: string): string | null {
   return Object.entries(FILTERS).find(([, f]) => f.api === apiField)?.[0] ?? (apiField in NUMBERS ? apiField : null);
 }
-
-/** Active filters (not the query, sort or cursor) as [key, value] pairs, for chips and zero-result hints. */
-export function activeFilters(state: SearchState): [string, string][] {
-  return Object.entries(state).flatMap(([key, values]) =>
-    key in FILTERS || key in NUMBERS || key === "teacher" || isCodeKey(key) ? values.map((v) => [key, v] as [string, string]) : [],
-  );
-}

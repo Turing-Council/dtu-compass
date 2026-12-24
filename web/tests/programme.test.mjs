@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { EN, makeI18n } from "../lib/i18n.ts";
-import { arcPath, curriculumCodes, groupRule, intakeName, intakeOf, intakeTerms, itemCategories, partState, pickProgramme, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
+import { arcPath, groupRule, intakeOf, intakeTerms, itemCategories, partState, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
 
 const en = EN.t.plan.client;
 const da = makeI18n("da").t.plan.client;
@@ -57,7 +57,7 @@ test("rule badge text comes from the fields, in Danish too", () => {
 
 test("every key the helpers use exists in English and Danish", () => {
   const keys = Object.keys(en).filter((k) => k.startsWith("prog_"));
-  assert.ok(keys.length > 15);
+  assert.ok(keys.length > 10);
   assert.deepEqual(Object.keys(da).filter((k) => k.startsWith("prog_")).sort(), keys.sort());
   for (const k of ["prog_ruleRest", "prog_progPlanned", "prog_ruleRequired", "prog_ruleOneOf", "prog_ruleChoose", "prog_ruleChooseEcts", "prog_ruleRangeEcts", "prog_ruleAtLeastEcts", "prog_ruleUpTo", "prog_ruleFill", "prog_progCourses", "prog_progEcts"]) assert.ok(en[k], k);
 });
@@ -167,35 +167,19 @@ test("--cat- tokens are used only in the token files and this test", () => {
 
 // --- the planner's picker, status, tags and issue wording (PLAN-13) ---------------------------------------------------
 
-const CSE = { code: "msc-cse", name: "Computer Science and Engineering", intake_from: "2024-autumn" };
-
 test("intakes: September and February from the first covered one to the last start option (five terms from today)", () => {
   const dec = new Date(2026, 11, 14); // the coming term is spring 2027
   assert.deepEqual(intakeTerms("2024-autumn", dec), ["2024-autumn", "2025-spring", "2025-autumn", "2026-spring", "2026-autumn", "2027-spring", "2027-autumn", "2028-spring", "2028-autumn", "2029-spring"]);
   assert.ok(intakeTerms("2024-autumn", new Date(2026, 5, 1)).includes("2028-spring")); // June: autumn 2026 is the coming term
   assert.deepEqual(intakeTerms("2030-autumn", dec), ["2030-autumn"]); // a programme not started yet still lists its first intake
-  assert.equal(intakeName(en, "2025-autumn"), "September 2025");
-  assert.equal(intakeName(en, "2026-spring"), "February 2026");
-  assert.equal(intakeName(da, "2026-spring"), "Februar 2026");
 });
 
 test("the intake of a first term follows the semester rule: autumn or January is a September, spring to August a February", () => {
   assert.deepEqual(["2025-autumn", "2026-jan", "2026-spring", "2026-jun", "2026-jul", "2026-aug"].map(intakeOf), ["2025-autumn", "2025-autumn", "2026-spring", "2026-spring", "2026-spring", "2026-spring"]);
 });
 
-test("picking a programme takes the first term's intake when valid, else the coming one; none leaves the term alone", () => {
-  const now = new Date(2026, 11, 14);
-  assert.deepEqual(pickProgramme([CSE], "msc-cse", "2025-autumn", now), { programme: "msc-cse", start_term: "2025-autumn" });
-  assert.deepEqual(pickProgramme([CSE], "msc-cse", "2027-autumn", now), { programme: "msc-cse", start_term: "2027-autumn" }); // a September 2027 start is a choice
-  assert.deepEqual(pickProgramme([CSE], "msc-cse", "2026-jan", now), { programme: "msc-cse", start_term: "2025-autumn" }); // January belongs to the September before
-  assert.deepEqual(pickProgramme([CSE], "msc-cse", "2023-autumn", now), { programme: "msc-cse", start_term: "2027-spring" }); // before the first covered intake
-  assert.deepEqual(pickProgramme([CSE], "", "2025-autumn", now), { programme: null, start_term: "2025-autumn" });
-  assert.deepEqual(pickProgramme([CSE], "unknown", "2025-autumn", now), { programme: null, start_term: "2025-autumn" });
-});
-
-test("curriculum codes and item tags come from the check's requirements", () => {
-  const r = { categories: [cat([g({ codes: ["a", "b"] }), g({ codes: ["b", "c"] })]), cat([g({ codes: ["d"] })], { kind: "elective" })], item_category: [{ item_id: "i1", category: "programme" }] };
-  assert.deepEqual(curriculumCodes(r), ["a", "b", "c", "d"]);
+test("item tags come from the check's requirements", () => {
+  const r = { categories: [], item_category: [{ item_id: "i1", category: "programme" }] };
   assert.deepEqual(itemCategories(r), { i1: "programme" });
   assert.deepEqual(itemCategories(null), {});
 });

@@ -132,24 +132,5 @@ export function intakeTerms(from: string, now: Date): string[] {
 /** The intake a first term belongs to (PLAN-05 semester rule): autumn or January is that September, spring to August that February. */
 export const intakeOf = (term: string) => (term.endsWith("-autumn") ? term : term.endsWith("-jan") ? `${Number(term.slice(0, 4)) - 1}-autumn` : `${term.slice(0, 4)}-spring`);
 
-/** "2025-autumn" → "September 2025", "2026-spring" → "February 2026". */
-export const intakeName = (s: Strings, term: string) => say(s, term.endsWith("autumn") ? "prog_intakeAutumn" : "prog_intakeSpring", { year: term.slice(0, 4) });
-
-/**
- * The plan's programme and first term after the student picks `code` ("" = none) while the first term is `start`: the
- * first term becomes its intake when that is a valid one, else the coming one (or the latest covered one).
- */
-export function pickProgramme(programmes: Programme[], code: string, start: string, now: Date): { programme: string | null; start_term: string } {
-  const p = programmes.find((x) => x.code === code);
-  if (!p) return { programme: null, start_term: start };
-  const options = intakeTerms(p.intake_from, now);
-  const coming = defaultStart(now);
-  const at = intakeOf(start);
-  return { programme: p.code, start_term: options.includes(at) ? at : options.includes(coming) ? coming : (options.at(-1) ?? start) };
-}
-
-/** Every course code the programme's groups list, once. */
-export const curriculumCodes = (r: Requirements) => [...new Set(r.categories.flatMap((c) => c.groups.flatMap((g) => g.codes)))];
-
 /** Each plan item's category, by item id (`POLY` / `PROG` / `ELEC` on the board). */
 export const itemCategories = (r: Requirements | null | undefined): Record<string, CategoryKind> => Object.fromEntries((r?.item_category ?? []).map((x) => [x.item_id, x.category]));
