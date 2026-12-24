@@ -96,7 +96,7 @@ export function SemesterCard({
       </div>
       <div {...pale("max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:pt-3.5 max-lg:pb-0.5")}>
         {week}
-        <div className="flex min-h-11 items-center lg:hidden">{weekLink}</div>
+        <div className="flex min-h-11 items-center empty:min-h-3 lg:hidden">{weekLink}</div>
       </div>
       {(notice || children || note || add) && (
         <div className="flex flex-col gap-2">

@@ -1,7 +1,7 @@
 // The check's findings as rows, counts and states (lib/plan-checks.ts; PLAN-05, PLAN-07).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkStatus, fillFits, previewFindings } from "../lib/plan-checks.ts";
+import { checkStatus, clashesIn, fillFits, inSemester, previewFindings } from "../lib/plan-checks.ts";
 
 const issue = (code, severity, item_id, more = {}) => ({ code, severity, item_id, related: [], term: null, ...more });
 const result = (issues) => ({ issues, ects: [], truncated: false, requirements: null });
@@ -34,4 +34,13 @@ test("a preview counts problems and warnings, not hints", () => {
 
 test("fill suggestions stay within 5 ECTS over the target; unknown ECTS are kept", () => {
   assert.deepEqual(fillFits([{ ects: 15 }, { ects: 15.5 }, { ects: null }], 20, 30).map((c) => c.ects), [15, null]);
+});
+
+test("a shared plan shows the clashes only, each in its semester (SHR-01)", () => {
+  const plan = { items: [{ item_id: "a", start_term: "2028-spring" }, { item_id: "b", start_term: "2028-autumn" }] };
+  const clashes = clashesIn(ISSUES);
+  assert.deepEqual(clashes.map((i) => i.code), ["schedule_clash", "schedule_clash", "exam_clash"]);
+  assert.equal(inSemester(clashes, plan, "2028-spring"), true);
+  assert.equal(inSemester(clashes, plan, "2028-autumn"), false);
+  assert.equal(inSemester([issue("exam_clash", "error", "b")], plan, "2028-autumn"), true, "without a term it is where the course is");
 });

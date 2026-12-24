@@ -34,7 +34,7 @@ export type Store = { v: 1; active: string | null; plans: LocalPlan[] };
 
 export const KEY = "plans";
 export const BACKUP_KEY = "plans-backup"; // data we couldn't read, or are about to drop, is kept here first
-export const DELETED_KEY = "plans-deleted"; // the last deleted plan's store, in its own slot
+export const DELETED_KEY = "plans-deleted"; // the store before a plan was dropped at the account import; before 2027 also the last deleted plan
 export const MAX_PLANS = 5;
 export const MAX_VERSIONS = 50;
 export const MAX_ITEMS = 100;
@@ -490,6 +490,30 @@ export function backup(storage: Pick<Storage, "setItem">, raw: string, key = BAC
     return true;
   } catch {
     return false;
+  }
+}
+
+/** A deleted plan is gone: empties the copy that earlier versions kept. Only when there is one, so nothing is written otherwise. */
+export function forgetDeleted(storage: Pick<Storage, "getItem" | "removeItem">): void {
+  try {
+    if (storage.getItem(DELETED_KEY) !== null) storage.removeItem(DELETED_KEY);
+  } catch {
+    // storage blocked: nothing is kept there either
+  }
+}
+
+/** Facts of the plans' courses (title, slots) kept for reading a plan offline. */
+export const COURSES_KEY = "plan-courses";
+
+/** After a deletion: the kept facts name no course that is in none of the plans left (nor in their earlier versions). */
+export function forgetCourses(storage: Pick<Storage, "getItem" | "setItem" | "removeItem">, left: readonly LocalPlan[]): void {
+  const codes = new Set(left.flatMap((p) => p.versions.flatMap((v) => v.plan.items.map((i) => i.code))));
+  try {
+    const kept = Object.entries(JSON.parse(storage.getItem(COURSES_KEY) ?? "{}") ?? {}).filter(([code]) => codes.has(code));
+    if (kept.length) storage.setItem(COURSES_KEY, JSON.stringify(Object.fromEntries(kept)));
+    else storage.removeItem(COURSES_KEY);
+  } catch {
+    // storage blocked, or a broken cache: the next answer writes it anew
   }
 }
 

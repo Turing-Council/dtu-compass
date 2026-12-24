@@ -8,7 +8,7 @@ export const SPRING = `${YEAR + 1}-spring`;
 
 type Item = { code: string; start_term: string; status?: string; grade?: number };
 export const item = (code: string, start_term = AUTUMN, rest: Partial<Item> = {}): Item => ({ code, start_term, ...rest });
-export const planOf = (title: string, items: Item[], rest: object = {}) => ({ title, start_term: AUTUMN, ects_target: 30, items: items.map((i, n) => ({ item_id: `i${n + 1}`, status: "planned", ...i })), ...rest });
+export const planOf = (title: string, items: Item[], rest: object = {}) => ({ programme: null as string | null, title, start_term: AUTUMN, ects_target: 30, items: items.map((i, n) => ({ item_id: `i${n + 1}`, status: "planned", ...i })), ...rest });
 export type TestPlan = ReturnType<typeof planOf>;
 
 /** A plan link as the server makes it. */

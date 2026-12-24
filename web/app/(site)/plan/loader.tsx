@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { AssistantStrings } from "@/components/assistant-launcher";
+import { PAGE_BODY } from "@/components/page-body";
 import { Skeleton } from "@/components/skeleton";
 import type { Programme } from "@/lib/programme";
 
@@ -27,16 +28,20 @@ export function PlanLoader({ s, w, a, locale, mode, programmes = [] }: { s: Reco
   return (
     <>
       <noscript>
-        <p className="mx-auto w-full max-w-360 px-(--gutter) py-6">{s.noscript}</p>
+        <p className={PAGE_BODY}>{s.noscript}</p>
       </noscript>
       {!ready && (
         <div className="min-h-[60vh]">
           <p className="sr-only" role="status">
             {s.loadingPlan}
           </p>
-          {mode === "plan" && (
+          {mode === "import" ? (
+            <div className={PAGE_BODY}>
+              <h1 className="text-title">{w.importPlan}</h1>
+            </div>
+          ) : (
             <>
-              <h1 className="sr-only">{s.pageTitle}</h1>
+              <h1 className="sr-only">{w.plannerTitle}</h1>
               <div className="border-b bg-card">
                 <Skeleton of="plan-head" className="mx-auto w-full max-w-360 px-(--gutter)" />
               </div>

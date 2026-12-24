@@ -4,7 +4,9 @@ import { ArrowLeft, CalendarPlus, Share } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { AssistantLauncher, type AssistantStrings } from "@/components/assistant-launcher";
 import { useMedia, WIDE } from "@/components/motion/use-media";
+import { FirstVisitPage } from "@/components/plan/first-visit";
 import { aimFocus, planName } from "@/components/plan/focus";
+import { ImportPlan } from "@/components/plan/import-plan";
 import { ItemMenu, ThesisMenu } from "@/components/plan/item-menu";
 import { CourseItem } from "@/components/plan/course-item";
 import { PartsWindow } from "@/components/plan/parts-window";
@@ -27,7 +29,6 @@ import { downloadPlan } from "@/components/plan/use-share";
 import { PlanWindows } from "@/components/plan/windows";
 import { Signal } from "@/components/signal";
 import { Skeleton } from "@/components/skeleton";
-import { Toaster } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isMain, type Plan, semesterOf } from "@/lib/plan";
@@ -37,7 +38,6 @@ import { ectsText, fill, programmeText, type S, termShort } from "@/lib/plan-tex
 import { itemTerms, MAX_SEMESTERS, nextSemesterEnd, semesterEcts, semesterGroups, summary, termStarted } from "@/lib/plan-view";
 import { itemCategories, type Programme } from "@/lib/programme";
 import { AccountImport } from "./account-import";
-import { ImportLink, Start } from "./new-plan";
 
 const PAGE = "mx-auto w-full max-w-360 px-(--gutter)";
 
@@ -53,20 +53,24 @@ export default function Planner({ s, w, a, locale, mode, programmes, onReady }: 
       </p>
       {mode === "import" ? <ImportView /> : <PlanView a={a} />}
       <PlanWindows />
-      <Toaster label={s.messages} />
     </PlannerProvider>
   );
 }
 
 function ImportView() {
-  const { s, locale, tn, prefix, full, addPlan } = usePlannerState();
-  return <ImportLink s={s} locale={locale} tn={tn} prefix={prefix} full={full} onAdd={addPlan} notes={<PlanMessages />} />;
+  return (
+    <>
+      <div className={`${PAGE} empty:hidden`}>
+        <PlanMessages />
+      </div>
+      <ImportPlan />
+    </>
+  );
 }
 
 /** /plan. The assistant and the account import keep their places in every view: a conversation and a message survive a switch. */
 function PlanView({ a }: { a?: AssistantStrings }) {
-  const { s, locale, prefix, tn, programmes, active, plan, account, store, flags, local, full, addPlan, window, closeWindow, courseData } = usePlannerState();
-  const empty = !active || !plan || window?.kind === "create";
+  const { s, locale, active, plan, account, store, flags, local, courseData } = usePlannerState();
 
   // A plan was just added: start from its name.
   const { claimTitle } = usePlannerState();
@@ -95,15 +99,13 @@ function PlanView({ a }: { a?: AssistantStrings }) {
     <>
       {a && account && <AssistantLauncher s={a} locale={locale} planId={account.open?.a.id} onEvent={account.onAssistant} />}
       {account && <div className={`${PAGE} pb-6 empty:hidden`}>{accountImport}</div>}
-      {empty ? (
-        <div className={`${PAGE} pt-6 pb-(--page-end) lg:pt-10`}>
-          <h1 className="text-title">{s.pageTitle}</h1>
-          <p className="mt-2 max-w-reading text-muted-foreground max-lg:hidden">{s.lead}</p>
-          <div className="mt-4 empty:hidden">
+      {!active || !plan ? (
+        <>
+          <div className={`${PAGE} empty:hidden`}>
             <PlanMessages />
           </div>
-          <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} setup={false} programmes={programmes} onCreate={addPlan} onCancel={active ? closeWindow : undefined} />
-        </div>
+          <FirstVisitPage />
+        </>
       ) : courseData.state === "failed" ? (
         <NoCourseData plan={plan} />
       ) : (

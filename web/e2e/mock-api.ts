@@ -97,6 +97,7 @@ const FACETS: [string, (h: S["CourseHit"]) => string[]][] = [
   ["exam_forms", (h) => h.exam_form],
   ["grading_scales", (h) => (h.grading_scale ? [h.grading_scale] : [])],
   ["slots", (h) => h.slots],
+  ["within_codes", (h) => [h.code]],
   ["aids", (h) => [COURSES.find((c) => c.code === h.code)?.aids ?? ""]],
   ["examiners", (h) => [COURSES.find((c) => c.code === h.code)?.examiner ?? ""]],
   ["durations_weeks", (h) => [String(COURSES.find((c) => c.code === h.code)?.duration_weeks ?? "")]],
@@ -522,6 +523,13 @@ function link(b: S["MakePlanLinkIn"]): [number, unknown] {
   return [200, { url: `http://compass.example/plan/import#${payload}`, includes_status: withStatus, includes_grades: b.include_grades, issues: checked.issues, issue_counts: checked.issue_counts, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] }];
 }
 
+/** A calendar with one event per slot of the plan's courses in the asked terms; its contents are not checked here. */
+function calendar(b: S["ExportPlanIn"]): [number, unknown] {
+  const events = (b.plan_json?.items ?? []).flatMap((i) => info(i.code)?.slots ?? []);
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", ...events.flatMap((slot) => ["BEGIN:VEVENT", `SUMMARY:${slot}`, "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");
+  return [200, { format: "ics", ics, event_count: events.length, skipped_terms: [], thesis: null, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] } satisfies S["ExportPlanOut"]];
+}
+
 function templates(): S["ListTemplatesOut"] {
   const ects = TEMPLATE.items.reduce((s, i) => s + (info(i.code)?.ects ?? 0), 0);
   return {
@@ -695,6 +703,7 @@ createServer(async (req, res) => {
   if (url.pathname === "/api/v1/recommend_courses") return send(...recommend(JSON.parse(body || "{}")));
   if (url.pathname === "/api/v1/parse_study_planner_text") return send(200, parse(JSON.parse(body || "{}").text ?? ""));
   if (url.pathname === "/api/v1/validate_plan") return send(...validateIn(JSON.parse(body || "{}")));
+  if (url.pathname === "/api/v1/export_plan") return send(...calendar(JSON.parse(body || "{}")));
   if (url.pathname === "/api/v1/make_plan_link") return send(...link(JSON.parse(body || "{}")));
   if (url.pathname === "/api/v1/list_templates") return send(200, templates());
   if (url.pathname === "/api/v1/get_shared_plan") return send(...shared(JSON.parse(body || "{}")));

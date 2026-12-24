@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { effectOf, notOfferedIn, takeBack, termsToChoose } from "../lib/plan-add.ts";
+import { effectOf, notOfferedIn, takeBack, termsToChoose } from "../lib/add-to-plan.ts";
 import { addCourse, commit, current, newLocal } from "../lib/plan.ts";
 
 const NOV = new Date(2026, 10, 1); // the coming term is spring 2027

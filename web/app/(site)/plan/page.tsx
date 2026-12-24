@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { api } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 import { pageMetadata } from "@/lib/seo";
 import { PlanLoader } from "./loader";
+import { planProgrammes } from "./programmes";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getI18n();
@@ -17,10 +17,5 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function PlanPage() {
   const { t, locale } = await getI18n();
-  // The MSc programmes with rules (PLAN-13, CAT-16) for the planner's picker; without them the picker is left out.
-  const programmes = await api.datasetInfo().then(
-    (d) => (d.programmes ?? []).map(({ code, name, intake_from }) => ({ code, name, intake_from })),
-    () => [],
-  );
-  return <PlanLoader s={t.plan.client} w={t.plan.windows} a={t.assistant} locale={locale} mode="plan" programmes={programmes} />;
+  return <PlanLoader s={t.plan.client} w={t.plan.windows} a={t.assistant} locale={locale} mode="plan" programmes={await planProgrammes()} />;
 }
