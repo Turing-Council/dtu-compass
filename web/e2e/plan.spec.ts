@@ -1,6 +1,6 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
-import { createPlan, kept, linkOf, nameOf } from "./plan-helpers";
+import { createPlan, kept, linkOf, nameOf, secondTab } from "./plan-helpers";
 import { A, answered, AUTUMN, card, checked, checks, dots, item, message, openPlans, openYear1, pick, planOf, S, said, semester, SPRING, step, still, YEAR, YEAR1 } from "./plan-page";
 
 // The plan itself (PLAN-01, PLAN-02, PLAN-05…07, UX-01…04). Its windows, the first visit, import and sharing: plan-windows.spec.ts.
@@ -504,10 +504,10 @@ test.describe("keeping the plan", () => {
     expect(await store(page)).toBe(future);
   });
 
-  test("two tabs: a change in one shows in the other, and nothing of either is lost", async ({ page, context }) => {
+  test("two tabs: a change in one shows in the other, and nothing of either is lost", async ({ page }) => {
     await openYear1(page);
-    const other = await context.newPage();
-    await other.goto("/plan");
+    const other = await secondTab(page, "First year");
+    await answered(other);
     await step(page, "00102", "Remove from plan");
     await expect(dots(other, "00102")).toHaveCount(0);
     await expect(other.getByText("This plan was changed in another tab")).toBeVisible();
@@ -551,10 +551,9 @@ test.describe("keeping the plan", () => {
     expect((await kept(page))[0].items.map((i) => i.code)).toEqual(["00101", "00700", "00120", "00999", "00110"]);
   });
 
-  test("two tabs: a plan deleted in one is called deleted in the other", async ({ page, context }) => {
+  test("two tabs: a plan deleted in one is called deleted in the other", async ({ page }) => {
     await openPlans(page, [YEAR1, planOf("Second", [item("00102")])]);
-    const other = await context.newPage();
-    await other.goto("/plan");
+    const other = await secondTab(page, "First year");
     await other.evaluate(() => {
       const all = JSON.parse(localStorage.getItem("plans")!);
       localStorage.setItem("plans", JSON.stringify({ ...all, active: "p1", plans: all.plans.slice(1) }));

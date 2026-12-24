@@ -1,7 +1,7 @@
 // The planner's windows, first visit, import and shared plan (PLAN-01, PLAN-02, PLAN-07, PLAN-08, PLAN-10, SHR-01, SHR-03, ACC-01, UX-03).
 import { inflateSync } from "node:zlib";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { AUTUMN, item, kept, linkOf, nameOf, openPlans, planOf, SPRING, YEAR } from "./plan-helpers";
+import { AUTUMN, item, kept, linkOf, nameOf, openPlans, planOf, secondTab, SPRING, YEAR } from "./plan-helpers";
 
 const MINE = planOf("My plan", [item("00101"), item("00102")]);
 const pressIn = async (page: Page, title: string, name: string) => {
@@ -535,10 +535,9 @@ test.describe("the plans menu", () => {
     await expect(nameOf(page, "One")).toBeVisible();
   });
 
-  test("a window belongs to its plan: when another one opens, because the plan went in another tab, it closes (PLAN-01)", async ({ page, context }) => {
+  test("a window belongs to its plan: when another one opens, because the plan went in another tab, it closes (PLAN-01)", async ({ page }) => {
     await openPlans(page, [planOf("A", [item("00101")]), planOf("B", [item("00102", AUTUMN, { status: "passed", grade: 7 })])]);
-    const other = await context.newPage();
-    await other.goto("/plan");
+    const other = await secondTab(page, "A");
     /** Deletes the first plan in the other tab, as that tab would write it. */
     const deleteThere = () =>
       other.evaluate(() => {
@@ -554,12 +553,11 @@ test.describe("the plans menu", () => {
     expect((await kept(page)).map((p) => p.title)).toEqual(["B"]);
   });
 
-  test("the switches of Share are off for a plan they were not switched on for (SHR-01)", async ({ page, context }) => {
+  test("the switches of Share are off for a plan they were not switched on for (SHR-01)", async ({ page }) => {
     await openPlans(page, [planOf("A", [item("00101", AUTUMN, { status: "passed", grade: 7 })]), planOf("B", [item("00102", AUTUMN, { status: "passed", grade: 7 })])]);
     await page.getByRole("button", { name: "Share", exact: true }).click();
     await page.getByRole("switch", { name: "Show my grades" }).click();
-    const other = await context.newPage();
-    await other.goto("/plan");
+    const other = await secondTab(page, "A");
     await other.evaluate(() => {
       const store = JSON.parse(localStorage.getItem("plans")!);
       localStorage.setItem("plans", JSON.stringify({ ...store, active: "p1", plans: store.plans.slice(1) }));

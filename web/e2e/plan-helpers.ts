@@ -37,6 +37,14 @@ export const still = (part: Locator) =>
 /** The plan's name, which opens the menu of the plans. */
 export const nameOf = (page: Page, title: string) => page.getByRole("heading", { level: 1 }).getByRole("button", { name: title, exact: true });
 
+/** The planner in a second tab, once the open plan (`title`) is on it. Before that it has not read what this browser keeps. */
+export async function secondTab(page: Page, title: string) {
+  const other = await page.context().newPage();
+  await other.goto("/plan");
+  await expect(nameOf(other, title)).toBeVisible();
+  return other;
+}
+
 /** What this browser keeps: the current state of each plan. */
 export const kept = (page: Page) =>
   page.evaluate(() => {
