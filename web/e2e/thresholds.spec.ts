@@ -22,16 +22,14 @@ test("the page applies the published thresholds, fetched once per release", asyn
   expect(await formulaCalls(request)).toBe(1); // two views of the same release: one call
   await expect(page.locator("#similar")).toBeVisible();
   await expect(page.locator("section:not(#similar)").getByText("Small sample")).toHaveCount(0); // the similar courses have their own numbers
-  await expect(page.getByText("Fewer than")).toHaveCount(0);
   await expect(page.locator("main").getByText("Too few to say", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("img", { name: /^Grades: / })).toBeVisible();
 
   // A new release publishes other cut-offs: 812 responses and 1,712 students are now "few" and "small".
   await publish(request, { MIN_SHARE_N: 2000, SMALL_SAMPLE: 2000, FEW_RESPONSES: 2000 });
   await page.goto(`${WEB}/course/00105`);
-  await expect(page.getByText("Small sample").first()).toBeVisible();
-  await expect(page.getByText("Fewer than 2000 responses: read with care.").first()).toBeVisible();
-  await expect(page.getByText("Too few to say", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("main").getByText("Too few to say", { exact: true })).toHaveCount(4); // all four numbers
+  await expect(page.getByText("Too few answers to show", { exact: true })).toBeVisible();
   await expect(page.getByText("Too few grades to show", { exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: /^Grades: / })).toHaveCount(0); // no shares below MIN_SHARE_N in the chart either
   expect(await formulaCalls(request)).toBe(1);
@@ -44,7 +42,6 @@ test("the page applies the published thresholds, fetched once per release", asyn
   await page.goto(`${WEB}/course/00105`);
   await expect(page.locator("#similar")).toBeVisible();
   await expect(page.locator("section:not(#similar)").getByText("Small sample")).toHaveCount(0); // the similar courses have their own numbers
-  await expect(page.getByText("Fewer than")).toHaveCount(0);
 });
 
 test("search rows follow the published thresholds too", async ({ page, request }) => {

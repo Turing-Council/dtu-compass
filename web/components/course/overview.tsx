@@ -94,7 +94,7 @@ export function OverviewTab({ term, base, links, fits, similar, ...shared }: Sha
   const { required, recommended } = beforeCourse(c);
   const before = new Set([...required, ...recommended].map((g) => g.codes.join())).size;
   const after = new Set((c.unlocks ?? []).map((u) => u.code)).size;
-  const exam = [examForms(c, i18n), c.aids && (w.aidsShort[c.aids] ?? c.aids)].filter(Boolean).join(", ");
+  const exam = [examForms(c, i18n), c.aids && w.aidsShort[c.aids]].filter(Boolean).join(", ");
   return (
     <>
       <Tiles {...shared} />

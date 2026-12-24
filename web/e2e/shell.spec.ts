@@ -200,9 +200,9 @@ test.describe("search window", () => {
 test.describe("phones", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("the top bar has no search icon where the page has the field itself", async ({ page }) => {
+  test("the top bar has no search icon where the page has the field itself, or buttons of its own", async ({ page }) => {
     const icon = page.getByRole("banner").getByRole("link", { name: "Search courses" });
-    for (const [path, n] of [["/", 0], ["/da", 0], ["/search", 0], ["/about", 1], ["/course/00105", 1]] as const) {
+    for (const [path, n] of [["/", 0], ["/da", 0], ["/search", 0], ["/about", 1], ["/course/00105", 0]] as const) {
       await page.goto(path);
       await expect(path === "/da" ? page.getByRole("banner").getByRole("link", { name: "Søg i kurser" }) : icon, path).toHaveCount(n);
     }

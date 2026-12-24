@@ -16,7 +16,7 @@ import { RadioRow } from "@/components/ui/radio-row";
 import { SelectField } from "@/components/ui/select-field";
 import { ects, fill, termLabel } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
-import { addCourse, commit, current, loadStore, MAX_ITEMS, type Plan, type Store } from "@/lib/plan";
+import { addCourse, commit, current, loadStore, MAX_ITEMS, type Plan } from "@/lib/plan";
 import { type Choice, type Effect, effectOf, notOfferedIn, takeBack, termsToChoose } from "@/lib/plan-add";
 import type { Info } from "@/lib/plan-view";
 import { setWish } from "@/lib/plan-wish";
@@ -35,9 +35,11 @@ export default function AddToPlan({ open, onOpenChange, button, ...shared }: Sha
   const plan = activePlan(mine);
   const wide = useMedia(WIDE);
   // What it shows stays while it closes: "In your plan" must not flash in the closing box after a course was added.
-  const [kind, setKind] = useState<"none" | "in" | "add" | null>(null);
-  const now = mine === undefined ? null : !plan || !mine ? "none" : itemIn(plan, shared.course.code) ? "in" : "add";
-  if (open && kind !== now) setKind(now);
+  const [kind, setKind] = useState<"none" | "newer" | "in" | "add" | null>(null);
+  const now = mine === undefined ? null : !plan || !mine ? (mine?.newer ? "newer" : "none") : itemIn(plan, shared.course.code) ? "in" : "add";
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) setWasOpen(open);
+  if (open && (!wasOpen || kind === null) && kind !== now) setKind(now);
   const done = () => onOpenChange(false);
   const { course, s } = shared;
 
@@ -53,8 +55,9 @@ export default function AddToPlan({ open, onOpenChange, button, ...shared }: Sha
       </Window>
     );
 
+  if (kind === "newer") return frame(<Banner tone="problem" title={s.newer} />, <OpenPlan s={s} prefix={shared.prefix} />);
   if (kind === "none") return <NoPlan {...shared} frame={frame} />;
-  if (kind === "in" && mine && plan) return <InPlan {...shared} mine={mine} plan={plan} frame={frame} done={done} />;
+  if (kind === "in" && mine && plan && itemIn(plan, course.code)) return <InPlan {...shared} mine={mine} plan={plan} frame={frame} done={done} />;
   if (kind === "add" && mine) return <Choose {...shared} mine={mine} open={open} frame={frame} done={done} />;
   return null;
 }
@@ -66,7 +69,7 @@ function Floating({ open, onOpenChange, button, title, footer, children }: { ope
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Portal>
-        <Popover.Positioner anchor={button} align="end" sideOffset={6} collisionPadding={8} className="z-50">
+        <Popover.Positioner anchor={button} align="end" sideOffset={6} collisionPadding={8} collisionAvoidance={{ fallbackAxisSide: "none" }} className="z-50">
           <Popover.Popup initialFocus={head} finalFocus={button} className={`${FLOAT} flex max-h-(--available-height) w-95 max-w-[calc(100vw-1rem)] flex-col`}>
             <div className="flex min-h-0 flex-col gap-3.5 overflow-y-auto p-5">
               <Popover.Title ref={head} tabIndex={-1} className="font-heading text-card-title outline-none">
@@ -90,6 +93,12 @@ function NoPlan({ course, s, prefix, frame }: Shared & { frame: Frame }) {
     </Button>,
   );
 }
+
+const OpenPlan = ({ s, prefix }: { s: AddStrings; prefix: string }) => (
+  <Button variant="secondary" nativeButton={false} render={<a href={`${prefix}/plan`} />} className="w-full">
+    {s.open}
+  </Button>
+);
 
 const nameOf = (plan: Plan, s: AddStrings) => plan.title || s.untitled;
 
@@ -118,14 +127,21 @@ function InPlan({ course, s, prefix, mine, plan, frame, done }: Shared & { mine:
       </span>
     </p>,
     <>
-      <Button variant="secondary" nativeButton={false} render={<a href={`${prefix}/plan`} />} className="w-full">
-        {s.open}
-      </Button>
+      <OpenPlan s={s} prefix={prefix} />
       <Button variant="ghost" onClick={() => void remove()} className="w-full">
         {s.remove}
       </Button>
     </>,
   );
+}
+
+/** Adds the course as one undo step, or says in words why it could not. */
+async function addTo(planId: string, code: string, term: string, s: AddStrings): Promise<{ planId: string; at: number } | string> {
+  const { store, newer } = loadStore(localStorage); // the planner may have changed it in another tab
+  if (newer) return s.newer;
+  const at = Date.now();
+  const res = addCourse(store, planId, code, term, `+ ${code} · ${termLabel(term, s.periods)}`, { id: crypto.randomUUID(), title: s.untitled, label: s.create }, at);
+  return res && (await writePlans(res.store)) ? { planId: res.planId, at } : s.failed;
 }
 
 async function undoAt(planId: string, at: number, s: AddStrings) {
@@ -180,15 +196,11 @@ function Choose({ course, s, tag, mine, open, frame, done }: Shared & { mine: My
   async function add() {
     if (busy || !chosen) return;
     setBusy(true);
-    const fresh = loadStore(localStorage); // the planner may have changed it in another tab
-    const at = Date.now();
-    const name = termLabel(chosen.term, s.periods);
-    const res = fresh.newer ? null : addCourse(fresh.store as Store, local.id, course.code, chosen.term, `+ ${course.code} · ${name}`, { id: crypto.randomUUID(), title: s.untitled, label: s.create }, at);
-    const kept = !!res && (await writePlans(res.store));
+    const res = await addTo(local.id, course.code, chosen.term, s);
     setBusy(false);
-    if (!kept) return setProblem(fresh.newer ? s.newer : s.failed);
+    if (typeof res === "string") return setProblem(res);
     done();
-    toast({ kind: "done", text: fill(s.added, { code: course.code, term: name }), action: { label: s.undo, onClick: () => undoAt(res.planId, at, s) } });
+    toast({ kind: "done", text: fill(s.added, { code: course.code, term: termLabel(chosen.term, s.periods) }), action: { label: s.undo, onClick: () => undoAt(res.planId, res.at, s) } });
   }
 
   return frame(

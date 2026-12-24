@@ -11,7 +11,7 @@ async function templatePlan(page: Page) {
   await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
 }
 
-const J1 = ["/", "/search?q=algorithms", "/course/00105", "/da/course/00105", "/search", "/plan", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"];
+const J1 = ["/", "/search?q=algorithms", "/course/00105", "/course/00105/evaluations", "/course/00701/prerequisites", "/course/00105/official", "/da/course/00105", "/search", "/plan", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"];
 
 test.describe("keyboard", () => {
   test("skip link: first Tab, visible, lands in main", async ({ page }) => {
@@ -116,7 +116,7 @@ test.describe("semantics", () => {
   }
 
   test("every data table has header cells and a name", async ({ page }) => {
-    for (const url of ["/course/00105", "/course/00700"]) {
+    for (const url of ["/course/00105", "/course/00105/evaluations", "/course/00700"]) {
       await page.goto(url);
       for (const t of await page.locator("table").all()) {
         expect(await t.locator("th").count(), `${url}: table without th`).toBeGreaterThan(0);
@@ -152,6 +152,11 @@ test.describe("targets, motion, reflow", () => {
     ["home", (p: Page) => p.goto("/")],
     ["search", (p: Page) => p.goto("/search?q=algorithms")],
     ["course", (p: Page) => p.goto("/course/00105")],
+    ["course, on a phone", async (p: Page) => {
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.goto("/course/00105/evaluations");
+    }],
+    ["course, prerequisites", (p: Page) => p.goto("/course/00701/prerequisites")],
     ["explore", (p: Page) => p.goto("/search")],
     ["plan", templatePlan],
     ["connect", (p: Page) => p.goto("/connect")],
@@ -167,6 +172,9 @@ test.describe("targets, motion, reflow", () => {
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height || cs.visibility === "hidden" || el.closest("[class*=sr-only]")) continue;
           if (r.width >= 24 && r.height >= 24) continue;
+          // `hit-pad` (globals.css): a press lands on the ::after around it too.
+          const pad = getComputedStyle(el, "::after");
+          if (pad.content !== "none" && pad.position === "absolute" && parseFloat(pad.width) >= 24 && parseFloat(pad.height) >= 24) continue;
           // Inline exception: a link inside a sentence.
           const text = el.closest("p, li, dd")?.textContent ?? "";
           if (el.tagName === "A" && cs.display === "inline" && text.length > (el.textContent?.length ?? 0) + 20) continue;
@@ -202,7 +210,7 @@ test.describe("targets, motion, reflow", () => {
     // 320 px is WCAG 1.4.10; 640 px is a 1280 px window at 200 % zoom.
     test(`reflow at ${width} px: no horizontal page scroll`, async ({ page }) => {
       await page.setViewportSize({ width, height: 640 });
-      for (const url of ["/", "/search?q=algorithms", "/course/00105", "/course/00700", "/search", "/search?like=00105", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"]) {
+      for (const url of ["/", "/search?q=algorithms", "/course/00105", "/course/00105/evaluations", "/course/00701/prerequisites", "/course/00999/official", "/course/00700", "/search", "/search?like=00105", "/connect", "/methodology", "/faq", "/privacy", "/data", "/no-such-page"]) {
         await page.goto(url);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${url} at ${width}`).toBeLessThanOrEqual(0);
       }
