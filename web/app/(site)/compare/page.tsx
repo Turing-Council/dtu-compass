@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { hitTitle } from "@/components/course-card";
 import { CourseCode } from "@/components/course-code";
 import { PageHead } from "@/components/page-head";
+import { addStrings } from "@/components/plan/add-strings";
 import { api, ApiError, type Course, getLimits, getThresholds } from "@/lib/api/client";
 import { readCodes } from "@/lib/compare";
 import { overlapPairs } from "@/lib/compare-view";
@@ -20,7 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Up to four courses side by side (PLAN-11): one get_courses(detail=stats) call, the same for everyone. */
 export default async function ComparePage({ searchParams }: PageProps<"/compare">) {
-  const { t, parts, label, locale, tag, href } = await getI18n();
+  const i18n = await getI18n();
+  const { t, parts, label, locale, tag, href } = i18n;
   const params = await searchParams;
   const { codes, invalid, extra } = readCodes(params);
 
@@ -50,9 +52,8 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
       differs={params.differs === "1"}
       s={t.compare}
       search={t.searchWindow}
-      pick={t.planPick}
+      plan={addStrings(i18n)}
       prefix={parts.base}
-      locale={locale}
       tag={tag}
     />
   );

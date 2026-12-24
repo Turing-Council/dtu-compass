@@ -21,7 +21,7 @@ export async function Cards({ items, i18n, named }: { items: Found; i18n: I18n; 
         minStudents={thresholds.minShareN}
         labels={parts}
         because={near && fill(t.find.mostLike, { code: near })}
-        corner={<CardActions code={c.code} name={hitTitle(c, parts.locale)} periods={c.offered_periods} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} />}
+        corner={<CardActions code={c.code} name={hitTitle(c, parts.locale)} periods={c.offered_periods} gone={c.discontinued} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} />}
         transitionName={named}
       />
     );

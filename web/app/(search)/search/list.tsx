@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Banner } from "@/components/banner";
 import { ListEnd } from "@/components/list-end";
@@ -10,9 +9,6 @@ import { searchHref } from "@/lib/search-params";
 import { moreCourses, unlockedCourses } from "./actions";
 import { Announce, BAR_ACTION, HiddenBar, NoteBar } from "./head";
 import { useLive } from "./live";
-
-/** The compare bar and the messages: after the page, in their own chunk. When it does not come, only they are missing. */
-export const BottomIsland = dynamic(() => import("./compare-bar").then((m) => m.BottomBars).catch(() => () => null), { ssr: false });
 
 /** Cards in one, two or three columns, by the room there is. `CARDS_WIDE` has four across a whole page. */
 export const CARDS = "grid gap-3 lg:gap-5 @min-[37.5rem]/list:grid-cols-2 @min-[58.75rem]/list:grid-cols-3";

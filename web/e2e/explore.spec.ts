@@ -368,18 +368,6 @@ test.describe("courses like these", () => {
 });
 
 test.describe("the menu of a course", () => {
-  test("Add to plan… puts it in the plan in one press, and Undo takes it out", async ({ page }) => {
-    await hydrated(page, "/search?q=00105");
-    await press(page, "00105", "Add to plan…");
-    const items = () => page.evaluate(() => {
-      const plan = JSON.parse(localStorage.getItem("plans") ?? "{}").plans?.[0];
-      return plan?.versions[plan.cursor].plan.items.map((i: { code: string }) => i.code);
-    });
-    await expect.poll(items).toEqual(["00105"]);
-    await page.getByRole("button", { name: "Undo" }).click();
-    await expect.poll(items).toEqual([]);
-  });
-
   test("Compare: the bar stays after a reload, holds four, says each change, and opens /compare", async ({ page }) => {
     await hydrated(page, "/search");
     const codes = (await page.locator("[data-card-menu]").evaluateAll((all) => all.slice(0, 5).map((b) => b.getAttribute("data-card-menu")!)));
@@ -397,8 +385,10 @@ test.describe("the menu of a course", () => {
     for (const c of codes.slice(0, 4)) await bar.getByRole("button", { name: `Take ${c} out` }).click();
     await expect(bar).toHaveCount(0);
     await press(page, codes[0], "Compare");
-    await bar.getByRole("link", { name: "Compare 1 course" }).click();
-    await expect(page).toHaveURL(new RegExp(`/compare\\?c=${codes[0]}$`));
+    await expect(bar.getByRole("button", { name: "Compare", exact: true })).toHaveAttribute("aria-disabled", "true"); // one is no comparison
+    await press(page, codes[1], "Compare");
+    await bar.getByRole("link", { name: "Compare 2 courses" }).click();
+    await expect(page).toHaveURL(new RegExp(`/compare\\?c=${codes[0]},${codes[1]}$`));
   });
 
   test("More like this starts a list, and Esc gives the focus back", async ({ page }) => {

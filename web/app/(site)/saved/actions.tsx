@@ -62,7 +62,7 @@ export async function savedCards(input: unknown): Promise<SavedCards | null> {
                 minStudents={thresholds.minShareN}
                 labels={parts}
                 status={<CardState code={c.code} />}
-                corner={<CardActions code={c.code} title={title} periods={c.offered_periods} stopped={c.discontinued} official={official.get(c.code)} />}
+                corner={<CardActions code={c.code} title={title} periods={c.offered_periods} gone={c.discontinued} official={official.get(c.code)} />}
               />
             ),
           };

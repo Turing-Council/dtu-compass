@@ -2,6 +2,7 @@
 
 import { type AnchorHTMLAttributes, createContext, type MouseEvent, type ReactNode, use, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import type { CourseMenuStrings } from "@/components/course-menu-strings";
 import { toast } from "@/components/toast";
 import type { Dict, FindStrings, PartLabels } from "@/lib/i18n";
 import type { Group, Speech } from "@/lib/search-filters";
@@ -12,7 +13,7 @@ export type PageData = {
   s: FindStrings;
   /** The words of the sort menu and of the menu on a card. */
   sorting: Dict["sorting"];
-  menu: Dict["courseMenu"];
+  menu: CourseMenuStrings;
   parts: PartLabels;
   /** The search the page shows, as the address says it. */
   state: SearchState;

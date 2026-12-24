@@ -2,10 +2,11 @@
 
 import { useSyncExternalStore } from "react";
 import type { Item, Plan, Store } from "@/lib/plan";
+import { browserStorage } from "./storage";
 
 /**
- * The plans in this browser, for the parts of a course page that depend on them: "In your plan", "You passed 02402", the
- * overlap message. The page itself is the same for everyone (it is cached), so these fill in after it has loaded. The
+ * The plans in this browser, for every page but the planner: "In your plan" on a card or a course page, "You passed 02402",
+ * the overlap message. The page itself is the same for everyone (it is cached), so these fill in after it has loaded. The
  * planner's own code reads and writes the plans; it is fetched only when there is a plan to read (PERF-03).
  */
 export type MyPlans = {
@@ -26,14 +27,14 @@ const show = (next: MyPlans | null) => {
 async function read() {
   let raw: string | null = null;
   try {
-    raw = localStorage.getItem(KEY);
+    raw = browserStorage().getItem(KEY);
   } catch {
     // Storage is blocked: there is no plan here.
   }
   if (raw === null) return show(null);
   const file = await import("@/lib/plan").catch(() => null);
   if (!file) return void (started = false); // no connection: read again when the next part of the page asks
-  const { store, newer } = file.loadStore(localStorage);
+  const { store, newer } = file.loadStore(browserStorage());
   show(store.plans.length > 0 || newer ? { store, newer } : null);
 }
 
@@ -49,7 +50,7 @@ function subscribe(changed: () => void) {
     addEventListener("pageshow", (e) => {
       if (e.persisted) void read();
     });
-  } else if (now !== undefined) void read(); // the planner may have changed it since the last course page
+  } else if (now !== undefined && listeners.size === 1) void read(); // the first on this page: the planner may have changed it
   return () => void listeners.delete(changed);
 }
 
@@ -58,8 +59,8 @@ export const useMyPlans = (): MyPlans | null | undefined => useSyncExternalStore
 
 /** Writes the plans, and every part of the page follows. False when the browser did not keep them. */
 export async function writePlans(store: Store): Promise<boolean> {
-  const { saveStore } = await import("@/lib/plan");
-  if (!saveStore(localStorage, store)) return false;
+  const file = await import("@/lib/plan").catch(() => null);
+  if (!file?.saveStore(browserStorage(), store)) return false;
   show({ store, newer: false });
   return true;
 }

@@ -4,6 +4,27 @@ import { alternatives, assignAlternatives, slotCell } from "./format.ts";
 import { isMain, type Plan } from "./plan.ts";
 import { type Info, itemTerms } from "./plan-view.ts";
 
+/** The courses of the plan that run in `term`; a failed one takes no time. */
+export const runIn = (plan: Plan, info: Info, term: string) => plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(term));
+
+/**
+ * The first course that is at the same time as `code` in `term`, when the plan has them both. `at`: the place in the week, as
+ * the key of `cells`; null in a 3-week period, where two courses always clash (as in validate_plan). A course with several
+ * groups clashes only when no choice of groups leaves everything free.
+ */
+export function clashIn(plan: Plan, info: Info, code: string, term: string): { other: string; at: string | null } | null {
+  if (!isMain(term)) {
+    const other = runIn(plan, info, term).find((i) => i.code !== code);
+    return other ? { other: other.code, at: null } : null;
+  }
+  const { cells } = weekGrid(plan, info, [term]);
+  for (const at of [...cells.keys()].sort()) {
+    const other = cells.get(at)!.includes(code) && cells.get(at)!.find((c) => c !== code);
+    if (other) return { other, at };
+  }
+  return null;
+}
+
 /**
  * `cells` and `maybe` are keyed "day-half" (day 0 Monday; half 0 morning, 1 afternoon, 2 evening). A course with
  * alternative schedules takes the alternative of the assignment that leaves nothing overlapping (the plan checker's
@@ -12,7 +33,7 @@ import { type Info, itemTerms } from "./plan-view.ts";
  */
 export function weekGrid(plan: Plan, info: Info, group: string[]) {
   const main = group.find(isMain)!;
-  const inMain = plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(main));
+  const inMain = runIn(plan, info, main);
   const cells = new Map<string, string[]>();
   const maybe = new Map<string, string[]>();
   const unknown: string[] = [];
@@ -49,6 +70,6 @@ export function weekGrid(plan: Plan, info: Info, group: string[]) {
   });
   const evening = [...cells.keys(), ...maybe.keys()].some((k) => k.endsWith("-2"));
   const halves = evening ? [0, 1, 2] : [0, 1];
-  const short = group.filter((t) => !isMain(t)).map((t) => ({ term: t, codes: plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(t)).map((i) => i.code) }));
+  const short = group.filter((t) => !isMain(t)).map((t) => ({ term: t, codes: runIn(plan, info, t).map((i) => i.code) }));
   return { main, cells, maybe, unknown, halves, short };
 }

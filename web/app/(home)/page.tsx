@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CompassStills } from "@/components/compass/stills";
 import { CourseCard, hitTitle } from "@/components/course-card";
 import { CourseMenu } from "@/components/course-menu";
+import { courseMenuStrings } from "@/components/course-menu-strings";
 import { FilterMenus } from "@/components/filter-menus";
 import { HomeHero } from "@/components/home/hero";
 import { NeedleNumbers, needleWhen, NeedleWork } from "@/components/home/needle-numbers";
@@ -121,6 +122,7 @@ const EIGHT = "hidden @min-[75rem]:inline";
 function MostTaken({ i18n, data }: { i18n: I18n; data: HomeData }) {
   const { t, tag, parts } = i18n;
   const { taken, total, metricLimits, thresholds, compass } = data;
+  const menu = courseMenuStrings(i18n);
   const h = t.home;
   const all = parts.base + sortHref({}, "students_per_term");
   const widths = ([[4, FOUR], [6, SIX], [8, EIGHT]] as const).map(([n, cls]) => [Math.min(n, taken.length), cls] as const);
@@ -160,7 +162,7 @@ function MostTaken({ i18n, data }: { i18n: I18n; data: HomeData }) {
                   transitionName
                   corner={
                     <>
-                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} periods={c.offered_periods} s={t.courseMenu} closeLabel={t.filterMenus.close} locale={i18n.locale} base={parts.base} />
+                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} periods={c.offered_periods} gone={c.discontinued} s={menu} tag={tag} base={parts.base} />
                       <SaveButton code={c.code} labels={{ save: parts.save, saveProblem: parts.saveProblem }} />
                     </>
                   }

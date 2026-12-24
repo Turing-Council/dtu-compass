@@ -190,7 +190,8 @@ export function moreInUse(state: SearchState, groups: readonly Group[]): boolean
 }
 
 /** The name of an order, also turned around: "Best rated", "Lowest rated". */
-export const sortName = (key: SortKey, reversed: boolean, names: Record<string, readonly string[]>): string => names[key][reversed && SORTS[key] ? 1 : 0];
+export const sortName = (key: SortKey | "saved", reversed: boolean, names: Record<string, readonly string[]>): string =>
+  names[key][reversed && (key === "saved" || SORTS[key]) ? 1 : 0];
 
 export type WayOut = { label: string; off: SearchState; total: number };
 

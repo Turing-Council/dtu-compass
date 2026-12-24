@@ -86,7 +86,7 @@ export function CourseCard({
         {vt("code", <CourseCode code={c.code} />)}
         {c.ects != null && <span className="text-detail whitespace-nowrap text-muted-foreground tabular-nums">{ects(c.ects, labels.tag)} ECTS</span>}
         {typeof status === "string" ? status && <CardStatus>{status}</CardStatus> : status}
-        {c.discontinued && <span className="min-w-0 truncate text-small text-muted-foreground">{labels.stopped}</span>}
+        {c.discontinued && <span className="min-w-0 text-small leading-tight text-muted-foreground">{labels.stopped}</span>}
         {corner && <div className="relative z-10 ml-auto flex shrink-0 items-center">{corner}</div>}
       </div>
       <div className="flex grow flex-col gap-0.5 pr-2 lg:gap-1 lg:pt-1.5">

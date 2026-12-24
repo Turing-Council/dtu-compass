@@ -4,7 +4,7 @@ import { CheckIcon } from "lucide-react";
 import Link from "next/link";
 import { Banner } from "@/components/banner";
 import { fill } from "@/lib/format";
-import { activePlan, itemIn, useMyPlans } from "./use-my-plan";
+import { activePlan, itemIn, useMyPlans } from "@/components/plan/use-my-plan";
 
 // Small parts of the course page that come from the plan in this browser. The server draws nothing in their place.
 

@@ -73,6 +73,8 @@ export type CourseInfo = {
   periods: string[];
   weeks: number | null;
   span: number | null;
+  /** Courses you get no extra ECTS for beside this one; absent in older caches and in suggestions. */
+  point_lock_codes?: string[];
   /** Suggestions only: the student rating and its number of responses (UX-05). */
   rating?: number | null;
   votes?: number | null;
@@ -97,6 +99,7 @@ export async function courseInfo(codes: unknown): Promise<CourseInfo[] | Failed>
       periods: c.offered_periods,
       weeks: c.duration_weeks,
       span: c.span_periods,
+      point_lock_codes: c.point_lock_codes,
     }));
   });
 }
