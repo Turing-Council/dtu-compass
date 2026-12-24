@@ -99,10 +99,10 @@ FORMULAS: tuple[Formula, ...] = (
         "hidden.few",
         "Too few to say",
         "For få til at sige noget",
-        f"Under {m.MIN_SHARE_N} students we show how many there were, but no "
-        "average and no shares.",
-        f"Under {m.MIN_SHARE_N} studerende viser vi, hvor mange der var, men intet gennemsnit og "
-        f"ingen andele.",
+        f"With fewer than {m.MIN_SHARE_N} grades or answers we show how many there are, but no "
+        f"average and no shares.",
+        f"Med færre end {m.MIN_SHARE_N} karakterer eller svar viser vi, hvor mange der er, men "
+        f"intet gennemsnit og ingen andele.",
         ("MIN_SHARE_N",),
     ),
     Formula(
