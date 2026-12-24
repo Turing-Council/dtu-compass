@@ -383,11 +383,17 @@ export function addCourse(store: Store, planId: string | null, code: string, ter
   return { store: { ...next, active: updated.id, plans: next.plans.map((p) => (p.id === updated.id ? updated : p)) }, planId: updated.id, created };
 }
 
-/** The first of the next twelve terms (from `defaultStart`, or `from` if later) the course runs in, by its offered periods; that start if none. */
+/** The terms a course can still be taken in: twelve from the first that has not begun, 3-week periods too, but never before `from` (a plan's first term). */
+export function comingTerms(now: Date, from?: string): string[] {
+  const next = addTerms(termAt(now), 1);
+  const start = from && ordinal(from) > ordinal(next) ? from : next;
+  return Array.from({ length: 12 }, (_, n) => addTerms(start, n));
+}
+
+/** The first coming term the course runs in, by its offered periods; the first autumn or spring when DTU names none. */
 export function nextOfferedTerm(periods: string[], now: Date, from?: string): string {
-  const coming = defaultStart(now);
-  const start = from && ordinal(from) > ordinal(coming) ? from : coming; // never before `from` (a plan's first term)
-  return Array.from({ length: 12 }, (_, n) => addTerms(start, n)).find((t) => periods.includes(period(t))) ?? start;
+  const terms = comingTerms(now, from);
+  return terms.find((t) => periods.includes(period(t))) ?? terms.find(isMain)!;
 }
 
 export const undo = (p: LocalPlan): LocalPlan => (canUndo(p) ? { ...p, cursor: p.cursor - 1 } : p);

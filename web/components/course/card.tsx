@@ -26,11 +26,11 @@ export function Note({ title, text }: { title: string; text?: string | null }) {
 }
 
 /** What DTU wrote, marked as theirs: a line on the left and "In DTU's own words" above it. */
-export function Quote({ from, children }: { from: string; children: ReactNode }) {
+export function Quote({ from, lang, children }: { from: string; /** `textLang` of the text. */ lang?: string; children: ReactNode }) {
   return (
     <figure className="flex flex-col gap-0.5 border-l-2 border-border-strong pl-4">
       <figcaption className="text-detail text-muted-foreground">{from}</figcaption>
-      <blockquote className="min-w-0 text-body [overflow-wrap:anywhere]">{children}</blockquote>
+      <blockquote lang={lang} className="min-w-0 text-body [overflow-wrap:anywhere]">{children}</blockquote>
     </figure>
   );
 }

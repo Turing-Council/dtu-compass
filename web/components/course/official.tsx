@@ -8,6 +8,7 @@ import { textLines } from "@/lib/course";
 import { fill } from "@/lib/format";
 import type { I18n } from "@/lib/i18n";
 import { plainText } from "@/lib/plain-text";
+import { textLang } from "@/lib/text-lang";
 import { Card } from "./card";
 import { ExamRows, hasExam, SourceLinks, TeacherRows } from "./facts";
 import { ReadMore } from "./read-more";
@@ -34,7 +35,7 @@ export function OfficialTab({ c, i18n, report }: { c: Course; i18n: I18n; report
   return (
     <div className="flex flex-col gap-4">
       {hasExam(c) && (
-        <Card id="exam-short" title={w.exam} className="lg:hidden">
+        <Card id="exam-short" title={w.examShort} className="lg:hidden">
           <ExamRows c={c} i18n={i18n} />
         </Card>
       )}
@@ -53,7 +54,7 @@ export function OfficialTab({ c, i18n, report }: { c: Course; i18n: I18n; report
         <div className="flex flex-col gap-7 rounded-xl border bg-card p-4 lg:gap-8 lg:p-6">
           <p className="text-small text-muted-foreground">{texts.length ? w.officialNote : w.officialNone}</p>
           {texts.map(({ id, key, title, html }) => {
-            const body = <SafeHtml html={html} className="max-w-none text-body text-secondary-foreground [overflow-wrap:anywhere]" />;
+            const body = <SafeHtml html={html} lang={textLang(html, i18n.locale)} className="max-w-none text-body text-secondary-foreground [overflow-wrap:anywhere]" />;
             return (
               <section key={id} id={id} aria-labelledby={`${id}-h`} className={`flex flex-col gap-3 ${ANCHOR}`}>
                 <h2 id={`${id}-h`} className="font-heading text-section">

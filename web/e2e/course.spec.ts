@@ -89,6 +89,108 @@ test.describe("tabs", () => {
   });
 });
 
+test.describe("what DTU says about the course", () => {
+  test("required is said as required: DTU's own words, and the courses it opens", async ({ page }) => {
+    await open(page, "/course/00103");
+    const fits = page.locator("#where-it-fits");
+    await expect(fits.getByRole("heading", { name: "You must have before" })).toBeVisible();
+    await expect(fits.getByText("An approved course in laboratory safety.")).toBeVisible();
+    await tab(page, "Prerequisites").click();
+    await expect(page.locator("#before").getByRole("heading", { name: "You must have before" })).toBeVisible();
+    await expect(page.getByText("You can sign up without them.")).toHaveCount(0);
+
+    await open(page, "/course/00105/prerequisites");
+    const opens = page.locator("#opens");
+    await expect(opens.getByText(/^(You must have|DTU recommends) this course before you take these\.$/)).toHaveText(["You must have this course before you take these.", "DTU recommends this course before you take these."]);
+    await expect(opens.getByRole("list").first().getByRole("link")).toHaveText([/00110/]);
+    await expect(opens.getByRole("list").last().getByRole("link")).toHaveText([/00450/]);
+  });
+
+  test("on a phone the courses before and after are counted, not the groups; every part has a name of its own", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await open(page, "/course/00105");
+    await expect(page.getByRole("link", { name: /^Where it fits/ })).toContainText("3 before, 2 after"); // 00101, and one of 00102 and 00103
+    await open(page, "/course/00105/official");
+    const names = await page.locator("main section[aria-labelledby]:visible").evaluateAll((all) => all.map((e) => document.getElementById(e.getAttribute("aria-labelledby")!)!.textContent));
+    expect(names).toEqual([...new Set(names)]);
+  });
+
+  test("no answers: a new course waits for the first exam, one that has run or has ended does not", async ({ page }) => {
+    await open(page, "/course/00103/evaluations");
+    await expect(page.getByText("They come after the first exam.")).toBeVisible();
+    await open(page, "/course/00102/evaluations"); // its grades are hidden, so it has run
+    await expect(page.getByText("DTU has published no answers for this course.")).toBeVisible();
+    await expect(page.getByText("They come after the first exam.")).toHaveCount(0);
+    await open(page, "/course/00100/evaluations");
+    await expect(page.locator("#evaluations").getByText("No answers", { exact: true })).toBeVisible();
+    await expect(page.locator("#evaluations").getByText("This course is no longer offered.")).toBeVisible();
+    await open(page, "/course/00100");
+    await expect(page.getByRole("main").getByText("No answers", { exact: true })).toHaveCount(2); // workload and rating
+    await expect(page.getByText("Not yet")).toHaveCount(0);
+  });
+
+  test("a text in the other language than the page says so", async ({ page }) => {
+    const spoken = (name: string) => page.locator(`#about-${name} p`).first().evaluate((e) => e.closest("[lang]")!.getAttribute("lang"));
+    await open(page, "/da/course/00103/official");
+    expect(await spoken("content")).toBe("en");
+    expect(await spoken("description")).toBe("da");
+    await open(page, "/course/00103/official");
+    expect(await spoken("content")).toBe("en");
+    expect(await spoken("description")).toBe("da");
+    await open(page, "/da/course/00103");
+    await expect(page.locator("#where-it-fits blockquote")).toHaveAttribute("lang", "en");
+  });
+
+  test("the names of the times are never cut in the week, in both languages", async ({ page }) => {
+    for (const width of [1024, 1100, 1280, 1440])
+      for (const path of ["/course/00450", "/da/course/00450", "/course/00120"]) {
+        await page.setViewportSize({ width, height: 900 });
+        await open(page, path);
+        const cells = page.getByRole("complementary").locator("td > div");
+        const sizes = await cells.evaluateAll((all) =>
+          all.map((e) => {
+            const text = document.createRange();
+            text.selectNodeContents(e);
+            const [box, inside] = [e.getBoundingClientRect(), text.getBoundingClientRect()];
+            return { row: box.top, height: box.height, over: e.textContent ? Math.max(box.top + 1 - inside.top, inside.bottom - box.bottom + 1, box.left - inside.left, inside.right - box.right) : 0 };
+          }),
+        );
+        for (const c of sizes) {
+          expect(c.over, `${path} at ${width}`).toBeLessThanOrEqual(0);
+          expect(c.height, `${path} at ${width}: one row, one height`).toBeCloseTo(Math.max(...sizes.filter((x) => x.row === c.row).map((x) => x.height)), 0);
+        }
+      }
+  });
+});
+
+test.describe("the focus follows", () => {
+  test("the tab and the year you chose, without scrolling; not when a page just loads", async ({ page }) => {
+    await open(page, "/course/00105");
+    await expect(page.locator("body")).toBeFocused();
+    await tab(page, "Prerequisites").focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/prerequisites$/);
+    await expect(tab(page, "Prerequisites")).toBeFocused();
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.locator("body")).toBeFocused();
+
+    await button(page, "2026–2027. Choose a year").focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "2025–2026" }).or(page.getByRole("menuitemradio", { name: "2025–2026" })).click();
+    await expect(page).toHaveURL(/2025-2026/);
+    await expect(button(page, "2025–2026. Choose a year")).toBeFocused();
+    await expect(button(page, "2025–2026. Choose a year")).toBeInViewport();
+  });
+
+  test("the text that Read more opens", async ({ page }) => {
+    await open(page, "/course/00103/official");
+    await button(page, "Read more: Content").focus();
+    await page.keyboard.press("Enter");
+    await expect(button(page, "Read more: Content")).toHaveCount(0);
+    await expect(page.locator("#about-content :focus")).toContainText("The course goes through the parts");
+  });
+});
+
 test.describe("too few people to say", () => {
   // 00999: 4 students got a grade and 1 answered. Under the published smallest number (5) there is no number at all.
   test("no average and no share anywhere", async ({ page }) => {
@@ -137,7 +239,7 @@ test.describe("add to plan", () => {
     await expect(box.getByText("Not offered in", { exact: false })).toBeVisible();
     await box.getByRole("button", { name: "Add to spring 2027" }).click();
     await expect(box).toBeHidden();
-    await expect(page.getByText("00105 added to Spring 2027")).toBeVisible();
+    await expect(page.getByText(/^00105 added to spring 2027$/)).toBeVisible();
     await expect(button(page, "In your plan")).toBeFocused();
     expect(await itemsIn(page)).toEqual(["00105 2027-spring"]);
 
@@ -175,6 +277,34 @@ test.describe("add to plan", () => {
     await expect(page.getByRole("dialog").getByText(/^Same time as 00105/).first()).toBeVisible();
   });
 
+  test("Undo also opens the plan again that was open before", async ({ page }) => {
+    const two = JSON.parse(plans());
+    two.plans.push({ id: "q", cursor: 0, versions: [{ label: "", at: 1, plan: { ...two.plans[0].versions[0].plan, title: "Plan B" } }] });
+    await open(page, "/course/00105", { plans: JSON.stringify(two) });
+    const active = () => page.evaluate(() => JSON.parse(localStorage.getItem("plans")!).active);
+    await button(page, "Add to plan").click();
+    const box = page.getByRole("dialog", { name: "Add 00105 to your plan" });
+    await box.getByRole("combobox").or(box.getByRole("button", { name: /My first plan/ })).first().click();
+    await page.getByRole("option", { name: "Plan B" }).click();
+    await box.getByRole("button", { name: "Add to spring 2027" }).click();
+    await expect.poll(active).toBe("q");
+    await button(page, "Undo").click();
+    await expect.poll(active).toBe("p");
+  });
+
+  test("the box follows another tab that takes the course out", async ({ page, context }) => {
+    await open(page, "/course/00105", { plans: plans(item("00105", "2027-spring")) });
+    await button(page, "In your plan").click();
+    await expect(page.getByRole("dialog", { name: "00105 is in your plan" })).toBeVisible();
+    const other = await context.newPage();
+    await other.goto("/course/00105");
+    await other.evaluate((p) => localStorage.setItem("plans", p), plans());
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(button(page, "Add to plan")).toHaveAttribute("aria-expanded", "false");
+    await button(page, "Add to plan").click();
+    await expect(page.getByRole("dialog", { name: "Add 00105 to your plan" })).toBeVisible();
+  });
+
   test("the keyboard alone: Enter opens it, Escape closes it and gives the focus back", async ({ page }) => {
     await open(page, "/course/00105", { plans: plans() });
     await button(page, "Add to plan").focus();
@@ -194,6 +324,24 @@ test.describe("add to plan", () => {
     await page.getByRole("link", { name: "Open 00101" }).click();
     await expect(page).toHaveURL(/\/course\/00101$/);
   });
+
+  for (const size of [{ width: 1280, height: 900 }, PHONE])
+    test(`a course that is no longer offered but in your plan says so, and can be taken out, at ${size.width}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await open(page, "/course/00100", { plans: plans(item("00100", "2026-autumn")) });
+      if (size === PHONE) {
+        await page.getByRole("button", { name: "More", exact: true }).click();
+        await expect(page.getByRole("menuitem", { name: "In your plan" })).toBeVisible();
+        await page.keyboard.press("Escape");
+      }
+      await button(page, "In your plan").click();
+      await page.getByRole("dialog", { name: "00100 is in your plan" }).getByRole("button", { name: "Remove from plan" }).click();
+      await expect(button(page, "In your plan")).toHaveCount(0);
+      await expect(page.getByRole("dialog", { name: "00100 is in your plan" })).toHaveCount(0);
+      expect(await itemsIn(page)).toEqual([]);
+      await button(page, "Undo").click();
+      await expect(button(page, "In your plan")).toHaveAttribute("aria-expanded", "false");
+    });
 });
 
 test("a window that does not load leaves the page in place, and the next press tries again", async ({ page }) => {

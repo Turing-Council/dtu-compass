@@ -149,14 +149,32 @@ export function needs(groups: readonly Group[]): Need[] {
 export function beforeCourse(c: Pick<Course, "prerequisites" | "prerequisite_hints">) {
   const groups = c.prerequisites ?? [];
   const hints = c.prerequisite_hints ?? [];
+  // DTU's sentence, which arrives in pieces; the order is DTU's.
+  const words = (required: boolean) => joinWords(hints.filter((h) => (h.kind === "mandatory") === required).map((h) => h.text_untrusted));
+  const required = needs(groups.filter((g) => g.kind === "mandatory"));
+  const requiredWords = words(true);
   return {
-    required: needs(groups.filter((g) => g.kind === "mandatory")),
+    required,
+    requiredWords,
     recommended: needs(groups.filter((g) => g.kind !== "mandatory")),
-    /** DTU's sentence, which arrives in pieces; the order is DTU's. */
-    words: joinWords(hints.map((h) => h.text_untrusted)),
-    wordsRequired: hints.some((h) => h.kind === "mandatory"),
+    words: words(false),
+    /** Every course named, once. */
+    codes: [...new Set(groups.flatMap((g) => g.any_of))],
+    /** You can sign up without any of it. */
+    free: required.length === 0 && !requiredWords,
   };
 }
+
+/** The courses it opens: those that require it, and those it is only recommended for. */
+export function afterCourse(c: Pick<Course, "unlocks">): { required: string[]; recommended: string[] } {
+  const of = (required: boolean) => [...new Set((c.unlocks ?? []).filter((u) => (u.kind === "mandatory") === required).map((u) => u.code))];
+  const required = of(true);
+  return { required, recommended: of(false).filter((code) => !required.includes(code)) };
+}
+
+/** It has never run: no term, no earlier year and no older code. Then grades and answers are still to come. */
+export const isNewCourse = (c: Pick<Course, "discontinued" | "previous_codes" | "available_years" | "stats">): boolean =>
+  !c.discontinued && c.previous_codes.length === 0 && (c.available_years ?? []).length < 2 && !c.stats?.history?.length && (c.stats?.grade.state ?? "no_data") === "no_data";
 
 function joinWords(pieces: readonly string[]): string {
   const texts = [...new Set(pieces.map((p) => p.replace(/\s+/g, " ").trim()))].filter(Boolean);

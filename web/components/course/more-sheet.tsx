@@ -60,7 +60,7 @@ export default function MoreSheet({
   return (
     <Window kind="sheet" open={open} onOpenChange={onOpenChange} title={course.name} closeLabel={s.close} initialFocus={first} finalFocus={button} contentClassName="gap-0 px-2 lg:px-2">
       <div ref={list} role="menu" aria-label={course.name} onKeyDown={(e) => moveFocus(e, "[role^=menuitem]")}>
-        {!course.gone && row(inPlan ? CheckIcon : PlusIcon, inPlan ? s.in : s.add, onAdd)}
+        {(!course.gone || inPlan) && row(inPlan ? CheckIcon : PlusIcon, inPlan ? s.in : s.add, onAdd)}
         {row(chosen ? CheckIcon : ArrowLeftRightIcon, chosen ? s.compared : s.compare, onCompare)}
         {row(BookmarkIcon, saved ? s.saved : s.save, onSave, saved)}
         <a role="menuitem" tabIndex={-1} href={`${prefix}/search?like=${course.code}`} className={look}>

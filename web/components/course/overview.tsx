@@ -7,11 +7,12 @@ import { SafeHtml } from "@/components/safe-html";
 import { shareText } from "@/components/split-bar";
 import { TextLink } from "@/components/ui/text-link";
 import type { Course, Recommendation } from "@/lib/api/client";
-import { answersOf, answerTerms, beforeCourse, bigLine, peopleGraded, resultsOf, total } from "@/lib/course";
+import { afterCourse, answersOf, answerTerms, beforeCourse, bigLine, isNewCourse, peopleGraded, resultsOf, total } from "@/lib/course";
 import { countText, fill } from "@/lib/format";
 import { gradeView, percentShares } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
 import { level, type MetricLimits } from "@/lib/levels";
+import { textLang } from "@/lib/text-lang";
 import type { Thresholds } from "@/lib/thresholds";
 import { AveragesByTerm } from "./averages-by-term";
 import { Card, Quote } from "./card";
@@ -53,6 +54,7 @@ function Tiles({ c, i18n, thresholds, limits }: Shared) {
           key={metric}
           metric={metric}
           {...all[metric]}
+          late={!isNewCourse(c)}
           limits={limits}
           labels={parts}
           info={
@@ -76,7 +78,7 @@ function BigLine({ c, i18n, thresholds, limits }: Shared) {
   const all = numbers({ c, thresholds });
   const usable = (view: string | undefined) => view === undefined || view === "shown" || view === "pass_fail";
   const levels = Object.fromEntries(METRICS.map((m) => [m, usable(all[m].view) ? level(limits, m, all[m].value, all[m].sample) : null])) as Parameters<typeof bigLine>[0];
-  const isNew = !c.discontinued && METRICS.every((m) => all[m].value == null && !["hidden", "few"].includes(all[m].view ?? ""));
+  const isNew = isNewCourse(c);
   const lines = bigLine(levels).map((key) => w.line[key]);
   if (!isNew && lines.length === 0) return null;
   return <p className="max-w-[43.75rem] py-2 font-heading text-section lg:py-3">{isNew ? w.lineNew : lines.join(" ")}</p>;
@@ -92,9 +94,9 @@ export function OverviewTab({ term, base, links, fits, similar, ...shared }: Sha
   const n = answered(asked);
   const learning = answersOf(asked, "learning");
   const shares = learning && total(learning) >= thresholds.minShareN ? percentShares(learning) : null;
-  const { required, recommended } = beforeCourse(c);
-  const before = new Set([...required, ...recommended].map((g) => g.codes.join())).size;
-  const after = new Set((c.unlocks ?? []).map((u) => u.code)).size;
+  const before = beforeCourse(c).codes.length;
+  const opens = afterCourse(c);
+  const after = opens.required.length + opens.recommended.length;
   const exam = [examForms(c, i18n), c.aids && w.aidsShort[c.aids]].filter(Boolean).join(", ");
   return (
     <>
@@ -102,7 +104,7 @@ export function OverviewTab({ term, base, links, fits, similar, ...shared }: Sha
       <BigLine {...shared} />
       {c.text?.highlighted_untrusted?.replace(/<[^>]*>|&nbsp;/g, "").trim() && (
         <Card id="notice" title={w.notice}>
-          <Quote from={w.dtuWords}>
+          <Quote from={w.dtuWords} lang={textLang(c.text.highlighted_untrusted, locale)}>
             <SafeHtml html={c.text.highlighted_untrusted} className="max-w-none" />
           </Quote>
         </Card>

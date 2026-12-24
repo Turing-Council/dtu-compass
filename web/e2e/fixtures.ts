@@ -290,6 +290,16 @@ export const COURSES: S["CourseOut"][] = [
     levels: ["BSc", "MSc"],
     offered_periods: ["spring"],
     slots: ["F4B"],
+    prerequisite_hints: [{ kind: "mandatory", text_untrusted: "An approved course in laboratory safety." }],
+    text: {
+      description_untrusted: "<p>Kurset giver en introduktion til formel logik og til, hvordan den bliver brugt.</p>", // Danish on DTU's English page
+      objectives_untrusted: null,
+      content_untrusted: `<p>${"The course goes through the parts of formal logic and how they are used. ".repeat(20)}</p>`,
+      remarks_untrusted: null,
+      highlighted_untrusted: null,
+      scope_and_form_untrusted: null,
+      exam_untrusted: null,
+    },
   }),
   course({
     code: "00450",
