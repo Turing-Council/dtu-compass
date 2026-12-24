@@ -170,9 +170,11 @@ function MostTaken({ i18n, data }: { i18n: I18n; data: HomeData }) {
                   </span>
                 ))}
               </p>
-              <a href={all} className={`${buttonVariants({ variant: "secondary" })} max-lg:w-full`}>
-                {fill(h.showAll, { n: total.toLocaleString(tag) })}
-              </a>
+              {total > 4 && (
+                <a href={all} className={`${buttonVariants({ variant: "secondary" })} max-lg:w-full`}>
+                  {fill(h.showAll, { n: total.toLocaleString(tag) })}
+                </a>
+              )}
             </div>
           </div>
         </>

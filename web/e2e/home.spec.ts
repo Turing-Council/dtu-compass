@@ -65,7 +65,7 @@ test("the compass: the live one takes over without a jump, and the card follows 
     w.shift = 0;
     new PerformanceObserver((l) => l.getEntries().forEach((e) => (w.shift += (e as unknown as { value: number }).value))).observe({ type: "layout-shift", buffered: true });
   });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 }); // the narrow card, with a line of its own for the workload
   await page.goto("/");
   const live = page.locator('canvas[data-compass="live"]');
   await expect(live).toBeVisible({ timeout: 10_000 });
