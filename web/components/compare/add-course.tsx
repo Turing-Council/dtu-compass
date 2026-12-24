@@ -20,7 +20,7 @@ export function AddCourse({ at, onClose, pick, s, prefix, closeLabel }: Props) {
   const wide = useMedia(WIDE);
   const input = useRef<HTMLInputElement>(null);
   const picking: Pick = {
-    has: pick.has,
+    ...pick,
     onPick: (code) => {
       onClose();
       pick.onPick(code);
