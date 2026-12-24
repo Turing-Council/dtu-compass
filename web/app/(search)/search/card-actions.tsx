@@ -11,7 +11,7 @@ const title = () => document.getElementById("list-title");
 
 /** The corner of a card: the menu with everything you can do with a course, and the bookmark. */
 export function CardActions({ code, name, periods, gone, official }: { code: string; name: string; periods: string[]; gone: boolean; official: string }) {
-  const { menu, parts, state, change } = useLive();
+  const { s, menu, parts, state, change } = useLive();
   // The course that takes this place in the list gets the focus.
   const focus = (i: number) => (links()[Math.min(i, links().length - 1)] ?? title())?.focus({ preventScroll: true });
   const place = () => [...document.querySelectorAll<HTMLElement>("#results [data-card-menu]")].findIndex((b) => b.dataset.cardMenu === code);
