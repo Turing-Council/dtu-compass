@@ -1,24 +1,25 @@
 "use client";
 
-import { ChevronDown, Info, PlusIcon, SlidersHorizontal, X } from "lucide-react";
+import { Info, PlusIcon, SlidersHorizontal, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { chipClass } from "@/components/chip";
+import { SortMenu } from "@/components/sort-menu";
+import { useLater } from "@/components/use-later";
 import { countText, fill } from "@/lib/format";
 import { type Chosen, changed, chipsOf, clearChange, sortName } from "@/lib/search-filters";
-import { MAX_LIKE, type SearchState, sortOf } from "@/lib/search-params";
+import { MAX_LIKE, type SearchState, sortChange, sortOf } from "@/lib/search-params";
 import type { SearchStrings } from "@/components/search-panel";
 import { keepBasket } from "./basket-store";
 import { ChangeLink, useLive } from "./live";
-import { useLoaded } from "./use-loaded";
 
 const HEADING = "list-title";
 const toHeading = () => document.getElementById(HEADING)?.focus({ preventScroll: true });
 
 /** What a screen reader hears when the list changes: that it loads, then how many courses there are and their order. */
 export function Announce({ first }: { first?: string }) {
-  const { s, slow, heading, state } = useLive();
+  const { s, sorting, slow, heading, state } = useLive();
   const { key, reversed } = sortOf(state);
-  const order = state.like ? s.closestFirst : fill(s.sorted, { order: sortName(key, reversed, s.sorts) });
+  const order = state.like ? s.closestFirst : fill(s.sorted, { order: sortName(key, reversed, sorting.names) });
   return (
     <p role="status" className="sr-only">
       {slow ? s.searching : [first, heading, order].filter(Boolean).join(". ")}
@@ -60,37 +61,34 @@ function Chips({ chips, label }: { chips: Chosen[]; label: string }) {
   );
 }
 
-const FiltersButton = () => {
+const loadSheet = () => import("./filter-sheet");
+function FiltersButton() {
   const { s } = useLive();
-  const [Sheet, load] = useLoaded(() => import("./filter-sheet").then((m) => m.FilterSheet));
-  const button = (
-    <button type="button" data-js="" aria-haspopup="dialog" onClick={Sheet ? undefined : load} className={`${chipClass()} shrink-0 px-3! font-semibold! lg:hidden`}>
-      <SlidersHorizontal aria-hidden strokeWidth={1.75} />
-      {s.filters}
-    </button>
+  const sheet = useLater(loadSheet);
+  return (
+    <>
+      <button type="button" data-js="" aria-haspopup="dialog" {...sheet.button} className={`${chipClass()} shrink-0 px-3! font-semibold! lg:hidden`}>
+        <SlidersHorizontal aria-hidden strokeWidth={1.75} />
+        {s.filters}
+      </button>
+      {sheet.Part && <sheet.Part open={sheet.open} onOpenChange={sheet.setOpen} />}
+      {sheet.problem}
+    </>
   );
-  return Sheet ? <Sheet trigger={button} /> : button;
-};
+}
 
+/** The order of the list. It changes at once, on the page. */
 function SortButton() {
-  const { s, view } = useLive();
-  const [Menu, load] = useLoaded(() => import("./sort-menu").then((m) => m.SortMenu));
+  const { s, sorting, view, change, parts } = useLive();
   const { key, reversed } = sortOf(view);
-  const button = (
-    <button type="button" data-js="" aria-haspopup="menu" onClick={Menu ? undefined : load} className={`${chipClass()} shrink-0 whitespace-nowrap`}>
-      <span className="sr-only">{s.sortBy}: </span>
-      {sortName(key, reversed, s.sorts)}
-      <ChevronDown aria-hidden strokeWidth={1.75} />
-    </button>
-  );
-  return Menu ? <Menu trigger={button} /> : button;
+  return <SortMenu s={sorting} closeLabel={s.close} base={parts.base} sort={key} reversed={reversed} state={view} onPick={(to, turned) => change((now) => changed(now, sortChange(now, to, turned)))} />;
 }
 
 const CLEAR = "tactile hit-pad inline-flex shrink-0 items-center rounded-xs text-detail font-semibold whitespace-nowrap text-link hover:underline";
 
 /** The title of the list with the chosen filters and the order (SRCH-07). On a phone the buttons are one row that scrolls sideways, and the count stands under it. */
 export function ListHead() {
-  const { s, view, groups, speech, heading, total, slow } = useLive();
+  const { s, sorting, view, groups, speech, heading, total, slow } = useLive();
   const chips = chipsOf(view, groups, speech);
   return (
     <div className="flex flex-col gap-3 lg:min-h-(--control-md) lg:flex-row lg:items-center lg:gap-0">
@@ -106,20 +104,22 @@ export function ListHead() {
           </ChangeLink>
         )}
         {total > 0 && (
-          <div className="flex items-center gap-2 lg:hidden">
+          <div data-js="" className="flex shrink-0 items-center gap-2 whitespace-nowrap lg:hidden">
             <SortButton />
           </div>
         )}
       </div>
       {total > 0 && (
-        <div className="ml-4 flex shrink-0 items-center gap-2 self-start text-detail text-muted-foreground max-lg:hidden" data-js="">
-          <span aria-hidden>{s.sortBy}</span>
+        <div className="ml-4 flex shrink-0 items-center gap-2 self-start whitespace-nowrap text-detail text-muted-foreground max-lg:hidden" data-js="">
+          <span aria-hidden>{sorting.by}</span>
           <SortButton />
         </div>
       )}
     </div>
   );
 }
+
+const loadWindow = () => import("@/components/command-palette");
 
 /** The title of a list made from courses ("Courses like these", REC-01, REC-08), and the list itself as chips. `filters`: false when there are no courses to filter. */
 export function BasketHead({ add, filters }: { add: SearchStrings; filters: boolean }) {
@@ -131,8 +131,7 @@ export function BasketHead({ add, filters }: { add: SearchStrings; filters: bool
     ...not.map((code) => ({ id: `not-${code}`, label: fill(s.not, { code }), off: { not: not.filter((c) => c !== code) } })),
     ...chipsOf(view, groups, speech),
   ];
-  const [Add, load] = useLoaded(() => import("./add-course").then((m) => m.AddCourse));
-  const button = useRef<HTMLButtonElement>(null);
+  const adding = useLater(loadWindow);
   const full = like.length >= MAX_LIKE;
   // The list stays in this browser, for the search window and the next visit (REC-07).
   const codes = like.join();
@@ -150,7 +149,7 @@ export function BasketHead({ add, filters }: { add: SearchStrings; filters: bool
       <div className="flex flex-wrap items-center gap-2">
         {filters && <FiltersButton />}
         <Chips chips={chips} label={s.list} />
-        <button ref={button} type="button" data-js="" disabled={full} title={full ? s.full : undefined} aria-haspopup="dialog" onClick={load} className={`${chipClass()} gap-2! px-4! font-semibold!`}>
+        <button type="button" data-js="" disabled={full} title={full ? s.full : undefined} aria-haspopup="dialog" {...adding.button} className={`${chipClass()} gap-2! px-4! font-semibold!`}>
           <PlusIcon aria-hidden strokeWidth={1.75} className="size-5!" />
           {s.add}
         </button>
@@ -158,7 +157,17 @@ export function BasketHead({ add, filters }: { add: SearchStrings; filters: bool
           {s.clear}
         </ChangeLink>
       </div>
-      {Add && <Add s={add} has={like} prefix={parts.base} onPick={(code) => change((now) => changed(now, { like: [...(now.like ?? []), code], not: (now.not ?? []).filter((c) => c !== code) }))} reopen={button} />}
+      {adding.Part && (
+        <adding.Part
+          open={adding.open}
+          onOpenChange={adding.setOpen}
+          origin={null}
+          prefix={parts.base}
+          s={add}
+          pick={{ has: like, onPick: (code) => change((now) => changed(now, { like: [...(now.like ?? []), code], not: (now.not ?? []).filter((c) => c !== code) })) }}
+        />
+      )}
+      {adding.problem}
     </div>
   );
 }

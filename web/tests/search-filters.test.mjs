@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dictionaries } from "../lib/i18n.ts";
 import { changed, chipsOf, chosen, clearChange, moreInUse, SLIDERS, sliderChange, sliderScale, sliderText, sliderValue, sortName, toggled, waysOut, WEEK } from "../lib/search-filters.ts";
-import { readState, searchHref } from "../lib/search-params.ts";
+import { readState, searchHref, toQuery } from "../lib/search-params.ts";
 
 const f = dictionaries.en.find;
 const speech = {
@@ -103,9 +103,10 @@ test("More filters is open when one of its filters is on", () => {
 });
 
 test("an order turned around has its own name; Best match has none", () => {
-  assert.equal(sortName("rating", false, f.sorts), "Best rated");
-  assert.equal(sortName("rating", true, f.sorts), "Lowest rated");
-  assert.equal(sortName("relevance", true, f.sorts), "Best match");
+  const { names } = dictionaries.en.sorting;
+  assert.equal(sortName("rating", false, names), "Best rated");
+  assert.equal(sortName("rating", true, names), "Lowest rated");
+  assert.equal(sortName("relevance", true, names), "Best match");
 });
 
 const three = ["a", "b", "c"].map((x) => ({ id: x, label: x.toUpperCase(), off: { [x]: [] } }));
@@ -127,4 +128,16 @@ test("ways out: two chips of one filter keep what both leave", async () => {
   const chips = [{ id: "1", label: "Autumn", off: { period: ["spring"] } }, { id: "2", label: "Spring", off: { period: ["autumn"] } }];
   await waysOut(chips, async (off) => (seen.push(off), 0), f.speech);
   assert.deepEqual(seen.at(-1), { period: [] });
+});
+
+test("a chosen time: the chips, their ways out and the address name only what was chosen, never the times that are left out with it (SRCH-02, SRCH-05)", async () => {
+  const state = readState({ slot: ["E4A", "F4A"], level: "MSc" });
+  assert.equal(toQuery(state).exclude_slots.length, 20);
+  const chips = chipsOf(state, groups, speech);
+  assert.deepEqual(chips.map((c) => c.label), ["Tue 13–17", "Master (MSc)"]);
+  const asked = [];
+  const ways = await waysOut(chips, async (off) => (asked.push(toQuery(changed(state, off))), 3), f.speech);
+  assert.deepEqual(ways.map((w) => w.label), ["Without Tue 13–17", "Without Master (MSc)"]);
+  assert.deepEqual(asked.slice(0, 2).map((q) => [q.slots?.length, q.exclude_slots?.length]), [[undefined, undefined], [2, 20]]); // without the time nothing is left out
+  assert.equal(searchHref(changed(state, ways[1].off)), "/search?slot=E4A&slot=F4A");
 });

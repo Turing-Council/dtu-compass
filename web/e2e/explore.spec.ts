@@ -13,7 +13,7 @@ const field = (page: Page) => page.getByRole("searchbox", { name: "Search course
 const chips = (page: Page) => page.getByRole("list", { name: "Chosen filters" });
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 async function press(page: Page, code: string, item: string) {
-  await page.getByRole("button", { name: `More about ${code}` }).click();
+  await page.getByRole("button", { name: `More for ${code}` }).click();
   await page.getByRole("menuitem", { name: item, exact: true }).click();
 }
 const group = (page: Page, name: string): Locator => page.getByRole("group", { name });
@@ -149,7 +149,7 @@ test.describe("filters and order", () => {
   test("sorting: each order from its best end, the same press turns it around (SRCH-03)", async ({ page }) => {
     await hydrated(page, "/search?q=algorithms");
     const sort = page.getByRole("button", { name: /^Sort by/ }).filter({ visible: true });
-    await expect(sort).toHaveAccessibleName("Sort by: Best match");
+    await expect(sort).toHaveAccessibleName("Sort by Best match");
     for (const [name, url] of [
       ["Lowest fail rate", /sort=fail_pct/],
       ["Title, A to Z", /sort=title/],
@@ -163,13 +163,13 @@ test.describe("filters and order", () => {
     }
     await sort.click();
     await page.getByRole("menuitem", { name: "Reverse the order" }).click();
-    await expect(sort).toHaveAccessibleName("Sort by: Lowest rated");
+    await expect(sort).toHaveAccessibleName("Sort by Lowest rated");
     await sort.click();
     await page.keyboard.press("Escape");
     await expect(sort).toBeFocused();
     // Best match is for words only.
     await hydrated(page, "/search?level=BSc");
-    await expect(sort).toHaveAccessibleName("Sort by: Most taken");
+    await expect(sort).toHaveAccessibleName("Sort by Most taken");
     await sort.click();
     await expect(page.getByRole("menuitemradio", { name: "Best match" })).toHaveCount(0);
   });
@@ -283,7 +283,7 @@ test.describe("the menu of a course", () => {
 
   test("More like this starts a list, and Esc gives the focus back", async ({ page }) => {
     await hydrated(page, "/search?q=00105");
-    const more = page.getByRole("button", { name: "More about 00105" });
+    const more = page.getByRole("button", { name: "More for 00105" });
     await more.click();
     await expect(page.getByRole("menuitem", { name: "Open on kurser.dtu.dk" })).toHaveAttribute("href", /kurser\.dtu\.dk\/course\/00105$/);
     await expect(page.getByRole("menuitem", { name: "Not this" })).toHaveCount(0); // only in a list of similar courses
@@ -306,6 +306,30 @@ test("on a phone the filters are a sheet: the button counts, the list changes be
   await expect(sheet).toHaveCount(0);
   await expect(button).toBeFocused();
   await expect(chips(page).getByRole("link", { name: "Remove Autumn" })).toBeVisible();
+});
+
+test("a menu or window that does not load leaves the list as it is, and the next press tries again (UX-04)", async ({ page }) => {
+  const chunks = "**/_next/static/chunks/**";
+  await page.addInitScript(() => Object.assign(window, { requestIdleCallback: () => 0 })); // nothing is brought early
+  await hydrated(page, "/search?like=00105");
+  await page.route(chunks, (r) => r.abort());
+  const message = page.getByRole("alert").filter({ hasText: "This could not load" });
+  for (const button of [page.getByRole("button", { name: /^More for/ }).first(), page.getByRole("button", { name: "Add a course" })]) {
+    await button.click();
+    await expect(message).toBeVisible();
+    await expect(cards(page)).toHaveCount(10);
+    await message.getByRole("button", { name: "Close" }).click();
+    await expect(message).toHaveCount(0);
+  }
+  await page.unroute(chunks);
+  await page.getByRole("button", { name: "Add a course" }).click();
+  await expect(page.getByRole("dialog", { name: "Add a course" })).toBeVisible();
+});
+
+test("a chosen time is one chip, also when the other times are left out with it (SRCH-02)", async ({ page }) => {
+  await hydrated(page, "/search?slot=E4A&slot=F4A");
+  await expect(chips(page).getByRole("link")).toHaveCount(1);
+  await expect(chips(page).getByRole("link")).toHaveText("Tue 13–17");
 });
 
 test("the catalogue is down: a 5xx that no cache keeps, the words stay, one way on (UX-04)", async ({ page }) => {

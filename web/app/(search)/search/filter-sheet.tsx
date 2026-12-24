@@ -1,6 +1,5 @@
 "use client";
 
-import { type ReactElement, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Window } from "@/components/ui/dialog";
 import { SelectField } from "@/components/ui/select-field";
@@ -11,9 +10,8 @@ import { FilterSections } from "./filters";
 import { useLive } from "./live";
 
 /** The filters on a phone. They work at once, behind the sheet; the red button says how many courses are left and closes it. */
-export function FilterSheet({ trigger }: { trigger: ReactElement }) {
-  const { s, view, change, total, slow, parts } = useLive();
-  const [open, setOpen] = useState(true);
+export default function FilterSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { s, sorting, view, change, total, slow, parts } = useLive();
   const now = sortOf(view);
   // One list for both directions: a turned order from the menu keeps its name here.
   const orders = (Object.keys(SORTS) as SortKey[]).filter((key) => key !== "relevance" || view.q);
@@ -21,8 +19,7 @@ export function FilterSheet({ trigger }: { trigger: ReactElement }) {
     <Window
       kind="sheet"
       open={open}
-      onOpenChange={setOpen}
-      trigger={trigger}
+      onOpenChange={onOpenChange}
       title={s.filters}
       closeLabel={s.close}
       contentClassName="block p-0 lg:p-0 max-lg:pb-0"
@@ -31,7 +28,7 @@ export function FilterSheet({ trigger }: { trigger: ReactElement }) {
           <Button variant="secondary" size="lg" onClick={() => change((state) => changed(state, clearChange(state)))}>
             {s.clearFilters}
           </Button>
-          <Button size="lg" className="min-w-0 flex-1 px-3" onClick={() => setOpen(false)}>
+          <Button size="lg" className="min-w-0 flex-1 px-3" onClick={() => onOpenChange(false)}>
             {slow ? s.searching : total ? countText(total, s.show, parts.tag) : s.none}
           </Button>
         </div>
@@ -40,11 +37,11 @@ export function FilterSheet({ trigger }: { trigger: ReactElement }) {
       {!view.like && (
         <div className="border-t px-4 py-4">
           <SelectField
-            label={s.sortBy}
+            label={sorting.by}
             closeLabel={s.close}
-            placeholder={s.sortBy}
+            placeholder={sorting.by}
             value={now.key}
-            options={orders.map((key) => ({ value: key, label: sortName(key, key === now.key && now.reversed, s.sorts), detail: key === "best_value" ? s.bestValueDetail : undefined }))}
+            options={orders.map((key) => ({ value: key, label: sortName(key, key === now.key && now.reversed, sorting.names), detail: key === "best_value" ? sorting.goodValue : undefined }))}
             onValueChange={(key) => change((state) => changed(state, sortChange(state, key as SortKey)))}
           />
         </div>

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeFilters, readKnownState, readState, searchHref, sortChange, sortOf, toFilter, toQuery, without } from "../lib/search-params.ts";
+import { dictionaries } from "../lib/i18n.ts";
+import { activeFilters, readKnownState, readState, searchHref, sortChange, sortHref, sortOf, SORTS, toFilter, toQuery, without } from "../lib/search-params.ts";
 import { examPeriod, initials, slotCell, slotTime, slotTimes, termLabel } from "../lib/format.ts";
 
 test("readState keeps known keys, drops blanks, invalid numbers, sorts and weekdays", () => {
@@ -146,4 +147,13 @@ test("a chosen time leaves every other time out: the API's `slots` means any of 
 
 test("the most taken courses are a sort in the address (SRCH-06)", () => {
   assert.equal(toQuery(readState({ sort: "students_per_term", order: "desc" })).sort, "students_per_term");
+});
+
+test("every order has two names in each language, and its address keeps the words and filters (SRCH-06)", () => {
+  for (const key of Object.keys(SORTS)) for (const t of Object.values(dictionaries)) assert.equal(t.sorting.names[key]?.length, 2, key);
+  const state = readState({ q: "ml", level: "BSc", cursor: "abc" });
+  assert.equal(sortHref(state, "fail_pct"), "/search?q=ml&level=BSc&sort=fail_pct");
+  assert.equal(sortHref(state, "fail_pct", true), "/search?q=ml&level=BSc&sort=fail_pct&order=desc");
+  assert.equal(sortHref({}, "avg_grade"), "/search?sort=avg_grade&order=desc");
+  assert.equal(sortHref({}, "students_per_term"), "/search"); // the order without words
 });

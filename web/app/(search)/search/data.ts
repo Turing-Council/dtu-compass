@@ -1,6 +1,7 @@
 // What /search asks the API for, shared by the page and its server functions (actions.tsx). Server only.
 import { api, ApiError, type CourseHit, type DatasetInfo, type Recommendation, type RecommendIn, type SearchQuery } from "@/lib/api/client";
 import { MAX_BASKET, takeFor } from "@/lib/discover";
+import { LEVELS, TERMS } from "@/lib/filter-menus";
 import type { I18n } from "@/lib/i18n";
 import type { MetricLimits } from "@/lib/levels";
 import type { Group, Option, Speech } from "@/lib/search-filters";
@@ -72,10 +73,11 @@ export async function confirmTeacher(state: SearchState, items: CourseHit[]): Pr
 /** The choices of the filter column, from what the catalogue has (SRCH-02). `counts`: the API's facet counts, for Level. */
 export function filterGroups(info: DatasetInfo, { t, label }: I18n, counts?: Record<string, Record<string, number>> | null): Group[] {
   const f = t.find;
+  const m = t.filterMenus;
   const known = (key: FilterKey, v: string) => counts?.[FILTERS[key].api]?.[v] ?? 0;
   const plain = (values: string[]): Option[] => values.map((v) => ({ values: [v], label: f.options[v] ?? label(v), count: null }));
   /** The catalogue's values in our order; what we do not know yet comes last. */
-  const inOrder = (values: string[], order: string[]) => [...order.filter((v) => values.includes(v)), ...values.filter((v) => !order.includes(v))];
+  const inOrder = (values: string[], order: readonly string[]) => [...order.filter((v) => values.includes(v)), ...values.filter((v) => !order.includes(v))];
 
   // Departments with one name are one choice: Compute has the numbers 01 and 02.
   const depts = new Map<string, string[]>();
@@ -87,15 +89,15 @@ export function filterGroups(info: DatasetInfo, { t, label }: I18n, counts?: Rec
   const groups: Group[] = [
     {
       key: "period",
-      title: f.groups.period,
+      title: m.term,
       more: false,
-      options: [["autumn"], ["spring"], ["jan"], ["jun"], ["jul", "aug"]].map((values) => ({ values, label: f.periods[(values.length > 1 ? "summer" : values[0]) as keyof typeof f.periods], count: null })),
+      options: Object.entries(TERMS).map(([id, values]) => ({ values: [...values], label: m.terms[id], count: null })),
     },
     {
       key: "level",
-      title: f.groups.level,
+      title: m.level,
       more: false,
-      options: inOrder(info.levels, ["BSc", "MSc", "BEng", "PhD"]).map((v) => ({ values: [v], label: f.levels[v] ?? v, count: counts ? known("level", v) : null })),
+      options: inOrder(info.levels, LEVELS).map((v) => ({ values: [v], label: m.levels[v] ?? v, count: counts ? known("level", v) : null })),
     },
     { key: "exam", title: f.groups.exam, more: false, options: plain(inOrder(info.exam_forms, ["Written", "Oral", "Report"])) },
     { key: "aids", title: f.groups.aids, more: true, options: plain(inOrder(info.aids, ["All aid", "Written works of reference", "No aid"])) },

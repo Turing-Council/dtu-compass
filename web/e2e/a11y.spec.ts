@@ -209,7 +209,7 @@ for (const scheme of ["light", "dark"] as const) {
           if (close) await page.keyboard.press("Escape");
         };
         await open("Add a course", page.getByRole("dialog", { name: "Add a course" }));
-        await open(/^More about/, page.getByRole("menuitem", { name: "Not this" }), false);
+        await open(/^More for/, page.getByRole("menuitem", { name: "Not this" }), false);
         await page.getByRole("menuitem", { name: "Compare" }).click();
         await scan(page, `compare bar, ${width} px (${scheme})`);
         await page.goto("/search?q=algorithms", { waitUntil: "networkidle" });

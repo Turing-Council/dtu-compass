@@ -1,18 +1,13 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Toaster } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { MAX_COMPARE, readCompareHere, readTray, setCompareHere, subscribeCompare } from "@/lib/compare";
+import { useCompared } from "@/components/use-compared";
+import { MAX_COMPARE, setCompareHere } from "@/lib/compare";
 import { countText, fill } from "@/lib/format";
 import { useLive } from "./live";
-
-/** The courses picked to compare in this browser; follows every change on the page and in other tabs. */
-export function useCompared(): string[] {
-  const raw = useSyncExternalStore(subscribeCompare, readCompareHere, () => null);
-  return useMemo(() => readTray(raw), [raw]);
-}
 
 /** What stands at the bottom of the window: the messages, and the courses picked to compare (up to four, CRS-08). */
 export function BottomBars() {

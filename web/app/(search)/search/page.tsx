@@ -60,7 +60,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const { state, bad } = readKnownState(sp, info as Known);
   const { t, parts } = i18n;
   const f = t.find;
-  const base = { s: f, parts, times: openTimes(info) };
+  const base = { s: f, sorting: t.sorting, menu: t.courseMenu, parts, times: openTimes(info) };
 
   if (state.like) {
     const data = { ...base, groups: filterGroups(info, i18n), speech: speechOf(i18n, limits, null) };
