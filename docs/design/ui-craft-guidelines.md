@@ -236,8 +236,8 @@ bounds, then spring back."*
 
 When a drag or scroll hits a limit, let it keep moving with increasing resistance (move ≈ the
 square root of the overshoot, or `motion`'s `dragElastic` ~0.15–0.2) and spring back on release.
-Native scroll containers do this on Apple platforms already; custom draggables (planner cards, the
-landing terrain's rotation limits, sheets and drawers, drag-to-dismiss) must add it themselves.
+Native scroll containers do this on Apple platforms already; custom draggables (planner cards,
+sheets and drawers, drag-to-dismiss) must add it themselves.
 
 ## 3. Motion has a budget
 
