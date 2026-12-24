@@ -93,6 +93,47 @@ export function newId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+const LINK = /\[[^\]\n]{1,200}\]\(\/course\/[0-9A-Z]{5}\)/.source;
+const PAIRS: [RegExp, string][] = [
+  [new RegExp(`\\*\\*(${LINK})\\*\\*`, "g"), "$1"], // a course link stands out by itself
+  [/\*\*\*([^*\n]+)\*\*\*/g, "**$1**"],
+  [/`([^`\n]+)`/g, "$1"],
+  [/(?<![\w*])\*(?![\s*])([^*\n]*[^\s*])\*(?![\w*])/g, "$1"],
+];
+
+/**
+ * The model's markdown as plain words, keeping only what is drawn (`segments`): a heading is a bold line, a list has "•", a table
+ * row is its cells with "·" between them, the line of dashes and the fences of code are gone, `*x*` and `` `x` `` are x. The text
+ * stays text (SEC-06). It is also asked while the answer is still coming: signs that the last line has only begun are not shown.
+ */
+export function plainMarkup(text: string): string {
+  const lines = text.split("\n");
+  const last = lines.length - 1;
+  let row = 0; // in a table: which of its rows this is
+  const out: string[] = [];
+  lines.forEach((raw, i) => {
+    let line = raw;
+    row = /^\s*\|/.test(line) ? row + 1 : 0;
+    if (/^\s*```/.test(line) || /^\s*([-*_])\1{2,}\s*$/.test(line)) return; // a fence, a rule
+    if (row) {
+      const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      if (row === 2 && cells.every((c) => /^:?-*:?$/.test(c))) return;
+      line = cells.filter(Boolean).join(" · ");
+    }
+    for (const [sign, words] of PAIRS) line = line.replace(sign, words);
+    if (i === last) {
+      line = line
+        .replace(/^\s*(#{1,6}|[-+*]|`+\w*)$/, "")
+        .replace(/(^|\s)[*`]{1,3}$/, "$1")
+        .replace(/(^|[^\w*])(?:\*{1,3}|`)(?=[^\s*`])([^*`]*)\*?$/, "$1$2");
+    }
+    const heading = /^\s*#{1,6}\s+(.*?)\s*#*$/.exec(line)?.[1].replaceAll("**", "");
+    if (heading !== undefined) line = !heading || new RegExp(LINK).test(heading) ? heading : `**${heading}**`;
+    out.push(line.replace(/^(\s*)[-*+]\s+/, "$1• "));
+  });
+  return out.join("\n");
+}
+
 /** A piece of an answer: plain text, bold text, or a link to one of our course pages. */
 export type Segment = { text: string } | { bold: string } | { code: string; label: string };
 
@@ -101,7 +142,8 @@ export type Segment = { text: string } | { bold: string } | { code: string; labe
 const MARKUP = /\[([^\]\n]{1,200})\]\(\/course\/([0-9A-Z]{5})\)|\*\*([^*\n]{1,500})\*\*/g;
 
 /** The model's text as segments the panel renders as React text nodes (never as HTML). */
-export function segments(text: string): Segment[] {
+export function segments(answer: string): Segment[] {
+  const text = plainMarkup(answer);
   const out: Segment[] = [];
   let at = 0;
   for (const m of text.matchAll(MARKUP)) {

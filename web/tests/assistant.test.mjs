@@ -1,7 +1,7 @@
 // The assistant panel's logic (AGT-06, AGT-08, PRIV-05, SEC-06; lib/assistant.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { courseLine, MAX_BODY_BYTES, namedCourses, newId, plainText, problem, requestBody, segments, sseParser, toolStep, trimHistory, undoTarget } from "../lib/assistant.ts";
+import { courseLine, MAX_BODY_BYTES, namedCourses, newId, plainMarkup, plainText, problem, requestBody, segments, sseParser, toolStep, trimHistory, undoTarget } from "../lib/assistant.ts";
 import { dictionaries } from "../lib/i18n.ts";
 
 test("sseParser reassembles events split anywhere, including inside a line break", () => {
@@ -107,6 +107,47 @@ test("segments: only internal course links and bold; injected links stay literal
   }
   // a course link inside an injected external link's text is still only ever an internal link
   assert.deepEqual(segments("[[a](/course/01005)](https://evil.test)"), [{ code: "01005", label: "[a" }, { text: "](https://evil.test)" }]);
+});
+
+test("plainMarkup: headings, lists, code and tables of the model are plain words, the rest stays as it is (SEC-06)", () => {
+  const answer = "## Heading\n\n- first **bold**\n- second *italic* `code`\n\n1. one\n2. two\n\n| Course | ECTS | Average |\n|---|---|---|\n| [00105](/course/00105) | 5 | 7.1 |\n| 00106 | 10 | 8.2 |\n";
+  assert.equal(plainMarkup(answer), "**Heading**\n\n• first **bold**\n• second italic code\n\n1. one\n2. two\n\nCourse · ECTS · Average\n[00105](/course/00105) · 5 · 7.1\n00106 · 10 · 8.2\n");
+  assert.equal(plainText(answer).includes("|"), false);
+  assert.deepEqual(namedCourses(answer), ["00105"]);
+  assert.equal(plainMarkup("* a\n  * b\n+ c"), "• a\n  • b\n• c");
+  assert.equal(plainMarkup("### 1. **Best** choice ##"), "**1. Best choice**");
+  assert.equal(plainMarkup("a\n---\nb\n```python\nx = 1\n```\nc"), "a\nb\nx = 1\nc");
+  assert.equal(plainMarkup("|:--|--:|\nno table"), ":-- · --:\nno table");
+  // a bold link or heading is a link, not its signs
+  assert.deepEqual(segments("**[00105 Test](/course/00105)**\n"), [{ code: "00105", label: "00105 Test" }, { text: "\n" }]);
+  assert.deepEqual(segments("# [00105 Test](/course/00105)\n"), [{ code: "00105", label: "00105 Test" }, { text: "\n" }]);
+  // what only looks like it
+  for (const same of ["5 * 3 * 2 = 30", "C# and F#", "grade 7* of 12", "a | b", "-3 is a grade", "#1 of 20", "02105 - Algorithms", "<b>x</b> <img src=x>", "[x](https://evil.test/?d=1)"])
+    assert.equal(plainMarkup(`${same}\n`), `${same}\n`);
+});
+
+test("plainMarkup: signs that have only begun are not shown while an answer comes", () => {
+  for (const [soFar, shown] of [
+    ["Take *Algo", "Take Algo"],
+    ["Take *", "Take "],
+    ["Take **Algo", "Take Algo"],
+    ["Take **Algo*", "Take Algo"],
+    ["Take `02105", "Take 02105"],
+    ["a\n#", "a\n"],
+    ["a\n## Hea", "a\n**Hea**"],
+    ["a\n-", "a\n"],
+    ["a\n- b", "a\n• b"],
+    ["|", ""],
+    ["| Course | EC", "Course · EC"],
+    ["| Course | ECTS |\n|", "Course · ECTS"],
+    ["| Course | ECTS |\n|--", "Course · ECTS"],
+    ["| Course | ECTS |\n|---|---|\n| 02105 |", "Course · ECTS\n02105"],
+    ["a\n```py", "a"],
+  ])
+    assert.equal(plainMarkup(soFar), shown, soFar);
+  // letter by letter no sign of a table, a heading or code is ever shown
+  const answer = "## Two\n| *A* | `B` |\n|---|:-:|\n| **c** | d |\n* e\n";
+  for (let n = 1; n <= answer.length; n++) assert.doesNotMatch(plainText(answer.slice(0, n)), /[|#`*]|--/, answer.slice(0, n));
 });
 
 test("problem: quota, budget, busy, signed out and not configured each get their own message", () => {
