@@ -22,7 +22,8 @@ function show(message: Message | null) {
     timeout: plain ? undefined : 20_000, // time to reach the link
     actionProps: action && {
       children: action.label,
-      onClick: () => {
+      onClick: (e) => {
+        if (e.detail > 1) return; // the second half of a double click on what brought the message, which came up under the pointer
         manager.close(id);
         action.onClick();
       },

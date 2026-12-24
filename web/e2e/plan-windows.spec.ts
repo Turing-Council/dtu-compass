@@ -1,6 +1,6 @@
 // The planner's windows, first visit, import and shared plan (PLAN-01, PLAN-02, PLAN-07, PLAN-08, PLAN-10, SHR-01, SHR-03, ACC-01, UX-03).
 import { inflateSync } from "node:zlib";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { AUTUMN, item, kept, linkOf, nameOf, openPlans, planOf, SPRING, YEAR } from "./plan-helpers";
 
 const MINE = planOf("My plan", [item("00101"), item("00102")]);
@@ -295,6 +295,32 @@ test.describe("add courses", () => {
     second();
     await expect(drawer.getByRole("checkbox", { name: /00450/ })).toBeVisible();
     await expect(drawer.getByRole("checkbox", { name: /00102/ })).toHaveCount(0);
+  });
+
+  test("a double click does not press the message that comes up under the pointer (UX-01)", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const undo = page.getByRole("region", { name: "Messages" }).getByRole("button", { name: "Undo" });
+    const codes = async () => (await kept(page))[0].items.map((i) => i.code);
+    const choose = async (drawer: Locator) => {
+      await drawer.getByRole("searchbox", { name: "Search all courses" }).fill("00450");
+      await drawer.getByRole("checkbox", { name: /00450/ }).check();
+      return drawer.getByRole("button", { name: /^Add 1 course/ }).boundingBox();
+    };
+    const drawer = await open(page);
+    await choose(drawer);
+    await drawer.getByRole("button", { name: /^Add 1 course/ }).click();
+    await expect(undo).toBeVisible();
+    const place = (await undo.boundingBox())!;
+    const [x, y] = [place.x + place.width / 2, place.y + place.height / 2];
+    await undo.click(); // a single press works
+    await expect.poll(codes).toEqual(["00101"]);
+
+    await page.getByRole("button", { name: /^Add course .*Autumn/ }).first().click();
+    const add = (await choose(drawer))!;
+    expect(x > add.x && x < add.x + add.width && y > add.y && y < add.y + add.height, "the message lies on the button").toBe(true);
+    await page.mouse.dblclick(x, y, { delay: 40 });
+    await expect(undo).toBeVisible();
+    expect(await codes()).toEqual(["00101", "00450"]);
   });
 
   test("the thesis is one item with its size (PLAN-13)", async ({ page }) => {
