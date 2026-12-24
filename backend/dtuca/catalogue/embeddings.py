@@ -182,7 +182,7 @@ class OnnxEmbedder:
 
     def __init__(self, spec: ModelSpec, model_dir: Path) -> None:
         import onnxruntime as ort
-        from tokenizers import Tokenizer
+        from tokenizers import Tokenizer, Truncation
 
         ort.set_default_logger_severity(3)  # errors only: no telemetry-id warning per worker
         opts = ort.SessionOptions()
@@ -194,9 +194,10 @@ class OnnxEmbedder:
             str(model_dir / "model.onnx"), opts, providers=["CPUExecutionProvider"]
         )
         self._inputs = {i.name for i in self._session.get_inputs()}
-        self._tok = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
-        self._tok.no_padding()
-        self._tok.enable_truncation(max_length=512)
+        tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
+        tokenizer.padding = None
+        tokenizer.truncation = Truncation(max_length=512)
+        self._tok = tokenizer.compile()
         self._spec = spec
         self.model, self.dim, self.passage_tokens = spec.label, spec.dim, spec.passage_tokens
 
