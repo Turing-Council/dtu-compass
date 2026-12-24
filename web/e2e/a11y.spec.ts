@@ -243,6 +243,10 @@ for (const scheme of ["light", "dark"] as const) {
     test.use({ colorScheme: scheme });
     // Light is the default: only "Same as device" follows the scheme.
     test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("theme", "system")));
+    test("the scans see this theme", async ({ page }) => {
+      await page.goto("/about");
+      expect(await page.getByRole("banner").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(scheme === "dark" ? "rgb(30, 26, 27)" : "rgb(255, 255, 255)");
+    });
     for (const { name, run } of PAGES) {
       test(name, async ({ page }) => {
         await run(page);
