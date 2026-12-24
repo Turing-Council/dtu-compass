@@ -64,8 +64,9 @@ export function CourseHead({ c, tab, year, actions, i18n }: { c: Course; tab: Co
             {keepEnd(title)}
           </h1>
         </CourseTransition>
-        <div className="mt-2.5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 lg:mt-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 lg:max-w-[calc(100%-26rem)] lg:gap-2">
+        <div className="mt-2.5 flex items-end justify-between gap-6 lg:mt-3">
+          {/* 29rem: room for the three buttons with their longest words ("In your plan"), so that a press on one moves nothing. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 lg:max-w-[calc(100%-29rem)] lg:gap-2">
             {c.ects != null && <Badge>{ects(c.ects, tag)} ECTS</Badge>}
             {c.levels.map((x) => (
               <Badge key={x}>{label(x)}</Badge>

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
-import { createPlan } from "./plan-helpers";
+import { createPlan, still } from "./plan-helpers";
 
 // The course page: its four tabs, old addresses, and what you can do with a course (CRS-01, CRS-03, CRS-09, CMP-01).
 // The mock's day is fixed, so the semesters to choose from are always the same.
@@ -201,6 +201,26 @@ test.describe("the focus follows", () => {
     await expect(button(page, "2025–2026. Choose a year")).toBeInViewport();
   });
 
+  test("on a phone: into the window that a row of “More” opens, and it stays there when the list has gone (UX-01)", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await open(page, "/course/00105", { plans: plans() });
+    const more = page.getByRole("button", { name: "More", exact: true });
+    for (const [row, title] of [
+      ["Add to plan…", "Add 00105 to your plan"],
+      ["Report a problem", "Report a problem"],
+    ]) {
+      await more.click();
+      await page.getByRole("menuitem", { name: row }).click();
+      const heading = page.getByRole("dialog", { name: title }).getByRole("heading", { name: title });
+      await expect(heading).toBeFocused();
+      await expect(page.locator("[role=dialog]")).toHaveCount(1); // the list, hidden already, was still on its way down
+      await expect(heading).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(more).toBeFocused();
+    }
+  });
+
   test("the text that Read more opens", async ({ page }) => {
     await open(page, "/course/00103/official");
     await button(page, "Read more: Content").focus();
@@ -267,6 +287,7 @@ test.describe("add to plan", () => {
     expect(await itemsIn(page)).toEqual([]);
 
     await button(page, "Add to plan").click();
+    await still(box);
     await box.getByRole("radio").nth(1).check();
     await box.getByRole("button", { name: "Add to spring 2028" }).click();
     await page.reload();
@@ -310,6 +331,29 @@ test.describe("add to plan", () => {
     await button(page, "Undo").click();
     await expect.poll(active).toBe("p");
   });
+
+  for (const [prefix, saved, parts] of [
+    ["", "Saved", "Parts of this course"],
+    ["/da", "Gemt", "Dele af kurset"],
+  ])
+    test(`the three buttons stay beside the title when their words get longer${prefix && ", in Danish"} (CRS-03)`, async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 900 });
+      await open(page, `${prefix}/course/00105`, { plans: plans(item("00105", "2027-spring")) });
+      const group = page.locator("main button[aria-haspopup=dialog]").filter({ visible: true }).first().locator("..");
+      const place = async () => {
+        const [box, tabs] = [(await group.boundingBox())!, (await page.getByRole("navigation", { name: parts }).boundingBox())!];
+        return { top: box.y, end: Math.round(box.x + box.width), tabs: tabs.y };
+      };
+      for (const width of [1024, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const before = await place();
+        expect(before.end, `${width} px`).toBeGreaterThan(0.8 * width);
+        for (const n of [0, 1]) await group.getByRole("button").nth(n).click(); // Save and Compare
+        await expect(group).toContainText(saved);
+        expect(await place(), `${width} px`).toEqual(before);
+        for (const n of [0, 1]) await group.getByRole("button").nth(n).click();
+      }
+    });
 
   test("the box follows another tab that takes the course out", async ({ page, context }) => {
     await open(page, "/course/00105", { plans: plans(item("00105", "2027-spring")) });

@@ -6,6 +6,11 @@ import { type Plan, stripGrades } from "@/lib/plan";
 import { type Check, checkOf } from "@/lib/plan-checks";
 import { isFailed } from "./api";
 
+/** Resolves when no menu is open. An answer adds and takes away rows over the semesters: an open menu there would move from under the pointer. */
+async function menuClosed() {
+  while (document.querySelector("[role=menu]")) await new Promise((done) => setTimeout(done, 100));
+}
+
 /**
  * validate_plan on the plan as it is now (PLAN-05). `check` keeps the last result while one runs or fails; `sharedKey` is the plan as posted, without grades, so `check.key === sharedKey` means "for this plan".
  * `id`: the id of the plan. When another one opens, the result of the last one is gone at once.
@@ -27,6 +32,7 @@ export function usePlanCheck(plan: Plan | null, online: number, id = "") {
     say("busy");
     const timer = setTimeout(async () => {
       const res = await checkPlan(JSON.parse(sharedKey)).catch((): Failed => ({ error: "unavailable" }));
+      await menuClosed();
       if (n !== seq.current) return;
       if (!isFailed(res)) setCheck({ result: res, state: "idle", key: sharedKey, at: Date.now(), of: id });
       else if (res.error === "invalid") setCheck({ result: null, state: "invalid", of: id }); // it stays so until the plan changes
