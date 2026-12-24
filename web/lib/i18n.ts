@@ -531,6 +531,7 @@ const en = {
       sameTime: "Same time as {code}, {time}",
       samePeriod: "Same weeks as {code}",
       checking: "Checking your plan…",
+      periodsIn: { autumn: "autumn", jan: "January", spring: "spring", jun: "June", jul: "July", aug: "August" } as Record<string, string>, // "Add to spring 2027"
       notIn: "Not offered in {periods}.",
       notOffered: "DTU has not said when this course runs.",
       clashText: "You can add both and choose later.",
@@ -2512,6 +2513,7 @@ const da: Words = {
       sameTime: "Samme tid som {code}, {time}",
       samePeriod: "Samme uger som {code}",
       checking: "Tjekker din plan…",
+      periodsIn: { autumn: "efteråret", jan: "januar", spring: "foråret", jun: "juni", jul: "juli", aug: "august" },
       notIn: "Udbydes ikke i {periods}.",
       notOffered: "DTU har ikke oplyst, hvornår kurset kører.",
       clashText: "Du kan tilføje begge og vælge senere.",
