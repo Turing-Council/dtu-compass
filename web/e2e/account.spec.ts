@@ -244,6 +244,17 @@ test("privacy: holding Enter on Delete my account deletes it with the same reque
   expect(sent).toEqual([{ anonymise_plan_ids: [] }]);
 });
 
+test("privacy: who deletes the account on a Danish page stays in Danish", async ({ page }) => {
+  await signIn(page);
+  await answer(page, "/api/account/delete", { redirect_to: `http://localhost:${PORTS.web}/` });
+  await page.goto("/da/privacy");
+  await page.getByRole("button", { name: "Slet", exact: true }).click();
+  await page.getByRole("checkbox", { name: /^Jeg forstår/ }).check();
+  await hold(page, page.getByRole("button", { name: "Hold for at slette min konto" }));
+  await expect(page).toHaveURL(`http://localhost:${PORTS.web}/da#account-deleted`);
+  await expect(page.getByText("Din konto er slettet.").first()).toBeVisible();
+});
+
 test("privacy: signed out, one link signs in and comes back to Your account", async ({ page }) => {
   await page.goto("/privacy");
   await expect(page.getByRole("link", { name: "Download or delete your data" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fprivacy%23your-account");

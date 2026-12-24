@@ -84,7 +84,9 @@ function DeleteAccount({ s }: { s: Strings }) {
     }).catch(() => null);
     if (r?.ok) {
       const home = ((await r.json()) as { redirect_to: string }).redirect_to;
-      location.assign(new URL("#account-deleted", new URL(home, location.origin))); // a full load: every part of the site depends on who is signed in
+      const to = new URL("#account-deleted", new URL(home, location.origin));
+      if (/^\/da(\/|$)/.test(location.pathname)) to.pathname = "/da"; // the server doesn't know the language of this page
+      location.assign(to); // a full load: every part of the site depends on who is signed in
       return;
     }
     const code = r ? ((await r.json().catch(() => null)) as { code?: string } | null)?.code : null;
