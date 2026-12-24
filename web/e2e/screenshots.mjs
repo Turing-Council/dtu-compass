@@ -23,7 +23,7 @@ const SHOTS = [
   { name: "home", path: "/" },
   { name: "search", path: "/search?period=autumn&level=BSc" },
   { name: "course", path: "/course/00105" },
-  { name: "compare", path: "/compare?c=00105,00110,00120" },
+  { name: "compare", path: "/compare?c=00101,00105,00110" },
   { name: "plan", path: "/plan", keep: { plans } },
   { name: "timetable", path: `/plan?view=timetable&term=autumn-${YEAR - 1}`, keep: { plans } },
   {
@@ -40,7 +40,7 @@ const SHOTS = [
       await page.getByRole("link", { name: /^00110/ }).last().waitFor();
     },
   },
-  { name: "methodology", path: "/methodology", phone: "/da/methodology" },
+  { name: "help", path: "/help", phone: "/da/help" },
 ];
 
 const browser = await chromium.launch();
