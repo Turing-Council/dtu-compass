@@ -1808,7 +1808,7 @@ const en = {
             {
               id: "missing",
               q: "A course or a number is missing or looks wrong. What can I do?",
-              a: "New and renamed courses can take a while to show up. If it is still wrong: open the course and choose “Report a problem”. On a computer it is in the box on the right, on a phone in the … menu. For anything else, tell us on GitHub.",
+              a: "New and renamed courses can take a while to show up. If it is still wrong: open the course and choose “Report a problem”. On a computer it is in the box on the right, on a phone in the menu with the three dots. For anything else, tell us on GitHub.",
               link: ["https://github.com/Turing-Council/dtu-compass/issues", "Report it on GitHub"],
             },
           ],
@@ -1913,7 +1913,7 @@ const en = {
       } as Section,
       wrong: {
         title: "Something wrong?",
-        course: ["Open the course and choose “Report a problem”. On a computer it is in the box on the right, on a phone in the … menu.", ["/search", "Find courses"]],
+        course: ["Open the course and choose “Report a problem”. On a computer it is in the box on the right, on a phone in the menu with the three dots.", ["/search", "Find courses"]],
         other: ["For anything else, tell us on GitHub.", ["https://github.com/Turing-Council/dtu-compass/issues", "Report it on GitHub"]],
       } as { title: string; course: [string, TextLinkTo]; other: [string, TextLinkTo] },
     },
@@ -2074,7 +2074,7 @@ const en = {
       paras: [
         "DTU Compass is new and we are still testing it. A number can be wrong, a degree rule can be wrong or missing, and a page can break.",
         "Before you sign up for courses or decide on your study plan, check times, prerequisites and the rules of your degree with DTU.",
-        "Is something wrong with a course? Open it and choose “Report a problem”. On a computer it is in the box on the right, on a phone in the … menu. For anything else, tell us on GitHub.",
+        "Is something wrong with a course? Open it and choose “Report a problem”. On a computer it is in the box on the right, on a phone in the menu with the three dots. For anything else, tell us on GitHub.",
       ],
       link: ["https://github.com/Turing-Council/dtu-compass/issues", "Report it on GitHub"],
     } as Section,
@@ -3824,7 +3824,7 @@ const da: Words = {
             {
               id: "missing",
               q: "Et kursus eller et tal mangler eller ser forkert ud. Hvad kan jeg gøre?",
-              a: "Nye og omdøbte kurser kan være lidt tid om at dukke op. Hvis det stadig er forkert: åbn kurset, og vælg “Meld en fejl”. På en computer står det i boksen til højre, på en telefon i menuen …. Alt andet kan du skrive til os om på GitHub.",
+              a: "Nye og omdøbte kurser kan være lidt tid om at dukke op. Hvis det stadig er forkert: åbn kurset, og vælg “Meld en fejl”. På en computer står det i boksen til højre, på en telefon i menuen med de tre prikker. Alt andet kan du skrive til os om på GitHub.",
               link: ["https://github.com/Turing-Council/dtu-compass/issues", "Meld det på GitHub"],
             },
           ],
@@ -3927,7 +3927,7 @@ const da: Words = {
       },
       wrong: {
         title: "Er noget forkert?",
-        course: ["Åbn kurset, og vælg “Meld en fejl”. På en computer står det i boksen til højre, på en telefon i menuen ….", ["/search", "Find kurser"]],
+        course: ["Åbn kurset, og vælg “Meld en fejl”. På en computer står det i boksen til højre, på en telefon i menuen med de tre prikker.", ["/search", "Find kurser"]],
         other: ["Alt andet kan du skrive til os om på GitHub.", ["https://github.com/Turing-Council/dtu-compass/issues", "Meld det på GitHub"]],
       },
     },
@@ -4081,9 +4081,9 @@ const da: Words = {
       id: "beta",
       title: "Hvad beta betyder for dig",
       paras: [
-        "DTU Compass er nyt, og vi tester det stadig. Et tal kan være forkert, en regel for en uddannelse kan være forkert eller mangle, og en side kan gå i stykker.",
+        "DTU Compass er nyt, og vi tester det stadig. Et tal kan være forkert, en regel for en uddannelse kan være forkert eller mangle, og en side kan fejle.",
         "Før du tilmelder dig kurser eller lægger dig fast på din studieplan, så tjek tider, forudsætninger og reglerne for din uddannelse hos DTU.",
-        "Er der noget galt med et kursus? Åbn det, og vælg “Meld en fejl”. På en computer står det i boksen til højre, på en telefon i menuen …. Alt andet kan du skrive til os om på GitHub.",
+        "Er der noget galt med et kursus? Åbn det, og vælg “Meld en fejl”. På en computer står det i boksen til højre, på en telefon i menuen med de tre prikker. Alt andet kan du skrive til os om på GitHub.",
       ],
       link: ["https://github.com/Turing-Council/dtu-compass/issues", "Meld det på GitHub"],
     },
