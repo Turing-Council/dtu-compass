@@ -288,6 +288,7 @@ const en = {
       passFail: "No average",
       passFailWhy: "This course is pass or fail.",
       none: "Not yet",
+      never: { avg_grade: "No grades", pass_pct: "No grades", workload: "No answers", rating: "No answers" }, // the course has run, or has ended
     },
     chart: {
       failed: "Failed",
@@ -423,6 +424,7 @@ const en = {
     fewAnswersText: ["Only {n} student answered, so we show no average and no shares.", "Only {n} students answered, so we show no average and no shares."] as Unit,
     noAnswers: "No answers yet",
     noAnswersText: "They come after the first exam.",
+    noAnswersOld: { title: "No answers", text: "DTU has published no answers for this course." },
     noAnswersTerm: "Nobody answered this in {term}.",
     fits: "Where it fits",
     requires: "You must have before",
@@ -2272,6 +2274,7 @@ const da: Words = {
       none: "Ikke endnu",
     },
     chart: {
+      never: { avg_grade: "Ingen karakterer", pass_pct: "Ingen karakterer", workload: "Ingen svar", rating: "Ingen svar" },
       failed: "Ikke bestået",
       passed: "Bestået",
       sentence: "Karakterer: {list}. Baseret på {n}.",
@@ -2403,6 +2406,7 @@ const da: Words = {
     noAnswersText: "De kommer efter den første eksamen.",
     noAnswersTerm: "Ingen svarede på det i {term}.",
     fits: "Hvor det passer ind",
+    noAnswersOld: { title: "Ingen svar", text: "DTU har ikke offentliggjort svar for kurset." },
     requires: "Det skal du have først",
     requiresOne: "Du skal have et af disse først",
     recommends: "DTU anbefaler først",

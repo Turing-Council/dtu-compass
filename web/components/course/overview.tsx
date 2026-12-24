@@ -54,6 +54,7 @@ function Tiles({ c, i18n, thresholds, limits }: Shared) {
           metric={metric}
           {...all[metric]}
           limits={limits}
+          late={!isNewCourse(c)}
           labels={parts}
           info={
             <InfoPopover id={`info-${metric}`} label={parts.metrics[metric]} aria={fill(w.what, { name: parts.metrics[metric] })}>
@@ -76,7 +77,7 @@ function BigLine({ c, i18n, thresholds, limits }: Shared) {
   const all = numbers({ c, thresholds });
   const usable = (view: string | undefined) => view === undefined || view === "shown" || view === "pass_fail";
   const levels = Object.fromEntries(METRICS.map((m) => [m, usable(all[m].view) ? level(limits, m, all[m].value, all[m].sample) : null])) as Parameters<typeof bigLine>[0];
-  const isNew = !c.discontinued && METRICS.every((m) => all[m].value == null && !["hidden", "few"].includes(all[m].view ?? ""));
+  const isNew = isNewCourse(c);
   const lines = bigLine(levels).map((key) => w.line[key]);
   if (!isNew && lines.length === 0) return null;
   return <p className="max-w-[43.75rem] py-2 font-heading text-section lg:py-3">{isNew ? w.lineNew : lines.join(" ")}</p>;
