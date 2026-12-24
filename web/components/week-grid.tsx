@@ -2,7 +2,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { RevealOnce } from "@/components/reveal-once";
 import { Signal } from "@/components/signal";
 import { alternatives, HALVES, slotCell } from "@/lib/format";
-import { EN, type I18n } from "@/lib/i18n";
+import type { I18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const SLOT = {
@@ -95,13 +95,13 @@ export function CourseWeeks({
   slots,
   groups,
   className,
-  i18n = EN,
+  i18n,
   revealKey,
 }: {
   slots: string[];
   groups?: string[][];
   className?: string;
-  i18n?: I18n;
+  i18n: I18n;
   /** T5: below the fold, the taken places wipe in from the left once when the grid scrolls in (keyed, never again). */
   revealKey?: string;
 }) {

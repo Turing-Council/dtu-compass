@@ -25,15 +25,16 @@ test("a chip turned off, or without a filter on the page, goes back to plain wor
   const read = { query: "machine learning", chips: [chip("periods", "spring", "in spring"), chip("exclude_days", "fri", "no Fridays")] };
   assert.deepEqual(keepChips(read, []), read);
   assert.deepEqual(keepChips(read, ["exclude_days:fri"]), { query: "machine learning no Fridays", chips: [read.chips[0]] });
-  assert.deepEqual(keepChips({ query: null, chips: [chip("study_lines", "cse", "cse")] }, []), { query: "cse", chips: [] });
+  assert.deepEqual(keepChips({ query: null, chips: [chip("min_votes", "10", "ten answers")] }, []), { query: "ten answers", chips: [] });
   assert.deepEqual(keepChips({ query: null, chips: [] }, []), { query: null, chips: [] });
 });
 
 test("an empty box clears the text's chips and q; unknown chip fields are skipped", () => {
   assert.deepEqual(applyIntent({ q: ["x"], period: ["jan"] }, [["period", "jan"]], { query: null, chips: [] }).state, {});
-  assert.deepEqual(applyIntent({}, [], { query: "a", chips: [chip("study_lines", "cse")] }).state, { q: ["a"] });
+  assert.deepEqual(applyIntent({}, [], { query: "a", chips: [chip("min_votes", "10")] }).state, { q: ["a"] });
   assert.equal(urlKey("languages"), "lang");
   assert.equal(urlKey("rating_min"), "rating_min");
+  assert.equal(urlKey("study_lines"), "line");
   assert.equal(urlKey("teacher_id"), null);
 });
 

@@ -38,9 +38,9 @@ const SheetClose = createContext<(() => void) | null>(null)
  * A list of actions or choices. Arrow keys move, Enter chooses, Esc closes, and the focus goes back to the button.
  * Below 1024 px the same rows stand in a sheet from the bottom with `title` over them (a floating menu has it as its name).
  */
-export function Menu({ trigger, title, closeLabel, align = "start", children }: { trigger: ReactElement; title: string; closeLabel: string; align?: "start" | "center" | "end"; children: ReactNode }) {
+export function Menu({ trigger, title, closeLabel, align = "start", defaultOpen = false, children }: { trigger: ReactElement; title: string; closeLabel: string; align?: "start" | "center" | "end"; /** Open from the start: for a menu that is loaded by the first press on its button. */ defaultOpen?: boolean; children: ReactNode }) {
   const wide = useMedia(WIDE)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const button = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
   return (
@@ -77,7 +77,8 @@ export function Menu({ trigger, title, closeLabel, align = "start", children }: 
 
 /**
  * One row. `selected` (true or false) makes it one of a set of choices, with a tick on the chosen one. A `disabled` row says
- * why in its `detail` instead of going silent. `danger` is only for deleting. `href` makes it a link.
+ * why in its `detail` instead of going silent. `danger` is only for deleting. `href` makes it a link, `newTab` one to
+ * another site (say so in `label`).
  */
 export function MenuItem({
   icon,
@@ -88,6 +89,7 @@ export function MenuItem({
   disabled,
   danger,
   href,
+  newTab,
   onSelect,
 }: {
   icon?: ReactNode
@@ -98,6 +100,7 @@ export function MenuItem({
   disabled?: boolean
   danger?: boolean
   href?: string
+  newTab?: boolean
   onSelect?: () => void
 }) {
   const close = use(SheetClose)
@@ -112,6 +115,7 @@ export function MenuItem({
   )
   const role = selected === undefined ? "menuitem" : "menuitemradio"
   const shared = { role, "aria-checked": selected }
+  const away = newTab ? { target: "_blank", rel: "noopener noreferrer" } : undefined
   if (close) {
     const press = () => {
       if (disabled) return
@@ -120,7 +124,7 @@ export function MenuItem({
     }
     const row = { ...shared, "aria-disabled": disabled || undefined, onClick: press, className: `${look} min-h-12` }
     return href && !disabled ? (
-      <Link href={href} {...row}>
+      <Link href={href} {...away} {...row}>
         {inside}
       </Link>
     ) : (
@@ -130,7 +134,7 @@ export function MenuItem({
     )
   }
   return href && !disabled ? (
-    <M.LinkItem closeOnClick render={<Link href={href} />} onClick={onSelect} className={look}>
+    <M.LinkItem closeOnClick render={<Link href={href} {...away} />} onClick={onSelect} className={look}>
       {inside}
     </M.LinkItem>
   ) : (

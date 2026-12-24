@@ -3,7 +3,7 @@
 // Server functions for Explore (/search, I-4). The browser can't reach the API (API_URL is server-side and the CSP allows
 // only 'self'), so these call the registry tools from the web server, like every page does (AGT-13). POST bodies, so the
 // intent text, the plan and the basket never end up in URLs, CDN keys or logs (§5). Every input is untrusted.
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { hitTitle, whenLine } from "@/components/course-card";
 import { CourseRowBody } from "@/components/course-row";
@@ -13,10 +13,10 @@ import { applyIntent, type IntentChip, keepChips } from "@/lib/explore";
 import type { PartLabels } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import type { MetricLimits } from "@/lib/levels";
-import { cleanPlan, stripGrades } from "@/lib/plan";
 import { type Bucket, clientKey, inCidrs, take } from "@/lib/rate-limit";
-import { searchHref, type SearchState, toQuery } from "@/lib/search-params";
-import { PersonalRows } from "./rows";
+import { readKnownState, searchHref, type SearchState, toQuery } from "@/lib/search-params";
+import { Cards, UnlockedRows } from "./cards";
+import { firstWord, search, similar } from "./data";
 
 // SEC-03, interim: the API sees only this server's address for these calls, so limit per client here (lib/rate-limit.ts;
 // forwarding a trusted client IP to the API instead: issue #74). Configuration:
@@ -26,7 +26,7 @@ import { PersonalRows } from "./rows";
 // - DISCOVER_ALLOWLIST_CIDRS: DTU's egress ranges skip the limit. Campus NAT puts hundreds of students behind one
 //   address, so a per-IP cap there would block real use (SEC-03); the loose default below covers other shared networks.
 // - DISCOVER_RATE_PER_MINUTE: points per client per minute, default 600. Reading the intent box costs 1; the search
-//   panel 2 (read, then search); the personal rows 3 (up to three tool calls).
+//   panel 2 (read, then search); the next courses of a list 3 (up to three tool calls); "Show them" 1.
 const PER_MINUTE = Number(process.env.DISCOVER_RATE_PER_MINUTE) || 600;
 const bucket = new Map<string, Bucket>();
 async function allowed(cost: number): Promise<boolean> {
@@ -56,18 +56,41 @@ export async function interpret(text: unknown): Promise<Intent | null> {
 }
 
 /**
- * The rows that need this browser's data: "Fits your plan" and "In your study line" (the active local plan) and "More
- * like your basket" (the basket kept since /discover). Server-rendered, so the cards stay out of the client bundle.
+ * The next courses of the list on the page: `address` is its `/search?…`, `cursor` where to go on. Drawn here, so the cards
+ * stay out of the client bundle. Null: over the limit, or the API failed.
  */
-export async function personalRows(input: { plan: unknown; basket: unknown; not: unknown }): Promise<ReactElement | null> {
-  const plan = cleanPlan(input?.plan);
-  const basket = cleanBasket(input?.basket);
-  if ((!plan && basket.length === 0) || !(await allowed(3))) return null;
-  return PersonalRows({ plan: plan && stripGrades(plan), basket, not: cleanBasket(input?.not) });
+export async function moreCourses(address: unknown, cursor: unknown): Promise<{ cards: ReactNode; count: number; next: string | null } | null> {
+  if (typeof address !== "string" || typeof cursor !== "string" || address.length > 4000 || cursor.length > 1000 || !(await allowed(3))) return null;
+  const sp: Record<string, string[]> = {};
+  for (const [k, v] of new URLSearchParams(address.split("?")[1] ?? "")) if (!(k in Object.prototype)) (sp[k] ??= []).push(v);
+  try {
+    const { state } = readKnownState({ ...sp, cursor }, await api.datasetInfo());
+    const [res, i18n] = await Promise.all([state.like ? similar(state) : search(state), getI18n()]);
+    const { items } = res;
+    return { cards: await Cards({ items, i18n, named: true }), count: items.length, next: res.next_cursor ?? null };
+  } catch {
+    return null;
+  }
+}
+
+/** The courses behind "Show them": the ones the list opens up (REC-08), at most 50, with what each needs. */
+export async function unlockedCourses(input: unknown): Promise<ReactNode> {
+  const via = new Map<string, string[]>();
+  for (const c of Array.isArray(input) ? input.slice(0, 50) : []) {
+    const [code] = cleanBasket([(c as { code?: unknown } | null)?.code]);
+    if (code) via.set(code, cleanBasket((c as { via?: unknown }).via));
+  }
+  if (via.size === 0 || !(await allowed(1))) return null;
+  try {
+    const [res, i18n] = await Promise.all([api.searchCourses({ within_codes: [...via.keys()], limit: 50, sort: "code", include: [] } as unknown as SearchQuery), getI18n()]);
+    return await UnlockedRows({ items: res.items, via, i18n });
+  } catch {
+    return null;
+  }
 }
 
 /** One course in the search panel. `row` is drawn here, so no dictionary and no number rule is in the browser. */
-export type QuickRow = { code: string; title: string; when: string; row: ReactNode };
+export type QuickRow = { code: string; title: string; when: string; /** `when` without the level. */ short: string; row: ReactNode };
 export type Quick = {
   total: number;
   rows: QuickRow[];
@@ -86,6 +109,7 @@ function quickRow(c: CourseHit, labels: PartLabels, limits: readonly MetricLimit
     code: c.code,
     title,
     when: whenLine(c, labels),
+    short: whenLine(c, labels, false),
     row: (
       <CourseRowBody
         c={c}
@@ -119,9 +143,7 @@ export async function quickSearch(text: unknown, off: unknown): Promise<Quick | 
     let word: string | null = null;
     if (res.total === 0) {
       // A word that was read as a filter says nothing on its own ("light").
-      const single = [...new Set((intent.query ?? words).split(/[\s,.;:!?]+/).filter((w) => w.length > 2))].filter((w) => w !== words).slice(0, 4);
-      const totals = await Promise.all(single.map((w) => find({ q: [w] }, 1).then((r) => r.total, () => 0)));
-      word = single[totals.findIndex((n) => n > 0)] ?? null;
+      word = await firstWord(intent.query ?? words);
     }
     return { total: res.total, rows: res.items.map((c) => quickRow(c, parts, limits, thresholds.minShareN)), chips: intent.chips, more: searchHref(state), word };
   } catch {
