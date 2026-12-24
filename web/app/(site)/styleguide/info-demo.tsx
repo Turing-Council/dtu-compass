@@ -14,6 +14,7 @@ import { SourceRow } from "@/components/source-row";
 import { Step } from "@/components/step";
 import { TextSection } from "@/components/text-section";
 import { Button } from "@/components/ui/button";
+import { SELECT_BOX, SelectArrow } from "@/components/ui/select-box";
 import { Table } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
 import { EN } from "@/lib/i18n";
@@ -37,6 +38,8 @@ export function InfoDemo() {
         <OnThisPage
           title="On this page"
           closeLabel="Close"
+          box={SELECT_BOX}
+          arrow={<SelectArrow />}
           parts={[
             { id: "info-parts", title: "Parts of the text pages" },
             { id: "sample-section", title: "Text section" },

@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Window } from "@/components/ui/dialog";
-import { ROW, rowLook, RowWords } from "@/components/ui/menu";
-import { SELECT_BOX, SelectArrow } from "@/components/ui/select-field";
+import { type ReactNode, useEffect, useState } from "react";
+import { LinkField } from "@/components/link-field";
 import { currentPart } from "@/lib/on-this-page";
 
 export type Part = { id: string; title: string };
@@ -34,14 +32,10 @@ function useCurrent(parts: readonly Part[]) {
 
 /**
  * The parts of a long text as real links. On a computer the list stands beside the text, stays in view and marks the part you
- * read (`aria-current`). Below 1024 px it is a field that opens the same links in a sheet.
+ * read (`aria-current`). Below 1024 px it is a field that opens the same links in a sheet (`LinkField`).
  */
-export function OnThisPage({ parts, title, closeLabel }: { parts: readonly Part[]; title: string; closeLabel: string }) {
+export function OnThisPage({ parts, title, ...field }: { parts: readonly Part[]; title: string; closeLabel: string; box: string; arrow: ReactNode }) {
   const current = useCurrent(parts);
-  const [open, setOpen] = useState(false);
-  const field = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLElement>(null);
-  const goTo = useRef<string | null>(null);
   return (
     <div className="lg:w-55 lg:shrink-0 print:hidden">
       <nav aria-label={title} className="sticky top-[calc(var(--header-height)+1.5rem)] flex max-h-[calc(100dvh-var(--header-height)-3rem)] flex-col gap-1 overflow-y-auto max-lg:hidden">
@@ -63,48 +57,7 @@ export function OnThisPage({ parts, title, closeLabel }: { parts: readonly Part[
         </ul>
       </nav>
       <div className="max-w-reading lg:hidden">
-        <button ref={field} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={SELECT_BOX}>
-          {title}
-          <SelectArrow />
-        </button>
-        <Window
-          kind="sheet"
-          open={open}
-          onOpenChange={setOpen}
-          title={title}
-          closeLabel={closeLabel}
-          initialFocus={() => list.current?.querySelector<HTMLElement>("[aria-current]") ?? list.current?.querySelector("a")}
-          // After a choice the focus goes to that part's heading, else back to the field.
-          finalFocus={() => {
-            const heading = goTo.current && document.getElementById(`${goTo.current}-h`);
-            goTo.current = null;
-            if (!heading) return field.current;
-            heading.tabIndex = -1;
-            heading.style.outline = "none";
-            return heading;
-          }}
-          contentClassName="gap-0 px-2 lg:px-2"
-        >
-          <nav ref={list} aria-label={title}>
-            {parts.map((p) => (
-              <a
-                key={p.id}
-                href={`#${p.id}`}
-                aria-current={p.id === current ? "location" : undefined}
-                onClick={(e) => {
-                  // The page can't scroll while the sheet is open: close it first, then go there.
-                  e.preventDefault();
-                  goTo.current = p.id;
-                  setOpen(false);
-                  setTimeout(() => (location.hash = p.id), 50);
-                }}
-                className={`${ROW} ${rowLook({ selected: p.id === current })} min-h-12`}
-              >
-                <RowWords label={p.title} selected={p.id === current} />
-              </a>
-            ))}
-          </nav>
-        </Window>
+        <LinkField value={title} title={title} links={parts.map((p) => ({ href: `#${p.id}`, label: p.title, current: p.id === current }))} current="location" {...field} />
       </div>
     </div>
   );

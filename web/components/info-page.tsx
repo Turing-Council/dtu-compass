@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { GoLink } from "@/components/go-link";
 import { OnThisPage, type Part } from "@/components/on-this-page";
 import { PageHead } from "@/components/page-head";
+import { SELECT_BOX, SelectArrow } from "@/components/ui/select-box";
 import type { I18n, TextLinkTo } from "@/lib/i18n";
 
 /** The space of a page that is only text, on the page's own ground. */
@@ -17,7 +18,7 @@ export function InfoPage({ i18n, title, lead, parts, wide, seeAlso, children }: 
     <div className={`${PAGE_BODY} flex flex-col gap-5 lg:gap-10`}>
       <PageHead title={title} text={lead} />
       <div className="flex flex-col gap-5 lg:flex-row lg:gap-16">
-        {parts && <OnThisPage parts={parts} title={info.onThisPage} closeLabel={info.close} />}
+        {parts && <OnThisPage parts={parts} title={info.onThisPage} closeLabel={info.close} box={SELECT_BOX} arrow={<SelectArrow />} />}
         <div className={`flex w-full max-w-reading min-w-0 flex-col gap-8 ${wide ? "lg:gap-12" : "lg:gap-10"}`}>
           {children}
           <SeeAlso links={seeAlso} i18n={i18n} />

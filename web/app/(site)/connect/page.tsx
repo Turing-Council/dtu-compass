@@ -1,16 +1,20 @@
 import { BookOpen, Lock, Pencil, User } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Banner } from "@/components/banner";
 import { CodeBox } from "@/components/code-box";
 import { ExampleCards } from "@/components/example-card";
 import { PAGE_BODY } from "@/components/info-page";
+import { LinkField } from "@/components/link-field";
 import { PageHead } from "@/components/page-head";
 import { Point, PointCard } from "@/components/point";
 import { Step } from "@/components/step";
+import { SELECT_BOX, SelectArrow } from "@/components/ui/select-box";
+import { TextLink } from "@/components/ui/text-link";
 import { choice, CLIENTS, connectPath, setupCode, setupSteps } from "@/lib/connect";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
-import { AccountState, AssistantField } from "./connect-islands";
+import { AccountState } from "./account-state";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getI18n();
@@ -51,7 +55,16 @@ export default async function ConnectPage({ searchParams }: PageProps<"/connect"
       </nav>
 
       <div className="lg:hidden">
-        <AssistantField label={c.pick} closeLabel={t.info.close} value={client.id} options={CLIENTS.map(({ id, name }) => ({ value: id, label: name, href: href(connectPath(id, access)) }))} />
+        <LinkField
+          label={c.pick}
+          title={c.pick}
+          value={client.name}
+          links={CLIENTS.map(({ id, name }) => ({ href: href(connectPath(id, access)), label: name, current: id === client.id }))}
+          current="true"
+          closeLabel={t.info.close}
+          box={SELECT_BOX}
+          arrow={<SelectArrow />}
+        />
       </div>
       <nav aria-label={c.pick} className="flex gap-6 border-b max-lg:hidden">
         {CLIENTS.map(({ id, name }) => (
@@ -72,14 +85,20 @@ export default async function ConnectPage({ searchParams }: PageProps<"/connect"
           <h2 id="add-h" className="text-section">
             {c.addTo(client.name)}
           </h2>
-          <AccountState
-            plans={plans}
-            title={c.signInFirst.title}
-            text={c.signInFirst.text(client.name)}
-            action={c.signInFirst.action}
-            connected={c.connected}
-            signIn={`/api/auth/login?return_to=${encodeURIComponent(href(connectPath(client.id, access)))}`}
-          />
+          <AccountState connected={c.connected}>
+            {plans && (
+              <Banner
+                title={c.signInFirst.title}
+                action={
+                  <TextLink href={`/api/auth/login?return_to=${encodeURIComponent(href(connectPath(client.id, access)))}`} prefetch={false} size="sm">
+                    {c.signInFirst.action}
+                  </TextLink>
+                }
+              >
+                {c.signInFirst.text(client.name)}
+              </Banner>
+            )}
+          </AccountState>
           <ol className="flex flex-col gap-5">
             {setupSteps(c.steps[client.id], c.askPlan, access).map((s, i) => (
               <Step key={s.title} n={i + 1} title={s.title} text={s.text}>

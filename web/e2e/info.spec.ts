@@ -72,13 +72,14 @@ test("connect: the address holds both choices; copying says so and copies what t
 test("connect on a phone: the assistant is chosen from a list", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/connect?access=plans");
-  const list = page.getByRole("listbox", { name: "Your assistant" });
+  const list = page.getByRole("dialog", { name: "Your assistant" });
   await expect(async () => {
-    await page.getByRole("combobox", { name: /^Your assistant/ }).click({ timeout: 1000 });
+    await page.getByRole("button", { name: "Your assistant Claude" }).click({ timeout: 1000 });
     await expect(list).toBeVisible({ timeout: 1000 });
   }).toPass();
-  await list.getByRole("option", { name: "Cursor" }).click();
+  await list.getByRole("link", { name: "Cursor" }).click();
   await expect(page).toHaveURL(/\?client=cursor&access=plans$/);
+  await expect(list).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Add it to Cursor" })).toBeVisible();
 });
 
