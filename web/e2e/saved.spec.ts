@@ -151,3 +151,12 @@ test("a menu that does not load leaves the page as it is, and says so", async ({
   await expect(page.getByRole("alert").filter({ hasText: "This could not load" })).toBeVisible();
   await expect(titles(page)).toHaveCount(1);
 });
+
+test("a course that is no longer offered says so in full on its card", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await saved(page, ["00100"]);
+  await open(page);
+  const note = main(page).getByText("No longer offered");
+  await expect(note).toBeVisible();
+  expect(await note.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+});
