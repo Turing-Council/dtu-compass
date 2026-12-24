@@ -81,6 +81,14 @@ test.describe("computer", () => {
     const tray = page.getByRole("region", { name: "Compare" });
     await expect(tray.getByRole("link", { name: "Compare 2 courses" })).toHaveAttribute("href", "/compare?c=00105,00101");
     await expect(main(page).getByText("Chosen")).toHaveCount(2);
+    // On a narrow card the word is there in full or not at all, never as "Cho…".
+    for (const width of [1440, 1280, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      const words = await main(page).getByText("Chosen").evaluateAll((all) => all.map((word) => ({ box: word.parentElement!.getBoundingClientRect(), word: word.getBoundingClientRect() })));
+      for (const { box, word } of words) expect(word.top >= box.bottom - 1 || word.right <= box.right + 0.5, `${width} px`).toBe(true);
+      if (width === 1440) for (const { box, word } of words) expect(word.top, "in full on a usual computer").toBeLessThan(box.bottom);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
 
     await main(page).getByRole("button", { name: "More for 00105" }).click();
     await page.getByRole("menuitemradio", { name: "In the compare bar" }).click(); // a second press takes it out

@@ -1,7 +1,7 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { createContext, use } from "react";
+import { CardStatus } from "@/components/card-status";
 import { CourseMenu } from "@/components/course-menu";
 import type { CourseMenuStrings } from "@/components/course-menu-strings";
 import { activePlan, itemIn, useMyPlans } from "@/components/plan/use-my-plan";
@@ -33,13 +33,7 @@ export function CardState({ code }: { code: string }) {
   const { s, labels, tray } = useCards();
   const inPlan = itemIn(activePlan(useMyPlans()), code);
   const text = tray.includes(code) ? labels.chosen : inPlan ? s.inPlan : null;
-  if (!text) return null;
-  return (
-    <span className="flex min-w-0 items-center gap-1 text-small font-semibold text-good-text">
-      <Check aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
-      <span className="truncate max-[22.5rem]:sr-only">{text}</span>
-    </span>
-  );
+  return text && <CardStatus>{text}</CardStatus>;
 }
 
 /** The "…" menu and the bookmark in the corner of a card. */

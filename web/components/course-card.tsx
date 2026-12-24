@@ -1,6 +1,6 @@
-import { CheckIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CardStatus } from "@/components/card-status";
 import { ComparedTag } from "@/components/compared-tag";
 import { CourseCode } from "@/components/course-code";
 import { GradeBars } from "@/components/grade-distribution";
@@ -13,16 +13,6 @@ import { countText, ects, fill, fixed, percent, whenParts } from "@/lib/format";
 import { type GradeCounts, gradeView } from "@/lib/grades";
 import type { PartLabels, Unit } from "@/lib/i18n";
 import { level, type MetricLimits } from "@/lib/levels";
-
-/** "✓ In plan" in the head of a card. */
-export function CardStatus({ children }: { children: ReactNode }) {
-  return (
-    <span className="flex min-w-0 items-center gap-1 text-small font-semibold text-good-text">
-      <CheckIcon aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
-      <span className="truncate">{children}</span>
-    </span>
-  );
-}
 
 /** The title in the reader's language. A short last word ("1", "II") stays with the word before it. */
 export const hitTitle = (c: Pick<CourseHit, "code" | "title_en" | "title_da">, locale: "en" | "da"): string =>
@@ -82,7 +72,7 @@ export function CourseCard({
     // Press (T29): the card shrinks only while its title link is pressed. On the li, not on the link: a scale on the link
     // would make it the containing block of its stretched ::after, and a press outside the title would lose the click.
     <li className="relative flex min-w-0 flex-col rounded-xl border bg-card pt-1.5 pr-2 pb-3.5 pl-4 transition-[border-color,box-shadow,scale] duration-150 hover:border-input hover:shadow-low motion-safe:has-[[data-card-link]:active]:scale-[.985] lg:min-h-64 lg:pt-2 lg:pb-4">
-      <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
+      <div className="flex min-h-11 items-center gap-1.5 lg:min-h-9">
         {vt("code", <CourseCode code={c.code} />)}
         {c.ects != null && <span className="text-detail whitespace-nowrap text-muted-foreground tabular-nums">{ects(c.ects, labels.tag)} ECTS</span>}
         {typeof status === "string" ? status && <CardStatus>{status}</CardStatus> : status}
