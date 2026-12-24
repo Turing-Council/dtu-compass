@@ -24,6 +24,7 @@ Scope checked: the proposal against agent-parity-evaluation.md and docs/rebuild 
      - Remove `share_grades` from `edit_plan`, so `edit_plan` never touches gated fields.
      - Replace `set_plan_visibility` with `set_sharing(plan_id, visibility?, share_grades?, reset_link?)`. Rule: if any gated field is in the call, the whole call becomes one `pending_approval`. Otherwise it applies directly.
      - Update the AGT-08 text: going private, turning `share_grades` off and resetting the link apply directly.
+     - Later: [ADR-017](../decisions/017-plans-are-shared-by-link-only.md) leaves `set_sharing` only these three, so it has no gated field and files no request.
 
 3. **Major. Plan-bearing public tools as REST GET put plans and grades in URLs and logs, and plan access on `/mcp/public` is not specified.**
    - Evidence:
