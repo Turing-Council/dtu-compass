@@ -53,10 +53,11 @@ export function WeekSlotButton({ kind, children, className, ...props }: { kind: 
 /**
  * The week of DTU's timetable: Monday to Friday, morning and afternoon, and the evening only when it is used. `slot`
  * draws each place, with WeekSlot or WeekSlotButton. A real table, so a screen reader says the day and the time.
+ * The gap around the outer places hangs over on both sides: they end where the text around the week ends.
  */
 export function WeekGrid({ days, caption, evening, slot, className }: { days: readonly string[]; caption?: ReactNode; evening?: boolean; slot: (day: number, half: number) => ReactNode; className?: string }) {
   return (
-    <table className={join("w-full table-fixed border-separate border-spacing-1", className)}>
+    <table className={join("-mx-1 w-[calc(100%+0.5rem)] table-fixed border-separate border-spacing-1", className)}>
       {caption && <caption className="px-1 pb-1 text-left text-small font-semibold">{caption}</caption>}
       <thead>
         <tr className="text-tiny text-muted-foreground">

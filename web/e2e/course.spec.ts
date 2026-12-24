@@ -161,6 +161,25 @@ test.describe("what DTU says about the course", () => {
         }
       }
   });
+
+  test("the week ends where the text around it ends, on both sides", async ({ page }) => {
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "/course/00105");
+      const weeks = await page.locator("#main table:visible:has(td > div)").evaluateAll((all) =>
+        all.map((week) => {
+          const around = week.parentElement!.getBoundingClientRect();
+          const times = [...week.querySelectorAll("tbody th, td > div")].map((e) => e.getBoundingClientRect());
+          return { left: Math.min(...times.map((x) => x.left)) - around.left, right: Math.max(...times.map((x) => x.right)) - around.right };
+        }),
+      );
+      expect(weeks.length, `at ${width}`).toBeGreaterThan(0);
+      for (const { left, right } of weeks) {
+        expect(left, `at ${width}`).toBeCloseTo(0, 0);
+        expect(right, `at ${width}`).toBeCloseTo(0, 0);
+      }
+    }
+  });
 });
 
 test.describe("the focus follows", () => {

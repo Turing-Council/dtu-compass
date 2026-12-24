@@ -183,7 +183,6 @@ function Times() {
       <WeekGrid
         days={parts.days}
         evening
-        className="-mx-1 w-[calc(100%+0.5rem)]"
         slot={(day, half) => {
           const cell = WEEK[half][day];
           const code = plan?.[`${day}-${half}`];
