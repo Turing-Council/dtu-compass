@@ -32,16 +32,16 @@ import type { PlanWindow } from "./windows";
  * of sight, with the plan it was opened for; a press on it then does nothing (`open` is false), so nothing is kept twice.
  */
 export default function PlanWindowsBody() {
-  const { window, closeWindow, windowFocus, plan } = usePlannerState();
-  const [shown, setShown] = useState<{ window: PlanWindow; n: number; plan: Plan | null } | null>(null);
-  if (window && window !== shown?.window) setShown({ window, n: (shown?.n ?? 0) + 1, plan });
+  const { window, closeWindow, windowFocus, plan, active } = usePlannerState();
+  const [shown, setShown] = useState<{ window: PlanWindow; n: number; plan: Plan | null; until?: string } | null>(null);
+  if (window && window !== shown?.window) setShown({ window, n: (shown?.n ?? 0) + 1, plan, until: active?.until ?? undefined });
   if (!shown) return null;
   const props: WindowProps = { open: !!window, onOpenChange: (open) => !open && closeWindow(), finalFocus: windowFocus };
   const what = shown.window;
   const now = window ? plan : shown.plan;
   const key = shown.n;
   if (what.kind === "create") return <Create key={key} {...props} />;
-  if (what.kind === "full") return <Full key={key} {...props} then={what.then} plan={shown.plan} />;
+  if (what.kind === "full") return <Full key={key} {...props} then={what.then} plan={shown.plan} until={shown.until} />;
   if (!now) return null;
   if (what.kind === "edit") return <Edit key={key} {...props} plan={now} />;
   if (what.kind === "add") return <Add key={key} {...props} plan={now} what={what} />;
@@ -200,15 +200,15 @@ function Delete({ plan, ...props }: OfPlan) {
   );
 }
 
-/** `plan`: the one to copy, as it was: it may be the one that is deleted. */
-function Full({ then, plan, ...props }: WindowProps & { then: "create" | "import" | "copy"; plan: Plan | null }) {
+/** `plan` and `until`: the one to copy, as it was: it may be the one that is deleted. */
+function Full({ then, plan, until, ...props }: WindowProps & { then: "create" | "import" | "copy"; plan: Plan | null; until?: string }) {
   const { openWindow, closeWindow } = usePlannerState();
   const { copyNow, toImport } = usePlanActions();
   function goOn() {
     if (then === "create") return openWindow({ kind: "create" });
     closeWindow();
     if (then === "import") toImport();
-    else if (plan) void copyNow(plan);
+    else if (plan) void copyNow(plan, until);
   }
   return <FullWindow {...props} onRoom={goOn} />;
 }

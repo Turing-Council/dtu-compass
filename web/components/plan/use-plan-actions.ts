@@ -15,16 +15,17 @@ export function usePlanActions() {
   const router = useRouter();
   const signedOut = useSignedOut();
 
-  async function copyNow(plan: Plan) {
+  /** `until`: the last term the plan shows (LocalPlan). */
+  async function copyNow(plan: Plan, until?: string) {
     const title = fill(w.copyOf, { name: plan.title || w.untitled }).slice(0, 120);
-    const kept = await addPlan({ ...plan, title }, w.didCopy);
+    const kept = await addPlan({ ...plan, title }, w.didCopy, until);
     if (kept === true) toast({ kind: "done", text: fill(w.copyMade, { name: title }) });
     else toast({ kind: "problem", text: kept === "signedOut" ? signedOut() : w.notAdded });
   }
   /** `back`: the plan's name, which gets the focus after a window. */
   const newPlan = (back?: HTMLElement | null) => openWindow(full ? { kind: "full", then: "create" } : { kind: "create" }, back);
   const importPlan = (back?: HTMLElement | null) => (full ? openWindow({ kind: "full", then: "import" }, back) : router.push(`${prefix}/plan/import`));
-  const copyPlan = (back?: HTMLElement | null) => (full ? openWindow({ kind: "full", then: "copy" }, back) : state.plan && void copyNow(state.plan));
+  const copyPlan = (back?: HTMLElement | null) => (full ? openWindow({ kind: "full", then: "copy" }, back) : state.plan && void copyNow(state.plan, state.active?.until ?? undefined));
 
   /** Deletes one plan of the list, open or not, for good. `key`: as in `choices`. The answer is true only when it is gone. */
   async function deleteOne(key: string): Promise<Kept> {

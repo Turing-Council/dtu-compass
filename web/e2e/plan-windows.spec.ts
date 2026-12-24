@@ -481,3 +481,11 @@ test("Danish words, first visit and shared plan", async ({ page }) => {
   await page.getByRole("button", { name: "Kopiér til mine planer" }).click();
   await expect(page.getByText("Kopieret til dine planer. Alle kurser starter som planlagt.")).toBeVisible();
 });
+  test("a copy is as long as the plan (PLAN-01)", async ({ page }) => {
+    await page.addInitScript((value) => localStorage.getItem("plans") || localStorage.setItem("plans", value), JSON.stringify({ v: 1, active: "p0", plans: [{ id: "p0", until: `${YEAR + 1}-autumn`, versions: [{ plan: planOf("Exchange", []), label: "seed", at: 1 }], cursor: 0 }] }));
+    await page.goto("/plan");
+    await pressIn(page, "Exchange", "Make a copy");
+    await expect(nameOf(page, "Copy of Exchange")).toBeVisible();
+    await expect(page.getByRole("region", { name: `Autumn ${YEAR + 1}` })).toBeVisible();
+  });
+
