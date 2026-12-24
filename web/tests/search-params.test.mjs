@@ -157,3 +157,9 @@ test("every order has two names in each language, and its address keeps the word
   assert.equal(sortHref({}, "avg_grade"), "/search?sort=avg_grade&order=desc");
   assert.equal(sortHref({}, "students_per_term"), "/search"); // the order without words
 });
+
+test("the API takes 200 letters of free text; a longer one is cut, never inside a sign (SRCH-01)", () => {
+  assert.equal(readState({ q: "a".repeat(500) }).q[0].length, 200);
+  assert.equal([...readState({ q: "\u{1F9ED}".repeat(300) }).q[0]].length, 200);
+  assert.deepEqual(readState({ q: "ml" }).q, ["ml"]);
+});

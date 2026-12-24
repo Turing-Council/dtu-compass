@@ -77,6 +77,9 @@ const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 export type SearchState = Record<string, string[]>;
 type Params = Record<string, string | string[] | undefined>;
 
+/** The API takes 200 letters of free text (search_courses `query`); the rest of a longer one is left out. */
+export const cutQuery = (text: string) => [...text].slice(0, 200).join("").trim();
+
 export function readState(sp: Params): SearchState {
   return readChecked(sp).state;
 }
@@ -91,7 +94,7 @@ function readChecked(sp: Params): { state: SearchState; bad: number } {
     let values = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map((v) => v.trim()).filter(Boolean);
     if (isCodeKey(key)) values = values.map((v) => v.toUpperCase()).filter((v) => CODE.test(v)).slice(0, MAX_LIKE);
     if (key in SINGLE || key in NUMBERS) values = values.slice(0, 1);
-    if (key === "q") values = values.map((v) => v.slice(0, 500));
+    if (key === "q") values = values.map(cutQuery);
     if (key in NUMBERS) {
       const read = values.map((v) => readNumber(key as NumberKey, v));
       bad += read.filter((v) => v === undefined).length;

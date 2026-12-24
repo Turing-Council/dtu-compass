@@ -53,3 +53,28 @@ test("a finger chooses a course and it stays; the first tap does not leave the p
   expect(new URL(page.url()).pathname).toBe("/styleguide");
   await context.close();
 });
+
+test("the small card at the pointer is never cut off at the top, and few answers give no number", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/styleguide");
+  const section = page.locator('section[aria-labelledby="compass"]');
+  await section.locator('svg[viewBox="0 0 660 612"]').scrollIntoViewIfNeeded();
+  await expect(page.locator(live)).toBeVisible({ timeout: 10_000 });
+  await page.locator(live).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const dial = (await page.locator(live).locator("xpath=..").boundingBox())!;
+  const card = section.locator(".w-62");
+  const texts = new Set<string>();
+  let top = Infinity;
+  for (let i = 0; i < 60; i++) {
+    await page.mouse.move(dial.x + dial.width * (0.25 + 0.05 * (i % 11)), dial.y + dial.height * (0.15 + 0.06 * Math.floor(i / 11)), { steps: 2 });
+    await page.waitForTimeout(70);
+    const now = await card.evaluateAll((els) => els.map((el) => [el.getBoundingClientRect().top, el.textContent] as const));
+    if (!now.length) continue; // between two courses
+    top = Math.min(top, now[0][0]);
+    texts.add(now[0][1]!);
+  }
+  expect(top).toBeGreaterThanOrEqual(dial.y - 1);
+  const all = [...texts];
+  expect(all.some((x) => x.includes("Small sample") && /Workload \d\.\d of 5/.test(x))).toBe(true);
+  expect(all.some((x) => x.includes("Workload: Too few to say") && !x.includes("of 5"))).toBe(true);
+});

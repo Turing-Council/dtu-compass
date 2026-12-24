@@ -15,7 +15,7 @@ const courses: CompassCourse[] = Object.entries(SIZES)
 
 const names: Record<string, string> = EN.t.compass.names;
 export const COMPASS_SAMPLE = {
-  pack: packCourses(courses, limits),
+  pack: packCourses(courses, limits, 5),
   departments: Object.entries(SIZES).map(([code, count]) => ({ code, name: names[code] ?? null, count })),
   limits,
   best: "00300",

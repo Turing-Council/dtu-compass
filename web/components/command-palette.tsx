@@ -2,7 +2,7 @@
 
 import { type RefObject, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { SearchIcon, XIcon } from "lucide-react";
+import { LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import { Kbd } from "@/components/ui/kbd";
 import { type Pick, type SearchStrings, useSearchPanel } from "./search-panel";
@@ -26,6 +26,7 @@ export default function CommandPalette({
   prefix,
   s,
   pick,
+  start,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -33,6 +34,8 @@ export default function CommandPalette({
   prefix: string;
   s: SearchStrings;
   pick?: Pick;
+  /** Words that are in the field when it opens. */
+  start?: string;
 }) {
   const adding = pick && {
     has: pick.has,
@@ -62,23 +65,23 @@ export default function CommandPalette({
           ) : (
             <Dialog.Title className="sr-only">{s.title}</Dialog.Title>
           )}
-          <Search prefix={prefix} s={s} pick={adding} input={input} />
+          <Search prefix={prefix} s={s} pick={adding} start={start} input={input} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-/** Mounted with the window, so every opening starts with an empty field. */
-function Search({ prefix, s, pick, input }: { prefix: string; s: SearchStrings; pick?: Pick; input: RefObject<HTMLInputElement | null> }) {
-  const [text, setText] = useState("");
+/** Mounted with the window, so every opening starts with an empty field, or with `start`. */
+function Search({ prefix, s, pick, start = "", input }: { prefix: string; s: SearchStrings; pick?: Pick; start?: string; input: RefObject<HTMLInputElement | null> }) {
+  const [text, setText] = useState(start);
   const wide = useMedia(WIDE);
-  const { field, submit, panel } = useSearchPanel({ id: "search-window", text, setText, s, prefix, pick });
+  const { field, submit, going, panel } = useSearchPanel({ id: "search-window", text, setText, s, prefix, pick });
   return (
     <>
       <form action={`${prefix}/search`} method="get" role="search" onSubmit={submit} className={`flex shrink-0 items-center gap-2 bg-card ${pick ? "px-4 pt-2 pb-3 lg:pt-3" : "pt-[max(0.625rem,env(safe-area-inset-top))] pr-2 pb-3 pl-4 max-lg:border-b lg:p-4"}`}>
         <div className="flex h-(--control-lg) min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-primary bg-field pr-1.5 pl-4 ring-3 ring-ring-halo lg:h-16">
-          <SearchIcon aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />
+          {going ? <LoaderCircleIcon aria-hidden strokeWidth={1.75} className="size-5 shrink-0 animate-spin text-link motion-reduce:animate-none" /> : <SearchIcon aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />}
           {/* The box around it shows the focus (border and halo). */}
           <input
             {...field}

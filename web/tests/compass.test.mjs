@@ -19,19 +19,19 @@ const departments = [
   { code: "34", name: "Electro", count: 190 },
   { code: "KU", name: null },
 ];
-const layout = compassLayout(unpackCourses(packCourses(courses, limits)), departments, limits);
+const layout = compassLayout(unpackCourses(packCourses(courses, limits, 5)), departments, limits);
 const dot = (code) => layout.dots[layout.index.get(code)];
 const marks = (scene, kind) => scene.marks.filter((m) => m.kind === kind);
 const dotsIn = (scene) => marks(scene, "dots").reduce((n, m) => n + m.at.length / 3, 0);
 
-test("the packed string keeps code, department, workload and whether there are enough answers for a word", () => {
-  const back = unpackCourses(packCourses(courses, limits));
+test("the packed string keeps code, department, workload and whether there are enough answers for a word, or for a number", () => {
+  const back = unpackCourses(packCourses(courses, limits, 5));
   assert.equal(back.length, 300);
   for (const c of courses) {
     const b = back.find((x) => x.code === c.code);
     assert.equal(b.department_code, c.department_code);
     assert.equal(b.workload, c.workload);
-    assert.equal(b.sample, c.votes >= 30, c.code);
+    assert.equal(b.answers, c.votes < 5 ? "none" : c.votes < 30 ? "small" : "enough", c.code);
     assert.ok(Math.abs(b.size - Math.sqrt(c.votes)) <= 0.5, c.code);
   }
   assert.deepEqual(unpackCourses(""), []);
@@ -39,7 +39,7 @@ test("the packed string keeps code, department, workload and whether there are e
 
 test("a course without a workload or a department has no dot (CAT-11)", () => {
   const some = [{ ...courses[0], workload: null }, { ...courses[1], department_code: null }, courses[2]];
-  assert.deepEqual(unpackCourses(packCourses(some, limits)).map((c) => c.code), ["00003"]);
+  assert.deepEqual(unpackCourses(packCourses(some, limits, 5)).map((c) => c.code), ["00003"]);
 });
 
 test("light, normal and heavy come from the number as shown, and the limits are data", () => {
@@ -62,7 +62,7 @@ test("further out is heavier, and the scatter never leaves the decimal", () => {
 });
 
 test("the same input gives the same picture, whatever the order of the courses", () => {
-  const other = compassLayout(unpackCourses(packCourses([...courses].reverse(), limits)), [...departments].reverse(), limits);
+  const other = compassLayout(unpackCourses(packCourses([...courses].reverse(), limits, 5)), [...departments].reverse(), limits);
   assert.deepEqual(compassScene(other, stillView(other, "desktop", "00100")), compassScene(layout, stillView(layout, "desktop", "00100")));
 });
 
@@ -136,7 +136,7 @@ test("no half of a ring is drawn over the letters of a name", () => {
   // The larger the first part (KU, no name), the further all names move along the ring: each of them passes the seam.
   for (let first = 0; first < 450; first += 25) {
     const many = [...some("KU", 99, first), ...Object.keys(names).flatMap((code, d) => some(code, d, 60))];
-    const full = compassLayout(unpackCourses(packCourses(many, limits)), [{ code: "KU", name: null }, ...Object.entries(names).map(([code, name]) => ({ code, name }))], limits);
+    const full = compassLayout(unpackCourses(packCourses(many, limits, 5)), [{ code: "KU", name: null }, ...Object.entries(names).map(([code, name]) => ({ code, name }))], limits);
     const scene = compassScene(full, stillView(full, "desktop", null));
     // The faces of the rings: outer behind, inner behind, inner in front, outer in front. The needle's pivot is small.
     const wide = (m) => Math.max(...corners(m.path).map(([x]) => x)) - Math.min(...corners(m.path).map(([x]) => x)) > 100;

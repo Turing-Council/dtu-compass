@@ -1,13 +1,14 @@
 "use client";
 
-import { SearchIcon, XIcon } from "lucide-react";
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react";
+import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Chosen, CompassIsland, type CompassLiveProps } from "@/components/compass/island";
 import { NeedleText } from "@/components/compass/needle-text";
 import { WIDE } from "@/components/motion/use-media";
 import { type SearchStrings, useSearchPanel } from "@/components/search-panel";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useLater } from "@/components/use-later";
+import { oneAtATime } from "@/lib/one-at-a-time";
 import { needleCourse } from "@/app/(home)/actions";
 
 // Below 1024 px the field opens the search window over the whole screen.
@@ -16,6 +17,7 @@ const isWide = () => matchMedia(WIDE).matches;
 
 const FIELD = "home-search";
 const REST_MS = 150; // the pointer crosses many dots on its way
+const askNeedle = oneAtATime(needleCourse);
 
 type Needle = { code: string; title: string; when: string; work: ReactNode; numbers: ReactNode };
 export type HeroProps = {
@@ -45,7 +47,15 @@ export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProp
   const [known, setKnown] = useState<Record<string, Omit<Needle, "title" | "code"> | null>>({});
   const search = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const { field, submit, panel, codes } = useSearchPanel({ id: FIELD, text, setText, s, prefix: base, page: true });
+  const { field, submit, going, panel, codes } = useSearchPanel({ id: FIELD, text, setText, s, prefix: base, page: true });
+
+  // What was typed before the scripts were ready is only in the field itself: take it over before anything is drawn again.
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    if (el.value) setText(el.value);
+    if (el === document.activeElement && isWide()) setOpen(true);
+  }, []);
 
   // A press beside the search closes it when nothing is typed. With words in it the results stay, and so do their marks.
   useEffect(() => {
@@ -65,18 +75,16 @@ export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProp
   const code = chosen?.code ?? rest?.code;
   const other = !!code && code !== rest?.code;
   useEffect(() => {
-    if (!other || code in known) return;
+    if (!other || open || code in known) return; // the open panel covers the card
     let live = true;
     const ask = setTimeout(() => {
-      void needleCourse(code)
-        .catch(() => null)
-        .then((c) => live && setKnown((k) => ({ ...k, [code]: c })));
+      void askNeedle(code).then((c) => live && c !== undefined && setKnown((k) => ({ ...k, [code]: c })));
     }, REST_MS);
     return () => {
       live = false;
       clearTimeout(ask);
     };
-  }, [other, code, known]);
+  }, [other, open, code, known]);
   const shown = other ? { title: chosen?.title ?? null, ...known[code] } : rest;
 
   const example = (words: string, after = "") => (
@@ -163,12 +171,13 @@ export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProp
                     <XIcon aria-hidden strokeWidth={1.75} className="size-5" />
                   </button>
                 )}
-                <button type="submit" className={`${buttonVariants({ size: "lg" })} relative`}>
-                  {t.search}
+                <button type="submit" aria-busy={going || undefined} className={`${buttonVariants({ size: "lg" })} relative`}>
+                  <span className={going ? "opacity-0" : undefined}>{t.search}</span>
+                  {going && <LoaderCircleIcon aria-hidden strokeWidth={1.75} className="absolute inset-0 m-auto animate-spin motion-reduce:animate-none" />}
                 </button>
               </div>
             </form>
-            {open && <div className="mt-3 border-t max-lg:hidden">{panel}</div>}
+            {open && <div className="@container/rows mt-3 border-t max-lg:hidden">{panel}</div>}
           </div>
           <div className={open ? "lg:hidden" : undefined}>
             <p className="-my-0.5 flex flex-wrap items-center gap-x-1 text-detail text-muted-foreground max-lg:hidden">
@@ -204,7 +213,7 @@ export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProp
           {legend}
         </div>
       )}
-      {palette.Part && <palette.Part open={palette.open} onOpenChange={palette.setOpen} origin={null} prefix={base} s={s} />}
+      {palette.Part && <palette.Part open={palette.open} onOpenChange={palette.setOpen} origin={null} prefix={base} s={s} start={text} />}
       {palette.problem}
     </div>
   );
