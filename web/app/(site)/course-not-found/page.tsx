@@ -79,7 +79,7 @@ export default async function CourseNotFound() {
                 <ul>
                   {suggestions.map((s) => (
                     <li key={s.code}>
-                      <CourseLinkRow code={s.code} title={pick(locale, s.title_en, s.title_da) ?? s.code} detail={others?.get(s.code)?.detail} href={href(coursePath(s.code))} />
+                      <CourseLinkRow code={s.code} title={pick(locale, s.title_en, s.title_da) ?? s.code} detail={[others?.get(s.code)?.detail, others?.get(s.code)?.level].filter(Boolean).join(", ") || undefined} href={href(coursePath(s.code))} />
                     </li>
                   ))}
                 </ul>

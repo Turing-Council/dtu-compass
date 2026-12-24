@@ -1,7 +1,7 @@
 // What the course page says about a course (lib/course.ts; CRS-02 to CRS-07).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answersOf, averageAnswer, averageScale, beforeCourse, bigLine, courseWeeks, firstOwnTerm, gradeList, joined, needs, resultsOf, splitCodes, teachingText, termSpan, timeParts } from "../lib/course.ts";
+import { answersOf, averageAnswer, averageScale, beforeCourse, bigLine, courseWeeks, firstOwnTerm, gradeList, joined, needs, resultsOf, splitCodes, teachingText, termSpan, textLines, timeParts } from "../lib/course.ts";
 import { dictionaries } from "../lib/i18n.ts";
 
 const EN = dictionaries.en.coursePage;
@@ -93,6 +93,8 @@ test("when and where a course is taught, in one or two sentences", () => {
   assert.equal(say({ offered_periods: ["autumn"] }), "No fixed time. 13 weeks, September to December, Lyngby campus.");
   assert.equal(say({ slots: ["E3A", "E2B"], offered_periods: ["autumn"], duration_weeks: null }), "Tuesday 8–12 and Thursday 8–12, slots E3A and E2B. September to December, Lyngby campus.");
   assert.equal(say({ slots: ["E5A", "E5B"], offered_periods: ["autumn"] }), "Wednesday 8–17, slots E5A and E5B. 13 weeks, September to December, Lyngby campus.");
+  // Over autumn and spring: both slots, not one of them.
+  assert.equal(say({ slots: ["E2A", "F2A"], offered_periods: ["autumn"], span_periods: 2, duration_weeks: 26 }), "Monday 13–17, slots E2A and F2A. 26 weeks, September to May, Lyngby campus.");
   assert.equal(say({ duration_weeks: null, campus: null }), "DTU has not said when it runs.");
 });
 
@@ -127,5 +129,11 @@ test("the scale of the averages holds them all and what is usual, with lines tha
 
 test("both languages have the same texts on the course page", () => {
   const keys = (o, at = "") => Object.entries(o).flatMap(([k, v]) => (typeof v === "object" && !Array.isArray(v) ? keys(v, `${at}${k}.`) : [`${at}${k}`]));
-  assert.deepEqual(keys(DA), keys(EN));
+  assert.deepEqual(keys(DA).sort(), keys(EN).sort());
+});
+
+test("how many lines a text of DTU's takes, without its tags", () => {
+  assert.equal(textLines("", 80), 0);
+  assert.equal(textLines("<p>Short.</p><p></p><p>Also&nbsp;short.</p>", 80), 2);
+  assert.equal(textLines(`<ul><li>${"a".repeat(170)}</li><li>b<br/>c</li></ul>`, 80), 5);
 });

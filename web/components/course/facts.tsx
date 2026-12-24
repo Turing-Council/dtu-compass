@@ -29,12 +29,12 @@ export function Teaching({ c, i18n }: { c: Course; i18n: I18n }) {
             days={t.days}
             caption={caption ?? <span className="sr-only">{words.teaching}</span>}
             evening={w.cells.some((x) => x.half === 2)}
-            className="-mx-1 -mt-2 -mb-1 w-[calc(100%+0.5rem)] max-lg:[&_td>div]:h-11"
+            className={`-mx-1 -mb-1 w-[calc(100%+0.5rem)] max-lg:[&_td>div]:h-11 ${caption ? "" : "-mt-2"}`}
             slot={(day, half) => {
               const hit = w.cells.find((x) => x.day === day && x.half === half);
               return hit ? (
                 <WeekSlot kind="course" className={hit.codes.length > 1 ? "text-center leading-[1.15]" : undefined}>
-                  {joined(hit.codes, words.teachingWords.or)}
+                  {joined(hit.codes, (c.span_periods ?? 1) > 1 ? words.teachingWords.and : words.teachingWords.or)}
                 </WeekSlot>
               ) : (
                 <WeekSlot kind="free" />

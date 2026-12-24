@@ -22,7 +22,7 @@ const spanWords = ({ t }: I18n) => ({ ...t.coursePage.span, periodsIn: t.parts.p
 export function Terms({ terms, chosen, base, all, title, i18n }: { terms: readonly Term[]; chosen?: Term; base: string; all: string; title: string; i18n: I18n }) {
   const { t } = i18n;
   const w = t.coursePage;
-  if (terms.length === 0) return null;
+  if (terms.length < 2) return null;
   const text = chosen ? termLabel(chosen.term, t.periods) : w.allTerms;
   return (
     <TermMenu
@@ -101,9 +101,7 @@ export function GradesCard({ c, term, base, i18n, thresholds }: Omit<Shared, "li
       title={w.grades}
       className="group/terms"
       side={
-        terms.length > 0 && (
-          <Terms terms={terms} chosen={chosen} base={base} all={allGrades(c, i18n)} title={w.gradesFrom} i18n={i18n} />
-        )
+        <Terms terms={terms} chosen={chosen} base={base} all={allGrades(c, i18n)} title={w.gradesFrom} i18n={i18n} />
       }
     >
       <div className={`flex flex-col gap-4 ${PALE}`}>{body}</div>

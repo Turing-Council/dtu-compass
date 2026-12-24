@@ -222,11 +222,12 @@ export function teachingText(c: Pick<Course, "slots" | "schedule_groups" | "offe
       return `${l.weekdays[day]} ${halves.length === 2 && halves[0] === 0 && halves[1] === 1 ? "8–17" : halves.map((h) => HALF[h]).join(` ${l.and} `)}`;
     });
     const perSeason = cells[0].codes.map((_, i) => joined([...new Set(cells.map((x) => x.codes[i]))], l.and));
-    sentences.push(`${joined(days, l.and)}, ${fill(cells.length > 1 ? l.slots : l.slot, { codes: perSeason.join(` ${l.or} `) })}`);
+    sentences.push(`${joined(days, l.and)}, ${fill(cells.length > 1 || (perSeason.length > 1 && joiner === l.and) ? l.slots : l.slot, { codes: perSeason.join(` ${joiner} `) })}`);
   } else if (weeks.length === 0 && long.length > 0) sentences.push(l.noTime);
 
   if (!c.discontinued && long.length > 0) {
-    const months = long.length === 2 ? ((c.span_periods ?? 1) > 1 ? l.bothMonths : joined(long.map((p) => l.periodsIn[p]), l.or)) : long[0] === "autumn" ? l.autumnMonths : l.springMonths;
+    // A course over two terms starts in the one DTU names.
+    const months = long[0] === "autumn" && (c.span_periods ?? 1) > 1 ? l.bothMonths : long.length === 2 ? joined(long.map((p) => l.periodsIn[p]), l.or) : long[0] === "autumn" ? l.autumnMonths : l.springMonths;
     sentences.push(c.duration_weeks ? `${countText(c.duration_weeks, l.weeks)}, ${months}` : upper(months));
   }
   if (!c.discontinued && short.length > 0) {

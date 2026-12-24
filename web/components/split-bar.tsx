@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Key } from "@/components/key";
-import { percentShares, shareLabel } from "@/lib/grades";
+import { passShares, percentShares, shareLabel } from "@/lib/grades";
 import type { PartLabels } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +18,7 @@ const FILL: Record<Kind, string> = {
 
 /** One bar in two or three parts with their shares and words below: who signed up, or how much time students used. */
 export function SplitBar({ parts, labels, className }: { parts: { kind: Kind; count: number }[]; labels: Pick<PartLabels, "split" | "locale">; className?: string }) {
-  const shares = percentShares(parts.map((p) => p.count));
+  const shares = (parts[0]?.kind === "passed" ? passShares : percentShares)(parts.map((p) => p.count));
   if (parts.every((p) => p.count === 0)) return null;
   const word = (kind: Kind): ReactNode =>
     kind === "less" || kind === "more" ? (

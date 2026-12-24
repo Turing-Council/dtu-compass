@@ -3,7 +3,7 @@ import { whenParts } from "@/lib/format";
 import type { I18n, Locale } from "@/lib/i18n";
 
 /** What the page says about another course it links to: its name, when it runs, or that it has no page. */
-export type Other = { title: string; detail: string | null; gone: boolean; lang?: "en" | "da" };
+export type Other = { title: string; detail: string | null; gone: boolean; /** "BSc", "MSc", "PhD" */ level?: string; lang?: "en" | "da" };
 /** By code. A code that DTU's catalogue does not have (an old one) is not in it. Null while the names are on their way. */
 export type Others = Map<string, Other> | null;
 
@@ -27,7 +27,7 @@ export async function othersFor(codes: string[], i18n: I18n): Promise<NonNullabl
 }
 
 /** "Autumn, Tue 8–12, in Danish" */
-function about(c: Schemas["CourseOut"], { t, locale, parts }: I18n): Other {
+function about(c: Schemas["CourseOut"], { t, locale, parts, label }: I18n): Other {
   const words = t.coursePage;
   const { periods, time } = whenParts(c, parts, true);
   const danish = c.languages.length > 0 && !c.languages.includes("English") ? words.inDanish : null;
@@ -35,5 +35,6 @@ function about(c: Schemas["CourseOut"], { t, locale, parts }: I18n): Other {
     title: keepEnd(pick(locale, c.title_en, c.title_da) ?? c.code),
     detail: c.discontinued ? words.oldCode : [periods, time, danish].filter(Boolean).join(", "),
     gone: c.discontinued,
+    level: c.levels.map(label).join(", "),
   };
 }
