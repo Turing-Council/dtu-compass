@@ -275,7 +275,7 @@ export default function StyleguidePage() {
           The dial of the home page (ADR-012), here with made-up courses. Dots are courses: the department gives the direction, the workload the
           distance and the colour. The server draws it; script makes it answer the pointer, results and scrolling. Under less motion each state is there at once.
         </p>
-        <CompassDemo {...COMPASS_SAMPLE} t={EN.t.compass}>
+        <CompassDemo {...COMPASS_SAMPLE} t={{ ...EN.t.compass, card: { ...EN.t.compass.card, few: EN.parts.tile.few, smallSample: EN.parts.smallSample } }}>
           <CompassStills {...COMPASS_SAMPLE} results={[]} />
         </CompassDemo>
       </Section>

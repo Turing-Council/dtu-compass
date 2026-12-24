@@ -63,7 +63,9 @@ export function CompassLive({ pack, departments, limits, best, results, still, c
         // Beside the course and above it, so that neither the needle nor its department is covered.
         const x = at[0] > el.offsetWidth + 16 ? at[0] - el.offsetWidth - 16 : at[0] + 16;
         const above = at[1] - el.offsetHeight - 16;
-        el.style.transform = `translate(${Math.round(x)}px, ${Math.round(above < -48 ? at[1] + 24 : above)}px)`;
+        // Never above the dial, where the page cuts it off, nor above the window: then it stands under the course.
+        const top = Math.max(0, -box.current.getBoundingClientRect().top);
+        el.style.transform = `translate(${Math.round(x)}px, ${Math.round(above < top ? at[1] + 24 : above)}px)`;
       },
       onOpen: (code, newTab) => calls.current?.open(code, newTab),
       onEnter: () => calls.current?.enter(),
@@ -98,7 +100,8 @@ export function CompassLive({ pack, departments, limits, best, results, still, c
         <div ref={card} className="pointer-events-none absolute top-0 left-0 z-10 w-62 rounded-lg border bg-card px-3 py-3 text-card-foreground shadow-md">
           <p className="flex items-center gap-2.5 text-sm font-semibold">
             <span className="rounded-md bg-muted px-2.5 py-1 tabular-nums">{chosen.code}</span>
-            {dot?.sample && (
+            {dot?.answers === "small" && <span className="rounded-sm bg-muted px-2 py-1 text-small text-secondary-foreground">{s.smallSample}</span>}
+            {dot?.answers === "enough" && (
               <span className={WORD[dot.load]}>
                 <ChartNoAxesColumnIncreasing aria-hidden className="mr-1 inline size-4 align-[-3px]" />
                 {s.words[dot.load]}
@@ -107,7 +110,7 @@ export function CompassLive({ pack, departments, limits, best, results, still, c
           </p>
           {title && <p className="mt-2 font-semibold">{title}</p>}
           <p className="mt-2 text-sm text-muted-foreground tabular-nums">
-            {s.workload} {fixed(workload, 1, tag)} {s.of5}
+            {dot?.answers === "none" ? `${s.workload}: ${s.few}` : `${s.workload} ${fixed(workload, 1, tag)} ${s.of5}`}
             {average !== null && ` · ${s.average} ${fixed(average, 1, tag)}`}
           </p>
         </div>
