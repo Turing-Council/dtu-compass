@@ -46,7 +46,7 @@ function Hero({ i18n, data }: { i18n: I18n; data: HomeData }) {
   const names: Record<string, string> = t.compass.names;
   const departments = compass?.departments.map((d) => ({ ...d, name: names[d.code] ?? null })) ?? [];
   return (
-    // It clips: the dial moves down as you scroll.
+    // It clips: the dial is wider than a narrow window.
     <section aria-labelledby="home-title" className="overflow-clip border-b bg-card">
       <HomeHero
         head={
