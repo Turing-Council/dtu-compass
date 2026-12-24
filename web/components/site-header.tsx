@@ -1,55 +1,43 @@
 import Link from "next/link";
-import { AccountControl } from "@/components/account-control";
 import { Logo } from "@/components/compass-mark";
-import { CommandPill, HeaderMenu, HeaderNav } from "@/components/header-nav";
-import { McpBanner } from "@/components/mcp-banner";
+import { HeaderNav, HeaderStart, SavedLink, SearchButton } from "@/components/header-nav";
 import { LocaleSwitch } from "@/components/locale-switch";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { McpBanner } from "@/components/mcp-banner";
+import { SiteMenu } from "@/components/site-menu";
 import { getI18n } from "@/lib/i18n-server";
+import { HEADER_SECTIONS } from "@/lib/nav";
 
 /**
- * Global header, part of the canvas (translucent, hairline bottom border; follows the theme): the mark and
- * wordmark, the nav (Explore, Planner, Compare) with the current one underlined, the language and theme
- * switches, a "Command ⌘K" pill that opens the search palette and sign-in (only when the api offers it).
- * Below lg: nav, language and theme fold into a burger menu (HeaderMenu).
+ * Top of every page, one row. From 1024 px: logo, the sections, search, Saved, language and the person button. Below:
+ * logo (or a way back, HeaderStart), search and ☰; the sections are in the tab bar (site-footer.tsx renders it).
+ * A course page can put its own buttons in `#top-bar-actions` (a portal) below 1024 px: search and ☰ then make room.
  */
 export async function SiteHeader() {
   const i18n = await getI18n();
   const { t, locale, href } = i18n;
-  const nav = [
-    { href: href("/search"), text: t.explore.nav },
-    { href: href("/plan"), text: t.header.plan },
-    { href: href("/compare"), text: t.header.compare },
-  ];
+  const h = t.header;
+  const prefix = locale === "da" ? "/da" : "";
   return (
     <>
-    <header className="relative border-b bg-background/60 text-foreground">
-      <div className="mx-auto flex max-w-7xl items-center gap-x-2.5 gap-y-1 px-4 py-3 sm:gap-x-8 sm:px-6">
-        <Link href={href("/")} className="-m-1 flex shrink-0 rounded-md p-1">
-          {/* Below 375 px the mark alone (the name is still the link's label). */}
-          <Logo nameClassName="max-[374px]:sr-only" />
-        </Link>
-        <HeaderMenu
-          label={t.header.menu}
-          menu={
-            <>
-              <HeaderNav label={t.header.nav} items={nav} />
-              <div className="flex items-center gap-2.5 whitespace-nowrap max-lg:border-t max-lg:pt-3 sm:gap-4 lg:ml-auto">
-                <LocaleSwitch to={locale === "da" ? "en" : "da"} text={t.header.switchText} label={t.header.switchLabel} />
-                <ThemeToggle texts={{ names: t.header.theme, label: t.header.themeLabel, title: t.header.themeTitle }} />
-              </div>
-            </>
-          }
-          controls={
-            <>
-              <CommandPill href={href("/search")} text={t.header.command} label={t.header.commandLabel} palette={t.header.palette} />
-              <AccountControl texts={{ signIn: t.header.signIn, signOut: t.header.signOut, signingOut: t.header.signingOut, signedInAs: t.header.signedInAs, account: t.header.account }} accountHref={href("/account")} />
-            </>
-          }
-        />
-      </div>
-    </header>
-    <McpBanner i18n={i18n} />
+      <header className="border-b bg-card">
+        <div className="mx-auto flex h-(--header-height) max-w-[calc(var(--container-content)+2*var(--gutter))] items-center pr-[calc(var(--gutter)-0.75rem)] pl-(--gutter) lg:gap-2 lg:pr-(--gutter)">
+          <HeaderStart prefix={prefix} back={h.back} names={h.backTo}>
+            <Link href={href("/")} className="-m-1 flex shrink-0 rounded-md p-1">
+              <Logo />
+            </Link>
+          </HeaderStart>
+          <HeaderNav label={h.nav} items={HEADER_SECTIONS.map((section) => ({ section, text: h[section] }))} prefix={prefix} />
+          <div className="ml-auto" />
+          <div id="top-bar-actions" className="peer/actions flex empty:hidden lg:hidden" />
+          <div className="flex min-w-0 items-center peer-[:not(:empty)]/actions:max-lg:hidden lg:gap-2">
+            <SearchButton href={href("/search")} text={h.command} prefix={prefix} s={t.searchWindow} />
+            <SavedLink prefix={prefix} text={h.saved} units={h.savedCourses} />
+            <LocaleSwitch to={locale === "da" ? "en" : "da"} text={h.switchText} label={h.switchLabel} />
+            <SiteMenu s={{ ...t.menu, menu: h.menu, close: h.close, compare: h.compare, github: t.footer.github, pages: t.footer.pages }} locale={locale} />
+          </div>
+        </div>
+      </header>
+      <McpBanner i18n={i18n} />
     </>
   );
 }

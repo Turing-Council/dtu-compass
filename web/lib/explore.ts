@@ -32,6 +32,13 @@ export function applyIntent(state: SearchState, fromText: Pair[], parsed: { quer
   return { state: next, fromText: added };
 }
 
+/** What was read from a text, without the chips in `off` (`field:value`): their words go back into the query. Chips the page has no filter for go back too. */
+export function keepChips(read: { query: string | null; chips: IntentChip[] }, off: string[]): { query: string | null; chips: IntentChip[] } {
+  const kept = read.chips.filter((c) => urlKey(c.field) && !off.includes(`${c.field}:${c.value}`));
+  const words = [read.query, ...read.chips.filter((c) => !kept.includes(c)).map((c) => c.text)].filter(Boolean).join(" ");
+  return { query: words || null, chips: kept };
+}
+
 // The basket behind "More like your basket": localStorage `discover` ({ basket: [{ code, title }], interests }), the
 // same key /discover used, so baskets saved there carry over (REC-07). "More like this" adds to it.
 export const BASKET_KEY = "discover";

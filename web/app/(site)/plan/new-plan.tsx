@@ -52,7 +52,7 @@ export function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate
   return (
     <>
     {!onCancel && <Example s={s} locale={locale} tn={tn} start={tplStart} full={full} onCreate={onCreate} />}
-    <section data-tour="plan-start" aria-labelledby="start-h" className="mt-8">
+    <section aria-labelledby="start-h" className="mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h2 id="start-h" tabIndex={-1} className="text-[1.375rem] font-semibold leading-tight outline-none">

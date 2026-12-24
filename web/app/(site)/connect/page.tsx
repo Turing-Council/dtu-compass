@@ -113,7 +113,7 @@ export default async function ConnectPage() {
         </div>
       </div>
 
-      <section data-tour="connect" aria-label={c.pick} className="mt-10 rounded-lg border bg-card p-5 sm:p-8">
+      <section aria-label={c.pick} className="mt-10 rounded-lg border bg-card p-5 sm:p-8">
         <ConnectPicker
           clients={clients.map(({ id, name, icon }) => ({ id, name, icon }))}
           panels={panels}

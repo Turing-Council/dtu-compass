@@ -1,6 +1,5 @@
 // The planner's "Get set up" checklist (PLAN-08, AGT-12): which steps are done and which comes next. Pure (storage is
 // passed in), tested in tests/onboarding.test.mjs. Flags live in localStorage (functional storage: nothing leaves it).
-import { readStep, SEEN_KEY } from "./tour.ts";
 
 export const DISMISSED_KEY = "setup-dismissed";
 export const REVIEWED_KEY = "setup-reviewed"; // the review prompt was copied
@@ -37,9 +36,5 @@ export function progress(me: Me, local: Store) {
   return { done, next: STEP_IDS.find((id) => !done[id]) ?? null, count: STEP_IDS.filter((id) => done[id]).length };
 }
 
-/**
- * Shown unless dismissed, and only once the guided tour is out of the way: while the tour runs, or before it was
- * finished or skipped (its welcome prompt is still up), the checklist waits, so the two never show on one visit.
- */
-export const showSetup = (local: Store, session: Store) =>
-  get(local, DISMISSED_KEY) === null && get(local, SEEN_KEY) !== null && readStep(session) === null;
+/** Shown unless dismissed. */
+export const showSetup = (local: Store) => get(local, DISMISSED_KEY) === null;

@@ -16,7 +16,7 @@ const standalone = (port: number, api: number) => ({
   command: `node .next/standalone/server.js 2>&1 | tee ${serverLog(port)}`,
   port,
   // The Explore rate limit (lib/rate-limit.ts) is per client and every test is one client: lift it here.
-  env: { PORT: String(port), HOSTNAME: "127.0.0.1", API_URL: `http://localhost:${api}`, SITE_URL: `http://localhost:${port}`, TOUR_COURSE: "00105", DISCOVER_RATE_PER_MINUTE: "100000", REPORT_RATE_PER_MINUTE: "100000" },
+  env: { PORT: String(port), HOSTNAME: "127.0.0.1", API_URL: `http://localhost:${api}`, SITE_URL: `http://localhost:${port}`, DISCOVER_RATE_PER_MINUTE: "100000", REPORT_RATE_PER_MINUTE: "100000" },
   reuseExistingServer: !process.env.CI,
 });
 
@@ -27,13 +27,6 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORTS.web}`,
     browserName: "chromium",
-    // The tour's welcome prompt (I-6) would sit over other specs' pages: every spec starts with it skipped, but e2e/tour.spec.ts.
-    storageState: {
-      cookies: [],
-      origins: Object.entries(PORTS)
-        .filter(([k]) => /web$/i.test(k))
-        .map(([, p]) => ({ origin: `http://localhost:${p}`, localStorage: [{ name: "tour", value: "skipped" }] })),
-    },
   },
   webServer: [
     { command: `node e2e/mock-api.ts ${PORTS.api}`, port: PORTS.api, reuseExistingServer: !process.env.CI },

@@ -4,6 +4,7 @@
 import createClient from "openapi-fetch";
 import { cache } from "react";
 import { clientIpHeaders } from "../client-ip";
+import type { SourceDates } from "../sources";
 import { parseThresholds, type Thresholds, thresholdsFresh } from "../thresholds";
 import type { components, paths } from "./schema";
 
@@ -124,12 +125,11 @@ export const getThresholds = cache(async (): Promise<Thresholds> => {
 /** The limits behind the words Low, Normal and High (lib/levels.ts). Empty from an API that does not have them: numbers only. */
 export const getLimits = async (): Promise<Schemas["MetricLimitsOut"][]> => (await api.datasetInfo()).metric_limits ?? [];
 
-/** Footer freshness: the newest of the dataset's dates, or null when the API is unavailable. */
-export async function dataAsOf(): Promise<string | null> {
+/** The footer's dates, one per source (CAT-12); empty when the API is unavailable. */
+export async function sourceDates(): Promise<SourceDates> {
   try {
-    const { data_as_of: d } = await api.datasetInfo();
-    return [d.info, d.grades, d.evals].filter((x): x is string => !!x).sort().at(-1) ?? null;
+    return (await api.datasetInfo()).data_as_of;
   } catch {
-    return null;
+    return {};
   }
 }

@@ -261,7 +261,7 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
     for (const a of document.querySelectorAll<HTMLElement>("a[data-like][data-on]")) delete a.dataset.on;
   }, [query]);
 
-  // Above the assistant dock when the page has one.
+  // Above the tab bar (`--tab-bar`), and above the assistant dock when the page has one.
   const shown = tray.length > 0 || status !== null;
   useEffect(() => {
     if (shown) setLift(document.getElementById("assistant-dock")?.offsetHeight ?? 0); // eslint-disable-line react-hooks/set-state-in-effect -- measured after it renders
@@ -293,8 +293,8 @@ export default function ExploreIsland({ s, locale }: { s: Record<string, string>
       <div
         role="region"
         aria-label={s.tray}
-        style={{ bottom: lift }}
-        className="pointer-events-none fixed inset-x-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        style={{ bottom: `calc(var(--tab-bar) + ${lift}px)` }}
+        className="pointer-events-none fixed inset-x-0 z-30 px-4 pb-4 lg:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div
           ref={trayBox}

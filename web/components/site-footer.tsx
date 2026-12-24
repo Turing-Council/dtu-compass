@@ -1,87 +1,68 @@
 import { Logo } from "@/components/compass-mark";
-import { FooterStrip } from "@/components/footer-strip";
-import { TourIsland } from "@/components/tour-island";
-import { dateText } from "@/lib/format";
+import { TabBar } from "@/components/tab-bar";
 import { getI18n } from "@/lib/i18n-server";
+import { FOOTER_SECTIONS, GITHUB, SECTION_PATH } from "@/lib/nav";
+import { type SourceDates, sourceLines } from "@/lib/sources";
 
 /**
- * Global footer: always dark (`scheme-dark`, the kit only has the TC lockup for dark backgrounds). Logo and
- * tagline, links in three labelled groups, the Turing Council endorsement (the real kit lockup), data freshness, and a thin four-band
- * study-line strip along the bottom edge (whole-council motif).
- * `dataAsOf` is the dataset's ISO date (`get_dataset_info`); `null` hides the line until data exists.
+ * Global footer, dark in both themes: who makes this, where the numbers come from with one date per source (CAT-12), and
+ * every page of the site in three labelled columns. `dates` are the dataset's ISO dates (`get_dataset_info`); a source
+ * without a date is left out.
+ * The tab bar comes after it. Below 1024 px the footer keeps its height free at the end (`--tab-bar`, globals.css), so nothing is under the bar.
  */
-export async function SiteFooter({ dataAsOf }: { dataAsOf: string | null }) {
+export async function SiteFooter({ dates }: { dates: SourceDates }) {
   const { t, locale, href } = await getI18n();
+  const f = t.footer;
+  const long = new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const page = (p: keyof typeof f.pages): [string, string] => [href(`/${p}`), f.pages[p]];
   const groups: [string, [string, string][]][] = [
-    [
-      t.footer.groups.start,
-      [
-        [href("/help"), t.help.nav],
-        // #tour starts the tour (components/tour-welcome.tsx).
-        [`${href("/search")}#tour`, t.tour.replay],
-        [href("/connect"), t.footer.connect],
-      ],
-    ],
-    [
-      t.footer.groups.about,
-      [
-        [href("/about"), t.footer.pages.about],
-        [href("/faq"), t.footer.pages.faq],
-        [href("/methodology"), t.footer.pages.methodology],
-        [href("/data"), t.footer.pages.data],
-        [href("/privacy"), t.footer.pages.privacy],
-      ],
-    ],
-    [
-      t.footer.groups.elsewhere,
-      [
-        ["https://github.com/Turing-Council/dtu-compass", t.footer.github],
-        ["https://kurser.dtu.dk", t.footer.dtu],
-      ],
-    ],
+    [f.groups.use, FOOTER_SECTIONS.map((s) => [href(SECTION_PATH[s]), t.header[s]])],
+    [f.groups.about, [page("about"), page("methodology"), page("faq"), page("privacy")]],
+    [f.groups.more, [page("help"), page("connect"), page("data"), [GITHUB, f.github]]],
   ];
-  const link = "inline-flex min-h-6 items-center self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"; // 24 px high: WCAG 2.5.8
   return (
     <>
-    <footer className="scheme-dark mt-auto border-t bg-footer text-foreground">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto]">
-        <div className="flex flex-col gap-4">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <footer className="scheme-dark mt-auto border-t bg-footer pb-[var(--dock-room,0px)] text-detail text-footer-foreground">
+      <div className="mx-auto flex max-w-[calc(var(--container-content)+2*var(--gutter))] flex-col gap-7 px-(--gutter) pt-8 pb-[calc(2.5rem+var(--tab-bar))] lg:flex-row lg:justify-between lg:gap-18 lg:pt-12 lg:pb-14">
+        <div className="contents lg:flex lg:max-w-[26.25rem] lg:flex-col lg:gap-3.5">
+          <p className="text-footer-strong">
             <Logo on="footer" />
-            <span className="text-caption font-normal text-muted-foreground">{t.footer.tagline}</span>
           </p>
-          <p className="label-mono mt-2 text-muted-foreground">{t.footer.madeBy}</p>
-          {/* Turing Council lockup from the brand kit (02-lockup), never redrawn. Min width 120 px. */}
-          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, next/image would add client JS */}
-          <img src="/brand/tc-lockup-horizontal-dark.svg" alt="Turing Council" width={140} height={60} />
-          <p className="max-w-md text-caption font-normal text-muted-foreground">{t.footer.blurb}</p>
+          <div className="flex flex-col gap-3.5 max-lg:order-last">
+            <p>{f.madeBy}</p>
+            <p>
+              {sourceLines(dates).map(({ key, date }) => {
+                const [before, after] = f.sources[key].split("{date}");
+                return (
+                  <span key={key}>
+                    {before}
+                    <time dateTime={date}>{long.format(new Date(date))}</time>
+                    {after}{" "}
+                  </span>
+                );
+              })}
+            </p>
+          </div>
         </div>
-        {/* Hick (T9): ten links read faster as three short labelled groups than as one list. */}
-        <nav aria-label={t.footer.nav} className="grid grid-cols-2 gap-x-10 gap-y-8 text-caption sm:grid-cols-3">
+        <nav aria-label={f.nav} className="grid grid-cols-2 gap-x-4 gap-y-7 lg:grid-cols-[repeat(3,10rem)] lg:gap-x-18">
           {groups.map(([title, links]) => (
-            <div key={title} className="flex flex-col gap-2">
-              <h2 className="label-mono text-muted-foreground">{title}</h2>
-              {links.map(([to, text]) => (
-                <a key={to} href={to} className={link}>
-                  {text}
-                </a>
-              ))}
+            <div key={title}>
+              <h2 className="flex min-h-7.5 items-center font-semibold text-footer-strong">{title}</h2>
+              <ul>
+                {links.map(([to, text]) => (
+                  <li key={to}>
+                    <a href={to} className="inline-flex min-h-11 items-center underline-offset-4 hover:text-footer-strong hover:underline lg:min-h-7.5">
+                      {text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
         </nav>
       </div>
-      {dataAsOf && (
-        <div className="border-t">
-          <p className="label-mono mx-auto max-w-7xl px-4 py-4 text-muted-foreground sm:px-6">
-            {t.footer.dataAsOf} <time dateTime={dataAsOf} className="tabular-nums">{dateText(dataAsOf, locale)}</time>
-          </p>
-        </div>
-      )}
-      <FooterStrip />
     </footer>
-    {/* I-6: outside <footer>, whose last children globals.css counts. The demo course 02105 has grades and
-        evaluations in production; e2e sets TOUR_COURSE to a fictional one. */}
-    <TourIsland s={t.tour} course={process.env.TOUR_COURSE || "02105"} prefix={locale === "da" ? "/da" : ""} />
+    <TabBar label={t.header.nav} names={{ courses: t.header.courses, plan: t.header.plan, saved: t.header.saved }} prefix={locale === "da" ? "/da" : ""} />
     </>
   );
 }

@@ -34,7 +34,7 @@ export function Checks({ ctx, check, id, open, setOpen }: { ctx: Ctx; check: Che
   }
 
   return (
-    <aside id={id} data-tour="plan-checks" data-checks aria-labelledby="checks-h" className="edge-fade-y min-w-0 scroll-mt-16 transition-opacity duration-150 md:order-first lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+    <aside id={id} data-checks aria-labelledby="checks-h" className="edge-fade-y min-w-0 scroll-mt-16 transition-opacity duration-150 md:order-first lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
       {/* Below lg the checks sit above the board: one line with the count, the list on demand (I-5). */}
       <h2 className="lg:hidden">
         <button type="button" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen(!open)} className="tactile-card flex min-h-11 w-full items-center gap-2 border-b text-left select-none">

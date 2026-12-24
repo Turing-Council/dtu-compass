@@ -27,7 +27,7 @@ export const DOCK = "pointer-events-auto w-full rounded-lg border border-border-
  * The built-in assistant (AGT-06) for a signed-in student, when the api has it on: `/api/auth/me` says both, and that
  * answer is shared with the header (lib/me.ts), so this costs no request of its own. Otherwise it renders nothing.
  * It is a dock centred at the bottom of the viewport (DESIGN.md), put in <body> so no glass ancestor (backdrop-filter
- * makes a containing block) can pin it; the page keeps its height free (globals.css, #assistant-dock). The panel's
+ * makes a containing block) can pin it; its place, above the tab bar, and the room the page keeps for it are in globals.css (#assistant-dock). The panel's
  * code loads on the dock's first hover, focus or click, so no route's first-load JS grows (PERF-03); until it is
  * there the dock says it is warming up. The panel then stays mounted, hidden when closed, so the conversation lasts
  * as long as the page and is never stored (PRIV-05).
@@ -50,7 +50,7 @@ export function AssistantLauncher(props: AssistantProps) {
   };
   const warming = open && !Panel;
   return createPortal(
-    <div id="assistant-dock" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center px-4 pb-4">
+    <div id="assistant-dock" className="pointer-events-none fixed inset-x-0 z-40 flex flex-col items-center px-4 pb-4">
       {/* Until its code is here the panel is an empty placeholder, so aria-controls always names an element. */}
       {Panel ? <Panel {...props} open={open} onClose={close} from={from} /> : <div id="assistant-panel" hidden />}
       {/* While warming up the button stays, focused and busy; Escape cancels. It hides once the panel shows. */}

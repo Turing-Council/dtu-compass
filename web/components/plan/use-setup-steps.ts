@@ -11,10 +11,10 @@ import type { OpenPlan } from "./use-account-plans";
  * copied (`then` runs when the step has ticked), `dismiss()` for good.
  */
 export function useSetupSteps(acct: Account | null, open: OpenPlan | null) {
-  const [setupOk, setSetupOk] = useState(false); // it may show (not dismissed, the tour out of the way)
+  const [setupOk, setSetupOk] = useState(false); // it may show (not dismissed)
   const [, setReviewed] = useState(false); // re-renders once the review prompt is copied (the flag lives in localStorage)
   useEffect(() => {
-    setSetupOk(showSetup(localStorage, sessionStorage)); // eslint-disable-line react-hooks/set-state-in-effect
+    setSetupOk(showSetup(localStorage)); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
   // The open account plan counts too, so a first course added here ticks step 2 at once.
   const steps = acct && setupOk ? progress({ ...acct, plans: [...acct.plans, { item_count: open ? current(open.local).items.length : 0 }] }, localStorage) : null;

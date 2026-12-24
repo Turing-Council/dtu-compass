@@ -1,121 +1,78 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { MenuIcon, SearchIcon, XIcon } from "lucide-react";
-import { IconSwap } from "@/components/motion/icon-swap";
+import { ArrowLeftIcon, BookmarkIcon, SearchIcon } from "lucide-react";
 import { Kbd } from "@/components/ui/kbd";
-import type { PaletteOrigin, PaletteStrings } from "./command-palette";
+import { savedCount, subscribeSaved } from "@/lib/saved-count";
+import { backOf, ownSearch, type Section, SECTION_PATH, sectionOf } from "@/lib/nav";
+import type { PaletteOrigin, SearchStrings } from "./command-palette";
 
-const unprefixed = (path: string) => path.replace(/^\/da(?=\/|$)/, "") || "/";
+// Client components only because layouts persist across soft navigation, so the current path has to come from the router.
+const usePath = () => usePathname() || "/";
 
 /**
- * Header nav with an underline under the current section (aria-current, so not colour alone). A client component
- * only because layouts persist across soft navigation, so the current path has to come from the router.
- * Below lg: a column in the HeaderMenu panel. The padding cancelled by a negative margin leaves room for the focus ring.
+ * The header's links from 1024 px, with a line under the section you are in (aria-current, so not colour alone).
+ * `prefix`: "/da" on the Danish site.
  */
-export function HeaderNav({ label, items }: { label: string; items: { href: string; text: string }[] }) {
-  const path = unprefixed(usePathname() || "/");
+export function HeaderNav({ label, items, prefix }: { label: string; items: { section: Section; text: string }[]; prefix: string }) {
+  const here = sectionOf(usePath());
   return (
-    <nav aria-label={label} className="-m-1.5 flex gap-6 p-1.5 max-lg:flex-col max-lg:gap-1">
-      {items.map(({ href, text }) => {
-        const base = unprefixed(href);
-        const current = path === base || path.startsWith(`${base}/`);
-        return (
-          <a
-            key={href}
-            href={href}
-            aria-current={current ? "page" : undefined}
-            className="relative inline-flex min-h-8 shrink-0 max-lg:min-h-11 max-lg:self-start items-center text-caption text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground"
-          >
-            {text}
-            {/* A real element, not ::after, so the current one can carry the view-transition name: the underline glides
-                to the new section across the (hard) navigation (docs/design/view-transitions.md). */}
-            {current && <span aria-hidden className="vt-nav-current absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-foreground" />}
-          </a>
-        );
-      })}
+    <nav aria-label={label} className="ml-8 hidden gap-7 lg:flex">
+      {items.map(({ section, text }) => (
+        <a
+          key={section}
+          href={prefix + SECTION_PATH[section]}
+          aria-current={section === here ? "page" : undefined}
+          className="relative inline-flex h-(--header-height) shrink-0 items-center font-medium text-muted-foreground transition-colors outline-offset-[-0.75rem] hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+        >
+          {text}
+          {/* A real element, not ::after, so the current one can carry the view-transition name: the line glides
+              to the new section across the (hard) navigation (docs/design/view-transitions.md). */}
+          {section === here && <span aria-hidden className="vt-nav-current absolute inset-x-0 bottom-0 h-[3px] bg-primary" />}
+        </a>
+      ))}
     </nav>
   );
 }
 
-/**
- * Below lg (phones, tablets, 200 % zoom): `menu` (the nav, language and theme) folds behind a burger button placed after `controls`, and
- * opens as a panel under the header over a scrim; Escape, a tap outside (the scrim is the big target: a tap on it only
- * closes, it never reaches the page under it) or a soft navigation closes it. From lg up the button is gone and the panel is `display: contents`, so its
- * children sit in the header row as before.
- * Motion: a pointer open pops in from the burger's corner (150 ms); a keyboard open and every close are instant.
- */
-export function HeaderMenu({ label, menu, controls }: { label: string; menu: ReactNode; controls: ReactNode }) {
-  const path = usePathname();
-  // The path it was opened on: navigating elsewhere closes it without an effect.
-  const [openOn, setOpenOn] = useState<string | null>(null);
-  const [animate, setAnimate] = useState(false);
-  const open = openOn === path;
-  const button = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const scrim = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpenOn(null);
-      button.current?.focus();
-    };
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node;
-      // The scrim closes on its own click: closing here would unmount it before the click, which would then land on the page.
-      if (!panel.current?.contains(t) && !button.current?.contains(t) && t !== scrim.current) setOpenOn(null);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onDown);
-    };
-  }, [open]);
-
+/** Start of the header: the logo. Below 1024 px a page one step down (a course, the plan import) shows a way back instead. */
+export function HeaderStart({ children, prefix, back, names }: { children: ReactNode; prefix: string; back: string; names: { courses: string; plan: string } }) {
+  const up = backOf(usePath());
   return (
     <>
-      {/* Scrim: dims the page behind (stage the focus) and is one big tap target to close. */}
-      {open && <div ref={scrim} aria-hidden onClick={() => setOpenOn(null)} className={`absolute inset-x-0 top-full z-30 h-dvh bg-scrim lg:hidden ${animate ? "transition-opacity duration-150 starting:opacity-0" : ""}`} />}
-      <div
-        ref={panel}
-        id="site-menu"
-        className={`lg:contents ${
-          open
-            ? `max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:z-40 max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:border-b max-lg:bg-background max-lg:px-4 max-lg:pt-3 max-lg:pb-4 max-lg:shadow-float sm:max-lg:px-6 ${animate ? "origin-top-right transition-[opacity,scale] duration-150 starting:scale-[0.97] starting:opacity-0" : ""}`
-            : "max-lg:hidden"
-        }`}
-      >
-        {menu}
-      </div>
-      <div className="ml-auto flex items-center gap-2.5 whitespace-nowrap sm:gap-4 lg:-ml-4">
-        {controls}
-        <button
-          ref={button}
-          type="button"
-          aria-expanded={open}
-          aria-controls="site-menu"
-          aria-label={label}
-          // detail 0: Enter or Space, not a pointer. Nothing opened from the keyboard animates (DESIGN.md).
-          onClick={(e) => {
-            setAnimate(e.detail > 0);
-            setOpenOn(open ? null : path);
-          }}
-          className="group/burger tactile-sm hit-pad -mr-2 inline-flex size-10 items-center justify-center rounded-md hover:bg-accent lg:hidden [&_svg]:size-5"
-        >
-          <IconSwap
-            on={open}
-            from={<MenuIcon aria-hidden />}
-            to={<XIcon aria-hidden className="-rotate-90 transition-[rotate] duration-200 group-aria-expanded/burger:rotate-0" />}
-            // Opened from the keyboard: the icons swap at once, like the panel.
-            className={animate ? "" : "[&_*]:transition-none"}
-          />
-        </button>
-      </div>
+      {up && (
+        <a href={prefix + SECTION_PATH[up]} className="-ml-1 inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-md pr-2 text-button text-link lg:hidden">
+          <ArrowLeftIcon aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
+          <span className="sr-only">{back} </span>
+          <span className="truncate">{names[up]}</span>
+        </a>
+      )}
+      <div className={up ? "max-lg:hidden" : "contents"}>{children}</div>
     </>
+  );
+}
+
+/** Saved courses with their number, from 1024 px (below, the tab bar has the link). The number is this browser's, so it comes after hydration. */
+export function SavedLink({ prefix, text, units }: { prefix: string; text: string; units: readonly [string, string] }) {
+  const n = useSyncExternalStore(subscribeSaved, savedCount, () => 0);
+  const here = sectionOf(usePath()) === "saved";
+  return (
+    <a
+      href={prefix + SECTION_PATH.saved}
+      aria-current={here ? "page" : undefined}
+      className="tactile hidden h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-detail font-semibold hover:bg-muted aria-[current=page]:bg-muted lg:inline-flex"
+    >
+      <BookmarkIcon aria-hidden strokeWidth={1.75} className={`size-5 ${here ? "fill-current" : ""}`} />
+      {text}
+      {n > 0 && (
+        <span className="font-medium text-muted-foreground tabular-nums">
+          {n}
+          <span className="sr-only"> {units[n === 1 ? 0 : 1]}</span>
+        </span>
+      )}
+    </a>
   );
 }
 
@@ -142,11 +99,13 @@ const Palette = dynamic(() => import("./command-palette"), { ssr: false });
 const prefetch = () => void import("./command-palette").catch(() => {});
 
 /**
- * "Command ⌘K" pill: ⌘K / Ctrl+K or a click opens the search palette, a modal over the page. A plain link
- * underneath, so without JS it still goes to /search. Opened with the pointer, the palette grows out of the pill;
- * opened from the keyboard (the shortcut, or Enter on the pill) it appears at once (DESIGN.md: frequent, keyboard).
+ * Search in the header: from 1024 px it looks like a field below it is an icon; neither on
+ * the home page and the results, which have a field of their own. ⌘K / Ctrl+K, on every page, or a click opens the search window over the page. A plain link
+ * underneath, so without JS it still goes to /search. Opened with the pointer the window grows out of the field; opened
+ * from the keyboard (the shortcut, or Enter) it appears at once (DESIGN.md: frequent, keyboard).
  */
-export function CommandPill({ href, text, label, palette }: { href: string; text: string; label: string; palette: PaletteStrings }) {
+export function SearchButton({ href, text, prefix, s }: { href: string; text: string; prefix: string; s: SearchStrings }) {
+  const own = ownSearch(usePath());
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState<PaletteOrigin>(null);
@@ -177,15 +136,13 @@ export function CommandPill({ href, text, label, palette }: { href: string; text
           setLoaded(true);
           setOpen(true);
         }}
-        className="glass hit-pad inline-flex size-9 shrink-0 items-center justify-center gap-2 rounded-md border border-input text-caption text-muted-foreground transition-colors hover:bg-glass-hover hover:text-foreground lg:w-auto lg:pr-1.5 lg:pl-3"
+        className={`tactile inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-muted lg:h-10 lg:w-75 lg:min-w-0 lg:shrink lg:justify-start lg:gap-2 lg:border lg:border-input lg:bg-field lg:pr-2 lg:pl-3 lg:text-detail lg:text-muted-foreground ${own ? "hidden!" : ""}`}
       >
-        {/* Optical centre: the lens is heavier than the handle, so the icon alone (phones) sits half a pixel down-right. */}
-        <SearchIcon aria-hidden className="size-4 shrink-0 max-lg:translate-x-[0.5px] max-lg:translate-y-[0.5px]" />
-        <span className="hidden lg:inline">{text}</span>
+        <SearchIcon aria-hidden strokeWidth={1.75} className="size-6 shrink-0 lg:size-4" />
+        <span className="max-lg:sr-only lg:min-w-0 lg:flex-1 lg:truncate">{text}</span>
         <KeyHint />
-        <span className="sr-only">{label}</span>
       </a>
-      {loaded && <Palette open={open} onOpenChange={setOpen} origin={origin} action={href} s={palette} />}
+      {loaded && <Palette open={open} onOpenChange={setOpen} origin={origin} prefix={prefix} s={s} />}
     </>
   );
 }

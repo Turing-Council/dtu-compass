@@ -1,0 +1,331 @@
+"use client";
+
+import { type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { ArrowRightIcon, HistoryIcon, PlusIcon, SearchIcon, ThumbsUpIcon, XIcon } from "lucide-react";
+import { type Quick, quickSearch } from "@/app/(search)/search/actions";
+import { BASKET_KEY, basketCodes } from "@/lib/explore";
+import type { Dict } from "@/lib/i18n";
+import { lastSearches, SEARCHES_KEY, withSearch } from "@/lib/last-searches";
+
+export type SearchStrings = Dict["searchWindow"];
+
+const PAUSE_MS = 250; // as the box on /search: short enough to feel live
+const SHAPES_AFTER_MS = 300; // a fast answer shows no loading shapes
+const fill = (tpl: string, values: Record<string, string | number>) => tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
+
+function stored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null; // storage blocked: nothing to show
+  }
+}
+function remember(text: string) {
+  if (!text.trim()) return;
+  try {
+    localStorage.setItem(SEARCHES_KEY, withSearch(stored(SEARCHES_KEY), text));
+  } catch {
+    // storage blocked: the search still works
+  }
+}
+
+/** Adding a course to a list: a press gives back its code and opens no page. `has`: the codes that are on the list. */
+export type Pick = { has: readonly string[]; onPick: (code: string) => void };
+type Options = { id: string; text: string; setText: (text: string) => void; s: SearchStrings; prefix: string; pick?: Pick };
+
+/**
+ * The search panel: what stands under a search field while you type (SRCH-01). Used by the search window (⌘K) and made
+ * for the home page's field too. Load it lazily (PERF-03) and render it only in the browser: it reads localStorage.
+ *
+ *     const { field, submit, panel } = useSearchPanel({ id, text, setText, s, prefix });
+ *     <form action={`${prefix}/search`} onSubmit={submit}><input name="q" value={text} onChange={…} {...field} /></form>
+ *     {panel}
+ *
+ * Focus stays in the field; ↑ ↓ move through the list, Enter opens the marked line, or the whole result page.
+ * Nothing typed: last searches (this browser only), "More like" for the basket (REC-07), three examples. Typing: the
+ * filters that were read (each can go back to plain words), five courses and a link to all of them. The same words and
+ * filters are in that link, so the number is the same on /search.
+ * With `pick` it adds a course to a list: only courses, nothing before you type, and Enter takes the first one that is
+ * not on the list yet.
+ */
+export function useSearchPanel({ id, text, setText, s, prefix, pick }: Options) {
+  const words = text.trim();
+  const [before, setBefore] = useState(() => lastSearches(stored(SEARCHES_KEY)));
+  const [basket] = useState(() => basketCodes(stored(BASKET_KEY)));
+  const [off, setOff] = useState<string[]>([]);
+  const [tries, setTries] = useState(0);
+  const [answer, setAnswer] = useState<{ key: string; res: Quick | null } | null>(null);
+  const [slow, setSlow] = useState("");
+  const [active, setActive] = useState(-1);
+  const [again, setAgain] = useState("");
+  const latest = useRef("");
+
+  // One question is one key: an answer to an older one is dropped.
+  const key = words && JSON.stringify([words, off, tries]);
+  useEffect(() => {
+    latest.current = key;
+    if (!key) return;
+    const ask = setTimeout(() => {
+      quickSearch(words, off)
+        .catch(() => null)
+        .then((res) => latest.current === key && setAnswer({ key, res }));
+    }, PAUSE_MS);
+    const wait = setTimeout(() => setSlow(key), PAUSE_MS + SHAPES_AFTER_MS);
+    return () => {
+      clearTimeout(ask);
+      clearTimeout(wait);
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` is words, off and tries
+
+  // The marked line belongs to one list: typing or a new answer starts again at the field.
+  const list = `${key} ${answer?.key}`;
+  if (again !== list) {
+    setAgain(list);
+    setActive(pick && answer?.key === key ? (answer?.res?.rows.findIndex((r) => !pick.has.includes(r.code)) ?? -1) : -1);
+  }
+
+  const ready = !!key && answer?.key === key;
+  const res = key ? (answer?.res ?? null) : null;
+  const failed = ready && !answer?.res;
+
+  // Every line that can be marked, in the order they stand.
+  let count = 0;
+  const option = (href: string, className: string, children: ReactNode, onPick?: (e: MouseEvent) => void) => {
+    const i = count++;
+    return (
+      <a
+        key={`${i} ${href}`}
+        id={`${id}-${i}`}
+        role="option"
+        aria-selected={i === active}
+        tabIndex={-1}
+        href={prefix + href}
+        onClick={onPick}
+        className={`relative flex min-h-11 items-center hover:bg-muted aria-selected:bg-muted before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden ${className}`}
+      >
+        {children}
+      </a>
+    );
+  };
+  // Fills the field instead of leaving the page; a click with ⌘ or Ctrl still opens the page in a new tab.
+  const say = (words: string, icon: ReactNode) =>
+    option(`/search?q=${encodeURIComponent(words)}`, "gap-2.5 px-4 text-body lg:px-5", [icon, <span key="t" className="min-w-0 truncate">{words}</span>], (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      setText(words);
+      document.getElementById(id)?.focus();
+    });
+
+  const ICON = "size-4 shrink-0 text-muted-foreground";
+  let body: ReactNode;
+  if (!key && pick) {
+    body = null;
+  } else if (!key) {
+    const [a, b] = basket;
+    const like = !b ? a : basket.length === 2 ? fill(s.and, { a, b }) : fill(s.andMore, { codes: `${a}, ${b}`, n: basket.length - 2 });
+    body = (
+      <div id={`${id}-list`} role="listbox" aria-label={s.title} className="py-2">
+        {(before.length > 0 || basket.length > 0) && (
+          <div role="group" aria-label={s.before} className="pb-2">
+            {before.length > 0 && <p aria-hidden className="px-4 py-2 text-small font-semibold text-muted-foreground lg:px-5">{s.before}</p>}
+            {before.map((b) => say(b, <HistoryIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
+            {basket.length > 0 &&
+              option(`/search?${basket.map((c) => `like=${c}`).join("&")}`, "gap-2.5 px-4 text-body lg:px-5", [
+                <ThumbsUpIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />,
+                <span key="t" className="min-w-0 truncate">{fill(s.moreLike, { codes: like })}</span>,
+              ])}
+          </div>
+        )}
+        <div role="group" aria-label={s.try}>
+          <p aria-hidden className="px-4 py-2 text-small font-semibold text-muted-foreground lg:px-5">{s.try}</p>
+          {s.examples.filter((x) => !before.includes(x)).map((x) => say(x, <SearchIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
+        </div>
+      </div>
+    );
+  } else if (failed) {
+    body = (
+      <Message title={s.failed} hint={s.failedHint}>
+        <button type="button" onClick={() => setTries(tries + 1)} className={BUTTON}>
+          {s.again}
+        </button>
+      </Message>
+    );
+  } else if (ready && res && res.total === 0) {
+    body = (
+      <Message title={fill(s.nothing, { words })} hint={s.nothingHint}>
+        {res.word && (
+          <button
+            type="button"
+            onClick={() => {
+              setText(res.word!);
+              document.getElementById(id)?.focus();
+            }}
+            className={BUTTON}
+          >
+            {fill(s.searchFor, { words: res.word })}
+          </button>
+        )}
+      </Message>
+    );
+  } else if (pick && res && res.total > 0) {
+    body = (
+      <ul id={`${id}-list`} role="listbox" aria-label={s.results} aria-busy={!ready} className={`py-2 ${ready ? "" : "opacity-60 transition-opacity delay-300"}`}>
+        {res.rows.map((r) => {
+          const i = count++;
+          const on = pick.has.includes(r.code);
+          return (
+            <li
+              key={r.code}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              aria-disabled={on || undefined}
+              onClick={on || !ready ? undefined : () => pick.onPick(r.code)}
+              className="relative flex min-h-13.5 cursor-pointer items-center gap-3.5 px-4 py-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden hover:bg-muted aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent aria-selected:bg-muted lg:px-5"
+            >
+              <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-small font-semibold tabular-nums">{r.code}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block [overflow-wrap:anywhere] lg:truncate">{r.title}</span>
+                <span className="block text-detail text-muted-foreground lg:truncate">{r.when}</span>
+              </span>
+              {on ? <span className="shrink-0 text-detail">{s.add.onList}</span> : <PlusIcon aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-link" />}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  } else if (res && res.total > 0) {
+    // Also while the next answer is on its way: the last one stays, a step back.
+    body = (
+      <div aria-busy={!ready} className={ready ? "" : "opacity-60 transition-opacity delay-300"}>
+        <div aria-hidden className="hidden items-center gap-3.5 px-5 pt-3 text-tiny text-muted-foreground lg:flex">
+          <span className="ml-auto w-19">{s.workload}</span>
+          <span className="w-24 text-right">{s.average}</span>
+        </div>
+        <div id={`${id}-list`} role="listbox" aria-label={s.results} className="max-lg:flex max-lg:flex-col max-lg:gap-2 max-lg:p-4 max-lg:pt-3">
+          {res.rows.map((r) =>
+            option(
+              `/course/${r.code}`,
+              "min-h-13.5 py-1.5 max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:py-2.5 max-lg:before:hidden max-lg:aria-selected:border-primary lg:px-5",
+              r.row,
+              () => remember(words),
+            ),
+          )}
+          {option(
+            res.more,
+            "justify-center gap-1.5 text-button text-link max-lg:rounded-md lg:mt-2 lg:min-h-12 lg:border-t",
+            [<span key="t">{res.total === 1 ? s.showOne : fill(s.showAll, { n: res.total })}</span>, <ArrowRightIcon key="i" aria-hidden strokeWidth={1.75} className="size-4" />],
+            () => remember(words),
+          )}
+        </div>
+      </div>
+    );
+  } else if (slow === key) {
+    body = (
+      <div className="flex flex-col gap-3 px-4 py-4 lg:px-5">
+        <p className="text-detail text-muted-foreground">{s.searching}</p>
+        {[0, 1, 2].map((i) => (
+          <span key={i} aria-hidden className="skeleton block h-9 w-full" />
+        ))}
+      </div>
+    );
+  }
+
+  const chips = res?.chips ?? [];
+  const panel = (
+    <>
+      {/* Said, not only shown: how many, none, or that it failed. */}
+      <p aria-live="polite" className="sr-only">
+        {failed ? s.failed : ready && res ? (res.total ? fill(s.count[res.total === 1 ? 0 : 1], { n: res.total }) : fill(s.nothing, { words })) : ""}
+      </p>
+      {!key && !pick && before.length > 0 && (
+        // Outside the list (a listbox holds only its lines), drawn on the first heading's line.
+        <div className="relative h-0">
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                localStorage.removeItem(SEARCHES_KEY);
+              } catch {}
+              setBefore([]);
+              document.getElementById(id)?.focus();
+            }}
+            className="hit-pad absolute top-3 right-3 z-10 inline-flex min-h-7 items-center rounded-md px-2 text-small font-semibold text-link hover:underline"
+          >
+            {s.forget}
+            <span className="sr-only"> ({s.before})</span>
+          </button>
+        </div>
+      )}
+      {key && chips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-3 text-detail text-muted-foreground lg:border-b lg:bg-background lg:px-5 lg:py-2.5">
+          {s.understood}
+          {chips.map((c) => (
+            <button
+              key={`${c.field}:${c.value}`}
+              type="button"
+              aria-label={fill(s.asWords, { words: c.text })}
+              onClick={() => {
+                setOff([...off, `${c.field}:${c.value}`]);
+                document.getElementById(id)?.focus();
+              }}
+              className="tactile-sm inline-flex h-11 items-center gap-1.5 rounded-md border border-primary bg-field px-2.5 font-semibold text-link hover:bg-accent lg:h-8"
+            >
+              {c.text}
+              <XIcon aria-hidden strokeWidth={1.75} className="size-4" />
+            </button>
+          ))}
+        </div>
+      )}
+      {body}
+    </>
+  );
+
+  return {
+    panel,
+    /** For the `<input>`: the list's keys and names. The caller keeps `value` and `onChange`. */
+    field: {
+      id,
+      role: "combobox",
+      "aria-expanded": count > 0,
+      "aria-controls": count > 0 ? `${id}-list` : undefined,
+      "aria-autocomplete": "list",
+      "aria-activedescendant": active >= 0 && active < count ? `${id}-${active}` : undefined,
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.nativeEvent.isComposing) return;
+        if ((e.key === "ArrowDown" || e.key === "ArrowUp") && count > 0) {
+          e.preventDefault();
+          // -1 is the field itself: past either end the mark goes back there.
+          const next = ((active + 1 + (e.key === "ArrowDown" ? 1 : -1) + count + 1) % (count + 1)) - 1;
+          setActive(next);
+          document.getElementById(`${id}-${next}`)?.scrollIntoView({ block: "nearest" });
+        } else if (e.key === "Enter" && active >= 0) {
+          e.preventDefault();
+          document.getElementById(`${id}-${active}`)?.click();
+        }
+      },
+    } as const,
+    /** For the `<form>`: Enter opens the result page, with the filters that were read when the answer is here already. */
+    submit: (e: FormEvent) => {
+      if (pick) return e.preventDefault(); // the marked course is added by the field's Enter
+      remember(words);
+      if (!ready || !res) return; // the plain form: /search?q=…
+      e.preventDefault();
+      location.assign(prefix + res.more);
+    },
+  };
+}
+
+const BUTTON = "tactile inline-flex h-(--control-md) items-center rounded-md border border-input bg-field px-4 text-button hover:bg-muted";
+
+function Message({ title, hint, children }: { title: string; hint: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-3 px-4 py-6 lg:px-5">
+      <div className="flex flex-col gap-1">
+        <p className="text-section [overflow-wrap:anywhere]">{title}</p>
+        <p className="text-muted-foreground">{hint}</p>
+      </div>
+      {children}
+    </div>
+  );
+}

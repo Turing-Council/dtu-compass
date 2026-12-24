@@ -3,13 +3,19 @@
 // Server functions for Explore (/search, I-4). The browser can't reach the API (API_URL is server-side and the CSP allows
 // only 'self'), so these call the registry tools from the web server, like every page does (AGT-13). POST bodies, so the
 // intent text, the plan and the basket never end up in URLs, CDN keys or logs (§5). Every input is untrusted.
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { headers } from "next/headers";
-import { api } from "@/lib/api/client";
+import { hitTitle, whenLine } from "@/components/course-card";
+import { CourseRowBody } from "@/components/course-row";
+import { api, type CourseHit, getLimits, getThresholds, type SearchQuery } from "@/lib/api/client";
 import { cleanBasket } from "@/lib/discover";
-import type { IntentChip } from "@/lib/explore";
+import { applyIntent, type IntentChip, keepChips } from "@/lib/explore";
+import type { PartLabels } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n-server";
+import type { MetricLimits } from "@/lib/levels";
 import { cleanPlan, stripGrades } from "@/lib/plan";
 import { type Bucket, clientKey, inCidrs, take } from "@/lib/rate-limit";
+import { searchHref, type SearchState, toQuery } from "@/lib/search-params";
 import { PersonalRows } from "./rows";
 
 // SEC-03, interim: the API sees only this server's address for these calls, so limit per client here (lib/rate-limit.ts;
@@ -19,8 +25,8 @@ import { PersonalRows } from "./rows";
 //   one bucket (development, tests).
 // - DISCOVER_ALLOWLIST_CIDRS: DTU's egress ranges skip the limit. Campus NAT puts hundreds of students behind one
 //   address, so a per-IP cap there would block real use (SEC-03); the loose default below covers other shared networks.
-// - DISCOVER_RATE_PER_MINUTE: points per client per minute, default 600. Reading the intent box costs 1; the personal
-//   rows 3 (up to three tool calls).
+// - DISCOVER_RATE_PER_MINUTE: points per client per minute, default 600. Reading the intent box costs 1; the search
+//   panel 2 (read, then search); the personal rows 3 (up to three tool calls).
 const PER_MINUTE = Number(process.env.DISCOVER_RATE_PER_MINUTE) || 600;
 const bucket = new Map<string, Bucket>();
 async function allowed(cost: number): Promise<boolean> {
@@ -58,4 +64,67 @@ export async function personalRows(input: { plan: unknown; basket: unknown; not:
   const basket = cleanBasket(input?.basket);
   if ((!plan && basket.length === 0) || !(await allowed(3))) return null;
   return PersonalRows({ plan: plan && stripGrades(plan), basket, not: cleanBasket(input?.not) });
+}
+
+/** One course in the search panel. `row` is drawn here, so no dictionary and no number rule is in the browser. */
+export type QuickRow = { code: string; title: string; when: string; row: ReactNode };
+export type Quick = {
+  total: number;
+  rows: QuickRow[];
+  /** What was read as a filter, in the student's own words. */
+  chips: IntentChip[];
+  /** `/search?…` with the same words and filters (no locale prefix). */
+  more: string;
+  /** Nothing found: the first word that finds something on its own. */
+  word: string | null;
+};
+const QUICK_ROWS = 5;
+
+function quickRow(c: CourseHit, labels: PartLabels, limits: readonly MetricLimits[], minStudents: number): QuickRow {
+  const title = hitTitle(c, labels.locale);
+  return {
+    code: c.code,
+    title,
+    when: whenLine(c, labels),
+    row: (
+      <CourseRowBody
+        c={c}
+        limits={limits}
+        minStudents={minStudents}
+        labels={labels}
+        title={<span className="block text-body font-medium [overflow-wrap:anywhere] lg:truncate">{title}</span>}
+      />
+    ),
+  };
+}
+
+/**
+ * The search panel (search window, home page field; SRCH-01, SRCH-07): reads the words like the intent box, then runs the
+ * same search as /search, so the number here is the number there. `off`: chips the student turned back into plain words
+ * (`field:value`). Null: over the limit, or the API failed.
+ */
+export async function quickSearch(text: unknown, off: unknown): Promise<Quick | null> {
+  const words = typeof text === "string" ? text.trim().slice(0, 500) : "";
+  if (!words || !(await allowed(2))) return null;
+  const find = (state: SearchState, limit: number) => api.searchCourses({ ...toQuery(state, limit), include: [] } as SearchQuery);
+  try {
+    const read = await api.parseSearchIntent(words).catch(() => null); // unread, the words are searched as they are
+    const intent = keepChips(
+      { query: read ? read.query_untrusted : words, chips: (read?.chips ?? []).map((c) => ({ field: c.field, value: String(c.value), text: c.text_untrusted })) },
+      Array.isArray(off) ? off.filter((x): x is string => typeof x === "string") : [],
+    );
+    const { state } = applyIntent({}, [], intent);
+    if (Object.keys(state).length === 0) state.q = [words];
+    const [res, thresholds, limits, { parts }] = await Promise.all([find(state, QUICK_ROWS), getThresholds(), getLimits(), getI18n()]);
+    let word: string | null = null;
+    if (res.total === 0) {
+      // A word that was read as a filter says nothing on its own ("light").
+      const single = [...new Set((intent.query ?? words).split(/[\s,.;:!?]+/).filter((w) => w.length > 2))].filter((w) => w !== words).slice(0, 4);
+      const totals = await Promise.all(single.map((w) => find({ q: [w] }, 1).then((r) => r.total, () => 0)));
+      word = single[totals.findIndex((n) => n > 0)] ?? null;
+    }
+    return { total: res.total, rows: res.items.map((c) => quickRow(c, parts, limits, thresholds.minShareN)), chips: intent.chips, more: searchHref(state), word };
+  } catch {
+    return null;
+  }
 }

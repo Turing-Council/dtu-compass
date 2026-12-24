@@ -1,7 +1,7 @@
 // Explore (I-4): the intent box's chips in the URL state, the one-line "why", the basket and the compare tray.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyIntent, basketCodes, whyLine, withBasketCode } from "../lib/explore.ts";
+import { applyIntent, basketCodes, keepChips, whyLine, withBasketCode } from "../lib/explore.ts";
 import { addCompare, readTray } from "../lib/compare.ts";
 import { addCourse, emptyStore, current, nextOfferedTerm } from "../lib/plan.ts";
 import { activeFilters, readState, searchHref, toQuery, urlKey } from "../lib/search-params.ts";
@@ -19,6 +19,14 @@ test("reading the box again replaces what the old text set, never what the stude
   assert.deepEqual(first.fromText, [["period", "autumn"]]); // MSc was already there: the text didn't add it
   const second = applyIntent({ ...first.state, cursor: ["x"] }, first.fromText, { query: null, chips: [chip("periods", "spring")] });
   assert.deepEqual(second.state, { level: ["MSc"], period: ["spring"] });
+});
+
+test("a chip turned off, or without a filter on the page, goes back to plain words", () => {
+  const read = { query: "machine learning", chips: [chip("periods", "spring", "in spring"), chip("exclude_days", "fri", "no Fridays")] };
+  assert.deepEqual(keepChips(read, []), read);
+  assert.deepEqual(keepChips(read, ["exclude_days:fri"]), { query: "machine learning no Fridays", chips: [read.chips[0]] });
+  assert.deepEqual(keepChips({ query: null, chips: [chip("study_lines", "cse", "cse")] }, []), { query: "cse", chips: [] });
+  assert.deepEqual(keepChips({ query: null, chips: [] }, []), { query: null, chips: [] });
 });
 
 test("an empty box clears the text's chips and q; unknown chip fields are skipped", () => {

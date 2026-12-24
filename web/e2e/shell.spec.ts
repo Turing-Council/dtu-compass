@@ -1,0 +1,234 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { PORTS } from "../playwright.config";
+
+// What stands around every page: header, top bar, tab bar, menus, search window (UX-01, UX-02, UX-03, UX-06, SRCH-01).
+const axe = async (page: Page, part: string) =>
+  (await new AxeBuilder({ page }).include(part).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`);
+const signIn = (page: Page) => page.context().addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
+const approvals = (page: Page, n: number) => page.route("**/api/v1/list_approvals", (r) => r.fulfill({ json: { approvals: Array(n).fill({}) } }));
+
+test.describe("desktop", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("the header says where you are, and has a search field except where the page has its own", async ({ page }) => {
+    const nav = page.getByRole("banner").getByRole("navigation", { name: "Main" });
+    const search = page.getByRole("banner").getByRole("link", { name: "Search courses" });
+    for (const [path, here, field] of [["/", "Courses", false], ["/search", "Courses", false], ["/course/00105", "Courses", true], ["/plan", "Planner", true], ["/compare", "Compare", true], ["/about", null, true]] as const) {
+      await page.goto(path);
+      await expect(nav.locator("[aria-current=page]"), path).toHaveText(here ? [here] : []);
+      await expect(search, path).toHaveCount(field ? 1 : 0);
+    }
+    await expect(page.locator("[data-tab-bar]")).toBeHidden();
+  });
+
+  test("adding a course: only courses, one on the list cannot be added twice, a press gives the code back and closes", async ({ page }) => {
+    await page.goto("/styleguide");
+    const button = page.getByRole("button", { name: "Add a course" }).first();
+    const dialog = page.getByRole("dialog", { name: "Add a course" });
+    const field = dialog.getByRole("combobox", { name: "Course code or name" });
+    const row = dialog.getByRole("option", { name: /Algorithms and Data Structures 1/ });
+    await page.evaluate(() => localStorage.setItem("searches", '["robots"]'));
+    await button.click();
+    await expect(field).toBeFocused();
+    await expect(dialog.getByRole("option")).toHaveCount(0); // no last searches, no examples
+    await field.fill("algorithms");
+    await expect(row).toHaveAttribute("aria-selected", "true"); // the first one is marked
+    await expect(dialog.getByRole("link")).toHaveCount(0);
+    await expect(dialog.getByText("to add")).toBeVisible();
+    expect(await axe(page, "[role=dialog]")).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("On the list: 00105").first()).toBeVisible();
+    await expect(page).toHaveURL(/\/styleguide$/);
+    await expect(button).toBeFocused();
+
+    await button.click();
+    await field.fill("algorithms");
+    await expect(row).toContainText("On the list");
+    await expect(row).toHaveAttribute("aria-disabled", "true");
+    await expect(row).toHaveAttribute("aria-selected", "false"); // the mark is on the next one
+    await row.click({ force: true });
+    await expect(dialog).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("searches"))).toBe('["robots"]'); // not kept as a search
+  });
+
+  test("the menu from the keyboard: arrows, Theme in the same place, Esc, focus back", async ({ page }) => {
+    await page.goto("/about");
+    const button = page.getByRole("button", { name: "Menu" });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: /^Sign in/ })).toBeFocused();
+    expect(await axe(page, "[role=menu]")).toEqual([]);
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: /^Language/ })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitemradio", { name: "Same as device" })).toBeFocused(); // the chosen one
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: /^Theme/ })).toContainText("Dark");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+
+  test("a second press on the button closes the menu", async ({ page }) => {
+    await page.goto("/about");
+    const button = page.getByRole("button", { name: "Menu" });
+    await button.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await button.click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+
+  test("Language in the menu opens the same page in the other language and is remembered", async ({ page }) => {
+    await page.goto("/search?q=algorithms");
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("menuitem", { name: /^Language/ }).click();
+    await page.getByRole("menuitemradio", { name: /^Dansk/ }).click();
+    await expect(page).toHaveURL(/\/da\/search\?q=algorithms$/);
+    expect(await page.evaluate(() => localStorage.getItem("locale"))).toBe("da");
+  });
+
+  test("signed in, the button says who and how many requests wait", async ({ page }) => {
+    await signIn(page);
+    await approvals(page, 2);
+    await page.goto("/about");
+    await page.getByRole("button", { name: "Account, Ada, 2 requests waiting" }).click();
+    await expect(page.getByRole("menuitem", { name: /^Approvals/ })).toContainText("2 waiting");
+    await expect(page.getByRole("menuitem", { name: "My plans" })).toHaveAttribute("href", "/plans");
+    await expect(page.getByRole("menuitem", { name: /^Sign in/ })).toHaveCount(0);
+  });
+});
+
+test.describe("search window", () => {
+  const open = async (page: Page, path = "/about") => {
+    await page.goto(path, { waitUntil: "networkidle" });
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Search courses" });
+    await expect(dialog.getByRole("combobox")).toBeFocused();
+    return dialog;
+  };
+
+  test("results while typing; a filter goes back to plain words; the last link opens /search with the same filters", async ({ page }) => {
+    const dialog = await open(page);
+    await page.keyboard.type("algorithms spring");
+    await expect(dialog.getByRole("option", { name: /Algorithms and Data Structures 1/ })).toBeVisible();
+    await expect(dialog.getByRole("option", { name: /^Show/ })).toHaveAttribute("href", /\/search\?period=spring&q=algorithms$/);
+    expect(await axe(page, "[role=dialog]")).toEqual([]);
+    await dialog.getByRole("button", { name: /^spring/ }).click();
+    await expect(dialog.getByRole("button", { name: /^spring/ })).toHaveCount(0);
+    await expect(dialog.getByRole("combobox")).toBeFocused();
+    await expect(dialog.getByRole("combobox")).toHaveValue("algorithms spring");
+  });
+
+  test("arrow keys mark a course and Enter opens it; the words are kept, can be used again and cleared", async ({ page }) => {
+    let dialog = await open(page);
+    await page.keyboard.type("algorithms");
+    const row = dialog.getByRole("option", { name: /Algorithms and Data Structures 1/ });
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute("aria-selected", "false");
+    while ((await row.getAttribute("aria-selected")) !== "true") await page.keyboard.press("ArrowDown");
+    await expect(dialog.getByRole("combobox")).toHaveAttribute("aria-activedescendant", (await row.getAttribute("id"))!);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/course\/00105$/);
+
+    dialog = await open(page);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter"); // the last search again: it fills the field and stays here
+    await expect(dialog.getByRole("combobox")).toHaveValue("algorithms");
+    await dialog.getByRole("button", { name: "Clear the field" }).click();
+    await dialog.getByRole("button", { name: /^Clear \(/ }).click();
+    await expect(dialog.getByRole("option", { name: "algorithms", exact: true })).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("searches"))).toBeNull();
+  });
+
+  test("more like the basket stands under the last searches", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("discover", JSON.stringify({ basket: [{ code: "00105" }, { code: "00700" }] })));
+    const dialog = await open(page);
+    await expect(dialog.getByRole("option", { name: "More like 00105 and 00700" })).toHaveAttribute("href", "/search?like=00105&like=00700");
+  });
+
+  test("nothing found offers the first word that finds something", async ({ page }) => {
+    const dialog = await open(page);
+    await page.keyboard.type("zzzz algorithms");
+    await expect(dialog.getByText("No course matches “zzzz algorithms”").last()).toBeVisible();
+    await dialog.getByRole("button", { name: "Search “algorithms”" }).click();
+    await expect(dialog.getByRole("option", { name: /Algorithms and Data Structures 1/ })).toBeVisible();
+  });
+
+  test("the search fails: it says so and the words stay", async ({ page }) => {
+    const dialog = await open(page, `http://localhost:${PORTS.downWeb}/about`);
+    await page.keyboard.type("algorithms");
+    await expect(dialog.getByText("We could not search right now").last()).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(dialog.getByRole("combobox")).toHaveValue("algorithms");
+  });
+});
+
+test.describe("phones", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("the top bar has no search icon where the page has the field itself", async ({ page }) => {
+    const icon = page.getByRole("banner").getByRole("link", { name: "Search courses" });
+    for (const [path, n] of [["/", 0], ["/da", 0], ["/search", 0], ["/about", 1], ["/course/00105", 1]] as const) {
+      await page.goto(path);
+      await expect(path === "/da" ? page.getByRole("banner").getByRole("link", { name: "Søg i kurser" }) : icon, path).toHaveCount(n);
+    }
+  });
+
+  test("the tab bar stands at the bottom of every page and hides nothing at its end", async ({ page }) => {
+    const bar = page.locator("[data-tab-bar]");
+    for (const [path, here] of [["/", "Courses"], ["/search", "Courses"], ["/plan", "Planner"], ["/compare", null], ["/about", null], ["/no-such-page", null]] as const) {
+      await page.goto(path);
+      await expect(bar.locator("[aria-current=page]"), path).toHaveText(here ? [here] : []);
+      const box = (await bar.boundingBox())!;
+      expect(Math.round(box.y + box.height), path).toBe(844);
+      // The planner draws more once it runs: scroll until the end stays the end.
+      const last = () =>
+        page.evaluate(() => {
+          scrollTo(0, document.documentElement.scrollHeight);
+          return Math.max(...[...document.querySelectorAll("footer a, footer p")].map((e) => e.getBoundingClientRect().bottom));
+        });
+      await expect.poll(last, path).toBeLessThanOrEqual(box.y);
+    }
+  });
+
+  test("the planner's bar stands on the tab bar", async ({ page }) => {
+    await page.goto("/plan");
+    await page.getByRole("textbox", { name: "Plan name" }).fill("Phone");
+    await page.getByRole("button", { name: "Start blank" }).click();
+    const plan = (await page.locator("[data-plan-bar]").boundingBox())!;
+    const tabs = (await page.locator("[data-tab-bar]").boundingBox())!;
+    expect(Math.round(plan.y + plan.height)).toBe(Math.round(tabs.y));
+  });
+
+  test("a course page has a way back in place of the logo", async ({ page }) => {
+    await page.goto("/da/course/00105");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Tilbage til Kurser" })).toHaveAttribute("href", "/da/search");
+    await expect(page.getByRole("banner").getByRole("link", { name: "DTU Compass" })).toHaveCount(0);
+  });
+
+  test("the menu is a sheet with Sign in first; Theme is a sheet of its own", async ({ page }) => {
+    await page.goto("/about");
+    const burger = page.getByRole("button", { name: "Menu" });
+    await burger.click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByRole("menuitem").first()).toContainText("Sign in");
+    await expect(sheet.getByRole("menuitem", { name: "Compare" })).toHaveAttribute("href", "/compare");
+    expect((await sheet.boundingBox())!.height).toBeLessThanOrEqual(844 * 0.9 + 1);
+    await sheet.getByRole("menuitem", { name: /^Theme/ }).click();
+    await expect(page.getByRole("dialog", { name: "Theme" })).toBeVisible();
+    expect(await axe(page, "[role=dialog]")).toEqual([]);
+    await page.getByRole("menuitemradio", { name: "Light" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(burger).toBeFocused();
+  });
+});

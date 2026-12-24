@@ -48,6 +48,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
+  // The page reaches the edges of the screen, so `env(safe-area-inset-*)` has values: what is fixed to the bottom keeps clear of the home bar.
+  viewportFit: "cover",
   // The system's theme; components/theme-script.ts writes a chosen one into both.
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
