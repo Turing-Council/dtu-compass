@@ -670,6 +670,8 @@ createServer(async (req, res) => {
   if (url.pathname === "/api/v1/get_plan") return send(200, assistantUser ? assistantPlan : ACCOUNT_PLAN);
   if (url.pathname === "/api/v1/delete_plan") return send(200, { status: "deleted", plan_id: ACCOUNT_PLAN.plan_id });
   if (url.pathname === "/api/v1/search_courses" && req.method === "POST") return send(...searchPost(JSON.parse(body || "{}")));
+  // The API takes at most 200 letters (SearchCoursesIn.query).
+  if (url.pathname === "/api/v1/search_courses" && (url.searchParams.get("query") ?? "").length > 200) return send(422, { code: "invalid_input", message: "query: at most 200 characters.", fix: "Shorten it." });
   if (url.pathname === "/api/v1/search_courses") return send(200, search(url.searchParams));
   if (url.pathname === "/api/v1/parse_search_intent") return send(200, intent(String(JSON.parse(body || "{}").text ?? "")));
   if (url.pathname === "/api/v1/get_courses") return send(...getCourses(url.searchParams));

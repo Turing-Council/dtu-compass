@@ -83,3 +83,9 @@ test("a chosen time leaves every other time out: the API's `slots` means any of 
 test("the most taken courses are a sort in the address (SRCH-06)", () => {
   assert.equal(toQuery(readState({ sort: "students_per_term", order: "desc" })).sort, "students_per_term");
 });
+
+test("the API takes 200 letters of free text; a longer one is cut, never inside a sign (SRCH-01)", () => {
+  assert.equal(readState({ q: "a".repeat(500) }).q[0].length, 200);
+  assert.equal([...readState({ q: "\u{1F9ED}".repeat(300) }).q[0]].length, 200);
+  assert.deepEqual(readState({ q: "ml" }).q, ["ml"]);
+});

@@ -29,6 +29,14 @@ test("Ctrl+K opens the palette, Enter searches, Esc closes and focus returns", a
   await expect(page).toHaveURL(/\/search\?q=algorithms/);
 });
 
+test("Enter before the answer keeps the filters that are read from the words", async ({ page }) => {
+  await page.goto("/about", { waitUntil: "networkidle" });
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog").getByRole("combobox").fill("algorithms spring");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/search\?period=spring&q=algorithms$/);
+});
+
 test("the shortcut is left to a text field that isn't the page search", async ({ page }) => {
   await page.goto("/compare", { waitUntil: "networkidle" });
   await page.locator('main input[name="c"]').press("Control+k");

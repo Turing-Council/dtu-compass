@@ -7,11 +7,14 @@ import { BASKET_KEY, basketCodes } from "@/lib/explore";
 import { buttonVariants } from "@/components/ui/button-variants";
 import type { Dict } from "@/lib/i18n";
 import { lastSearches, SEARCHES_KEY, withSearch } from "@/lib/last-searches";
+import { oneAtATime } from "@/lib/one-at-a-time";
 
 export type SearchStrings = Dict["searchWindow"];
 
 const PAUSE_MS = 250; // as the box on /search: short enough to feel live
 const SHAPES_AFTER_MS = 300; // a fast answer shows no loading shapes
+const ENTER_WAITS_MS = 2000; // then Enter searches the plain words
+const askSearch = oneAtATime(quickSearch);
 const fill = (tpl: string, values: Record<string, string | number>) => tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
 
 function stored(key: string): string | null {
@@ -61,20 +64,40 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
   const [active, setActive] = useState(-1);
   const [again, setAgain] = useState("");
   const latest = useRef("");
+  const asked = useRef<{ key: string; answer: ReturnType<typeof askSearch> } | null>(null);
+  /** The words Enter was pressed with, while their answer is on its way. */
+  const [going, setGoing] = useState(false);
+  const leaving = useRef(false);
+  const leave = (on: boolean) => {
+    leaving.current = on;
+    setGoing(on);
+  };
+  // Back from the browser's memory of the page: it is not going anywhere now.
+  useEffect(() => {
+    const back = () => leave(false);
+    addEventListener("pageshow", back);
+    return () => {
+      leaving.current = false; // the window closed, or another page opened: stay there
+      removeEventListener("pageshow", back);
+    };
+  }, []);
 
   // One question is one key: an answer to an older one is dropped.
   const key = words && JSON.stringify([words, off, tries]);
+  const ask = () => {
+    if (asked.current?.key !== key) asked.current = { key, answer: askSearch(words, off) };
+    return asked.current.answer;
+  };
   useEffect(() => {
     latest.current = key;
     if (!key) return;
-    const ask = setTimeout(() => {
-      quickSearch(words, off)
-        .catch(() => null)
-        .then((res) => latest.current === key && setAnswer({ key, res }));
+    const soon = setTimeout(() => {
+      if (leaving.current) return;
+      void ask().then((res) => res !== undefined && latest.current === key && setAnswer({ key, res }));
     }, PAUSE_MS);
     const wait = setTimeout(() => setSlow(key), PAUSE_MS + SHAPES_AFTER_MS);
     return () => {
-      clearTimeout(ask);
+      clearTimeout(soon);
       clearTimeout(wait);
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` is words, off and tries
@@ -89,9 +112,9 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
   // In a page there is room for less.
   const rowCount = page ? 3 : 5;
   const heads = (
-    <div aria-hidden className="hidden items-center gap-3.5 text-tiny text-muted-foreground lg:flex">
+    <div aria-hidden className="hidden items-center gap-3.5 text-tiny text-muted-foreground lg:flex @max-[29rem]/rows:gap-2.5">
       <span className="w-19">{s.workload}</span>
-      <span className="w-24 text-right">{s.average}</span>
+      <span className="w-24 text-right @max-[29rem]/rows:w-17">{s.average}</span>
     </div>
   );
   const LINE = page ? "gap-2.5 px-4 text-body lg:min-h-9 lg:px-5" : "gap-2.5 px-4 text-body lg:px-5";
@@ -133,13 +156,16 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
     body = null;
   } else if (!key) {
     const [a, b] = basket;
+    // Four lines at most in a page: the last searches and the basket first, the examples fill up.
+    const last = page ? before.slice(0, 2) : before;
+    const room = page ? 4 - last.length - (basket.length > 0 ? 1 : 0) : undefined;
     const like = !b ? a : basket.length === 2 ? fill(s.and, { a, b }) : fill(s.andMore, { codes: `${a}, ${b}`, n: basket.length - 2 });
     body = (
-      <div id={`${id}-list`} role="listbox" aria-label={s.title} className="py-2">
+      <div id={`${id}-list`} role="listbox" aria-label={s.title} className={page ? "py-1" : "py-2"}>
         {(before.length > 0 || basket.length > 0) && (
           <div role="group" aria-label={s.before} className="pb-2">
             {before.length > 0 && <p aria-hidden className="px-4 py-2 text-small font-semibold text-muted-foreground lg:px-5">{s.before}</p>}
-            {before.slice(0, page ? 2 : undefined).map((b) => say(b, <HistoryIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
+            {last.map((b) => say(b, <HistoryIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
             {basket.length > 0 &&
               option(`/search?${basket.map((c) => `like=${c}`).join("&")}`, LINE, [
                 <ThumbsUpIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />,
@@ -149,13 +175,13 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
         )}
         <div role="group" aria-label={s.try}>
           <p aria-hidden className="px-4 py-2 text-small font-semibold text-muted-foreground lg:px-5">{s.try}</p>
-          {s.examples.filter((x) => !before.includes(x)).slice(0, page ? 3 : undefined).map((x) => say(x, <SearchIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
+          {s.examples.filter((x) => !before.includes(x)).slice(0, room && Math.min(room, 3)).map((x) => say(x, <SearchIcon key="i" aria-hidden strokeWidth={1.75} className={ICON} />))}
         </div>
       </div>
     );
   } else if (failed) {
     body = (
-      <Message title={s.failed} hint={s.failedHint}>
+      <Message title={s.failed} hint={s.failedHint} page={page}>
         <button type="button" onClick={() => setTries(tries + 1)} className={BUTTON}>
           {s.again}
         </button>
@@ -163,7 +189,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
     );
   } else if (ready && res && res.total === 0) {
     body = (
-      <Message title={fill(s.nothing, { words })} hint={s.nothingHint}>
+      <Message title={fill(s.nothing, { words })} hint={s.nothingHint} page={page}>
         {res.word && (
           <button
             type="button"
@@ -214,14 +240,14 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
           {res.rows.slice(0, rowCount).map((r) =>
             option(
               `/course/${r.code}`,
-              "min-h-13.5 py-1.5 max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:py-2.5 max-lg:before:hidden max-lg:aria-selected:border-primary lg:px-5",
+              `min-h-13.5 py-1.5 ${page ? "lg:min-h-12.5 lg:py-1" : ""} max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:py-2.5 max-lg:before:hidden max-lg:aria-selected:border-primary lg:px-5`,
               r.row,
               () => remember(words),
             ),
           )}
           {option(
             res.more,
-            `gap-1.5 text-button text-link max-lg:justify-center max-lg:rounded-md lg:border-t ${page ? "lg:px-5" : "justify-center lg:mt-2 lg:min-h-12"}`,
+            `gap-1.5 text-button text-link max-lg:justify-center max-lg:rounded-md lg:border-t ${page ? "lg:min-h-9 lg:px-5" : "justify-center lg:mt-2 lg:min-h-12"}`,
             [<span key="t">{res.total === 1 ? s.showOne : fill(s.showAll, { n: res.total })}</span>, <ArrowRightIcon key="i" aria-hidden strokeWidth={1.75} className="size-4" />],
             () => remember(words),
           )}
@@ -277,7 +303,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
         </div>
       )}
       {key && (chips.length > 0 || (page && ((res && res.total > 0) || (slow === key && !ready)))) && !failed && (
-        <div className={`flex flex-wrap items-center gap-2 px-4 pt-3 text-detail text-muted-foreground lg:bg-background lg:px-5 ${page ? "lg:min-h-12 lg:py-2" : "lg:border-b lg:py-2.5"}`}>
+        <div className={`flex flex-wrap items-center gap-2 px-4 pt-3 text-detail text-muted-foreground lg:bg-background lg:px-5 ${page ? "lg:min-h-11 lg:py-1.5" : "lg:border-b lg:py-2.5"}`}>
           {chips.length > 0 ? s.understood : !res && s.searching}
           {chips.map((c) => (
             <button
@@ -327,13 +353,22 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
         }
       },
     } as const,
-    /** For the `<form>`: Enter opens the result page, with the filters that were read when the answer is here already. */
+    /** Enter waits for the filters that are read from the words: show it on the form's button. */
+    going,
+    /**
+     * For the `<form>`: Enter opens the result page with the filters that are read from the words. Before the answer is here
+     * it waits for it, two seconds at most; without one it searches the plain words, as the form does without scripts.
+     */
     submit: (e: FormEvent) => {
       if (pick) return e.preventDefault(); // the marked course is added by the field's Enter
       remember(words);
-      if (!ready || !res) return; // the plain form: /search?q=…
+      if (!key || failed) return; // the plain form: /search?q=…
       e.preventDefault();
-      location.assign(prefix + res.more);
+      if (ready && res) return location.assign(prefix + res.more);
+      if (leaving.current) return;
+      leave(true);
+      const late = new Promise<null>((done) => setTimeout(() => done(null), ENTER_WAITS_MS));
+      void Promise.race([ask(), late]).then((found) => leaving.current && location.assign(prefix + (found?.more ?? `/search?${new URLSearchParams({ q: words })}`)));
     },
   };
 }
@@ -341,9 +376,9 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
 const NONE: string[] = [];
 const BUTTON = "tactile inline-flex h-(--control-md) items-center rounded-md border border-input bg-field px-4 text-button hover:bg-muted";
 
-function Message({ title, hint, children }: { title: string; hint: string; children?: ReactNode }) {
+function Message({ title, hint, page, children }: { title: string; hint: string; page?: boolean; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 px-4 py-6 lg:px-5">
+    <div className={`flex flex-col items-start gap-3 px-4 lg:px-5 ${page ? "py-4" : "py-6"}`}>
       <div className="flex flex-col gap-1">
         <p className="text-section [overflow-wrap:anywhere]">{title}</p>
         <p className="text-muted-foreground">{hint}</p>

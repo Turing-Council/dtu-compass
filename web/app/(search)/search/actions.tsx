@@ -14,7 +14,7 @@ import type { PartLabels } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import type { MetricLimits } from "@/lib/levels";
 import { cleanPlan, stripGrades } from "@/lib/plan";
-import { searchHref, type SearchState, toQuery } from "@/lib/search-params";
+import { cutQuery, searchHref, type SearchState, toQuery } from "@/lib/search-params";
 import { PersonalRows } from "./rows";
 
 export type Intent = { query: string | null; chips: IntentChip[]; unmatched: string[]; needsPlan: boolean };
@@ -99,6 +99,7 @@ export async function quickSearch(text: unknown, off: unknown): Promise<Quick | 
     );
     const { state } = applyIntent({}, [], intent);
     if (Object.keys(state).length === 0) state.q = [words];
+    if (state.q) state.q = state.q.map(cutQuery); // the filters were read from all of the words
     const [res, thresholds, limits, { parts }] = await Promise.all([find(state, QUICK_CODES), getThresholds(), getLimits(), getI18n()]);
     let word: string | null = null;
     if (res.total === 0) {

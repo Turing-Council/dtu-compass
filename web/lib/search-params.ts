@@ -43,6 +43,9 @@ const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /** Parsed URL state: every known key → its non-empty values, in URL order. */
 export type SearchState = Record<string, string[]>;
 
+/** The API takes 200 letters of free text (search_courses `query`); the rest of a longer one is left out. */
+export const cutQuery = (text: string) => [...text].slice(0, 200).join("").trim();
+
 export function readState(sp: Record<string, string | string[] | undefined>): SearchState {
   const state: SearchState = {};
   for (const key of [...Object.keys(SINGLE), ...Object.keys(FILTERS), ...Object.keys(NUMBER), ...CODE_KEYS]) {
@@ -50,6 +53,7 @@ export function readState(sp: Record<string, string | string[] | undefined>): Se
     let values = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map((v) => v.trim()).filter(Boolean);
     if (isCodeKey(key)) values = values.map((v) => v.toUpperCase()).filter((v) => CODE.test(v)).slice(0, 20); // REC-08: at most 20
     if (key in SINGLE || key in NUMBER) values = values.slice(0, 1);
+    if (key === "q") values = values.map(cutQuery);
     if (key in NUMBER) values = values.filter((v) => Number.isFinite(Number(v)) && Number(v) >= 0);
     if (key === "sort") values = values.filter((v) => v in SORTS);
     if (key === "order") values = values.filter((v) => v === "asc" || v === "desc");
