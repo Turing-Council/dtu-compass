@@ -3,7 +3,7 @@
 import { Menu as M } from "@base-ui/react/menu"
 import { Check } from "lucide-react"
 import Link from "next/link"
-import { createContext, type ReactElement, type ReactNode, use, useId, useRef, useState } from "react"
+import { cloneElement, createContext, type ReactElement, type ReactNode, use, useId, useRef, useState } from "react"
 import { useMedia, WIDE } from "@/components/motion/use-media"
 import { Window } from "@/components/ui/dialog"
 import { moveFocus } from "@/lib/arrow-keys"
@@ -77,7 +77,8 @@ export function Menu({ trigger, title, closeLabel, align = "start", defaultOpen 
 
 /**
  * One row. `selected` (true or false) makes it one of a set of choices, with a tick on the chosen one. A `disabled` row says
- * why in its `detail` instead of going silent. `danger` is only for deleting. `href` makes it a link.
+ * why in its `detail` instead of going silent. `danger` is only for deleting. `href` makes it a link; with `newTab` to another
+ * site, in a new tab (say so in the label).
  */
 export function MenuItem({
   icon,
@@ -88,6 +89,7 @@ export function MenuItem({
   disabled,
   danger,
   href,
+  newTab,
   onSelect,
 }: {
   icon?: ReactNode
@@ -98,8 +100,11 @@ export function MenuItem({
   disabled?: boolean
   danger?: boolean
   href?: string
+  newTab?: boolean
   onSelect?: () => void
 }) {
+  // Another site is a plain link: next/link has nothing to fetch there.
+  const link = newTab ? <a href={href} target="_blank" rel="noopener" /> : <Link href={href ?? ""} />
   const close = use(SheetClose)
   const look = `${ROW} ${rowLook({ selected, danger, disabled })}`
   const inside = (
@@ -120,9 +125,7 @@ export function MenuItem({
     }
     const row = { ...shared, "aria-disabled": disabled || undefined, onClick: press, className: `${look} min-h-12` }
     return href && !disabled ? (
-      <Link href={href} {...row}>
-        {inside}
-      </Link>
+      cloneElement(link, row, inside)
     ) : (
       <button type="button" {...row}>
         {inside}
@@ -130,7 +133,7 @@ export function MenuItem({
     )
   }
   return href && !disabled ? (
-    <M.LinkItem closeOnClick render={<Link href={href} />} onClick={onSelect} className={look}>
+    <M.LinkItem closeOnClick render={link} onClick={onSelect} className={look}>
       {inside}
     </M.LinkItem>
   ) : (

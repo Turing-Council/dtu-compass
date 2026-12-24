@@ -228,6 +228,17 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
         </div>
       </div>
     );
+  } else if (slow === key && page) {
+    body = [0, 1, 2].map((i) => (
+      <div key={i} aria-hidden className="flex min-h-13.5 items-center gap-3.5 border-b px-5 last:border-b-0">
+        <span className="skeleton h-6 w-14.5" />
+        <span className="flex flex-1 flex-col gap-1.5">
+          <span className="skeleton h-3.5 w-3/5" />
+          <span className="skeleton h-3 w-2/5" />
+        </span>
+        <span className="skeleton h-5 w-12" />
+      </div>
+    ));
   } else if (slow === key) {
     body = (
       <div className="flex flex-col gap-3 px-4 py-4 lg:px-5">
@@ -265,7 +276,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
           </button>
         </div>
       )}
-      {key && (chips.length > 0 || (page && ((res && res.total > 0) || slow === key))) && !failed && (
+      {key && (chips.length > 0 || (page && ((res && res.total > 0) || (slow === key && !ready)))) && !failed && (
         <div className={`flex flex-wrap items-center gap-2 px-4 pt-3 text-detail text-muted-foreground lg:bg-background lg:px-5 ${page ? "lg:min-h-12 lg:py-2" : "lg:border-b lg:py-2.5"}`}>
           {chips.length > 0 ? s.understood : !res && s.searching}
           {chips.map((c) => (

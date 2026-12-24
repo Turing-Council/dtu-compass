@@ -100,58 +100,56 @@ export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProp
 
   return (
     <div className="relative mx-auto flex w-full flex-col max-w-[calc(var(--container-content)+2*var(--gutter))] lg:min-h-153">
-      <div className="px-(--gutter) pt-4 pb-5 lg:pt-10 lg:pb-7">
+      <div className="px-(--gutter) pt-4 pb-5 lg:pt-10 lg:pb-4">
         <div className="flex flex-col gap-3 lg:w-115 min-[85rem]:w-138">
           {head}
           <div ref={search}>
             <form action={`${base}/search`} method="get" role="search" onSubmit={submit}>
-              <div className="flex h-(--control-hero) items-center gap-3 rounded-xl border border-input bg-field pr-1 pl-5 shadow-low focus-within:border-primary focus-within:ring-3 focus-within:ring-ring-halo lg:pr-2">
-                <SearchIcon aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />
-                <span className="relative flex h-full min-w-0 flex-1 items-center">
-                  {/* The box around it shows the focus (border and halo). */}
-                  <input
-                    {...field}
-                    role="combobox"
-                    aria-expanded={open && field["aria-expanded"]}
-                    aria-controls={open ? field["aria-controls"] : undefined}
-                    aria-activedescendant={open ? field["aria-activedescendant"] : undefined}
-                    ref={input}
-                    type="search"
-                    name="q"
-                    value={text}
-                    onChange={(e) => {
-                      setText(e.target.value);
-                      if (isWide()) setOpen(true);
-                    }}
-                    onPointerEnter={() => !isWide() && prefetch()}
-                    onFocus={() => isWide() && setOpen(true)}
-                    onClick={(e) => {
-                      if (isWide()) return setOpen(true);
-                      e.currentTarget.blur(); // the window has the field now, and closing it must not open the keyboard again
-                      setWindow("open");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") {
-                        if (text) setText("");
-                        else setOpen(false);
-                      } else if (isWide()) {
-                        setOpen(true);
-                        field.onKeyDown(e);
-                      }
-                    }}
-                    aria-label={s.title}
-                    placeholder=" "
-                    autoComplete="off"
-                    enterKeyHint="search"
-                    maxLength={500}
-                    className="peer h-full w-full min-w-0 bg-transparent text-control-lg focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
-                  />
-                  {/* One of three lengths, chosen by the width before any script runs. */}
-                  <span aria-hidden className="pointer-events-none absolute inset-0 hidden items-center text-control-lg text-muted-foreground peer-placeholder-shown:flex">
-                    <span className="truncate max-lg:hidden">{s.placeholder}</span>
-                    <span className="truncate max-[22.4375rem]:hidden lg:hidden">{s.placeholderShort}</span>
-                    <span className="truncate min-[22.5rem]:hidden">{t.narrow}</span>
-                  </span>
+              <div className="relative flex h-(--control-hero) items-center gap-3 rounded-xl border border-input bg-field pr-1 pl-5 shadow-low has-[input:focus]:border-primary lg:pr-2">
+                {/* It fills the box, so its focus ring stands around the whole box. */}
+                <input
+                  {...field}
+                  role="combobox"
+                  aria-expanded={open && field["aria-expanded"]}
+                  aria-controls={open ? field["aria-controls"] : undefined}
+                  aria-activedescendant={open ? field["aria-activedescendant"] : undefined}
+                  ref={input}
+                  type="search"
+                  name="q"
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    if (isWide()) setOpen(true);
+                  }}
+                  onPointerEnter={() => !isWide() && prefetch()}
+                  onFocus={() => isWide() && setOpen(true)}
+                  onClick={(e) => {
+                    if (isWide()) return setOpen(true);
+                    e.currentTarget.blur(); // the window has the field now, and closing it must not open the keyboard again
+                    setWindow("open");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      if (text) setText("");
+                      else setOpen(false);
+                    } else if (isWide()) {
+                      setOpen(true);
+                      field.onKeyDown(e);
+                    }
+                  }}
+                  aria-label={s.title}
+                  placeholder=" "
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  maxLength={500}
+                  className="peer absolute inset-0 size-full rounded-[11px] bg-transparent pr-32 pl-13 text-control-lg focus:outline-3 focus:outline-offset-1 focus:outline-ring-halo lg:pr-44 [&::-webkit-search-cancel-button]:hidden"
+                />
+                <SearchIcon aria-hidden strokeWidth={1.75} className="pointer-events-none relative size-5 shrink-0 text-muted-foreground" />
+                {/* One of three lengths, chosen by the width before any script runs. */}
+                <span aria-hidden className="invisible flex min-w-0 flex-1 items-center text-control-lg text-muted-foreground pointer-events-none relative peer-placeholder-shown:visible">
+                  <span className="truncate max-lg:hidden">{s.placeholder}</span>
+                  <span className="truncate max-[22.4375rem]:hidden lg:hidden">{s.placeholderShort}</span>
+                  <span className="truncate min-[22.5rem]:hidden">{t.narrow}</span>
                 </span>
                 {text && (
                   <button
@@ -161,12 +159,12 @@ export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProp
                       setText("");
                       input.current?.focus();
                     }}
-                    className="tactile-sm hit-pad inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted"
+                    className="tactile-sm hit-pad relative inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted"
                   >
                     <XIcon aria-hidden strokeWidth={1.75} className="size-5" />
                   </button>
                 )}
-                <button type="submit" className={buttonVariants({ size: "lg" })}>
+                <button type="submit" className={`${buttonVariants({ size: "lg" })} relative`}>
                   {t.search}
                 </button>
               </div>

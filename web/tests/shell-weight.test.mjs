@@ -22,6 +22,8 @@ function wayToMerge(start) {
   while (todo.length) {
     const [file, above, way] = todo.pop();
     const inBrowser = above || /^"use client"/m.test(readFileSync(file, "utf8").slice(0, 400));
+    // A server function stays on the server; the browser gets only its address.
+    if (/^"use server"/m.test(readFileSync(file, "utf8").slice(0, 400))) continue;
     if (seen.has(`${file} ${inBrowser}`)) continue;
     seen.add(`${file} ${inBrowser}`);
     const here = [...way, relative(root, file)];

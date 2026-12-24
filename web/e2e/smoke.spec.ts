@@ -8,8 +8,8 @@ const STRAY = `http://localhost:${PORTS.strayWeb}`;
 test("search, then open a course page", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Courses from kurser.dtu.dk, updated 20 November 2026.")).toBeVisible(); // footer: one date per source (CAT-12)
-  await page.getByRole("searchbox", { name: "Search courses" }).fill("algorithms");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("combobox", { name: "Search courses" }).fill("algorithms");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
 
   await expect(page).toHaveURL(/\/search\?q=algorithms/);
   await expect(page.getByRole("heading", { name: "2 courses" })).toBeVisible();

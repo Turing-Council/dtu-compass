@@ -83,7 +83,7 @@ export default function CourseMenuBody({ code, title, official, s, closeLabel, b
         }}
       />
       <MenuDivider />
-      <MenuItem icon={<ArrowUpRightIcon {...icon} />} label={<>{s.official}<span className="sr-only"> ({s.newTab})</span></>} onSelect={() => window.open(official, "_blank", "noopener")} />
+      <MenuItem icon={<ArrowUpRightIcon {...icon} />} label={<>{s.official}<span className="sr-only"> ({s.newTab})</span></>} href={official} newTab />
       <MenuItem icon={<FlagIcon {...icon} />} label={s.report} href={page} />
     </Menu>
   );
