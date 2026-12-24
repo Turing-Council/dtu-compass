@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { ArrowRightIcon, HistoryIcon, PlusIcon, SearchIcon, ThumbsUpIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, HistoryIcon, PlusIcon, SearchIcon, ThumbsUpIcon, XIcon } from "lucide-react";
 import { type Quick, quickSearch } from "@/app/(search)/search/actions";
 import { BASKET_KEY, basketCodes } from "@/lib/explore";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -180,7 +180,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
     );
   } else if (pick && res && res.total > 0) {
     body = (
-      <ul id={`${id}-list`} role="listbox" aria-label={s.results} aria-busy={!ready} className={`py-2 ${ready ? "" : "opacity-60 transition-opacity delay-300"}`}>
+      <ul id={`${id}-list`} role="listbox" aria-label={s.results} aria-busy={!ready} className={`max-lg:flex max-lg:flex-col max-lg:gap-2 max-lg:px-4 max-lg:pb-4 lg:pb-2 ${ready ? "" : "opacity-60 transition-opacity delay-300"}`}>
         {res.rows.map((r) => {
           const i = count++;
           const on = pick.has.includes(r.code);
@@ -192,14 +192,27 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick, page }: Opt
               aria-selected={i === active}
               aria-disabled={on || undefined}
               onClick={on || !ready ? undefined : () => pick.onPick(r.code)}
-              className="relative flex min-h-13.5 cursor-pointer items-center gap-3.5 px-4 py-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden hover:bg-muted aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent aria-selected:bg-muted lg:px-5"
+              className="group/row relative grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg border p-3 before:absolute before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden aria-disabled:cursor-default max-lg:before:inset-y-2 max-lg:pointer-coarse:before:hidden lg:min-h-13.5 lg:gap-x-3.5 lg:rounded-none lg:border-0 lg:px-5 lg:py-1.5 lg:before:inset-y-0 lg:not-aria-disabled:hover:bg-muted lg:aria-selected:bg-muted"
             >
-              <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-small font-semibold tabular-nums">{r.code}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block [overflow-wrap:anywhere] lg:truncate">{r.title}</span>
-                <span className="block text-detail text-muted-foreground lg:truncate">{r.when}</span>
+              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-small font-semibold tabular-nums lg:row-span-2">{r.code}</span>
+              <span className="text-body [overflow-wrap:anywhere] max-lg:order-1 max-lg:col-span-2 max-lg:mt-1 max-lg:font-medium lg:truncate lg:self-end">{r.title}</span>
+              <span className="text-detail text-muted-foreground lg:col-start-2 lg:truncate lg:self-start">
+                {r.short}
+                <span className="max-lg:hidden">{r.when.slice(r.short.length)}</span>
               </span>
-              {on ? <span className="shrink-0 text-detail">{s.add.onList}</span> : <PlusIcon aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-link" />}
+              <span className="col-start-3 row-span-2 row-start-1">
+                {on ? (
+                  <span className="flex items-center gap-1.5 text-small font-semibold text-good-text">
+                    <CheckIcon aria-hidden strokeWidth={1.75} className="size-4" />
+                    {s.add.onList}
+                  </span>
+                ) : (
+                  <span aria-hidden className="flex size-11 items-center justify-center gap-2 rounded-md border border-input bg-card text-button group-hover/row:bg-muted lg:h-9 lg:w-auto lg:px-3.5">
+                    <PlusIcon strokeWidth={1.75} className="size-4.5 lg:size-4" />
+                    <span className="max-lg:hidden">{s.add.add}</span>
+                  </span>
+                )}
+              </span>
             </li>
           );
         })}

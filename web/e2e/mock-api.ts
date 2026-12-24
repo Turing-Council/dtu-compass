@@ -22,9 +22,9 @@
 import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
 import type { components } from "../lib/api/schema";
-import { sumGrades } from "../lib/grades.ts";
 import { addTerms, ordinal, period, semesterOf, spanTerms } from "../lib/plan.ts";
 import { intakeOf } from "../lib/programme.ts";
+import { type GradeCounts, sumGrades } from "../lib/grades.ts";
 import { COURSES, CSE, DATA_AS_OF, DATASET, TEMPLATE, TOOLS } from "./fixtures.ts";
 
 type S = components["schemas"];
@@ -97,7 +97,14 @@ const FACETS: [string, (h: S["CourseHit"]) => string[]][] = [
   ["exam_forms", (h) => h.exam_form],
   ["grading_scales", (h) => (h.grading_scale ? [h.grading_scale] : [])],
   ["slots", (h) => h.slots],
+  ["aids", (h) => [COURSES.find((c) => c.code === h.code)?.aids ?? ""]],
+  ["examiners", (h) => [COURSES.find((c) => c.code === h.code)?.examiner ?? ""]],
+  ["durations_weeks", (h) => [String(COURSES.find((c) => c.code === h.code)?.duration_weeks ?? "")]],
 ];
+
+/** `include: ["grade_counts"]`: students per grade over all terms, only for courses with grades. */
+const withGrades = <T extends { code: string }>(list: T[], include: readonly string[] | null | undefined): T[] =>
+  include?.includes("grade_counts") ? list.map((h) => ({ ...h, grade_counts: sumGrades((COURSES.find((c) => c.code === h.code)?.stats?.history ?? []).map((t) => t.grade_counts as GradeCounts | null)) })) : list;
 
 function search(p: URLSearchParams): S["SearchCoursesOut"] {
   const q = (p.get("query") ?? "").toLowerCase();
@@ -108,6 +115,10 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     .map(hit);
   const facetFilter = (list: S["CourseHit"][], skip?: string) =>
     list.filter((h) => FACETS.every(([key, get]) => key === skip || !p.getAll(key).length || get(h).some((v) => p.getAll(key).includes(v))));
+  const within = p.getAll("within_codes");
+  if (within.length) items = items.filter((h) => within.includes(h.code));
+  for (const [key, field, sign] of [["avg_grade_min", "avg_grade", 1], ["avg_grade_max", "avg_grade", -1], ["pass_pct_min", "pass_pct", 1]] as const)
+    if (p.has(key)) items = items.filter((h) => h[field] != null && sign * (h[field]! - Number(p.get(key))) >= 0);
   const min = p.get("ects_min"), max = p.get("ects_max");
   items = items.filter((h) => (min === null || (h.ects ?? 0) >= Number(min)) && (max === null || (h.ects ?? 0) <= Number(max)));
   items = items.filter((h) => !h.slots.some((s) => p.getAll("exclude_days").some((d) => SLOT_DAY[s.slice(1)] === DAYS[d])));
@@ -153,7 +164,7 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     release_id: 1,
     data_as_of: DATA_AS_OF,
     total: items.length,
-    items: items.slice(start, start + limit).map((h) => (p.getAll("include").includes("grade_counts") ? { ...h, grade_counts: sumGrades((info(h.code)?.stats?.history ?? []).map((t) => t.grade_counts)) as S["GradeCountsOut"] | null } : h)),
+    items: withGrades(items.slice(start, start + limit), p.getAll("include")),
     next_cursor: start + limit < items.length ? String(start + limit) : null,
     semantic: false,
     facet_counts: p.getAll("include").includes("facet_counts") ? facet_counts : null,
@@ -283,7 +294,7 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
       release_id: 1,
       data_as_of: DATA_AS_OF,
       total: items.length,
-      items: items.slice(start, start + limit),
+      items: withGrades(items.slice(start, start + limit), b.include),
       next_cursor: start + limit < items.length ? String(start + limit) : null,
       basket_used: known,
       basket_ignored: basket.filter((c) => !known.includes(c)).map((code) => ({ code, reason: "unknown_code" as const })),

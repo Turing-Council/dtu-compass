@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react"
-import { FIELD_BOX } from "@/components/ui/input"
+import { FIELD_BOX } from "@/components/ui/field-box"
 
 // Split from select-field.tsx, so a page can have a field that looks like a select without loading Base UI (PERF-03).
 
