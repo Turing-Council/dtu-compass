@@ -32,7 +32,7 @@ from dtuca.catalogue.search import search as run_search
 from dtuca.catalogue.snapshot import DataAsOf, Offering, Snapshot, TermView
 from dtuca.domain.codes import normalise_code
 from dtuca.domain.compare import MAX_COURSES, MIN_COURSES, Compared, in_short
-from dtuca.domain.metrics import GradeState, SummaryStats
+from dtuca.domain.metrics import GradeState, LevelMetric, SummaryStats
 from dtuca.domain.terms import parse_term
 from dtuca.tools.plan_store import resolve_plan
 from dtuca.tools.plans import PlanSource
@@ -449,6 +449,9 @@ class CourseOut(_Model):
 class InShortOut(_Model):
     text_en: str
     text_da: str
+    named: list[LevelMetric] = Field(
+        description="The numbers a sentence names courses for (the courses differ there)."
+    )
 
 
 class GetCoursesOut(_Model):
@@ -481,7 +484,9 @@ def _in_short(found: list[Offering]) -> InShortOut | None:
             for o in found
         ]
     )
-    return InShortOut(text_en=said.en, text_da=said.da) if said else None
+    if said is None:
+        return None
+    return InShortOut(text_en=said.en, text_da=said.da, named=list(said.named))
 
 
 def _suggest(snap: Snapshot, code: str) -> list[Suggestion]:

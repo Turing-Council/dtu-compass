@@ -2446,6 +2446,11 @@ export interface components {
         };
         /** InShortOut */
         InShortOut: {
+            /**
+             * Named
+             * @description The numbers a sentence names courses for (the courses differ there).
+             */
+            named: ("avg_grade" | "pass_pct" | "rating" | "workload")[];
             /** Text Da */
             text_da: string;
             /** Text En */
