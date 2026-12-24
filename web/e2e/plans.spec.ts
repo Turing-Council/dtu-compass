@@ -88,7 +88,7 @@ test("plans: a plan of this browser is saved with a press; without grades first,
 
   fail.add("edit_plan"); // the plan is made, the grades fail
   await save.click();
-  await expect(page.getByRole("alert").filter({ hasText: "“First idea” couldn't be saved, it is still in this browser. Try again." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "“First idea” couldn’t be saved, it is still in this browser. Try again." })).toBeVisible();
   expect(await kept(page)).toBe(1);
 
   fail.clear();
@@ -120,7 +120,7 @@ test("plans: Delete asks first with the focus on the way out; then the row is go
   fail.add("delete_plan");
   await menu(page, "My plan", "Delete this plan");
   await ask.getByRole("button", { name: "Delete plan" }).click();
-  await expect(page.getByRole("region", { name: "Messages" }).getByText("“My plan” couldn't be deleted. Try again in a moment.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Messages" }).getByText("“My plan” couldn’t be deleted. Try again in a moment.")).toBeVisible();
   await expect(row(page, "My plan")).toBeVisible();
 
   fail.clear();
@@ -179,7 +179,7 @@ test("plans: with 20 plans New plan, Import, Copy and Save are off and say why",
   await inBrowser(page, ["First idea"]);
   await account(page, Array.from({ length: 20 }, (_, i) => plan(i + 1, `Plan ${i + 1}`)));
   await page.goto("/plans");
-  const why = "Your account has 20 plans and can't keep more. Delete one first.";
+  const why = "Your account has 20 plans and can’t keep more. Delete one first.";
   for (const name of ["New plan", "Import a plan", "Save to my account First idea"]) {
     await expect(page.getByRole("button", { name })).toBeDisabled();
     await expect(page.getByRole("button", { name })).toHaveAccessibleDescription(why);
@@ -194,7 +194,7 @@ test("plans: without an answer the plans of this browser still open, nothing can
   const { fail } = await account(page, [plan(1, "My plan")]);
   fail.add("get_me");
   await page.goto("/plans");
-  await expect(page.getByRole("alert").filter({ hasText: "We can't load your plans right now" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "We can’t load your plans right now" })).toBeVisible();
   await expect(page.getByRole("button", { name: "New plan" })).toHaveCount(0);
   await expect(page.getByText("These plans open as always. You can save them to your account later.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Second idea" })).toHaveAttribute("href", "/plan#plan=l1");
