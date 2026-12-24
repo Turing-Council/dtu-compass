@@ -39,6 +39,54 @@ test.describe("keyboard", () => {
     expect(await page.evaluate(() => !!document.activeElement?.closest("main"))).toBe(true); // not back in the header
   });
 
+  const LANGS = [
+    { lang: "English", path: "/search", skip: "Skip to content", filters: "Filters", autumn: "Autumn", show: /^Show \d+ course/ },
+    { lang: "Danish", path: "/da/search", skip: "Gå til indhold", filters: "Filtre", autumn: "Efterår", show: /^Vis \d+ kurs/ },
+  ];
+  for (const [device, size] of [["computer", { width: 1280, height: 800 }], ["phone", { width: 390, height: 844 }]] as const)
+    for (const { lang, path, skip, filters, autumn, show } of LANGS)
+      test(`skip link: it is no step for Back, which takes back the filter that was chosen after it (${device}, ${lang})`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await page.goto(path, { waitUntil: "networkidle" });
+        const courses = () => page.locator("[data-card-link]").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+        const all = await courses();
+        const title = await page.locator("#list-title").innerText();
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("link", { name: skip })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("main")).toBeFocused();
+        const onPhone = device === "phone";
+        if (onPhone) await page.getByRole("button", { name: filters, exact: true }).click();
+        const box = (onPhone ? page.getByRole("dialog", { name: filters }) : page).getByRole("checkbox", { name: autumn });
+        await box.check();
+        await expect(page).toHaveURL(/period=autumn/);
+        if (onPhone) await page.getByRole("dialog").getByRole("button", { name: show }).click();
+        await expect.poll(courses).not.toEqual(all);
+        await page.goBack();
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        await expect.poll(courses).toEqual(all);
+        await expect(page.locator("#list-title")).toHaveText(title);
+        if (onPhone) await page.getByRole("button", { name: filters, exact: true }).click();
+        await expect(box).not.toBeChecked();
+      });
+
+  test("skip link: a press for a new tab stays the browser's, and without scripts it is a link to main", async ({ page, browser }) => {
+    await page.goto("/about", { waitUntil: "networkidle" });
+    const link = page.getByRole("link", { name: "Skip to content" });
+    await link.focus();
+    const tab = page.context().waitForEvent("page");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(await tab).toHaveURL(/\/about#main$/);
+    await expect(link).toBeFocused();
+    const plain = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+    await plain.goto("/about");
+    await plain.keyboard.press("Tab");
+    await plain.keyboard.press("Enter");
+    await expect(plain).toHaveURL(/\/about#main$/);
+    await expect(plain.locator("main")).toBeFocused();
+    await plain.context().close();
+  });
+
   for (const url of J1) {
     test(`every Tab stop shows a focus ring, nothing traps, focus stays on screen: ${url}`, async ({ page }) => {
       await page.goto(url);

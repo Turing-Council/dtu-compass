@@ -164,6 +164,12 @@ test.describe("import", () => {
     await expect(page).toHaveURL(/\/plan\/import$/);
   });
 
+  test("a # in the address that is no plan opens the form, without a problem (UX-04)", async ({ page }) => {
+    await page.goto("/plan/import#main"); // "Skip to content", pressed before the page was ready or for a new tab
+    await expect(page.getByRole("button", { name: "Show my plan" })).toBeVisible();
+    await expect(page.getByText("This link has no plan in it.")).toHaveCount(0);
+  });
+
   test("the preview says what is left out, and what was passed (ACC-01)", async ({ page }) => {
     await page.goto("/plan/import");
     await page.getByRole("textbox", { name: /^Plan link/ }).fill("00101 Introduction to Programming\nThesis 30");

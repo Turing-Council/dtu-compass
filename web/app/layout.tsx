@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { JsonLd } from "@/components/json-ld";
+import { SkipLink } from "@/components/skip-link";
 import { THEME_COLORS, THEME_SCRIPT } from "@/components/theme-script";
 import { getI18n } from "@/lib/i18n-server";
 import { organizationLd } from "@/lib/json-ld";
@@ -50,12 +51,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {sentry && <meta name="sentry" content={sentry} />}
       </head>
       <body className="flex min-h-full flex-col">
-        <a
-          href="#main"
-          className="sr-only z-50 rounded-md bg-primary font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-2"
-        >
+        <SkipLink className="sr-only z-50 rounded-md bg-primary font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-2">
           {t.skip}
-        </a>
+        </SkipLink>
         <JsonLd data={organizationLd(SITE)} />
         {children}
       </body>
