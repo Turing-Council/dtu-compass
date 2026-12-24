@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { TextLink } from "@/components/ui/text-link";
 
 /** One fact in a `<dl>`: its name and what it is, as text or as links. Left out when there is nothing to say (CAT-11). */
 export function DefinitionRow({ name, value, links }: { name: string; value?: ReactNode; links?: { text: string; href: string }[] }) {
@@ -11,9 +11,9 @@ export function DefinitionRow({ name, value, links }: { name: string; value?: Re
         {links ? (
           <span className="flex flex-wrap gap-x-3 gap-y-1">
             {links.map((l) => (
-              <Link key={l.href} prefetch={false} href={l.href} className="rounded-xs font-semibold text-link underline underline-offset-2 hover:no-underline pointer-coarse:py-2.5">
+              <TextLink key={l.href} prefetch={false} href={l.href} kind="underlined" size="sm">
                 {l.text}
-              </Link>
+              </TextLink>
             ))}
           </span>
         ) : (
