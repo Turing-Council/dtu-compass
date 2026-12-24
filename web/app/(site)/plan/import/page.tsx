@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getI18n } from "@/lib/i18n-server";
 import { PlanLoader } from "../loader";
+import { planProgrammes } from "../programmes";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -8,13 +9,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.plan.importTitle, description: t.plan.importDescription, robots: { index: false } };
 }
 
-/** `/plan/import#v1.…` (02-architecture §5.1): decoded in the browser, previewed, then added as a new plan (ACC-01). */
+/** `/plan/import` brings in a plan after a preview (ACC-01); with `#v1.…` (02-architecture §5.1) it shows the plan of that link, view only (SHR-01). */
 export default async function PlanImportPage() {
   const { t, locale } = await getI18n();
-  return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 md:py-10">
-      <h1 className="text-h2">{t.plan.importTitle}</h1>
-      <PlanLoader s={t.plan.client} locale={locale} mode="import" />
-    </div>
-  );
+  return <PlanLoader s={t.plan.client} w={t.plan.windows} locale={locale} mode="import" programmes={await planProgrammes()} />;
 }

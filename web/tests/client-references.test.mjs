@@ -30,9 +30,9 @@ function clientValueImports(src, file) {
 
 test("the scanner flags @/ and relative imports of values from client modules, not components", () => {
   const file = join(web, "components/example.tsx");
-  assert.equal(clientValueImports('import { read } from "./theme-toggle";\n', file).length, 1);
-  assert.equal(clientValueImports('import { read } from "@/components/theme-toggle";\n', file).length, 1);
-  assert.deepEqual(clientValueImports('import { ThemeToggle, type Theme } from "../components/theme-toggle";\n', file), []);
+  assert.equal(clientValueImports('import { read } from "./header-nav";\n', file).length, 1);
+  assert.equal(clientValueImports('import { read } from "@/components/header-nav";\n', file).length, 1);
+  assert.deepEqual(clientValueImports('import { HeaderNav, type Nav } from "../components/header-nav";\n', file), []);
 });
 
 test("server code imports only components from client modules", () => {

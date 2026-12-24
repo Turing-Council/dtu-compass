@@ -9,11 +9,12 @@ API. The demos are on `/styleguide` (Motion section) and `/styleguide/transition
 | Case | Mechanism | Helper |
 | --- | --- | --- |
 | Card or row → course page (soft navigation) | React `<ViewTransition>`, type `to-course` | `<CourseTransition code part="code" \| "title">` on both sides, `<Link transitionTypes={[TO_COURSE]}>` on the card |
-| An explicit in-page move (planner Move) | React `<ViewTransition>`, type `move` | `<MoveTransition id>` around each card, `startMove(() => setState(…))` |
 | Header nav underline across hard navigations | Cross-document `@view-transition` (CSS only) | class `vt-nav-current` on the active link's underline |
 
-All helpers are in `web/components/motion/view-transition.tsx` (server-safe) and `move.ts` (client). The CSS is in
-`web/app/motion.css`.
+The helper is in `web/components/motion/view-transition.tsx` (server-safe). The CSS is in `web/app/motion.css`.
+
+The third case of the spike, a card that glides to another semester (`move`, `<MoveTransition>`), is not used any more: in
+the new planner a course appears in its new place and a message says where it went (ADR-016). The findings about it are kept.
 
 ## Findings
 
@@ -65,9 +66,7 @@ All helpers are in `web/components/motion/view-transition.tsx` (server-safe) and
    the snapshot scales instead of stretching. Same `code` and `part` on the course page hero.
 2. Add `transitionTypes={[TO_COURSE]}` only on links from a course card or row to its course page.
 3. One named list per page (Explore: the main results). Never name a course twice.
-4. Planner Move: `startMove(() => edit(…))` with a plain state update inside (no `await`), `<MoveTransition id={item.id}>`
-   around each card. If drag (WP7) also moves cards, reset the drag transform inside the same update so the card does
-   not animate back.
+4. No other in-page move is animated (ADR-016): the planner puts a course in its new place and says so.
 5. Header (WP3): put `vt-nav-current` on the active link's underline element only (one per page), keep the links plain
    `<a>` (hard navigations). Nothing else needs a name, and nothing else may use the class: two on one page make
    Chrome log an error and skip the transition.

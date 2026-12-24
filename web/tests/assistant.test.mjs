@@ -1,7 +1,8 @@
 // The assistant panel's logic (AGT-06, AGT-08, PRIV-05, SEC-06; lib/assistant.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_BODY_BYTES, newId, problem, requestBody, segments, sseParser, toolStep, trimHistory, undoTarget } from "../lib/assistant.ts";
+import { courseLine, MAX_BODY_BYTES, namedCourses, newId, plainMarkup, plainText, problem, requestBody, segments, sseParser, toolStep, trimHistory, undoTarget } from "../lib/assistant.ts";
+import { dictionaries } from "../lib/i18n.ts";
 
 test("sseParser reassembles events split anywhere, including inside a line break", () => {
   const feed = sseParser();
@@ -73,7 +74,9 @@ test("newId is a v4 UUID, also without crypto.randomUUID", () => {
 test("toolStep words tool calls by what they do; unknown names get the generic step", () => {
   assert.equal(toolStep("get_plan"), "readPlan");
   assert.equal(toolStep("edit_plan"), "write");
-  assert.equal(toolStep("set_sharing"), "approval");
+  assert.equal(toolStep("set_sharing"), "write"); // it only closes a plan: nothing to approve (ADR-017)
+  assert.equal(toolStep("delete_plan"), "approval");
+  assert.equal(toolStep("decide_approval"), "write"); // your yes, given in the chat
   assert.equal(toolStep("search_courses"), "search");
   assert.equal(toolStep("constructor"), "other");
   assert.equal(toolStep("<img src=x>"), "other");
@@ -106,6 +109,47 @@ test("segments: only internal course links and bold; injected links stay literal
   assert.deepEqual(segments("[[a](/course/01005)](https://evil.test)"), [{ code: "01005", label: "[a" }, { text: "](https://evil.test)" }]);
 });
 
+test("plainMarkup: headings, lists, code and tables of the model are plain words, the rest stays as it is (SEC-06)", () => {
+  const answer = "## Heading\n\n- first **bold**\n- second *italic* `code`\n\n1. one\n2. two\n\n| Course | ECTS | Average |\n|---|---|---|\n| [00105](/course/00105) | 5 | 7.1 |\n| 00106 | 10 | 8.2 |\n";
+  assert.equal(plainMarkup(answer), "**Heading**\n\n• first **bold**\n• second italic code\n\n1. one\n2. two\n\nCourse · ECTS · Average\n[00105](/course/00105) · 5 · 7.1\n00106 · 10 · 8.2\n");
+  assert.equal(plainText(answer).includes("|"), false);
+  assert.deepEqual(namedCourses(answer), ["00105"]);
+  assert.equal(plainMarkup("* a\n  * b\n+ c"), "• a\n  • b\n• c");
+  assert.equal(plainMarkup("### 1. **Best** choice ##"), "**1. Best choice**");
+  assert.equal(plainMarkup("a\n---\nb\n```python\nx = 1\n```\nc"), "a\nb\nx = 1\nc");
+  assert.equal(plainMarkup("|:--|--:|\nno table"), ":-- · --:\nno table");
+  // a bold link or heading is a link, not its signs
+  assert.deepEqual(segments("**[00105 Test](/course/00105)**\n"), [{ code: "00105", label: "00105 Test" }, { text: "\n" }]);
+  assert.deepEqual(segments("# [00105 Test](/course/00105)\n"), [{ code: "00105", label: "00105 Test" }, { text: "\n" }]);
+  // what only looks like it
+  for (const same of ["5 * 3 * 2 = 30", "C# and F#", "grade 7* of 12", "a | b", "-3 is a grade", "#1 of 20", "02105 - Algorithms", "<b>x</b> <img src=x>", "[x](https://evil.test/?d=1)"])
+    assert.equal(plainMarkup(`${same}\n`), `${same}\n`);
+});
+
+test("plainMarkup: signs that have only begun are not shown while an answer comes", () => {
+  for (const [soFar, shown] of [
+    ["Take *Algo", "Take Algo"],
+    ["Take *", "Take "],
+    ["Take **Algo", "Take Algo"],
+    ["Take **Algo*", "Take Algo"],
+    ["Take `02105", "Take 02105"],
+    ["a\n#", "a\n"],
+    ["a\n## Hea", "a\n**Hea**"],
+    ["a\n-", "a\n"],
+    ["a\n- b", "a\n• b"],
+    ["|", ""],
+    ["| Course | EC", "Course · EC"],
+    ["| Course | ECTS |\n|", "Course · ECTS"],
+    ["| Course | ECTS |\n|--", "Course · ECTS"],
+    ["| Course | ECTS |\n|---|---|\n| 02105 |", "Course · ECTS\n02105"],
+    ["a\n```py", "a"],
+  ])
+    assert.equal(plainMarkup(soFar), shown, soFar);
+  // letter by letter no sign of a table, a heading or code is ever shown
+  const answer = "## Two\n| *A* | `B` |\n|---|:-:|\n| **c** | d |\n* e\n";
+  for (let n = 1; n <= answer.length; n++) assert.doesNotMatch(plainText(answer.slice(0, n)), /[|#`*]|--/, answer.slice(0, n));
+});
+
 test("problem: quota, budget, busy, signed out and not configured each get their own message", () => {
   assert.equal(problem(429, "assistant_quota_exceeded"), "quota");
   assert.equal(problem(200, "assistant_budget_exhausted"), "budget"); // as an SSE error event
@@ -126,4 +170,33 @@ test("undoTarget: back past the assistant's newest run since the turn began, nev
   assert.equal(undoTarget(4, h([5, "web"], [4, "assistant"])), null); // the newest change isn't the assistant's
   assert.equal(undoTarget(4, h([4, "assistant"])), null); // nothing new: a request filed for approval
   assert.equal(undoTarget(4, null), null);
+});
+
+test("plainText and namedCourses: what is heard, and the courses that stand under the answer, each once", () => {
+  const text = "**Two** fit: [02105 Algorithms](/course/02105), [again](/course/02105) and [02450](/course/02450). [x](https://evil.test)";
+  assert.equal(plainText(text), "Two fit: 02105 Algorithms, again and 02450. [x](https://evil.test)");
+  assert.deepEqual(namedCourses(text), ["02105", "02450"]);
+  assert.deepEqual(namedCourses(text, 1), ["02105"]);
+  assert.deepEqual(namedCourses("02105 without a link"), []);
+});
+
+test("courseLine: one line with what is known, words only where they say something", () => {
+  const limits = [
+    { metric: "avg_grade", low_max: 7, high_min: 9, min_sample: 20, decimals: 1 },
+    { metric: "workload", low_max: 2.8, high_min: 3.6, min_sample: 20, decimals: 1 },
+  ];
+  const course = (avg, students, workload, votes, more = {}) => ({
+    ects: 7.5,
+    offered_periods: ["spring"],
+    slots: ["F5A"],
+    schedule_groups: [["F5A"]],
+    stats: { grade: { avg_grade: avg, students }, evaluations: { workload: { average: workload, votes } } },
+    ...more,
+  });
+  const line = (c, locale = "en") => courseLine(c, limits, dictionaries[locale].assistant.course, dictionaries[locale].assistant.times, locale === "da" ? "da-DK" : "en");
+  assert.equal(line(course(9.3, 100, 2.5, 100)), "7.5 ECTS, spring, Wed 8–12, average 9.3 High, light workload");
+  assert.equal(line(course(8, 100, 3, 100), "da"), "7,5 ECTS, forår, ons 8–12, gennemsnit 8,0, normal arbejdsbyrde");
+  assert.equal(line(course(9.3, 5, 2.5, 5)), "7.5 ECTS, spring, Wed 8–12, average 9.3"); // too few to say more
+  assert.equal(line(course(null, null, null, null, { offered_periods: ["jan"], slots: [], schedule_groups: [] })), "7.5 ECTS, January, 3 weeks");
+  assert.equal(line({ ects: null, offered_periods: [], slots: [], schedule_groups: [] }), "");
 });

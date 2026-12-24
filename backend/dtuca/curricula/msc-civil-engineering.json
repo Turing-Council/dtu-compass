@@ -1,0 +1,100 @@
+{
+  "programme_code": "msc-civil-engineering",
+  "name": "Civil Engineering",
+  "level": "MSc",
+  "total_ects": 120,
+  "intake_from": "2024-autumn",
+  "source_url": "https://www.dtu.dk/english/education/graduate/msc-programmes/civil-engineering/curriculum",
+  "spec_url": "https://student.dtu.dk/en/programme-specifications/master-of-science-in-engineering/civil-engineering",
+  "checked_on": "2026-12-24",
+  "bsc_cap_ects": 10,
+  "notes_untrusted": [
+    "The 38401, 38403 and 38405 courses (Facilitating Innovation in Multidisciplinary Teams) are an alternative to 38400, 38402 and 38404 only for students with advanced innovation competences. They are listed as eligible here; whether you qualify is not checked.",
+    "Take wide choice courses from at least two of the three groups; the planner does not check this. Group 1, building design, systems and performance: 12360, 12611, 34844, 41462, 41465, 41881, 41931. Group 2, geotechnics and marine: 12421, 12422, 12431, 12451, 41107, 41111, 41117, 41126, 12854. Group 3, materials and structures: 12612, 41237, 41528, 41808 or 41832, 41933, 41937, 41961, 41963, 41967, 41968, 41969, 41972.",
+    "Arctic Semester: 41881 or 12854 (15 ECTS each) can replace 41936 as the mandatory core competence course. Then 10 ECTS count there and the other 5 ECTS count as elective, and nothing counts in the wide choice. The planner does not do this: it still asks for 41936 and counts all 15 ECTS in the wide choice.",
+    "41808 and 41832 are listed as alternatives (one or the other). The planner does not check that you count only one of them.",
+    "Core competence courses beyond the three in the narrow choice count in the wide choice, where they are listed too.",
+    "Programme-specific courses beyond the 50 ECTS minimum count as electives.",
+    "Electives: any MSc course at DTU. Up to 10 ECTS may be bachelor-level courses (at DTU or at an equivalent level elsewhere). The specification also allows up to 10 ECTS of general engineering courses, but bachelor-level and general engineering courses together may not exceed 10 ECTS.",
+    "The master's thesis is 30 ECTS; 32.5 or 35 ECTS is also allowed. Since the total stays 120 ECTS, a larger thesis reduces the electives needed (derived, not stated on the page).",
+    "BEng-level courses cannot be taken by MSc students and do not count.",
+    "Not covered: the September 2023 and spring 2024 intakes (polytechnical foundation 5 ECTS and programme-specific 55 ECTS, and 38105 and 38107 as programme-specific courses) and earlier intakes."
+  ],
+  "categories": [
+    {
+      "kind": "foundation",
+      "min_ects": 10,
+      "groups": [
+        {
+          "id": "sustainability",
+          "label": "Quantitative sustainability",
+          "codes": ["12100", "12101", "12105", "12106"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one of the Quantitative methods to assess sustainability courses (5 ECTS)."
+        },
+        {
+          "id": "innovation",
+          "label": "Innovation in engineering",
+          "codes": ["38400", "38402", "38404", "38401", "38403", "38405"],
+          "also_before": {
+            "2026-autumn": ["42500", "42501", "42504", "42502", "42503", "42505"]
+          },
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one Innovation in Engineering course (5 ECTS). Students with advanced innovation competences may take Facilitating Innovation in Multidisciplinary Teams instead."
+        }
+      ]
+    },
+    {
+      "kind": "programme",
+      "min_ects": 50,
+      "groups": [
+        {
+          "id": "innovation-ii",
+          "label": "Innovation course II",
+          "codes": ["12250", "38102", "38106", "38108", "41636", "42014"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Innovation II course: choose one (5 ECTS)."
+        },
+        {
+          "id": "core-mandatory",
+          "label": "Core competence (mandatory)",
+          "codes": ["41936"],
+          "min_ects": 10,
+          "min_courses": 1,
+          "rule_text_untrusted": "Core competence, mandatory (10 ECTS). Arctic semester students can use 41881 or 12854 instead."
+        },
+        {
+          "id": "core",
+          "label": "Core competence: narrow choice",
+          "codes": ["12422", "12611", "12612", "41111", "41963", "41969"],
+          "min_courses": 3,
+          "rule_text_untrusted": "Core competence, narrow choice: choose three courses (15 ECTS)."
+        },
+        {
+          "id": "programme-specific",
+          "label": "Programme-specific courses: wide choice",
+          "codes": [
+            "12360", "12611", "34844", "41462", "41465", "41881", "41931", "12421", "12422", "12431",
+            "12451", "41107", "41111", "41117", "41126", "12854", "12612", "41237", "41528", "41808",
+            "41832", "41933", "41937", "41961", "41963", "41967", "41968", "41969", "41972"
+          ],
+          "also_before": {
+            "2025-autumn": ["41964"]
+          },
+          "rule_text_untrusted": "Wide choice: choose at least 20 ECTS from course groups 1, 2 and 3, with courses from at least two groups."
+        }
+      ]
+    },
+    {
+      "kind": "elective",
+      "min_ects": 30
+    },
+    {
+      "kind": "thesis",
+      "min_ects": 30
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # MSc programme rules in the planner (CAT-16)
 
-Status: draft plan, 2026-12-14. Reviewed once (an Opus subagent checked it against the code and DTU's pages) and revised. Nothing is built.
+Status: plan of 2026-12-14. Phases 0 to 6 are built, except the drift check, the draft generator and `includes` of phase 5. [Which programmes have rules](#coverage-2026-12-24), [how to add one](#adding-or-changing-a-programme).
 
 ## Goal
 
@@ -16,7 +16,7 @@ Each course in the plan also says which category it counts in. MSc comes first, 
 
 ## Facts this plan rests on (checked 2026-12-14)
 
-1. **The MSc shape is DTU-wide.** 120 ECTS: polytechnical foundation 10, programme-specific 50, electives 30, thesis 30. Source: dtu.dk/english/education/graduate/programme-structure.
+1. **The MSc shape is DTU-wide.** 120 ECTS: polytechnical foundation 10, programme-specific 50, electives 30, thesis 30. Source: dtu.dk/english/education/graduate/programme-structure. One exception, found later: Technology Entrepreneurship asks for 5 and 55.
    - The CSE programme specification adds three things:
      - the figures are minimums;
      - ECTS above a group's requirement count as electives;
@@ -95,6 +95,7 @@ Group(id, label, codes: [str], also_before: {Term: [str]},   # older-intake addi
   - the 38401 / 38403 / 38405 alternative is for students with "advanced innovation competences";
   - PhD courses;
   - general engineering courses.
+- **A group without a course for the intake is left out** (`groups_for`): a list only for older intakes asks a newer student for nothing.
 - **The model grows only when a programme being added needs it.**
 
 **`evaluate(plan, view, curriculum) -> Progress`**, greedy and deterministic:
@@ -140,9 +141,9 @@ Group(id, label, codes: [str], also_before: {Term: [str]},   # older-intake addi
 - **Files.** `backend/dtuca/curricula/<programme_code>.json`: the base lists plus `also_before` additions. They are written by hand from the specification and reviewed in a PR. A wrong rule would tell a student they're on track when they aren't, and the rules are prose, so we don't scrape them.
 - **Loading.** The api loads the files at start-up into an immutable map, and they deploy on merge (ADR-008). There is no table and no migration: ADR-005 already rejected release-bound storage for reviewed content because fixes then wait for a release.
 - **Checks.**
-  - CI validates each file against the domain model.
+  - CI validates each file against the domain model. It also plans 150 random sets of courses per file and intake and compares `evaluate` with an exact solver: when every rule can be met, `evaluate` must find it (`backend/tests/catalogue/test_curricula.py`). Two rules that ask for something may share courses as long as that holds.
   - The pipeline's validation report warns when a curriculum code is missing from the published release, and that programme is then hidden. Publishing never stops because of a hand-written file.
-- **Deferred until we cover several programmes:**
+- **Not built yet, and due now that many programmes are covered:**
   - a drift check that compares each `/curriculum` page's codes with the file;
   - a draft generator.
 
@@ -205,6 +206,32 @@ Thesis red is also close to the `error` colour.
 
 - **Option A (recommended).** Use DTU's colours, in the ring and its legend only. An ADR names the three exceptions. Separators and text labels carry the meaning. The colours are used nowhere else.
 - **Option B.** Draw the categories on the lilac ramp. This needs no exception, but loses the DTU recognition.
+
+## Coverage (2026-12-24)
+
+32 programmes have rules: 31 of the 34 MSc study lines in the catalogue, and Design and Innovation, which has no study line there. The five of phases 2 and 5 came first; the other 27 were written on 2026-12-24 from both pages of each programme and compared with them again by readers who had not written them. Writers and readers were AI agents, so the review by a person that phase 5 asks for is still open for these 27. Every course code in the files is in the current release.
+
+Without rules:
+
+| Programme | Why |
+|---|---|
+| Sustainable Energy | Stopped. Its page has no rules any more |
+| Transport and Logistics; Quantitative Biology and Disease Modelling | Stopped. The pages describe the 5/55 structure of September 2023 and spring 2024, which no file covers |
+| Arctic Engineering | The page asks for a mandatory course without giving its number, and its ECTS for 12852, 12853 and 41525 are not those of the course base. The planner would say wrong things |
+| Biomanufacturing | An Industry MSc over four years with a structure of its own |
+| Quantum Information Science; Business Administration and Bioentrepreneurship | No curriculum page at DTU |
+
+A plan without rules still works: the planner checks clashes, prerequisites and ECTS, and says that it does not know the rules.
+
+## Adding or changing a programme
+
+1. Read both of DTU's pages: the curriculum page and the programme specification (`source_url` and `spec_url` in the files). The specification also has the older intakes.
+2. Write `backend/dtuca/curricula/<study line code>.json`; a programme without a study line gets a code of the same form. The lists are those of today's intake. Courses that only count for students who started earlier go in `also_before`.
+3. `intake_from` is the first intake that the lists describe fully. Say in the last note who is not covered.
+4. Put narrower rules before wider ones, and the rule without a number ("the rest of the list") last. A course goes to the first rule that still needs it.
+5. What the fields cannot say goes in `notes_untrusted`, in one or two plain sentences each: the planner shows them under "Check yourself". When DTU's page is unclear, write what it says and what the planner does. Never guess.
+6. Ask `get_courses` for every code. One code that the release does not know hides the whole programme.
+7. Run `uv run pytest tests/catalogue/test_curricula.py` in `backend/`, set `checked_on`, and have somebody else compare the file with both pages.
 
 ## Phases (one or more PRs each, tests included; `just lint test` passes)
 

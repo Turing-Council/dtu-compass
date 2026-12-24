@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { type CourseMiss, readCourseMiss } from "@/lib/course-miss";
+import { isYear, readCoursePath, yearFromQuery } from "@/lib/course-path";
 import { splitLocale } from "@/lib/i18n";
 
 /** Routes the CDN caches (02-architecture §4.6): a nonce there would be shared by every viewer. */
 const CDN_CACHED = /^\/(course|templates|p)(\/|$)/;
-const YEAR = /^\d{4}-\d{4}$/;
 // Read here, not from lib/api/client: that module pulls the API client and React into the proxy bundle.
 const API_URL = process.env.API_URL || "http://localhost:8000";
 
@@ -39,7 +39,7 @@ function contentSecurityPolicy(nonce: string | null): string {
  * A cheap `detail=summary` call, made only on a CDN miss. Malformed codes and years are a miss without a call.
  */
 async function courseMiss(code: string, year: string | undefined): Promise<CourseMiss | null> {
-  if (!/^[A-Z0-9]{1,10}$/.test(code) || (year !== undefined && !YEAR.test(year))) return {};
+  if (!/^[A-Z0-9]{1,10}$/.test(code) || (year !== undefined && !isYear(year))) return {};
   const query = new URLSearchParams({ codes: code, detail: "summary" });
   if (year) query.set("academic_year", year);
   try {
@@ -64,9 +64,10 @@ const INTERNAL = ["x-nonce", "x-locale", "x-course-miss", "x-proxy-pass", "x-cli
  * Every request: sets the locale from the URL (`/da/…` is Danish; next.config.ts strips the prefix so the
  * same routes serve both languages) and the CSP (Next reads the nonce from the request header and puts it on
  * its own scripts; the root layout reads `x-nonce` for the theme script).
- * `/course/*`: `/course/xxxxx` is a random course (v1); lower-case codes redirect to the canonical upper-case
- * URL (CRS-01); a course or year that doesn't exist is rewritten to the course-not-found page with status 404
- * (a `notFound()` thrown from the page renders as an empty client-side error shell in Next 16, see docs/design/README.md).
+ * `/course/*` (its addresses: lib/course-path.ts): `/course/xxxxx` is a random course (v1); lower-case codes redirect to
+ * the canonical upper-case URL (CRS-01), an old `?year=` to that year's own address; a course or year that doesn't exist
+ * is rewritten to the course-not-found page with status 404 (a `notFound()` thrown from the page renders as an empty
+ * client-side error shell in Next 16, see docs/design/README.md).
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -102,11 +103,18 @@ export async function proxy(request: NextRequest) {
       url.pathname = [prefix, "course", code.toUpperCase(), ...rest].join("/");
       return NextResponse.redirect(url, 308);
     }
-    // Next's generated share image (/course/CODE/opengraph-image-<hash>) isn't a year: check the course only.
-    const year = rest[0]?.startsWith("opengraph-image") ? undefined : rest[0] || undefined;
-    const miss = rest.length <= 1 ? await courseMiss(code, year) : null;
-    if (miss) {
-      headers.set("x-course-miss", encodeURIComponent(JSON.stringify({ code, year: year ?? null, ...miss })));
+    const withYear = yearFromQuery(rest, request.nextUrl.searchParams.get("year"));
+    if (withYear) {
+      const url = request.nextUrl.clone();
+      url.pathname = [prefix, "course", code, ...withYear].join("/");
+      url.searchParams.delete("year");
+      return NextResponse.redirect(url, 308);
+    }
+    const at = readCoursePath(rest);
+    const miss = at && (await courseMiss(code, at.year));
+    if (!at) rewriteTo = `${prefix}/not-a-page`;
+    if (at && miss) {
+      headers.set("x-course-miss", encodeURIComponent(JSON.stringify({ code, year: at.year ?? null, ...miss })));
       headers.set("x-proxy-pass", PASS);
       rewriteTo = `${prefix}/course-not-found`;
     }

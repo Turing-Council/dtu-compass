@@ -306,6 +306,8 @@ class Plan(Base):
     template_kind: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list[str]] = mapped_column(TextArray, server_default="{}")
     ects_target: Mapped[int] = mapped_column(SmallInteger, server_default="30")
+    # What the plan holds besides courses (``domain.plan.Extras``, today the thesis); NULL: nothing.
+    extras_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     star_count: Mapped[int] = mapped_column(Integer, server_default="0")
     fork_count: Mapped[int] = mapped_column(Integer, server_default="0")
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -466,7 +468,7 @@ class PlanVersion(Base):
 
 class PendingApproval(Base):
     """AGT-08: an owner-approval action an agent asked for. ``change_json`` is the whole requested
-    change (visibility / share_grades / reset_link, or an ``edit``'s ops), applied only by
+    change (an ``edit``'s ops; in rows from before ADR-017 also sharing), applied only by
     ``decide_approval`` (the owner in the web app, or an agent after asking, ADR-013). ``decision``
     ``stale``: an
     approved ``edit`` that no longer applied to the plan, so nothing changed."""

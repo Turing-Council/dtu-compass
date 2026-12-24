@@ -1,9 +1,12 @@
+from datetime import date
+
 import pytest
 
 from dtuca.domain.terms import (
     Period,
     Term,
     academic_year_terms,
+    next_term,
     parse_academic_year,
     parse_term,
     realign_year,
@@ -34,9 +37,19 @@ def test_term_comparison_with_other_type_raises() -> None:
         _ = Term(2027, Period.AUTUMN) < 3
 
 
-@pytest.mark.parametrize("raw", ["2027-winter", "27-autumn", "autumn", ""])
+@pytest.mark.parametrize(
+    "raw", ["2027-winter", "27-autumn", "autumn", "", "0000-spring", "0999-jan"]
+)
 def test_parse_term_rejects_malformed(raw: str) -> None:
     assert parse_term(raw) is None
+
+
+def test_every_accepted_term_can_be_read_again() -> None:
+    """What is stored is ``str(term)``: a plan with a term nobody can read is lost."""
+    for year in range(10_000):
+        for period in Period:
+            if t := parse_term(f"{year:04d}-{period}"):
+                assert parse_term(str(t)) == t
 
 
 def test_parse_term_is_lenient_about_case_and_space() -> None:
@@ -161,3 +174,20 @@ def test_semester_index_counts_semesters() -> None:
     a, b = parse_term("2027-autumn"), parse_term("2028-spring")
     assert a is not None and b is not None
     assert semester_index(b) - semester_index(a) == 1
+
+
+@pytest.mark.parametrize(
+    ("day", "term"),
+    [
+        ("2026-12-24", "2027-jan"),
+        ("2027-01-01", "2027-spring"),  # January has begun
+        ("2027-02-15", "2027-jun"),
+        ("2027-05-31", "2027-jun"),
+        ("2027-06-01", "2027-jul"),
+        ("2027-07-20", "2027-aug"),
+        ("2027-08-31", "2027-autumn"),
+        ("2027-09-01", "2028-jan"),
+    ],
+)
+def test_the_next_term_is_the_first_that_has_not_begun(day: str, term: str) -> None:
+    assert str(next_term(date.fromisoformat(day))) == term

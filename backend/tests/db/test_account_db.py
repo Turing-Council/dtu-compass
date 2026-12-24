@@ -162,7 +162,7 @@ def test_delete_anonymises_the_chosen_shared_plans_and_deletes_everything_else(
         assert (plan.owner_id, plan.visibility, plan.share_grades) == (None, "public", False)
         assert plan.template_kind is None
         items = s.scalars(select(m.PlanItem).where(m.PlanItem.plan_id == plan.id)).all()
-        assert [(i.course_code, i.grade) for i in items] == [("01001", None)]
+        assert [(i.course_code, i.grade, i.status) for i in items] == [("01001", None, "planned")]
         versions = s.scalars(select(m.PlanVersion).where(m.PlanVersion.plan_id == plan.id)).all()
         assert [(v.version, v.actor_user_id, v.actor_kind, v.message) for v in versions] == [
             (1, None, "web", None),
@@ -170,6 +170,7 @@ def test_delete_anonymises_the_chosen_shared_plans_and_deletes_everything_else(
         ]  # the audit trail, without the person or the free text written with it
         assert versions[1].items_json[0] | {"grade": None} == versions[1].items_json[0]
         assert versions[1].items_json[0]["code"] == "01001"
+        assert versions[1].items_json[0]["status"] == "planned"  # as in a link without status
         assert not s.scalars(select(m.PendingApproval)).all()
         assert not s.scalars(select(m.WebSession)).all()
         assert not s.scalars(select(m.PersonalToken).where(m.PersonalToken.name == "agent")).all()

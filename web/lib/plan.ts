@@ -14,7 +14,11 @@ export type Item = {
   grade?: number | null;
   suggested?: boolean;
 };
-export type Plan = {
+/** The master's thesis (PLAN-13): the semester it starts in, and 30, 32.5 or 35 ECTS. */
+export type Thesis = { start_term: string; ects: 30 | 32.5 | 35 };
+/** What a plan holds besides courses, as the api's `PlanExtras`: a key is there only when the plan has one. */
+export type Extras = { thesis?: Thesis | null };
+export type Plan = Extras & {
   title: string;
   programme?: string | null;
   start_term: string;
@@ -30,14 +34,15 @@ export type Store = { v: 1; active: string | null; plans: LocalPlan[] };
 
 export const KEY = "plans";
 export const BACKUP_KEY = "plans-backup"; // data we couldn't read, or are about to drop, is kept here first
-export const DELETED_KEY = "plans-deleted"; // the last deleted plan's store, in its own slot
+export const DELETED_KEY = "plans-deleted"; // only read to remove it: before 2027 the last deleted or discarded plan
 export const MAX_PLANS = 5;
 export const MAX_VERSIONS = 50;
 export const MAX_ITEMS = 100;
 export const STATUSES: readonly Status[] = ["planned", "enrolled", "passed", "failed"];
 export const GRADES: readonly number[] = [12, 10, 7, 4, 2, 0, -3];
+export const THESIS_ECTS: readonly Thesis["ects"][] = [30, 32.5, 35];
 export const PERIODS = ["autumn", "jan", "spring", "jun", "jul", "aug"] as const;
-export const TERM = /^(\d{4})-(autumn|jan|spring|jun|jul|aug)$/;
+export const TERM = /^([1-9]\d{3})-(autumn|jan|spring|jun|jul|aug)$/;
 const CODE = /^[A-Z0-9]{1,10}$/;
 const ITEM_ID = /^[\w-]{1,32}$/; // as the api's item ids (an agent's may be longer than ours)
 const MAX_SPAN = 6; // the api's limit: a longer span is left out, so the course's own is used
@@ -100,6 +105,7 @@ export function termAt(now: Date): string {
  * academic year. July and August only when asked for (`summer`) or when an item uses them.
  */
 export function timeline(plan: Plan, ends: string[], until?: string | null, summer?: boolean): string[] {
+  if (plan.thesis) ends = [...ends, plan.thesis.start_term];
   const first = ordinal(plan.start_term);
   let last = Math.max(first + (period(plan.start_term) === "autumn" ? 3 : 1), ...ends.map(ordinal).filter((n) => !Number.isNaN(n)), until ? ordinal(until) : -Infinity);
   if (summer && last % 6 >= 2) last = Math.floor(last / 6) * 6 + 5; // through August of that year
@@ -116,6 +122,13 @@ export function timeline(plan: Plan, ends: string[], until?: string | null, summ
 // --- validation of untrusted plan data (localStorage, imports, links) ------------------------
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) : "");
+
+/** The extras in untrusted plan JSON: only the keys that hold something valid, so a plan without any is as before. */
+export function cleanExtras(raw: Extras | Record<string, unknown>): Extras {
+  const t = raw.thesis as Partial<Record<keyof Thesis, unknown>> | null | undefined;
+  const start = typeof t?.start_term === "string" ? t.start_term.trim().toLowerCase() : "";
+  return TERM.test(start) && isMain(start) && THESIS_ECTS.includes(t?.ects as Thesis["ects"]) ? { thesis: { start_term: start, ects: t!.ects as Thesis["ects"] } } : {};
+}
 
 /** A plan from untrusted JSON (storage, a file, a link), cleaned; null when it isn't a plan at all. */
 export function cleanPlan(raw: unknown): Plan | null {
@@ -141,8 +154,9 @@ export function cleanPlan(raw: unknown): Plan | null {
   }
   const startRaw = typeof r.start_term === "string" ? r.start_term.trim().toLowerCase() : "";
   const earliest = items.map((i) => i.start_term).sort((a, b) => ordinal(a) - ordinal(b))[0];
-  const start = TERM.test(startRaw) ? startRaw : earliest;
-  if (!start) return null; // no start and no items: nothing to place on a timeline
+  const extras = cleanExtras(r);
+  const start = TERM.test(startRaw) ? startRaw : (earliest ?? extras.thesis?.start_term);
+  if (!start) return null; // no start, no items and no thesis: nothing to place on a timeline
   const target = Number(r.ects_target);
   return {
     title: text(r.title, 120),
@@ -150,6 +164,7 @@ export function cleanPlan(raw: unknown): Plan | null {
     start_term: start,
     ects_target: Number.isFinite(target) && target >= 1 && target <= 100 ? Math.round(target * 2) / 2 : 30, // the api's range
     items,
+    ...extras,
   };
 }
 
@@ -165,7 +180,7 @@ function nextId(taken: Iterable<string>): string {
 /** A fresh item id for `plan` (i1, i2, … like validate_plan's own). */
 export const newItemId = (plan: Plan) => nextId(plan.items.map((i) => i.item_id));
 
-/** The plan without grades: what links and JSON exports carry (PLAN-01). */
+/** The plan without grades: what checks and JSON exports carry (PLAN-01). */
 export function stripGrades(plan: Plan): Plan {
   return {
     ...plan,
@@ -178,8 +193,23 @@ export function stripGrades(plan: Plan): Plan {
 }
 
 /**
+ * The plan as a copy of someone else's starts (SHR-03): every course planned, no grades. A failed attempt goes when the
+ * course is in the plan again, because the double would tell that it was failed. `suggested` and the thesis stay.
+ * Numbered afresh, because a gap in the ids would tell it too. As the api's `without_results`.
+ */
+export function asCopy(plan: Plan): Plan {
+  const kept = plan.items.filter((i, n) => i.status !== "failed" || !plan.items.some((o, m) => o.code === i.code && (o.status !== "failed" || m > n)));
+  return { ...plan, items: stripGrades({ ...plan, items: kept }).items.map((i, n) => ({ ...i, item_id: `i${n + 1}`, status: "planned" })) };
+}
+
+/** What the owner puts in a link besides the plan itself (SHR-01), both off unless they turn it on. */
+export type LinkChoices = { status?: boolean; grades?: boolean };
+/** The plan as a link with these choices holds it. Grades bring the status with them, as in make_plan_link. */
+export const forLink = (plan: Plan, { status, grades }: LinkChoices = {}): Plan => (grades ? plan : status ? stripGrades(plan) : asCopy(plan));
+
+/**
  * The edit_plan ops that put a local plan's grades back on its account copy: create_plan(from_plan_json) refuses
- * grades (a link or an agent's JSON must never carry them), so a signed-in import sends the plan without them and
+ * grades (an agent's JSON must never carry them), so a signed-in import sends the plan without them and
  * then this one batch (PLAN-01). Item ids are kept by create_plan, so they still match.
  */
 export const gradeOps = (plan: Plan) =>
@@ -187,7 +217,8 @@ export const gradeOps = (plan: Plan) =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** A same-origin POST of a signed-in tool: its JSON answer, or null when it failed. */
-export type PostTool = (path: "/api/v1/create_plan" | "/api/v1/edit_plan", body: object) => Promise<Record<string, unknown> | null>;
+/** Whether a plan was kept in the account; "signedOut": the session ended, so trying again can't work. */
+export type Kept = boolean | "signedOut";
 
 /**
  * Imports a local plan into the signed-in account (PLAN-01): create_plan without grades, then the grades in one
@@ -197,18 +228,19 @@ export type PostTool = (path: "/api/v1/create_plan" | "/api/v1/edit_plan", body:
  * shortcut: a create_plan whose answer is lost still leaves the local plan without `account_id`, so a retry makes a
  * second account plan; an idempotency key on create_plan would close that.
  */
-export async function importToAccount(local: LocalPlan, title: string, post: PostTool): Promise<{ accountId: string | null; done: boolean }> {
+export async function importToAccount(local: LocalPlan, title: string, call: ToolCall): Promise<{ accountId: string | null; done: Kept }> {
   const plan = current(local);
   let accountId = local.account_id ?? null;
   if (!accountId) {
     // An account plan's target is whole ECTS (create_plan refuses 22.5).
-    const made = await post("/api/v1/create_plan", { title, from_plan_json: { ...stripGrades(plan), ects_target: Math.round(plan.ects_target) } });
-    if (typeof made?.plan_id !== "string") return { accountId: null, done: false };
-    accountId = made.plan_id;
+    const made = await call("/api/v1/create_plan", { title, from_plan_json: { ...stripGrades(plan), ects_target: Math.round(plan.ects_target) } });
+    if (made.status !== 200 || typeof made.body?.plan_id !== "string") return { accountId: null, done: made.status === 401 && "signedOut" };
+    accountId = made.body.plan_id;
   }
   const ops = gradeOps(plan);
-  const done = !ops.length || !!(await post("/api/v1/edit_plan", { plan_id: accountId, ops }));
-  return { accountId, done };
+  if (!ops.length) return { accountId, done: true };
+  const graded = await call("/api/v1/edit_plan", { plan_id: accountId, ops });
+  return { accountId, done: graded.status === 401 ? "signedOut" : graded.status === 200 };
 }
 
 // --- account plans in the planner (signed in; 02-architecture §3.2, §6) ------------------------
@@ -216,38 +248,38 @@ export async function importToAccount(local: LocalPlan, title: string, post: Pos
 /** A plan in get_me's list. */
 export type AccountSummary = { plan_id: string; title_untrusted: string };
 /** An open account plan: the plan as the account has it (`version`), open requests and who changed it last. */
-export type AccountPlan = { id: string; version: number; plan: Plan; pending: string[]; by: "assistant" | "mcp" | null };
+export type AccountPlan = { id: string; version: number; plan: Plan; pending: { id: string; action: unknown }[]; by: "assistant" | "mcp" | null };
 
-/** One entry of the plan switcher: local plans first, then the account's (`key` "acct:<id>"), each labelled by where it lives. */
-export const planChoices = (local: LocalPlan[], account: AccountSummary[]) => [
-  ...local.map((p) => ({ key: p.id, title: current(p).title, account: false })),
-  ...account.map((p) => ({ key: `acct:${p.plan_id}`, title: p.title_untrusted, account: true })),
+/** One entry of the plan switcher: local plans first, then the account's (`key` "acct:<id>"), each labelled by where it lives. `untitled`: the words for a plan without a name. */
+export const planChoices = (local: LocalPlan[], account: AccountSummary[], untitled: string) => [
+  ...local.map((p) => ({ key: p.id, title: current(p).title || untitled, account: false })),
+  ...account.map((p) => ({ key: `acct:${p.plan_id}`, title: p.title_untrusted || untitled, account: true })),
 ];
 
 /**
  * get_plan(history=true)'s answer as the planner's plan (grades included: the owner's own, PLAN-03); null when it
- * isn't one. `pending`: open approval ids (AGT-08). `by`: who made the newest version, when not the student in the web.
+ * isn't one. `pending`: the open requests (AGT-08). `by`: who made the newest version, when not the student in the web.
  */
 export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
   if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown> & { history?: { actor_kind?: unknown }[]; pending_approvals?: { approval_id?: unknown }[] };
+  const r = raw as Record<string, unknown> & { history?: { actor_kind?: unknown }[]; pending_approvals?: { approval_id?: unknown; action?: unknown }[] };
   const items = Array.isArray(r.items) ? r.items : [];
   // An account plan may have no start term: the earliest item's, or the coming one for an empty plan.
-  const plan = cleanPlan({ title: r.title_untrusted, programme: r.programme_untrusted, start_term: r.start_term ?? (items.length ? null : defaultStart(now)), ects_target: r.ects_target, items });
+  const plan = cleanPlan({ title: r.title_untrusted, programme: r.programme_untrusted, start_term: r.start_term ?? (items.length ? null : defaultStart(now)), ects_target: r.ects_target, items, thesis: r.thesis });
   if (typeof r.plan_id !== "string" || !Number.isInteger(r.version) || !plan) return null;
   const by = r.history?.[0]?.actor_kind;
   return {
     id: r.plan_id,
     version: r.version as number,
     plan,
-    pending: (r.pending_approvals ?? []).map((a) => a.approval_id).filter((a): a is string => typeof a === "string" && UUID.test(a)),
+    pending: (r.pending_approvals ?? []).flatMap((a) => (typeof a.approval_id === "string" && UUID.test(a.approval_id) ? [{ id: a.approval_id, action: a.action }] : [])),
     by: by === "assistant" || by === "mcp" ? by : null,
   };
 }
 
 /**
  * The edit_plan ops that turn the account's `saved` plan into `next`: changed title, target, programme or first term, then the whole item list
- * (item ids kept; a span over the api's limit left out). An empty title is never sent (the api refuses it).
+ * (item ids kept; a span over the api's limit left out), then the thesis. An empty title is never sent (the api refuses it).
  */
 export function accountOps(saved: Plan, next: Plan): object[] {
   const meta = {
@@ -258,7 +290,13 @@ export function accountOps(saved: Plan, next: Plan): object[] {
     ...(next.start_term !== saved.start_term ? { start_term: next.start_term } : {}),
   };
   const items = JSON.stringify(next.items) === JSON.stringify(saved.items) ? null : next.items.map(({ span_periods, ...i }) => (span_periods != null && span_periods <= MAX_SPAN ? { ...i, span_periods } : i));
-  return [...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []), ...(items ? [{ type: "replace_items", items }] : [])];
+  const { thesis } = next;
+  const moved = thesis?.start_term !== saved.thesis?.start_term || thesis?.ects !== saved.thesis?.ects;
+  return [
+    ...(Object.keys(meta).length ? [{ type: "set_meta", ...meta }] : []),
+    ...(items ? [{ type: "replace_items", items }] : []),
+    ...(moved ? [thesis ? { type: "set_thesis", ...thesis } : { type: "remove_thesis" }] : []),
+  ];
 }
 
 /** A same-origin POST of a signed-in tool: the status (0 when offline), the JSON answer and any Retry-After (seconds). */
@@ -345,20 +383,31 @@ export function addCourse(store: Store, planId: string | null, code: string, ter
   return { store: { ...next, active: updated.id, plans: next.plans.map((p) => (p.id === updated.id ? updated : p)) }, planId: updated.id, created };
 }
 
-/** The first of the next twelve terms (from `defaultStart`, or `from` if later) the course runs in, by its offered periods; that start if none. */
+/** The terms a course can still be taken in: twelve from the first that has not begun, 3-week periods too, but never before `from` (a plan's first term). */
+export function comingTerms(now: Date, from?: string): string[] {
+  const next = addTerms(termAt(now), 1);
+  const start = from && ordinal(from) > ordinal(next) ? from : next;
+  return Array.from({ length: 12 }, (_, n) => addTerms(start, n));
+}
+
+/** The first coming term the course runs in, by its offered periods; the first autumn or spring when DTU names none. */
 export function nextOfferedTerm(periods: string[], now: Date, from?: string): string {
-  const coming = defaultStart(now);
-  const start = from && ordinal(from) > ordinal(coming) ? from : coming; // never before `from` (a plan's first term)
-  return Array.from({ length: 12 }, (_, n) => addTerms(start, n)).find((t) => periods.includes(period(t))) ?? start;
+  const terms = comingTerms(now, from);
+  return terms.find((t) => periods.includes(period(t))) ?? terms.find(isMain)!;
 }
 
 export const undo = (p: LocalPlan): LocalPlan => (canUndo(p) ? { ...p, cursor: p.cursor - 1 } : p);
 export const redo = (p: LocalPlan): LocalPlan => (canRedo(p) ? { ...p, cursor: p.cursor + 1 } : p);
 
-/** "Restore version N" (PLAN-10): a copy of that version becomes the newest one, so nothing is lost. */
+/**
+ * "Go back to this" (PLAN-10): a copy of that version becomes the newest one. Nothing is lost: what was undone stays, before
+ * the version that was open, so Undo goes to that one.
+ */
 export function restore(p: LocalPlan, index: number, label: string, now: number): LocalPlan {
   const v = p.versions[index];
-  return v ? commit(p, v.plan, label, now) : p;
+  if (!v) return p;
+  const versions = [...p.versions.slice(0, p.cursor), ...p.versions.slice(p.cursor + 1), p.versions[p.cursor], { plan: v.plan, label, at: now }].slice(-MAX_VERSIONS);
+  return { ...p, versions, cursor: versions.length - 1 };
 }
 
 export const emptyStore = (): Store => ({ v: 1, active: null, plans: [] });
@@ -417,13 +466,67 @@ export function parseStore(raw: string | null): { store: Store; unreadable: bool
   return { store: { v: 1, active, plans }, unreadable, dropped: dropped && !unreadable };
 }
 
-/** Keeps `raw` in `key` (one slot each, the latest). False when storage refuses. */
-export function backup(storage: Pick<Storage, "setItem">, raw: string, key = BACKUP_KEY): boolean {
+/**
+ * What another tab saved (`theirs`), with the open plan of this tab and nothing of `mine` lost: a version that is on this
+ * screen and that the other tab never saw is kept in the plan's history, the newest one is shown. Both tabs come to the
+ * same result, so they do not answer each other. `changed`: the open plan looks different now; `kept`: it holds a version
+ * of this tab that is no longer the one shown.
+ */
+export function mergeStore(mine: Store, theirs: Store): { store: Store; changed: boolean; kept: boolean } {
+  const same = (a: Version, b: Version) => a.at === b.at && a.label === b.label;
+  let kept = false;
+  const plans = theirs.plans.map((p) => {
+    const old = mine.plans.find((x) => x.id === p.id);
+    const shown = old?.versions[old.cursor];
+    if (!shown || p.versions.some((v) => same(v, shown))) return p;
+    const now = p.versions[p.cursor];
+    const upTo = p.versions.slice(0, p.cursor);
+    const [first, last] = shown.at > now.at || (shown.at === now.at && shown.label > now.label) ? [now, shown] : [shown, now];
+    if (p.id === mine.active && last === now) kept = true;
+    const versions = [...upTo, first, last].slice(-MAX_VERSIONS);
+    return { ...p, versions, cursor: versions.length - 1 };
+  });
+  const active = plans.some((p) => p.id === mine.active) ? mine.active : theirs.active;
+  const shownIn = (s: Store) => {
+    const p = s.plans.find((x) => x.id === active);
+    return p && p.versions[p.cursor];
+  };
+  const store = { ...theirs, active, plans };
+  const [was, is] = [shownIn(mine), shownIn(store)];
+  return { store, changed: !!mine.active && (active !== mine.active || !was || !is || !same(was, is)), kept };
+}
+
+/** Keeps a store that could not be read (one slot, the latest). False when storage refuses. */
+export function backup(storage: Pick<Storage, "setItem">, raw: string): boolean {
   try {
-    storage.setItem(key, raw);
+    storage.setItem(BACKUP_KEY, raw);
     return true;
   } catch {
     return false;
+  }
+}
+
+/** A deleted plan is gone: empties the copy that earlier versions kept. Only when there is one, so nothing is written otherwise. */
+export function forgetDeleted(storage: Pick<Storage, "getItem" | "removeItem">): void {
+  try {
+    if (storage.getItem(DELETED_KEY) !== null) storage.removeItem(DELETED_KEY);
+  } catch {
+    // storage blocked: nothing is kept there either
+  }
+}
+
+/** Facts of the plans' courses (title, slots) kept for reading a plan offline. */
+export const COURSES_KEY = "plan-courses";
+
+/** After a deletion: the kept facts name no course that is in none of the plans left (nor in their earlier versions). */
+export function forgetCourses(storage: Pick<Storage, "getItem" | "setItem" | "removeItem">, left: readonly LocalPlan[]): void {
+  const codes = new Set(left.flatMap((p) => p.versions.flatMap((v) => v.plan.items.map((i) => i.code))));
+  try {
+    const kept = Object.entries(JSON.parse(storage.getItem(COURSES_KEY) ?? "{}") ?? {}).filter(([code]) => codes.has(code));
+    if (kept.length) storage.setItem(COURSES_KEY, JSON.stringify(Object.fromEntries(kept)));
+    else storage.removeItem(COURSES_KEY);
+  } catch {
+    // storage blocked, or a broken cache: the next answer writes it anew
   }
 }
 
@@ -527,14 +630,17 @@ async function inflate(bytes: Uint8Array, format: "deflate" | "deflate-raw"): Pr
   return new TextDecoder().decode(await new Blob(chunks as BlobPart[]).arrayBuffer());
 }
 
-/** A pasted plan link or plan JSON (an export of this planner, or an agent's `plan_json`). */
+/** Whether pasted text is a plan link (or its `v1.…` part) rather than plan JSON or a studieplan. */
+export const isPlanLink = (input: string) => /(^|#)v1\./.test(input.trim()) && !input.trim().startsWith("{");
+
+/**
+ * A pasted plan link or plan JSON (an export of this planner, or an agent's `plan_json`), as it was written: a link
+ * holds the status and grades its owner put in it (SHR-01). A plan added from a link goes through `asCopy`.
+ */
 export async function readImport(input: string): Promise<Plan | null> {
   const s = input.trim();
   if (!s) return null;
-  if (/(^|#)v1\./.test(s) && !s.startsWith("{")) {
-    const linked = await decodeLink(s);
-    return linked && stripGrades(linked); // a link never carries grades (PLAN-01): drop any a crafted one has
-  }
+  if (isPlanLink(s)) return decodeLink(s);
   try {
     const data = JSON.parse(s);
     return cleanPlan(data?.plan_json ?? data); // also accepts get_shared_plan's and validate_plan's wrappers

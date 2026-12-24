@@ -1,6 +1,7 @@
 """Schema rules of 02-architecture §5 / AGT-09: flat inputs that pass OpenAI strict mode."""
 
 import json
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -61,13 +62,19 @@ def test_inputs_are_flat(d: reg.ToolDef) -> None:
             assert node["additionalProperties"] is False
     # Shape: the root holds scalars, scalar lists, one object level (the shared filter, a plan)
     # and lists of flat objects (plan items, groups, ops); a flat object holds scalars and
-    # scalar lists only; a one-level object may also hold lists of flat objects.
+    # scalar lists only; a one-level object may also hold lists of flat objects, and a plan its one
+    # flat `thesis` object or null (PLAN-13).
     for prop in schema["properties"].values():
         for sub in prop.get("anyOf", [prop]):
             sub = resolve(schema, sub)
             if sub.get("type") == "object":
-                for inner in sub["properties"].values():
+                for name, inner in sub["properties"].items():
                     inner = resolve(schema, inner)
+                    if name == "thesis":
+                        thesis = next(x for x in inner["anyOf"] if x != _NULL)
+                        flat = resolve(schema, thesis)["properties"].values()
+                        assert all(_is_scalar_or_scalars(schema, p) for p in flat)
+                        continue
                     if inner.get("type") == "array" and _is_object(schema, inner["items"]):
                         flat = resolve(schema, inner["items"])["properties"].values()
                         assert all(_is_scalar_or_scalars(schema, p) for p in flat)
@@ -85,6 +92,29 @@ def test_inputs_are_flat(d: reg.ToolDef) -> None:
                     inner = resolve(schema, next(x for x in flat[k]["anyOf"] if x != _NULL))
                     inner_props = resolve(schema, inner["items"])["properties"].values()
                     assert all(_is_scalar_or_scalars(schema, p) for p in inner_props)
+
+
+def closed_objects(node: Any, path: str = "$") -> Iterator[str]:
+    """Where a schema says ``additionalProperties: false``: any depth, ``$defs`` included."""
+    if isinstance(node, dict):
+        if node.get("additionalProperties") is False:
+            yield path
+        for k, v in node.items():
+            yield from closed_objects(v, f"{path}.{k}")
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from closed_objects(v, f"{path}[{i}]")
+
+
+@pytest.mark.parametrize("d", TOOLS, ids=lambda d: d.name)
+def test_published_outputs_are_open_for_new_fields(d: reg.ToolDef) -> None:
+    """A connected MCP client checks answers against the schema it read when it connected."""
+    assert list(closed_objects(d.output_schema())) == []
+
+
+def test_open_outputs_keep_the_value_type_of_a_map() -> None:
+    props = reg.REGISTRY.tools["validate_plan"].output_schema()["properties"]
+    assert props["issue_counts"]["additionalProperties"] == {"type": "integer"}
 
 
 @pytest.mark.parametrize("d", TOOLS, ids=lambda d: d.name)

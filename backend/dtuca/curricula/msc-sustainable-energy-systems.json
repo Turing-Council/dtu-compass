@@ -1,0 +1,111 @@
+{
+  "programme_code": "msc-sustainable-energy-systems",
+  "name": "Sustainable Energy Systems",
+  "level": "MSc",
+  "total_ects": 120,
+  "intake_from": "2024-autumn",
+  "source_url": "https://www.dtu.dk/english/education/graduate/msc-programmes/sustainable-energy-systems/curriculum",
+  "spec_url": "https://student.dtu.dk/en/programme-specifications/master-of-science-in-engineering/sustainable-energy-systems",
+  "checked_on": "2026-12-24",
+  "bsc_cap_ects": 10,
+  "notes_untrusted": [
+    "The 38401, 38403 and 38405 courses (Facilitating Innovation in Multidisciplinary Teams) are an alternative to 38400, 38402 and 38404 only for students with advanced innovation competences. They are listed as eligible here; whether you qualify is not checked.",
+    "41636 Design for Circular Economy may replace the 12100-series course in the polytechnical foundation. It does not count as Innovation II. DTU says so for intakes from September 2025, and does not say how it counted before.",
+    "Digital skills: you must take one course from at least two of four groups, which the planner does not check. Machine learning and statistical learning: 02452, 02582, 02417. Scientific programming and computational tools: 02476, 46120, 02807. Mathematical modelling and optimization: 42112, 42114, 02612. Applied digital skills in energy systems: 46755, 46765, 46750, 46500, 41417.",
+    "Technology-specific and digital skills courses beyond what those two groups ask for count towards the wide range courses.",
+    "The page lists 02180, 02431, 02619, 41464, 42001 (before September 2026) and 02418, 02450, 02465, 41467 (before September 2025) as programme-specific for earlier intakes, but not in which group they count. Here they count among the wide range courses.",
+    "Programme-specific courses beyond the 50 ECTS minimum count as electives.",
+    "Electives: any MSc course at DTU, including special courses. Up to 10 ECTS may be bachelor-level courses (at DTU or at an equivalent level elsewhere). The specification also allows up to 10 ECTS of general engineering courses, but bachelor-level and general engineering courses together may not exceed 10 ECTS.",
+    "The master's thesis is 30 ECTS; 32.5 or 35 ECTS is also allowed. Since the total stays 120 ECTS, a larger thesis reduces the electives needed (derived, not stated on the page).",
+    "BEng-level courses cannot be taken by MSc students and do not count.",
+    "Not covered: intakes before September 2024. The specification gives no separate rules for the September 2023 and spring 2024 intakes."
+  ],
+  "categories": [
+    {
+      "kind": "foundation",
+      "min_ects": 10,
+      "groups": [
+        {
+          "id": "sustainability",
+          "label": "Quantitative sustainability",
+          "codes": ["12100", "12101", "12105", "12106", "41636"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one of the Quantitative methods to assess sustainability courses (5 ECTS). 41636 Design for Circular Economy can be taken as an alternative."
+        },
+        {
+          "id": "innovation",
+          "label": "Innovation in engineering",
+          "codes": ["38400", "38402", "38404", "38401", "38403", "38405"],
+          "also_before": {
+            "2026-autumn": ["42500", "42501", "42504", "42502", "42503", "42505"]
+          },
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one Innovation in Engineering course (5 ECTS). Students with advanced innovation competences may take Facilitating Innovation in Multidisciplinary Teams instead."
+        }
+      ]
+    },
+    {
+      "kind": "programme",
+      "min_ects": 50,
+      "groups": [
+        {
+          "id": "innovation-ii",
+          "label": "Innovation course II",
+          "codes": ["38102", "42014", "42015", "42016"],
+          "min_courses": 1,
+          "rule_text_untrusted": "Innovation II (5 ECTS): select at least one of these courses."
+        },
+        {
+          "id": "core",
+          "label": "Core competence (mandatory)",
+          "codes": ["46205", "46740", "46770"],
+          "min_courses": 3,
+          "rule_text_untrusted": "Core competence, mandatory (15 ECTS): these three courses are compulsory."
+        },
+        {
+          "id": "technology",
+          "label": "Core competence: technology-specific",
+          "codes": ["34552", "41418", "41468", "46200", "46745", "47301", "47330", "47334"],
+          "min_courses": 1,
+          "rule_text_untrusted": "Core competence, technology-specific (5 ECTS): choose at least one of these courses."
+        },
+        {
+          "id": "digital-skills",
+          "label": "Core competence: digital skills",
+          "codes": [
+            "02452", "02582", "02417", "02476", "46120", "02807", "42112", "42114", "02612", "46755",
+            "46765", "46750", "46500", "41417"
+          ],
+          "min_ects": 10,
+          "rule_text_untrusted": "Core competence, digital skills: choose at least 10 ECTS, with one course from at least two of the four thematic groups."
+        },
+        {
+          "id": "wide-range",
+          "label": "Programme-specific courses: wide range",
+          "codes": [
+            "02421", "02435", "02456", "02477", "02517", "02611", "02613", "12362", "12611", "41462",
+            "41465", "41466", "41469", "42014", "42015", "42016", "42136", "42879", "46705", "34552",
+            "41418", "41468", "46200", "46745", "47301", "47330", "47334", "02452", "02582", "02417",
+            "02476", "46120", "02807", "42112", "42114", "02612", "46755", "46765", "46750", "46500",
+            "41417"
+          ],
+          "also_before": {
+            "2026-autumn": ["02180", "02431", "02619", "41464", "42001"],
+            "2025-autumn": ["02418", "02450", "02465", "41467"]
+          },
+          "rule_text_untrusted": "Wide range: choose at least 15 ECTS from these courses. Digital skills and technology-specific courses also count here if they are not already counted in those groups."
+        }
+      ]
+    },
+    {
+      "kind": "elective",
+      "min_ects": 30
+    },
+    {
+      "kind": "thesis",
+      "min_ects": 30
+    }
+  ]
+}

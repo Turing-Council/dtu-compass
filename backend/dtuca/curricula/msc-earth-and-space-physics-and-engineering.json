@@ -1,0 +1,128 @@
+{
+  "programme_code": "msc-earth-and-space-physics-and-engineering",
+  "name": "Earth and Space Physics and Engineering",
+  "level": "MSc",
+  "total_ects": 120,
+  "intake_from": "2024-autumn",
+  "source_url": "https://www.dtu.dk/english/education/graduate/msc-programmes/earth-and-space-physics-and-engineering/curriculum",
+  "spec_url": "https://student.dtu.dk/en/programme-specifications/master-of-science-in-engineering/earth-and-space-physics-and-engineering",
+  "checked_on": "2026-12-24",
+  "bsc_cap_ects": 10,
+  "notes_untrusted": [
+    "The 38401, 38403 and 38405 courses (Facilitating Innovation in Multidisciplinary Teams) are an alternative to 38400, 38402 and 38404 only for students with advanced innovation competences. They are listed as eligible here; whether you qualify is not checked.",
+    "38103 X-Tech Entrepreneurship is 10 ECTS. Only 5 ECTS count in the innovation course II group and the other 5 ECTS count as elective.",
+    "The project course (30221, 30222, 30223, 30224) is the same course at different times of the year: take one of them, after 30202 and 30230. The planner does not check this order.",
+    "Measurement technology: DTU's page joins 02501, 34269, 10255, 02518, 02515 and 02510 with \"or\", which reads as if only one of them counts. The planner does not check this. Ask the head of studies before you plan more than one.",
+    "The groups with a minimum add up to 40 ECTS, but 50 ECTS must be programme-specific. The planner fills the rest from the measurement technology and large-scale structures lists (derived, not stated on the page).",
+    "The page lists 02506 and 30757 (before September 2026) and 02610 (before September 2025) as programme-specific for earlier intakes, but not in which group they count. Here they count among the remaining programme-specific courses.",
+    "Programme-specific courses beyond the 50 ECTS minimum count as electives.",
+    "Electives: any MSc course at DTU. Up to 10 ECTS may be bachelor-level courses (at DTU or at an equivalent level elsewhere). The specification also allows up to 10 ECTS of general engineering courses, but bachelor-level and general engineering courses together may not exceed 10 ECTS.",
+    "The master's thesis is 30 ECTS; 32.5 or 35 ECTS is also allowed. Electives are then at least 25 ECTS instead of 30, depending on the size of the thesis.",
+    "BEng-level courses cannot be taken by MSc students and do not count.",
+    "Not covered: the September 2023 and spring 2024 intakes (other mandatory courses, and for September 2023 polytechnical foundation 5 ECTS and programme-specific 55 ECTS; 10200, 30220, 30710, 30790 and 38108 also count for them) and earlier intakes."
+  ],
+  "categories": [
+    {
+      "kind": "foundation",
+      "min_ects": 10,
+      "groups": [
+        {
+          "id": "sustainability",
+          "label": "Quantitative sustainability",
+          "codes": ["12100", "12101", "12105", "12106"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one of the Quantitative methods to assess sustainability courses (5 ECTS)."
+        },
+        {
+          "id": "innovation",
+          "label": "Innovation in engineering",
+          "codes": ["38400", "38402", "38404", "38401", "38403", "38405"],
+          "also_before": {
+            "2026-autumn": ["42500", "42501", "42504", "42502", "42503", "42505"]
+          },
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one Innovation in Engineering course (5 ECTS). Students with advanced innovation competences may take Facilitating Innovation in Multidisciplinary Teams instead."
+        }
+      ]
+    },
+    {
+      "kind": "programme",
+      "min_ects": 50,
+      "groups": [
+        {
+          "id": "innovation-ii",
+          "label": "Innovation course II",
+          "codes": ["30310", "38103", "38102"],
+          "also_before": {
+            "2026-autumn": ["38106"]
+          },
+          "min_ects": 5,
+          "max_ects": 5,
+          "rule_text_untrusted": "Innovation course II: choose one of these courses for 5 ECTS. Surplus points count as electives."
+        },
+        {
+          "id": "core",
+          "label": "Core competence (mandatory)",
+          "codes": ["30202", "30230"],
+          "min_courses": 2,
+          "rule_text_untrusted": "Core competence courses, mandatory: 30202 and 30230."
+        },
+        {
+          "id": "project",
+          "label": "Core competence: project course",
+          "codes": ["30222", "30224", "30223", "30221"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Core competence courses, mandatory: one of the four identical project courses, after 30202 and 30230."
+        },
+        {
+          "id": "measurement",
+          "label": "Measurement technology",
+          "codes": [
+            "02409", "02417", "02452", "02456", "02501", "34269", "10255", "02518", "02515", "02510",
+            "12345", "30021", "30300", "30310", "30320", "30330", "30340", "30350", "30510", "30540",
+            "30545", "30554", "30555", "30574", "30760", "30784", "30785", "30794", "34061"
+          ],
+          "min_ects": 15,
+          "rule_text_untrusted": "Measurement technology: choose at least 15 ECTS among these courses."
+        },
+        {
+          "id": "large-scale",
+          "label": "Physical large-scale structures and processes",
+          "codes": [
+            "10405", "22531", "25302", "30428", "30552", "30561", "30720", "30742", "30745", "30752",
+            "30755", "30791", "41111", "46100"
+          ],
+          "min_ects": 5,
+          "rule_text_untrusted": "Physical large-scale structures and processes: choose at least 5 ECTS among these courses."
+        },
+        {
+          "id": "programme-specific",
+          "label": "Programme-specific courses",
+          "codes": [
+            "02409", "02417", "02452", "02456", "02501", "34269", "10255", "02518", "02515", "02510",
+            "12345", "30021", "30300", "30310", "30320", "30330", "30340", "30350", "30510", "30540",
+            "30545", "30554", "30555", "30574", "30760", "30784", "30785", "30794", "34061", "10405",
+            "22531", "25302", "30428", "30552", "30561", "30720", "30742", "30745", "30752", "30755",
+            "30791", "41111", "46100"
+          ],
+          "also_before": {
+            "2026-autumn": ["02506", "30757"],
+            "2025-autumn": ["02610"]
+          },
+          "rule_text_untrusted": "At least 50 ECTS must be programme-specific: the rest comes from the measurement technology and large-scale structures lists (derived)."
+        }
+      ]
+    },
+    {
+      "kind": "elective",
+      "min_ects": 30
+    },
+    {
+      "kind": "thesis",
+      "min_ects": 30
+    }
+  ]
+}

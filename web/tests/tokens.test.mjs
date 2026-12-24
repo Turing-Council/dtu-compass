@@ -1,16 +1,23 @@
-// WCAG 2.2 AA check of every text/background token pair in app/globals.css (UX-01),
-// plus the Turing Council brand contrast rules. Run: `pnpm test` (node:test, no dependencies).
-// Translucent tokens (#rrggbbaa: glass, hairlines) are composited over the canvas (--background) first.
+// WCAG 2.2 AA check of the text/background token pairs in app/tokens.css, in both themes (UX-01, UX-03).
+// Run: `pnpm test` (node:test, no dependencies). Translucent tokens (#rrggbbaa) are composited over their surface first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8") + readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+// The Campus palette: everything but the [data-palette] blocks. An alias (`var(--x)`) takes the colours of its target.
+const campus = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\[data-palette=[^{]*\{[^}]*\}/g, "");
 const tokens = {};
-for (const [, name, light, dark] of css.matchAll(
+for (const [, name, light, dark] of campus.matchAll(
   /--([\w-]+):\s*light-dark\(\s*(#[0-9a-f]{6}(?:[0-9a-f]{2})?)\s*,\s*(#[0-9a-f]{6}(?:[0-9a-f]{2})?)\s*\)/gi,
 )) {
   tokens[name] = { light: light.toLowerCase(), dark: dark.toLowerCase() };
+}
+const aliases = Object.fromEntries([...campus.matchAll(/--([\w-]+):\s*var\(--([\w-]+)\);/g)].map(([, name, to]) => [name, to]));
+for (const name of Object.keys(aliases)) {
+  let to = name;
+  for (let i = 0; i < 5 && !tokens[to] && aliases[to]; i++) to = aliases[to];
+  if (tokens[to]) tokens[name] ??= tokens[to];
 }
 
 /** `top` (#rrggbb or #rrggbbaa) painted over the opaque `under`, as #rrggbb. */
@@ -19,9 +26,6 @@ function over(top, under) {
   const ch = (h, i) => parseInt(h.slice(i, i + 2), 16);
   return "#" + [1, 3, 5].map((i) => Math.round(ch(top, i) * a + ch(under, i) * (1 - a)).toString(16).padStart(2, "0")).join("");
 }
-
-/** A token's colour as seen on the page: translucent ones over the canvas. */
-const solid = (name, scheme) => over(tokens[name][scheme], tokens.background[scheme]);
 
 function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -36,39 +40,31 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const TEXT = 4.5; // body text, AA
-const UI = 3; // non-text: focus ring, input borders, chart marks (1.4.11)
+const SURFACES = ["background", "card", "muted", "accent", "bad-surface"];
+const on = (fgs, bgs, min) => fgs.flatMap((fg) => bgs.map((bg) => [fg, bg, min]));
 
-// [foreground token, background token, minimum ratio]
+// [text or mark, surface, minimum ratio]: 7 what you read first, 4.5 text (AA), 3 marks, edges and big things (1.4.11)
 const pairs = [
-  ...["background", "card", "popover", "muted", "secondary", "accent", "glass", "glass-hover", "surface-raised", "skeleton"].map((bg) => ["foreground", bg, TEXT]),
-  ...["background", "card", "popover", "muted", "glass", "glass-hover", "surface-raised"].map((bg) => ["muted-foreground", bg, TEXT]),
-  ["card-foreground", "card", TEXT],
-  ["popover-foreground", "popover", TEXT],
-  ["primary-foreground", "primary", TEXT],
-  ["secondary-foreground", "secondary", TEXT],
-  ["accent-foreground", "accent", TEXT],
-  ["link", "background", TEXT],
-  ["link", "card", TEXT],
-  ["link", "glass", TEXT],
-  // Status colours are markers (dots, borders), not text.
-  ...["success", "warning", "destructive", "error"].flatMap((fg) => [
-    [fg, "background", UI],
-    [fg, "card", UI],
-  ]),
-  // Focus ring on every surface a focusable element can sit on.
-  ...["background", "card", "popover", "muted", "secondary", "glass", "glass-hover", "surface-raised"].map((bg) => ["ring", bg, UI]),
-  // Input edges are alpha (guidelines 5.4): 3:1 on every surface an input can sit on, in both themes.
-  ...["background", "card", "popover", "glass", "glass-hover", "surface-raised"].map((bg) => ["input", bg, UI]),
-  ["chart-bar", "card", UI],
-  ["chart-fail", "card", UI],
-  ["chart-bar", "background", UI],
-  ["chart-fail", "background", UI],
-  ["chart-pass", "card", UI],
-  ["chart-pass", "background", UI],
+  ...on(["foreground"], SURFACES, 7),
+  ...on(["muted-foreground"], SURFACES, 4.5),
+  ...on(["secondary-foreground"], ["muted"], 4.5),
+  ...on(["primary-foreground"], ["primary", "primary-hover", "bad"], 4.5),
+  ...on(["inverse-foreground", "good-on-inverse"], ["inverse"], 4.5),
+  ...on(["bad-on-inverse"], ["inverse", "primary-foreground"], 3),
+  ...on(["footer-foreground"], ["footer"], 4.5),
+  ...on(["footer-strong"], ["footer"], 7),
+  ...on(["footer-accent"], ["footer"], 3),
+  ...on(["link"], SURFACES, 4.5),
+  ...on(["good-text"], ["good-surface", "card", "background"], 4.5),
+  ...on(["bad-text"], ["bad-surface", "card", "background"], 4.5),
+  ...on(["check-text"], ["check-surface", "card"], 4.5),
+  ...on(["input", "primary", "ring"], ["card", "background"], 3),
+  ...on(["good", "chart-fail", "chart-normal"], ["card"], 3),
+  ...on(["bad"], ["card", "bad-surface"], 3),
+  ...on(["cat-programme", "cat-foundation", "cat-elective", "cat-thesis"], ["card", "muted"], 3),
 ];
 
-test("all tokens in the pair list are defined with light-dark()", () => {
+test("all tokens in the pair list are defined, with a light and a dark colour", () => {
   for (const [fg, bg] of pairs) {
     assert.ok(tokens[fg], `--${fg} missing`);
     assert.ok(tokens[bg], `--${bg} missing`);
@@ -78,61 +74,36 @@ test("all tokens in the pair list are defined with light-dark()", () => {
 for (const scheme of ["light", "dark"]) {
   for (const [fg, bg, min] of pairs) {
     test(`${scheme}: --${fg} on --${bg} >= ${min}:1`, () => {
-      const [f, b] = [over(tokens[fg][scheme], solid(bg, scheme)), solid(bg, scheme)];
+      const under = tokens[bg][scheme];
+      const [f, b] = [over(tokens[fg][scheme], under), under];
       const ratio = contrast(f, b);
       assert.ok(ratio >= min, `${f} on ${b} is ${ratio.toFixed(2)}:1`);
     });
   }
 }
 
-// Spec §5 #18: Pass (pass/fail), the 7-step bars and fail never share a tone, in either scheme.
-for (const scheme of ["light", "dark"]) {
-  test(`${scheme}: chart-bar, chart-pass and chart-fail are three different colours`, () => {
-    const tones = ["chart-bar", "chart-pass", "chart-fail"].map((t) => tokens[t][scheme]);
-    assert.equal(new Set(tones).size, 3, tones.join(", "));
-  });
-}
-
-// Brand book: blue and purple never as text on navy; orange, green and lilac never as text on white.
-const BLUE_PURPLE = ["#2f3eea", "#79238e"];
-const ORANGE_GREEN_LILAC = ["#fc7634", "#1fd082", "#c3c6ec"];
-const textTokens = [...new Set(pairs.filter(([, , min]) => min === TEXT).map(([fg]) => fg))];
-
-test("brand rule: no blue/purple text in dark, no orange/green/lilac text in light", () => {
-  for (const t of textTokens) {
-    assert.ok(!BLUE_PURPLE.includes(tokens[t].dark), `--${t} uses blue/purple on navy`);
-    assert.ok(!ORANGE_GREEN_LILAC.includes(tokens[t].light), `--${t} uses orange/green/lilac on white`);
-  }
+test("theme-color: the browser's bar has the card's colour in each theme (UX-03)", async () => {
+  const { THEME_COLORS, THEME_SCRIPT } = await import("../components/theme-script.ts");
+  assert.equal(THEME_COLORS.light.toLowerCase(), tokens.card.light);
+  assert.equal(THEME_COLORS.dark.toLowerCase(), tokens.card.dark);
+  for (const hex of Object.values(THEME_COLORS)) assert.ok(THEME_SCRIPT.includes(hex));
+  const manifest = JSON.parse(readFileSync(new URL("../public/site.webmanifest", import.meta.url), "utf8"));
+  assert.equal(manifest.theme_color, THEME_COLORS.light);
+  assert.equal(manifest.background_color, THEME_COLORS.light);
 });
 
-// Header, footer and hero are navy in both themes (scheme-dark): their focus ring is the dark value.
-test("focus ring on navy regions (scheme-dark) >= 3:1 on navy and navy 700", () => {
-  for (const navy of ["#030f4f", "#17225d"]) {
-    const ratio = contrast(tokens.ring.dark, navy);
-    assert.ok(ratio >= UI, `ring ${tokens.ring.dark} on ${navy} is ${ratio.toFixed(2)}:1`);
-  }
+// A size that shares its name with a colour builds only the colour (Tailwind), so `text-card` would never set a size.
+test("no text size has the name of a colour", () => {
+  const colors = new Set([...css.matchAll(/--color-([a-z0-9-]+):/g)].map((m) => m[1]));
+  const sizes = [...css.matchAll(/--text-([a-z0-9]+(?:-[a-z0-9]+)*):/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(sizes)].filter((s) => colors.has(s)), []);
 });
 
-test("cn (lib/utils.ts) knows every type-scale size defined in globals.css", () => {
+test("cn (lib/utils.ts) knows every type-scale size defined in tokens.css", () => {
   const utils = readFileSync(new URL("../lib/utils.ts", import.meta.url), "utf8");
-  const sizes = [...css.matchAll(/--text-([a-z0-9]+):/g)].map((m) => m[1]);
-  assert.ok(sizes.length >= 6);
+  const sizes = [...css.matchAll(/--text-([a-z0-9]+(?:-[a-z0-9]+)*):/g)].map((m) => m[1]);
+  assert.ok(sizes.length >= 15);
   for (const size of new Set(sizes)) assert.match(utils, new RegExp(`"${size}"`), `add "${size}" to cn in lib/utils.ts`);
-});
-
-// Light theme: glass is white like the card, so the pill edge (secondary button, ⌘K pill) is what shows the control.
-// Dark keeps a 15% white pill edge: there the glass fill and surface steps show the control (DESIGN.md "Buttons").
-test("light: --border-strong >= 3:1 on canvas, card, glass, popover and surface-raised", () => {
-  for (const bg of ["card", "glass", "background", "popover", "surface-raised"]) {
-    const ratio = contrast(over(tokens["border-strong"].light, solid(bg, "light")), solid(bg, "light"));
-    assert.ok(ratio >= UI, `border-strong on ${bg}: ${ratio.toFixed(2)}:1`);
-  }
-});
-
-test("--input and --border-strong (light) are alpha, so they blend with the surface", () => {
-  assert.equal(tokens.input.light.length, 9);
-  assert.equal(tokens.input.dark.length, 9);
-  assert.equal(tokens["border-strong"].light.length, 9);
 });
 
 test("over() composites translucent colours", () => {

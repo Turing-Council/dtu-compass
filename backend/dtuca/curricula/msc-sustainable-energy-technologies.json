@@ -1,0 +1,95 @@
+{
+  "programme_code": "msc-sustainable-energy-technologies",
+  "name": "Sustainable Energy Technologies",
+  "level": "MSc",
+  "total_ects": 120,
+  "intake_from": "2024-autumn",
+  "source_url": "https://www.dtu.dk/english/education/graduate/msc-programmes/sustainable-energy-technologies/curriculum",
+  "spec_url": "https://student.dtu.dk/en/programme-specifications/master-of-science-in-engineering/sustainable-energy-technologies",
+  "checked_on": "2026-12-24",
+  "bsc_cap_ects": 10,
+  "notes_untrusted": [
+    "The 38401, 38403 and 38405 courses (Facilitating Innovation in Multidisciplinary Teams) are an alternative to 38400, 38402 and 38404 only for students with advanced innovation competences. They are listed as eligible here; whether you qualify is not checked.",
+    "41636 Design for Circular Economy may replace the 12100-series course in the polytechnical foundation, or count as innovation course II, but not both. If it is your foundation course, you need 28485, 34541 or 38102 as innovation course II.",
+    "28485 is both an innovation course II and one of the remaining programme-specific courses. If you take it together with 41636, the planner may show one of them as elective although both can count as programme-specific.",
+    "Programme-specific courses beyond the 50 ECTS minimum count as electives.",
+    "Electives: any MSc course at DTU. Up to 10 ECTS may be bachelor-level courses (at DTU or at an equivalent level elsewhere). The specification also allows up to 10 ECTS of general engineering courses, but bachelor-level and general engineering courses together may not exceed 10 ECTS.",
+    "The master's thesis is 30 ECTS; 32.5 or 35 ECTS is also allowed. Since the total stays 120 ECTS, a larger thesis reduces the electives needed (derived, not stated on the page).",
+    "BEng-level courses cannot be taken by MSc students and do not count.",
+    "Not covered: intakes before September 2024. The specification gives no separate rules for the September 2023 and spring 2024 intakes."
+  ],
+  "categories": [
+    {
+      "kind": "foundation",
+      "min_ects": 10,
+      "groups": [
+        {
+          "id": "sustainability",
+          "label": "Quantitative sustainability",
+          "codes": ["12100", "12101", "12105", "12106", "41636"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one of the Quantitative methods to assess sustainability courses (5 ECTS). 41636 Design for Circular Economy can be taken as an alternative."
+        },
+        {
+          "id": "innovation",
+          "label": "Innovation in engineering",
+          "codes": ["38400", "38402", "38404", "38401", "38403", "38405"],
+          "also_before": {
+            "2026-autumn": ["42500", "42501", "42504", "42502", "42503", "42505"]
+          },
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one Innovation in Engineering course (5 ECTS). Students with advanced innovation competences may take Facilitating Innovation in Multidisciplinary Teams instead."
+        }
+      ]
+    },
+    {
+      "kind": "programme",
+      "min_ects": 50,
+      "groups": [
+        {
+          "id": "innovation-ii",
+          "label": "Innovation course II",
+          "codes": ["28485", "34541", "38102", "41636"],
+          "min_ects": 5,
+          "max_ects": 5,
+          "rule_text_untrusted": "Innovation course II: choose 5 ECTS among these courses."
+        },
+        {
+          "id": "core",
+          "label": "Core competence (mandatory)",
+          "codes": ["28870", "42015", "46205"],
+          "min_courses": 3,
+          "rule_text_untrusted": "Core competence courses: mandatory (15 ECTS)."
+        },
+        {
+          "id": "programme-specific",
+          "label": "Programme-specific courses",
+          "codes": [
+            "10304", "10333", "10339", "10411", "10414", "10415", "10850", "10871", "12150", "22530",
+            "22531", "26510", "28233", "28242", "28244", "28271", "28311", "28345", "28350", "28420",
+            "28485", "28871", "28872", "34540", "34552", "34553", "34554", "34555", "34556", "34748",
+            "41317", "41320", "41343", "41346", "41416", "41417", "41418", "41419", "41420", "41461",
+            "41464", "41468", "41469", "46100", "46120", "46200", "46211", "46215", "46230", "46300",
+            "46310", "46320", "46400", "46500", "46550", "46600", "46700", "46725", "46735", "46740",
+            "46745", "46755", "47301", "47302", "47305", "47310", "47317", "47319", "47330", "47332",
+            "47333", "47335", "47336", "47338", "47341", "47342"
+          ],
+          "also_before": {
+            "2025-autumn": ["34620", "41467", "47514"]
+          },
+          "rule_text_untrusted": "Choose 30 ECTS among the rest of the programme-specific courses."
+        }
+      ]
+    },
+    {
+      "kind": "elective",
+      "min_ects": 30
+    },
+    {
+      "kind": "thesis",
+      "min_ects": 30
+    }
+  ]
+}

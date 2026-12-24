@@ -1,46 +1,77 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { ArrowUpRight, Download, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { HoldButton } from "@/components/motion/hold-button";
+import { SettingsRow } from "@/components/settings-row";
+import { SignedOut } from "@/components/signed-out";
+import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import type { components } from "@/lib/api/schema";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Window, WindowFooter } from "@/components/ui/dialog";
+import { TextLink } from "@/components/ui/text-link";
+import { signInUrl } from "@/lib/call-tool";
 import type { Dict } from "@/lib/i18n";
+import { getMe } from "@/lib/me";
 
 type Strings = Dict["info"]["privacy"]["account"] & { holding: string; holdCancelled: string; pressAgain: string };
-type Plan = components["schemas"]["PlanSummaryOut"];
-type State = { accountUrl: string; plans: Plan[] | null } | null; // plans null: get_me failed
+type State = { accountUrl?: string } | "out";
 
-const LINK = "text-link underline";
+const back = () => `${location.pathname}#your-account`;
 
 /**
- * Export my data and delete my account (ACC-04). Web-only (02-architecture §5.3): /api/account/* takes only the session
- * cookie, so no agent or the assistant can reach it. Deleting asks, per public or link-only plan, whether to keep it
- * online without the owner's name (default: delete), needs the consent box ticked and then the button held (T12), and needs a recent sign-in: on `reauth_required` it offers a
- * fresh sign-in back to this section. The council account and agent consents live in Keycloak, linked from here.
+ * Download my data and delete my account (ACC-04). Web-only (02-architecture §5.3): /api/account/* takes only the session
+ * cookie, so no agent or the assistant can reach it. Signed out it is one link that signs in and comes back. The council
+ * account and what other assistants may do live in Keycloak, linked from here.
  */
 export default function AccountIslandBody({ s }: { s: Strings }) {
-  const [state, setState] = useState<State | undefined>(undefined);
-  const [keep, setKeep] = useState<Set<string>>(new Set());
-  const [sure, setSure] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"reauth" | "failed" | null>(null);
-  const id = useId();
+  const [state, setState] = useState<State>();
 
   useEffect(() => {
-    (async () => {
-      const r = await fetch("/api/auth/me", { cache: "no-store" });
-      const me = r.ok ? ((await r.json()) as { user: unknown; account_url: string }) : null;
-      if (!me?.user) return setState(null);
-      // Without the list nobody can choose which shared plans to keep: then no delete form, never "no plans".
-      const plans = await fetch("/api/v1/get_me", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
-        .then(async (r) => (r.ok ? ((await r.json()) as { plans: Plan[] }).plans : null))
-        .catch(() => null);
-      setState({ accountUrl: me.account_url, plans });
-    })().catch(() => setState(null));
+    // No answer, or an api without sign-in: there is nothing to show.
+    void getMe().then((me) => me && setState(me.user ? { accountUrl: me.account_url } : "out"));
   }, []);
 
   if (!state) return null;
-  const shared = state.plans?.filter((p) => p.visibility !== "private") ?? [];
+  if (state === "out")
+    return (
+      <TextLink href={signInUrl(back())} prefetch={false} className="-mt-2 self-start">
+        {s.signIn}
+      </TextLink>
+    );
+  return (
+    <div className="flex flex-col border-t print:hidden">
+      <SettingsRow title={s.exportTitle} text={s.exportText}>
+        <a href="/api/account/export" download className={buttonVariants({ variant: "secondary" })}>
+          <Download aria-hidden strokeWidth={1.75} />
+          {s.exportButton}
+        </a>
+      </SettingsRow>
+      <SettingsRow title={s.deleteTitle} text={s.deleteRowText}>
+        <DeleteAccount s={s} />
+      </SettingsRow>
+      {state.accountUrl && (
+        <SettingsRow inline title={s.councilTitle} text={s.councilText}>
+          <TextLink href={state.accountUrl} target="_blank" rel="noopener" endIcon={<ArrowUpRight aria-hidden strokeWidth={1.75} className="size-4!" />}>
+            {s.councilLink}
+            <span className="sr-only"> ({s.newTab})</span>
+          </TextLink>
+        </SettingsRow>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The window that deletes the account, with every plan in it. It needs the box ticked and then the button held (T12), and a recent
+ * sign-in: on `reauth_required` it offers a fresh one, back to this section. Home then says that it is done (account-deleted.tsx).
+ */
+function DeleteAccount({ s }: { s: Strings }) {
+  const [sure, setSure] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<"reauth" | "signedOut" | "failed" | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
 
   async function remove() {
     if (pending || !sure) return;
@@ -49,98 +80,63 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
     const r = await fetch("/api/account/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ anonymise_plan_ids: [...keep] }),
+      body: JSON.stringify({ anonymise_plan_ids: [] }),
     }).catch(() => null);
-    if (r?.ok) return location.assign(((await r.json()) as { redirect_to: string }).redirect_to);
+    if (r?.ok) {
+      const home = ((await r.json()) as { redirect_to: string }).redirect_to;
+      const to = new URL("#account-deleted", new URL(home, location.origin));
+      if (/^\/da(\/|$)/.test(location.pathname)) to.pathname = "/da"; // the server doesn't know the language of this page
+      location.assign(to); // a full load: every part of the site depends on who is signed in
+      return;
+    }
     const code = r ? ((await r.json().catch(() => null)) as { code?: string } | null)?.code : null;
-    setError(code === "reauth_required" ? "reauth" : "failed");
+    setError(code === "reauth_required" ? "reauth" : r?.status === 401 ? "signedOut" : "failed");
     setPending(false);
   }
 
-  const back = encodeURIComponent(`${location.pathname}#account`);
   return (
-    <section id="account" aria-labelledby="account-h" className="mt-12 scroll-mt-4 border-t pt-6">
-      <h2 id="account-h" className="text-h2">
-        {s.title}
-      </h2>
-      <div className="mt-4 flex flex-col gap-4 text-muted-foreground">
-        <p>{s.intro}</p>
-        <h3 className="text-body font-medium text-foreground">{s.exportTitle}</h3>
-        <p>{s.exportText}</p>
-        <div>
-          <a href="/api/account/export" download className={buttonVariants({ variant: "secondary", size: "lg" })}>
-            {s.exportButton}
-          </a>
-        </div>
-        <h3 className="text-body font-medium text-foreground">{s.deleteTitle}</h3>
-        <p>{s.deleteText}</p>
-        <p>
-          {s.councilText}{" "}
-          <a href={state.accountUrl} className={LINK} rel="noopener">
-            {s.councilLink}
-          </a>
+    <Window
+      title={s.deleteTitle}
+      closeLabel={s.close}
+      finalFocus={button}
+      trigger={
+        <Button ref={button} variant="secondary" icon={<Trash2 aria-hidden strokeWidth={1.75} />}>
+          {s.deleteButton}
+        </Button>
+      }
+      footer={
+        <WindowFooter cancel={s.cancel}>
+          <HoldButton
+            onConfirm={remove}
+            disabled={!sure || pending}
+            className={`${buttonVariants({ variant: "destructive" })} max-lg:w-full`}
+            strings={{ label: pending ? s.deleting : s.hold, hint: s.holdHint, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.deleting }}
+          />
+        </WindowFooter>
+      }
+    >
+      <p>{s.deleteText}</p>
+      <p className="text-detail text-muted-foreground">{s.agentsText}</p>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+        <Checkbox checked={sure} onChange={(e) => setSure(e.target.checked)} aria-describedby={error ? `${id}-err` : undefined} />
+        {s.confirm}
+      </label>
+      {error && (
+        <p id={`${id}-err`} role="alert" className="text-detail text-bad-text">
+          {error === "reauth" ? (
+            <>
+              {s.reauth}{" "}
+              <TextLink href={signInUrl(back(), true)} prefetch={false} size="sm" kind="underlined">
+                {s.signInAgain}
+              </TextLink>
+            </>
+          ) : error === "signedOut" ? (
+            <SignedOut s={s} to={back()} />
+          ) : (
+            s.failed
+          )}
         </p>
-        <p>{s.agentsText}</p>
-        {state.plans === null ? (
-          <p role="alert" className="border-l-2 border-destructive pl-3 text-caption font-medium text-foreground">
-            {s.plansFailed}
-          </p>
-        ) : (
-          <div className="flex max-w-2xl flex-col gap-4 rounded-lg border p-5">
-            {shared.length > 0 && (
-              <fieldset className="flex flex-col gap-2">
-                <legend className="label-mono mb-1">{s.sharedTitle}</legend>
-                <p className="text-caption">{s.sharedText}</p>
-                {shared.map((p) => (
-                  <label key={p.plan_id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full border border-border-strong px-4 py-2 text-caption font-medium text-foreground has-checked:border-primary has-checked:bg-glass-hover">
-                    <input
-                      type="checkbox"
-                      checked={keep.has(p.plan_id)}
-                      onChange={(e) => {
-                        const next = new Set(keep);
-                        if (e.target.checked) next.add(p.plan_id);
-                        else next.delete(p.plan_id);
-                        setKeep(next);
-                      }}
-                      className="size-4 shrink-0 accent-primary"
-                    />
-                    {/* a plan title is text people wrote: shown as plain text (SEC-06) */}
-                    <span>
-                      {p.title_untrusted} · {s.keep}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            <label className="flex cursor-pointer items-start gap-3 text-caption font-medium text-foreground">
-              <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} aria-describedby={error ? `${id}-err` : undefined} className="mt-0.5 size-4 shrink-0 accent-primary" />
-              {s.confirm}
-            </label>
-            {error && (
-              <p id={`${id}-err`} role="alert" className="border-l-2 border-destructive pl-3 text-caption font-medium text-foreground">
-                {error === "reauth" ? (
-                  <>
-                    {s.reauth}{" "}
-                    <a href={`/api/auth/login?reauth=1&return_to=${back}`} className={LINK}>
-                      {s.reauthLink}
-                    </a>
-                  </>
-                ) : (
-                  s.failed
-                )}
-              </p>
-            )}
-            <div>
-              <HoldButton
-                onConfirm={remove}
-                disabled={!sure || pending}
-                className={buttonVariants({ variant: "destructive", size: "lg" })}
-                strings={{ label: pending ? s.deleting : s.deleteButton, hint: `${s.deleteText} ${s.agentsText} ${s.deleteHint}`, holding: s.holding, cancelled: s.holdCancelled, armed: s.pressAgain, done: s.deleting }}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
+      )}
+    </Window>
   );
 }

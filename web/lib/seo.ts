@@ -18,7 +18,7 @@ export const SITE = (process.env.SITE_URL || "http://localhost:3000").replace(/\
 export const OG_LOCALE: Record<Locale, string> = { en: "en_GB", da: "da_DK" };
 
 /** The site-wide share image (app/opengraph-image.png), repeated where a page sets its own `openGraph`, which replaces the layout's. */
-export const OG_IMAGE = { url: "/opengraph-image.png", width: 1200, height: 630, alt: "DTU Compass" };
+export const OG_IMAGE = { url: "/opengraph-image.png", width: 1200, height: 630, alt: "DTU Compass, grades, workload and ratings for every DTU course" };
 
 /** Page metadata with its own openGraph/twitter text (a page's openGraph replaces the layout's, so it repeats siteName and image). */
 export function pageMetadata(locale: Locale, path: string, title: string, description: string): Metadata {
