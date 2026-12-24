@@ -13,7 +13,7 @@ export function CourseLinkRow({ code, title, detail, href, className }: { code: 
         <span className="text-body font-semibold [overflow-wrap:anywhere]">{title}</span>
         {detail && <span className="text-detail text-muted-foreground">{detail}</span>}
       </span>
-      <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <ChevronRightIcon aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-muted-foreground" />
     </Link>
   );
 }

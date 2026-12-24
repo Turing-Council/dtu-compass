@@ -14,14 +14,14 @@ import { useLayoutEffect, useRef } from "react";
  * indicator shows, app/motion.css hides the active tab's underline. No `renderBeforeHydration` (its inline script
  * would break the nonce CSP).
  *
- * CSS hooks: `.tab-glide` (underline by default: 2px, current colour; restyle with `className`), `.tab-glide-bar`.
+ * CSS hooks: `.tab-glide` (underline by default: 3px, red; restyle with `className`), `.tab-glide-bar`.
  */
 export function TabsGlide({ className = "" }: { className?: string }) {
   return (
     <Tabs.Indicator
       className={`tab-glide ${className}`}
-      // Along the active tab's bottom edge, over its 2px underline.
-      style={({ activeTabPosition: p, activeTabSize: s }) => (p && s ? { transform: `translate(${p.left}px, ${p.top + s.height - 2}px) scaleX(${s.width})` } : undefined)}
+      // Along the active tab's bottom edge, over its 3px underline.
+      style={({ activeTabPosition: p, activeTabSize: s }) => (p && s ? { transform: `translate(${p.left}px, ${p.top + s.height - 3}px) scaleX(${s.width})` } : undefined)}
       render={(props) => (
         <span {...props}>
           <GlideBar />

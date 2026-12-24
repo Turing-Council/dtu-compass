@@ -1,6 +1,6 @@
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
-import { BangIcon } from "@/components/icons";
 import { RevealOnce } from "@/components/reveal-once";
+import { Signal } from "@/components/signal";
 import { alternatives, HALVES, slotCell } from "@/lib/format";
 import { EN, type I18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -27,11 +27,7 @@ const slotClass = (kind: SlotKind) => cn("flex h-9 w-full min-w-0 items-center j
 function SlotContent({ kind, children }: { kind: SlotKind; children?: ReactNode }) {
   return (
     <>
-      {kind === "clash" && (
-        <span aria-hidden className="flex size-4 shrink-0 items-center justify-center rounded-full bg-bad text-primary-foreground">
-          <BangIcon className="size-3" />
-        </span>
-      )}
+      {kind === "clash" && <Signal kind="problem" size="sm" />}
       {children}
     </>
   );

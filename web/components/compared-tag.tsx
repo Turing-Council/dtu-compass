@@ -1,4 +1,4 @@
-import { TriangleDownIcon, TriangleUpIcon } from "@/components/icons";
+import { TriangleDown, TriangleUp } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import type { PartLabels } from "@/lib/i18n";
 import { level, type MetricLimits } from "@/lib/levels";
@@ -32,7 +32,7 @@ export function ComparedTag({
   if (l === null || (l === "normal" && hideNormal)) return null;
   if (l === "low" || l === "high")
     return (
-      <Badge tone={l === "low" ? "bad" : "good"} look={look} icon={l === "low" ? <TriangleDownIcon className="text-foreground" /> : <TriangleUpIcon className="text-foreground" />} className={className}>
+      <Badge tone={l === "low" ? "bad" : "good"} look={look} icon={l === "low" ? <TriangleDown className="text-foreground" /> : <TriangleUp className="text-foreground" />} className={className}>
         {labels[l]}
       </Badge>
     );

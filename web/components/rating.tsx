@@ -1,4 +1,4 @@
-import { StarFilledIcon } from "@/components/icons";
+import { StarFilled } from "@/components/icons";
 import { countText, fill, fixed } from "@/lib/format";
 import type { PartLabels } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ export function Rating({ value, votes, labels, className }: { value: number | nu
   const shown = fixed(value, 1, labels.tag)!;
   return (
     <span className={cn("inline-flex items-center gap-1 text-detail tabular-nums", className)}>
-      <StarFilledIcon className="size-[1.125rem] shrink-0" />
+      <StarFilled className="size-[1.125rem] shrink-0 text-star" />
       <span className="sr-only">
         {fill(labels.ratingIs, { n: shown })}
         {votes != null && `, ${countText(votes, labels.answers, labels.tag)}`}

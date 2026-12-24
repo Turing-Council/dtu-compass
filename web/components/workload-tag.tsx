@@ -1,4 +1,4 @@
-import { BarsIcon } from "@/components/icons";
+import { Bars1, Bars2, Bars3 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { fixed } from "@/lib/format";
 import type { PartLabels } from "@/lib/i18n";
@@ -37,13 +37,13 @@ export function WorkloadTag({
         {labels.smallSample}
       </Badge>
     );
-  const [tone, bars, short, full] = {
-    low: ["good", 1, labels.light, labels.lightLong] as const,
-    normal: ["neutral", 2, labels.normal, labels.normalLong] as const,
-    high: ["bad", 3, labels.heavy, labels.heavyLong] as const,
+  const [tone, Bars, short, full] = {
+    low: ["good", Bars1, labels.light, labels.lightLong] as const,
+    normal: ["neutral", Bars2, labels.normal, labels.normalLong] as const,
+    high: ["bad", Bars3, labels.heavy, labels.heavyLong] as const,
   }[l];
   return (
-    <Badge tone={tone} look={look} icon={<BarsIcon level={bars} className="text-foreground" />} className={className}>
+    <Badge tone={tone} look={look} icon={<Bars className="text-foreground" />} className={className}>
       {long ? full : short}
     </Badge>
   );

@@ -33,7 +33,7 @@ export function SaveButton({ code, labels, onProblem, className }: { code: strin
         }}
         className="inline-flex size-(--control-sm) items-center justify-center rounded-md hover:bg-muted focus-visible:bg-card aria-pressed:text-primary"
       >
-        <BookmarkIcon aria-hidden className="size-5" fill={saved ? "currentColor" : "none"} />
+        <BookmarkIcon aria-hidden strokeWidth={1.75} className="size-5" fill={saved ? "currentColor" : "none"} />
       </button>
       <span role="status" className={problem ? "absolute top-full right-0 z-20 mt-1 w-60 rounded-md border border-border-float bg-card p-2.5 text-small" : "sr-only"}>
         {problem && labels.saveProblem}

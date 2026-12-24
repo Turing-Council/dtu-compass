@@ -71,7 +71,7 @@ export function CourseCard({
         {c.ects != null && <span className="text-detail whitespace-nowrap text-muted-foreground tabular-nums">{ects(c.ects, labels.tag)} ECTS</span>}
         {status && (
           <span className="flex min-w-0 items-center gap-1 text-small font-semibold text-good-text">
-            <CheckIcon aria-hidden className="size-4 shrink-0" />
+            <CheckIcon aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
             <span className="truncate">{status}</span>
           </span>
         )}

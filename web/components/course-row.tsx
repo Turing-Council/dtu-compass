@@ -100,7 +100,7 @@ export function CourseRow({
         </div>
         {chosen && (
           <span className="flex shrink-0 items-center gap-1 text-small font-semibold text-good-text">
-            <CheckIcon aria-hidden className="size-4" />
+            <CheckIcon aria-hidden strokeWidth={1.75} className="size-4" />
             {labels.chosen}
           </span>
         )}

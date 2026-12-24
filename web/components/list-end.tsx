@@ -30,7 +30,7 @@ export function ListEnd({
   const n = (v: number) => v.toLocaleString(labels.tag);
   const next = Math.min(step, total - shown);
   const done = next <= 0;
-  const cls = `${buttonVariants({ variant: "secondary" })} max-lg:h-11 max-lg:w-full`;
+  const cls = `${buttonVariants({ variant: "secondary" })} max-lg:w-full`;
   const word = state === "loading" ? labels.loading : state === "problem" ? labels.tryAgain : fill(labels.showMore, { n: n(next) });
   return (
     <div className="flex flex-col items-center gap-3 pt-4 text-center">

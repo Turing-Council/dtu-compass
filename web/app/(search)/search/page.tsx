@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRightIcon, LoaderCircleIcon, SearchIcon } from "lucide-react";
+import { ArrowRightIcon, ChevronDown, LoaderCircleIcon, SearchIcon, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { AskAssistant } from "@/components/ask-assistant";
+import { chipClass } from "@/components/chip";
 import { deptName, FilterFields } from "@/components/filters";
 import { KeyHint } from "@/components/header-nav";
 import { LinkPending } from "@/components/link-pending";
@@ -104,7 +105,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/search">
               maxLength={500}
               className="h-14 rounded-lg pl-12 text-body sm:pr-20"
             />
-            <KeyHint className="pointer-events-none absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 rounded-md border px-2 py-0.5 text-label text-muted-foreground sm:block" />
+            <KeyHint className="pointer-events-none absolute top-1/2 right-3 z-10 -translate-y-1/2" />
           </label>
           {/* Live with JS (no button needed); without it, this submits the whole form. */}
           <noscript>
@@ -415,7 +416,7 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
   const { t, href } = i18n;
   const s18 = t.searchPage;
   const active = activeFilters(state);
-  const pill = "tactile-sm inline-flex min-h-11 items-center gap-1.5 rounded-md border border-input px-3 text-caption hover:bg-glass-hover sm:pointer-fine:min-h-9";
+  const pill = chipClass(true);
   if (active.length === 0) return null;
   return (
     <ul aria-label={s18.activeFilters} className="mt-2 flex flex-wrap items-center gap-2">
@@ -428,9 +429,7 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
               <details className="group/chip">
                 <summary aria-label={t.explore.changeLabel(label)} className={`${pill} cursor-pointer list-none rounded-r-none border-r-0 pr-2 [&::-webkit-details-marker]:hidden`}>
                   {label}
-                  <span aria-hidden className="translate-y-px text-muted-foreground transition-transform duration-150 group-open/chip:rotate-180">
-                    ▾
-                  </span>
+                  <ChevronDown aria-hidden strokeWidth={1.75} className="transition-transform group-open/chip:rotate-180" />
                 </summary>
                 {/* T17: grows from its chip (top left), 150 ms; opened from the keyboard it just appears. Items 16 − 4 = 12 px (T23). */}
                 <ul className="absolute top-full left-0 z-20 mt-1 min-w-40 origin-top-left rounded-lg border border-border-float bg-popover p-1 text-popover-foreground shadow-float group-open/chip:animate-in group-open/chip:fade-in-0 group-open/chip:zoom-in-95 group-open/chip:duration-150 group-open/chip:ease-out group-has-[>summary:focus-visible]/chip:animate-none">
@@ -456,9 +455,7 @@ function Chips({ state, info, tname, i18n }: { state: SearchState; info: Dataset
               className={options?.length ? `${pill} rounded-l-none pl-2` : pill}
             >
               {!options?.length && label}
-              <span aria-hidden className="text-muted-foreground">
-                ×
-              </span>
+              <X aria-hidden strokeWidth={1.75} />
               <span className="sr-only">
                 {options?.length ? `${label} ` : ""}
                 {s18.remove}

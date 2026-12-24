@@ -1,57 +1,67 @@
-import type { ReactNode, SVGProps } from "react";
+import type { SVGProps } from "react";
 
-// Our own drawings, for what lucide-react does not have. Used like a lucide icon: size with `className`, colour with
-// the text colour, always decorative (the word beside it says it).
+/*
+ * The seven icons that are our own drawings; every other icon comes from lucide-react (24 px box, stroke 1.75).
+ * They take the colour of the text. Decorative unless you give them a name: the words beside them carry the meaning.
+ */
 
-type IconProps = SVGProps<SVGSVGElement>;
-
-function Icon({ children, ...props }: IconProps & { children: ReactNode }) {
+function Icon({ children, ...props }: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden {...props}>
+    <svg width={24} height={24} viewBox="0 0 24 24" fill="currentColor" aria-hidden={props["aria-label"] ? undefined : true} role={props["aria-label"] ? "img" : undefined} {...props}>
       {children}
     </svg>
   );
 }
 
-export const TriangleUpIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M12 6L18.5 17H5.5L12 6Z" fill="currentColor" />
-  </Icon>
-);
+/** Rating. The fill is the text colour; the thin edge is --star-edge, so the yellow star is seen on white. */
+export function StarFilled(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" stroke="var(--star-edge)" strokeWidth={1.2} />
+    </Icon>
+  );
+}
 
-export const TriangleDownIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M12 18L5.5 7H18.5L12 18Z" fill="currentColor" />
-  </Icon>
-);
+/** Higher than normal. */
+export function TriangleUp(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M12 6l6.5 11h-13z" />
+    </Icon>
+  );
+}
 
-/** The mark of a problem, inside a round signal. */
-export const BangIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M12 5.5V13.5M12 18.5H12.01" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-  </Icon>
-);
+/** Lower than normal. */
+export function TriangleDown(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M12 18 5.5 7h13z" />
+    </Icon>
+  );
+}
 
-export const StarFilledIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path
-      d="M12 4L14.5 9.2L20.2 10L16.1 14L17.1 19.7L12 17L6.9 19.7L7.9 14L3.8 10L9.5 9.2L12 4Z"
-      className="fill-star stroke-star-edge"
-      strokeWidth="1.2"
-      strokeLinejoin="round"
-    />
-  </Icon>
-);
+/** The exclamation mark in the round mark of a problem. */
+export function Bang(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M12 5.5v8M12 18.5h.01" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" />
+    </Icon>
+  );
+}
 
-/** Three bars, `level` of them full: how much work a course is. */
-export const BarsIcon = ({ level, ...props }: IconProps & { level: 1 | 2 | 3 }) => (
-  <Icon {...props}>
-    {[
-      [3, 15, 6],
-      [9.5, 9, 12],
-      [16, 3, 18],
-    ].map(([x, y, height], i) => (
-      <rect key={x} x={x} y={y} width="5" height={height} rx="1.5" fill="currentColor" opacity={i < level ? undefined : 0.3} />
-    ))}
-  </Icon>
-);
+function Bars({ on, ...props }: SVGProps<SVGSVGElement> & { on: 1 | 2 | 3 }) {
+  return (
+    <Icon {...props}>
+      <rect x={3} y={15} width={5} height={6} rx={1.5} />
+      <rect x={9.5} y={9} width={5} height={12} rx={1.5} opacity={on > 1 ? undefined : 0.3} />
+      <rect x={16} y={3} width={5} height={18} rx={1.5} opacity={on > 2 ? undefined : 0.3} />
+    </Icon>
+  );
+}
+
+/** Workload: light. */
+export const Bars1 = (props: SVGProps<SVGSVGElement>) => <Bars on={1} {...props} />;
+/** Workload: normal. */
+export const Bars2 = (props: SVGProps<SVGSVGElement>) => <Bars on={2} {...props} />;
+/** Workload: heavy. */
+export const Bars3 = (props: SVGProps<SVGSVGElement>) => <Bars on={3} {...props} />;

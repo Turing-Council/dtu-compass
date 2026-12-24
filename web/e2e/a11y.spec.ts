@@ -9,13 +9,15 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-prac
 // `A11Y_ALL=1 pnpm exec playwright test e2e/a11y.spec.ts` also fails on moderate and minor findings (the audit's view).
 const BLOCKING = new Set(process.env.A11Y_ALL ? ["minor", "moderate", "serious", "critical"] : ["serious", "critical"]);
 
-async function scan(page: Page, label: string) {
+async function scan(page: Page, label: string, leaveOut?: string) {
   // Scan the settled page: the `reveal` stagger fades tiles in, and axe reads a half-faded tile as low contrast.
   // Scroll-driven animations (the edge-fade masks) follow scroll position, not time, so they never finish: skip them.
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity || a.timeline !== document.timeline),
   );
-  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const axe = new AxeBuilder({ page }).withTags(TAGS);
+  if (leaveOut) axe.exclude(leaveOut);
+  const { violations } = await axe.analyze();
   const blocking = violations.filter((v) => BLOCKING.has(v.impact ?? ""));
   const detail = blocking.map(
     (v) =>
@@ -145,6 +147,33 @@ for (const scheme of ["light", "dark"] as const) {
       test(name, async ({ page }) => {
         await run(page);
         await scan(page, `${name} (${scheme})`);
+      });
+    }
+
+    for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
+      test(`what opens over the page, on a ${device}`, async ({ page }) => {
+        test.slow(); // six scans
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/styleguide");
+        for (const [name, shown] of [
+          ["Actions", page.getByRole("menu", { name: "Example course" })],
+          ["Modal", page.getByRole("dialog", { name: "Name your plan" })],
+          ["Drawer", page.getByRole("dialog", { name: "Add courses" })],
+          ["Confirm", page.getByRole("alertdialog")],
+          ["What do you study? Choose a programme", page.getByRole("combobox", { name: "Search programmes" })],
+          ["Term Choose", page.getByRole("listbox", { name: "Term" })],
+        ] as const) {
+          const opener = page.getByRole("button", { name, exact: true }).or(page.getByRole("combobox", { name, exact: true })).first();
+          // A press before hydration does nothing: press until it opened.
+          await expect(async () => {
+            if (!(await shown.isVisible())) await opener.click({ timeout: 1000 });
+            await expect(shown).toBeVisible({ timeout: 1000 });
+          }).toPass();
+          // Base UI's focus guards are hidden and take the focus on purpose: they hand it on at once.
+          await scan(page, `${name}, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+          await page.keyboard.press("Escape");
+          await expect(shown).toBeHidden();
+        }
       });
     }
 
