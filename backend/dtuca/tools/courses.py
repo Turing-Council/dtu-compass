@@ -21,6 +21,7 @@ from dtuca.catalogue.search import (
     MAX_LIMIT,
     CourseFilter,
     CourseHit,
+    GradeCountsOut,
     InvalidCursorError,
     QueryEmbed,
     SearchMode,
@@ -90,13 +91,14 @@ class SearchCoursesIn(PlanSource):
     order: Literal["asc", "desc"] | None = Field(
         default=None, description="Default: desc for relevance and best_value, else asc."
     )
-    include: list[Literal["facet_counts", "summary_stats"]] = Field(
+    include: list[Literal["facet_counts", "summary_stats", "grade_counts"]] = Field(
         default_factory=list,
-        max_length=2,
+        max_length=3,
         description=(
             "facet_counts: per filter field, how many courses match each value given the other "
             "filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and "
-            "fail_pct over the whole result set."
+            "fail_pct over the whole result set. grade_counts: per item, how many students got "
+            "each grade over all terms."
         ),
     )
     seed: int | None = Field(
@@ -217,6 +219,7 @@ def search_courses(ctx: ToolCtx, inp: SearchCoursesIn) -> SearchCoursesOut:
         cursor=inp.cursor,
         facets="facet_counts" in inp.include,
         summary="summary_stats" in inp.include,
+        grade_counts="grade_counts" in inp.include,
     )
     embed, min_cosine = _query_embed(ctx.snapshot)
     fit = plan_fit(ctx, inp, inp.filter)
@@ -331,23 +334,6 @@ class EvalInfo(_Model):
     rating: EvalMetric = Field(description="Pooled learning, motivation and feedback.")
     overworked_pct: float | None
     answer_counts: EvalAnswerCounts = Field(description="Pooled over all terms (CRS-05).")
-
-
-class GradeCountsOut(BaseModel):
-    """Students per grade in one term; JSON keys are the grade labels."""
-
-    model_config = ConfigDict(extra="forbid", serialize_by_alias=True, validate_by_name=True)
-
-    g12: int = Field(alias="12")
-    g10: int = Field(alias="10")
-    g7: int = Field(alias="7")
-    g4: int = Field(alias="4")
-    g02: int = Field(alias="02")
-    g00: int = Field(alias="00")
-    g_minus3: int = Field(alias="-3")
-    passed: int
-    failed: int
-    absent: int
 
 
 class TermHistory(_Model):
