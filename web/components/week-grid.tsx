@@ -1,8 +1,6 @@
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
-import { RevealOnce } from "@/components/reveal-once";
+import type { ComponentProps, ReactNode } from "react";
 import { Signal } from "@/components/signal";
-import { alternatives, HALVES, slotCell } from "@/lib/format";
-import type { I18n } from "@/lib/i18n";
+import { HALVES } from "@/lib/format";
 
 const SLOT = {
   free: "bg-muted",
@@ -85,69 +83,5 @@ export function WeekGrid({ days, caption, evening, slot, className }: { days: re
         ))}
       </tbody>
     </table>
-  );
-}
-
-/**
- * The weeks of one course (CRS-02): one grid per season, and one per alternative when a course has several schedules to
- * choose from ("Option 1 of 2", #96). A taken place says its slot code. Codes outside the weekly grid are not drawn.
- */
-export function CourseWeeks({
-  slots,
-  groups,
-  className,
-  i18n,
-  revealKey,
-}: {
-  slots: string[];
-  groups?: string[][];
-  className?: string;
-  i18n: I18n;
-  /** T5: below the fold, the taken places wipe in from the left once when the grid scrolls in (keyed, never again). */
-  revealKey?: string;
-}) {
-  const { days, periods } = i18n.t;
-  const SEASONS = { E: periods.autumn, F: periods.spring } as const;
-  const weeks = (["E", "F"] as const)
-    .filter((s) => slots.some((c) => slotCell(c)?.season === s))
-    .flatMap((season) => {
-      const alts = alternatives(slots, groups, season, false);
-      return alts.map((alt, n) => ({ season, alt, caption: alts.length > 1 ? `${SEASONS[season]} · ${i18n.t.course.option(n + 1, alts.length)}` : SEASONS[season] }));
-    });
-  if (weeks.length === 0) return null;
-  let taken = 0; // order of the taken places, for the wipe
-  const grids = weeks.map(({ season, alt, caption }) => {
-    const mine = alt.map(slotCell).filter((c) => c !== null);
-    return (
-      <WeekGrid
-        key={`${season}-${alt.join()}`}
-        days={days}
-        caption={caption}
-        evening={mine.some((c) => c.half === 2)}
-        className="max-w-[21.5rem]"
-        slot={(day, half) => {
-          const hit = mine.find((c) => c.day === day && c.half === half);
-          return hit ? (
-            <WeekSlot
-              kind="course"
-              style={{ "--i": Math.min(taken++, 8) } as CSSProperties}
-              className="in-data-[wipe=in]:animate-[week-wipe_220ms_var(--ease-out)_both] in-data-[wipe=in]:[animation-delay:calc(var(--i)*25ms)] in-data-[wipe=pending]:[clip-path:inset(0_100%_0_0)]"
-            >
-              {`${season}${hit.block}`}
-            </WeekSlot>
-          ) : (
-            <WeekSlot kind="free" />
-          );
-        }}
-      />
-    );
-  });
-  const cls = join("flex flex-wrap gap-6", className);
-  return revealKey ? (
-    <RevealOnce k={revealKey} attr="data-wipe" className={cls}>
-      {grids}
-    </RevealOnce>
-  ) : (
-    <div className={cls}>{grids}</div>
   );
 }

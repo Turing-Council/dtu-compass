@@ -113,8 +113,6 @@ const en = {
     groups: { use: "Use", about: "About", more: "More" },
   },
   search: {
-    label: "Search courses",
-    lgPlaceholder: "Code or name",
     button: "Search",
   },
   // The home page (app/(home)). Plain strings, `{x}` is filled in there: its client parts get them as props.
@@ -341,7 +339,6 @@ const en = {
     before: "Before you start",
     rating: "Rating",
     workload: "Workload",
-    option: (n: number, total: number) => `Option ${n} of ${total}`,
     schedule: "Schedule not published",
     exam1: "Exam",
     noPrereq: "No prerequisites listed.",
@@ -700,7 +697,6 @@ const en = {
     title: "Find courses",
     description: "Find DTU courses by topic, term, workload, grades or time of the week. No account needed.",
     metaQuery: "“{q}” · Courses",
-    metaLike: "More like {codes}",
     search: "Search",
     skipFilters: "Skip to the courses",
     none: "No courses",
@@ -2112,8 +2108,6 @@ const da: Words = {
     groups: { use: "Brug", about: "Om", more: "Mere" },
   },
   search: {
-    label: "Søg i kurser",
-    lgPlaceholder: "Nummer eller navn",
     button: "Søg",
   },
   home: {
@@ -2329,7 +2323,6 @@ const da: Words = {
     before: "Før du starter",
     rating: "Vurdering",
     workload: "Arbejdsbyrde",
-    option: (n, total) => `Valgmulighed ${n} af ${total}`,
     schedule: "Skema ikke offentliggjort",
     exam1: "Eksamen",
     noPrereq: "Ingen forudsætninger oplyst.",
@@ -2679,7 +2672,6 @@ const da: Words = {
     title: "Find kurser",
     description: "Find DTU-kurser efter emne, periode, arbejdsbyrde, karakterer eller tid på ugen. Ingen konto nødvendig.",
     metaQuery: "“{q}” · Kurser",
-    metaLike: "Flere som {codes}",
     search: "Søg",
     skipFilters: "Gå til kurserne",
     none: "Ingen kurser",

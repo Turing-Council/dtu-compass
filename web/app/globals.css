@@ -193,12 +193,6 @@
     transform: translateY(4px);
   }
 }
-/* Faster stagger for lists inside a working page (planner: Fill suggestions): 200 ms, 40 ms apart, capped the same way. */
-@utility reveal-fast {
-  animation: reveal var(--duration-base) var(--ease-out) both;
-  animation-delay: calc(min(var(--i, 0), 5) * 40ms);
-}
-
 /* Mask reveal (guidelines 4.5): a one-shot clip-path wipe for large or meaningful entrances (a chart on first view, a
    section just expanded). `reveal-wipe` runs left to right, `reveal-wipe-up` bottom up (bars). The caller decides when
    (useInViewOnce): never on re-render, never on server-rendered above-the-fold content. Up to 400 ms (one-shot draw). */
@@ -220,14 +214,6 @@
     clip-path: inset(100% 0 0 0);
   }
 }
-/* Week grid (components/week-grid.tsx, the planner's Week): booked cells wipe in from the left once. Keyframes only;
-   area code adds e.g. `animate-[week-wipe_220ms_var(--ease-out)_both]` on the cells when the grid is opened by a click. */
-@keyframes week-wipe {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-}
-
 /* Skeleton handoff (guidelines 1.2): a streamed Suspense root fades in over the space its skeleton kept, so the swap
    reads as the same tile filling in. Opacity only: blur is for small elements (guidelines, "Properties"). */
 @utility handoff {
@@ -264,8 +250,7 @@
 /* Tactile press (guidelines 2.2): pressables shrink on :active, 150 ms ease-out. Uses the individual `scale` property so
    it never fights a `transform`/`translate` on the same element (don't combine with Tailwind `scale-*`), and sets the
    transition list (colours, focus halo, opacity, scale): don't add another transition-* utility next to it.
-   Popup triggers ([aria-haspopup]) and disabled controls don't press. `tactile-sm` (0.96) for icon buttons and chips,
-   `tactile-card` (0.985) for whole cards: put it on the stretched link, not the card, so inner buttons don't press it. */
+   Popup triggers ([aria-haspopup]) and disabled controls don't press. `tactile-sm` (0.96) for icon buttons and chips. */
 @utility tactile {
   transition-property: color, background-color, border-color, outline-color, box-shadow, opacity, scale;
   transition-duration: var(--duration-fast);
@@ -283,17 +268,6 @@
   @apply tactile;
   --press-scale: 0.96;
 }
-@utility tactile-card {
-  @apply tactile;
-  --press-scale: 0.985;
-}
-/* Press depth: a 1px inner top highlight on filled buttons, so they read as raised (guidelines 2.2; not decoration). A
-   background-image, not an inset box-shadow, so it never overrides the :focus-visible halo (a box-shadow, base layer).
-   Paints inside the border (pair with bg-clip-padding). */
-@utility press-highlight {
-  background-image: linear-gradient(to bottom, var(--press-highlight, rgb(255 255 255 / 0.2)) 1px, transparent 1px);
-}
-
 /* Fitts (guidelines 4.3): a small control gets an invisible hit area, centred on it: at least 44 × 44 px on touch screens,
    24 × 24 px with a mouse (WCAG 2.5.8); the visible size stays. Uses ::after. Positions the element only if nothing else does (`:where`, so `absolute`
    etc. win). A parent with overflow-hidden clips the pad; keep pads from overlapping in tight rows (gap ≥ the overhang). */
@@ -316,12 +290,6 @@
   }
 }
 
-/* Concentric radius (guidelines 5.3): inner radius = outer radius − padding, never below 4 px. Set --outer-r (default
-   the card radius) and --pad on the element or a parent, e.g. `rounded-inner [--pad:--spacing(1.5)]`. */
-@utility rounded-inner {
-  border-radius: max(--theme(--radius-sm), calc(var(--outer-r, var(--radius)) - var(--pad, 0px)));
-}
-
 /* Masked scroll edges (guidelines 4.4): a scroller fades only the edge that can still scroll; at rest at the start the
    leading edge is hard. The start fade grows over the first 6rem of scroll, the end fade shrinks over the last 6rem.
    Scroll-driven, no JS, and no static fallback: without scroll-driven animations (Firefox today) there is no mask.
@@ -339,20 +307,6 @@
       edge-fade-start linear both,
       edge-fade-end linear both;
     animation-timeline: scroll(self x), scroll(self x);
-    animation-range:
-      0 6rem,
-      calc(100% - 6rem) 100%;
-  }
-}
-@utility edge-fade-y {
-  overscroll-behavior-y: contain;
-  @supports (animation-timeline: scroll()) {
-    mask-image: linear-gradient(to bottom, transparent, #000 var(--edge-fade-start), #000 calc(100% - var(--edge-fade-end)), transparent);
-    mask-clip: no-clip;
-    animation:
-      edge-fade-start linear both,
-      edge-fade-end linear both;
-    animation-timeline: scroll(self y), scroll(self y);
     animation-range:
       0 6rem,
       calc(100% - 6rem) 100%;
@@ -391,23 +345,9 @@
     display: none;
   }
   .reveal,
-  .reveal-fast,
   .reveal-wipe,
   .reveal-wipe-up {
     animation: none !important;
-  }
-}
-
-/* Reduced transparency (DESIGN.md "Colors"): translucent chrome turns solid. Keyed on the utilities those surfaces use
-   (dock: bg-popover/90 + backdrop-blur-xl), so no component
-   needs to know. Unlayered, so it beats the utilities. */
-@media (prefers-reduced-transparency: reduce) {
-  .bg-popover\/90 {
-    background-color: var(--popover);
-  }
-  .backdrop-blur-xl {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 

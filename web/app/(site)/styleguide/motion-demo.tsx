@@ -1,24 +1,16 @@
 "use client";
 
-import { CopyIcon, HeartIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { type ReactNode, useState, useTransition } from "react";
+import { type ReactNode, useState } from "react";
 import { ConfirmCheck } from "@/components/motion/confirm-check";
 import { HoldButton } from "@/components/motion/hold-button";
 import { IconSwap } from "@/components/motion/icon-swap";
-import { LiquidIcon } from "@/components/motion/liquid-icon";
-import { LiquidToggle } from "@/components/motion/liquid-toggle";
-import { Magnetic } from "@/components/motion/magnetic";
-import { startMove } from "@/components/motion/move";
-import { ProgressButton } from "@/components/motion/progress-button";
 import { SegmentedControl } from "@/components/motion/segmented-control";
 import { Switch } from "@/components/motion/switch";
-import { TabsGlide } from "@/components/motion/tabs-glide";
 import { useConfirm } from "@/components/motion/use-confirm";
 import { useInViewOnce } from "@/components/motion/use-in-view-once";
-import { MoveTransition } from "@/components/motion/view-transition";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Dict } from "@/lib/i18n";
 
 // The one place outside the lazy islands that shows `motion` itself: loaded on demand like the islands are.
@@ -69,58 +61,6 @@ function AttributeDemo({ t }: { t: Dict["common"] }) {
   );
 }
 
-function ProgressDemo({ t }: { t: Dict["common"] }) {
-  const [value, setValue] = useState<number | null>(null);
-  const [pending, setPending] = useState(false);
-  const [done, confirm] = useConfirm();
-  const [indet, startIndet] = useTransition();
-  const [doneIndet, confirmIndet] = useConfirm();
-  return (
-    <>
-      <ProgressButton
-        pending={pending}
-        value={value}
-        done={done}
-        pendingLabel="Importing"
-        doneLabel="Imported"
-        onClick={() => {
-          setPending(true);
-          let v = 0;
-          const id = setInterval(() => {
-            v += 0.2;
-            setValue(Math.min(v, 1));
-            if (v >= 1) {
-              clearInterval(id);
-              setTimeout(() => {
-                setPending(false);
-                setValue(null);
-                confirm();
-              }, 200);
-            }
-          }, 300);
-        }}
-      >
-        Import (determinate)
-      </ProgressButton>
-      <ProgressButton
-        tone="secondary"
-        pending={indet}
-        done={doneIndet}
-        pendingLabel={t.working}
-        doneLabel={t.saved}
-        onClick={() =>
-          startIndet(async () => {
-            await new Promise((r) => setTimeout(r, 1600));
-            confirmIndet();
-          })
-        }
-      >
-        Save (indeterminate)
-      </ProgressButton>
-    </>
-  );
-}
-
 function RevealDemo() {
   const [ref, state] = useInViewOnce<HTMLDivElement>("styleguide:bars");
   return (
@@ -132,35 +72,7 @@ function RevealDemo() {
   );
 }
 
-const TERMS = ["Autumn", "Spring"] as const;
-function MoveDemo() {
-  const [where, setWhere] = useState<Record<string, (typeof TERMS)[number]>>({ "00001": "Autumn", "00002": "Autumn", "00003": "Spring" });
-  return (
-    <div className="grid w-full grid-cols-2 gap-3">
-      {TERMS.map((term) => (
-        <div key={term} className="flex min-h-32 flex-col gap-2 rounded-md border p-2">
-          <p className="label-mono text-muted-foreground">{term}</p>
-          {Object.entries(where)
-            .filter(([, w]) => w === term)
-            .map(([code]) => (
-              <MoveTransition key={code} id={`styleguide-${code}`}>
-                <button
-                  type="button"
-                  className={buttonVariants({ variant: "secondary", size: "sm" })}
-                  onClick={() => startMove(() => setWhere((w) => ({ ...w, [code]: term === "Autumn" ? "Spring" : "Autumn" })))}
-                >
-                  {code} → {term === "Autumn" ? "Spring" : "Autumn"}
-                </button>
-              </MoveTransition>
-            ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function MotionDemo({ t }: { t: Dict["common"] }) {
-  const [liked, setLiked] = useState(false);
   const [summer, setSummer] = useState(false);
   const [deleted, setDeleted] = useState(0);
   return (
@@ -174,13 +86,6 @@ export function MotionDemo({ t }: { t: Dict["common"] }) {
           <IconSwap from={<PlusIcon />} to={<ConfirmCheck />} on={false} /> In plan
         </span>
       </Demo>
-      <Demo title="T20 LiquidToggle" note="On: the fill rises. Off: it drains. aria-pressed toggle.">
-        <LiquidToggle pressed={liked} onPressedChange={setLiked} label="More like this" icon={<HeartIcon />} filled={<HeartIcon fill="currentColor" />} className={buttonVariants({ variant: "ghost", size: "icon" })} />
-        <span className="liquid inline-flex" data-on="">
-          <LiquidIcon icon={<HeartIcon />} filled={<HeartIcon fill="currentColor" />} />
-        </span>
-        <span className="text-caption text-muted-foreground">server markup, already on: no motion</span>
-      </Demo>
       <Demo title="T12 HoldButton" note="Hold 1.2 s (pointer, Enter or Space). Early release drains. A screen reader click arms “Press again to confirm”.">
         <HoldButton
           onConfirm={() => setDeleted((n) => n + 1)}
@@ -188,33 +93,12 @@ export function MotionDemo({ t }: { t: Dict["common"] }) {
         />
         <span className="text-caption text-muted-foreground tabular-nums">Deleted {deleted}×</span>
       </Demo>
-      <Demo title="T16 ProgressButton" note="The pill flattens into the bar in place, then grows back and confirms. Indeterminate only while pending.">
-        <ProgressDemo t={t} />
-      </Demo>
       <Demo title="T11 Switch" note="The knob slides to the other side.">
         <label className="flex items-center gap-3 text-caption">
           <Switch checked={summer} onCheckedChange={setSummer} /> Show summer
         </label>
       </Demo>
-      <Demo title="T13 Magnetic" note="Fine pointer only: the button leans ≤ 6 px, its label ≤ 9 px, then springs back. Off under reduced motion.">
-        <Magnetic>
-          <a href="#motion-primitives" className={buttonVariants({ size: "lg" })}>
-            <span data-magnetic-label>Open the planner</span>
-          </a>
-        </Magnetic>
-      </Demo>
-      <Demo title="T14 Tab glide + SegmentedControl" note="One indicator glides, leading edge first. Segmented: radio semantics, arrow keys.">
-        <Tabs defaultValue="grades" className="w-full">
-          <TabsList>
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="grades">Grades</TabsTrigger>
-            <TabsTrigger value="evaluations">Evaluations</TabsTrigger>
-            <TabsGlide />
-          </TabsList>
-          <TabsContent value="overview" className="text-caption text-muted-foreground">Overview panel</TabsContent>
-          <TabsContent value="grades" className="text-caption text-muted-foreground">Grades panel</TabsContent>
-          <TabsContent value="evaluations" className="text-caption text-muted-foreground">Evaluations panel</TabsContent>
-        </Tabs>
+      <Demo title="T14 SegmentedControl" note="One mark glides to the chosen part. Radio semantics, arrow keys.">
         <SegmentedControl
           aria-label="View"
           defaultValue="week"
@@ -228,9 +112,6 @@ export function MotionDemo({ t }: { t: Dict["common"] }) {
       </Demo>
       <Demo title="T5 useInViewOnce" note="Mounted below the fold: wipes up once when scrolled in; never again (soft navigation included). On screen at load: untouched.">
         <RevealDemo />
-      </Demo>
-      <Demo title="T2 View transition: move" note="startMove() = startTransition + addTransitionType('move'): the chip glides to the other term. Other transitions don't animate it.">
-        <MoveDemo />
       </Demo>
       <Demo title="motion (LazyMotion)" note="m from motion/react-m inside <MotionIsland>; the feature bundle loads on demand. Only in lazy islands (eslint).">
         <IslandDemo />

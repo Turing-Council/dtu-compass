@@ -3,7 +3,6 @@
 import { useSyncExternalStore } from "react";
 
 export const REDUCED = "(prefers-reduced-motion: reduce)";
-export const FINE_HOVER = "(hover: hover) and (pointer: fine)";
 
 /** A media query as live state (follows changes). False on the server and during hydration. */
 export function useMedia(query: string): boolean {

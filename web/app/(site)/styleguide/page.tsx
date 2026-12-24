@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
-import { BitGridStrip } from "@/components/bit-grid-strip";
 import { CompassMark, Logo } from "@/components/compass-mark";
 import { CompassStills } from "@/components/compass/stills";
 import { MetricTile } from "@/components/metric-tile";
-import { SearchForm } from "@/components/search-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -117,12 +115,6 @@ function ThemePair({ children, render, className, stacked }: { children?: ReactN
 function Components() {
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-3">
-        {/* A specimen, shown once per theme: hidden from AT and inert, so the page keeps one search landmark (the header's). */}
-        <div aria-hidden inert>
-          <SearchForm />
-        </div>
-      </div>
       <div className="flex flex-wrap gap-2">
         <Badge variant="default">{SAMPLE_COURSE.code}</Badge>
         <Badge variant="secondary">7.5 ECTS</Badge>
@@ -317,18 +309,6 @@ export default function StyleguidePage() {
           Danish.
         </p>
         <ThemePair stacked render={(scheme) => <CoursePartsDemo id={scheme} labels={makeI18n(scheme === "dark" ? "da" : "en").parts} />} />
-      </Section>
-
-      <Section id="primitives" title="Bit grid">
-        <p className="label-mono mt-8 mb-3 text-muted-foreground">Bit grid strip · decorative, along an edge</p>
-        <div className="flex flex-col gap-3">
-          <BitGridStrip rows={4} className="rounded-md" />
-          <div className="grid gap-3 sm:grid-cols-4">
-            {(["hcai", "mmc", "as", "cse"] as const).map((l) => (
-              <BitGridStrip key={l} line={l} className="rounded-md" />
-            ))}
-          </div>
-        </div>
       </Section>
 
       <Section id="motion-primitives" title="Motion">
