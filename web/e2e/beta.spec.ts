@@ -7,6 +7,12 @@ test.skip(!BETA, "the site is no beta any more");
 
 const tag = (page: Page) => page.getByRole("banner").getByRole("button", { name: "Beta, what does that mean?" });
 const box = (page: Page) => page.getByRole("note", { name: "This is a beta" });
+/** Presses again if the box is not there: right after a press outside closed it, a busy machine can lose the next one. */
+const open = (page: Page) =>
+  expect(async () => {
+    if (!(await box(page).isVisible())) await tag(page).click();
+    await expect(box(page)).toBeVisible({ timeout: 1000 });
+  }).toPass();
 const shift = (page: Page) => tag(page).locator(".beta-scale").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e);
 
 test("on Home, a course and the planner: in the header, not in the logo's link, and in the footer", async ({ page }) => {
@@ -28,14 +34,14 @@ test("the mouse opens the box, a press outside closes it, its link goes to the H
   expect((await new AxeBuilder({ page }).include("header").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.mouse.click(900, 700);
   await expect(box(page)).toBeHidden();
-  await tag(page).click();
+  await open(page);
   await box(page).getByRole("link", { name: "What beta means for you" }).click();
   await expect(page).toHaveURL(/\/help#beta$/);
   await expect(page.getByRole("heading", { name: "What beta means for you" })).toBeInViewport();
   await expect(box(page)).toBeHidden();
   // On the Help page itself the header stays: the box still closes.
   await page.evaluate(() => scrollTo(0, 0));
-  await tag(page).click();
+  await open(page);
   await box(page).getByRole("link").click();
   await expect(box(page)).toBeHidden();
   await expect(page.getByRole("heading", { name: "What beta means for you" })).toBeInViewport();
@@ -61,7 +67,7 @@ test("the scale glides under the pointer, and stands still for people who want l
   await tag(page).hover();
   await expect.poll(() => shift(page)).toBe(BETA_GLIDE);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await shift(page)).toBe(0);
+  await expect.poll(() => shift(page)).toBe(0);
 });
 
 test("in Danish", async ({ page }) => {

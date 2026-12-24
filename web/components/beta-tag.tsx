@@ -1,5 +1,4 @@
 import { InfoPopover } from "@/components/info-popover";
-import { TextLink } from "@/components/ui/text-link";
 import { BETA, BETA_PLATE as P } from "@/lib/beta";
 import type { I18n } from "@/lib/i18n";
 
@@ -35,9 +34,10 @@ export function BetaButton({ id = "beta-box", i18n: { t, href } }: { id?: string
   return (
     <InfoPopover id={id} label={b.title} aria={b.ask} trigger={<BetaTag text={b.tag} hidden />} triggerClassName="beta-button h-11 lg:h-10 lg:px-0.5">
       <p>{b.text}</p>
-      <TextLink href={href("/help#beta")} size="sm" className="mt-2">
+      {/* A plain link, as in the rest of the header: the router does not scroll when the address already ends in #beta. */}
+      <a href={href("/help#beta")} className="hit-pad mt-2 inline-flex items-center rounded-xs font-semibold text-link underline-offset-4 hover:underline">
         {b.more}
-      </TextLink>
+      </a>
     </InfoPopover>
   );
 }

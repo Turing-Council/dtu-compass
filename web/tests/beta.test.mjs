@@ -1,5 +1,5 @@
 // The Beta tag (UX-06) and its one switch, `BETA` in lib/beta.ts. The parts are run for real, with the switch on and off;
-// what they stand on (popover, link, page frame) is a stand-in that shows its text.
+// what they stand on (popover, page frame) is a stand-in that shows its text.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -20,7 +20,6 @@ function load(path, on, locale) {
     "@/lib/i18n-server": { getI18n: async () => makeI18n(locale) },
     "@/lib/seo": {},
     "@/components/info-popover": { InfoPopover: ({ label, aria, trigger, children }) => h("div", null, h("button", { "aria-label": aria }, trigger), h("p", null, label), children) },
-    "@/components/ui/text-link": { TextLink: ({ href, children }) => h("a", { href }, children) },
     "@/components/go-link": { GoLink: ({ to }) => h("a", { href: to[0] }, to[1]) },
     "@/components/info-page": { InfoPage: ({ parts, children }) => h("main", null, parts.map((p) => h("a", { key: p.id, href: `#${p.id}` }, p.title)), children) },
     "@/components/text-section": { TextSection: ({ id, title, paras, children }) => h("section", { id }, title, paras, children) },
