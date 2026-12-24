@@ -374,18 +374,16 @@ test.describe("planner", () => {
     await expect(page.getByRole("link", { name: "Plan with your AI assistant" })).toHaveAttribute("href", "/connect"); // the secondary assistant link stays
   });
 
-  test("course page: Add to plan, then ✓ on chips, all in the browser", async ({ page, request }) => {
+  test("course page: Add to plan, then it is said on other courses, all in the browser", async ({ page, request }) => {
     const html = await (await request.get("/course/00110")).text();
-    expect(html).not.toContain("[data-plan-chip="); // the cached page never carries plan state (§4.6): no ✓ rules
+    expect(html).not.toContain("In your plan</button>"); // the cached page never carries plan state (§4.6)
     await page.goto("/course/00105");
     await page.getByRole("button", { name: "Add to plan", exact: true }).click();
-    await expect(page.getByRole("combobox", { name: "Plan" })).toHaveValue("new");
-    await expect(page.getByRole("combobox", { name: "Term" })).toHaveValue(/spring$/); // next term it's offered in
-    await page.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByText("Added to My plan.")).toBeVisible();
-    await page.goto("/course/00110");
-    const chip = page.locator('[data-plan-chip="00105"]').first();
-    await expect.poll(() => chip.evaluate((el) => getComputedStyle(el, "::after").content)).toBe('"✓ in your plan"');
+    await page.getByRole("button", { name: "Create a plan" }).or(page.getByRole("link", { name: "Create a plan" })).click();
+    await page.getByRole("button", { name: "Start blank" }).click();
+    await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible(); // it came along, in the next semester it runs
+    await page.goto("/course/00105");
+    await expect(page.getByRole("button", { name: "In your plan", exact: true })).toBeVisible();
     await page.goto("/plan");
     await expect(page.getByRole("button", { name: /^Edit 00105/ })).toBeVisible();
   });
@@ -426,8 +424,8 @@ test.describe("planner", () => {
     expect(await page.evaluate(() => localStorage.getItem("plans"))).toBe(future);
     await page.goto("/course/00105");
     await page.getByRole("button", { name: "Add to plan", exact: true }).click();
-    await page.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "newer version" })).toBeVisible();
+    await expect(page.getByRole("dialog").getByText(/^Your plans were saved by a newer version/)).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("button", { name: /^Add to/ })).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("plans"))).toBe(future);
   });
 

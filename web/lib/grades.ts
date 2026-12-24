@@ -19,6 +19,19 @@ export function percentShares(counts: readonly number[]): number[] {
   return floors;
 }
 
+/** Shares of everyone who signed up: the first (passed) is rounded as the pass rate is, so the two never differ; the rest fill up to 100. */
+export function passShares([passed, ...rest]: readonly number[]): number[] {
+  const others = rest.reduce((s, n) => s + n, 0);
+  if (passed + others === 0) return [0, ...rest.map(() => 0)];
+  const first = Math.round((passed / (passed + others)) * 100);
+  if (others === 0) return [first, ...rest.map(() => 0)];
+  const raw = rest.map((n) => (n / others) * (100 - first));
+  const out = raw.map(Math.floor);
+  const order = raw.map((x, i) => [x - out[i], i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let left = 100 - first - out.reduce((s, n) => s + n, 0), k = 0; left > 0; left--, k++) out[order[k][1]] += 1;
+  return [first, ...out];
+}
+
 /** Label for a share: "<1%" when there are students but the rounded share is 0. */
 export function shareLabel(count: number, percent: number): string {
   return count > 0 && percent === 0 ? "<1%" : `${percent}%`;

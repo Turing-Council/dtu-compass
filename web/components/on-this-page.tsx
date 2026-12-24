@@ -34,7 +34,7 @@ function useCurrent(parts: readonly Part[]) {
  * The parts of a long text as real links. On a computer the list stands beside the text, stays in view and marks the part you
  * read (`aria-current`). Below 1024 px it is a field that opens the same links in a sheet (`LinkField`).
  */
-export function OnThisPage({ parts, title, ...field }: { parts: readonly Part[]; title: string; closeLabel: string; box: string; arrow: ReactNode }) {
+export function OnThisPage({ parts, title, named, ...field }: { parts: readonly Part[]; title: string; /** The field has the title above it and the part you read in it. */ named?: boolean; closeLabel: string; box: string; arrow: ReactNode }) {
   const current = useCurrent(parts);
   return (
     <div className="lg:w-55 lg:shrink-0 print:hidden">
@@ -57,7 +57,7 @@ export function OnThisPage({ parts, title, ...field }: { parts: readonly Part[];
         </ul>
       </nav>
       <div className="max-w-reading lg:hidden">
-        <LinkField value={title} title={title} links={parts.map((p) => ({ href: `#${p.id}`, label: p.title, current: p.id === current }))} current="location" {...field} />
+        <LinkField label={named ? title : undefined} value={(named && parts.find((p) => p.id === current)?.title) || title} title={title} links={parts.map((p) => ({ href: `#${p.id}`, label: p.title, current: p.id === current }))} current="location" {...field} />
       </div>
     </div>
   );

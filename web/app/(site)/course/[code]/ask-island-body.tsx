@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { getMe } from "@/lib/me";
 
 const LAUNCHER = 'button[aria-controls="assistant-panel"]';
@@ -29,7 +29,7 @@ export default function AskIslandBody({ label }: { label: string }) {
   return (
     <button
       type="button"
-      className={buttonVariants({ variant: "secondary", size: "lg" })}
+      className={`${buttonVariants({ variant: "secondary" })} mt-3 w-full`}
       onClick={() => {
         const launcher = document.querySelector<HTMLButtonElement>(LAUNCHER);
         if (launcher?.getAttribute("aria-expanded") === "true") document.querySelector<HTMLElement>("#assistant-panel textarea")?.focus();

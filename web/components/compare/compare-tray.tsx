@@ -6,9 +6,9 @@ import { useEffect, useRef } from "react";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { MAX_COMPARE } from "@/lib/compare";
 import { countText, fill } from "@/lib/format";
-import type { Dict } from "@/lib/i18n";
+import type { Unit } from "@/lib/i18n";
 
-export type TrayStrings = Dict["savedPage"]["tray"];
+export type TrayStrings = { label: string; room: Unit; go: Unit; goShort: string; remove: string; clear: string };
 
 /**
  * The courses chosen to compare, floating at the bottom: the codes (each can be taken out), how much room is left, the
@@ -37,6 +37,7 @@ export function CompareTray({ codes, s, prefix, tag, onRemove, onClear }: { code
   return (
     <section
       ref={bar}
+      data-compare-bar=""
       aria-label={s.label}
       className="fixed inset-x-4 bottom-[calc(var(--tab-bar)+0.5rem)] z-40 flex items-center gap-3 rounded-2xl border border-border-float bg-card py-3 pr-3 pl-5 shadow-mid lg:inset-x-0 lg:bottom-6 lg:mx-auto lg:w-fit lg:pl-5 print:hidden"
     >

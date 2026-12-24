@@ -71,7 +71,7 @@ export function MetricTile({
   const bad = metric === "workload" ? l === "high" : l === "low";
   return (
     <dl className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-3.5 lg:p-4", !missing && "min-h-43", className)}>
-      <dt className="flex min-h-5 items-center gap-1 text-detail text-muted-foreground">
+      <dt className="flex min-h-5 items-center text-detail text-muted-foreground">
         <span className="min-w-0 [overflow-wrap:anywhere]">{labels.metrics[metric]}</span>
         {info}
       </dt>
@@ -103,7 +103,7 @@ export function MetricTile({
               </span>
             )}
           </dd>
-          <dd className="flex flex-col text-small text-muted-foreground tabular-nums">
+          <dd className="flex flex-col text-small text-muted-foreground">
             {usual && <span>{fill(labels.usual, { n: text(usual.usual, usual.decimals) })}</span>}
             {count != null && <span>{countText(count, labels[COUNT[metric]], tag)}</span>}
             {note && <span>{note}</span>}

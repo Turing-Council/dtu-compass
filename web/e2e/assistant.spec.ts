@@ -17,7 +17,7 @@ test("signed out, the assistant isn't offered and costs no request", async ({ pa
   const asked: string[] = [];
   page.on("request", (r) => asked.push(new URL(r.url()).pathname));
   await page.goto("/course/00105");
-  await page.locator("header").getByRole("button").click();
+  await page.getByRole("banner").getByRole("button").click();
   await expect(page.getByRole("menuitem", { name: /^Sign in/ })).toBeVisible(); // /api/auth/me has answered
   await expect(page.getByRole("button", { name: "Ask the assistant" })).toHaveCount(0);
   expect(asked.filter((p) => p.startsWith("/api/")).sort()).toEqual(["/api/auth/me"]); // once, shared with the header

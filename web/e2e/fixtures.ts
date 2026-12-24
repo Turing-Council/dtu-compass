@@ -231,6 +231,7 @@ export const COURSES: S["CourseOut"][] = [
     department_name: "Example Department of Computing",
     offered_periods: ["autumn"],
     slots: ["E3A"],
+    point_lock_codes: ["00115"],
     prerequisites: [{ kind: "mandatory", any_of: ["00105"] }],
     stats: stats({
       avg: 7.4,
@@ -267,6 +268,7 @@ export const COURSES: S["CourseOut"][] = [
     title_en: "Mathematics 1 (two schedules)",
     ects: 10,
     offered_periods: ["autumn"],
+    point_lock_codes: ["00110"],
     slots: ["E1A", "E2A", "E3A", "E4A"],
     schedule_groups: [
       ["E1A", "E2A"],
@@ -307,6 +309,7 @@ export const COURSES: S["CourseOut"][] = [
       workload: 3.8,
       votes: 9,
       history: [
+        term("2023-autumn", 4, 11.5, 0, null, null, { inherited_from_code: "00451" }), // too few grades to show an average
         term("2024-autumn", 610, 7.0, 12, 3.8, 4, { inherited_from_code: "00451" }),
         term("2025-autumn", 690, 7.2, 11, 4.0, 5),
       ],

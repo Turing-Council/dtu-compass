@@ -5,7 +5,6 @@ import { PlusIcon } from "lucide-react";
 import { BitGridStrip } from "@/components/bit-grid-strip";
 import { CompassMark, Logo } from "@/components/compass-mark";
 import { CompassStills } from "@/components/compass/stills";
-import { Toaster } from "@/components/toast";
 import { MetricTile } from "@/components/metric-tile";
 import { SearchForm } from "@/components/search-form";
 import { Badge } from "@/components/ui/badge";
@@ -248,7 +247,6 @@ export default function StyleguidePage() {
             <PartsDemo search={EN.t.searchWindow} />
           </ThemePair>
         </div>
-        <Toaster label="Messages" />
       </Section>
 
       <Section id="info-parts" title="Parts of the text pages">

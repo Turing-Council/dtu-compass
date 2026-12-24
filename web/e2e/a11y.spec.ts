@@ -72,6 +72,11 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "search, no results", run: (p) => p.goto("/search?q=nothing-matches") },
   { name: "course", run: (p) => p.goto("/course/00105") },
   { name: "course (da)", run: (p) => p.goto("/da/course/00105") },
+  { name: "course, evaluations", run: (p) => p.goto("/course/00105/evaluations") },
+  { name: "course, prerequisites", run: (p) => p.goto("/course/00701/prerequisites") },
+  { name: "course, official text", run: (p) => p.goto("/course/00105/official") },
+  { name: "course, no longer offered", run: (p) => p.goto("/course/00100") },
+  { name: "course, too few to say (da)", run: (p) => p.goto("/da/course/00999") },
   { name: "course, pass/fail", run: (p) => p.goto("/course/00700") },
   { name: "compare", run: (p) => reach(p, "/compare?c=00105,00110,00450,00700", "Compare courses") },
   { name: "compare (da)", run: (p) => reach(p, "/da/compare?c=00105,00110", "Sammenlign kurser") },
@@ -175,7 +180,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "help", run: (p) => p.goto("/help") },
   { name: "styleguide", run: (p) => p.goto("/styleguide") },
   { name: "course not found", run: (p) => reach(p, "/course/00199", "No course 00199") },
-  { name: "course not found, year", run: (p) => reach(p, "/course/00105/2019-2020", "00105 wasn’t offered in 2019-2020") },
+  { name: "course not found, year", run: (p) => reach(p, "/course/00105/2019-2020", "00105 wasn’t offered in 2019–2020") },
   { name: "course not found (da)", run: (p) => reach(p, "/da/course/00199", "Intet kursus 00199") },
   { name: "unavailable (503), course", run: (p) => reach(p, `${DOWN}/course/00105`, UNAVAILABLE) },
   { name: "unavailable (503), search", run: (p) => reach(p, `${DOWN}/search?q=algorithms`, "We couldn’t load the courses") },
@@ -240,7 +245,43 @@ for (const scheme of ["light", "dark"] as const) {
         await open(/^Sort by|^Best match/, page.getByRole("menuitemradio", { name: "Title, A to Z" }));
         if (width < 1024) await open("Filters", page.getByRole("dialog", { name: "Filters" }));
       });
+
+      test(`course page, what opens over it, on a ${device}`, async ({ page }) => {
+        test.slow(); // up to six scans
+        await page.setViewportSize({ width, height: 844 });
+        const plan = { title: "", programme: null, start_term: "2026-autumn", ects_target: 30, items: [{ item_id: "i", code: "00115", start_term: "2027-autumn", status: "planned" }] };
+        await page.addInitScript((v) => localStorage.setItem("plans", v), JSON.stringify({ v: 1, active: "p", plans: [{ id: "p", cursor: 0, versions: [{ label: "", at: 1, plan }] }] }));
+        await page.goto("/course/00110", { waitUntil: "networkidle" });
+        const look = async (opener: string | RegExp, role: "dialog" | "menu") => {
+          await page.getByRole("button", { name: opener }).filter({ visible: true }).first().click();
+          const shown = page.getByRole(role).last();
+          await expect(shown).toBeVisible();
+          await scan(page, `${opener}, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+        };
+        const close = async () => {
+          await page.keyboard.press("Escape");
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+        };
+        await look("Add to plan", "dialog");
+        await close();
+        await look(/Choose a term$/, "menu");
+        await close();
+        if (width < 1024) {
+          await look("More", "menu");
+          await page.getByRole("menuitem", { name: "Report a problem" }).click();
+        } else await page.getByRole("button", { name: "Report a problem" }).click();
+        await page.getByRole("button", { name: "Send report" }).click(); // nothing chosen: the form says so
+        await expect(page.getByText("Choose what is wrong.")).toBeVisible();
+        await scan(page, `report, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+        await close();
+        // Saved, in compare and with a message.
+        await page.getByRole("button", { name: /^Compare( 00110)?$/ }).filter({ visible: true }).first().click();
+        await page.getByRole("button", { name: /^Save( 00110)?$/ }).filter({ visible: true }).first().click();
+        await page.waitForTimeout(400);
+        await scan(page, `saved and compared, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+      });
     }
+
     test("what opens over the home page", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 1200 });
       await page.goto("/");

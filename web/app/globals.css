@@ -294,23 +294,25 @@
   background-image: linear-gradient(to bottom, var(--press-highlight, rgb(255 255 255 / 0.2)) 1px, transparent 1px);
 }
 
-/* Fitts (guidelines 4.3): on touch screens a small control gets an invisible hit area of at least 44 × 44 px, centred on
-   it; the visible size stays. Uses ::after. Positions the element only if nothing else does (`:where`, so `absolute`
+/* Fitts (guidelines 4.3): a small control gets an invisible hit area, centred on it: at least 44 × 44 px on touch screens,
+   24 × 24 px with a mouse (WCAG 2.5.8); the visible size stays. Uses ::after. Positions the element only if nothing else does (`:where`, so `absolute`
    etc. win). A parent with overflow-hidden clips the pad; keep pads from overlapping in tight rows (gap ≥ the overhang). */
 @utility hit-pad {
+  --hit: 24px;
   @media (pointer: coarse) {
-    :where(&) {
-      position: relative;
-    }
-    &::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: max(100%, 44px);
-      height: max(100%, 44px);
-      translate: -50% -50%;
-    }
+    --hit: 44px;
+  }
+  :where(&) {
+    position: relative;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--hit));
+    height: max(100%, var(--hit));
+    translate: -50% -50%;
   }
 }
 
@@ -462,13 +464,17 @@
 
 /* The assistant dock (components/assistant-launcher.tsx) floats above it: a page that shows the dock keeps its height
    free at the end of the footer, so the closed dock never covers anything. */
-:root:has(#assistant-dock) {
+:root:has(#assistant-dock),
+:root:has([data-compare-bar]) {
   --dock-room: 5.5rem;
+}
+:root:has(#assistant-dock):has([data-compare-bar]) {
+  --dock-room: 10.5rem;
 }
 
 /* Phones: the planner's bottom bar sits where the assistant's dock button would; lift the dock above it. */
 #assistant-dock {
-  bottom: var(--tab-bar);
+  bottom: max(var(--tab-bar), var(--bottom-bar, 0px)); /* --bottom-bar: a page's own bar, or the compare bar */
 }
 @media (width < 48rem) {
   :root:has([data-plan-bar]) {
