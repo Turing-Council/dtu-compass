@@ -98,7 +98,7 @@ for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
     await show();
     await expect(search).toBeFocused();
     await page.keyboard.type("architecture");
-    await expect(page.getByText(/^No programme with this name/)).toBeVisible();
+    await expect(page.getByText(/^No programme matches/)).toBeVisible();
     await expect(page.getByRole("option")).toHaveText([/^Another programme or exchange/]);
     await search.fill("math");
     await expect(page.getByRole("option")).toHaveCount(2);
