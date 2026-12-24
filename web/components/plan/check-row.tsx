@@ -2,10 +2,10 @@ import { ArrowRight, ChevronRight, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Signal, type SignalKind } from "@/components/signal";
 
-/** One finding on a computer: the mark, what it is, and what can be done about it on the right (`children`, small buttons). */
+/** One finding with room for it: the mark, what it is, and what can be done about it on the right (`children`, small buttons). */
 export function CheckRow({ kind, title, text, children, ...props }: { kind: SignalKind; title: ReactNode; text?: ReactNode; children?: ReactNode; "data-check"?: string }) {
   return (
-    <li {...props} className={`flex items-center gap-3.5 border-t px-5 py-3.5 ${kind === "problem" ? "bg-bad-surface" : ""}`}>
+    <li {...props} className={`flex items-center gap-3.5 border-t px-4 py-3.5 lg:px-5 ${kind === "problem" ? "bg-bad-surface" : ""}`}>
       <Signal kind={kind} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 [overflow-wrap:anywhere]">
         <p className="text-body font-semibold">{title}</p>

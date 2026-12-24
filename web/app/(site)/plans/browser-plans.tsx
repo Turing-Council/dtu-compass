@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { TextLink } from "@/components/ui/text-link";
 import { useCourseInfo } from "@/components/plan/use-course-info";
 import { useLocalPlans } from "@/components/plan/use-local-plans";
-import { useOnline } from "@/components/plan/use-online";
+import { useOnline } from "@/components/plan/use-connected";
 import { fill } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
 import { openHash } from "@/lib/my-plans";

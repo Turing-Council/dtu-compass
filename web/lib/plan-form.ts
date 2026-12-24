@@ -1,12 +1,12 @@
 // The questions of "New plan" and "Edit plan" (PLAN-01, PLAN-13, ACC-01). Pure: callers pass `now`.
 import type { Change } from "./plan-changes.ts";
-import { fill, type S } from "./plan-text.ts";
+import { capital, fill, type Locale, programmeText, type S, termIn } from "./plan-text.ts";
+import { termStarted } from "./plan-view.ts";
 import { addTerms, defaultStart, isMain, mainTerms, ordinal, type Plan } from "./plan.ts";
 import { intakeOf, intakeTerms, type Programme, START_OPTIONS } from "./programme.ts";
 
 /** The value of "Another programme or exchange". */
 export const OTHER = "other";
-export const MAX_SEMESTERS = 8;
 /** `programme`: a code, OTHER, or null while nothing is chosen. `title`: null until the student types a name. */
 export type FormValues = { programme: string | null; start: string; semesters: number; title: string | null; target: number };
 
@@ -25,6 +25,14 @@ export function proposedName(s: S, programmes: readonly Programme[], programme: 
 
 /** "MSc in Business Analytics", also when the data says the level itself. */
 export const programmeName = (s: S, p: Programme) => (/^(MSc|Kandidat) /.test(p.name) ? p.name : fill(s.mscIn, { name: p.name }));
+
+/** "MSc in Business Analytics, started autumn 2026"; "starts" while that is still to come. `s`: t.plan.client. */
+export function aboutPlan(s: S, programmes: readonly Programme[], plan: Plan, now: Date, locale: Locale): string {
+  const known = programmes.find((p) => p.code === plan.programme);
+  const start = fill(termStarted(plan.start_term, now) ? s.startedIn : s.startsIn, { term: termIn(plan.start_term, locale) });
+  const what = known ? programmeName(s, known) : plan.programme && programmeText(plan.programme);
+  return what ? `${what}, ${start}` : capital(start);
+}
 
 /**
  * The semesters a plan can have started in. A programme: from the first one its rules cover. Another one: from four years

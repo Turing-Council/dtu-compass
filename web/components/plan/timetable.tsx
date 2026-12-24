@@ -7,6 +7,7 @@ import { isMain, type Item, type Plan } from "@/lib/plan";
 import { capital, dayNames, ectsText, fill, type Locale, plural, type S, termIn, termName } from "@/lib/plan-text";
 import { type Info, itemTerms, teachingOver } from "@/lib/plan-view";
 import { weekGrid } from "@/lib/plan-week";
+import { listText } from "@/lib/plan-words";
 import type { CategoryKind } from "@/lib/programme";
 import { CourseItem } from "./course-item";
 import { type Part, partEdge } from "./part-colours";
@@ -86,7 +87,7 @@ export function Timetable({
   const foot = [
     s[main.endsWith("spring") ? "weeks_spring" : "weeks_autumn"],
     over ? s.teachingOverText : week.short.filter((x) => !x.codes.length).map((x) => fill(s.nothingShort, { term: termIn(x.term, locale) })).join(" "),
-    unknown.length > 0 && fill(s.noTimeCodes, { codes: new Intl.ListFormat(locale === "da" ? "da" : "en-GB").format(unknown) }),
+    unknown.length > 0 && fill(s.noTimeCodes, { codes: listText(unknown, locale) }),
   ]
     .filter(Boolean)
     .join(" ");

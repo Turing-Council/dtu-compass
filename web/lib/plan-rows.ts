@@ -5,6 +5,7 @@ import { slotCell, slotTime } from "./format.ts";
 import { addCourseChange, type Change, moveChange, removeChange } from "./plan-changes.ts";
 import { capital, dayNames, ectsText, fill, type Locale, type S, termIn, termName } from "./plan-text.ts";
 import type { Info } from "./plan-view.ts";
+import { listText } from "./plan-words.ts";
 import { isMain, type Item, ordinal, type Plan, semesterOf, termAt } from "./plan.ts";
 import { intakeOf } from "./programme.ts";
 
@@ -33,15 +34,14 @@ export type CheckRow = {
 
 export type RowContext = { s: S; locale: Locale; plan: Plan; info: Info; terms: string[]; now: Date };
 
-const list = (xs: string[], locale: Locale, type: "conjunction" | "disjunction" = "conjunction") => new Intl.ListFormat(locale === "da" ? "da" : "en-GB", { type }).format(xs);
 const words = (s: S, key: string) => s[key].split("|");
 const KINDS = { error: "problem", warning: "warning", info: "tip" } as const;
 const RANK = { problem: 0, warning: 1, tip: 2 };
 
 /** Groups of courses of which one each is enough: "02105 or 02326, and 02110". */
 export function groupsText(groups: string[][], s: S, locale: Locale): string {
-  const all = groups.map((g) => list(g, locale, "disjunction"));
-  return groups.length > 1 && groups.some((g) => g.length > 1) ? fill(s.and_, { list: all.slice(0, -1).join(", "), last: all.at(-1)! }) : list(all, locale);
+  const all = groups.map((g) => listText(g, locale, true));
+  return groups.length > 1 && groups.some((g) => g.length > 1) ? fill(s.and_, { list: all.slice(0, -1).join(", "), last: all.at(-1)! }) : listText(all, locale);
 }
 
 /** "I've taken them" is kept per group of courses, so "02105 or 02326" never says which of them it was. */
@@ -89,7 +89,7 @@ function issueRow(i: Issue, n: number, ctx: RowContext): CheckRow {
   const name = info[code]?.title || code;
   const term = i.term ?? item?.start_term ?? null;
   const at = term ? inside(term) : "";
-  const both = list(i.codes, locale);
+  const both = listText(i.codes, locale);
   const fixes = act.fixes(i);
   const row = (title: string, text: string, actions: RowAction[], short: { title?: string; text?: string } = {}): CheckRow => ({
     key: `${i.code} ${i.item_id ?? ""} ${i.related.join()} ${i.term ?? ""} ${groupKey(i.missing_any_of)} ${n}`,
@@ -137,7 +137,7 @@ function issueRow(i: Issue, n: number, ctx: RowContext): CheckRow {
     case "exam_clash":
       return clash(fill(s.c_exam, { term: at }), s.c_examShort, fill(s.c_examText, { codes: both }));
     case "mandatory_prereq_missing": {
-      const others = list(i.missing_any_of, locale, "disjunction");
+      const others = listText(i.missing_any_of, locale, true);
       const later = related[0];
       if (later && item) return row(fill(s.c_needsLater, { code, others }), fill(s.c_needsLaterText, { code, term: at, other: later.code, otherTerm: inside(later.start_term) }), fixes.length ? fixes : remove);
       return row(fill(s.c_needs, { code, others }), fill(s.c_needsText, { name }), fixes.length ? fixes : remove);
@@ -147,13 +147,13 @@ function issueRow(i: Issue, n: number, ctx: RowContext): CheckRow {
     case "unknown_course":
       return row(fill(s.c_unknown, { code }), s.c_unknownText, remove);
     case "not_offered":
-      return row(fill(s.c_notOffered, { code, term: at }), i.offered_periods.length ? fill(s.c_notOfferedText, { name, seasons: list(i.offered_periods.map((p) => s[`in_${p}`] ?? p), locale) }) : "", [...fixes, ...(fixes.length ? [] : remove)]);
+      return row(fill(s.c_notOffered, { code, term: at }), i.offered_periods.length ? fill(s.c_notOfferedText, { name, seasons: listText(i.offered_periods.map((p) => s[`in_${p}`] ?? p), locale) }) : "", [...fixes, ...(fixes.length ? [] : remove)]);
     case "duplicate_course": {
       const twice = plan.items.filter((x) => x.code === code && x.status !== "failed");
       const out = plan.items.find((x) => x.item_id === i.fix_ops[0]?.item_id) ?? item;
       return row(
         fill(s.c_twice, { code }),
-        fill(s.c_twiceText, { terms: list([...new Set(twice.map((x) => inside(x.start_term)))], locale), name }),
+        fill(s.c_twiceText, { terms: listText([...new Set(twice.map((x) => inside(x.start_term)))], locale), name }),
         out ? [act.remove(out, fill(s.f_removeFrom, { term: inside(out.start_term) }))] : [],
       );
     }
@@ -182,7 +182,7 @@ function ectsRows(issues: Issue[], { s, locale, now }: RowContext): CheckRow[] {
     const target = mine[0].target!;
     const title = fill(s[`c_${key}${mine.length === 1 ? "1" : "N"}`], { count: mine.length, n: ectsText(target, locale) });
     const has = mine.map((i) => fill(s.c_has, { term: termIn(intakeOf(i.term!), locale), n: ectsText(i.ects!, locale) }));
-    const text = fill(s[`c_${key}Text`], { list: capital(list(has, locale)), n: ectsText(key === "few" ? target - 5 : target + 5, locale) });
+    const text = fill(s[`c_${key}Text`], { list: capital(listText(has, locale)), n: ectsText(key === "few" ? target - 5 : target + 5, locale) });
     const open = mine.find((i) => semesterOf(i.term!) >= semesterOf(termAt(now)));
     const term = open && intakeOf(open.term!);
     const action: RowAction[] = !term ? [] : key === "few" ? [{ kind: "add", label: s.f_addCourses, term }] : [{ kind: "moveCourse", label: s.f_moveCourse, term }];

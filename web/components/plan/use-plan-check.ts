@@ -7,8 +7,7 @@ import type { Check } from "@/lib/plan-checks";
 import { isFailed } from "./api";
 
 /**
- * validate_plan on the plan as it is now (PLAN-05). `check` keeps the last result while one runs or fails (lib/plan-checks
- * `checkStatus`); `sharedKey` is the plan as posted, without grades, so `check.key === sharedKey` means "for this plan".
+ * validate_plan on the plan as it is now (PLAN-05). `check` keeps the last result while one runs or fails; `sharedKey` is the plan as posted, without grades, so `check.key === sharedKey` means "for this plan".
  * `plan` must keep its identity while unchanged. `online` (useOnline) runs a failed check again, and so does `checkAgain`.
  */
 export function usePlanCheck(plan: Plan | null, online: number) {
