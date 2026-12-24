@@ -29,7 +29,7 @@ export function SemesterTabs({ semesters, value, onChange, look = "tab", label, 
   }
   const tab = look === "tab";
   return (
-    <div ref={row} role="tablist" aria-label={label} onKeyDown={onKeyDown} className={`relative flex overflow-x-auto [scrollbar-width:none] ${tab ? "-mx-1 justify-between gap-5 px-1" : "-m-1 gap-2 p-1"}`}>
+    <div ref={row} role="tablist" aria-label={label} onKeyDown={onKeyDown} className={`relative flex overflow-x-auto [scrollbar-width:none] ${tab ? `-mx-1 gap-5 px-1 ${semesters.length > 2 ? "justify-between" : ""}` : "-m-1 gap-2 p-1"}`}>
       {semesters.map((x) => {
         const on = x.term === value;
         const mark = x.mark && <Signal kind={x.mark} size="sm" label={x.mark === "problem" ? s.problemMark : s.warningMark} />;
