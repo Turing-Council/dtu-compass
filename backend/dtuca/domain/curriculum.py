@@ -15,20 +15,34 @@ How ``evaluate`` counts (docs/design/2026-12-14-msc-programme-rules.md, "Rule mo
 4. A category counts at most its ``min_ects``; the surplus goes to electives.
 5. A course in no group is an elective by level: MSc always, BSc (without MSc) up to
    ``bsc_cap_ects``, BEng-only never, unknown or PhD without a warning.
-6. The thesis is not placed yet (a later phase): it shows its required ECTS only.
+6. The plan's thesis fills the thesis category when it starts in or after the intake; its ECTS
+   above the category's minimum (a 32.5 or 35 ECTS thesis) go to electives, as in rule 4.
+
+``thesis_issue`` is DTU's rule for when a thesis may start. It needs no curriculum file: only an MSc
+programme takes a thesis, and they are all ``MSC_ECTS``.
 """
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from typing import Any
 
-from dtuca.domain.plan import CatalogueView, Issue, Plan, PlanItem, Severity, Status
+from dtuca.domain.plan import (
+    CatalogueView,
+    Issue,
+    Plan,
+    PlanItem,
+    Severity,
+    Status,
+    item_terms,
+)
 from dtuca.domain.terms import Period, Term, parse_term
 
 _EPS = 1e-9
+MSC_ECTS = 120.0
+MAX_OPEN_ECTS = 15.0  # outstanding besides the thesis when it starts
 
 
 class CategoryKind(StrEnum):
@@ -63,6 +77,10 @@ class Category:
     kind: CategoryKind
     min_ects: float
     groups: tuple[Group, ...] = ()
+
+    def groups_for(self, intake: Term) -> tuple[Group, ...]:
+        """The groups with a course for ``intake``: one with none is a list for older intakes."""
+        return tuple(g for g in self.groups if g.codes_for(intake))
 
 
 @dataclass(frozen=True, slots=True)
@@ -317,7 +335,10 @@ def evaluate(
     counted = _counted(plan, view, intake, not_counted)
 
     groups = [
-        (c.kind, g) for c in cur.categories if c.kind is not CategoryKind.THESIS for g in c.groups
+        (c.kind, g)
+        for c in cur.categories
+        if c.kind is not CategoryKind.THESIS
+        for g in c.groups_for(intake)
     ]
     codes = [g.codes_for(intake) for _, g in groups]
     planned = [0.0] * len(groups)
@@ -404,6 +425,10 @@ def evaluate(
         )
 
     by_kind = {c.kind: c for c in cur.categories}
+    thesis = plan.extras.thesis
+    thesis_ects = thesis.ects if thesis and thesis.start_term >= intake else 0.0
+    thesis_min = by_kind[CategoryKind.THESIS].min_ects
+    elective[0] += max(thesis_ects - thesis_min, 0.0)  # rule 6
     progress: dict[CategoryKind, CategoryProgress] = {}
     for kind in (CategoryKind.FOUNDATION, CategoryKind.PROGRAMME, CategoryKind.ELECTIVE):
         cat = by_kind[kind]
@@ -425,9 +450,8 @@ def evaluate(
                 for k in mine
             ),
         )
-    thesis = by_kind[CategoryKind.THESIS]
     progress[CategoryKind.THESIS] = CategoryProgress(
-        CategoryKind.THESIS, thesis.min_ects, 0.0, 0.0, ()
+        CategoryKind.THESIS, thesis_min, min(thesis_ects, thesis_min), 0.0, ()
     )
 
     index = {i.item_id: n for n, i in enumerate(plan.items)}
@@ -439,6 +463,42 @@ def evaluate(
         tuple(sorted(not_counted, key=index.__getitem__)),
         tuple(sorted(issues, key=lambda s: index[s.item_id])),  # type: ignore[index]  # every issue here is on an item
         cur.notes_untrusted,
+    )
+
+
+def thesis_issue(
+    plan: Plan, view: CatalogueView, start: Term | None = None, not_counted: Collection[str] = ()
+) -> Issue | None:
+    """``thesis_too_early``: more than ``MAX_OPEN_ECTS`` besides the thesis would still be open when
+    it starts. Counts every course that is not failed and ends before the thesis, once per code,
+    from the intake of ``start`` on (bachelor courses kept in the plan are not part of the MSc), and
+    without the items in ``not_counted`` (``Progress.not_counted`` of a covered programme). A
+    warning: the student can apply for an exemption."""
+    thesis = plan.extras.thesis
+    if thesis is None:
+        return None
+    intake = intake_of(start) if start else None
+    done = {
+        i.code: view[i.code].ects or 0.0
+        for i in plan.items
+        if i.code in view
+        and i.status is not Status.FAILED
+        and i.item_id not in not_counted
+        and (intake is None or i.start_term >= intake)
+        and item_terms(i, view[i.code])[-1] < thesis.start_term
+    }
+    still_open = MSC_ECTS - thesis.ects - sum(done.values())
+    if still_open <= MAX_OPEN_ECTS + _EPS:
+        return None
+    return Issue(
+        "thesis_too_early",
+        Severity.WARNING,
+        None,
+        f"The master's thesis starts in {thesis.start_term} with {still_open:g} ECTS of courses "
+        f"still open; at most {MAX_OPEN_ECTS:g} may be. The student can apply for an exemption.",
+        term=str(thesis.start_term),
+        ects=round(still_open, 2),
+        target=MAX_OPEN_ECTS,
     )
 
 

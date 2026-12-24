@@ -17,7 +17,6 @@ export function CopyButton({ text, label = "Copy", done = "Copied", size = "lg",
   const ready = useSyncExternalStore(noop, () => true, () => false); // false on the server, true once hydrated
   const [copied, confirm] = useConfirm(2000);
   if (!ready) return null;
-  const icon = size === "sm" ? "size-3.5" : "size-4";
   return (
     <button
       type="button"
@@ -34,7 +33,7 @@ export function CopyButton({ text, label = "Copy", done = "Copied", size = "lg",
       data-done={copied ? "" : undefined}
       className={`confirm-host ${buttonVariants({ variant: "secondary", size })}`}
     >
-      <IconSwap on={copied} from={<CopyIcon className={icon} />} to={<ConfirmCheck className={icon} />} />
+      <IconSwap on={copied} from={<CopyIcon strokeWidth={1.75} className="size-4" />} to={<ConfirmCheck className="size-4" />} />
       <span aria-live="polite">{copied ? done : label}</span>
     </button>
   );

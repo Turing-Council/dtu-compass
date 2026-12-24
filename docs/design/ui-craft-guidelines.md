@@ -7,7 +7,8 @@ out what each tip means, why it works, how to build it here, and where it applie
 
 [`DESIGN.md`](../../DESIGN.md) stays the design authority. [ADR-015](../decisions/015-ui-craft-and-motion-library.md)
 records the decisions taken for these guidelines (the `motion` library, which motion rules in
-`DESIGN.md` changed). Where this file and `DESIGN.md` disagree, `DESIGN.md` wins and this file is
+`DESIGN.md` changed). [ADR-016](../decisions/016-campus-redesign.md) took some of them back: nothing springs or
+bounces, and seven of the thirty tips are not used any more (2.4, 2.6 to 2.9, 5.4 and 5.5, marked below). Where this file and `DESIGN.md` disagree, `DESIGN.md` wins and this file is
 the bug.
 
 Sources (transcribed and read frame by frame, then merged):
@@ -32,9 +33,8 @@ from different sides, so the thirty are grouped by the principle underneath them
    eye can follow it. (Expand the same element, skeleton handoff, button to progress, search
    expand, tab pill glide, origin-aware menus.)
 2. **Feedback is felt, not read.** A label that changes from "Save" to "Saved" is information; a
-   check that draws and a button that pulses is confirmation. Every press, success and danger
-   gets a physical answer. (Pulse to confirm, tactile buttons, hold to confirm, toggle squash,
-   liquid heart, crossfade with blur, magnetic button, velocity tilt, rubber-band.)
+   check that draws is confirmation. Every press, success and danger
+   gets a physical answer. (Confirm success, tactile buttons, hold to confirm, crossfade with blur.)
 3. **Motion has a budget.** The more often something happens, the less it should animate; a
    thing used a hundred times a day should feel instant. Everything else is fast, eases out, and
    is gone under reduced motion. (Frequency of use, strong ease-out, Doherty threshold.)
@@ -43,32 +43,32 @@ from different sides, so the thirty are grouped by the principle underneath them
    Hick's law, Fitts's law, masked edges.)
 5. **Trust your eyes over the maths.** Geometric correctness often looks wrong: digits of
    different widths jitter, centred triangles look left-heavy, equal radii on nested shapes look
-   uneven, opaque grey borders look pasted on, one big shadow looks fake, a single orphaned word
-   looks like a mistake. (Tabular numbers, optical centering, concentric radius, alpha borders,
-   layered shadows, balanced text.)
+   uneven, a single orphaned word
+   looks like a mistake. (Tabular numbers, optical centering, concentric radius, balanced text.)
 
 ## Shared rules for everything below
 
 - **Reduced motion.** Under `prefers-reduced-motion: reduce` nothing moves: no scale, translate,
-  tilt, squash, spring, wipe or shimmer. A short opacity fade (≤ 150 ms) may stay. Feedback that
+  wipe or shimmer. A short opacity fade (120 ms) may stay. Feedback that
   carries meaning (the check in "Added", the fill of a hold-to-confirm) must still be visible as
   a state, just without the movement. The `motion` library reads the media query through
   `<MotionConfig reducedMotion="user">`; CSS uses `@media (prefers-reduced-motion: reduce)`.
 - **Properties.** Animate `transform` and `opacity`. `filter: blur()` is allowed on small
-  elements (icons, labels) for at most 200 ms, and `clip-path` / `mask-position` for reveals.
+  elements (icons, labels) for at most 180 ms, and `clip-path` / `mask-position` for reveals.
   Never `transition: all`, never width/height/top/left (use `transform` or a layout animation,
   which the library turns into transforms).
-- **Durations.** Feedback 100–200 ms. UI transitions ≤ 300 ms. Springs settle within ~400 ms.
-  Exits are faster than entries (about two thirds). Reveals of large content may run to 400 ms.
-- **Easing.** Ease out (`--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`), or a spring for anything
-  the pointer drives. Never `linear` for UI movement (only for progress that tracks real time,
+- **Durations.** 120 ms (`--duration-fast`) for colours and presses, 180 ms (`--duration-base`) for menus,
+  ticks and tabs, 260 ms (`--duration-slow`) for windows, sheets and moving courses. Exits are faster than
+  entries. Only the compass on Home takes longer.
+- **Easing.** Ease out (`--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`). No springs: nothing goes past
+  its end point and comes back. Never `linear` for UI movement (only for progress that tracks real time,
   such as a hold-to-confirm fill or an upload bar) and never ease-in.
 - **Keyboard and frequency.** Nothing opened from the keyboard animates (⌘K palette, shortcuts).
   Things repeated constantly (list keyboard navigation, filter toggles, tab switches) get the
   smallest motion that still shows continuity.
-- **Input types.** Hover-only effects (magnetic pull, hover dims) sit behind
+- **Input types.** Hover-only effects (hover dims) sit behind
   `@media (hover: hover) and (pointer: fine)`. Touch gets the press feedback instead.
-- **Cost.** Heavy motion (layout animations, drag, springs) uses the lazily loaded `motion`
+- **Cost.** Heavy motion (layout animations, drag) uses the lazily loaded `motion`
   features (ADR-015). Static rules (numbers, radii, borders, shadows, text wrapping) are plain
   CSS and cost nothing.
 
@@ -99,7 +99,7 @@ tile → its expanded chart, a collapsed "show more" section → the full sectio
 
 A skeleton has the exact shape of what is coming (`DESIGN.md` already demands that). When the data
 arrives, do not cut from grey blocks to content; let the content fade and un-blur in place over
-~200 ms while the placeholder fades out, so the shimmer appears to *become* the content. Each
+180 ms while the placeholder fades out, so the shimmer appears to *become* the content. Each
 streamed tile hands off on its own (Suspense boundary per tile), with the 30–60 ms stagger
 `DESIGN.md` allows. Reduced motion: an opacity fade only.
 
@@ -133,7 +133,7 @@ The active indicator of tabs and segmented controls is one element that slides b
 not a highlight that blinks from one to the next. For a premium feel the leading edge moves first
 and the trailing edge follows ~40–60 ms later, so the pill stretches in the direction of travel
 and contracts on arrival (two transitions with different delays on `left`/`right` expressed as
-`clip-path: inset()` or `scaleX` + `translateX`; or a `layoutId` indicator with a spring). Use it
+`clip-path: inset()` or `scaleX` + `translateX`; or a `layoutId` indicator that eases out). Use it
 for every tabs component and segmented control (grade term tabs, year/term pickers, theme and
 locale switches, view toggles).
 
@@ -142,23 +142,23 @@ locale switches, view toggles).
 *Video 2, tip 7 and video 3, tip 7: "It grows from the button that you clicked, not from
 nowhere." CSS shown: `.menu { transform-origin: top left; }`.*
 
-Popovers, dropdowns, tooltips and menus scale in from 0.95 (and fade) with `transform-origin` set
+Popovers, dropdowns, tooltips and menus scale in from 0.98 (and fade) with `transform-origin` set
 to the side of the trigger they are anchored to, so they visibly come *out of* the trigger. Base UI
 exposes the right origin as `--transform-origin`; use it rather than hard-coding `top left`.
 Centred modals are the exception: they have no trigger on screen and scale from the centre.
 
 ## 2. Feedback is felt
 
-### 2.1 Pulse to confirm success
+### 2.1 Confirm success
 
 *Video 1, tip 1: "Don't just say saved, make them actually feel it." Demo: a green "Saved" button;
 before, the label swaps instantly; after, the check draws itself and the button pulses once.*
 
 On success (added to plan, copied, saved, shared, reported), animate a check mark drawing in
-(`stroke-dashoffset` on the SVG path, ~250 ms) and give the button one soft scale pulse (1 →
-1.04 → 1, ~300 ms, spring or ease-out). Then hold the success state ~1.5 s before returning to
+(`stroke-dashoffset` on the SVG path, 180 ms). The button itself does not pulse
+(ADR-016). Then hold the success state ~1.5 s before returning to
 idle, or keep it if the state persists ("In plan"). Reduced motion: the check and label appear
-with no pulse.
+at once.
 
 ### 2.2 Tactile buttons
 
@@ -166,8 +166,7 @@ with no pulse.
 highlight. Now it feels real." CSS shown: `.btn:active { transform: scale(.96); }`.*
 
 Every pressable thing scales down on `:active` (`DESIGN.md` uses 0.97 for buttons; 0.96 for small
-icon buttons and chips), with a ~100–150 ms ease-out, and filled buttons carry a 1px inner top
-highlight (`box-shadow: inset 0 1px 0 rgb(255 255 255 / .2)`) so they read as a raised surface.
+icon buttons and chips), with a 120 ms ease-out. Buttons are flat: no inner highlight (ADR-016).
 Whole clickable cards get a gentler press (0.985). Disabled controls do not press.
 
 ### 2.3 Hold to confirm
@@ -175,16 +174,16 @@ Whole clickable cards get a gentler press (0.985). Disabled controls do not pres
 *Video 2, tip 2: "If you let go early, it drains back. This way you have safer deletes." Demo: a
 red "Hold to delete" pill fills from the left while held.*
 
-Destructive, irreversible actions (delete plan, delete account, revoke an access key, remove a
-saved version) use press-and-hold instead of a confirm dialog: holding fills the button over
-~1.2 s (linear, because it tracks time), releasing early drains it back quickly (~300 ms
-ease-out), and completing fires the action with the success pulse. It is one deliberate gesture
+Destructive, irreversible actions in the account and in approvals (delete account, revoke an access key)
+use press-and-hold instead of a confirm dialog. Deleting a plan asks in a window instead (ADR-016). Holding fills the button over
+~1.2 s (linear, because it tracks time), releasing early drains it back quickly (260 ms
+ease-out), and completing fires the action and draws the check. It is one deliberate gesture
 instead of two clicks and a modal. Accessibility: keyboard holds work with Space/Enter held down;
 the button's label says "Hold to delete"; screen readers get a description, and there must be a
 non-timed alternative for people who cannot hold (a second confirm step on keyboard activation is
 acceptable). Reduced motion still shows the fill, because the fill *is* the information.
 
-### 2.4 Toggle squash
+### 2.4 Toggle squash (not used any more, ADR-016)
 
 *Video 2, tip 1: "The knob stretches as it slides, then lands round."*
 
@@ -199,10 +198,10 @@ on/off switch (sharing, settings, theme if shown as a switch).
 
 When one icon replaces another in the same place (copy → check, sun → moon, plus → check, menu →
 close, chevron states), overlay them and transition: outgoing goes opacity 1 → 0, scale 1 → 0.25,
-blur 0 → 4px; incoming does the reverse; ~200 ms. Two different glyphs then read as one icon
+blur 0 → 4px; incoming does the reverse; 180 ms. Two different glyphs then read as one icon
 changing.
 
-### 2.6 Liquid heart
+### 2.6 Liquid heart (not used any more, ADR-016)
 
 *Video 2, tip 10: "It feels like a glass: sloshes, then settles."*
 
@@ -212,7 +211,7 @@ while the fill rises from the bottom (a clip-path or mask moving up) like liquid
 it simply drains. Use it on DTU Compass's save/favourite-style toggles (a course in the plan, a
 pinned course, starring, "helpful" votes), not on generic buttons.
 
-### 2.7 Magnetic button
+### 2.7 Magnetic button (not used any more, ADR-016)
 
 *Video 2, tip 3: "It leans towards your cursor, and then the label leans further."*
 
@@ -221,7 +220,7 @@ A hero call to action is pulled a few pixels toward the pointer when the pointer
 springs back. Fine pointers only; never on dense UI. Use on the one primary CTA per expressive
 page (Home, empty states, the plan setup's start button).
 
-### 2.8 Velocity tilt
+### 2.8 Velocity tilt (not used any more, ADR-016)
 
 *Video 2, tip 9: "The bubble swings with how fast you actually drag it." Demo: a slider whose
 value bubble tilts while the thumb is dragged.*
@@ -230,15 +229,15 @@ A dragged element rotates slightly in the direction of travel in proportion to d
 (clamped to ±8–12°) and springs upright when the drag slows. Use it on value bubbles of range
 sliders (filters such as workload or ECTS ranges) and on cards being dragged on the planner board.
 
-### 2.9 Rubber-band past the edge
+### 2.9 Rubber-band past the edge (not used any more, ADR-016)
 
 *Video 1, tip 4: "A hard stop feels broken, resistance feels real." Caption: "Rubber-band past
 bounds, then spring back."*
 
 When a drag or scroll hits a limit, let it keep moving with increasing resistance (move ≈ the
 square root of the overshoot, or `motion`'s `dragElastic` ~0.15–0.2) and spring back on release.
-Native scroll containers do this on Apple platforms already; custom draggables (planner cards, the
-landing terrain's rotation limits, sheets and drawers, drag-to-dismiss) must add it themselves.
+Native scroll containers do this on Apple platforms already; custom draggables (planner cards,
+sheets and drawers, drag-to-dismiss) must add it themselves.
 
 ## 3. Motion has a budget
 
@@ -270,7 +269,7 @@ Productivity collapses when a system answers slower than ~400 ms. Every interact
 visually within 100 ms and completes (or shows progress) within 400 ms: optimistic updates for
 plan edits, likes and toggles (roll back with an error toast on failure), `useTransition` /
 `useOptimistic` for server actions, pending states on buttons and forms, prefetch on hover, and
-skeletons that appear immediately rather than blank waits.
+skeletons when a wait passes 300 ms (`DESIGN.md`).
 
 ## 4. Attention is scarce
 
@@ -280,8 +279,8 @@ skeletons that appear immediately rather than blank waits.
 dialog; before, it fights with a colourful grid behind it; after, the background steps back
 (dimmed and slightly desaturated).*
 
-When a modal, palette, sheet or drawer is open, the page behind steps back: the 70% scrim from
-`DESIGN.md`, plus the page content may scale to ~0.985 so the foreground clearly sits above it.
+When a modal, palette, sheet or drawer is open, the page behind steps back behind the
+`scrim` from `DESIGN.md`. It does not scale.
 Also within a page: while one card is dragged or edited, its siblings dim to ~60% opacity.
 
 ### 4.2 Hick's law
@@ -357,7 +356,7 @@ A rounded element nested inside another with padding `p` gets radius `R − p` (
 so the gap between the two curves stays even. Applies to images inside cards, buttons inside
 input groups, pills inside segmented controls, chips inside a rounded container.
 
-### 5.4 Alpha borders
+### 5.4 Alpha borders (not used any more, ADR-016: lines are solid tokens)
 
 *Video 3, tip 4: "Grey borders look pasted on the second you add colour. Make them transparent
 and they blend with anything." CSS shown: `border-color: rgb(0 0 0 / .12)`.*
@@ -367,7 +366,7 @@ Borders and dividers are a translucent version of the text colour (white 10–15
 surface's hue instead of drawing a dead grey line. `DESIGN.md`'s "white-10% hairline" already says
 this; it must hold for every border, including inputs, tables and focus-adjacent outlines.
 
-### 5.5 Layered shadows
+### 5.5 Layered shadows (not used any more, ADR-016: one soft shadow per level)
 
 *Video 3, tip 5: "One big shadow looks fake. Stack three or four faint ones; that's how real
 lighting works." CSS shown: three stacked shadows like `0 1px 2px #0001, 0 4px 8px #0001,
@@ -394,14 +393,14 @@ globally in the base layer.
 ## Checklist for UI pull requests
 
 - [ ] State changes keep the same element on screen (expand, handoff, morph) rather than swapping.
-- [ ] Every press scales; every success confirms with a drawn check and a pulse; every
-      irreversible action is held, not clicked twice.
+- [ ] Every press scales; every success confirms with a drawn check; every
+      irreversible action is held or asked about in a window.
 - [ ] Icon swaps crossfade with scale and blur; menus and popovers grow from their trigger.
-- [ ] Motion eases out (or springs), stays within the durations above, and frequent or
+- [ ] Motion eases out, never bounces, stays within the durations above, and frequent or
       keyboard-opened things barely animate.
 - [ ] Everything answers within 100 ms visually and 400 ms in substance (optimistic, pending).
 - [ ] Hit targets are at least 44 px; primary actions are big and near; options are few.
 - [ ] Numbers that align or change use tabular figures; glyphs are optically centred; nested radii
-      are concentric; borders are translucent; shadows are layered and neutral; headings balance.
+      are concentric; lines and shadows come from the tokens; headings balance.
 - [ ] Scrolling rows fade at the edges that can still scroll.
 - [ ] Under reduced motion nothing moves, and the state is still clear.

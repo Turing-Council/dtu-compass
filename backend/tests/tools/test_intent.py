@@ -13,7 +13,7 @@ async def test_sentence_becomes_filters_a_search_accepts(course_snapshot: Snapsh
         course_snapshot, "parse_search_intent", text="algebra, not too heavy, avoid Friday, spring"
     )
     assert out["query_untrusted"] == "algebra" and out["mode"] == "semantic"
-    assert out["filter"]["workload_max"] == 3.0
+    assert out["filter"]["workload_max"] == 3.1
     assert out["filter"]["periods"] == ["spring"] and out["filter"]["exclude_days"] == ["fri"]
     assert sorted(c["field"] for c in out["chips"]) == ["exclude_days", "periods", "workload_max"]
     found = await call(

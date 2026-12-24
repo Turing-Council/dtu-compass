@@ -4,6 +4,7 @@
 import createClient from "openapi-fetch";
 import { cache } from "react";
 import { clientIpHeaders } from "../client-ip";
+import type { SourceDates } from "../sources";
 import { parseThresholds, type Thresholds, thresholdsFresh } from "../thresholds";
 import type { components, paths } from "./schema";
 
@@ -61,6 +62,7 @@ export const api = {
   // The planner (PLAN-01…07): stateless checks, links and starter templates; plans themselves stay in the browser.
   validatePlan: (body: Schemas["ValidatePlanIn"]) => unwrap(client.POST("/api/v1/validate_plan", { body })),
   makePlanLink: (body: Schemas["MakePlanLinkIn"]) => unwrap(client.POST("/api/v1/make_plan_link", { body })),
+  exportPlan: (body: Schemas["ExportPlanIn"]) => unwrap(client.POST("/api/v1/export_plan", { body })),
   listTemplates: (body: Schemas["ListTemplatesIn"]) => unwrap(client.POST("/api/v1/list_templates", { body })),
   getSharedPlan: (body: Schemas["GetSharedPlanIn"]) => unwrap(client.POST("/api/v1/get_shared_plan", { body })),
   // FDB-01: an anonymous data-issue report (the course page's "Report a data issue"); a 429 carries `retry_after_seconds`.
@@ -69,6 +71,8 @@ export const api = {
   datasetInfo: cache(() => unwrap(client.GET("/api/v1/get_dataset_info"))),
   // Opt-in (about 2k tokens): only /methodology renders them.
   datasetFormulas: cache(() => unwrap(client.GET("/api/v1/get_dataset_info", { params: { query: { include: ["formulas"] } } }))),
+  // Opt-in (more than a thousand entries): only the home page's compass draws them all.
+  datasetWorkloads: () => unwrap(client.GET("/api/v1/get_dataset_info", { params: { query: { include: ["workloads"] } } })),
 };
 
 /**
@@ -121,12 +125,14 @@ export const getThresholds = cache(async (): Promise<Thresholds> => {
   }
 });
 
-/** Footer freshness: the newest of the dataset's dates, or null when the API is unavailable. */
-export async function dataAsOf(): Promise<string | null> {
+/** The limits behind the words Low, Normal and High (lib/levels.ts). Empty from an API that does not have them: numbers only. */
+export const getLimits = async (): Promise<Schemas["MetricLimitsOut"][]> => (await api.datasetInfo()).metric_limits ?? [];
+
+/** The footer's dates, one per source (CAT-12); empty when the API is unavailable. */
+export async function sourceDates(): Promise<SourceDates> {
   try {
-    const { data_as_of: d } = await api.datasetInfo();
-    return [d.info, d.grades, d.evals].filter((x): x is string => !!x).sort().at(-1) ?? null;
+    return (await api.datasetInfo()).data_as_of;
   } catch {
-    return null;
+    return {};
   }
 }

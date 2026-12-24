@@ -3,10 +3,11 @@
 import numpy as np
 import pytest
 
+from dtuca.catalogue.payloads import CourseText
 from dtuca.catalogue.recommend import RecommendPage, RecommendRequest, recommend
 from dtuca.catalogue.snapshot import Snapshot
 
-from .factories import offering, snapshot
+from .factories import offering, snapshot, stats
 from .fake_embedder import FakeEmbedder, recs_for
 
 DUP = 0.99
@@ -49,11 +50,128 @@ def test_leaves_out_basket_near_duplicates_point_locks_and_discontinued(
 
 
 def test_a_looser_threshold_keeps_near_duplicates_out_only_when_they_are_close(
-    embedded_snapshot: Snapshot, embedder: FakeEmbedder
+    embedder: FakeEmbedder,
 ) -> None:
-    req = RecommendRequest(basket=["02101"])
-    page = recommend(embedded_snapshot, req, None, duplicate_cosine=1.01)  # nothing is a duplicate
-    assert "02111" in codes(page)
+    text = CourseText(description="python loops functions and data structures")
+    offs = (
+        offering("A1", title_en="Programming", text=text),
+        offering("B1", title_en="Programming again", text=text),
+    )
+    snap = snapshot(*offs, embeddings=recs_for(embedder, offs))
+    req = RecommendRequest(basket=["A1"])
+    assert codes(recommend(snap, req, None, duplicate_cosine=0.5)) == []
+    assert codes(recommend(snap, req, None, duplicate_cosine=1.01)) == ["B1"]  # nothing is one
+
+
+def versions(embedder: FakeEmbedder, *courses: tuple[str, str | None, str]) -> Snapshot:
+    """One offering per (code, title, description), with vectors."""
+    offs = tuple(
+        offering(code, title_en=title, text=CourseText(description=body))
+        for code, title, body in courses
+    )
+    return snapshot(*offs, embeddings=recs_for(embedder, offs))
+
+
+def test_a_course_is_named_once(embedder: FakeEmbedder) -> None:
+    snap = versions(
+        embedder,
+        ("A1", "Statistics", "data models and learning"),
+        ("B1", "Applied Machine Learning and Big Data", "data models and learning at scale"),
+        ("B2", "Applied  machine learning, and big data.", "data pipelines"),
+        ("C1", "Databases", "data storage"),
+    )
+    page = run(snap, embedder, basket=["A1"])
+    assert codes(page) == ["B1", "C1"] and page.total == 2  # one of the two versions
+    assert [p.code for p in page.items[0].breakdown] == ["A1"]  # REC-04 as before
+    # the next page starts where the first ended: nothing twice, nothing missing
+    first = run(snap, embedder, basket=["A1"], limit=1)
+    second = run(snap, embedder, basket=["A1"], limit=1, cursor=first.next_cursor)
+    assert codes(first) + codes(second) == ["B1", "C1"] and second.next_cursor is None
+    # that version fails the filter: the other one is listed
+    without = run(snap, embedder, basket=["A1"], filter={"within_codes": ["B2", "C1"]})
+    assert sorted(codes(without)) == ["B2", "C1"]
+
+
+def test_of_two_versions_the_one_most_students_take_stays(embedder: FakeEmbedder) -> None:
+    """62T22 (no term, 6 students) hid 62533 (every spring, 11 students) when it was closer."""
+    title = "Applied Machine Learning and Big Data"
+    offs = (
+        offering("A1", title_en="Statistics", text=CourseText(description="data models")),
+        offering(
+            "B1",
+            title_en=title,
+            text=CourseText(description="data models"),
+            stats=stats(students=6),
+        ),
+        offering(
+            "B2",
+            title_en=title,
+            text=CourseText(description="pipelines"),
+            stats=stats(students=11),
+        ),
+    )
+    snap = snapshot(*offs, embeddings=recs_for(embedder, offs))
+    assert codes(run(snap, embedder, basket=["A1"])) == ["B2"]
+    # the filter decides first: the other version when only that one passes
+    only = run(snap, embedder, basket=["A1"], filter={"within_codes": ["B1"]})
+    assert codes(only) == ["B1"]
+
+
+@pytest.mark.parametrize("vectorless", [False, True])
+def test_a_version_of_a_basket_course_is_left_out(embedder: FakeEmbedder, vectorless: bool) -> None:
+    offs = (
+        offering("A1", title_en="Databases", text=CourseText(description="data storage")),
+        offering("A2", title_en="DATABASES", text=CourseText(description="data queries")),
+        offering("C1", title_en="Statistics", text=CourseText(description="data models")),
+    )
+    snap = snapshot(*offs, embeddings=recs_for(embedder, offs[1 if vectorless else 0 :]))
+    basket = ["A1", "C1"] if vectorless else ["A1"]
+    assert "A2" not in codes(run(snap, embedder, basket=basket))
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Final Thesis",
+        "Special course",
+        "Bachelor project",
+        "Master's Thesis",
+        "BEng Final Project",
+        "Internship",
+        "Programming Project",
+        "Project Course (Physics and Engineering)",
+        None,
+    ],
+)
+def test_courses_that_only_share_the_kind_of_course_all_stay(
+    embedder: FakeEmbedder, title: str | None
+) -> None:
+    snap = versions(
+        embedder,
+        ("A1", "Statistics", "data models"),
+        ("B1", title, "data storage"),
+        ("B2", title, "data queries"),
+    )
+    assert sorted(codes(run(snap, embedder, basket=["A1"]))) == ["B1", "B2"]
+    # also when one of them is the course you started from
+    assert "B2" in codes(run(snap, embedder, basket=["B1"]))
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("C programming", "C++ programming"),
+        ("Ship Hydrostatics 1", "Ship Hydrostatics 2"),
+        ("Mathematics 1a", "Mathematics 1b"),
+    ],
+)
+def test_titles_that_differ_in_more_than_punctuation_stay(
+    embedder: FakeEmbedder, one: str, other: str
+) -> None:
+    snap = versions(
+        embedder, ("A1", "Statistics", "data"), ("B1", one, "loops"), ("B2", other, "memory")
+    )
+    assert sorted(codes(run(snap, embedder, basket=["A1"]))) == ["B1", "B2"]
 
 
 def test_text_alone_and_both_inputs(embedded_snapshot: Snapshot, embedder: FakeEmbedder) -> None:
@@ -123,6 +241,16 @@ def test_paging(embedded_snapshot: Snapshot, embedder: FakeEmbedder) -> None:
     assert codes(other) == codes(run(embedded_snapshot, embedder, basket=["02210"], limit=2))
     last = run(embedded_snapshot, embedder, basket=["02101"], limit=len(everything))
     assert last.next_cursor is None
+
+
+def test_equal_scores_put_the_most_students_first(embedder: FakeEmbedder) -> None:
+    offs = (
+        offering("A1", title_en="Alpha"),
+        offering("B1", title_en="Robotics", stats=stats(students=10)),
+        offering("B2", title_en="Robotics", stats=stats(students=200)),
+    )
+    snap = snapshot(*offs, embeddings=recs_for(embedder, offs))
+    assert codes(run(snap, embedder, basket=["A1"]))[0] == "B2"
 
 
 def test_unknown_and_vectorless_codes_are_reported_not_fatal(embedder: FakeEmbedder) -> None:

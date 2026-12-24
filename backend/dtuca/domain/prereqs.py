@@ -3,7 +3,8 @@
 `01001/01003, 02101. Recommended: 02105` becomes the OR-group {01001, 01003} (any one satisfies it),
 the group {02101}, and a recommended group {02105}. A clause is turned into edges only when it is
 nothing but codes and connectors; anything else (prose, an ambiguous "a, b or c") becomes an
-informational hint and never an edge.
+informational hint and never an edge. One shape with a comma and "or" is read: DTU's "codes , free
+text", where the text names no course and offers nothing instead of the codes.
 """
 
 import re
@@ -28,6 +29,18 @@ _OR = re.compile(r"(?<!\S)(?:or|eller)(?!\S)|/", re.IGNORECASE)
 _DOT_AND = re.compile(r"(?<=[0-9A-Za-z)])\s*\.\s*(?=[0-9A-Za-z(])")
 _FILLER = re.compile(r"\b(?:courses?|kurser?|the)\b|[()]", re.IGNORECASE)
 _BULLET = re.compile(r"^\s*[-*•]\s*")
+# DTU puts a space before the comma that ends the codes and starts the free text.
+_CODES_END = re.compile(r"\s,")
+# Words that make the text an alternative to the codes ("or equivalent", "a similar course") or
+# take the demand back ("not required", "unless").
+_INSTEAD = re.compile(
+    r"\b(?:equivalent|similar|corresponding|comparable|alternativ\w*|either|instead|otherwise"
+    r"|tilsvarende|lignende|unless|medmindre|med mindre|any other|another|elsewhere"
+    r"|not (?:a )?(?:required|requirement|mandatory|necessary)|ikke (?:et )?krav)\b",
+    re.IGNORECASE,
+)
+_OPENS_WITH_OR = re.compile(r"(?:^|[,:])\s*(?:and\s*/\s*)?(?:or|eller)\b", re.IGNORECASE)
+_BRACKETS = re.compile(r"\([^()]*\)")
 _NOTHING = frozenset({"none", "no", "ingen", "n/a", "na", "-", "\u2013", ""})
 
 
@@ -94,11 +107,26 @@ def _item_groups(item: str) -> list[tuple[str, ...]] | None:
     return [tuple(extract_codes(p)) for p in parts if extract_codes(p)]
 
 
+def _codes_then_text(sentence: str) -> tuple[list[tuple[str, ...]], list[str]] | None:
+    """(groups, [text]) of "codes , free text", or `None` when the text could change what the codes
+    mean: it names a course, or it offers something instead ("or a similar course")."""
+    parts = _CODES_END.split(sentence, maxsplit=1)
+    if len(parts) != 2:
+        return None
+    codes, text = parts[0], parts[1].strip()
+    if extract_codes(text) or _INSTEAD.search(text):
+        return None
+    if _OPENS_WITH_OR.search(_BRACKETS.sub(" ", text)):  # a list in brackets is not a choice
+        return None
+    groups, unclear = _parse_sentence(codes)
+    return (groups, [text]) if groups and not unclear else None
+
+
 def _parse_sentence(sentence: str) -> tuple[list[tuple[str, ...]], list[str]]:
     """(groups, hints) of one sentence."""
     if "," in sentence and _WORD_OR.search(sentence) and extract_codes(sentence):
         # "a, b or c": does "or" bind only b, or the whole list? Don't guess.
-        return [], [sentence]
+        return _codes_then_text(sentence) or ([], [sentence])
     groups: list[tuple[str, ...]] = []
     hints: list[str] = []
     for item in _ITEM_SEPARATOR.split(sentence):

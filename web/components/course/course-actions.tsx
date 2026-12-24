@@ -1,0 +1,190 @@
+"use client";
+
+import { ArrowLeftRightIcon, BookmarkIcon, CheckIcon, EllipsisIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { BottomAction } from "@/components/bottom-action";
+import { CompareBarIsland } from "@/components/compare-bar-island";
+import { useMedia, WIDE } from "@/components/motion/use-media";
+import { AddButton, quiet } from "@/components/plan/add-button";
+import type { AddCourse, AddStrings } from "@/components/plan/add-to-plan";
+import { activePlan, itemIn, useMyPlans } from "@/components/plan/use-my-plan";
+import { useLater } from "@/components/use-later";
+import { toast } from "@/components/toast";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { toggleCompared, useCompared } from "@/components/use-compared";
+import { useSaved } from "@/components/use-saved";
+import { fill } from "@/lib/format";
+import type { Dict } from "@/lib/i18n";
+import { setSavedHere } from "@/lib/saved";
+import type { MoreStrings } from "./more-sheet";
+import type { ReportStrings } from "./report-window";
+
+// What you can do with a course: save it, compare it, add it to your plan. From 1024 px three buttons in the head; below,
+// icons in the top bar, a list behind "…", and "Add to plan" at the bottom. What they open is fetched when it is needed.
+
+export type CourseForActions = AddCourse & {
+  name: string;
+  officialUrl: string;
+  /** No longer offered: it cannot be added to a plan. */
+  gone: boolean;
+};
+export type ActionStrings = {
+  save: string;
+  saved: string;
+  saveCode: string;
+  saveProblem: string;
+  compare: string;
+  compared: string;
+  compareCode: string;
+  add: AddStrings;
+  more: MoreStrings;
+  report: ReportStrings;
+  bar: Dict["compareBar"];
+};
+type Props = { course: CourseForActions; s: ActionStrings; tag: string; prefix: string };
+
+const loadAdd = () => import("@/components/plan/add-to-plan");
+const loadMore = () => import("./more-sheet");
+const loadReport = () => import("./report-window");
+
+function useSave(code: string, s: ActionStrings) {
+  const saved = useSaved().includes(code);
+  const toggle = () => {
+    if (!setSavedHere(code, !saved)) toast({ kind: "problem", text: s.saveProblem });
+  };
+  return { saved, toggle };
+}
+
+function useCompare(code: string, s: ActionStrings, prefix: string) {
+  const tray = useCompared();
+  const router = useRouter();
+  const chosen = tray.includes(code);
+  /** `say`: with a message, where no bar shows what was chosen. */
+  const toggle = (say: boolean) => {
+    const codes = toggleCompared(code, s.bar);
+    if (codes && say && !chosen) toast({ kind: "done", text: fill(s.bar.addedMessage, { code, n: codes.length }), action: { label: s.compare, onClick: () => router.push(`${prefix}/compare?c=${codes.join(",")}`) } });
+  };
+  return { chosen, toggle };
+}
+
+const icon = { "aria-hidden": true, strokeWidth: 1.75 } as const;
+
+const addLook = (size: "default" | "lg") => (inPlan: boolean) => `${buttonVariants({ variant: inPlan ? "secondary" : "default", size })} aria-expanded:outline-2 aria-expanded:outline-offset-2 aria-expanded:outline-ring`;
+
+/** The buttons in the head of the page, and what takes their place on a phone. */
+export function CourseActions(props: Props) {
+  const { course, s, tag, prefix } = props;
+  const wide = useMedia(WIDE);
+  const { saved, toggle: save } = useSave(course.code, s);
+  const { chosen, toggle: compare } = useCompare(course.code, s, prefix);
+  const other = buttonVariants({ variant: "secondary" });
+  return (
+    <>
+      <div className="flex shrink-0 gap-2.5 max-lg:hidden print:hidden">
+        <button type="button" onClick={save} className={other}>
+          <BookmarkIcon {...icon} fill={saved ? "currentColor" : "none"} />
+          {saved ? s.saved : s.save}
+        </button>
+        <button type="button" onClick={() => compare(false)} className={other}>
+          {chosen ? <CheckIcon {...icon} /> : <ArrowLeftRightIcon {...icon} />}
+          {chosen ? s.compared : s.compare}
+        </button>
+        <AddButton course={course} s={s.add} tag={tag} prefix={prefix} className={addLook("default")} gone={course.gone} />
+      </div>
+      {wide && <CompareBarIsland s={s.bar} prefix={prefix} tag={tag} />}
+      <TopBar {...props} />
+    </>
+  );
+}
+
+const never = () => () => {};
+const PHONE_ICON = "tactile inline-flex size-11 items-center justify-center rounded-md hover:bg-muted aria-expanded:bg-muted";
+
+/** On a phone: compare, save and "…" in the bar at the top of the page (`#top-bar-actions` in the header). */
+function TopBar({ course, s, tag, prefix }: Props) {
+  // The place is in the header, which is there before this part wakes up.
+  const place = useSyncExternalStore(never, () => document.getElementById("top-bar-actions"), () => null);
+  const { saved, toggle: save } = useSave(course.code, s);
+  const { chosen, toggle: compare } = useCompare(course.code, s, prefix);
+  const inPlan = !!itemIn(activePlan(useMyPlans()), course.code);
+  const button = useRef<HTMLButtonElement>(null);
+  const more = useLater(loadMore);
+  const add = useLater(loadAdd);
+  const report = useLater(loadReport);
+  if (!place) return null;
+  return createPortal(
+    <>
+      <button type="button" aria-pressed={chosen} aria-label={fill(s.compareCode, { code: course.code })} onClick={() => compare(true)} className={`${PHONE_ICON} aria-pressed:bg-accent aria-pressed:text-primary`}>
+        <ArrowLeftRightIcon {...icon} className="size-5" />
+      </button>
+      <button type="button" aria-pressed={saved} aria-label={fill(s.saveCode, { code: course.code })} onClick={save} className={PHONE_ICON}>
+        <BookmarkIcon {...icon} className="size-5" fill={saved ? "currentColor" : "none"} />
+      </button>
+      <button ref={button} type="button" aria-label={s.more.button} aria-haspopup="menu" {...quiet(more.button)} className={PHONE_ICON}>
+        <EllipsisIcon {...icon} className="size-5" />
+      </button>
+      {more.Part && (
+        <more.Part
+          open={more.open}
+          onOpenChange={more.setOpen}
+          button={button}
+          course={course}
+          s={s.more}
+          prefix={prefix}
+          saved={saved}
+          chosen={chosen}
+          inPlan={inPlan}
+          onSave={save}
+          onCompare={() => compare(true)}
+          onAdd={() => add.setOpen(true)}
+          onReport={() => report.setOpen(true)}
+        />
+      )}
+      {add.Part && <add.Part open={add.open} onOpenChange={add.setOpen} button={button} course={course} s={s.add} tag={tag} prefix={prefix} />}
+      {report.Part && <report.Part open={report.open} onOpenChange={report.setOpen} button={button} code={course.code} name={course.name} s={s.report} tag={tag} />}
+      {more.problem || add.problem || report.problem}
+    </>,
+    place,
+  );
+}
+
+/** The one main action, at the bottom of a phone's screen in the place of the tab bar. The last thing in the page. */
+export function CourseBottomBar(props: Props) {
+  const inPlan = !!itemIn(activePlan(useMyPlans()), props.course.code);
+  return props.course.gone && !inPlan ? null : <Bar {...props} />; // no longer offered: only to see where it is and take it out
+}
+
+function Bar({ course, s, tag, prefix }: Props) {
+  const bar = useRef<HTMLDivElement>(null);
+  useBottomBar(bar);
+  return (
+    <div ref={bar} data-page-bar="" className="sticky bottom-0 z-40 mt-auto lg:hidden print:hidden">
+      <BottomAction>
+        <AddButton course={course} s={s.add} tag={tag} prefix={prefix} className={addLook("lg")} />
+      </BottomAction>
+    </div>
+  );
+}
+
+/** Tells the messages how high the bar is (components/toast.tsx), and from 1024 px, where it is hidden, nothing any more. */
+function useBottomBar(bar: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const { style } = document.documentElement;
+    let mine = "";
+    const set = (height: number) => {
+      // Only its own value is taken away: the compare bar sets the same one.
+      if (height > 0) style.setProperty("--bottom-bar", (mine = `${height}px`));
+      else if (mine && style.getPropertyValue("--bottom-bar") === mine) style.removeProperty("--bottom-bar");
+    };
+    const watch = new ResizeObserver(() => set(el.offsetHeight));
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      set(0);
+    };
+  }, [bar]);
+}

@@ -17,9 +17,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from dtuca.catalogue.fit import course_info
 from dtuca.catalogue.snapshot import DataAsOf
 from dtuca.domain.ical import TeachingTerm, build_ics
+from dtuca.domain.plan import extras_json
 from dtuca.domain.slots import Weekday
 from dtuca.tools.plan_codec import MAX_LINK_CHARS
-from dtuca.tools.plans import _UNTRUSTED, PlanJsonIn, decode_plan_link, normalise_plan
+from dtuca.tools.plans import (
+    _UNTRUSTED,
+    PlanExtras,
+    PlanJsonIn,
+    decode_plan_link,
+    normalise_plan,
+)
 from dtuca.tools.registry import ToolCtx, tool
 
 CALENDAR_FILE = Path(__file__).parent.parent / "catalogue" / "academic_calendar.json"
@@ -74,7 +81,9 @@ class SkippedTermOut(_Model):
     reason: Literal["unknown_term_dates", "no_weekly_slots", "schedule_unknown", "unknown_course"]
 
 
-class ExportPlanOut(_Model):
+class ExportPlanOut(PlanExtras):
+    """``thesis`` is the plan's, for the caller to mention: it is not in ``ics``."""
+
     release_id: int
     data_as_of: DataAsOf
     format: Literal["ics"]
@@ -104,7 +113,8 @@ class ExportPlanOut(_Model):
     known), 3-week periods (no weekly slots), and courses whose schedule is unknown. When a
     course lists alternative schedules, the slots every alternative shares are normal events and
     the others are marked TENTATIVE and "(alternative schedule)": the student keeps the one they
-    attend. Nothing is stored.
+    attend. A master's thesis has no weekly slots: it is not in the calendar and comes back as
+    `thesis`. Nothing is stored.
     Typical sequence: validate_plan -> export_plan, then give the student the `ics` as a file.
     {_UNTRUSTED}
     """,
@@ -123,6 +133,11 @@ def export_plan(ctx: ToolCtx, inp: ExportPlanIn) -> ExportPlanOut:
         steps = [
             "Nothing to export: see skipped_terms, or plan planned courses in autumn or spring."
         ]
+    if t := plan.extras.thesis:
+        steps.append(
+            f"The master's thesis ({t.ects:g} ECTS from {t.start_term}) has no weekly slots, so it "
+            "is not in the calendar: tell the student."
+        )
     return ExportPlanOut(
         release_id=snap.release_id,
         data_as_of=ctx.data_as_of,
@@ -131,4 +146,5 @@ def export_plan(ctx: ToolCtx, inp: ExportPlanIn) -> ExportPlanOut:
         event_count=ics.events,
         skipped_terms=[SkippedTermOut(**asdict(s)) for s in ics.skipped],
         next_steps=steps,
+        **extras_json(plan.extras),
     )

@@ -48,6 +48,27 @@ def test_upgrade_downgrade_roundtrip(alembic_cfg: Config, engine: Engine) -> Non
     assert CATALOGUE_TABLES <= set(inspect(engine).get_table_names())
 
 
+def test_back_on_the_new_code_after_a_rollback_the_theses_are_still_there(
+    alembic_cfg: Config, engine: Engine
+) -> None:
+    """docs/runbook.md, "Deploys and rollback": ``alembic_version`` is set back so that the old
+    image starts, and its next upgrade meets a column that already exists."""
+    command.upgrade(alembic_cfg, "head")
+    thesis = '{"thesis": {"start_term": "2029-spring", "ects": 30}}'
+    with engine.begin() as conn:
+        conn.execute(
+            text("INSERT INTO plan (title, extras_json) VALUES ('T', CAST(:x AS jsonb))"),
+            {"x": thesis},
+        )
+        conn.execute(text("UPDATE alembic_version SET version_num = '0010'"))
+    migrate.main()
+    with engine.connect() as conn:
+        assert (
+            conn.execute(text("SELECT extras_json->'thesis'->>'ects' FROM plan")).scalar() == "30"
+        )
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() != "0010"
+
+
 def _norm_check(sqltext: str) -> list[str]:
     # Postgres rewrites `x IN (...)` to `x = ANY (ARRAY[...::text])`; compare tokens, not text.
     noise = {"any", "array", "in", "text"}

@@ -148,13 +148,18 @@ def delete_my_account(
                 .values(owner_id=None, share_grades=False)
                 .returning(m.Plan.id)
             ).all()
-            if anon:  # grades are private (PRIV-02); the history stays as the audit trail
+            if anon:  # results are private (PRIV-02, SHR-01); the history stays as the audit trail
                 s.execute(delete(m.PendingApproval).where(m.PendingApproval.plan_id.in_(anon)))
-                s.execute(update(m.PlanItem).where(m.PlanItem.plan_id.in_(anon)).values(grade=None))
+                s.execute(
+                    update(m.PlanItem)
+                    .where(m.PlanItem.plan_id.in_(anon))
+                    .values(grade=None, status="planned")
+                )
                 s.execute(
                     text(
                         "UPDATE plan_version SET items_json = (SELECT coalesce(jsonb_agg("
-                        "e || '{\"grade\": null}'::jsonb ORDER BY n), '[]'::jsonb) "
+                        """e || '{"grade": null, "status": "planned"}'::jsonb """
+                        "ORDER BY n), '[]'::jsonb) "
                         "FROM jsonb_array_elements(items_json) WITH ORDINALITY AS t(e, n)), "
                         "message = NULL WHERE plan_id = ANY(:ids)"  # free text: may name them
                     ),

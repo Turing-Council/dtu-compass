@@ -8,6 +8,7 @@ order of `Period` is the order inside an academic year.
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 from functools import total_ordering
 
@@ -26,7 +27,7 @@ class Period(StrEnum):
 
 
 _PERIODS = tuple(Period)
-_TERM = re.compile(r"^(\d{4})-(autumn|jan|spring|jun|jul|aug)$")
+_TERM = re.compile(r"^([1-9]\d{3})-(autumn|jan|spring|jun|jul|aug)$")
 _SEMESTER = re.compile(r"^([EF])[\s-]?(\d{2})$", re.IGNORECASE)
 _EXAM_PERIOD = re.compile(r"^(winter|summer)-(\d{4})$", re.IGNORECASE)
 _EVAL_PERIOD = re.compile(r"^([EF])-(\d{2})-(13|03)(JUN|JUL|AUG)?$", re.IGNORECASE)
@@ -89,7 +90,8 @@ class Term:
 
 
 def parse_term(raw: str) -> Term | None:
-    """`"2028-jan"` -> `Term(2028, JAN)`; `None` if malformed."""
+    """`"2028-jan"` -> `Term(2028, JAN)`; `None` if malformed, or for a year below 1000: `str(term)`
+    writes those without their zeros, so a stored one could not be read again."""
     match = _TERM.match(raw.strip().lower())
     return Term(int(match.group(1)), Period(match.group(2))) if match else None
 
@@ -149,6 +151,16 @@ def parse_academic_year(raw: str) -> int | None:
     if end < 100:
         end += start - start % 100
     return start if end == start + 1 else None
+
+
+def next_term(day: date) -> Term:
+    """The first term that has not begun on ``day``. A period begins on the first of its month:
+    September, January, February, June, July and August (as the planner page has it)."""
+    begins = {1: Period.SPRING, 5: Period.JUN, 6: Period.JUL, 7: Period.AUG, 8: Period.AUTUMN}
+    for month, period in begins.items():
+        if day.month <= month:
+            return Term(day.year, period)
+    return Term(day.year + 1, Period.JAN)
 
 
 def academic_year_terms(start_year: int) -> list[Term]:

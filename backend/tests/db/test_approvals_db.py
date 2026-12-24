@@ -109,37 +109,63 @@ def versions(f: sessionmaker[Session], plan_id: str) -> list[m.PlanVersion]:
         return list(s.scalars(q.order_by(m.PlanVersion.version)))
 
 
-async def test_approving_sharing_applies_exactly_the_request_as_the_owner(
-    client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
-) -> None:
-    pid, tok = setup(client, issuer, factory)
-    req = await call(SNAP, factory, tok, "set_sharing", plan_id=pid, visibility="public",
-                     share_grades=True)  # fmt: skip
-    assert req["status"] == "pending_approval"
-    aid = req["approval_id"]
-    [listed] = rest(client, "list_approvals").json()["approvals"]
-    assert listed["approval_id"] == aid and listed["action"] == "publish"
-    assert listed["requested_by"] == "mcp" and listed["client_id_untrusted"].startswith("pat:")
-    assert listed["requested_untrusted"] == ["visibility=public", "share_grades=true"]
-    assert listed["plan_title_untrusted"] == "Mine"
+def opened(f: sessionmaker[Session], pid: str) -> None:
+    """The plan as it was opened before ADR-017 (no tool can open one any more)."""
+    with f.begin() as s:
+        plan = s.get_one(m.Plan, UUID(pid))
+        plan.visibility, plan.slug = "unlisted", "oldlink"
 
+
+def filed(f: sessionmaker[Session], pid: str, action: str, change: dict[str, Any]) -> str:
+    """A request row as it was stored; its approval id."""
+    with f.begin() as s:
+        row = m.PendingApproval(
+            plan_id=UUID(pid),
+            action=action,
+            change_json=change,
+            requested_by_kind="assistant",
+            expires_at=datetime.now(UTC) + timedelta(hours=1),
+        )
+        s.add(row)
+        s.flush()
+        return str(row.id)
+
+
+@pytest.mark.parametrize(
+    ("action", "change"),
+    [
+        ("publish", {"visibility": "public", "share_grades": True}),
+        ("unlist", {"visibility": "unlisted"}),
+        ("share_grades", {"share_grades": True}),
+        ("publish", {"visibility": "everyone"}),
+    ],
+)
+async def test_an_old_request_to_share_cannot_be_approved_only_rejected(
+    client: TestClient,
+    factory: sessionmaker[Session],
+    issuer: MockIssuer,
+    action: str,
+    change: dict[str, Any],
+) -> None:
+    """Filed before the deploy that made the link the only way to share (ADR-017)."""
+    pid, tok = setup(client, issuer, factory)
+    aid = filed(factory, pid, action, change)
     r = rest(client, "decide_approval", approval_id=aid, decision="approve")
-    assert r.status_code == 200, r.text
-    assert r.json() == {"status": "applied", "approval_id": aid, "plan_id": pid, "plan_version": 2}
+    assert (r.status_code, r.json()["code"]) == (409, "shared_by_link_only")
+    assert "make_plan_link" in r.json()["fix"]
+    with pytest.raises(ToolError) as e:
+        await call(SNAP, factory, tok, "decide_approval", approval_id=aid, decision="approve")
+    assert e.value.code == "shared_by_link_only"
     with factory() as s:
-        plan = s.get(m.Plan, UUID(pid))
-        assert plan and (plan.visibility, plan.share_grades) == ("public", True) and plan.slug
-        uid = plan.owner_id
-    last = versions(factory, pid)[-1]
-    assert (last.actor_kind, last.actor_user_id, last.client_id) == ("web", uid, None)
-    assert last.message == f"approved {aid}: sharing: visibility=public, share_grades=true"
-    row = approval(factory, aid)
-    assert row.decision == "approved" and row.decided_at is not None
+        plan = s.get_one(m.Plan, UUID(pid))
+        assert (plan.visibility, plan.share_grades, plan.slug) == ("private", False, None)
+    assert len(versions(factory, pid)) == 1
+    [listed] = rest(client, "list_approvals").json()["approvals"]  # still open, to be rejected
+    assert (listed["approval_id"], listed["action"]) == (aid, action)
+    r = rest(client, "decide_approval", approval_id=aid, decision="reject").json()
+    assert (r["status"], r["plan_version"]) == ("rejected", 1)
+    assert approval(factory, aid).decision == "rejected"
     assert rest(client, "list_approvals").json()["approvals"] == []
-    # once: a second click is refused and changes nothing
-    again = rest(client, "decide_approval", approval_id=aid, decision="approve")
-    assert (again.status_code, again.json()["code"]) == (409, "approval_closed")
-    assert len(versions(factory, pid)) == 2
 
 
 async def test_approving_a_delete_deletes_the_plan(
@@ -160,35 +186,44 @@ async def test_approving_an_assistant_edit_applies_its_ops(
     client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
 ) -> None:
     pid, tok = setup(client, issuer, factory)
-    rest(client, "set_sharing", plan_id=pid, visibility="unlisted")  # the owner shares it: v2
+    opened(factory, pid)
     out = await assistant_edit(factory, tok, pid, "<b>Injected</b>")
     assert out["status"] == "pending_approval"
     aid = out["approve_url"].rsplit("/", 1)[1]
     [listed] = rest(client, "list_approvals").json()["approvals"]
     assert (listed["action"], listed["requested_by"]) == ("edit", "assistant")
     assert listed["requested_untrusted"] == ["set_meta title=<b>Injected</b>"]
+    assert listed["client_id_untrusted"].startswith("pat:") and listed["approval_id"] == aid
+    assert listed["plan_title_untrusted"] == "Mine"
     r = rest(client, "decide_approval", approval_id=aid, decision="approve").json()
-    assert (r["status"], r["plan_version"]) == ("applied", 3)
+    assert (r["status"], r["plan_version"]) == ("applied", 2)
     with factory() as s:
         assert s.get(m.Plan, UUID(pid)).title == "<b>Injected</b>"  # type: ignore[union-attr]
     last = versions(factory, pid)[-1]
     assert (last.actor_kind, last.message) == ("web", f"approved {aid}: edit")
+    row = approval(factory, aid)
+    assert row.decision == "approved" and row.decided_at is not None
+    assert rest(client, "list_approvals").json()["approvals"] == []
+    # once: a second click is refused and changes nothing
+    again = rest(client, "decide_approval", approval_id=aid, decision="approve")
+    assert (again.status_code, again.json()["code"]) == (409, "approval_closed")
+    assert len(versions(factory, pid)) == 2
 
 
 async def test_an_edit_the_plan_moved_past_is_stale_and_changes_nothing(
     client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
 ) -> None:
     pid, tok = setup(client, issuer, factory)
-    rest(client, "set_sharing", plan_id=pid, visibility="unlisted")
+    opened(factory, pid)
     aid = (await assistant_edit(factory, tok, pid, "Agent's"))["approve_url"].rsplit("/", 1)[1]
     ops = [{"type": "set_meta", "title": "Owner's"}]
-    assert rest(client, "edit_plan", plan_id=pid, ops=ops, expect_version=2).status_code == 200
+    assert rest(client, "edit_plan", plan_id=pid, ops=ops, expect_version=1).status_code == 200
     r = rest(client, "decide_approval", approval_id=aid, decision="approve")
     assert r.status_code == 200 and r.json()["status"] == "stale"
-    assert "version 3, not 2" in r.json()["message"]
+    assert "version 2, not 1" in r.json()["message"]
     with factory() as s:
         assert s.get(m.Plan, UUID(pid)).title == "Owner's"  # type: ignore[union-attr]
-    assert len(versions(factory, pid)) == 3
+    assert len(versions(factory, pid)) == 2
     assert approval(factory, aid).decision == "stale"
     assert rest(client, "list_approvals").json()["approvals"] == []
 
@@ -197,15 +232,13 @@ async def test_rejecting_applies_nothing_and_needs_no_fresh_sign_in(
     client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
 ) -> None:
     pid, tok = setup(client, issuer, factory)
-    aid = (await call(SNAP, factory, tok, "set_sharing", plan_id=pid, visibility="unlisted"))[
-        "approval_id"
-    ]
+    aid = (await call(SNAP, factory, tok, "delete_plan", plan_id=pid))["approval_id"]
     with factory.begin() as s:  # signed in long ago
         s.execute(update(m.WebSession).values(auth_time=datetime.now(UTC) - timedelta(hours=2)))
     r = rest(client, "decide_approval", approval_id=aid, decision="reject").json()
     assert (r["status"], r["plan_version"]) == ("rejected", 1)
     with factory() as s:
-        assert s.get(m.Plan, UUID(pid)).visibility == "private"  # type: ignore[union-attr]
+        assert s.get(m.Plan, UUID(pid)) is not None
     assert approval(factory, aid).decision == "rejected"
     again = rest(client, "decide_approval", approval_id=aid, decision="approve")
     assert again.status_code == 403  # an old sign-in: refused before looking at the request
@@ -304,7 +337,7 @@ async def test_an_agent_lists_and_approves_its_own_request_audited_as_itself(
     async with mcp_client(SNAP, factory, tok) as c:
         listed = {t.name for t in (await c.list_tools()).tools}
         assert {"list_approvals", "decide_approval"} <= listed
-        req = await c.call_tool("set_sharing", {"plan_id": pid, "visibility": "public"})
+        req = await c.call_tool("delete_plan", {"plan_id": pid})
         req_out = req.structured_content or {}
         assert req_out["status"] == "pending_approval"
         assert "decide_approval" in " ".join(req_out["next_steps"])
@@ -312,12 +345,8 @@ async def test_an_agent_lists_and_approves_its_own_request_audited_as_itself(
         found = (await c.call_tool("list_approvals", {})).structured_content or {}
         assert [a["approval_id"] for a in found["approvals"]] == [aid]
         args = {"approval_id": aid, "decision": "approve"}
-        done = (await c.call_tool("decide_approval", args)).structured_content or {}
-        assert done["status"] == "applied"
-        gone = (await c.call_tool("delete_plan", {"plan_id": pid})).structured_content or {}
-        args = {"approval_id": gone["approval_id"], "decision": "approve"}
         assert (await c.call_tool("decide_approval", args)).structured_content == {
-            "status": "deleted", "approval_id": gone["approval_id"], "plan_id": pid,
+            "status": "deleted", "approval_id": aid, "plan_id": pid,
             "plan_version": None,
         }  # fmt: skip
     who = (
@@ -325,8 +354,7 @@ async def test_an_agent_lists_and_approves_its_own_request_audited_as_itself(
         if kind == "oauth"
         else f"pat:{auth.authenticate(factory, f'Bearer {pat}', SITE).token_id}"
     )
-    assert f"approval {aid} (publish) approve by {who}" in caplog.text
-    assert f"approval {gone['approval_id']} (delete) approve by {who}" in caplog.text
+    assert f"approval {aid} (delete) approve by {who}" in caplog.text
     with factory() as s:
         assert s.get(m.Plan, UUID(pid)) is None
 
@@ -335,14 +363,13 @@ async def test_an_agent_approval_is_the_applied_version_s_author(
     client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
 ) -> None:
     pid, tok = setup(client, issuer, factory)
-    aid = (await call(SNAP, factory, tok, "set_sharing", plan_id=pid, share_grades=True))[
-        "approval_id"
-    ]
+    opened(factory, pid)
+    aid = (await assistant_edit(factory, tok, pid, "New"))["approve_url"].rsplit("/", 1)[1]
     r = await call(SNAP, factory, tok, "decide_approval", approval_id=aid, decision="approve")
     assert r["status"] == "applied"
     last = versions(factory, pid)[-1]
     assert last.actor_kind == "mcp" and last.client_id == ctx_for(SNAP, factory, tok).client_id
-    assert last.message == f"approved {aid}: sharing: share_grades=true"
+    assert last.message == f"approved {aid}: edit"
     assert approval(factory, aid).client_id == last.client_id  # requested and approved by it
 
 
@@ -432,9 +459,8 @@ async def test_two_approvals_at_once_apply_once(
     client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
 ) -> None:
     pid, tok = setup(client, issuer, factory)
-    aid = (await call(SNAP, factory, tok, "set_sharing", plan_id=pid, visibility="public"))[
-        "approval_id"
-    ]
+    opened(factory, pid)
+    aid = (await assistant_edit(factory, tok, pid, "New"))["approve_url"].rsplit("/", 1)[1]
     with factory() as s:
         uid = s.scalar(select(m.AppUser.id).where(m.AppUser.idp_subject == SUB))
     assert uid is not None
@@ -454,14 +480,14 @@ async def test_two_approvals_at_once_apply_once(
     with ThreadPoolExecutor(4) as pool:
         results = sorted(pool.map(decide, range(4)))
     assert results == ["applied", "approval_closed", "approval_closed", "approval_closed"]
-    assert len(versions(factory, pid)) == 2  # one sharing version, not four
+    assert len(versions(factory, pid)) == 2  # one edit, not four
 
 
 async def test_get_plan_lists_a_pending_edit(
     client: TestClient, factory: sessionmaker[Session], issuer: MockIssuer
 ) -> None:
     pid, tok = setup(client, issuer, factory)
-    rest(client, "set_sharing", plan_id=pid, visibility="unlisted")
+    opened(factory, pid)
     await assistant_edit(factory, tok, pid, "New")
     [pending] = rest(client, "get_plan", plan_id=pid).json()["pending_approvals"]
     assert (pending["action"], pending["requested"]) == ("edit", ["set_meta title=New"])
@@ -479,7 +505,6 @@ async def test_get_plan_lists_a_pending_edit(
                 "expect_version": 1,
             },
         ),
-        ("publish", {"visibility": "everyone"}),
     ],
 )
 async def test_a_request_that_no_longer_applies_is_stale_never_a_500_or_stuck(
@@ -490,17 +515,7 @@ async def test_a_request_that_no_longer_applies_is_stale_never_a_500_or_stuck(
     change: dict[str, Any],
 ) -> None:
     pid, _ = setup(client, issuer, factory)
-    with factory.begin() as s:
-        row = m.PendingApproval(
-            plan_id=UUID(pid),
-            action=action,
-            change_json=change,
-            requested_by_kind="assistant",
-            expires_at=datetime.now(UTC) + timedelta(hours=1),
-        )
-        s.add(row)
-        s.flush()
-        aid = str(row.id)
+    aid = filed(factory, pid, action, change)
     assert len(rest(client, "list_approvals").json()["approvals"]) == 1  # listing never breaks
     r = rest(client, "decide_approval", approval_id=aid, decision="approve")
     assert r.status_code == 200, r.text

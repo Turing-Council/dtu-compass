@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DISMISSED_KEY, progress, remember, REVIEWED_KEY, showSetup } from "../lib/onboarding.ts";
-import { SEEN_KEY, STEP_KEY } from "../lib/tour.ts";
 
 /** A Storage stand-in; `broken` throws like a disabled one. */
 function store(init = {}, broken = false) {
@@ -46,17 +45,15 @@ test("copying the review prompt is remembered", () => {
   assert.equal(progress({ plans: [] }, local).done.review, true);
 });
 
-test("waits for the tour: hidden before it was finished or skipped, and while it runs; dismissing hides it", () => {
-  assert.equal(showSetup(store(), store()), false); // the welcome prompt is up
-  assert.equal(showSetup(store({ [SEEN_KEY]: "skipped" }), store()), true);
-  assert.equal(showSetup(store({ [SEEN_KEY]: "done" }), store()), true);
-  assert.equal(showSetup(store({ [SEEN_KEY]: "done" }), store({ [STEP_KEY]: "4" })), false); // a replay runs
-  assert.equal(showSetup(store({ [SEEN_KEY]: "done", [DISMISSED_KEY]: "1" }), store()), false);
+test("shown until dismissed, also for someone who once saw or skipped the old tour", () => {
+  assert.equal(showSetup(store()), true);
+  for (const old of ["done", "skipped"]) assert.equal(showSetup(store({ tour: old })), true);
+  assert.equal(showSetup(store({ [DISMISSED_KEY]: "1" })), false);
 });
 
 test("broken storage never throws", () => {
   const broken = store({}, true);
   assert.doesNotThrow(() => remember(broken, DISMISSED_KEY));
-  assert.equal(showSetup(broken, broken), false);
+  assert.equal(showSetup(broken), true);
   assert.equal(progress({ plans: [] }, broken).done.review, false);
 });

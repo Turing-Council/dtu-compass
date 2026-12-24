@@ -5,10 +5,15 @@ assistant. Filtering is set algebra (OR within a facet, AND across facets), rang
 values, free text is a case-insensitive code prefix, else rapidfuzz on the en + da titles. User
 input is never compiled into a regular expression (SEC-02, §5 #5).
 
+A bound on the average grade, pass rate, rating or workload compares the number as the pages show
+it (``metrics.shown``): 3.12 is shown as 3.1 and is found by "at most 3.1" (SRCH-02).
+
 ``schedule`` orders by the earliest slot in the week (Monday 8-12 first, Tuesday evening after
 Tuesday afternoon, ...); a course without a known slot has no schedule and sorts last.
 
-Sorting puts courses with no data last in either direction (§5 #19) and breaks ties by code.
+Sorting puts courses with no data last in either direction (§5 #19). Equal matches and equal
+values put the course with the most students per term first, then go by code (SRCH-06); a sort by
+code is by code alone, as is a listing without words.
 
 Semantic stage (§4.3, SRCH-01): ``mode="semantic"`` always embeds the query; ``mode="submit"`` (an
 explicit Enter, not autocomplete) does so for a query of 3+ words whose best fuzzy score is below
@@ -31,6 +36,7 @@ import hashlib
 import json
 from bisect import bisect_left
 from collections.abc import Callable, Iterable
+from dataclasses import asdict
 from typing import Annotated, Literal
 
 import numpy as np
@@ -42,7 +48,14 @@ from rapidfuzz.utils import default_process
 from dtuca.catalogue.fit import PlanFit
 from dtuca.catalogue.snapshot import FACETS, Row, Snapshot
 from dtuca.domain.intent import LIGHT_WORKLOAD_MAX, WELL_RATED_MIN
-from dtuca.domain.metrics import GradeState, SummaryStats, summarise
+from dtuca.domain.metrics import (
+    GradeState,
+    LevelMetric,
+    SummaryStats,
+    shown,
+    sum_grade_counts,
+    summarise,
+)
 from dtuca.domain.slots import Weekday
 from dtuca.domain.terms import parse_term
 
@@ -174,22 +187,37 @@ class CourseFilter(BaseModel):
     ects_min: float | None = Field(default=None, ge=0, description="Minimum ECTS points.")
     ects_max: float | None = Field(default=None, ge=0, description="Maximum ECTS points.")
     avg_grade_min: float | None = Field(
-        default=None, ge=-3, le=12, description="Minimum average grade (7-step scale, -3..12)."
+        default=None,
+        ge=-3,
+        le=12,
+        description="Minimum average grade (7-step scale, -3..12), on the number as shown "
+        "(1 decimal).",
     )
     avg_grade_max: float | None = Field(
-        default=None, ge=-3, le=12, description="Maximum average grade (7-step scale, -3..12)."
+        default=None,
+        ge=-3,
+        le=12,
+        description="Maximum average grade (7-step scale, -3..12), on the number as shown "
+        "(1 decimal).",
     )
     pass_pct_min: float | None = Field(
-        default=None, ge=0, le=100, description="Minimum pass rate in percent."
+        default=None,
+        ge=0,
+        le=100,
+        description="Minimum pass rate in percent, on the number as shown (whole percent).",
     )
     rating_min: float | None = Field(
-        default=None, ge=1, le=5, description="Minimum student rating, 1..5."
+        default=None,
+        ge=1,
+        le=5,
+        description="Minimum student rating, 1..5, on the number as shown (1 decimal).",
     )
     workload_max: float | None = Field(
         default=None,
         ge=1,
         le=5,
-        description="Maximum workload, 1 (much less than expected) .. 5 (much more).",
+        description="Maximum workload, 1 (much less than expected) .. 5 (much more), on the number "
+        "as shown (1 decimal).",
     )
     min_votes: int | None = Field(
         default=None, ge=0, description="Minimum number of evaluation responses."
@@ -247,6 +275,7 @@ class SearchRequest(BaseModel):
     cursor: str | None = Field(default=None, max_length=200)
     facets: bool = False
     summary: bool = False
+    grade_counts: bool = False
 
 
 class Reason(BaseModel):
@@ -268,6 +297,23 @@ class Reason(BaseModel):
     similar_to: str | None = None
 
 
+class GradeCountsOut(BaseModel):
+    """Students per grade; JSON keys are the grade labels."""
+
+    model_config = ConfigDict(extra="forbid", serialize_by_alias=True, validate_by_name=True)
+
+    g12: int = Field(alias="12")
+    g10: int = Field(alias="10")
+    g7: int = Field(alias="7")
+    g4: int = Field(alias="4")
+    g02: int = Field(alias="02")
+    g00: int = Field(alias="00")
+    g_minus3: int = Field(alias="-3")
+    passed: int
+    failed: int
+    absent: int
+
+
 class CourseHit(BaseModel):
     """One result row: the latest offering's identity plus the numbers lists sort on."""
 
@@ -287,6 +333,11 @@ class CourseHit(BaseModel):
     grading_scale: str | None
     discontinued: bool
     grade_state: GradeState  # "hidden" (<= 3 students) is not "no_data"
+    grade_students: int | None = Field(
+        description="Every grade and pass/fail result of the course over all terms (get_courses "
+        "stats.grade.students): the sample behind avg_grade and pass_pct, not students per term. "
+        "Null when hidden or no data."
+    )
     avg_grade: float | None
     pass_pct: float | None
     fail_pct: float | None
@@ -307,6 +358,12 @@ class CourseHit(BaseModel):
         default_factory=list,
         description="Why it was picked, from the filter and sort that were asked for; empty for "
         "a plain listing.",
+    )
+    grade_counts: GradeCountsOut | None = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="Students per grade over all terms, without the hidden ones. Only with "
+        "include=['grade_counts'], and only when there are grades.",
     )
 
 
@@ -336,13 +393,21 @@ def why(
         out.append(Reason(kind="prereqs_met"))
     if lines := sorted(set(f.study_lines) & set(o.study_lines)):
         out.append(Reason(kind="study_line", study_lines=lines))
-    if r.rating is not None and r.rating >= (f.rating_min or WELL_RATED_MIN):
+    if r.rating is not None and shown(r.rating, "rating") >= (f.rating_min or WELL_RATED_MIN):
         if f.rating_min is not None or sort == "best_value":
             out.append(Reason(kind="well_rated", value=r.rating, votes=ev.rating.votes))
-    if r.workload is not None and r.workload <= (f.workload_max or LIGHT_WORKLOAD_MAX):
+    light = f.workload_max or LIGHT_WORKLOAD_MAX
+    if r.workload is not None and shown(r.workload, "workload") <= light:
         if f.workload_max is not None or sort == "best_value":
             out.append(Reason(kind="light_workload", value=r.workload, votes=ev.workload.votes))
     return out
+
+
+def _all_grades(snap: Snapshot, code: str) -> GradeCountsOut | None:
+    """The terms behind ``avg_grade`` and ``pass_pct``, added up; None without any grade."""
+    terms = (v for v in snap.term_stats.get(code, ()) if v.grade.state is GradeState.OK)
+    counts = sum_grade_counts(v.counts for v in terms if v.counts)
+    return GradeCountsOut(**asdict(counts)) if counts.total else None
 
 
 def hit(
@@ -351,6 +416,7 @@ def hit(
     fit: PlanFit | None = None,
     f: CourseFilter | None = None,
     sort: SortKey = "relevance",
+    grade_counts: bool = False,
 ) -> CourseHit:
     o, r = snap.latest[code], snap.rows[code]
     return CourseHit(
@@ -370,6 +436,7 @@ def hit(
         grading_scale=o.grading_scale,
         discontinued=o.discontinued,
         grade_state=o.stats.grade.state,
+        grade_students=o.stats.grade.total_students,
         avg_grade=r.avg_grade,
         pass_pct=r.pass_pct,
         fail_pct=r.fail_pct,
@@ -383,6 +450,7 @@ def hit(
         best_value=r.best_value,
         fits_terms=fit.fits(code) if fit else None,
         reasons=why(snap, code, f, sort, fit) if f is not None else [],
+        grade_counts=_all_grades(snap, code) if grade_counts else None,
     )
 
 
@@ -439,6 +507,16 @@ def _fuse(*rankings: list[str]) -> dict[str, float]:
     return out
 
 
+def most_taken_first(snap: Snapshot, codes: Iterable[str]) -> list[str]:
+    """The order among equals (SRCH-06): most students per term, none counts as least, then code."""
+
+    def key(code: str) -> tuple[bool, int, str]:
+        students = snap.rows[code].students_per_term
+        return students is None, -(students or 0), code
+
+    return sorted(codes, key=key)
+
+
 def _semantic_ranking(
     snap: Snapshot, q: str, embed: QueryEmbed, among: frozenset[str], min_cosine: float
 ) -> list[str]:
@@ -451,7 +529,8 @@ def _semantic_ranking(
     sims = emb.matrix[[emb.index[c] for c in codes]] @ embed(q)
     k = min(SEMANTIC_TOP_K, len(codes))
     best = [i for i in np.argpartition(-sims, k - 1)[:k] if sims[i] >= min_cosine]
-    return [codes[i] for i in sorted(best, key=lambda i: (-sims[i], codes[i]))]
+    scores = {codes[i]: float(sims[i]) for i in best}
+    return sorted(most_taken_first(snap, scores), key=lambda c: -scores[c])
 
 
 # --- filtering ------------------------------------------------------------------------------
@@ -462,17 +541,26 @@ def _union(sets: Iterable[frozenset[str]]) -> frozenset[str]:
 
 
 def _in_ranges(r: Row, f: CourseFilter) -> bool:
-    def ok(v: float | None, lo: float | None = None, hi: float | None = None) -> bool:
+    def ok(
+        v: float | None,
+        lo: float | None = None,
+        hi: float | None = None,
+        metric: LevelMetric | None = None,
+    ) -> bool:
         if lo is None and hi is None:
             return True
-        return v is not None and (lo is None or v >= lo) and (hi is None or v <= hi)
+        if v is None:
+            return False
+        if metric:
+            v = shown(v, metric)
+        return (lo is None or v >= lo) and (hi is None or v <= hi)
 
     return (
         ok(r.ects, f.ects_min, f.ects_max)
-        and ok(r.avg_grade, f.avg_grade_min, f.avg_grade_max)
-        and ok(r.pass_pct, f.pass_pct_min)
-        and ok(r.rating, f.rating_min)
-        and ok(r.workload, hi=f.workload_max)
+        and ok(r.avg_grade, f.avg_grade_min, f.avg_grade_max, "avg_grade")
+        and ok(r.pass_pct, f.pass_pct_min, metric="pass_pct")
+        and ok(r.rating, f.rating_min, metric="rating")
+        and ok(r.workload, hi=f.workload_max, metric="workload")
         and ok(r.votes, f.min_votes)
     )
 
@@ -534,12 +622,13 @@ def _order(
     text: dict[str, float] | None,
     seed: int | None = None,
 ) -> list[str]:
-    ordered = sorted(codes)  # ties break by code ascending (reverse sort keeps this stable)
     if sort == "random":  # a seeded hash order: stable for a seed + release, so cursors work
         salt = f"{seed or 0}|{snap.release_id}|"
-        return sorted(ordered, key=lambda c: hashlib.blake2s((salt + c).encode()).digest())
+        return sorted(sorted(codes), key=lambda c: hashlib.blake2s((salt + c).encode()).digest())
     if sort == "relevance" and text is None:
         sort, desc = "code", False  # nothing to rank by
+    # Equal values keep this order, also in a reverse sort (Python's sort is stable).
+    ordered = sorted(codes) if sort == "code" else most_taken_first(snap, codes)
 
     def value(code: str) -> float | str | None:
         if sort == "relevance":
@@ -555,7 +644,7 @@ def _order(
 
 
 def _fingerprint(req: SearchRequest, fit: PlanFit | None) -> str:
-    raw = req.model_dump_json(exclude={"cursor", "limit", "facets", "summary"})
+    raw = req.model_dump_json(exclude={"cursor", "limit", "facets", "summary", "grade_counts"})
     raw += fit.key if fit else ""
     return hashlib.blake2s(raw.encode(), digest_size=6).hexdigest()
 
@@ -595,7 +684,7 @@ def search(
         passing = base.intersection(*facet_sets.values())
         near = _semantic_ranking(snap, req.q, embed, passing, min_cosine)
         scores = text or {}
-        fuzzy = sorted((c for c in scores if c in passing), key=lambda c: (-scores[c], c))
+        fuzzy = sorted(most_taken_first(snap, passing & scores.keys()), key=lambda c: -scores[c])
         text, semantic = _fuse(near, fuzzy), True
     if text is not None:
         base = base.intersection(text)
@@ -610,7 +699,7 @@ def search(
     return SearchPage(
         release_id=snap.release_id,
         total=len(ordered),
-        items=[hit(snap, c, fit, f, req.sort) for c in ordered[start:end]],
+        items=[hit(snap, c, fit, f, req.sort, req.grade_counts) for c in ordered[start:end]],
         next_cursor=encode_cursor(snap.release_id, fp, end) if end < len(ordered) else None,
         facets=_facet_counts(snap, f, base, facet_sets) if req.facets else None,
         summary=(

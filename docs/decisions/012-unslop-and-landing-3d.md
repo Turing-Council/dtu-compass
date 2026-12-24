@@ -1,6 +1,6 @@
 # ADR-012: Drop the "AI product" look; allow 3D on the landing page only
 
-- **Status:** Accepted (maintainer decision D1, 2026-12-11)
+- **Status:** Accepted (maintainer decision D1, 2026-12-11). Partly superseded by [ADR-016](016-campus-redesign.md): no translucent surfaces and no study-line accents, both themes are equal, and the compass replaces the grade terrain on the landing page. The anti-slop list and the 3D guardrails stand.
 - **Date:** 2026-12-11
 - **Related Issue / Requirement:** `UX-01`, `UX-05`, `UX-06`, `PERF-03`, `CAT-11`, ADR-002, ADR-011;
   feedback round 2026-12-11, I-2 and I-7

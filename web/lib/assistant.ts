@@ -1,5 +1,10 @@
 // The assistant panel's logic (AGT-06, AGT-08, PRIV-05, SEC-06; 02-architecture §6), framework-free so node:test
-// loads it: the SSE parser, history trimming, the safe renderer's segments, error wording and the undo decision.
+// loads it: the SSE parser, history trimming, the safe renderer's segments, the courses under an answer, error wording and
+// the undo decision.
+import type { components } from "./api/schema";
+import { fill, fixed, whenParts, type WhenLabels } from "./format.ts";
+import type { Dict } from "./i18n.ts";
+import { level, type MetricLimits } from "./levels.ts";
 
 /** One server-sent event of POST /api/assistant/{conversation}/messages (backend/dtuca/api/assistant.py). */
 export type SseEvent = { event: string; data: unknown };
@@ -88,6 +93,47 @@ export function newId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+const LINK = /\[[^\]\n]{1,200}\]\(\/course\/[0-9A-Z]{5}\)/.source;
+const PAIRS: [RegExp, string][] = [
+  [new RegExp(`\\*\\*(${LINK})\\*\\*`, "g"), "$1"], // a course link stands out by itself
+  [/\*\*\*([^*\n]+)\*\*\*/g, "**$1**"],
+  [/`([^`\n]+)`/g, "$1"],
+  [/(?<![\w*])\*(?![\s*])([^*\n]*[^\s*])\*(?![\w*])/g, "$1"],
+];
+
+/**
+ * The model's markdown as plain words, keeping only what is drawn (`segments`): a heading is a bold line, a list has "•", a table
+ * row is its cells with "·" between them, the line of dashes and the fences of code are gone, `*x*` and `` `x` `` are x. The text
+ * stays text (SEC-06). It is also asked while the answer is still coming: signs that the last line has only begun are not shown.
+ */
+export function plainMarkup(text: string): string {
+  const lines = text.split("\n");
+  const last = lines.length - 1;
+  let row = 0; // in a table: which of its rows this is
+  const out: string[] = [];
+  lines.forEach((raw, i) => {
+    let line = raw;
+    row = /^\s*\|/.test(line) ? row + 1 : 0;
+    if (/^\s*```/.test(line) || /^\s*([-*_])\1{2,}\s*$/.test(line)) return; // a fence, a rule
+    if (row) {
+      const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      if (row === 2 && cells.every((c) => /^:?-*:?$/.test(c))) return;
+      line = cells.filter(Boolean).join(" · ");
+    }
+    for (const [sign, words] of PAIRS) line = line.replace(sign, words);
+    if (i === last) {
+      line = line
+        .replace(/^\s*(#{1,6}|[-+*]|`+\w*)$/, "")
+        .replace(/(^|\s)[*`]{1,3}$/, "$1")
+        .replace(/(^|[^\w*])(?:\*{1,3}|`)(?=[^\s*`])([^*`]*)\*?$/, "$1$2");
+    }
+    const heading = /^\s*#{1,6}\s+(.*?)\s*#*$/.exec(line)?.[1].replaceAll("**", "");
+    if (heading !== undefined) line = !heading || new RegExp(LINK).test(heading) ? heading : `**${heading}**`;
+    out.push(line.replace(/^(\s*)[-*+]\s+/, "$1• "));
+  });
+  return out.join("\n");
+}
+
 /** A piece of an answer: plain text, bold text, or a link to one of our course pages. */
 export type Segment = { text: string } | { bold: string } | { code: string; label: string };
 
@@ -96,7 +142,8 @@ export type Segment = { text: string } | { bold: string } | { code: string; labe
 const MARKUP = /\[([^\]\n]{1,200})\]\(\/course\/([0-9A-Z]{5})\)|\*\*([^*\n]{1,500})\*\*/g;
 
 /** The model's text as segments the panel renders as React text nodes (never as HTML). */
-export function segments(text: string): Segment[] {
+export function segments(answer: string): Segment[] {
+  const text = plainMarkup(answer);
   const out: Segment[] = [];
   let at = 0;
   for (const m of text.matchAll(MARKUP)) {
@@ -106,6 +153,34 @@ export function segments(text: string): Segment[] {
   }
   if (at < text.length) out.push({ text: text.slice(at) });
   return out;
+}
+
+/** The text as it is heard and read: no markup. */
+export const plainText = (text: string) => segments(text).map((g) => ("code" in g ? g.label : "bold" in g ? g.bold : g.text)).join("");
+
+/** The courses an answer names, each once, in order: they stand as rows under it. More than five would be a list to search, not an answer. */
+export const namedCourses = (text: string, most = 5): string[] => [...new Set(segments(text).flatMap((g) => ("code" in g ? [g.code] : [])))].slice(0, most);
+
+type Course = Pick<components["schemas"]["CourseOut"], "ects" | "offered_periods" | "slots" | "schedule_groups" | "stats">;
+
+/** A course in one line: "5 ECTS, spring, Fri 8–12, average 9.3 High, light workload". What isn't known is left out; "Normal" is not said of grades. */
+export function courseLine(c: Course, limits: readonly MetricLimits[], s: Dict["assistant"]["course"], times: WhenLabels, tag: string): string {
+  const { periods, time } = whenParts(c, times, true);
+  // whenParts starts a line; here it stands inside one: "spring", but "January".
+  const first = Object.values(times.periodsIn).find((p) => periods.toLowerCase().startsWith(p.toLowerCase()));
+  const grade = c.stats?.grade;
+  const work = c.stats?.evaluations.workload;
+  const high = level(limits, "avg_grade", grade?.avg_grade, grade?.students);
+  const heavy = level(limits, "workload", work?.average, work?.votes);
+  return [
+    c.ects !== null && fill(s.ects, { n: c.ects.toLocaleString(tag) }),
+    first && first + periods.slice(first.length),
+    time,
+    grade?.avg_grade != null && [fill(s.average, { n: fixed(grade.avg_grade, 1, tag) ?? "" }), high === "high" ? s.high : high === "low" ? s.low : ""].filter(Boolean).join(" "),
+    heavy && heavy !== "small_sample" && { low: s.light, normal: s.normal, high: s.heavy }[heavy],
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** Which message a failure shows: an HTTP error before the stream (status and `code`), or an SSE `error` event's `code`. */
@@ -140,13 +215,14 @@ const STEPS: Record<string, Step> = {
   edit_plan: "write",
   restore_plan_version: "write",
   update_me: "write",
-  set_sharing: "approval",
+  set_sharing: "write", // it only closes a plan (ADR-017): nothing to approve
+  decide_approval: "write",
   delete_plan: "approval",
 };
 export const toolStep = (name: string): Step => (Object.hasOwn(STEPS, name) ? STEPS[name] : "other");
 
 /** Tools that change an account plan the planner may have open: after one succeeds, the planner reloads it. */
-export const PLAN_WRITES = new Set(["edit_plan", "restore_plan_version", "set_sharing", "delete_plan", "create_plan", "update_me"]);
+export const PLAN_WRITES = new Set(["edit_plan", "restore_plan_version", "set_sharing", "delete_plan", "create_plan", "update_me", "decide_approval"]);
 
 /**
  * "Assistant changed… · Undo" (AGT-08): the version to restore, or null when there is nothing to undo. `before`: the

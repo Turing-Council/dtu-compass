@@ -24,26 +24,30 @@ Rules the checks share:
 - ECTS are split across the spanned periods by duration (13 weeks for autumn and spring, 3 for
   the others). The target (PLAN-05) is checked per semester, because the 3-week periods belong to
   the semester around them: autumn + jan, spring + jun + jul + aug. Only semesters with at least
-  one planned or enrolled item are checked, and failed items never count.
+  one planned or enrolled item, or the thesis, are checked, and failed items never count. The
+  thesis counts in full in the semester it starts in; it has no schedule, so it never clashes.
 - ``fix_ops`` are ``edit_plan`` ops (add, remove, update). Apply all of one issue's ops together.
+  None names a term before ``earliest``.
 - ``PlanIndex`` answers the same questions for a course that is not in the plan yet: does it fit a
   term (SRCH-04) and are its mandatory prerequisites met (PLAN-07)? It reuses the helpers above, so
   it agrees with ``validate`` on what clashes.
 """
 
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from itertools import combinations
+from typing import Any
 
 from dtuca.domain.prereqs import PrereqGroup, PrereqKind
 from dtuca.domain.slots import SLOT_TIMES
-from dtuca.domain.terms import Period, Term, span_terms
+from dtuca.domain.terms import Period, Term, parse_term, span_terms
 
 DEFAULT_ECTS_TARGET = 30.0
 ECTS_TOLERANCE = 5.0
 MAX_ITEMS = 100
+THESIS_ECTS = (30.0, 32.5, 35.0)
 MAX_PAIR_ISSUES = 200  # a plan of 100 identical courses would otherwise give ~10,000 clashes
 _SEARCH_TERMS = 8  # how far a fix looks for another term
 _SEARCH_NODES = 50_000  # budget of the alternative search (``_feasible``)
@@ -76,9 +80,35 @@ class PlanItem:
 
 
 @dataclass(frozen=True, slots=True)
+class Thesis:
+    """The master's thesis (PLAN-13): a semester and one of ``THESIS_ECTS``."""
+
+    start_term: Term  # autumn or spring
+    ects: float
+
+
+@dataclass(frozen=True, slots=True)
+class Extras:
+    """What a plan holds besides catalogue courses. Every path that stores or sends a plan passes
+    this on as a whole through ``extras_json`` and ``extras_from_json``: a new member needs only
+    its field here, its lines in those two, and its shape in ``dtuca.tools.plans.PlanExtras``."""
+
+    thesis: Thesis | None = None
+
+    def moved(self, move: Callable[[Term], Term]) -> Extras:
+        """The same with every term moved (a template shifted to the student's start)."""
+        t = self.thesis
+        return replace(self, thesis=replace(t, start_term=move(t.start_term)) if t else None)
+
+
+NO_EXTRAS = Extras()
+
+
+@dataclass(frozen=True, slots=True)
 class Plan:
     items: tuple[PlanItem, ...]
     ects_target: float = DEFAULT_ECTS_TARGET
+    extras: Extras = NO_EXTRAS
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,13 +152,14 @@ class Issue:
     related_item_ids: tuple[str, ...] = ()
     # Structured facts, so a client can word the issue in any language (`message` is English).
     codes: tuple[str, ...] = ()  # courses involved: item_id's first, then related_item_ids'
-    term: str | None = None  # not_offered, clashes: the term; ects_off_target: semester's first
+    # not_offered, clashes: the term; ects_off_target: semester's first; thesis_too_early: thesis's
+    term: str | None = None
     missing_any_of: tuple[str, ...] = ()  # *_prereq_missing: the OR-group, any one would do
     slot: str | None = None  # schedule_clash: the shared weekly slot (E2A), null in 3-week periods
     exam_slot: str | None = None  # exam_clash: the shared exam slot (F2B)
     offered_periods: tuple[str, ...] = ()  # not_offered: where the course does run
-    ects: float | None = None  # ects_off_target: ECTS planned in the semester
-    target: float | None = None  # ects_off_target: the plan's target
+    ects: float | None = None  # ects_off_target: the semester's; thesis_too_early: still open
+    target: float | None = None  # ects_off_target: the plan's target; thesis_too_early: the most
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +183,50 @@ class PlanReport:
     ects_by_term: tuple[TermEcts, ...]
     ects_by_group: tuple[GroupEcts, ...]
     truncated: bool = False  # clash/exclusion issues stopped at MAX_PAIR_ISSUES
+
+
+# --- extras and copies ------------------------------------------------------------------------
+
+
+def extras_json(extras: Extras) -> dict[str, Any]:
+    """``extras`` as plan JSON has it: only what the plan holds, so ``{}`` without any."""
+    t = extras.thesis
+    return {"thesis": {"start_term": str(t.start_term), "ects": t.ects}} if t else {}
+
+
+def extras_from_json(raw: Mapping[str, Any] | None) -> Extras:
+    """``extras_json`` back again (keys it does not know are ignored); ``ValueError`` naming the
+    field that is wrong."""
+    thesis = (raw or {}).get("thesis")
+    if thesis is None:
+        return NO_EXTRAS
+    term, ects = parse_term(str(thesis["start_term"])), float(thesis["ects"])
+    if term is None or term.period not in _MAIN:
+        raise ValueError("thesis.start_term is not YYYY-autumn or YYYY-spring")
+    if ects not in THESIS_ECTS:
+        raise ValueError("thesis.ects is not 30, 32.5 or 35")
+    return Extras(Thesis(term, ects))
+
+
+def without_results(items: Sequence[PlanItem]) -> tuple[PlanItem, ...]:
+    """``items`` with nothing about how the courses went: all planned, no grades (SHR-01, SHR-03).
+    A failed attempt at a course that is in the plan again is left out: the same course twice would
+    say that it was failed. Numbered afresh (``i1``, ``i2``, ...), because a gap in the ids would
+    say it too. ``suggested`` stays: it is about the plan, not the student."""
+    kept = (
+        i
+        for n, i in enumerate(items)
+        if i.status is not Status.FAILED
+        or not any(
+            o.code == i.code and (o.status is not Status.FAILED or k > n)
+            for k, o in enumerate(items)
+            if k != n
+        )
+    )
+    return tuple(
+        replace(i, item_id=f"i{n}", status=Status.PLANNED, grade=None)
+        for n, i in enumerate(kept, start=1)
+    )
 
 
 # --- helpers -------------------------------------------------------------------------------
@@ -277,7 +352,9 @@ def _clashes(a: PlanItem, b: PlanItem, view: CatalogueView) -> bool:
     return bool(_schedule_clash(a, ia, b, ib) or _exam_clash(a, ia, b, ib))
 
 
-def _joint_issues(active: list[PlanItem], view: CatalogueView) -> list[Issue]:
+def _joint_issues(
+    active: list[PlanItem], view: CatalogueView, earliest: Term | None
+) -> list[Issue]:
     """Courses that clash only together (each pair has a free combination, all of them do not): one
     ``schedule_clash`` per term, on a course with alternatives, naming the others."""
     found: list[Issue] = []
@@ -307,7 +384,7 @@ def _joint_issues(active: list[PlanItem], view: CatalogueView) -> list[Issue]:
                 f"{mover.code} and {', '.join(i.code for i in others)} cannot all keep a "
                 f"schedule without overlap in {term}: every combination of their alternative "
                 "schedules shares a weekly block.",
-                _move(mover, view, [i for i in active if i is not mover]),
+                _move(mover, view, [i for i in active if i is not mover], earliest),
                 tuple(i.item_id for i in others),
                 codes=(mover.code, *(i.code for i in others)),
                 term=str(term),
@@ -317,18 +394,27 @@ def _joint_issues(active: list[PlanItem], view: CatalogueView) -> list[Issue]:
     return found
 
 
-def _nearby(term: Term) -> Iterator[Term]:
+def _nearby(term: Term, earliest: Term | None) -> Iterator[Term]:
+    if earliest and term < earliest:
+        yield from (earliest + d for d in range(_SEARCH_TERMS))
+        return
     for d in range(1, _SEARCH_TERMS + 1):
         yield term + d
-        yield term + -d
+        if earliest is None or term + -d >= earliest:
+            yield term + -d
 
 
 def _move(
-    item: PlanItem, view: CatalogueView, others: list[PlanItem], *, avoid_clashes: bool = True
+    item: PlanItem,
+    view: CatalogueView,
+    others: list[PlanItem],
+    earliest: Term | None,
+    *,
+    avoid_clashes: bool = True,
 ) -> tuple[FixOp, ...]:
     """`update` moving `item` to the nearest term (later first) where it runs and clashes with
     nothing; empty when there is none."""
-    for term in _nearby(item.start_term):
+    for term in _nearby(item.start_term, earliest):
         trial = replace(item, start_term=term)
         if _can_run(view[item.code], term) and not (
             avoid_clashes and any(_clashes(trial, o, view) for o in others)
@@ -359,7 +445,12 @@ def before(p: PlanItem, view: CatalogueView, start: Term) -> bool:
 
 
 def _prereq_issue(
-    x: PlanItem, group: PrereqGroup, active: list[PlanItem], view: CatalogueView, floor: Term
+    x: PlanItem,
+    group: PrereqGroup,
+    active: list[PlanItem],
+    view: CatalogueView,
+    floor: Term,
+    earliest: Term | None,
 ) -> Issue | None:
     codes = [c for c in group.codes if c != x.code]
     mine = [p for p in active if p.code in codes]
@@ -370,7 +461,9 @@ def _prereq_issue(
     if mine:
         first = min(mine, key=lambda p: _end(p, view[p.code]))
         where = f"{first.code} is planned in {first.start_term}, not before"
-        for term in (_end(first, view[first.code]) + d for d in range(1, _SEARCH_TERMS + 1)):
+        after = _end(first, view[first.code]) + 1
+        after = max(after, earliest or after)
+        for term in (after + d for d in range(_SEARCH_TERMS)):
             if _can_run(view[x.code], term):
                 fix = (FixOp("update", item_id=x.item_id, start_term=str(term)),)
                 break
@@ -397,7 +490,11 @@ def _prereq_issue(
 
 
 def _pair_issues(
-    a: PlanItem, b: PlanItem, view: CatalogueView, active: list[PlanItem]
+    a: PlanItem,
+    b: PlanItem,
+    view: CatalogueView,
+    active: list[PlanItem],
+    earliest: Term | None,
 ) -> list[Issue]:
     ia, ib = view[a.code], view[b.code]
     found: list[Issue] = []
@@ -424,7 +521,7 @@ def _pair_issues(
             Severity.ERROR,
             mover.item_id,
             f"{a.code} and {b.code}: {reason}.",
-            _move(mover, view, [i for i in active if i is not mover]),
+            _move(mover, view, [i for i in active if i is not mover], earliest),
             (other.item_id,),
             codes=(mover.code, other.code),
             term=str(term),
@@ -444,10 +541,14 @@ def _pair_issues(
 
 
 def _item_issues(
-    x: PlanItem, view: CatalogueView, active: list[PlanItem], floor: Term
+    x: PlanItem,
+    view: CatalogueView,
+    active: list[PlanItem],
+    floor: Term,
+    earliest: Term | None,
 ) -> list[Issue]:
     info = view[x.code]
-    found = [i for g in info.prereqs if (i := _prereq_issue(x, g, active, view, floor))]
+    found = [i for g in info.prereqs if (i := _prereq_issue(x, g, active, view, floor, earliest))]
     if _offered(info, x.start_term) is False:
         rest = [i for i in active if i is not x]
         periods = ", ".join(p.value for p in info.offered_periods)
@@ -457,7 +558,8 @@ def _item_issues(
                 Severity.WARNING,
                 x.item_id,
                 f"{x.code} is not offered in {x.start_term} (offered: {periods}).",
-                _move(x, view, rest) or _move(x, view, rest, avoid_clashes=False),
+                _move(x, view, rest, earliest)
+                or _move(x, view, rest, earliest, avoid_clashes=False),
                 codes=(x.code,),
                 term=str(x.start_term),
                 offered_periods=tuple(p.value for p in info.offered_periods),
@@ -488,7 +590,7 @@ def _item_issues(
 
 
 def _target_issues(
-    active: list[PlanItem], view: CatalogueView, target: float
+    active: list[PlanItem], view: CatalogueView, target: float, thesis: Thesis | None
 ) -> tuple[list[Issue], tuple[TermEcts, ...]]:
     total: dict[Term, float] = defaultdict(float)
     passed: dict[Term, float] = defaultdict(float)
@@ -501,6 +603,10 @@ def _target_issues(
             semester[_semester(term)][term] += share
             if i.status is not Status.PASSED:
                 checked.add(_semester(term))
+    if thesis:
+        total[thesis.start_term] += thesis.ects
+        semester[_semester(thesis.start_term)][thesis.start_term] += thesis.ects
+        checked.add(_semester(thesis.start_term))
     found: list[Issue] = []
     for key in sorted(checked):
         terms = sorted(semester[key])
@@ -525,9 +631,13 @@ def _target_issues(
 
 
 def validate(
-    plan: Plan, view: CatalogueView, groups: Mapping[str, list[str]] | None = None
+    plan: Plan,
+    view: CatalogueView,
+    groups: Mapping[str, list[str]] | None = None,
+    earliest: Term | None = None,
 ) -> PlanReport:
-    """Run every PLAN-05 check. ``groups`` maps a label to course codes for ECTS sums."""
+    """Run every PLAN-05 check. ``groups`` maps a label to course codes for ECTS sums. No fix names
+    a term before ``earliest`` (the plan's start, or the first term that has not begun)."""
     issues = [
         Issue(
             "unknown_course",
@@ -543,6 +653,7 @@ def validate(
     active = [i for i in plan.items if i.code in view and i.status is not Status.FAILED]
     live = [i for i in active if i.status in (Status.PLANNED, Status.ENROLLED)]
     floor = min((i.start_term for i in plan.items), default=Term(0, Period.AUTUMN))
+    floor = max(floor, earliest or floor)
 
     by_code: dict[str, list[PlanItem]] = defaultdict(list)
     for i in sorted(active, key=lambda i: i.status is not Status.PASSED):  # keep a passed one
@@ -564,16 +675,16 @@ def validate(
     truncated = False
     for a, b in combinations(active, 2):
         if a.code != b.code:
-            pairs += _pair_issues(a, b, view, active)
+            pairs += _pair_issues(a, b, view, active, earliest)
         if len(pairs) > MAX_PAIR_ISSUES:  # something would be dropped
             pairs, truncated = pairs[:MAX_PAIR_ISSUES], True
             break
     issues += pairs
     if not truncated:
-        issues += _joint_issues(active, view)
+        issues += _joint_issues(active, view, earliest)
     for x in live:
-        issues += _item_issues(x, view, active, floor)
-    target_issues, by_term = _target_issues(active, view, plan.ects_target)
+        issues += _item_issues(x, view, active, floor, earliest)
+    target_issues, by_term = _target_issues(active, view, plan.ects_target, plan.extras.thesis)
     issues += target_issues
 
     by_group = []

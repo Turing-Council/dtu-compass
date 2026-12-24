@@ -22,7 +22,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from dtuca.db import models as m
-from dtuca.domain.plan import Plan, PlanItem, Status
+from dtuca.domain.plan import Plan, PlanItem, Status, extras_from_json, extras_json
 from dtuca.domain.planedit import Doc, Meta
 from dtuca.domain.terms import parse_term
 from dtuca.tools.plans import PlanSource, decode_plan_link, normalise_plan, site_url
@@ -70,7 +70,7 @@ def resolve_plan(ctx: ToolCtx, src: PlanSource) -> Plan | None:
             )
         with ctx.db() as s:
             doc = read_doc(s, load_owned(s, ctx, src.plan_id))
-        return Plan(doc.items, float(doc.meta.ects_target))
+        return Plan(doc.items, float(doc.meta.ects_target), doc.extras)
     raw = src.plan_json or (decode_plan_link(src.plan_link) if src.plan_link else None)
     return normalise_plan(ctx.snapshot, raw) if raw else None
 
@@ -90,7 +90,11 @@ def read_doc(session: Session, plan: m.Plan) -> Doc:
     rows = session.scalars(
         select(m.PlanItem).where(m.PlanItem.plan_id == plan.id).order_by(m.PlanItem.position)
     )
-    return Doc(meta_of(plan), tuple(item_from_json(_row_json(r)) for r in rows))
+    return Doc(
+        meta_of(plan),
+        tuple(item_from_json(_row_json(r)) for r in rows),
+        extras_from_json(plan.extras_json),
+    )
 
 
 def _row_json(r: m.PlanItem) -> dict[str, Any]:
@@ -132,7 +136,10 @@ def item_from_json(j: dict[str, Any]) -> PlanItem:
     )
 
 
-def meta_json(meta: Meta) -> dict[str, Any]:
+def meta_json(doc: Doc) -> dict[str, Any]:
+    """Everything of a version but its items. ``extras`` only when the plan has any: versions from
+    before it existed have no such key either."""
+    meta, extras = doc.meta, extras_json(doc.extras)
     return {
         "title": meta.title,
         "description": meta.description,
@@ -140,6 +147,7 @@ def meta_json(meta: Meta) -> dict[str, Any]:
         "start_term": meta.start_term,
         "tags": list(meta.tags),
         "ects_target": meta.ects_target,
+        **({"extras": extras} if extras else {}),
     }
 
 
@@ -154,6 +162,7 @@ def doc_from_json(items: list[dict[str, Any]], meta: dict[str, Any]) -> Doc:
             meta["ects_target"],
         ),
         tuple(item_from_json(i) for i in items),
+        extras_from_json(meta.get("extras")),
     )
 
 
@@ -168,6 +177,7 @@ def commit(
         list(meta.tags),
         meta.ects_target,
     )
+    plan.extras_json = extras_json(doc.extras) or None
     plan.version += 1
     plan.updated_at = datetime.now(UTC)
     session.execute(delete(m.PlanItem).where(m.PlanItem.plan_id == plan.id))
@@ -197,7 +207,7 @@ def snapshot(
             plan_id=plan.id,
             version=plan.version,
             items_json=[item_json(i) for i in doc.items],
-            meta_json=meta_json(doc.meta),
+            meta_json=meta_json(doc),
             actor_user_id=ctx.user_id,
             actor_kind=ctx.actor_kind,
             client_id=ctx.client_id,

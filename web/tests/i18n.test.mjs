@@ -60,3 +60,10 @@ test("API values get UI labels in Danish and fall back to the raw value", () => 
   assert.equal(da.label("Some new value"), "Some new value");
   assert.equal(makeI18n("en").label("pass/fail"), "Pass/fail");
 });
+
+test("a plan without a name has the same words everywhere (PLAN-01)", () => {
+  for (const t of Object.values(dictionaries)) {
+    const words = [t.coursePage.add.untitled, t.plan.client.untitled, t.plan.windows.untitled, t.plans.client.untitled, t.approvals.card.untitled];
+    assert.deepEqual(new Set(words), new Set([t.plans.client.untitled]));
+  }
+});

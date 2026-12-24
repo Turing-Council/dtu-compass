@@ -1,15 +1,16 @@
-"""The shipped programme rule files (CAT-16, ADR-014): they parse, keep the shape the greedy
-assignment relies on, hide a programme the release cannot answer for, and count a real plan."""
+"""The shipped programme rule files (CAT-16, ADR-014): they parse, suit the greedy assignment,
+hide a programme the release cannot answer for, and count a real plan."""
 
 import logging
-from itertools import combinations
+import random
+from math import ceil
 
 import pytest
 
 from catalogue.factories import offering, snapshot
 from dtuca.catalogue import curricula
 from dtuca.catalogue.curricula import curriculum_codes, load_curricula, missing_codes, served
-from dtuca.domain.curriculum import CategoryKind, Curriculum, evaluate
+from dtuca.domain.curriculum import CategoryKind, evaluate
 from dtuca.domain.plan import CourseInfo, Plan, PlanItem, Status
 from dtuca.domain.terms import parse_term
 
@@ -21,21 +22,55 @@ def test_every_shipped_file_parses_and_is_named_after_its_programme() -> None:
     assert files and sorted(load_curricula()) == files  # a bad file raises here: the CI check
 
 
-def _requirement_sets(cur: Curriculum) -> list[tuple[str, frozenset[str]]]:
-    """Per group that has a requirement: every code it can ever take (also_before included)."""
-    return [
-        (g.id, frozenset((*g.codes, *(c for _, codes in g.also_before for c in codes))))
-        for cat in cur.categories
-        for g in cat.groups
-        if g.min_ects is not None or g.min_courses is not None
-    ]
+def _can_meet_all(asked: list[tuple[frozenset[str], int]], plan: list[str]) -> bool:
+    """The exact answer (matching): does every group get as many courses as it asks for, with each
+    course of the plan used once?"""
+    seats = [codes for codes, n in asked for _ in range(n)]
+    taken: dict[str, int] = {}
+
+    def fill(seat: int, seen: set[str]) -> bool:
+        for c in plan:
+            if c in seats[seat] and c not in seen:
+                seen.add(c)
+                if c not in taken or fill(taken[c], seen):
+                    taken[c] = seat
+                    return True
+        return False
+
+    return all(fill(k, set()) for k in range(len(seats)))
 
 
 @pytest.mark.parametrize("code", sorted(load_curricula()))
-def test_groups_with_a_requirement_are_disjoint_or_nested(code: str) -> None:
-    """The greedy assignment is only right when no two requirement groups partly overlap."""
-    for (a, ca), (b, cb) in combinations(_requirement_sets(load_curricula()[code]), 2):
-        assert not ca & cb or ca <= cb or cb <= ca, f"{a} and {b} overlap without nesting"
+def test_every_group_is_met_when_there_is_a_way(code: str) -> None:
+    """The greedy assignment against the exact one, for plans that hold just about enough: a course
+    that two groups ask for must not fill the wrong one."""
+    cur, rng = load_curricula()[code], random.Random(code)  # noqa: S311 - a seeded test, not crypto
+    newest = parse_term("2026-autumn")
+    assert newest
+    outcomes = set()
+    for intake in {cur.intake_from, newest}:
+        groups = [g for cat in cur.categories for g in cat.groups_for(intake)]
+        asking = [g for g in groups if g.min_ects or g.min_courses]
+        ects = dict.fromkeys(curriculum_codes(cur), 5.0)
+        for g in asking:  # mandatory courses above 5 ECTS: the group asks for more than 5 each
+            each = (g.min_ects or 0) / len(g.codes_for(intake))
+            ects |= {c: each for c in g.codes_for(intake) if each > 5}
+        asked = []
+        for g in asking:
+            codes = g.codes_for(intake)
+            size = min(ects[c] for c in codes)
+            asked.append(
+                (frozenset(codes), max(g.min_courses or 0, ceil((g.min_ects or 0) / size)))
+            )
+        info = {c: CourseInfo(c, ects=n, levels=("MSc",)) for c, n in ects.items()}
+        for _ in range(150):
+            plan = sorted({c for codes, n in asked for c in rng.sample(sorted(codes), n)})
+            items = tuple(PlanItem(c, c, intake) for c in plan)
+            progress = evaluate(Plan(items), info, cur, intake=intake)
+            met = all(g.met for cat in progress.categories for g in cat.groups)
+            assert met == _can_meet_all(asked, plan), (str(intake), plan)
+            outcomes.add(met)
+    assert True in outcomes  # else the test says nothing about this file
 
 
 def test_a_programme_with_a_code_missing_from_the_release_is_hidden(
