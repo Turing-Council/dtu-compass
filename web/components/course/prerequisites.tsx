@@ -5,7 +5,7 @@ import { CourseCode } from "@/components/course-code";
 import { CourseLinkRow } from "@/components/course-link-row";
 import { TextLink } from "@/components/ui/text-link";
 import type { Course } from "@/lib/api/client";
-import { beforeCourse, type Need, splitCodes } from "@/lib/course";
+import { afterCourse, beforeCourse, type Need, splitCodes } from "@/lib/course";
 import { fill } from "@/lib/format";
 import type { I18n } from "@/lib/i18n";
 import { Card, Quote } from "./card";
@@ -104,6 +104,33 @@ function Words({ text, others, i18n }: { text: string; others: Others; i18n: I18
 }
 
 /** Every code this page says something about besides the course itself. */
+/** DTU's own words about what is required, after the required courses or under a title of their own. */
+function RequiredWords({ text, titled, rows, others, i18n }: { text: string; titled: boolean; rows?: boolean; others: Others; i18n: I18n }) {
+  if (!text) return null;
+  return (
+    <div className={`flex flex-col gap-2 ${titled && !rows ? "border-t pt-4" : ""}`}>
+      {titled && <h3 className="text-detail font-semibold">{i18n.t.coursePage.requires}</h3>}
+      <Words text={text} others={others} i18n={i18n} />
+    </div>
+  );
+}
+
+/** The courses it opens, those that require it first. `most`: how many at the most; then it is only said when they are required. */
+function Opens({ c, most, others, i18n }: { c: Course; most?: number; others: Others; i18n: I18n }) {
+  const w = i18n.t.coursePage;
+  const { required, recommended } = afterCourse(c);
+  const parts = [
+    { text: w.opensRequired, codes: required.slice(0, most) },
+    { text: w.opensText, codes: recommended.slice(0, most === undefined ? undefined : Math.max(0, most - required.length)) },
+  ].filter((p) => p.codes.length > 0);
+  return parts.map(({ text, codes }) => (
+    <div key={text} className="flex flex-col gap-2">
+      {(most === undefined || required.length > 0) && <p className={most === undefined ? "text-body text-muted-foreground" : "text-detail text-muted-foreground"}>{text}</p>}
+      <CourseLinks codes={codes} others={others} i18n={i18n} />
+    </div>
+  ));
+}
+
 export function codesOf(c: Course): string[] {
   return [
     ...(c.prerequisites ?? []).flatMap((g) => g.any_of),
@@ -120,23 +147,25 @@ const OPENS = 8;
 /** The overview's card about what comes before and after. `others` null: the names are on their way. */
 export function WhereItFits({ c, others, link, i18n }: { c: Course; others: Others; link: string; i18n: I18n }) {
   const w = i18n.t.coursePage;
-  const { required, recommended, words } = beforeCourse(c);
-  const opens = [...new Set((c.unlocks ?? []).map((u) => u.code))];
-  const nothing = required.length + recommended.length + opens.length === 0 && !words;
+  const { required, requiredWords, recommended, words, free } = beforeCourse(c);
+  const after = afterCourse(c);
+  const opens = after.required.length + after.recommended.length;
+  const nothing = free && recommended.length + opens === 0 && !words;
   return (
     <Card id="where-it-fits" title={w.fits} className="max-lg:hidden" side={<Go href={link}>{w.tabs.prerequisites}</Go>}>
       {nothing && <p className="text-body text-muted-foreground">{w.noPrereq}</p>}
       <Needs list={required} required rows others={others} i18n={i18n} />
       <Needs list={recommended} rows others={others} i18n={i18n} />
+      <RequiredWords text={requiredWords} titled={required.length === 0} rows others={others} i18n={i18n} />
       {required.length + recommended.length === 0 && words && <Words text={words} others={others} i18n={i18n} />}
-      {required.length === 0 && recommended.length > 1 && <p className="-mt-3 text-body">{w.withoutThem}</p>}
-      {opens.length > 0 && (
+      {free && recommended.length > 1 && <p className="-mt-3 text-body">{w.withoutThem}</p>}
+      {opens > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-detail font-semibold">{w.opens}</h3>
-          <CourseLinks codes={opens.slice(0, OPENS)} others={others} i18n={i18n} />
-          {opens.length > OPENS && (
+          <Opens c={c} most={OPENS} others={others} i18n={i18n} />
+          {opens > OPENS && (
             <TextLink href={`${link}#opens`} size="sm" className="self-start">
-              {fill(w.seeAll, { n: opens.length })}
+              {fill(w.seeAll, { n: opens })}
             </TextLink>
           )}
         </div>
@@ -155,22 +184,22 @@ export const Go = ({ href, children }: { href: string; children: ReactNode }) =>
 /** The tab "Prerequisites". */
 export function PrerequisitesTab({ c, others, i18n }: { c: Course; others: Others; i18n: I18n }) {
   const w = i18n.t.coursePage;
-  const { required, recommended, words, wordsRequired } = beforeCourse(c);
-  const opens = [...new Set((c.unlocks ?? []).map((u) => u.code))];
+  const { required, requiredWords, recommended, words, free } = beforeCourse(c);
   const groups = required.length + recommended.length;
   const must = required.length === 1 ? required[0].need : "all";
   return (
     <>
-      <Card id="before" title={required.length > 0 ? w.beforeThis : groups > 0 ? w.recommends : w.beforeThis}>
+      <Card id="before" title={free && groups > 0 ? w.recommends : w.beforeThis}>
         {required.length > 0 && (
           <Banner tone="problem" title={must === "one" ? w.required.title : must === "this" ? w.required.this : w.required.all}>
             {must === "all" ? w.required.textAll : w.required.text}
           </Banner>
         )}
-        {required.length > 0 ? (
+        {!free ? (
           <>
             <Needs list={required} required others={others} i18n={i18n} />
             <Needs list={recommended} others={others} i18n={i18n} />
+            <RequiredWords text={requiredWords} titled={required.length === 0} others={others} i18n={i18n} />
           </>
         ) : (
           groups > 0 && (
@@ -182,18 +211,17 @@ export function PrerequisitesTab({ c, others, i18n }: { c: Course; others: Other
           )
         )}
         {words && <Words text={words} others={others} i18n={i18n} />}
-        {groups === 0 && !words && (
+        {groups === 0 && free && !words && (
           <div className="flex flex-col gap-1">
             <p className="text-body font-semibold">{w.noPrereq}</p>
             <p className="text-body text-muted-foreground">{w.noPrereqText}</p>
           </div>
         )}
-        {required.length === 0 && !wordsRequired && (groups > 0 || words) && <Banner title={w.onlyRecommended.title}>{w.onlyRecommended.text}</Banner>}
+        {free && (groups > 0 || words) && <Banner title={w.onlyRecommended.title}>{w.onlyRecommended.text}</Banner>}
       </Card>
-      {opens.length > 0 && (
+      {(c.unlocks ?? []).length > 0 && (
         <Card id="opens" title={w.opens}>
-          <p className="-mt-2 text-body text-muted-foreground">{w.opensText}</p>
-          <CourseLinks codes={opens} others={others} i18n={i18n} />
+          <Opens c={c} others={others} i18n={i18n} />
         </Card>
       )}
       {c.point_lock_codes.length > 0 && (

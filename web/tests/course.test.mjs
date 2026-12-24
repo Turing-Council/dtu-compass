@@ -1,7 +1,8 @@
 // What the course page says about a course (lib/course.ts; CRS-02 to CRS-07).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answersOf, averageAnswer, averageScale, beforeCourse, bigLine, courseWeeks, firstOwnTerm, gradeList, joined, needs, peopleGraded, resultsOf, splitCodes, teachingText, termSpan, textLines, timeParts } from "../lib/course.ts";
+import { afterCourse, answersOf, averageAnswer, averageScale, beforeCourse, bigLine, courseWeeks, firstOwnTerm, gradeList, isNewCourse, joined, needs, peopleGraded, resultsOf, splitCodes, teachingText, termSpan, textLines, timeParts } from "../lib/course.ts";
+import { textLang } from "../lib/text-lang.ts";
 import { dictionaries } from "../lib/i18n.ts";
 
 const EN = dictionaries.en.coursePage;
@@ -73,7 +74,47 @@ test("required and recommended stand apart; DTU's sentence is put together again
   assert.deepEqual(b.required, [{ need: "this", codes: ["01001"] }]);
   assert.deepEqual(b.recommended, [{ need: "one", codes: ["02402", "02403"] }]);
   assert.equal(b.words, "02402 , or similar, Basic skills");
-  assert.deepEqual(beforeCourse({}), { required: [], recommended: [], words: "", wordsRequired: false });
+  assert.equal(b.free, false);
+  assert.deepEqual(b.codes, ["01001", "02402", "02403"]); // courses, not groups
+  assert.deepEqual(beforeCourse({}), { required: [], requiredWords: "", recommended: [], words: "", codes: [], free: true });
+});
+
+test("DTU's own words can be required too: then nobody can sign up without them (12831, 62I01)", () => {
+  const b = beforeCourse({
+    prerequisites: [{ kind: "recommended", any_of: ["11821"] }, { kind: "recommended", any_of: ["12821"] }],
+    prerequisite_hints: [{ kind: "mandatory", text_untrusted: "A safety course" }, { kind: "academic", text_untrusted: "Basic geology" }],
+  });
+  assert.equal(b.requiredWords, "A safety course");
+  assert.equal(b.words, "Basic geology");
+  assert.equal(b.free, false);
+  assert.deepEqual(b.codes, ["11821", "12821"]);
+});
+
+test("the courses it opens, by what DTU says about them; required wins, and each stands once (25203)", () => {
+  const u = (code, kind) => ({ code, kind });
+  assert.deepEqual(afterCourse({ unlocks: [u("1", "recommended"), u("2", "mandatory"), u("3", "academic"), u("1", "mandatory"), u("3", "recommended")] }), { required: ["2", "1"], recommended: ["3"] });
+  assert.deepEqual(afterCourse({}), { required: [], recommended: [] });
+});
+
+test("a new course has never run: not under an older code, not in an earlier year, and it has not ended", () => {
+  const c = { discontinued: false, previous_codes: [], available_years: ["2026-2027"], stats: { grade: { state: "no_data" }, history: [] } };
+  assert.equal(isNewCourse(c), true);
+  assert.equal(isNewCourse({ ...c, previous_codes: ["11080"] }), false); // 41936
+  assert.equal(isNewCourse({ ...c, discontinued: true }), false);
+  assert.equal(isNewCourse({ ...c, available_years: ["2026-2027", "2020-2021"] }), false);
+  assert.equal(isNewCourse({ ...c, stats: { grade: { state: "hidden" }, history: [] } }), false);
+  assert.equal(isNewCourse({ ...c, stats: { grade: { state: "no_data" }, history: [{ term: "2025-autumn" }] } }), false);
+});
+
+test("a text by DTU carries its language only when the page has the other one", () => {
+  const en = "<p>Simple methods for tables of <b>collected</b> data</p>";
+  const da = "<p>Der undervises i dansk ret</p>";
+  assert.equal(textLang(en, "da"), "en");
+  assert.equal(textLang(en, "en"), undefined);
+  assert.equal(textLang(da, "en"), "da");
+  assert.equal(textLang(da, "da"), undefined);
+  assert.equal(textLang("Se dansk version", "en"), "da"); // 25204
+  assert.equal(textLang("Python programming", "da"), "en"); // nothing to tell by: we read DTU's English pages
 });
 
 test("codes in a text become links", () => {

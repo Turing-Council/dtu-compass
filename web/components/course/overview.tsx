@@ -7,7 +7,7 @@ import { SafeHtml } from "@/components/safe-html";
 import { shareText } from "@/components/split-bar";
 import { TextLink } from "@/components/ui/text-link";
 import type { Course, Recommendation } from "@/lib/api/client";
-import { answersOf, answerTerms, beforeCourse, bigLine, peopleGraded, resultsOf, total } from "@/lib/course";
+import { afterCourse, answersOf, answerTerms, beforeCourse, bigLine, isNewCourse, peopleGraded, resultsOf, total } from "@/lib/course";
 import { countText, fill } from "@/lib/format";
 import { gradeView, percentShares } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
@@ -92,9 +92,9 @@ export function OverviewTab({ term, base, links, fits, similar, ...shared }: Sha
   const n = answered(asked);
   const learning = answersOf(asked, "learning");
   const shares = learning && total(learning) >= thresholds.minShareN ? percentShares(learning) : null;
-  const { required, recommended } = beforeCourse(c);
-  const before = new Set([...required, ...recommended].map((g) => g.codes.join())).size;
-  const after = new Set((c.unlocks ?? []).map((u) => u.code)).size;
+  const before = beforeCourse(c).codes.length;
+  const opens = afterCourse(c);
+  const after = opens.required.length + opens.recommended.length;
   const exam = [examForms(c, i18n), c.aids && w.aidsShort[c.aids]].filter(Boolean).join(", ");
   return (
     <>
