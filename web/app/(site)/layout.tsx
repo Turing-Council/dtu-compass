@@ -15,7 +15,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
       </main>
       <SiteFooter dates={await sourceDates()} />
       {/* Messages after a press ("02451 added to Spring 2027 · Undo"), one region for every page here. */}
-      <Toaster label={t.coursePage.messages} />
+      <Toaster label={t.messages} />
     </>
   );
 }

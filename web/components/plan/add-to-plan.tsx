@@ -17,7 +17,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { ects, fill, termLabel } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
 import { addCourse, commit, current, loadStore, MAX_ITEMS, type Plan } from "@/lib/plan";
-import { type Choice, type Effect, effectOf, notOfferedIn, takeBack, termsToChoose } from "@/lib/plan-add";
+import { type Choice, type Effect, effectOf, notOfferedIn, takeBack, termsToChoose } from "@/lib/add-to-plan";
 import type { Info } from "@/lib/plan-view";
 import { setWish } from "@/lib/plan-wish";
 

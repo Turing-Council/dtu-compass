@@ -147,9 +147,12 @@ def test_creating_needs_a_recent_sign_in_listing_and_revoking_do_not(
         age_sign_in(factory, by)
         r = create(client)
         assert (r.status_code, r.json()["code"]) == (403, "recent_sign_in_required")
+        # the page asks first, so nobody fills in a form for nothing
+        assert rest(client, "list_personal_tokens").json()["signed_in_recently"] is False
     assert len(rest(client, "list_personal_tokens").json()["tokens"]) == 1
     assert rest(client, "revoke_personal_token", token_id=tid).status_code == 200
     age_sign_in(factory, timedelta(minutes=9))
+    assert rest(client, "list_personal_tokens").json()["signed_in_recently"] is True
     assert create(client).status_code == 200
 
 

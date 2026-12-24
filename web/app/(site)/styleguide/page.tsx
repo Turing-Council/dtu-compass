@@ -21,6 +21,7 @@ import { CompassDemo } from "./compass-demo";
 import { COMPASS_SAMPLE } from "./compass-sample";
 import { PartsDemo } from "./parts-demo";
 import { PlanPartsDemo } from "./plan-parts-demo";
+import { PlanWindowsDemo } from "./plan-windows-demo";
 
 export const metadata: Metadata = {
   title: "Styleguide",
@@ -266,6 +267,17 @@ export default function StyleguidePage() {
           one semester shows at a time.
         </p>
         <ThemePair stacked render={(scheme) => <PlanPartsDemo id={scheme} locale={scheme === "dark" ? "da" : "en"} s={makeI18n(scheme === "dark" ? "da" : "en").t.plan.client} />} />
+      </Section>
+
+      <Section id="plan-windows" title="Planner windows">
+        <p className="mb-6 max-w-2xl text-muted-foreground">
+          What the planner opens: small panels hang on their button, short questions stand in the middle, long lists come in from the side.
+          On a phone all of them are sheets from the bottom. English, then Danish.
+        </p>
+        <div className="flex flex-col gap-4">
+          <PlanWindowsDemo locale="en" s={EN.t.plan.windows} />
+          <PlanWindowsDemo locale="da" s={makeI18n("da").t.plan.windows} />
+        </div>
       </Section>
 
       <Section id="compass" title="Compass">

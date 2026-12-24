@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect, useEffectEvent } from "react";
+import { useLater } from "@/components/use-later";
 import type { CategoryKind } from "@/lib/programme";
+import { usePlannerState } from "./planner-context";
 
 /** The tabs of "Add courses". */
 export type AddTab = "search" | "saved" | "suggested" | "thesis";
@@ -16,11 +19,28 @@ export type PlanWindow =
   | { kind: "delete" }
   | { kind: "full"; then: "create" | "import" | "copy" }; // five plans already
 
+const load = () => import("./windows-body");
+
 /**
- * Draws the open window: it reads `usePlannerState().window` and wires the window's part, which itself knows nothing of
- * the planner. planner.tsx puts it beside the page, inside the provider. It draws nothing yet.
- * A `Window` of components/ui takes `finalFocus={windowFocus}`, so the focus goes where `openWindow` was told.
+ * The planner's windows: planner.tsx puts it beside the page, inside the provider. They come in a file of their own when
+ * the page is idle or the first one is opened; when that file can't be loaded the page stays and says so.
  */
 export function PlanWindows() {
-  return null;
+  const { window, closeWindow } = usePlannerState();
+  const body = useLater(load, { early: true });
+  const show = useEffectEvent(() => body.setOpen(true));
+  useEffect(() => {
+    if (window) show();
+  }, [window]);
+  const failed = !!body.problem;
+  const close = useEffectEvent(closeWindow);
+  useEffect(() => {
+    if (failed) close();
+  }, [failed]);
+  return (
+    <>
+      {body.Part && <body.Part />}
+      {body.problem}
+    </>
+  );
 }

@@ -34,7 +34,7 @@ export type Store = { v: 1; active: string | null; plans: LocalPlan[] };
 
 export const KEY = "plans";
 export const BACKUP_KEY = "plans-backup"; // data we couldn't read, or are about to drop, is kept here first
-export const DELETED_KEY = "plans-deleted"; // the last deleted plan's store, in its own slot
+export const DELETED_KEY = "plans-deleted"; // only read to remove it: before 2027 the last deleted or discarded plan
 export const MAX_PLANS = 5;
 export const MAX_VERSIONS = 50;
 export const MAX_ITEMS = 100;
@@ -453,13 +453,67 @@ export function parseStore(raw: string | null): { store: Store; unreadable: bool
   return { store: { v: 1, active, plans }, unreadable, dropped: dropped && !unreadable };
 }
 
-/** Keeps `raw` in `key` (one slot each, the latest). False when storage refuses. */
-export function backup(storage: Pick<Storage, "setItem">, raw: string, key = BACKUP_KEY): boolean {
+/**
+ * What another tab saved (`theirs`), with the open plan of this tab and nothing of `mine` lost: a version that is on this
+ * screen and that the other tab never saw is kept in the plan's history, the newest one is shown. Both tabs come to the
+ * same result, so they do not answer each other. `changed`: the open plan looks different now; `kept`: it holds a version
+ * of this tab that is no longer the one shown.
+ */
+export function mergeStore(mine: Store, theirs: Store): { store: Store; changed: boolean; kept: boolean } {
+  const same = (a: Version, b: Version) => a.at === b.at && a.label === b.label;
+  let kept = false;
+  const plans = theirs.plans.map((p) => {
+    const old = mine.plans.find((x) => x.id === p.id);
+    const shown = old?.versions[old.cursor];
+    if (!shown || p.versions.some((v) => same(v, shown))) return p;
+    const now = p.versions[p.cursor];
+    const upTo = p.versions.slice(0, p.cursor);
+    const [first, last] = shown.at > now.at || (shown.at === now.at && shown.label > now.label) ? [now, shown] : [shown, now];
+    if (p.id === mine.active && last === now) kept = true;
+    const versions = [...upTo, first, last].slice(-MAX_VERSIONS);
+    return { ...p, versions, cursor: versions.length - 1 };
+  });
+  const active = plans.some((p) => p.id === mine.active) ? mine.active : theirs.active;
+  const shownIn = (s: Store) => {
+    const p = s.plans.find((x) => x.id === active);
+    return p && p.versions[p.cursor];
+  };
+  const store = { ...theirs, active, plans };
+  const [was, is] = [shownIn(mine), shownIn(store)];
+  return { store, changed: !!mine.active && (active !== mine.active || !was || !is || !same(was, is)), kept };
+}
+
+/** Keeps a store that could not be read (one slot, the latest). False when storage refuses. */
+export function backup(storage: Pick<Storage, "setItem">, raw: string): boolean {
   try {
-    storage.setItem(key, raw);
+    storage.setItem(BACKUP_KEY, raw);
     return true;
   } catch {
     return false;
+  }
+}
+
+/** A deleted plan is gone: empties the copy that earlier versions kept. Only when there is one, so nothing is written otherwise. */
+export function forgetDeleted(storage: Pick<Storage, "getItem" | "removeItem">): void {
+  try {
+    if (storage.getItem(DELETED_KEY) !== null) storage.removeItem(DELETED_KEY);
+  } catch {
+    // storage blocked: nothing is kept there either
+  }
+}
+
+/** Facts of the plans' courses (title, slots) kept for reading a plan offline. */
+export const COURSES_KEY = "plan-courses";
+
+/** After a deletion: the kept facts name no course that is in none of the plans left (nor in their earlier versions). */
+export function forgetCourses(storage: Pick<Storage, "getItem" | "setItem" | "removeItem">, left: readonly LocalPlan[]): void {
+  const codes = new Set(left.flatMap((p) => p.versions.flatMap((v) => v.plan.items.map((i) => i.code))));
+  try {
+    const kept = Object.entries(JSON.parse(storage.getItem(COURSES_KEY) ?? "{}") ?? {}).filter(([code]) => codes.has(code));
+    if (kept.length) storage.setItem(COURSES_KEY, JSON.stringify(Object.fromEntries(kept)));
+    else storage.removeItem(COURSES_KEY);
+  } catch {
+    // storage blocked, or a broken cache: the next answer writes it anew
   }
 }
 

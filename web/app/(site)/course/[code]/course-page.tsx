@@ -5,6 +5,7 @@ import { JsonLd } from "@/components/json-ld";
 import { actionStrings } from "@/components/course/action-strings";
 import { CourseActions, CourseBottomBar } from "@/components/course/course-actions";
 import { CourseHead } from "@/components/course/course-head";
+import { AssistantIsland } from "@/components/assistant-island";
 import { type Others, othersFor, pick } from "@/components/course/course-info";
 import { CourseLinkCard } from "@/components/course/course-link-card";
 import { EvaluationsTab } from "@/components/course/evaluations";
@@ -14,7 +15,6 @@ import { OverviewTab, SimilarCard, similarOnes } from "@/components/course/overv
 import { codesOf, PrerequisitesTab, WhereItFits } from "@/components/course/prerequisites";
 import { ReportButton } from "@/components/course/report-button";
 import { AskIsland } from "./ask-island";
-import { AssistantIsland } from "./assistant-island";
 import { api, ApiError, type Course, getLimits, getThresholds, lookupCourse, type Recommendation } from "@/lib/api/client";
 import { yearText } from "@/lib/course";
 import { coursePath, type CourseTab } from "@/lib/course-path";

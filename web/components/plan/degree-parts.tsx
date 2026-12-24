@@ -47,7 +47,7 @@ export function DegreeParts({ rules, programme = true, status = true, onSeeAll, 
         <div className="flex items-center justify-between gap-3 lg:pl-4">
           {key}
           {onSeeAll && (
-            <button type="button" onClick={onSeeAll} className="hit-pad ml-auto shrink-0 rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline">
+            <button type="button" onClick={onSeeAll} className="hit-pad min-h-6 ml-auto shrink-0 rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline">
               {s.seeAll}
             </button>
           )}

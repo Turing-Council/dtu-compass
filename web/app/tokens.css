@@ -467,12 +467,6 @@
   --accent-mmc: var(--cat-thesis);
   --accent-as: var(--cat-foundation);
   --accent-cse: var(--footer);
-  /* Planned, not yet passed ECTS in today's programme ring (components/programme-ring.tsx). There are no tints any more:
-     the card colour under the ring's own stripes keeps planned apart from passed (solid) and from the empty track. */
-  --cat-programme-tint: var(--card);
-  --cat-foundation-tint: var(--card);
-  --cat-elective-tint: var(--card);
-  --cat-thesis-tint: var(--card);
 }
 @theme inline {
   --color-glass: var(--glass);

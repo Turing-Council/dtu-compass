@@ -4,21 +4,32 @@
 /** `/api/auth/me`: `assistant` is whether the api has the built-in assistant configured. */
 export type Me = { user: { display_name: string } | null; account_url?: string; assistant?: boolean };
 
-let mine: Promise<Me | undefined> | undefined;
+type Asked = { status: number; me?: Me };
+let asked: Promise<Asked> | undefined;
 
-/** The answer, or undefined when the api has no web sign-in (404) or didn't answer; a failure is asked again next time. */
-export function getMe(): Promise<Me | undefined> {
-  mine ??= fetch("/api/auth/me", { cache: "no-store" })
+function ask(): Promise<Asked> {
+  asked ??= fetch("/api/auth/me", { cache: "no-store", signal: AbortSignal.timeout(10_000) })
     .then(async (r) => {
       const body = (await r.json()) as Me; // read also when it says no: an unread answer keeps the request open
-      return r.ok ? body : undefined;
+      return { status: r.status, me: r.ok ? body : undefined };
     })
-    .catch(() => undefined)
-    .then((me) => {
-      if (!me) mine = undefined;
-      return me;
+    .catch(() => ({ status: 0 }))
+    .then((a: Asked) => {
+      if (!a.me) asked = undefined;
+      return a;
     });
-  return mine;
+  return asked;
+}
+
+/** The answer, or undefined when the api has no web sign-in (404) or didn't answer; a failure is asked again next time. */
+export const getMe = (): Promise<Me | undefined> => ask().then((a) => a.me);
+
+export type SignedIn = Me & { user: { display_name: string } };
+/** The same for a page that is only yours: who it is, "out", "none" (this api has no sign-in) or "failed". */
+export async function whoIsHere(): Promise<SignedIn | "out" | "none" | "failed"> {
+  const { status, me } = await ask();
+  if (me) return me.user ? { ...me, user: me.user } : "out";
+  return status === 404 ? "none" : "failed";
 }
 
 /** How many requests wait for the signed-in student's yes or no (list_approvals); 0 when it can't be read. */

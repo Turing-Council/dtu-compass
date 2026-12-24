@@ -4,7 +4,7 @@ import { ects } from "@/lib/format";
 import { type CategoryProgress, partState, say } from "@/lib/programme";
 import { PART_INK } from "./part-colours";
 
-/** One part of the degree with its bar: passed solid, planned striped. `action`: "Find courses", at the end of its last line. */
+/** One part of the degree with its bar: passed solid, planned striped. `action`: "Find courses", at the end of its last line */
 export function PartRow({ part, status = true, action, s, locale }: { part: CategoryProgress; status?: boolean; action?: ReactNode; s: Record<string, string>; locale: string }) {
   const share = (v: number) => `${part.required_ects > 0 ? Math.min(100, (v / part.required_ects) * 100) : 0}%`;
   return (

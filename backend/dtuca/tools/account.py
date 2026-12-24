@@ -203,6 +203,9 @@ class ListPersonalTokensIn(_Model):
 class ListPersonalTokensOut(_Model):
     tokens: list[TokenOut] = Field(description="Your live (unrevoked) tokens, newest first.")
     max_tokens: int
+    signed_in_recently: bool = Field(
+        description="Whether create_personal_token would accept your last sign-in right now."
+    )
 
 
 class CreatePersonalTokenIn(_Model):
@@ -257,7 +260,11 @@ def list_personal_tokens(ctx: ToolCtx, inp: ListPersonalTokensIn) -> ListPersona
             .where(_live(ctx.user_id))
             .order_by(m.PersonalToken.created_at.desc())
         )
-        return ListPersonalTokensOut(tokens=[_out(t) for t in rows], max_tokens=MAX_TOKENS)
+        return ListPersonalTokensOut(
+            tokens=[_out(t) for t in rows],
+            max_tokens=MAX_TOKENS,
+            signed_in_recently=signed_in_recently(ctx.auth_time),
+        )
 
 
 @tool(

@@ -24,6 +24,7 @@ import {
   loadStore,
   MAX_PLANS,
   MAX_VERSIONS,
+  mergeStore,
   migrate,
   newLocal,
   parseStore,
@@ -432,4 +433,37 @@ test("start options: the next autumn and spring terms; a course is placed in its
   assert.equal(nextOfferedTerm(["autumn", "spring"], now, "2025-autumn"), "2027-spring"); // an intake in the past changes nothing
   assert.equal(nextOfferedTerm(["spring"], now, "2027-autumn"), "2028-spring"); // a plan that starts later: no earlier than that
   assert.equal(nextOfferedTerm([], now, "2027-autumn"), "2027-autumn");
+});
+
+test("two tabs: nothing either of them did is lost, and both come to the same plan", () => {
+  const v = (label, at) => ({ plan: { ...BLANK, title: label }, label, at });
+  const local = (versions, cursor = versions.length - 1) => ({ v: 1, active: "p", plans: [{ id: "p", versions, cursor }] });
+  const BLANK = { title: "", programme: null, start_term: "2026-autumn", ects_target: 30, items: [] };
+  const labels = (s) => s.plans[0].versions.map((x) => x.label).join() + ` ${s.plans[0].cursor}`;
+  const o = v("o", 1);
+  // The other tab went on from what this one shows: just take it.
+  let m = mergeStore(local([o]), local([o, v("a", 2)]));
+  assert.deepEqual([labels(m.store), m.changed, m.kept], ["o,a 1", true, false]);
+  // Both changed it at the same time: the older change is kept in the history, on both sides alike.
+  const mine = local([o, v("a", 2)]);
+  const theirs = local([o, v("b", 3)]);
+  m = mergeStore(mine, theirs);
+  assert.deepEqual([labels(m.store), m.changed, m.kept], ["o,a,b 2", true, true]);
+  const other = mergeStore(theirs, mine);
+  assert.deepEqual([labels(other.store), other.changed, other.kept], ["o,a,b 2", false, false]);
+  assert.deepEqual(mergeStore(m.store, other.store), { store: other.store, changed: false, kept: false }); // and then it is quiet
+  // An undo in the other tab shows here too.
+  m = mergeStore(local([o, v("a", 2)]), local([o, v("a", 2)], 0));
+  assert.deepEqual([labels(m.store), m.changed, m.kept], ["o,a 0", true, false]);
+  // Each tab keeps the plan it has open; a plan deleted elsewhere is gone, and the next one opens.
+  const two = { v: 1, active: "q", plans: [local([o]).plans[0], { id: "q", versions: [o], cursor: 0 }] };
+  assert.equal(mergeStore(local([o]), two).store.active, "p");
+  assert.equal(mergeStore(local([o]), two).changed, false);
+  m = mergeStore(local([o]), { ...two, plans: [two.plans[1]] });
+  assert.deepEqual([m.store.active, m.store.plans.length, m.changed], ["q", 1, true]);
+  // Never more versions than are kept.
+  const many = Array.from({ length: MAX_VERSIONS }, (_, n) => v(`v${n}`, n + 10));
+  m = mergeStore(local([o, v("a", 5)]), local(many));
+  assert.equal(m.store.plans[0].versions.length, MAX_VERSIONS);
+  assert.equal(m.store.plans[0].versions.at(-2).label, "a");
 });

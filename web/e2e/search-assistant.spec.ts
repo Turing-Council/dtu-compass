@@ -7,7 +7,7 @@ test("the assistant opens over the results and stays outside the search form", a
   await page.context().addCookies([{ name: "dtuca_session", value: "assistant", url: `http://localhost:${PORTS.web}` }]);
   await page.goto("/search?q=algorithms");
   await page.getByRole("button", { name: "Ask the assistant" }).click();
-  await expect(page.getByRole("region", { name: "DTU Compass assistant" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Assistant" })).toBeVisible();
   await expect(page).toHaveURL(/\/search\?q=algorithms/);
   expect(await page.locator("form[role=search] #assistant-panel").count()).toBe(0);
 });
