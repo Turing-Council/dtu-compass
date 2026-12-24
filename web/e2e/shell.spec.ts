@@ -286,6 +286,8 @@ test.describe("a part that does not load", () => {
   /** Files are fetched by a press only: nothing is brought early. */
   const lazy = (page: Page) => page.addInitScript(() => Object.assign(window, { requestIdleCallback: () => 0 }));
   const chunks = "**/_next/static/chunks/**";
+  /** Next's own announcer has the role alert too. */
+  const problem = (page: Page) => page.getByRole("alert").filter({ hasText: "This could not load" });
 
   for (const [what, press, opened] of [
     ["the menu", (page: Page) => page.getByRole("button", { name: "Menu" }).click(), (page: Page) => page.getByRole("menu")],
@@ -299,11 +301,11 @@ test.describe("a part that does not load", () => {
       await page.waitForLoadState("networkidle");
       await page.route(chunks, (r) => r.abort());
       await press(page);
-      const message = page.getByRole("banner").getByRole("alert");
-      await expect(message).toContainText("This could not load");
+      const message = problem(page);
+      await expect(message).toBeVisible();
       await expect(message.getByRole("link", { name: "Reload the page" })).toBeVisible();
       await expect(h1).toBeVisible();
-      expect(await axe(page, "header")).toEqual([]);
+      expect(await axe(page, "body > [role=alert]")).toEqual([]);
       await page.unroute(chunks);
       await press(page);
       await expect(opened(page)).toBeVisible();
@@ -318,7 +320,7 @@ test.describe("a part that does not load", () => {
     const button = page.getByRole("button", { name: "Menu" });
     await button.focus();
     await page.keyboard.press("Enter");
-    const message = page.getByRole("banner").getByRole("alert");
+    const message = problem(page);
     await message.getByRole("button", { name: "Close" }).focus();
     await page.keyboard.press("Enter");
     await expect(message).toHaveCount(0);

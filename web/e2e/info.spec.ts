@@ -104,6 +104,8 @@ test("not available: Try again loads the same address, in the language of the pa
   const url = `http://localhost:${PORTS.downWeb}/da/course/00105`;
   await page.goto(url);
   await expect(page.getByRole("heading", { level: 1, name: "DTU Compass er ikke tilgængelig lige nu" })).toBeVisible();
+  // No dates now, and no gap in their place.
+  await expect(page.getByRole("contentinfo")).toContainText("Kurser fra kurser.dtu.dk, karakterer fra karakterer.dtu.dk og evalueringer fra evaluering.dtu.dk.");
   const again = page.waitForRequest((r) => r.url() === url && r.isNavigationRequest());
   await page.getByRole("link", { name: "Prøv igen" }).click();
   await again;
