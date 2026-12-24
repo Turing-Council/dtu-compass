@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
+import { dictionaries } from "../lib/i18n.ts";
 import {
   accountOps,
   applyOps,
@@ -346,11 +347,14 @@ const getPlan = (extra = {}) => ({
 
 test("account plans: the switcher lists local plans, then the account's, each marked by where it lives (PLAN-01)", () => {
   const local = newLocal(plan(), "l1", "new", 0);
-  assert.deepEqual(planChoices([local], [{ plan_id: ACCT, title_untrusted: "Thesis track" }]), [
+  const NAME = dictionaries.en.plan.client.untitled;
+  assert.deepEqual(planChoices([local], [{ plan_id: ACCT, title_untrusted: "Thesis track" }], NAME), [
     { key: "l1", title: "Mine", account: false },
     { key: `acct:${ACCT}`, title: "Thesis track", account: true },
   ]);
-  assert.deepEqual(planChoices([], []), []);
+  assert.deepEqual(planChoices([], [], NAME), []);
+  const noName = newLocal({ ...plan(), title: "" }, "l2", "new", 0);
+  assert.deepEqual(planChoices([noName], [{ plan_id: ACCT, title_untrusted: "" }], NAME).map((c) => c.title), [NAME, NAME]);
 });
 
 test("account plans: get_plan as the planner's plan, with the owner's grades, open requests and who changed it last (AGT-08)", () => {

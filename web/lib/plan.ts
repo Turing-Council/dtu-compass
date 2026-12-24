@@ -248,10 +248,10 @@ export type AccountSummary = { plan_id: string; title_untrusted: string };
 /** An open account plan: the plan as the account has it (`version`), open requests and who changed it last. */
 export type AccountPlan = { id: string; version: number; plan: Plan; pending: { id: string; action: unknown }[]; by: "assistant" | "mcp" | null };
 
-/** One entry of the plan switcher: local plans first, then the account's (`key` "acct:<id>"), each labelled by where it lives. */
-export const planChoices = (local: LocalPlan[], account: AccountSummary[]) => [
-  ...local.map((p) => ({ key: p.id, title: current(p).title, account: false })),
-  ...account.map((p) => ({ key: `acct:${p.plan_id}`, title: p.title_untrusted, account: true })),
+/** One entry of the plan switcher: local plans first, then the account's (`key` "acct:<id>"), each labelled by where it lives. `untitled`: the words for a plan without a name. */
+export const planChoices = (local: LocalPlan[], account: AccountSummary[], untitled: string) => [
+  ...local.map((p) => ({ key: p.id, title: current(p).title || untitled, account: false })),
+  ...account.map((p) => ({ key: `acct:${p.plan_id}`, title: p.title_untrusted || untitled, account: true })),
 ];
 
 /**

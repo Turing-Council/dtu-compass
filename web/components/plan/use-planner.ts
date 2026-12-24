@@ -236,7 +236,7 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     redo: () => setActive(redo),
     canUndo: !!active && canUndo(active),
     canRedo: !!active && canRedo(active),
-    choices: planChoices(store.plans, acct?.plans ?? []),
+    choices: planChoices(store.plans, acct?.plans ?? [], s.untitled),
     pick,
     full: (acct ? acct.plans.length : store.plans.length) >= max,
     max,

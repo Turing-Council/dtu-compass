@@ -155,7 +155,7 @@ async function addTo(planId: string, code: string, term: string, s: AddStrings):
   const { store, newer } = loadStore(browserStorage()); // the planner may have changed it in another tab
   if (newer) return s.newer;
   const at = Date.now();
-  const res = addCourse(store, planId, code, term, `+ ${code} · ${termLabel(term, s.periods)}`, { id: crypto.randomUUID(), title: s.untitled, label: s.create }, at);
+  const res = addCourse(store, planId, code, term, `+ ${code} · ${termLabel(term, s.periods)}`, { id: crypto.randomUUID(), title: s.newName, label: s.create }, at);
   return res && (await writePlans(res.store)) ? { planId: res.planId, at } : s.failed;
 }
 

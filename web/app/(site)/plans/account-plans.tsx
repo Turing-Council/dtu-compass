@@ -115,24 +115,25 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
       setRows((all) => onTop(all, { id, name: next.title, changed: "now" }));
       return setGoTo({ id });
     }
-    problem(fill(saved === "conflict" ? s.editConflict : s.editFailed, { name: account.plan.title }));
+    problem(fill(saved === "conflict" ? s.editConflict : s.editFailed, { name: account.plan.title || s.untitled }));
   }
 
   /** Private, with the grades, first in the list. */
   async function copy(id: string, { account: { plan } }: Facts) {
-    const name = fill(w.copyOf, { name: plan.title }).slice(0, 120);
+    const name = fill(w.copyOf, { name: plan.title || s.untitled }).slice(0, 120);
     const mine = newLocal({ ...plan, title: name }, "copy", "", 0);
     setBusy(id);
     let made = await importToAccount(mine, name, postJson);
     if (made.accountId && !made.done) made = await importToAccount({ ...mine, account_id: made.accountId }, name, postJson); // only the grades again
     setBusy(null);
-    if (!made.accountId) return problem(fill(s.copyFailed, { name: plan.title }));
+    if (!made.accountId) return problem(fill(s.copyFailed, { name: plan.title || s.untitled }));
     added(made.accountId, name, fill(s.inAccount, { name }));
     if (!made.done) problem(fill(s.copyNoGrades, { name }));
   }
 
-  async function remove({ id, name }: PlanRow) {
+  async function remove({ id, ...row }: PlanRow) {
     if (busy) return;
+    const name = row.name || s.untitled;
     setBusy(id);
     const r = await callTool("/api/v1/delete_plan", { plan_id: id });
     setBusy(null);
@@ -162,7 +163,7 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
       return ask.setOpen(true);
     }
     const f = facts[row.id] ?? (await look(row.id));
-    if (!f) return problem(fill(s.openFailed, { name: row.name }));
+    if (!f) return problem(fill(s.openFailed, { name: row.name || s.untitled }));
     if (what === "copy") return void copy(row.id, f);
     if (what === "download") return downloadPlan(f.account.plan);
     setOn({ id: row.id, facts: f });

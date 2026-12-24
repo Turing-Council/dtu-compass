@@ -14,7 +14,7 @@ export function usePlanActions() {
   const router = useRouter();
 
   async function copyNow(plan: Plan) {
-    const title = fill(w.copyOf, { name: plan.title }).slice(0, 120);
+    const title = fill(w.copyOf, { name: plan.title || w.untitled }).slice(0, 120);
     if (await addPlan({ ...plan, title }, w.didCopy)) toast({ kind: "done", text: fill(w.copyMade, { name: title }) });
     else toast({ kind: "problem", text: w.notAdded });
   }

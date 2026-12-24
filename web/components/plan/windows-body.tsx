@@ -159,7 +159,7 @@ function Versions({ plan, ...props }: OfPlan) {
     const made = await restoreInAccount(id, Number(row.id), version);
     if (made !== null) toast({ kind: "done", text, action: { label: w.undo, onClick: () => void restoreInAccount(id, version, made) } });
   }
-  return <VersionHistory {...props} s={w} locale={locale} name={plan.title} versions={versions} onRetry={again} onGoBack={(row, when) => void goBack(row, when)} />;
+  return <VersionHistory {...props} s={w} locale={locale} name={plan.title || w.untitled} versions={versions} onRetry={again} onGoBack={(row, when) => void goBack(row, when)} />;
 }
 
 function Delete({ plan, ...props }: OfPlan) {
@@ -169,7 +169,7 @@ function Delete({ plan, ...props }: OfPlan) {
     const to = windowFocus();
     return to === true ? (document.getElementById(FIRST_TITLE) ?? true) : to;
   };
-  const [name] = useState(plan.title); // the next plan is open while this one goes away
+  const [name] = useState(plan.title || w.untitled); // the next plan is open while this one goes away
   const [where] = useState<"account" | "browser">(account?.open ? "account" : "browser");
   return (
     <DeletePlan

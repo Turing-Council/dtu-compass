@@ -64,7 +64,7 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
         <Signal kind={good ? "good" : outcome ? "tip" : deletes ? "problem" : "warning"} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Heading id={id} className="pt-px text-body font-semibold [overflow-wrap:anywhere]">
-            {fill(s[a.action], { title: a.plan_title_untrusted })}
+            {fill(s[a.action], { title: a.plan_title_untrusted || s.untitled })}
           </Heading>
           <p className="text-detail text-muted-foreground">{fill(by, { name: name ?? "", when: whenText(a.created_at, now, locale, s.when) })}</p>
           {!outcome && deletes && <p className="text-detail text-muted-foreground">{s.deleteText}</p>}
