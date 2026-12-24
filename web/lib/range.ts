@@ -22,3 +22,15 @@ export function moveHandle(value: RangeValue, handle: "min" | "max", to: number,
 export function rangePart(n: number, min: number, max: number): number {
   return max > min ? Math.min(1, Math.max(0, (n - min) / (max - min))) : 0;
 }
+
+/** Where a handle stops: every step, but steps with the same words are one, at its top. "Light" is one stop with all the light courses, not one for each number under it. */
+export function wordStops({ min, max, step }: { min: number; max: number; step: number }, say: (n: number) => string): number[] {
+  const steps = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => round(min + i * step, step));
+  return steps.filter((n, i) => i === steps.length - 1 || say(n) !== say(steps[i + 1]));
+}
+
+/** The place of a value among the stops; one between two of them (from a link or a sentence) stands at the upper one. Open is the last. */
+export const stopOf = (stops: readonly number[], value: number | null): number => {
+  const at = value === null ? -1 : stops.findIndex((n) => n >= value);
+  return at < 0 ? stops.length - 1 : at;
+};

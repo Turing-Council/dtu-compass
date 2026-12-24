@@ -3,6 +3,7 @@
 // browser; tested in tests/search-filters.test.mjs.
 import type { FilterWords } from "./i18n";
 import { ects, fill, fixed, percent, slotCell, slotTime } from "./format.ts";
+import { wordStops } from "./range.ts";
 import { FILTERS, type FilterKey, type NumberKey, NUMBERS, type SearchState, SORTS, type SortKey } from "./search-params.ts";
 
 /** One choice. It can stand for several values: "July and August", "01 and 02 Compute". `count`: how many courses it leaves. */
@@ -100,21 +101,8 @@ export function stepText(s: Slider, n: number, speech: Speech): string {
   return ects(n, tag)!.replace("-", "−");
 }
 
-/**
- * Where a slider stops: every step, but steps with the same words are one, at its top. "Light" is one stop with all the
- * light courses, not one for each number under it.
- */
-export function sliderStops(s: Slider, speech: Speech): number[] {
-  const { min, max } = sliderScale(s);
-  const steps = Array.from({ length: Math.round((max - min) / s.step) + 1 }, (_, i) => Number((min + i * s.step).toFixed(1)));
-  return steps.filter((n, i) => i === steps.length - 1 || stepText(s, n, speech) !== stepText(s, steps[i + 1], speech));
-}
-
-/** The place of a value among the stops; one between two of them (from a link or a sentence) stands at the upper one. Open is the last. */
-export const stopOf = (stops: readonly number[], value: number | null): number => {
-  const at = value === null ? -1 : stops.findIndex((n) => n >= value);
-  return at < 0 ? stops.length - 1 : at;
-};
+/** Where a slider stops: no two stops say the same. */
+export const sliderStops = (s: Slider, speech: Speech): number[] => wordStops({ ...sliderScale(s), step: s.step }, (n) => stepText(s, n, speech));
 
 /** What a slider says beside its name: "Light", "7 to 10", "Any". */
 export function sliderText(s: Slider, value: { min: number | null; max: number | null }, speech: Speech): string {

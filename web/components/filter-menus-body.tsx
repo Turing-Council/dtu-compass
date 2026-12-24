@@ -10,9 +10,10 @@ import { Window } from "@/components/ui/dialog";
 import { FLOAT } from "@/components/ui/menu";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { WeekGrid, WeekSlotButton } from "@/components/week-grid";
-import { type Choice, choiceState, isTime, LEVELS, NOTHING, TERMS, toggle, WORKLOAD, workloadWords } from "@/lib/filter-menus";
+import { type Choice, choiceState, isTime, LEVELS, NOTHING, TERMS, toggle, workloadStops, workloadWords } from "@/lib/filter-menus";
 import { countText, HALVES } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
+import { stopOf } from "@/lib/range";
 import { oneTerm, searchHref } from "@/lib/search-params";
 
 export type MenuKind = "term" | "level" | "time" | "workload";
@@ -103,6 +104,9 @@ function Part({ kind, s, days, dayNames, tag, workload, choice, change }: PartPr
         <p className="mt-1.5 text-small text-muted-foreground">{term ? s.timeHintIn[term] : s.timeHint}</p>
       </fieldset>
     );
+  // The handle goes from stop to stop, so its scale is their places.
+  const stops = workloadStops(workload, s, tag);
+  const last = stops.length - 1;
   return (
     <div className="flex flex-col gap-1.5">
       <RangeSlider
@@ -110,11 +114,12 @@ function Part({ kind, s, days, dayNames, tag, workload, choice, change }: PartPr
         lowEnd={s.light}
         highEnd={s.heavy}
         handles="at-most"
-        {...WORKLOAD}
-        value={{ min: null, max: choice.workload }}
-        onValueChange={(v) => change({ workload: v.max })}
+        min={0}
+        max={last}
+        value={{ min: null, max: choice.workload === null ? null : stopOf(stops, choice.workload) }}
+        onValueChange={(v) => change({ workload: v.max === null ? null : stops[v.max] })}
         valueText={workloadWords(choice.workload, workload, s, tag)}
-        stepText={(n) => workloadWords(n >= WORKLOAD.max ? null : n, workload, s, tag)}
+        stepText={(n) => workloadWords(n === last ? null : stops[n], workload, s, tag)}
       />
       <p className="text-small text-muted-foreground">{s.workloadHint}</p>
     </div>

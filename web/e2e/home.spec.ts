@@ -202,6 +202,25 @@ test("a filter menu counts while you choose and opens the list with the choice; 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("What do you want to study?");
 });
 
+test("the workload menu stops once at Light and once at Light to normal, with the words of Find courses (SRCH-02)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Workload", exact: true }).click();
+  const slider = page.getByRole("slider", { name: "Workload" });
+  await slider.focus();
+  await expect(slider).toHaveAttribute("aria-valuetext", "Any");
+  await page.keyboard.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Light");
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Light to normal");
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Up to 3.7");
+  await page.keyboard.press("ArrowLeft");
+  await page.getByRole("link", { name: /^Show \d+ courses?$/ }).click();
+  await expect(page).toHaveURL(/\/search\?workload_max=3\.6$/);
+  await expect(page.getByRole("link", { name: "Remove Light to normal workload" })).toBeVisible();
+});
+
 test("closing a filter menu forgets the choice", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.goto("/");

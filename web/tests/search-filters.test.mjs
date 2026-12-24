@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dictionaries } from "../lib/i18n.ts";
-import { changed, chipsOf, chosen, clearChange, moreInUse, SLIDERS, sliderChange, sliderScale, sliderStops, stepText, stopOf, sliderText, sliderValue, sortName, toggled, waysOut, WEEK } from "../lib/search-filters.ts";
+import { changed, chipsOf, chosen, clearChange, moreInUse, SLIDERS, sliderChange, sliderScale, sliderStops, stepText, sliderText, sliderValue, sortName, toggled, waysOut, WEEK } from "../lib/search-filters.ts";
+import { stopOf } from "../lib/range.ts";
 import { readState, searchHref, toQuery } from "../lib/search-params.ts";
 
 const f = dictionaries.en.find;

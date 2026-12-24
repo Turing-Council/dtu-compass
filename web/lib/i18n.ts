@@ -151,8 +151,7 @@ const en = {
     heavy: "Heavy",
     any: "Any",
     upToNormal: "Light to normal",
-    upToHeavy: "Light to heavy",
-    upTo: "Up to {n} of 5",
+    upTo: "Up to {n}",
     workloadHint: "From student answers. Courses without answers are left out.",
   },
   // The sort menu (components/sort-menu.tsx): [first press, reversed], by search_courses' sort key.
@@ -2143,8 +2142,7 @@ const da: Words = {
     heavy: "Tung",
     any: "Alle",
     upToNormal: "Let til normal",
-    upToHeavy: "Let til tung",
-    upTo: "Op til {n} af 5",
+    upTo: "Op til {n}",
     workloadHint: "Fra de studerendes svar. Kurser uden svar er ikke med.",
   },
   sorting: {

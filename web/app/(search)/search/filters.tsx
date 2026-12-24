@@ -8,8 +8,8 @@ import { FIELD_BOX } from "@/components/ui/field-box";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { WeekGrid, WeekSlot, WeekSlotButton } from "@/components/week-grid";
 import { fill, HALVES } from "@/lib/format";
-import type { RangeValue } from "@/lib/range";
-import { changed, chipsOf, chosen, type Group, moreInUse, type Slider, sliderChange, SLIDERS, sliderScale, sliderStops, sliderText, sliderValue, stepText, stopOf, toggled, WEEK } from "@/lib/search-filters";
+import { type RangeValue, stopOf } from "@/lib/range";
+import { changed, chipsOf, chosen, type Group, moreInUse, type Slider, sliderChange, SLIDERS, sliderScale, sliderStops, sliderText, sliderValue, stepText, toggled, WEEK } from "@/lib/search-filters";
 import { useLive } from "./live";
 import type { PlanCells } from "./plan-cells";
 
