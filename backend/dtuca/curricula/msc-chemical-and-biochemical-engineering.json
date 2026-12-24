@@ -1,0 +1,117 @@
+{
+  "programme_code": "msc-chemical-and-biochemical-engineering",
+  "name": "Chemical and Biochemical Engineering",
+  "level": "MSc",
+  "total_ects": 120,
+  "intake_from": "2024-autumn",
+  "source_url": "https://www.dtu.dk/english/education/graduate/msc-programmes/chemical-and-biochemical-engineering/curriculum",
+  "spec_url": "https://student.dtu.dk/en/programme-specifications/master-of-science-in-engineering/chemical-and-biochemical-engineering",
+  "checked_on": "2026-12-24",
+  "bsc_cap_ects": 10,
+  "notes_untrusted": [
+    "28720, 28725, 28730, 28737, 28745, 28750, 28751, 28755 and 28761 are offered in Kalundborg. DTU lists them as options here; many of them are mandatory for the specialization in Biomanufacturing.",
+    "The specialization in Biomanufacturing (an Industry MSc in Kalundborg over four years) has its own study plan and is not covered. Its elective courses in Kalundborg are 28747 and 28777.",
+    "28737 Applied Chromatography Project is 10 ECTS. Only 5 ECTS count as innovation course II here and the other 5 ECTS count as elective. DTU's page does not say how they count: ask the Head of Studies.",
+    "28412 Advanced Chemical Product Design requires 28311.",
+    "DTU lists 28855 and 28857 as alternatives (\"or\"). If you plan both, the planner counts both.",
+    "The 38401, 38403 and 38405 courses (Facilitating Innovation in Multidisciplinary Teams) are an alternative to 38400, 38402 and 38404 only for students with advanced innovation competences. They are listed as eligible here; whether you qualify is not checked.",
+    "Programme-specific courses beyond the 50 ECTS minimum count as electives.",
+    "Electives: any MSc course at DTU. Up to 10 ECTS may be bachelor-level courses (at DTU or at an equivalent level elsewhere). The specification also allows up to 10 ECTS of general engineering courses, but bachelor-level and general engineering courses together may not exceed 10 ECTS.",
+    "The master's thesis is 30 ECTS; 32.5 or 35 ECTS is also allowed. Since the total stays 120 ECTS, a larger thesis reduces the electives needed (derived, not stated on the page).",
+    "BEng-level courses cannot be taken by MSc students and do not count.",
+    "Not covered: the September 2023 and spring 2024 intakes (polytechnical foundation 5 ECTS and programme-specific 55 ECTS, and 12110, 27410 and 28535 as programme-specific courses) and earlier intakes."
+  ],
+  "categories": [
+    {
+      "kind": "foundation",
+      "min_ects": 10,
+      "groups": [
+        {
+          "id": "sustainability",
+          "label": "Quantitative sustainability",
+          "codes": ["12100", "12101", "12105", "12106"],
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one of the Quantitative methods to assess sustainability courses (5 ECTS)."
+        },
+        {
+          "id": "innovation",
+          "label": "Innovation in engineering",
+          "codes": ["38400", "38402", "38404", "38401", "38403", "38405"],
+          "also_before": {
+            "2026-autumn": ["42500", "42501", "42504", "42502", "42503", "42505"]
+          },
+          "min_courses": 1,
+          "max_ects": 5,
+          "rule_text_untrusted": "Mandatory: one Innovation in Engineering course (5 ECTS). Students with advanced innovation competences may take Facilitating Innovation in Multidisciplinary Teams instead."
+        }
+      ]
+    },
+    {
+      "kind": "programme",
+      "min_ects": 50,
+      "groups": [
+        {
+          "id": "innovation-ii",
+          "label": "Innovation course II",
+          "codes": ["28485", "28311", "26620", "28737"],
+          "min_ects": 5,
+          "max_ects": 5,
+          "rule_text_untrusted": "Innovation course II: choose 5 ECTS among 28485, 28311 and 26620, or take 28737, which is offered in Kalundborg."
+        },
+        {
+          "id": "model-analysis",
+          "label": "Core competence: applied model analysis",
+          "codes": ["28361", "28530", "28730", "28761"],
+          "min_courses": 1,
+          "rule_text_untrusted": "Core competence courses: choose at least one course related to applied model analysis in chemical engineering. 28730 and 28761 are offered in Kalundborg."
+        },
+        {
+          "id": "synthesis",
+          "label": "Core competence: synthesis of products and processes",
+          "codes": ["28350", "28412", "28750"],
+          "min_courses": 1,
+          "rule_text_untrusted": "Core competence courses: choose at least one course related to synthesis of products and processes. 28750 is offered in Kalundborg."
+        },
+        {
+          "id": "kinetics",
+          "label": "Core competence: kinetics and reaction engineering",
+          "codes": ["27246", "28242", "28345", "28443", "28745"],
+          "min_courses": 1,
+          "rule_text_untrusted": "Core competence courses: choose at least one course related to kinetics and reaction engineering. 28745 is offered in Kalundborg."
+        },
+        {
+          "id": "separation",
+          "label": "Core competence: separation technology",
+          "codes": ["28420", "28423", "28434", "28720"],
+          "min_courses": 1,
+          "rule_text_untrusted": "Core competence courses: choose at least one course related to separation technology. 28720 is offered in Kalundborg."
+        },
+        {
+          "id": "programme-specific",
+          "label": "Programme-specific courses",
+          "codes": [
+            "12109", "23101", "23511", "23521", "23522", "26231", "26280", "26510", "26620", "27246",
+            "27247", "27436", "27455", "28213", "28214", "28216", "28233", "28242", "28244", "28311",
+            "28315", "28345", "28346", "28350", "28361", "28412", "28420", "28423", "28434", "28443",
+            "28451", "28455", "28485", "28530", "28811", "28831", "28845", "28852", "28855", "28857",
+            "28871", "28872", "47301", "47304", "47334", "28720", "28725", "28730", "28745", "28750",
+            "28751", "28755", "28761"
+          ],
+          "also_before": {
+            "2025-autumn": ["26436"]
+          },
+          "rule_text_untrusted": "Choose programme-specific courses until at least 50 ECTS are reached together with innovation course II and the core competence courses."
+        }
+      ]
+    },
+    {
+      "kind": "elective",
+      "min_ects": 30
+    },
+    {
+      "kind": "thesis",
+      "min_ects": 30
+    }
+  ]
+}
