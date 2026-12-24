@@ -90,7 +90,8 @@ test.describe("keyboard", () => {
 
   for (const url of J1) {
     test(`every Tab stop shows a focus ring, nothing traps, focus stays on screen: ${url}`, async ({ page }) => {
-      await page.goto(url);
+      // Not only "load": a course's similar courses are drawn up to 0.3 s after it and push the footer, and the focus in it, down.
+      await page.goto(url, { waitUntil: "networkidle" });
       if (url === "/plan") await expect(page.getByRole("button", { name: "Start from this" })).toBeVisible(); // the planner comes after the page
       const problems: string[] = [];
       // Explore lists every course with four actions each (+ Plan, + Compare, More like this, Not this) under the rows.
