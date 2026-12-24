@@ -67,7 +67,8 @@ test.describe("phones", () => {
   test.use({ viewport: { width: 375, height: 800 }, hasTouch: true });
   test("the menu opens over a scrim; a tap on the scrim closes it without reaching the link under it", async ({ page }) => {
     await page.goto("/help", { waitUntil: "networkidle" });
-    const burger = page.getByRole("button", { name: "Menu" });
+    // The open sheet hides the page behind it, this button too, from screen readers.
+    const burger = page.getByRole("button", { name: "Menu", exact: true, includeHidden: true });
     await burger.click();
     await expect(burger).toHaveAttribute("aria-expanded", "true");
     const sheet = page.getByRole("dialog", { name: "Menu" });
