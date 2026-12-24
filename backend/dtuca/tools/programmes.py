@@ -272,7 +272,7 @@ def get_curriculum(ctx: ToolCtx, inp: GetCurriculumIn) -> GetCurriculumOut:
                         min_courses=g.min_courses,
                         rule_text_untrusted=g.rule_text_untrusted,
                     )
-                    for g in c.groups
+                    for g in c.groups_for(intake)
                 ],
             )
             for c in cur.categories

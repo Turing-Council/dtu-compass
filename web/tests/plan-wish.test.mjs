@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { current, newLocal } from "../lib/plan.ts";
-import { setWish, withWish } from "../lib/plan-wish.ts";
+import { forgetWish, setWish, waitingCourse, withWish } from "../lib/plan-wish.ts";
 
 const box = () => {
   const m = new Map();
@@ -33,4 +33,14 @@ test("no wish, an old one, a broken one, or a course the plan has already: the p
   setWish(has, "02451", ["spring"], NOW.getTime());
   const full = store([{ item_id: "a", code: "02451", start_term: "2027-spring", status: "planned" }]);
   assert.equal(withWish(full, "p", has, NOW), full);
+});
+
+test("the course that waits can be named before, and forgotten (CRS-03)", () => {
+  const s = box();
+  setWish(s, "02451", ["spring"], NOW.getTime());
+  const plan = (code) => ({ items: [{ item_id: "i1", code, start_term: "2026-autumn", status: "planned" }] });
+  assert.equal(waitingCourse(s, plan("02105"), NOW.getTime()), "02451");
+  assert.equal(waitingCourse(s, plan("02451"), NOW.getTime()), null);
+  forgetWish(s);
+  assert.equal(waitingCourse(s, plan("02105"), NOW.getTime()), null);
 });

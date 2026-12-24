@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Course } from "@/lib/api/client";
-import { answersOf, answerTerms, firstOwnTerm, oldCodes, peopleGraded, type Term, total } from "@/lib/course";
+import { answersOf, answerTerms, firstOwnTerm, isNewCourse, oldCodes, peopleGraded, type Term, total } from "@/lib/course";
 import { countText, fill, fixed, percent, termLabel } from "@/lib/format";
 import { gradeView } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
@@ -27,7 +27,13 @@ export function EvaluationsTab({ c, term, base, i18n, thresholds, limits }: { c:
         side={asked.length > 0 && <Terms terms={asked} chosen={chosen} base={base} all={countText(answered(asked), parts.answers, tag)} title={w.answersFrom} i18n={i18n} />}
       >
         {n === 0 ? (
-          <Note title={w.noAnswers} text={chosen ? fill(w.noAnswersTerm, { term: termLabel(chosen.term, t.periods) }) : w.noAnswersText} />
+          chosen ? (
+            <Note title={w.noAnswers} text={fill(w.noAnswersTerm, { term: termLabel(chosen.term, t.periods) })} />
+          ) : isNewCourse(c) ? (
+            <Note title={w.noAnswers} text={w.noAnswersText} />
+          ) : (
+            <Note title={w.noAnswersOld.title} text={c.discontinued ? `${w.gone.title}.` : w.noAnswersOld.text} />
+          )
         ) : few ? (
           <Note title={w.fewAnswers} text={countText(n, w.fewAnswersText, tag)} />
         ) : (

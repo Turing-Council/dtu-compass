@@ -8,9 +8,10 @@ import { toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import type { Plan } from "@/lib/plan";
-import { calendarFileName, calendarPlan, calendarStart, calendarTerms } from "@/lib/plan-calendar";
+import { calendarFileName, calendarPlan, calendarStart, calendarTerms, onlyShort } from "@/lib/plan-calendar";
 import { fill, type Locale, planFileName, type S, termIn, termName } from "@/lib/plan-text";
 import type { Info } from "@/lib/plan-view";
+import { listText } from "@/lib/plan-words";
 import { isFailed } from "./api";
 import { PanelWindow, type WindowProps } from "./panel-window";
 import { saveFile } from "./use-share";
@@ -50,8 +51,10 @@ function Calendar({ s, locale, plan, info, term: wanted, onDone }: Pick<Calendar
     setBusy(false);
     if (isFailed(res)) return toast({ kind: "problem", text: s.calFailed });
     if (!res.events) return toast({ kind: "problem", text: res.noDates ? s.calNoDates : s.calNoTimes });
+    const { untimed } = res;
+    const missing = untimed.length && fill(untimed.length === 1 ? s.calMissing1 : s.calMissingN, { codes: listText(untimed, locale) });
     saveFile(res.ics, "text/calendar", calendarFileName(planFileName(plan.title), term));
-    toast({ kind: "done", text: s.calDone });
+    toast({ kind: "done", text: missing ? `${s.calDone} ${missing}` : s.calDone });
     onDone();
   }
 
@@ -61,7 +64,7 @@ function Calendar({ s, locale, plan, info, term: wanted, onDone }: Pick<Calendar
       {empty ? (
         <p role="status" className="flex items-start gap-2 text-detail">
           <InfoIcon aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />
-          {fill(s.calEmpty, { term: termIn(term, locale) })}
+          {fill(onlyShort(plan, info, term) ? s.calShortOnly : s.calEmpty, { term: termIn(term, locale) })}
         </p>
       ) : (
         <p className="text-detail text-muted-foreground">{s.calNote}</p>

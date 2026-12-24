@@ -54,7 +54,7 @@ export function PlansMenu({ trigger }: { trigger: ReactElement }) {
           mine.map(row)
         )}
         <MenuItem icon={<Plus {...icon} />} label={s.newTitle} onSelect={() => actions.newPlan(name())} />
-        <MenuItem icon={<Upload {...icon} />} label={s.importPlan} onSelect={() => actions.importPlan(name())} />
+        <MenuItem icon={<Upload {...icon} />} label={s.importPlan} detail={state.connected ? undefined : state.s.needsConnection} disabled={!state.connected} onSelect={() => actions.importPlan(name())} />
         {active && plan && (
           <>
             <MenuDivider />

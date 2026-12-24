@@ -1,7 +1,7 @@
 // The check's findings as rows, counts and states (lib/plan-checks.ts; PLAN-05, PLAN-07).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkOf, clashesIn, fillFits, inSemester, notAccepted } from "../lib/plan-checks.ts";
+import { checkOf, clashesIn, fillFits, inSemester, notAccepted, rulesOf } from "../lib/plan-checks.ts";
 
 const issue = (code, severity, item_id, more = {}) => ({ code, severity, item_id, related: [], term: null, ...more });
 const ISSUES = [
@@ -35,4 +35,14 @@ test("a check is of one plan: another plan never gets its result (PLAN-05)", () 
   assert.equal(notAccepted({ programme: "BEng in Computer Engineering", thesis: { start_term: "2027-spring", ects: 30 } }), "invalidThesis");
   assert.equal(notAccepted({ programme: "msc-computer-science-and-engineering", thesis: { start_term: "2027-spring", ects: 30 } }), "invalidOther");
   assert.equal(notAccepted({ programme: "bsc-software-technology" }), "invalidOther");
+});
+
+test("no degree rules is something else than not checked yet (PLAN-13)", () => {
+  const rules = { programme: "msc-a" };
+  const plan = { programme: "msc-a" };
+  assert.equal(rulesOf(null, plan), undefined, "no answer yet");
+  assert.equal(rulesOf({ programme: "msc-a", requirements: rules }, plan), rules);
+  assert.equal(rulesOf({ programme: "msc-a", requirements: null }, plan), null, "the server has none");
+  assert.equal(rulesOf({ programme: "msc-b", requirements: null }, plan), undefined, "the last answer is about another programme");
+  assert.equal(rulesOf({ programme: null, requirements: null }, {}), null, "a plan without a programme");
 });

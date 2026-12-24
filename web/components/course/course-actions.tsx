@@ -91,7 +91,7 @@ export function CourseActions(props: Props) {
           {chosen ? <CheckIcon {...icon} /> : <ArrowLeftRightIcon {...icon} />}
           {chosen ? s.compared : s.compare}
         </button>
-        {!course.gone && <AddButton course={course} s={s.add} tag={tag} prefix={prefix} className={addLook("default")} />}
+        <AddButton course={course} s={s.add} tag={tag} prefix={prefix} className={addLook("default")} gone={course.gone} />
       </div>
       {wide && <CompareBarIsland s={s.bar} prefix={prefix} tag={tag} />}
       <TopBar {...props} />
@@ -151,7 +151,12 @@ function TopBar({ course, s, tag, prefix }: Props) {
 }
 
 /** The one main action, at the bottom of a phone's screen in the place of the tab bar. The last thing in the page. */
-export function CourseBottomBar({ course, s, tag, prefix }: Props) {
+export function CourseBottomBar(props: Props) {
+  const inPlan = !!itemIn(activePlan(useMyPlans()), props.course.code);
+  return props.course.gone && !inPlan ? null : <Bar {...props} />; // no longer offered: only to see where it is and take it out
+}
+
+function Bar({ course, s, tag, prefix }: Props) {
   const bar = useRef<HTMLDivElement>(null);
   useBottomBar(bar);
   return (

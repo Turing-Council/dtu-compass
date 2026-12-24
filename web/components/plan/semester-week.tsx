@@ -13,20 +13,20 @@ export function SemesterWeek({ plan, info, group, partOf, s, locale }: { plan: P
       days={dayNames(locale)}
       evening={week.halves.length > 2}
       caption={<span className="sr-only">{fill(s.weekOf, { term: termIn(week.main, locale) })}</span>}
-      className="-mx-1 w-[calc(100%+0.5rem)] [&_caption]:p-0"
+      className="[&_caption]:p-0"
       slot={(day, half) => {
         const codes = week.cells.get(`${day}-${half}`) ?? [];
-        if (!codes.length) return <WeekSlot kind="free" className="max-lg:h-11" />;
+        if (!codes.length) return <WeekSlot kind="free" className="max-lg:min-h-11" />;
         if (codes.length > 1)
           return (
-            <WeekSlot kind="clash" className="max-lg:h-11">
+            <WeekSlot kind="clash" className="max-lg:min-h-11">
               <span aria-hidden>{codes.length}</span>
               <span className="sr-only">{codes.join(", ")}</span>
             </WeekSlot>
           );
         const part = partOf(codes[0]);
         return (
-          <WeekSlot kind={part && part !== "thesis" ? part : "planned"} className="max-lg:h-11">
+          <WeekSlot kind={part && part !== "thesis" ? part : "planned"} className="max-lg:min-h-11">
             {codes[0]}
           </WeekSlot>
         );

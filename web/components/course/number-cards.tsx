@@ -5,7 +5,7 @@ import { Key } from "@/components/key";
 import { shareText, SplitBar } from "@/components/split-bar";
 import { WorkloadTag } from "@/components/workload-tag";
 import type { Course } from "@/lib/api/client";
-import { answersOf, averageAnswer, gradeList, gradeTerms, oldCodes, peopleGraded, resultsOf, type Term, termSpan, timeParts, total } from "@/lib/course";
+import { answersOf, averageAnswer, gradeList, gradeTerms, isNewCourse, oldCodes, peopleGraded, resultsOf, type Term, termSpan, timeParts, total } from "@/lib/course";
 import { countText, ects, fill, fixed, termLabel } from "@/lib/format";
 import { gradeView, percentShares } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
@@ -94,6 +94,7 @@ export function GradesCard({ c, term, base, i18n, thresholds }: Omit<Shared, "li
         </Small>
       </>
     );
+  else if (view === "none" && !isNewCourse(c)) body = <Note title={parts.tile.never.avg_grade} />;
   else body = <GradeChart view={view} counts={null} students={people} labels={parts} />;
 
   return (

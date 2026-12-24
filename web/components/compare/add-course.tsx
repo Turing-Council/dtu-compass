@@ -2,7 +2,7 @@
 
 import { Popover } from "@base-ui/react/popover";
 import { SearchIcon, XIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import { type Pick, type SearchStrings, useSearchPanel } from "@/components/search-panel";
 import { Window } from "@/components/ui/dialog";
@@ -14,21 +14,27 @@ type Props = { at: AddAt | null; onClose: () => void; pick: Pick; s: SearchStrin
 
 /**
  * "Add a course": a field and the search panel in its "add" mode. From 1024 px it floats at what was pressed; below
- * that it is a sheet from the bottom. A pick closes it; the focus goes back to what opened it.
+ * that it is a sheet from the bottom. A pick closes it. The focus goes back to what opened it; after a pick in the sheet
+ * it is left for the new course, which the page gives it to (the button may be gone or hidden by then).
  */
 export function AddCourse({ at, onClose, pick, s, prefix, closeLabel }: Props) {
   const wide = useMedia(WIDE);
   const input = useRef<HTMLInputElement>(null);
+  const picked = useRef(false);
   const picking: Pick = {
     ...pick,
     onPick: (code) => {
+      picked.current = navigator.onLine; // without a connection nothing comes
       onClose();
       pick.onPick(code);
     },
   };
+  useEffect(() => {
+    if (at) picked.current = false;
+  }, [at]);
   if (!wide)
     return (
-      <Window kind="sheet" open={at !== null} onOpenChange={(open) => !open && onClose()} title={s.add.title} closeLabel={closeLabel} initialFocus={input} contentClassName="min-h-[50dvh] gap-0 px-0 pb-4 lg:px-0">
+      <Window kind="sheet" open={at !== null} onOpenChange={(open) => !open && onClose()} title={s.add.title} closeLabel={closeLabel} initialFocus={input} finalFocus={() => !picked.current} contentClassName="min-h-[50dvh] gap-0 px-0 pb-4 lg:px-0">
         {at && <Search key={at.text} start={at.text} input={input} pick={picking} s={s} prefix={prefix} className="mx-4" />}
       </Window>
     );

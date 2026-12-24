@@ -240,7 +240,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 - Every response carries `data_as_of`.
 - Lists use cursors and include a `next_steps` hint.
 - Errors are `{code, message, fix}`.
-- Validation issues are `{code, item_id, message, fix_ops[], …}` plus the structured facts clients word the issue from (`codes[]`, `related_item_ids[]`, `term`, `missing_any_of[]`, `slot`, `exam_slot`, `offered_periods[]`, `ects`, `target`; null or empty when they do not apply), so no client parses `message`. `fix_ops` are `edit_plan` ops that would resolve the issue, e.g. an `update` moving 02105 to an Autumn term, so an agent can apply them directly.
+- Validation issues are `{code, item_id, message, fix_ops[], …}` plus the structured facts clients word the issue from (`codes[]`, `related_item_ids[]`, `term`, `missing_any_of[]`, `slot`, `exam_slot`, `offered_periods[]`, `ects`, `target`; null or empty when they do not apply), so no client parses `message`. `fix_ops` are `edit_plan` ops that would resolve the issue, e.g. an `update` moving 02105 to an Autumn term, so an agent can apply them directly. No fix names a term that has begun or lies before the plan's start term.
 - Course text is truncated unless `detail="full"`.
 - Text that didn't come from us is always in `*_untrusted` fields and is shown as plain text in the UI. That covers scraped DTU free text and every plan title, description and tag, including the caller's own plans, because they may have been imported or forked.
 

@@ -44,8 +44,11 @@ def run(
     v: CatalogueView,
     target: float = 30.0,
     groups: dict[str, list[str]] | None = None,
+    earliest: str | None = None,
 ) -> PlanReport:
-    return validate(Plan(tuple(items), target), v, groups)
+    return validate(
+        Plan(tuple(items), target), v, groups, parse_term(earliest) if earliest else None
+    )
 
 
 def kinds(report: PlanReport, *, skip_info: bool = True) -> list[tuple[str, str | None]]:
@@ -195,6 +198,28 @@ def test_the_fix_avoids_a_term_that_would_clash_again() -> None:
     assert fix == (update("b", "2026-autumn"),)  # 2028 is taken by c, 2029 is out of reach
 
 
+def test_no_fix_names_a_term_before_the_earliest_one() -> None:
+    v = view(
+        info("01001", offered=(JAN,)), info("01002", offered=(JAN,)), info("01003", offered=(JAN,))
+    )
+    items = [
+        item("a", "01001", "2028-jan"),
+        item("b", "01002", "2028-jan"),
+        item("c", "01003", "2029-jan"),
+    ]
+    assert only(run(items, v), "schedule_clash").fix_ops == (update("b", "2027-jan"),)
+    started = run(items, v, earliest="2027-autumn")  # the plan begins in autumn 2027
+    assert only(started, "schedule_clash").fix_ops == ()
+
+
+def test_a_fix_for_a_course_that_lies_too_early_starts_at_the_earliest_term() -> None:
+    v = view(info("01001", offered=(S,), slots=("F1A",)))
+    items = [item("a", "01001", "2025-autumn")]
+    assert only(run(items, v), "not_offered").fix_ops == (update("a", "2026-spring"),)
+    later = run(items, v, earliest="2028-jan")  # far after what a search around 2025 reaches
+    assert only(later, "not_offered").fix_ops == (update("a", "2028-spring"),)
+
+
 # --- exam clash ------------------------------------------------------------------------------
 
 
@@ -300,6 +325,26 @@ def test_a_prerequisite_in_the_same_or_a_later_term_does_not_count() -> None:
     )
     assert only(failed, "mandatory_prereq_missing").fix_ops == (
         FixOp("add", code="01001", start_term="2027-autumn"),
+    )
+
+
+def test_a_prerequisite_is_not_planned_before_the_earliest_term() -> None:
+    needs = (PrereqGroup(("01001",), MANDATORY),)
+    v = view(
+        info("01001", offered=(A,), slots=("E1A",)),
+        info("02105", offered=(A, S), slots=("E2A", "F2A"), prereqs=needs),
+        info("01002", offered=(A,), slots=("E3A",)),
+    )
+    missing = [item("o", "01002", "2027-autumn"), item("x", "02105", "2028-spring")]
+    kind = "mandatory_prereq_missing"
+    assert only(run(missing, v), kind).fix_ops == (
+        FixOp("add", code="01001", start_term="2027-autumn"),
+    )
+    assert only(run(missing, v, earliest="2028-spring"), kind).fix_ops == ()
+    together = [item("p", "01001", "2026-autumn"), item("x", "02105", "2026-autumn")]
+    assert only(run(together, v), kind).fix_ops == (update("x", "2027-spring"),)
+    assert only(run(together, v, earliest="2027-jun"), kind).fix_ops == (
+        update("x", "2027-autumn"),
     )
 
 

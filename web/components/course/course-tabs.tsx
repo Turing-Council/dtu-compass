@@ -4,6 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { tabOfHash } from "@/lib/course-path";
+import { pressedFor, useFocusAfter } from "./focus-after";
 
 export type TabLink = { key: string; href: string; text: string; short: string; current: boolean };
 
@@ -23,7 +24,10 @@ function Pending({ loading }: { loading: string }) {
  */
 export function CourseTabs({ label, tabs, loading }: { label: string; tabs: TabLink[]; loading: string }) {
   const row = useRef<HTMLElement>(null);
-  const here = tabs.find((t) => t.current)?.key;
+  const open = useRef<HTMLAnchorElement>(null);
+  const now = tabs.find((t) => t.current);
+  const here = now?.key;
+  useFocusAfter(now && `tab ${now.href}`, open);
   useEffect(() => {
     const box = row.current;
     const link = box?.querySelector<HTMLElement>("[aria-current]");
@@ -42,6 +46,8 @@ export function CourseTabs({ label, tabs, loading }: { label: string; tabs: TabL
           key={t.key}
           prefetch={false}
           href={t.href}
+          ref={t.current ? open : undefined}
+          onNavigate={() => !t.current && pressedFor(`tab ${t.href}`)}
           aria-current={t.current ? "page" : undefined}
           className="inline-flex min-h-11 shrink-0 items-center border-b-3 border-transparent pt-3 pb-2.25 text-body font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:rounded-md focus-visible:-outline-offset-2 aria-[current]:border-primary aria-[current]:font-semibold aria-[current]:text-link"
         >

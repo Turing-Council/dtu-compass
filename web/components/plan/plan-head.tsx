@@ -22,7 +22,7 @@ export function PlanName({ children, ...props }: ComponentProps<"button">) {
  *   stand on a computer only (on a phone they are in the plans menu).
  * - `shared`: `name` is the text, "View only" stands beside it, and `actions` ("Copy to my plans") are there on a phone too.
  *   `results={false}` when the link does not say what is passed.
- * - `rules` null: a plan without degree rules. The ring is grey and a line says why.
+ * - `rules` null: a plan without degree rules. The ring is grey and a line says why. Undefined: not known yet; the ring is grey.
  *
  * `about` is the programme and the start, `aboutAction` "Edit plan". `ects` holds the sums of the plan. `tabs` is the last row.
  */
@@ -49,7 +49,7 @@ export function PlanHead({
   about?: ReactNode;
   aboutAction?: ReactNode;
   actions?: ReactNode;
-  rules: Requirements | null;
+  rules: Requirements | null | undefined;
   /** `total`: of the degree, null when the plan does not say which one; the ring then fills against `goal`. */
   ects: { planned: number; passed: number; total: number | null; goal?: number };
   /** Whether the plan names a programme (only matters without rules). */
@@ -81,7 +81,7 @@ export function PlanHead({
           {actions && <div className="hidden shrink-0 items-center gap-2.5 lg:flex">{actions}</div>}
         </div>
         <div className={`flex items-center gap-4 lg:gap-8 lg:pt-4 ${loading ? "invisible" : ""}`}>
-          <ProgrammeRing rules={rules} planned={ects.planned} passed={ects.passed} total={ects.total} goal={ects.goal} status={results} s={s} locale={locale} />
+          <ProgrammeRing rules={rules ?? null} planned={ects.planned} passed={ects.passed} total={ects.total} goal={ects.goal} status={results} s={s} locale={locale} />
           <DegreeParts rules={rules} programme={programme} status={results} onSeeAll={onSeeAll} s={s} locale={locale} />
         </div>
         {shared && actions && <div className="flex flex-col gap-2 pt-1 lg:hidden [&>*]:w-full">{actions}</div>}

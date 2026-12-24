@@ -224,6 +224,7 @@ async def test_in_short_compares_courses_only_when_asked(course_snapshot: Snapsh
     assert out["in_short"] == {
         "text_en": "01001 has the highest grades. 01001 has the lightest workload.",
         "text_da": "01001 har de højeste karakterer. 01001 har den letteste arbejdsbyrde.",
+        "named": ["avg_grade", "workload"],
     }
     # one course (or one found): nothing to compare, so nothing is said
     one = await call(course_snapshot, "get_courses", codes=["01001", "99999"], include=["in_short"])

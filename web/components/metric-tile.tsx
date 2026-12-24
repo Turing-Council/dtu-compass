@@ -34,6 +34,7 @@ export function MetricTile({
   labels,
   info,
   note,
+  late,
   className,
 }: {
   metric: Metric;
@@ -50,6 +51,8 @@ export function MetricTile({
   info?: ReactNode;
   /** One more line below, e.g. that older terms are counted too. */
   note?: ReactNode;
+  /** The course has run or has ended, so a missing number is not "Not yet". */
+  late?: boolean;
   className?: string;
 }) {
   const { tag, tile } = labels;
@@ -62,7 +65,7 @@ export function MetricTile({
         : view === "pass_fail" && metric === "avg_grade"
           ? [tile.passFail, tile.passFailWhy]
           : value == null || view === "none"
-            ? [tile.none]
+            ? [late ? tile.never[metric] : tile.none]
             : null;
   const l = level(limits, metric, value, sample);
   const usual = limits.find((x) => x.metric === metric);

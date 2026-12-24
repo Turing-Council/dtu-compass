@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, PlusIcon } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { clearToast } from "@/components/toast";
 import { useLater } from "@/components/use-later";
 import type { AddCourse, AddStrings } from "./add-to-plan";
@@ -37,7 +37,14 @@ export function AddButton({ course, s, tag, prefix, className, gone, named }: Pr
   const inPlan = !!itemIn(activePlan(useMyPlans()), course.code);
   const button = useRef<HTMLButtonElement>(null);
   const add = useLater(load);
-  if (gone && !inPlan) return null;
+  const there = !gone || inPlan;
+  const was = useRef(there);
+  useEffect(() => {
+    // It goes away with the course: the focus stays in the page.
+    if (was.current && !there && document.activeElement === document.body) document.getElementById("main")?.focus({ preventScroll: true });
+    was.current = there;
+  }, [there]);
+  if (!there) return null;
   const text = inPlan ? s.in : s.button;
   const Icon = inPlan ? CheckIcon : PlusIcon;
   return (

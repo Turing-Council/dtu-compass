@@ -4034,6 +4034,20 @@
       "InShortOut": {
         "additionalProperties": false,
         "properties": {
+          "named": {
+            "description": "The numbers a sentence names courses for (the courses differ there).",
+            "items": {
+              "enum": [
+                "avg_grade",
+                "pass_pct",
+                "rating",
+                "workload"
+              ],
+              "type": "string"
+            },
+            "title": "Named",
+            "type": "array"
+          },
           "text_da": {
             "title": "Text Da",
             "type": "string"
@@ -4045,7 +4059,8 @@
         },
         "required": [
           "text_en",
-          "text_da"
+          "text_da",
+          "named"
         ],
         "title": "InShortOut",
         "type": "object"

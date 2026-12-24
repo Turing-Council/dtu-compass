@@ -16,6 +16,7 @@ const text = (c, grp, s = en, locale = "en") => Object.values(groupRule(c, grp, 
 test("rule badge: one of / required / choose N of M", () => {
   assert.deepEqual(text(cat([]), g({ min_courses: 1, courses: ["00001"] })), ["Mandatory, one of 3", "1 of 1 planned"]);
   assert.equal(text(cat([]), g({ min_courses: 1, codes: ["00001"] }))[0], "Mandatory");
+  assert.deepEqual(text(cat([]), g({ min_courses: 2, codes: ["00001", "00002"], courses: ["00001"] })), ["Mandatory", "1 of 2 planned"]); // not "Choose 2 of 2"
   assert.deepEqual(text(cat([]), g({ min_courses: 2, courses: ["00001"] })), ["Choose 2 of 3", "1 of 2 planned"]);
 });
 
@@ -27,13 +28,21 @@ test("rule badge: ECTS rules", () => {
 });
 
 // CSE's programme block: core is "choose 2" (no ECTS in the fields), innovation is 5 ECTS, the rest list has no minimum.
-const cseCat = (corePlanned, rest) =>
-  cat([g({ id: "core", min_courses: 2, planned_ects: corePlanned }), g({ id: "inno", min_ects: 5, max_ects: 5, planned_ects: 5 }), rest]);
+const cseCat = (core, rest) => cat([g({ id: "core", min_courses: 2, ...core }), g({ id: "inno", min_ects: 5, max_ects: 5, planned_ects: 5 }), rest]);
 
 test("rule badge: no minimum fills what the other groups claim, planned ECTS included", () => {
   const rest = g({ id: "rest", planned_ects: 7.5 });
-  assert.deepEqual(text(cseCat(0, rest), rest), ["Fill the remaining 45 ECTS", "7.5 of 45 ECTS"]); // core not planned yet
-  assert.deepEqual(text(cseCat(10, rest), rest), ["Fill the remaining 35 ECTS", "7.5 of 35 ECTS"]); // 2 core courses of 5 ECTS
+  assert.deepEqual(text(cseCat({ planned_ects: 10, courses: ["00001", "00002"] }, rest), rest), ["Fill the remaining 35 ECTS", "7.5 of 35 ECTS"]); // 2 core courses of 5 ECTS
+  assert.equal(text(cseCat({ planned_ects: 12.5, courses: ["00001", "00002"] }, rest), rest)[0], "Fill the remaining 32.5 ECTS");
+});
+
+test("rule badge: a mandatory course that is not planned yet is claimed too, at 5 ECTS (PLAN-13)", () => {
+  const rest = g({ id: "rest" });
+  assert.equal(text(cseCat({}, rest), rest)[0], "Fill the remaining 35 ECTS");
+  assert.equal(text(cseCat({ planned_ects: 7.5, courses: ["00001"] }, rest), rest)[0], "Fill the remaining 32.5 ECTS");
+  // MMC: 5 innovation, 2 mandatory, 5 optimization, 5 statistics. DTU: "Choose 25 ECTS among the rest".
+  const five = { min_ects: 5, max_ects: 5 };
+  assert.equal(text(cat([g({ id: "a", ...five }), g({ id: "b", min_courses: 2 }), g({ id: "c", ...five }), g({ id: "d", ...five }), rest]), rest)[0], "Fill the remaining 25 ECTS");
 });
 
 test("rule badge: a group's claim is capped at its maximum", () => {

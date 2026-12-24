@@ -222,6 +222,25 @@ def test_also_before_codes_count_for_older_intakes_only() -> None:
     assert "42500" not in new.categories[0].groups[1].codes
 
 
+def test_a_group_without_a_course_for_the_intake_is_left_out() -> None:
+    """PLAN-13: a list for older intakes only is no rule for a newer one."""
+    raw = copy.deepcopy(CSE)
+    older = {
+        "id": "older",
+        "label": "Older",
+        "codes": [],
+        "also_before": {"2025-autumn": ["02239"]},
+    }
+    raw["categories"][1]["groups"].append(older)
+    cur = curriculum_from_dict(raw)
+
+    def ids(intake: str) -> list[str]:
+        return [g.id for g in run(intake=intake, cur=cur).categories[1].groups]
+
+    assert ids("2024-autumn") == ["inno2", "core", "rest", "older"]
+    assert ids("2025-autumn") == ["inno2", "core", "rest"]
+
+
 def test_items_before_the_intake_and_failed_items_are_ignored() -> None:
     p = run(item("a", "02101", "2024-autumn"), item("b", "02102", status=Status.FAILED))
     assert p.item_category == () and p.not_counted == ()

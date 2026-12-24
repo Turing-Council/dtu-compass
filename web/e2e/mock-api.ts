@@ -233,13 +233,15 @@ function intent(text: string): S["ParseSearchIntentOut"] {
 const RUNS: Record<string, [en: string, da: string]> = { autumn: ["autumn", "om efteråret"], jan: ["January", "i januar"], spring: ["spring", "om foråret"], jun: ["June", "i juni"], jul: ["July", "i juli"], aug: ["August", "i august"] };
 const list = (words: string[], and: string) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)}` : words[0]);
 
-/** `include=in_short`: what is true for these courses about grades and when they run. The server's (domain/compare.py) also reads workload and pass rate. */
+/** `include=in_short`: what is true for these courses about grades and when they run, or their workload when they all run at the same time. The server's (domain/compare.py) reads pass rate too. */
 function inShort(courses: S["CourseOut"][]): S["InShortOut"] | undefined {
   if (courses.length < 2 || courses.length > 4) return undefined;
   const said: [en: string, da: string][] = [];
+  const named: S["InShortOut"]["named"] = [];
   const grades = courses.flatMap(({ code, stats }) => ((stats?.grade.students ?? 0) >= 30 && stats?.grade.avg_grade != null ? [{ code, avg: stats.grade.avg_grade }] : []));
   const best = Math.max(...grades.map((g) => g.avg));
   const top = grades.filter((g) => Number((best - g.avg).toFixed(1)) < 0.5).map((g) => g.code);
+  if (grades.length === courses.length && top.length < courses.length) named.push("avg_grade");
   if (grades.length === courses.length)
     said.push(top.length === courses.length ? ["The grades are about the same.", "Karaktererne er nogenlunde ens."] : [`${list(top, "and")} ${top.length > 1 ? "have" : "has"} the highest grades.`, `${list(top, "og")} har de højeste karakterer.`]);
   const runs = Map.groupBy(courses.filter((c) => c.offered_periods.length), (c) => c.offered_periods.join());
@@ -250,8 +252,16 @@ function inShort(courses: S["CourseOut"][]): S["InShortOut"] | undefined {
       return [`${list(codes, "and")} ${n ? "" : codes.length > 1 ? "run " : "runs "}in ${list(words.map((w) => w[0]), "and")}`, `${list(codes, "og")} ${n ? "" : "kører "}${list(words.map((w) => w[1]), "og")}`];
     });
     said.push([`${parts.map((x) => x[0]).join(", ")}.`, `${parts.map((x) => x[1]).join(", ")}.`]);
+  } else {
+    const loads = courses.flatMap(({ code, stats }) => ((stats?.evaluations.workload.votes ?? 0) >= 30 && stats?.evaluations.workload.average != null ? [{ code, load: stats.evaluations.workload.average }] : []));
+    const least = Math.min(...loads.map((l) => l.load));
+    const lightest = loads.filter((l) => Number((l.load - least).toFixed(1)) < 0.3).map((l) => l.code);
+    if (loads.length === courses.length && lightest.length < courses.length) {
+      named.push("workload");
+      said.push([`${list(lightest, "and")} ${lightest.length > 1 ? "have" : "has"} the lightest workload.`, `${list(lightest, "og")} har den letteste arbejdsbyrde.`]);
+    }
   }
-  return said.length ? { text_en: said.map((x) => x[0]).join(" "), text_da: said.map((x) => x[1]).join(" ") } : undefined;
+  return said.length ? { text_en: said.map((x) => x[0]).join(" "), text_da: said.map((x) => x[1]).join(" "), named } : undefined;
 }
 
 function getCourses(p: URLSearchParams): [number, unknown] {
@@ -338,10 +348,12 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
   ];
 }
 
-/** parse_study_planner_text: every 5-character course code (digits, or letters and digits) in the text. */
+/** parse_study_planner_text: every 5-character course code (digits, or letters and digits) in the text; a line without one was not read. */
 function parse(text: string): S["ParseStudyPlannerTextOut"] {
-  const codes = [...new Set(text.toUpperCase().match(/\b(?:\d{5}|[A-Z]{2}\d{3})\b/g) ?? [])];
-  return { items: codes.map((code) => ({ code, term: null, status: "passed", grade: null })), unrecognised_lines_untrusted: [], next_steps: [] };
+  const CODE = /\b(?:\d{5}|[A-Z]{2}\d{3})\b/g;
+  const codes = [...new Set(text.toUpperCase().match(CODE) ?? [])];
+  const unread = text.split("\n").filter((l) => l.trim() && !l.toUpperCase().match(CODE));
+  return { items: codes.map((code) => ({ code, term: null, status: "passed", grade: null })), unrecognised_lines_untrusted: unread.slice(0, 100).map((l) => l.slice(0, 200)), next_steps: [] };
 }
 
 
@@ -557,9 +569,11 @@ function link(b: S["MakePlanLinkIn"]): [number, unknown] {
 
 /** A calendar with one event per slot of the plan's courses in the asked terms; its contents are not checked here. */
 function calendar(b: S["ExportPlanIn"]): [number, unknown] {
-  const events = (b.plan_json?.items ?? []).flatMap((i) => info(i.code)?.slots ?? []);
+  const items = b.plan_json?.items ?? [];
+  const events = items.flatMap((i) => info(i.code)?.slots ?? []);
+  const untimed = items.filter((i) => !info(i.code)?.slots.length).map((i) => ({ item_id: i.item_id ?? "", code: i.code, term: i.start_term, reason: "schedule_unknown" as const }));
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", ...events.flatMap((slot) => ["BEGIN:VEVENT", `SUMMARY:${slot}`, "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");
-  return [200, { format: "ics", ics, event_count: events.length, skipped_terms: [], thesis: null, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] } satisfies S["ExportPlanOut"]];
+  return [200, { format: "ics", ics, event_count: events.length, skipped_terms: untimed, thesis: null, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] } satisfies S["ExportPlanOut"]];
 }
 
 function templates(): S["ListTemplatesOut"] {

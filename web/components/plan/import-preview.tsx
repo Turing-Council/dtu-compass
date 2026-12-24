@@ -6,7 +6,7 @@ import { PageHead } from "@/components/page-head";
 import type { SignalKind } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import type { Plan } from "@/lib/plan";
-import { previewLines } from "@/lib/plan-import";
+import { previewLines, resultsText } from "@/lib/plan-import";
 import { ectsText, fill, type Locale, plural, type S } from "@/lib/plan-text";
 import type { Info } from "@/lib/plan-view";
 import { planEcts } from "@/lib/plan-words";
@@ -16,12 +16,13 @@ export type PreviewRow = { kind: SignalKind; title: string; text?: string };
 
 /**
  * "Is this your plan?" (ACC-01): what was read, before anything is saved. `rows`: what to look at, the worst first; `failed`: why it could not be added; `note`:
- * the check still runs or can't. `s`: t.plan.windows. The title takes the focus, because the form is gone.
+ * the check still runs or can't; `kept`: it is added, and the planner can't be opened without a connection. `s`: t.plan.windows. The title takes the focus, because the form is gone.
  */
-export function ImportPreview({ s, locale, back, plan, info, rows, note, adding, failed, onAdd, onCancel }: { s: S; locale: Locale; back: string; plan: Plan; info: Info; rows: PreviewRow[]; note: string | null; adding: boolean; failed: ReactNode; onAdd: () => void; onCancel: () => void }) {
+export function ImportPreview({ s, locale, back, plan, info, rows, note, adding, kept, failed, onAdd, onCancel }: { s: S; locale: Locale; back: string; plan: Plan; info: Info; rows: PreviewRow[]; note: string | null; adding: boolean; kept: boolean; failed: ReactNode; onAdd: () => void; onCancel: () => void }) {
   const title = useRef<HTMLSpanElement>(null);
   useEffect(() => title.current?.focus(), []);
   const ects = planEcts(plan, info);
+  const results = resultsText(s, plan);
   const courses = plural(s, "found", plan.items.length);
   return (
     <div className={`${PAGE_BODY} flex flex-col gap-6 lg:gap-8`}>
@@ -42,6 +43,7 @@ export function ImportPreview({ s, locale, back, plan, info, rows, note, adding,
               {plan.title}
             </h2>
             <p className="text-body text-muted-foreground tabular-nums">{ects === null ? courses : fill(s.previewSum, { n: courses, ects: ectsText(ects, locale) })}</p>
+            {results && <p className="text-body text-muted-foreground tabular-nums">{results}</p>}
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 text-body">
             {previewLines(s, plan, locale).map((l) => (
@@ -64,11 +66,13 @@ export function ImportPreview({ s, locale, back, plan, info, rows, note, adding,
       <div className="flex flex-col gap-3">
         <div className="flex gap-2.5 max-lg:flex-col">
           <Button loading={adding} onClick={onAdd}>
-            {adding ? s.adding : s.addAsNew}
+            {adding ? s.adding : kept ? s.openPlans : s.addAsNew}
           </Button>
-          <Button variant="ghost" onClick={onCancel}>
-            {s.cancel}
-          </Button>
+          {!kept && (
+            <Button variant="ghost" onClick={onCancel}>
+              {s.cancel}
+            </Button>
+          )}
         </div>
         <p role="alert" className="text-detail text-bad-text empty:hidden">
           {failed}

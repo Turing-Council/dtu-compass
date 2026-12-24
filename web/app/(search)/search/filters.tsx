@@ -183,12 +183,11 @@ function Times() {
       <WeekGrid
         days={parts.days}
         evening
-        className="-mx-1 w-[calc(100%+0.5rem)]"
         slot={(day, half) => {
           const cell = WEEK[half][day];
           const code = plan?.[`${day}-${half}`];
           const text = code && (code.length > 1 ? code.length : code[0]);
-          if (!cell || !times[half][day]) return <WeekSlot kind={code ? "planned" : "free"} className="max-lg:h-11">{text}</WeekSlot>;
+          if (!cell || !times[half][day]) return <WeekSlot kind={code ? "planned" : "free"} className="max-lg:min-h-11">{text}</WeekSlot>;
           const on = chosen(view, "slot", cell);
           const name = `${parts.days[day]} ${half === 2 ? "18–22" : HALVES[half]}`;
           return (
@@ -197,7 +196,7 @@ function Times() {
               aria-pressed={on !== "none"}
               aria-label={[name, ...(code ?? []).map((c) => fill(s.inPlan, { code: c }))].join(", ")}
               onClick={() => change((now) => (on === "some" ? changed(now, { slot: (now.slot ?? []).filter((v) => !cell.values.includes(v)) }) : toggled(now, "slot", cell)))}
-              className="max-lg:h-11"
+              className="max-lg:min-h-11"
             >
               {text}
             </WeekSlotButton>

@@ -3,7 +3,7 @@
 import { ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, type ReactNode, startTransition, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "@/components/banner";
 import { CompareBarIsland } from "@/components/compare-bar-island";
 import type { CourseMenuStrings } from "@/components/course-menu-strings";
@@ -55,6 +55,7 @@ export function SavedList({ s, sorting, bar, menu, labels, prefix, locale, tag, 
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [said, setSaid] = useState("");
+  const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const before = useRef(saved);
   const focusNext = useRef<string | null>(null);
@@ -68,9 +69,14 @@ export function SavedList({ s, sorting, bar, menu, labels, prefix, locale, tag, 
       .catch(() => null)
       .then((res) => {
         setFailed(!res);
-        if (!res) return;
-        setCards((old) => new Map([...old, ...res.cards.map((c): [string, SavedCard] => [c.code, c])]));
-        setUnknown((old) => new Set([...old, ...res.unknown]));
+        if (!res) return false;
+        // A transition: a card can need code that is still on its way, and without one the whole page would hide until it
+        // is there, the title with the focus on it too.
+        startTransition(() => {
+          setCards((old) => new Map([...old, ...res.cards.map((c): [string, SavedCard] => [c.code, c])]));
+          setUnknown((old) => new Set([...old, ...res.unknown]));
+        });
+        return true;
       });
   useEffect(() => {
     if (missing) void load(missing);
@@ -84,12 +90,14 @@ export function SavedList({ s, sorting, bar, menu, labels, prefix, locale, tag, 
   useEffect(() => {
     before.current = saved;
   }, [saved]);
-  // After a card left, the focus goes to the bookmark of the next one (the menu that was pressed gives it back first).
+  const toTitle = () => page.current?.querySelector("h1")?.focus();
+  // After a card left, the focus goes to the bookmark of the next one, or to the page's title when it was the last (the
+  // menu that was pressed gives it back first). The same for a card that Undo brought back.
   useEffect(() => {
     const next = focusNext.current;
-    if (!next) return;
+    if (next === null) return;
     focusNext.current = null;
-    const timer = setTimeout(() => list.current?.querySelector<HTMLElement>(`[data-bookmark="${next}"] button`)?.focus(), 50);
+    const timer = setTimeout(() => (next ? list.current?.querySelector<HTMLElement>(`[data-bookmark="${next}"] button`)?.focus() : toTitle()), 50);
     return () => clearTimeout(timer);
   }, [items]);
 
@@ -98,10 +106,14 @@ export function SavedList({ s, sorting, bar, menu, labels, prefix, locale, tag, 
   function remove(code: string) {
     const at = before.current.indexOf(code);
     const i = items.findIndex((c) => c.code === code);
-    focusNext.current = (items[i + 1] ?? items[i - 1])?.code ?? null;
+    focusNext.current = (items[i + 1] ?? items[i - 1])?.code ?? "";
     // The bookmark has removed it already; the menu has not.
     if (parseSaved(readSaved(() => localStorage)).codes.includes(code) && !setSavedHere(code, false)) return notSaved();
-    toast({ kind: "done", text: fill(s.removed, { code }), action: { label: s.undo, onClick: () => void (putBackSavedHere(code, Math.max(at, 0)) || notSaved()) } });
+    const undo = () => {
+      if (!putBackSavedHere(code, Math.max(at, 0))) return notSaved();
+      focusNext.current = code;
+    };
+    toast({ kind: "done", text: fill(s.removed, { code }), action: { label: s.undo, onClick: undo } });
   }
 
   function sort(next: SavedOrder) {
@@ -119,10 +131,12 @@ export function SavedList({ s, sorting, bar, menu, labels, prefix, locale, tag, 
   const nothing = inBrowser && saved.length === 0;
   const showList = inBrowser && saved.length > 0;
   const loading = !inBrowser || (showList && items.length === 0 && !failed && count > 0);
+  // No card could be loaded: nothing to sort, and no menu to point at.
+  const bare = failed && items.length === 0;
 
   return (
     <Cards value={context}>
-      <div className={`mx-auto flex w-full max-w-360 flex-col px-(--gutter) pt-4 pb-6 lg:pt-7 lg:pb-(--page-end) ${nothing || blocked ? "gap-8" : "gap-4 lg:gap-5"}`}>
+      <div ref={page} className={`mx-auto flex w-full max-w-360 flex-col px-(--gutter) pt-4 pb-6 lg:pt-7 lg:pb-(--page-end) ${nothing || blocked ? "gap-8" : "gap-4 lg:gap-5"}`}>
         {blocked && !showList ? head.bare : head.full}
 
         {blocked && (
@@ -174,7 +188,8 @@ export function SavedList({ s, sorting, bar, menu, labels, prefix, locale, tag, 
                 type="button"
                 onClick={() => {
                   setFailed(false);
-                  void load(missing);
+                  // The button is gone with the message: the title takes the focus when the cards are here.
+                  void load(missing).then((ok) => ok && toTitle());
                 }}
                 className={LINK_BUTTON}
               >
@@ -190,7 +205,7 @@ export function SavedList({ s, sorting, bar, menu, labels, prefix, locale, tag, 
           <>
             <div className="flex min-h-11 items-center justify-between gap-3 lg:min-h-10">
               <h2 className="font-heading text-card-title lg:text-section">{inBrowser ? countText(count, s.count, tag) : ""}</h2>
-              {inBrowser && (
+              {inBrowser && !bare && (
                 <div className="flex items-center gap-2">
                   <span className="text-detail text-muted-foreground max-lg:hidden">{sorting.by}</span>
                   <SortMenu
@@ -223,7 +238,7 @@ export function SavedList({ s, sorting, bar, menu, labels, prefix, locale, tag, 
               </ul>
             )}
             <FindLike text={s.findLike} prefix={prefix} className="h-(--control-lg) lg:hidden" />
-            <p className="text-detail text-muted-foreground max-lg:hidden">{s.howTo}</p>
+            {!bare && <p className="text-detail text-muted-foreground max-lg:hidden">{s.howTo}</p>}
           </>
         )}
 

@@ -14,7 +14,7 @@ export function WeekSoFar({ s, locale, week, target, categories = {}, title, say
     <div className="flex flex-col gap-2 px-4 lg:flex-row lg:gap-6 lg:px-6">
       {at && (
         <WeekGrid
-          className="-ml-1 lg:w-82.5 lg:shrink-0"
+          className="lg:w-82.5 lg:shrink-0"
           caption={<span className="sr-only">{title}</span>}
           days={dayNames(locale)}
           evening={week.evening}

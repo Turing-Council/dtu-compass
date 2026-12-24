@@ -383,20 +383,31 @@ export function addCourse(store: Store, planId: string | null, code: string, ter
   return { store: { ...next, active: updated.id, plans: next.plans.map((p) => (p.id === updated.id ? updated : p)) }, planId: updated.id, created };
 }
 
-/** The first of the next twelve terms (from `defaultStart`, or `from` if later) the course runs in, by its offered periods; that start if none. */
+/** The terms a course can still be taken in: twelve from the first that has not begun, 3-week periods too, but never before `from` (a plan's first term). */
+export function comingTerms(now: Date, from?: string): string[] {
+  const next = addTerms(termAt(now), 1);
+  const start = from && ordinal(from) > ordinal(next) ? from : next;
+  return Array.from({ length: 12 }, (_, n) => addTerms(start, n));
+}
+
+/** The first coming term the course runs in, by its offered periods; the first autumn or spring when DTU names none. */
 export function nextOfferedTerm(periods: string[], now: Date, from?: string): string {
-  const coming = defaultStart(now);
-  const start = from && ordinal(from) > ordinal(coming) ? from : coming; // never before `from` (a plan's first term)
-  return Array.from({ length: 12 }, (_, n) => addTerms(start, n)).find((t) => periods.includes(period(t))) ?? start;
+  const terms = comingTerms(now, from);
+  return terms.find((t) => periods.includes(period(t))) ?? terms.find(isMain)!;
 }
 
 export const undo = (p: LocalPlan): LocalPlan => (canUndo(p) ? { ...p, cursor: p.cursor - 1 } : p);
 export const redo = (p: LocalPlan): LocalPlan => (canRedo(p) ? { ...p, cursor: p.cursor + 1 } : p);
 
-/** "Restore version N" (PLAN-10): a copy of that version becomes the newest one, so nothing is lost. */
+/**
+ * "Go back to this" (PLAN-10): a copy of that version becomes the newest one. Nothing is lost: what was undone stays, before
+ * the version that was open, so Undo goes to that one.
+ */
 export function restore(p: LocalPlan, index: number, label: string, now: number): LocalPlan {
   const v = p.versions[index];
-  return v ? commit(p, v.plan, label, now) : p;
+  if (!v) return p;
+  const versions = [...p.versions.slice(0, p.cursor), ...p.versions.slice(p.cursor + 1), p.versions[p.cursor], { plan: v.plan, label, at: now }].slice(-MAX_VERSIONS);
+  return { ...p, versions, cursor: versions.length - 1 };
 }
 
 export const emptyStore = (): Store => ({ v: 1, active: null, plans: [] });

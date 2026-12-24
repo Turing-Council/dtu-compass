@@ -38,7 +38,7 @@ export function Banner({
     <div role={role} className={`flex items-start gap-3 rounded-[0.625rem] px-4 py-3.5 text-detail ${colour} ${className}`}>
       <Icon aria-hidden strokeWidth={1.75} className="size-5 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-x-5 lg:flex-row lg:items-start">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 [overflow-wrap:anywhere]">
           <p className="font-semibold">{title}</p>
           {children && <div>{children}</div>}
         </div>

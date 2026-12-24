@@ -63,6 +63,19 @@ async def test_older_intake_also_gets_the_courses_that_counted_then(cse: Snapsho
     assert out["intake"] == "2025-autumn" and "42500" in innovation["codes"]
 
 
+async def test_a_list_for_older_intakes_only_is_no_rule_for_a_newer_one() -> None:
+    ba = "msc-business-analytics"
+    snap = snapshot(*(offering(c, ects=5.0) for c in curriculum_codes(load_curricula()[ba])))
+    for start, there in (("2024-autumn", True), ("2025-autumn", False)):
+        rules = await call(snap, "get_curriculum", programme=ba, start_term=start)
+        mine = plan(programme=ba, start_term=start)
+        checked = (await call(snap, "validate_plan", plan_json=mine))["requirements"]
+        for out in (rules, checked):
+            groups = [g for c in out["categories"] for g in c["groups"]]
+            assert all(g["codes"] for g in groups)
+            assert ("earlier-intakes" in [g["id"] for g in groups]) is there
+
+
 async def test_january_start_is_the_september_intake(cse: Snapshot) -> None:
     out = await call(cse, "get_curriculum", programme=CSE, start_term="2026-jan")
     assert out["intake"] == "2025-autumn"

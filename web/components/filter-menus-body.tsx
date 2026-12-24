@@ -82,7 +82,6 @@ function Part({ kind, s, days, dayNames, tag, workload, choice, change }: PartPr
         <WeekGrid
           days={days}
           evening
-          className="-mx-1 w-[calc(100%+0.5rem)]"
           slot={(day, half) => {
             const id = `${day}-${half}`;
             const on = choice.times.includes(id);

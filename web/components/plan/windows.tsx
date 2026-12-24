@@ -8,11 +8,11 @@ import { usePlannerState } from "./planner-context";
 /** The tabs of "Add courses". */
 export type AddTab = "search" | "saved" | "suggested" | "thesis";
 
-/** The one window the planner can have open (use-planner.ts `openWindow`). `only`: one part of the degree. */
+/** The one window the planner can have open (use-planner.ts `openWindow`). `only`: one part of the degree, `rule`: one of its rules. */
 export type PlanWindow =
   | { kind: "create" }
   | { kind: "edit" }
-  | { kind: "add"; term: string; tab?: AddTab; only?: CategoryKind }
+  | { kind: "add"; term: string; tab?: AddTab; only?: CategoryKind; rule?: string }
   | { kind: "share" }
   | { kind: "calendar"; term?: string }
   | { kind: "history" }

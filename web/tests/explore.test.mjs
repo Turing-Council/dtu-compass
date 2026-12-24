@@ -75,7 +75,7 @@ test("the compare tray holds at most four valid codes", () => {
 test("one-tap + Plan: the next term the course runs, into the active plan or a new one", () => {
   const now = new Date("2026-12-12T12:00:00Z");
   assert.equal(nextOfferedTerm(["autumn"], now), "2027-autumn");
-  assert.equal(nextOfferedTerm(["spring", "jan"], now), "2027-spring");
+  assert.equal(nextOfferedTerm(["spring", "jan"], now), "2027-jan"); // the January period has not begun yet
   assert.equal(nextOfferedTerm([], now), "2027-spring");
   const fresh = { id: "p1", title: "My plan", label: "Created" };
   const a = addCourse(emptyStore(), null, "02105", "2027-autumn", "+ 02105", fresh, 1);

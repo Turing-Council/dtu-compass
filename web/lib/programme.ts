@@ -55,10 +55,17 @@ export function ringSummary(s: Strings, r: { rules: Requirements | null; planned
   return [sumText, ...parts].join(" ");
 }
 
+/** ECTS of most DTU courses: what a mandatory course counts for until it is in the plan and says how many it has. */
+const COURSE_ECTS = 5;
+
+/** What a group takes of its part: its minimum, or what is planned in it and its missing courses if that is more, up to its maximum. */
+const claimed = (g: GroupProgress) =>
+  Math.min(Math.max(g.min_ects ?? 0, g.planned_ects + COURSE_ECTS * Math.max(0, (g.min_courses ?? 0) - g.courses.length)), g.max_ects ?? Infinity);
+
 /**
  * What a group of courses asks for, and how far it is, built from its fields and never from DTU's wording.
- * A "fill the rest" group's target is what the category needs beyond the other groups: each counts its minimum ECTS or
- * what is planned in it if that is more, capped at its maximum. Nothing left: "Everything else in this block", no number.
+ * A "fill the rest" group's target is what the category needs beyond the other groups. Nothing left: "Everything else in
+ * this block", no number.
  */
 export function groupRule(cat: CategoryProgress, g: GroupProgress, s: Strings, locale: string): { rule: string; progress: string } {
   const { min_ects: min, max_ects: max, min_courses: mc } = g;
@@ -66,8 +73,8 @@ export function groupRule(cat: CategoryProgress, g: GroupProgress, s: Strings, l
   const courses = (total: number) => say(s, "prog_progCourses", { n: g.courses.length, total });
   const inEcts = (total: number) => say(s, "prog_progEcts", { n: e(g.planned_ects), total: e(total) });
   if (mc != null && mc > 0) {
-    if (mc === 1) return { rule: say(s, g.codes.length === 1 ? "prog_ruleRequired" : "prog_ruleOneOf", { count: g.codes.length }), progress: courses(1) };
-    return { rule: say(s, "prog_ruleChoose", { n: mc, count: g.codes.length }), progress: courses(mc) };
+    const rule = mc >= g.codes.length ? "prog_ruleRequired" : mc === 1 ? "prog_ruleOneOf" : "prog_ruleChoose";
+    return { rule: say(s, rule, { n: mc, count: g.codes.length }), progress: courses(mc) };
   }
   if (min != null) {
     if (max === min) return { rule: say(s, "prog_ruleChooseEcts", { n: e(min) }), progress: inEcts(min) };
@@ -75,8 +82,7 @@ export function groupRule(cat: CategoryProgress, g: GroupProgress, s: Strings, l
     return { rule: say(s, "prog_ruleAtLeastEcts", { n: e(min) }), progress: inEcts(min) };
   }
   if (max != null) return { rule: say(s, "prog_ruleUpTo", { max: e(max) }), progress: inEcts(max) };
-  const claimed = sum(cat.groups.filter((o) => o !== g).map((o) => Math.min(Math.max(o.min_ects ?? 0, o.planned_ects), o.max_ects ?? Infinity)));
-  const rest = cat.required_ects - claimed;
+  const rest = cat.required_ects - sum(cat.groups.filter((o) => o !== g).map(claimed));
   if (rest <= 0) return { rule: say(s, "prog_ruleRest"), progress: say(s, "prog_progPlanned", { n: e(g.planned_ects) }) };
   return { rule: say(s, "prog_ruleFill", { n: e(rest) }), progress: inEcts(rest) };
 }

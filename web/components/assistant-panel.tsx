@@ -25,10 +25,11 @@ type Msg = Turn & { note?: Note; courses?: Course[]; requests?: Approval[] };
 
 const CODE = /^[0-9A-Z]{5}$/; // the api's course_code pattern
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Whether the reader is at the end of the list: within two lines of it, and not on the way up. */
-const whereIn = (el: Element, before: number) => {
+type Reading = { top: number; atEnd: boolean };
+/** Where the reader is after the list moved: only going up leaves its end, and within two lines of it they are there again. */
+const whereNow = (el: Element, before: Reading): Reading => {
   const left = el.scrollHeight - el.scrollTop - el.clientHeight;
-  return { top: el.scrollTop, atEnd: left < 2 || (left < 48 && el.scrollTop >= before) };
+  return { top: el.scrollTop, atEnd: left < 2 || (el.scrollTop >= before.top && (before.atEnd || left < 48)) };
 };
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"; // --ease-out, for WAAPI
 /** After these the question goes back into the field, to send it again. */
@@ -103,7 +104,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
   const box = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const reading = useRef({ top: 0, atEnd: true }); // at its end the newest text stays in view
+  const reading = useRef<Reading>({ top: 0, atEnd: true }); // at its end the newest text stays in view
   const panel = useRef<HTMLElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number; v: number } | null>(null);
   const events = useRef(onEvent); // a turn outlives renders: it reports to the page's newest handler
@@ -127,7 +128,12 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
   }, [signedOut]);
   // The list follows a new answer, and a window that gets lower (a phone's keyboard), only while the reader is at its end.
   const follow = () => {
-    if (reading.current.atEnd) list.current?.scrollTo({ top: list.current.scrollHeight });
+    const el = list.current;
+    if (!el) return;
+    reading.current = whereNow(el, reading.current); // the event of the last move may still be on its way
+    if (!reading.current.atEnd) return;
+    el.scrollTo({ top: el.scrollHeight });
+    reading.current.top = el.scrollTop;
   };
   useEffect(() => {
     if (msgs.length) follow();
@@ -223,7 +229,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
       mine = { ...mine, ...change };
       setMsgs([...before, { role: "user", content }, mine]);
     };
-    reading.current.atEnd = true;
+    reading.current = { top: 0, atEnd: true };
     show({});
     setDraft("");
     setBusy(true);
@@ -316,7 +322,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
             </button>
           </div>
         </header>
-        <div ref={list} onScroll={(e) => (reading.current = whereIn(e.currentTarget, reading.current.top))} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pt-3 pb-4 lg:px-6">
+        <div ref={list} onScroll={(e) => (reading.current = whereNow(e.currentTarget, reading.current))} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pt-3 pb-4 lg:px-6">
           {signedOut ? (
             <div className="flex flex-col items-start gap-4">
               <p>{s.signedOut}</p>

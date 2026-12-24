@@ -8,6 +8,7 @@ order of `Period` is the order inside an academic year.
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 from functools import total_ordering
 
@@ -150,6 +151,16 @@ def parse_academic_year(raw: str) -> int | None:
     if end < 100:
         end += start - start % 100
     return start if end == start + 1 else None
+
+
+def next_term(day: date) -> Term:
+    """The first term that has not begun on ``day``. A period begins on the first of its month:
+    September, January, February, June, July and August (as the planner page has it)."""
+    begins = {1: Period.SPRING, 5: Period.JUN, 6: Period.JUL, 7: Period.AUG, 8: Period.AUTUMN}
+    for month, period in begins.items():
+        if day.month <= month:
+            return Term(day.year, period)
+    return Term(day.year + 1, Period.JAN)
 
 
 def academic_year_terms(start_year: int) -> list[Term]:

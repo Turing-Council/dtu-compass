@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clearToast, type Message, toast } from "@/components/toast";
-import { canRedo, canUndo, commit, current, type Kept, type LocalPlan, MAX_PLANS, type Plan, planChoices, redo, type Store, undo } from "@/lib/plan";
+import { canRedo, canUndo, commit, current, type Kept, type LocalPlan, MAX_PLANS, type Plan, planChoices, redo, restore, type Store, undo } from "@/lib/plan";
 import { type Change, changedItem } from "@/lib/plan-changes";
 import type { Check } from "@/lib/plan-checks";
 import { stepText } from "@/lib/plan-history";
@@ -47,8 +47,9 @@ export type PlannerState = {
   /** Whether the courses of the plan could be loaded; `again` asks once more. */
   courseData: ReturnType<typeof useCourseInfo>["courseData"];
   // Changing it. `apply` shows what it did, with "Undo" (`said` of the change; nothing without). `say` speaks to screen
-  // readers through `said`, which the page draws in a live region.
+  // readers through `said`, which the page draws in a live region. `goBack` makes a copy of an earlier version the newest one.
   apply: (change: Change) => void;
+  goBack: (index: number, label: string, said: string) => void;
   edit: (fn: (p: Plan) => Plan, label: string) => void;
   setActive: (fn: (p: LocalPlan) => LocalPlan) => void;
   say: (text: string) => void;
@@ -64,8 +65,8 @@ export type PlannerState = {
   max: number;
   addPlan: ReturnType<typeof useAddPlan>["addPlan"];
   claimTitle: () => boolean;
-  /** Deletes the open plan, wherever it is stored. False when it is still there. */
-  deletePlan: () => Promise<Kept>;
+  /** Deletes the open plan, wherever it is stored: `id` says which one is meant, another one is never touched. False when it is still there. */
+  deletePlan: (id: string) => Promise<Kept>;
   // Saving. `online`: a number that goes up when the browser is back online. `local`: deleting one that is not open.
   store: Store;
   flags: StoreFlags;
@@ -77,7 +78,8 @@ export type PlannerState = {
   local: Pick<LocalPlans, "drop" | "saveAgain" | "seen">;
   account: (Account & { open: AccountPlans["open"] } & Pick<AccountPlans, "undoAssistant" | "dismissUndo" | "onAssistant" | "loadAccount" | "load" | "leave">) | null;
   // One open window. `back` gets the focus afterwards, else what had it when the window opened. `windowFocus` is the
-  // `finalFocus` of the window's dialog. A plan opened or added closes the window and moves no focus.
+  // `finalFocus` of the window's dialog. A plan opened or added closes the window and moves no focus. A window about a plan
+  // is null as soon as that plan is not the open one.
   window: PlanWindow | null;
   openWindow: (window: PlanWindow, back?: HTMLElement | null) => void;
   closeWindow: () => void;
@@ -91,9 +93,13 @@ export type PlannerState = {
 /** What opens over the page (and the guards around it that catch the Tab key). */
 const OVER_PAGE = "[role=dialog], [role=alertdialog], [role=menu], [data-base-ui-focus-guard]";
 
-/** The one open window and where the focus goes after it. `drop` closes it because another plan is on the screen. */
+/** The windows about the open plan. The others only add one. */
+const ofPlan = (w: PlanWindow) => w.kind !== "create" && w.kind !== "full";
+
+/** The one open window and where the focus goes after it. `drop` closes it because another plan is on the screen. `of`: the plan it was opened for. */
 function usePlanWindow() {
   const [shown, setShown] = useState<PlanWindow | null>(null);
+  const [of, setOf] = useState<string | null>(null);
   const back = useRef<HTMLElement | null>(null);
   const closed = useRef(false); // by closeWindow: the focus is still to be moved
   const dropped = useRef(false);
@@ -108,11 +114,12 @@ function usePlanWindow() {
     return () => document.removeEventListener("focusin", note);
   }, []);
 
-  function openWindow(next: PlanWindow, to?: HTMLElement | null) {
+  function openWindow(next: PlanWindow, plan: string | null, to?: HTMLElement | null) {
     const focused = document.activeElement === document.body ? null : (document.activeElement as HTMLElement | null); // <body> is nothing to go back to
     back.current = focusAfterWindow(shown ? back.current : null, to, focused?.closest(OVER_PAGE) ? onPage.current : focused);
     closed.current = dropped.current = false;
     setShown(next);
+    setOf(plan);
   }
   function closeWindow() {
     closed.current = true;
@@ -130,7 +137,7 @@ function usePlanWindow() {
   }, [shown]);
   const windowFocus = () => (dropped.current ? false : back.current?.isConnected ? back.current : true);
 
-  return { window: shown, openWindow, closeWindow, windowFocus, drop };
+  return { window: shown, of, forget: () => setShown(null), openWindow, closeWindow, windowFocus, drop };
 }
 
 /**
@@ -143,19 +150,22 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
   const prefix = locale === "da" ? "/da" : "";
   const tn = useCallback((t: string) => termName(t, locale), [locale]);
   const tin = useCallback((t: string) => termIn(t, locale), [locale]);
-  const { drop, ...windows } = usePlanWindow();
+  const windows = usePlanWindow();
   const place = usePlace();
 
   const online = useOnline();
   const connected = useConnected();
   const local = useLocalPlans(onReady);
   const { store, flags } = local;
-  const account = useAccountPlans({ s, mode, online, say, onOpened: drop });
+  const account = useAccountPlans({ s, mode, online, say, onOpened: windows.drop });
   const { acct, open, sync, dirty, load, loadAccount, leave } = account;
 
   const inBrowser = store?.plans.find((p) => p.id === store.active) ?? null;
   const active = open?.local ?? inBrowser;
   const plan = active ? current(active) : null;
+  // Another plan is open now (this one went in another tab): its window closes, and does not come back.
+  const stale = !!windows.window && ofPlan(windows.window) && windows.of !== active?.id;
+  if (stale) windows.forget();
   const { info, addInfo, courseData } = useCourseInfo(plan, online, locale);
   const { check, sharedKey, checkAgain } = usePlanCheck(plan, online, active?.id);
 
@@ -198,10 +208,10 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     place.setTerm(term); // on a phone only one semester shows: the one it is in
     aimFocus(() => (item.gone ? document.getElementById(semesterId(term)) : menuOf(item.id)) ?? planName());
   }
-  /** A change with its message. "Undo" takes back this change only: the message goes as soon as something else happens. */
-  function apply(change: Change) {
+  /** A change with its message. "Undo" takes back this change only: the message goes as soon as something else happens. `step`: another way to keep it. */
+  function apply(change: Change, step = (p: LocalPlan, at: number) => commit(p, change.edit(current(p)), change.label, at)) {
     const at = Date.now();
-    setActive((p) => commit(p, change.edit(current(p)), change.label, at));
+    setActive((p) => step(p, at));
     say(""); // the message speaks for itself; the last word of the region is old now
     if (!change.said || !active) return;
     const message: Message = {
@@ -212,8 +222,12 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     offer.current = { message, plan: active.id, at, label: change.label };
     toast(message);
   }
+  function goBack(index: number, label: string, said: string) {
+    const then = active?.versions[index]?.plan;
+    if (then) apply({ edit: () => then, label, said }, (p, at) => restore(p, index, label, at));
+  }
   useUndoKeys(() => travel(undo), () => travel(redo));
-  const { addPlan, claimTitle } = useAddPlan({ s, account, local, onAdded: drop });
+  const { addPlan, claimTitle } = useAddPlan({ s, account, local, onAdded: windows.drop });
 
   /** The switcher: a key from planChoices. */
   function pick(key: string) {
@@ -222,10 +236,11 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     account.close();
     local.activate(key);
   }
-  async function deletePlan() {
+  async function deletePlan(id: string) {
+    if (active?.id !== id) return false;
     if (open) return account.remove();
-    if (active) local.deletePlan(active.id);
-    return !!active;
+    local.deletePlan(id);
+    return true;
   }
 
   if (!store) return null;
@@ -247,7 +262,8 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     checkAgain,
     sharedKey,
     courseData,
-    apply,
+    apply: (change) => apply(change),
+    goBack,
     edit,
     setActive,
     say,
@@ -280,7 +296,10 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
       load,
       leave,
     },
-    ...windows,
+    window: stale ? null : windows.window,
+    openWindow: (next, back) => windows.openWindow(next, active?.id ?? null, back),
+    closeWindow: windows.closeWindow,
+    windowFocus: windows.windowFocus,
     place,
     showTerm: place.show,
   };

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useTransition } from "react";
 import { useLater } from "@/components/use-later";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { pressedFor, useFocusAfter } from "./focus-after";
 
 export type MenuLink = { href: string; label: string; /** Small and grey at the end of the row. */ end?: string; current: boolean };
 
@@ -20,6 +21,8 @@ export function TermMenu({ text, aria, title, links, closeLabel, loading, look, 
   const [pending, start] = useTransition();
   const button = useRef<HTMLButtonElement>(null);
   const router = useRouter();
+  const now = links.find((l) => l.current);
+  useFocusAfter(now && `${title} ${now.href}`, button);
   return (
     <>
       <button
@@ -52,6 +55,7 @@ export function TermMenu({ text, aria, title, links, closeLabel, loading, look, 
           align={align}
           onChoose={(href) => {
             menu.setOpen(false);
+            if (href !== now?.href) pressedFor(`${title} ${href}`);
             start(() => router.push(href, { scroll: !stay }));
           }}
         />

@@ -1,7 +1,7 @@
 // "Add to plan" on a course page (CRS-03): the semesters to choose from and what each would mean for the plan. A hint
 // before you add; the planner's own check (validate_plan) has the last word. Pure: no framework, no clock.
 import { HALVES } from "./format.ts";
-import { addTerms, current, defaultStart, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, type Store, undo } from "./plan.ts";
+import { comingTerms, current, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, type Store, undo } from "./plan.ts";
 import { type Info, itemTerms, semesterEcts, summary } from "./plan-view.ts";
 import { clashIn } from "./plan-week.ts";
 
@@ -9,14 +9,11 @@ import { clashIn } from "./plan-week.ts";
 export type Effect = { kind: "fits" | "over"; ects: number; goal: number } | { kind: "adds" } | { kind: "clash"; code: string; at: string | null };
 export type Choice = { term: string; effect: Effect | null };
 
-const YEARS = 2; // how far ahead
 const MOST = 4; // how many choices: the planner can move a course to any term
 
 /** The next terms the course runs in, never before the plan starts. When DTU does not say: the next autumns and springs. */
 export function termsToChoose(periods: readonly string[], now: Date, planStart?: string): string[] {
-  const coming = defaultStart(now);
-  const start = planStart && ordinal(planStart) > ordinal(coming) ? planStart : coming;
-  return Array.from({ length: YEARS * 6 }, (_, n) => addTerms(start, n))
+  return comingTerms(now, planStart)
     .filter((t) => (periods.length ? periods.includes(period(t)) : isMain(t)))
     .slice(0, MOST);
 }
@@ -46,9 +43,13 @@ function timeOf(key: string, days: readonly string[]): string {
   return `${days[day]} ${half === 2 ? "18–22" : HALVES[half]}`;
 }
 
-/** The store with the last change to `planId` taken back, or null when it was changed again since (then Undo would undo that). */
-export function takeBack(store: Store, planId: string, at: number): Store | null {
+/**
+ * The store with the last change to `planId` taken back, or null when it was changed again since (then Undo would undo
+ * that). `before`: the plan that was open before the change opened this one; it is opened again.
+ */
+export function takeBack(store: Store, planId: string, at: number, before?: string | null): Store | null {
   const local = store.plans.find((p) => p.id === planId);
   if (!local || local.cursor === 0 || local.versions[local.cursor].at !== at) return null;
-  return { ...store, plans: store.plans.map((p) => (p.id === planId ? undo(p) : p)) };
+  const back = before !== undefined && store.active === planId && (before === null || store.plans.some((p) => p.id === before));
+  return { ...store, active: back ? before : store.active, plans: store.plans.map((p) => (p.id === planId ? undo(p) : p)) };
 }
