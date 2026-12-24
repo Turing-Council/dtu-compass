@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Banner } from "@/components/banner";
+import { toast } from "@/components/toast";
 import { fill, type PlanMessage, planMessages, plural } from "@/lib/plan-text";
 import { usePlannerState } from "./planner-context";
 import { aimFocus, planName } from "./focus";
@@ -9,6 +10,9 @@ import { downloadPlan } from "./use-share";
 
 const LINK = "hit-pad min-h-6 rounded-xs text-left font-semibold underline underline-offset-4 hover:no-underline";
 const clock = (at: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(at);
+
+/** A last change that did not hold. */
+const LOST: PlanMessage["key"][] = ["notSaved", "notSavedAccount", "refused", "conflict", "signedOut", "gone"];
 
 /**
  * What the student must know about keeping this plan, over the plan (PLAN-01, UX-04): not saved, offline, changed
@@ -29,6 +33,18 @@ export function PlanMessages({ empty }: { empty?: boolean }) {
     aimFocus(planName);
   };
   const messages = planMessages(flags, sync, open?.a.id, connected);
+  // A change is made far down the page and these stand at its top: when one did not hold, the message at the bottom says it
+  // too, in place of "removed" with its "Undo".
+  const lost = messages.find((m) => LOST.includes(m.key))?.key;
+  const box = useRef<HTMLDivElement>(null);
+  const tell = useEffectEvent((key: string) => {
+    if ((box.current?.getBoundingClientRect().top ?? 0) < 0) toast({ kind: "problem", text: s[`b_${key}`] });
+  });
+  useEffect(() => {
+    if (!lost) return;
+    const timer = setTimeout(() => tell(lost), 500); // after the focus has found its place (focus.ts), which may scroll
+    return () => clearTimeout(timer);
+  }, [lost]);
   const download = plan && (
     <button type="button" className={LINK} onClick={() => downloadPlan(plan)}>
       {s.downloadPlan}
@@ -62,7 +78,7 @@ export function PlanMessages({ empty }: { empty?: boolean }) {
   // Undo only while the plan is still as the assistant left it: an edit since moves the version on.
   const undo = open?.undo && open.undo.at === open.a.version && !dirty ? open.undo : null;
   return (
-    <div role="status" aria-label={s.messages} className="flex flex-col gap-3 empty:hidden">
+    <div ref={box} role="status" aria-label={s.messages} className="flex flex-col gap-3 empty:hidden">
       {messages.map(({ key, tone }) => {
         const { text, action, other, onClose } = parts(key);
         return (

@@ -144,7 +144,7 @@ test.describe("semantics", () => {
     await templatePlan(page);
     await expect(card(page, "00700", A)).toContainText("Mon 8–12 is taken twice");
     await expect(checks(page).getByRole("status")).toContainText("2 problems"); // how many of each kind, in words
-    await expect(page.getByRole("img", { name: "Problem" }).first()).toBeVisible();
+    await expect(card(page, "00700", A).locator("p", { hasText: "is taken twice" }).locator("svg")).toBeVisible(); // a mark beside the words
     await page.getByRole("tab", { name: "Timetable" }).click();
     await expect(page.getByRole("table").first().getByRole("img", { name: "Problem" }).first()).toBeVisible(); // the week says it
   });

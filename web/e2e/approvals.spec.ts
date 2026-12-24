@@ -86,7 +86,7 @@ test("signed in: the account's plan opens in the planner with the agent's change
   // An agent changed the plan meanwhile: the next save is refused, and the plan is reloaded as the account has it.
   await page.route("**/api/v1/edit_plan", (r) => r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "version_conflict" }) }));
   await step(page, "00105", "Remove from plan");
-  await expect(page.getByText("This plan was changed somewhere else")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Messages" }).getByText("This plan was changed somewhere else")).toBeVisible();
   await expect(dots(page, "00105")).toBeVisible();
 });
 
@@ -97,9 +97,22 @@ test("signed out while a plan of the account is open: it can only be looked at a
   await page.route("**/api/v1/edit_plan", (r) => r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "auth_required" }) }));
   await step(page, "00105", "Remove from plan");
   const message = page.getByRole("status", { name: "Messages" });
-  await expect(message.getByText("You were signed out")).toBeVisible();
+  await expect(message.getByText("You were signed out")).toBeAttached();
+  await expect(page.getByText("Add your first course.")).toHaveCount(0); // nothing can be added now
   await expect(message.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fplan");
   await expect(message.getByRole("button", { name: "Download my plan" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Add course/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Share" })).toBeDisabled();
+});
+
+test("a change that did not hold says so where the student is: the banner is far up the page", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto("/plan");
+  await page.route("**/api/v1/edit_plan", (r) => r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "version_conflict" }) }));
+  await dots(page, "00105").scrollIntoViewIfNeeded();
+  await step(page, "00105", "Remove from plan");
+  const said = page.getByRole("region", { name: "Messages" });
+  await expect(said.getByText("This plan was changed somewhere else")).toBeInViewport();
+  await expect(said.getByRole("button", { name: "Undo" })).toHaveCount(0);
 });

@@ -356,12 +356,12 @@ test.describe("keeping the plan", () => {
       };
     });
     await step(page, "00102", "Remove from plan");
-    await expect(page.getByText("We couldn’t save your last change")).toBeVisible();
+    await expect(page.getByRole("status", { name: "Messages" }).getByText("We couldn’t save your last change")).toBeVisible();
     await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
     expect((await kept(page))[0].items).toHaveLength(6);
     await page.evaluate(() => Object.assign(window, { free: true }));
     await page.getByRole("status", { name: "Messages" }).getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByText("We couldn’t save your last change")).toHaveCount(0);
+    await expect(page.getByRole("status", { name: "Messages" }).getByText("We couldn’t save your last change")).toHaveCount(0);
     expect((await kept(page))[0].items).toHaveLength(5);
   });
 

@@ -259,6 +259,7 @@ function OpenPlan() {
           rules={rules}
           ects={{ planned: Math.round(planned * 10) / 10, passed, total, goal }}
           programme={!!plan.programme}
+          loading={loading}
           onSeeAll={rules ? () => setParts(true) : undefined}
           tabs={
             wide ? (
@@ -278,7 +279,7 @@ function OpenPlan() {
       )}
       <div className={`${PAGE} flex flex-col gap-4 pt-4 pb-(--page-end) lg:gap-6 lg:pt-6`}>
         <PlanMessages empty={isEmpty} />
-        {isEmpty && <p className="text-body text-muted-foreground">{s.firstCourse}</p>}
+        {isEmpty && canChange && <p className="text-body text-muted-foreground">{s.firstCourse}</p>}
         {loading ? (
           <div aria-busy="true" className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
             <p className="sr-only" role="status">
