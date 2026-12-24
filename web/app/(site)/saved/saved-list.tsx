@@ -6,12 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "@/components/banner";
 import { CompareBarIsland } from "@/components/compare-bar-island";
-import { Messages, say } from "@/components/compare/messages";
 import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
 import { usePlanCodes } from "@/components/compare/use-plan";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/skeleton";
 import { SortMenu } from "@/components/sort-menu";
+import { toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { toggleCompared, useCompared } from "@/components/use-compared";
 import { useLater } from "@/components/use-later";
@@ -101,7 +101,7 @@ export function SavedList({ s, sorting, bar, menuWords, pick, labels, prefix, lo
     return () => clearTimeout(timer);
   }, [items]);
 
-  const notSaved = () => say({ kind: "problem", text: `${s.blocked}. ${s.blockedText}` });
+  const notSaved = () => toast({ kind: "problem", text: `${s.blocked}. ${s.blockedText}` });
 
   function remove(code: string) {
     const at = before.current.indexOf(code);
@@ -109,7 +109,7 @@ export function SavedList({ s, sorting, bar, menuWords, pick, labels, prefix, lo
     focusNext.current = (items[i + 1] ?? items[i - 1])?.code ?? null;
     // The bookmark has removed it already; the menu has not.
     if (parseSaved(readSaved(() => localStorage)).codes.includes(code) && !setSavedHere(code, false)) return notSaved();
-    say({ kind: "done", text: fill(s.removed, { code }), action: { label: s.undo, onClick: () => void (putBackSavedHere(code, Math.max(at, 0)) || notSaved()) } });
+    toast({ kind: "done", text: fill(s.removed, { code }), action: { label: s.undo, onClick: () => void (putBackSavedHere(code, Math.max(at, 0)) || notSaved()) } });
   }
 
   function sort(next: SavedOrder) {
@@ -246,7 +246,6 @@ export function SavedList({ s, sorting, bar, menuWords, pick, labels, prefix, lo
       <CompareBarIsland s={bar} prefix={prefix} tag={tag} />
       {planPick.Part && <planPick.Part course={picking} onClose={() => setPicking(null)} s={pick} locale={locale} />}
       {planPick.problem}
-      <Messages label={pick.messages} />
     </Cards>
   );
 }

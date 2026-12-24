@@ -1,6 +1,6 @@
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { Toaster } from "@/components/toast";
+import { ToasterIsland } from "@/components/toaster-island";
 import { sourceDates } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 
@@ -15,7 +15,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
       </main>
       <SiteFooter dates={await sourceDates()} />
       {/* Messages after a press ("02451 added to Spring 2027 · Undo"), one region for every page here. */}
-      <Toaster label={t.messages} />
+      <ToasterIsland label={t.messages} />
     </>
   );
 }

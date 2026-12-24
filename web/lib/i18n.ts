@@ -581,7 +581,6 @@ const en = {
     compared: "In compare",
     compareCode: "Compare {code}",
     openOfficial: "Open on kurser.dtu.dk",
-    messages: "Messages",
     ask: "Ask about this course",
     report: {
       prompt: "Something wrong?",
@@ -676,7 +675,6 @@ const en = {
     newPlan: "Untitled plan",
     version: "+ {code} · {term}",
     created: "Created",
-    messages: "Messages",
   },
   // The bar at the bottom with the courses picked to compare (components/compare-bar.tsx), and what a press on "Compare" says.
   compareBar: {
@@ -838,7 +836,6 @@ const en = {
     unavailable: "We can’t find similar courses right now",
     unavailableHint: "Try again in a moment.",
     tryAgain: "Try again",
-    messages: "Messages",
   },
   plan: {
     title: "Study planner",
@@ -2685,7 +2682,6 @@ const da: Words = {
     compared: "Sammenlignes",
     compareCode: "Sammenlign {code}",
     openOfficial: "Åbn på kurser.dtu.dk",
-    messages: "Beskeder",
     ask: "Spørg om dette kursus",
     report: {
       prompt: "Er noget forkert?",
@@ -2777,7 +2773,6 @@ const da: Words = {
     newPlan: "Plan uden navn",
     version: "+ {code} · {term}",
     created: "Oprettet",
-    messages: "Beskeder",
   },
   compareBar: {
     title: "Sammenlign",
@@ -2931,7 +2926,6 @@ const da: Words = {
     unavailable: "Vi kan ikke finde lignende kurser lige nu",
     unavailableHint: "Prøv igen om lidt.",
     tryAgain: "Prøv igen",
-    messages: "Beskeder",
   },
   plan: {
     title: "Studieplanlægger",

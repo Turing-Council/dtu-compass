@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Banner } from "@/components/banner";
 import type { AddAt } from "@/components/compare/add-course";
-import { Messages } from "@/components/compare/messages";
 import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
 import { usePlanCodes } from "@/components/compare/use-plan";
 import type { SearchStrings } from "@/components/search-panel";
@@ -343,7 +342,6 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
       {addCourse.problem}
       {planPick.Part && <planPick.Part course={planning} onClose={() => setPlanning(null)} s={pick} locale={locale} />}
       {planPick.problem}
-      <Messages label={pick.messages} />
     </div>
   );
 }
