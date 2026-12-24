@@ -252,6 +252,22 @@
     outline-offset: 2px;
   }
 
+  /* ---- The Beta tag (components/beta-tag.tsx): its scale turns on to the next long tick, 15 px as in lib/beta.ts. It is a
+     piece of the compass, so it takes longer than the three durations. ---- */
+  .beta-scale {
+    transition: transform 700ms var(--ease-out);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .beta-button:focus-visible .beta-scale {
+      transform: translateX(15px);
+    }
+    @media (hover: hover) {
+      .beta-button:hover .beta-scale {
+        transform: translateX(15px);
+      }
+    }
+  }
+
   /* ---- T5 Reveal once (useInViewOnce): wipe in the reading direction, or bottom up for bars. A mask, not clip-path:
      Chromium's IntersectionObserver clips the target by its own clip-path, so a clipped element would never "enter". ---- */
   /* The mask exists only while hidden or wiping (not after), so it never clips focus rings, shadows or popovers. */

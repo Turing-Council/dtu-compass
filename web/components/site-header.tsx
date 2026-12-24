@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BetaButton } from "@/components/beta-tag";
 import { Logo } from "@/components/compass-mark";
 import { HeaderNav, HeaderStart, SavedLink, SearchButton } from "@/components/header-nav";
 import { LocaleSwitch } from "@/components/locale-switch";
@@ -21,9 +22,12 @@ export async function SiteHeader({ ownSearch }: { ownSearch?: boolean }) {
     <header className="border-b bg-card">
       <div className="mx-auto flex h-(--header-height) max-w-[calc(var(--container-content)+2*var(--gutter))] items-center pr-[calc(var(--gutter)-0.75rem)] pl-(--gutter) lg:gap-2 lg:pr-(--gutter)">
         <HeaderStart prefix={prefix} back={h.back} names={h.backTo}>
-          <Link href={href("/")} className="-m-1 flex shrink-0 rounded-md p-1">
-            <Logo />
-          </Link>
+          <div className="flex shrink-0 items-center gap-1.5 lg:gap-2.5">
+            <Link href={href("/")} className="-m-1 flex shrink-0 rounded-md p-1">
+              <Logo />
+            </Link>
+            <BetaButton i18n={i18n} />
+          </div>
         </HeaderStart>
         <HeaderNav label={h.nav} items={HEADER_SECTIONS.map((section) => ({ section, text: h[section] }))} prefix={prefix} />
         <div className="ml-auto" />

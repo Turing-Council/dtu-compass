@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
+import { BetaButton, BetaTag } from "@/components/beta-tag";
 import { CompassMark, Logo } from "@/components/compass-mark";
 import { CompassStills } from "@/components/compass/stills";
 import { MetricTile } from "@/components/metric-tile";
@@ -167,6 +168,17 @@ export default function StyleguidePage() {
           <Logo />
           <div className="scheme-dark rounded-lg bg-background px-5 py-4 text-foreground">
             <Logo on="footer" />
+          </div>
+        </div>
+        <div className="mt-6 flex flex-wrap items-center gap-4">
+          {(["scheme-light", "scheme-dark"] as const).map((scheme) => (
+            <div key={scheme} className={`${scheme} flex items-center gap-4 rounded-lg border bg-card px-5 py-2 text-foreground`}>
+              <BetaButton id={`beta-${scheme}`} i18n={EN} />
+              <BetaTag text={EN.t.beta.tag} />
+            </div>
+          ))}
+          <div className="scheme-dark rounded-lg bg-footer px-5 py-4 text-footer-strong">
+            <BetaTag text={EN.t.beta.tag} on="footer" />
           </div>
         </div>
         <p className="mt-4 max-w-2xl text-caption font-normal text-muted-foreground">

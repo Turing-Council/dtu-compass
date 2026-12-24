@@ -6,18 +6,19 @@ import type { ReactNode } from "react";
  * full method. A native `popover` opened by
  * its button, so it works on tap, with the keyboard (Esc closes, focus returns) and with screen
  * readers, and ships no client JS (PERF-03). Styles: `.info-popover` in globals.css.
- * `id` must be unique on the page.
+ * `id` must be unique on the page. `trigger` shows something else than the i on the button (the Beta tag), with its own size
+ * in `triggerClassName`.
  */
-export function InfoPopover({ id, label, aria, children }: { id: string; label: string; aria?: string; children: ReactNode }) {
+export function InfoPopover({ id, label, aria, trigger, triggerClassName, children }: { id: string; label: string; aria?: string; trigger?: ReactNode; triggerClassName?: string; children: ReactNode }) {
   return (
     <>
       <button
         type="button"
         popoverTarget={id}
         aria-label={aria ?? `What "${label}" means`}
-        className="-m-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+        className={`inline-flex shrink-0 items-center justify-center rounded-md ${trigger ? triggerClassName : "-m-2.5 size-11 text-muted-foreground hover:text-foreground"}`}
       >
-        <InfoIcon aria-hidden strokeWidth={1.75} className="size-4" />
+        {trigger ?? <InfoIcon aria-hidden strokeWidth={1.75} className="size-4" />}
       </button>
       <div
         id={id}

@@ -167,6 +167,7 @@ Pick a colour by its job, never by how it looks. Most hues have a solid (marks),
 - **Tags** are flat or lightly tinted, with a word. At most the tone changes: neutral, good, bad, warning.
 - **Fields** have a label. An error says what happened and what you can do.
 - **Icons:** Lucide, 24 px box, 1.75 px line. An icon alone has a name for screen readers.
+- **Beta tag:** a small plate cut from the ring of the big compass, with its scale and a red mark. It stands right of the logo in the header, where a press says what beta means, and in the footer. It goes away with the beta (`BETA` in `web/lib/beta.ts`).
 - **Bar for AI assistants:** a slim bar under the header with a row of logos, a round link and a cross.
 - **Assistant:** says exactly what it does ("Ask about this course"). A change it proposes waits for a press.
 - **Short messages** stand at the bottom, stay 6 seconds, longer while the pointer or focus is on them.
