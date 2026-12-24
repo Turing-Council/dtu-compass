@@ -212,6 +212,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 - **Flat inputs.** No nested unions. Alternatives are sibling optional fields with an "exactly one of" check, e.g. `plan_id` / `plan_json` / `plan_link`.
 - **Small op set.** `edit_plan` has 7 op types, each a flat object with a `type` field: `add`, `remove`, `update`, `set_meta`, `replace_items`, `set_thesis`, `remove_thesis`.
 - **Shared filter.** `CourseFilter` is one flat object shared by `search_courses`, `recommend_courses` and the web UI.
+- **Open outputs.** Published output schemas never say `additionalProperties: false`, because MCP clients keep the tool list they read when they connected and check every answer against it: adding a field to an answer doesn't break them, removing or renaming a required one does.
 
 **Entry points generated from the registry:**
 1. **MCP.**
@@ -453,7 +454,7 @@ publish   → write release rows (candidate) → embeddings for changed text →
   - Assume about 60% course and template pages, served by the CDN, so about 400 requests/s reach the api (CDN misses add a few server renders per second on `web`).
   - Of those, the semantic share (submitted free-text search, recommend with text, MCP `search_courses` in semantic mode) is assumed at ≤ 15%, so ≤ 60 per second. At an assumed 20–35 ms per int8 e5 inference on one thread for short queries (search capped at 128 tokens), that needs about 2 vCPU. Long recommender texts (capped at 256 tokens) may take 80–150 ms each, so the M1 load test includes them. This is the real CPU driver.
 - **Throughput.**
-  - The rest is in-memory reads, about 400–800 requests/s per vCPU with orjson.
+  - The rest is in-memory reads, at an estimated 400–800 requests/s per vCPU (not measured yet; the M1 load test will check it).
   - Planner polling hits only the version check (one indexed integer), visible tabs only, with back-off (§6). Plan reads, writes and version checks stay under 100 requests/s, so one Postgres (2 vCPU) with a 20-connection pool per replica is enough. Add PgBouncer only beyond 4 replicas.
 - **Memory.** Measured (issue #47, Linux api image, int8 e5-small): about 650 MB per worker, i.e. Python 50 MB + model and tokenizer 420 MB (the 250k-token tokenizer alone is 282 MB) + snapshot with vectors 150 MB, so about 1.3 GB for 2 workers on a node. With `all-MiniLM-L6-v2` it is about 250 MB per worker. The model loads only when the release's vectors come from it. To be re-measured under load in M1; ADR-004 is proposed until a maintainer confirms the memory trade-off.
 
