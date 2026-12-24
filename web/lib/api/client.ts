@@ -62,6 +62,7 @@ export const api = {
   // The planner (PLAN-01…07): stateless checks, links and starter templates; plans themselves stay in the browser.
   validatePlan: (body: Schemas["ValidatePlanIn"]) => unwrap(client.POST("/api/v1/validate_plan", { body })),
   makePlanLink: (body: Schemas["MakePlanLinkIn"]) => unwrap(client.POST("/api/v1/make_plan_link", { body })),
+  exportPlan: (body: Schemas["ExportPlanIn"]) => unwrap(client.POST("/api/v1/export_plan", { body })),
   listTemplates: (body: Schemas["ListTemplatesIn"]) => unwrap(client.POST("/api/v1/list_templates", { body })),
   getSharedPlan: (body: Schemas["GetSharedPlanIn"]) => unwrap(client.POST("/api/v1/get_shared_plan", { body })),
   // FDB-01: an anonymous data-issue report (the course page's "Report a data issue"); a 429 carries `retry_after_seconds`.

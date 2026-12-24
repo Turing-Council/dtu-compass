@@ -143,15 +143,19 @@ export function useAccountPlans({ s, mode, online, say, onOpened }: { s: S; mode
   const update = (fn: (p: LocalPlan) => LocalPlan) => setOpen((o) => o && { ...o, local: fn(o.local) });
   const close = () => setOpen(null);
 
-  /** Deletes the open account plan (delete_plan: the owner's own web call applies at once) and opens the next one. */
-  async function remove() {
-    if (!open) return;
+  /** Deletes the open account plan (delete_plan: the owner's own web call applies at once) and opens the next one. False when it is still there. */
+  async function remove(): Promise<boolean> {
+    if (!open) return false;
     const r = await call("/api/v1/delete_plan", { plan_id: open.a.id });
-    if (r.status !== 200 && r.status !== 404) return setSync({ id: null, state: "unavailable" });
+    if (r.status !== 200 && r.status !== 404) {
+      setSync({ id: null, state: "unavailable" });
+      return false;
+    }
     say(s.deleted); // only now: the hold itself said "Deleting…"
     setOpen(null);
     const plans = await loadAccount();
     if (plans?.[0]) await load(plans[0].plan_id);
+    return true;
   }
 
   return { acct, open, setOpen, sync, setSync, dirty, load, loadAccount, leave, update, close, remove, onAssistant, undoAssistant, dismissUndo };

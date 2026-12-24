@@ -18,7 +18,7 @@ const withGrades = (plan: Plan, from: Plan): Plan => ({
 
 /**
  * Adding a whole new plan (from a template, blank, an import or a link; ACC-01): to the account when signed in, else to
- * this browser. `addPlan(plan, label)` answers false when it could not be kept. `claimTitle()` is true once, on the
+ * this browser. `addPlan(plan, label, until)` answers false when it could not be kept (`until`: the last term to show, LocalPlan). `claimTitle()` is true once, on the
  * render after a plan was added, for the view to move focus to its name. `onAdded` closes the start view.
  */
 export function useAddPlan({ s, account, local: saved, onAdded }: { s: S; account: ReturnType<typeof useAccountPlans>; local: ReturnType<typeof useLocalPlans>; onAdded: () => void }) {
@@ -33,7 +33,7 @@ export function useAddPlan({ s, account, local: saved, onAdded }: { s: S; accoun
   };
 
   /** Signed in, a new plan goes to the account (create_plan, then any grades, as an import does) and opens. */
-  async function addToAccount(p: Plan, label: string): Promise<boolean> {
+  async function addToAccount(p: Plan, label: string, until?: string): Promise<boolean> {
     if (creating.current || !leave()) return false; // a second click while the first is on its way
     creating.current = true;
     try {
@@ -47,6 +47,7 @@ export function useAddPlan({ s, account, local: saved, onAdded }: { s: S; accoun
       await load(accountId);
       // The grades didn't make it: they wait on the open plan as an unsaved change and go with the next save.
       if (!done) setOpen((o) => (o?.a.id === accountId ? { ...o, local: commit(o.local, withGrades(current(o.local), p), label, Date.now()) } : o));
+      if (until) setOpen((o) => (o?.a.id === accountId ? { ...o, local: { ...o.local, until } } : o));
       return true;
     } finally {
       creating.current = false;
@@ -54,14 +55,14 @@ export function useAddPlan({ s, account, local: saved, onAdded }: { s: S; accoun
   }
 
   /** Adds a plan and saves it at once. False (and an error on screen) when the browser won't store it. */
-  function addPlan(p: Plan, label: string): boolean | Promise<boolean> {
-    if (acct) return addToAccount(p, label);
+  function addPlan(p: Plan, label: string, until?: string): boolean | Promise<boolean> {
+    if (acct) return addToAccount(p, label, until);
     if (!store || store.plans.length >= MAX_PLANS) return false;
     if (flags.frozen) {
       setFlags((f) => ({ ...f, addFailed: true }));
       return false;
     }
-    const local = newLocal(p, crypto.randomUUID(), label, Date.now());
+    const local = { ...newLocal(p, crypto.randomUUID(), label, Date.now()), until };
     const next = { ...store, active: local.id, plans: [...store.plans, local] };
     if (!saveStore(localStorage, next)) {
       setFlags((f) => ({ ...f, addFailed: true }));

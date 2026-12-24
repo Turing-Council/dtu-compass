@@ -33,7 +33,7 @@ export default function Planner({ s, w, a, locale, mode, programmes, onReady }: 
   );
 }
 
-/** Today's page, until the new one takes its place. "New plan" is the "create" window: it shows the start cards. */
+/** Today's page, until the new one takes its place. */
 function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "import" }) {
   const state = usePlannerState();
   const { s, locale, prefix, tn, programmes, active, plan, info, addInfo, check, sharedKey, edit, say, said, setActive, account, store, flags, sync, dirty, full, addPlan } = state;
@@ -87,7 +87,7 @@ function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "imp
   const assistant = as && account && <AssistantLauncher s={as} locale={locale} planId={open?.a.id} onEvent={account.onAssistant} />;
   // Signed in, "Get set up" (PLAN-08).
   const { steps } = setup;
-  const empty = !active || !plan || state.window?.kind === "create";
+  const empty = !active || !plan;
   // The card goes away (dismissed, or its last step done): focus moves to the plan, not to <body>.
   const toPlan = () => (area.current ?? document.getElementById("start-import"))?.focus();
   const setupCard = steps?.next && (
