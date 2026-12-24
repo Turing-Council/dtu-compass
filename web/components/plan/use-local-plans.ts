@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { backup, DELETED_KEY, forgetCourses, forgetDeleted, KEY, type LocalPlan, loadStore, mergeStore, parseStore, saveStore, type Store } from "@/lib/plan";
+import { askedPlan } from "@/lib/my-plans";
+import { forgetCourses, forgetDeleted, KEY, type LocalPlan, loadStore, mergeStore, parseStore, saveStore, type Store } from "@/lib/plan";
 import type { StoreFlags } from "@/lib/plan-text";
 import { browserStorage } from "./storage";
 
@@ -9,8 +10,8 @@ import { browserStorage } from "./storage";
  * The plans saved in this browser (PLAN-01): read after mount, saved on every change, following other tabs.
  * `store` is null until read; `onLoaded` (stable) is called in the same commit that sets it. `flags` say what went
  * wrong (lib/plan-text `StoreFlags`). `update` changes the active plan, `activate` picks another, `link` and `drop`
- * serve the account import, `discardBackup` keeps the store before something is dropped, `deletePlan` deletes one for good:
- * no copy stays. `saveAgain` tries a save that failed once more, `seen` puts the note about the other tab away.
+ * serve "Save to my account" (/plans), `deletePlan` deletes one for good: no copy stays. `saveAgain` tries a save that
+ * failed once more, `seen` puts the note about the other tab away.
  */
 export function useLocalPlans(onLoaded?: () => void) {
   const [store, setStore] = useState<Store | null>(null);
@@ -24,9 +25,11 @@ export function useLocalPlans(onLoaded?: () => void) {
   useEffect(() => {
     const { store: loaded, unreadable, newer } = loadStore(browserStorage());
     forgetDeleted(browserStorage());
+    const asked = askedPlan(location.hash); // from /plans
     // A semester added by hand that stayed empty goes when the page opens again. Without a programme it is the length
     // the student chose.
-    setStore({ ...loaded, plans: loaded.plans.map((p) => (p.until && p.versions[p.cursor].plan.programme ? { ...p, until: null } : p)) }); // eslint-disable-line react-hooks/set-state-in-effect
+    const plans = loaded.plans.map((p) => (p.until && p.versions[p.cursor].plan.programme ? { ...p, until: null } : p));
+    setStore({ ...loaded, plans, active: plans.some((p) => p.id === asked) ? asked : loaded.active }); // eslint-disable-line react-hooks/set-state-in-effect
     // Saved by a newer planner: read-only here (no saves at all), so that version's data survives this one.
     setFlags((f) => ({ ...f, unreadable: unreadable && !newer, frozen: newer, newer }));
     onLoaded?.();
@@ -75,7 +78,6 @@ export function useLocalPlans(onLoaded?: () => void) {
     forgetCourses(browserStorage(), without(id));
     setStore((st) => (st ? { ...st, plans: st.plans.filter((p) => p.id !== id), active: st.active === id ? (st.plans.find((p) => p.id !== id)?.id ?? null) : st.active } : st));
   };
-  const discardBackup = () => backup(browserStorage(), JSON.stringify(store), DELETED_KEY);
   function deletePlan(id: string) {
     if (!store) return;
     const plans = without(id);
@@ -85,5 +87,5 @@ export function useLocalPlans(onLoaded?: () => void) {
   const saveAgain = () => setTries((n) => n + 1);
   const seen = () => setFlags((f) => ({ ...f, otherTab: null }));
 
-  return { store, setStore, flags, setFlags, update, activate, link, drop, discardBackup, deletePlan, saveAgain, seen };
+  return { store, setStore, flags, setFlags, update, activate, link, drop, deletePlan, saveAgain, seen };
 }

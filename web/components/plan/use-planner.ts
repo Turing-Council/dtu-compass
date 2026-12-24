@@ -65,7 +65,7 @@ export type PlannerState = {
   claimTitle: () => boolean;
   /** Deletes the open plan, wherever it is stored. False when it is still there. */
   deletePlan: () => Promise<boolean>;
-  // Saving. `online`: a number that goes up when the browser is back online. `local`: what the account import needs.
+  // Saving. `online`: a number that goes up when the browser is back online. `local`: deleting one that is not open.
   store: Store;
   flags: StoreFlags;
   sync: Sync;
@@ -73,7 +73,7 @@ export type PlannerState = {
   online: number;
   /** Whether there is a connection right now */
   connected: boolean;
-  local: Pick<LocalPlans, "link" | "drop" | "discardBackup" | "saveAgain" | "seen">;
+  local: Pick<LocalPlans, "drop" | "saveAgain" | "seen">;
   account: (Account & { open: AccountPlans["open"] } & Pick<AccountPlans, "undoAssistant" | "dismissUndo" | "onAssistant" | "loadAccount" | "load" | "leave">) | null;
   // One open window. `back` gets the focus afterwards, else what had it when the window opened. `windowFocus` is the
   // `finalFocus` of the window's dialog. A plan opened or added closes the window and moves no focus.
@@ -237,7 +237,7 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     dirty,
     online,
     connected,
-    local: { link: local.link, drop: local.drop, discardBackup: local.discardBackup, saveAgain: local.saveAgain, seen: local.seen },
+    local: { drop: local.drop, saveAgain: local.saveAgain, seen: local.seen },
     account: acct && {
       ...acct,
       open,

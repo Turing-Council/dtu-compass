@@ -11,7 +11,7 @@ import { getI18n } from "@/lib/i18n-server";
 import { changed, chipsOf, waysOut } from "@/lib/search-filters";
 import { type Known, readKnownState, readState, searchHref, type SearchState } from "@/lib/search-params";
 import { alternates, pageMetadata } from "@/lib/seo";
-import { AssistantIsland } from "./assistant-island";
+import { AssistantIsland } from "@/components/assistant-island";
 import { Cards } from "./cards";
 import { confirmTeacher, countCourses, filterGroups, firstWord, type Found, leftOut, openTimes, popular, search, similar, speechOf } from "./data";
 import { SearchField } from "./field";

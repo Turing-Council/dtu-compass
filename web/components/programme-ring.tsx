@@ -15,6 +15,7 @@ type Arc = { key: string; ink: string; start: number; end: number; plannedEnd: n
  * the passed ECTS are solid, the planned ones striped and what is open is its colour at 30 %. Without rules it is one grey
  * ring. `status={false}`: a shared plan that does not say what is passed, so everything planned is solid. Colour is never
  * the only signal (UX-01): the picture has a name with all numbers, and `DegreeParts` beside it says them in words.
+ * `bare`: small and without the numbers, beside a text that has them (a row of /plans); a screen reader skips it.
  * `total` null: the length of the degree is not known; the ring then fills against `goal`.
  */
 export function ProgrammeRing({
@@ -24,6 +25,7 @@ export function ProgrammeRing({
   total,
   goal,
   status = true,
+  bare,
   s,
   locale,
   className = "",
@@ -34,6 +36,7 @@ export function ProgrammeRing({
   total: number | null;
   goal?: number;
   status?: boolean;
+  bare?: boolean;
   s: Record<string, string>;
   locale: string;
   className?: string;
@@ -43,8 +46,8 @@ export function ProgrammeRing({
   const arcs: Arc[] = ringArcs(cats, rules ? GAP : 0).map((a) => ({ ...a, key: a.kind, ink: rules ? PART_INK[a.kind] : "text-chart-normal", passedEnd: status ? a.passedEnd : a.plannedEnd }));
   const n = (v: number) => ects(v, locale)!;
   return (
-    <div className={`relative size-22 shrink-0 lg:size-32 ${className}`}>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={ringSummary(s, { rules, planned, passed, total, status }, locale)} className="size-full">
+    <div className={`relative shrink-0 ${bare ? "size-12 lg:size-14" : "size-22 lg:size-32"} ${className}`}>
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} {...(bare ? { "aria-hidden": true } : { role: "img", "aria-label": ringSummary(s, { rules, planned, passed, total, status }, locale) })} className="size-full">
         <defs>
           <pattern id={id} width="5.5" height="5.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="5.5" height="5.5" fill="#fff" />
@@ -64,17 +67,19 @@ export function ProgrammeRing({
           </g>
         ))}
       </svg>
-      <p aria-hidden className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
-        <span className="text-number-sm lg:text-number">{n(planned)}</span>
-        {total === null ? (
-          <span className="max-w-14 text-center text-tiny text-muted-foreground lg:max-w-16 lg:text-small lg:leading-4">{s.ectsPlanned}</span>
-        ) : (
-          <>
-            <span className="text-tiny text-muted-foreground lg:hidden">{say(s, "of", { n: n(total) })}</span>
-            <span className="hidden text-small text-muted-foreground lg:block">{say(s, "ofEcts", { n: n(total) })}</span>
-          </>
-        )}
-      </p>
+      {!bare && (
+        <p aria-hidden className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
+          <span className="text-number-sm lg:text-number">{n(planned)}</span>
+          {total === null ? (
+            <span className="max-w-14 text-center text-tiny text-muted-foreground lg:max-w-16 lg:text-small lg:leading-4">{s.ectsPlanned}</span>
+          ) : (
+            <>
+              <span className="text-tiny text-muted-foreground lg:hidden">{say(s, "of", { n: n(total) })}</span>
+              <span className="hidden text-small text-muted-foreground lg:block">{say(s, "ofEcts", { n: n(total) })}</span>
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 }

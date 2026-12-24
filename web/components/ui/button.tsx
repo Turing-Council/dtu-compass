@@ -17,6 +17,7 @@ function Button({
   icon,
   arrow,
   loading,
+  disabled,
   onClick,
   type,
   children,
@@ -29,7 +30,8 @@ function Button({
       // A press on a loading submit button must not send the form a second time.
       type={loading ? "button" : type}
       aria-busy={loading || undefined}
-      aria-disabled={loading || undefined}
+      disabled={disabled}
+      aria-disabled={loading || (disabled && props.focusableWhenDisabled) || undefined}
       onClick={loading ? undefined : onClick}
       {...props}
     >
