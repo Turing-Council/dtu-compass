@@ -19,7 +19,7 @@ test("search, then open a course page", async ({ page }) => {
   await expect(page).toHaveURL(/\/course\/00105$/);
   await expect(page).toHaveTitle("00105 Algorithms and Data Structures 1: grades and evaluations · DTU Compass");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algorithms and Data Structures 1");
-  await expect(page.getByText("812 responses").first()).toBeVisible();
+  await expect(page.getByText("812 answers").first()).toBeVisible();
   await expect(page.getByText(/\bn = [\d,.]+\s*$/)).toHaveCount(0); // every "n = …" names its unit
   await expect(page.getByRole("heading", { name: "Fits your week" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Before you start" })).toBeVisible();
