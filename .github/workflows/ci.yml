@@ -73,12 +73,12 @@ jobs:
       - uses: ./.github/actions/setup-web
       - run: just ${{ matrix.task }}
 
-  # Every shard builds the app itself: that takes less time than waiting for another job's build.
+  # Every part builds the app itself: that takes less time than waiting for another job's build.
   web-browser:
     strategy:
-      fail-fast: false # every shard reports, so one run shows all the errors
+      fail-fast: false # every part reports, so one run shows all the errors
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -88,11 +88,11 @@ jobs:
           (cd web && pnpm exec playwright install --only-shell chromium) &
           just build-web
           wait $!
-      - run: just test-web-e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - run: just test-web-e2e-part ${{ matrix.part }} ${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: browser-test-failures-${{ matrix.shard }}
+          name: browser-test-failures-${{ matrix.part }}
           path: web/test-results # a screenshot and the page's text for each failed test
           if-no-files-found: ignore
           retention-days: 7

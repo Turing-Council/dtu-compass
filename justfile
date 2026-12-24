@@ -124,3 +124,8 @@ smoke base_url:
 test-web-e2e *args:
     cd web && cp -R .next/static .next/standalone/.next/ && cp -R public .next/standalone/
     cd web && pnpm exec playwright install ${CI:+--only-shell} chromium && pnpm exec playwright test {{args}}
+
+# One of `parts` equal parts of the browser tests, counted from 0, as CI runs them. They are dealt out one by one: the slow ones stand next to each other.
+test-web-e2e-part part parts:
+    cd web && pnpm exec playwright test --list | grep " › " | awk 'NR % {{parts}} == {{part}}' > .next/e2e-part.txt
+    just test-web-e2e --test-list=.next/e2e-part.txt
