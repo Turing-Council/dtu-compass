@@ -116,3 +116,34 @@ test("Your account shows its rows also when the api names no council account pag
   await expect(page.getByRole("link", { name: "Download", exact: true })).toBeVisible();
   await expect(page.getByText("Disconnect AI assistants, or delete the council account itself.")).toHaveCount(0);
 });
+
+// The page for when the layout itself fails (app/global-error.tsx) draws its own document.
+test("Something went wrong: the site's fonts and the chosen theme", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+  await page.goto("/about");
+  // The menu is part of the layout and asks how wide the screen is: with that broken, the layout falls.
+  await page.evaluate(() => Object.assign(window, { matchMedia: () => { throw new Error("broken on purpose"); } }));
+  await page.getByRole("button", { name: "Menu" }).click();
+  const title = page.getByRole("heading", { name: "Something went wrong" });
+  await expect(title).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^outfit/i);
+  expect(await page.getByText("Nothing is wrong on your side.").evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^inter/i);
+});
+
+test("the header has no search field where the page has one: a page that does not exist", async ({ page }) => {
+  await page.goto("/nope");
+  await expect(page.getByRole("main").getByRole("searchbox")).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Search courses" })).toHaveCount(0);
+  await page.keyboard.press("Control+k"); // the shortcut works everywhere
+  await expect(page.getByRole("dialog", { name: "Search courses" })).toBeVisible();
+});
+
+test("the skip link is a button with room around its words", async ({ page }) => {
+  await page.goto("/about");
+  await page.keyboard.press("Tab");
+  const link = page.getByRole("link", { name: "Skip to content" });
+  await expect(link).toBeFocused();
+  expect(await link.evaluate((el) => getComputedStyle(el).padding)).toBe("8px 16px");
+});
