@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Signal } from "@/components/signal";
 import { Window } from "@/components/ui/dialog";
 import { type CategoryKind, type CategoryProgress, groupRule, type Requirements, ringCategories } from "@/lib/programme";
@@ -7,9 +8,11 @@ import { PartRow } from "./part-row";
 
 /**
  * "Parts of your degree": every part with its bar and its rules (PLAN-13), and "Find courses" for one that is not full:
- * `onFind` gets the part and the id of the rule (not on a plan to look at). The names of the rules are in English.
+ * `onFind` gets the part and the id of the rule (not on a plan to look at). Last come the rules we cannot check: a list to
+ * read, never met or not met (CAT-16). The names of the rules and that list are in English.
  */
 export function PartsWindow({ open, onClose, rules, onFind, s, locale }: { open: boolean; onClose: () => void; rules: Requirements; onFind?: (part: CategoryKind, rule?: string) => void; s: Record<string, string>; locale: string }) {
+  const check = useId();
   const parts = ringCategories(rules);
   const groups = parts.flatMap((part) => part.groups.map((g) => ({ part, g })));
   const find = (part: CategoryProgress, name: string, rule?: string) =>
@@ -58,14 +61,26 @@ export function PartsWindow({ open, onClose, rules, onFind, s, locale }: { open:
           </ul>
         </>
       )}
-      {rules.spec_url.startsWith("https://") && (
-        <p className="pt-4 text-detail text-muted-foreground">
+      <section aria-labelledby={check} className="flex flex-col gap-2 pt-6">
+        <h3 id={check} className="text-card-title">
+          {s.partsCheck}
+        </h3>
+        <p className="text-detail text-muted-foreground">
           {s.partsRest}{" "}
-          <a href={rules.spec_url} target="_blank" rel="noreferrer" className="hit-pad font-semibold text-link underline-offset-4 hover:underline">
-            {s.partsSpec}
-          </a>
+          {rules.spec_url.startsWith("https://") && (
+            <a href={rules.spec_url} target="_blank" rel="noreferrer" className="hit-pad font-semibold text-link underline-offset-4 hover:underline">
+              {s.partsSpec}
+            </a>
+          )}
         </p>
-      )}
+        {rules.notes_untrusted.length > 0 && (
+          <ul lang="en" className="flex list-disc flex-col gap-2 pl-5 text-small text-muted-foreground">
+            {rules.notes_untrusted.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        )}
+      </section>
     </Window>
   );
 }

@@ -309,6 +309,11 @@ test.describe("planner", () => {
     await expect(core).toContainText("Choose 2 of 3. 1 of 2 planned: 00101");
     await expect(core.getByRole("img", { name: "Not met" })).toBeVisible();
     await expect(window.getByRole("listitem").filter({ hasText: "Quantitative sustainability" }).getByRole("img", { name: "Met", exact: true })).toBeVisible();
+    // what the planner cannot check is said, never passed or failed (CAT-16)
+    const check = window.getByRole("region", { name: "Check yourself" });
+    await expect(check.getByRole("listitem")).toHaveText([/^Electives: any MSc course at DTU/, /^The project \(00105\) has to be approved/]);
+    await expect(check.getByRole("img")).toHaveCount(0);
+    await expect(check.getByRole("link", { name: "Read the programme specification" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(window).toBeHidden();
     await expect(all).toBeFocused();

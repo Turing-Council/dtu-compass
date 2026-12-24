@@ -454,7 +454,7 @@ function requirements(plan: PlanIn, active: Item[]): S["RequirementsOut"] | null
     categories: [cat("foundation", 10, foundation), cat("programme", 50, programme), { kind: "elective", required_ects: 30, planned_ects: free("planned") + Math.max(thesis - 30, 0), passed_ects: free("passed"), groups: [] }, { ...cat("thesis", 30, []), planned_ects: Math.min(thesis, 30) }],
     item_category: counted.map((i) => ({ item_id: i.item_id, category: inGroups.get(i.code) ?? "elective" })),
     not_counted: active.filter((i) => !counted.includes(i)).map((i) => i.item_id),
-    notes_untrusted: [],
+    notes_untrusted: ["Electives: any MSc course at DTU. Up to 10 ECTS may be bachelor-level courses.", "The project (00105) has to be approved by the head of studies."],
   };
 }
 
