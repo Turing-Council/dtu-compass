@@ -19,8 +19,7 @@ Read `AGENTS.md`, `web/AGENTS.md` (this Next.js differs from older ones) and the
 | [`2026-12-23-danish-words.json`](2026-12-23-danish-words.json) | The Danish words on the screens, for `lib/i18n.ts`. An AI wrote them |
 | This file | What the others do not say |
 
-Every screen note starts with when it ships: **Launch**, **Launch if there is time** or **After launch**. Notes on the thesis
-add that the server has to learn it first: that part is written on the code branch (part 7).
+Every screen note starts with when it ships: **Launch**, **Launch if there is time** or **After launch**.
 
 How to read a Figma part:
 
@@ -184,7 +183,7 @@ These stay:
 - `components/programme-ring.tsx`: the donut stays, in colour (part 11). Solid is passed, hatched is planned. It takes the new
   `cat-*` colours.
 - `components/mcp-banner.tsx`: the bar under the header keeps today's look, with the row of logos that lift one by one, the round
-  link and the cross. Only colours and fonts change.
+  link and the cross. Only colours and fonts change. It stands on Home only (today it is on every page).
 
 ## 4. Old names to new names
 

@@ -19,7 +19,7 @@ await page("Your page");          // makes the page the first time
 await frame.screenshot({ scale: 0.5 });
 return done({ ids: [frame.id] }); // { made, warn, ids }
 ```
-The finished pages are lined up by `layout.js`: sections by topic, notes above their screens. After you add or remove a screen, run it with every screen of the page in its section. `X.tidy()` is only for a new page. It would undo the order of a finished one.
+The finished pages are lined up by `layout.js`: sections by topic, notes above their screens. After you add or remove a screen, or make a note longer, run `L.again()`: it keeps the sections as they stand. `L.run([…])` puts every screen of the page into the sections you name. `X.tidy()` is only for a new page. It would undo the order of a finished one.
 A script that fails is undone completely: fix it and run it again. Do not send two scripts for the same page at once. At most 5 screenshots per call. Under 50,000 characters of code.
 
 `await help()` lists every component. `await help("Course card", "Button/Primary/lg")` gives size, properties, plain text layers and nested parts of the default variant, or of the variant whose name holds those words. **Call it for each component before you use it the first time.** Do not guess names.

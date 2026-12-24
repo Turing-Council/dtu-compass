@@ -11,14 +11,13 @@ const address = (note) => {
   return (rest.match(/^\/search\?q=[^·]*?(?= ·)|^\/\S*/)?.[0] ?? "").replace(/[.,]+$/, "");
 };
 const NONE = "opens on top of a page";
-// The thesis is for launch, but the server has to learn it first.
-const when = (note) => (/^Launch, the thesis needs work on the server/.test(note) ? "Launch, after work on the server" : note.match(TAG)?.[1] ?? "?");
+const when = (note) => note.match(TAG)?.[1] ?? "?";
 // This repo is public: the map gives layer ids, never the address of our file.
 const link = (id) => "`" + id + "`", esc = (s) => s.replace(/\|/g, " / ");
 const order = ["Find courses", "Course page", "Compare and saved", "Planner", "Info pages", "Account and assistant"];
 let out = `# Figma map: screens and components
 
-Made from the Figma file by script on 23 December 2026. Read [the code handoff notes](2026-12-23-code-handoff.md) first.
+Made from the Figma file by script on 24 December 2026. Read [the code handoff notes](2026-12-23-code-handoff.md) first.
 How to open one: ask the team for the address of our Figma file, then put \`?node-id=\` and the number after it
 (\`106:14695\` becomes \`?node-id=106-14695\`).
 Every screen has a note above it in Figma: what happens on a press, what is saved, what a screen reader hears.
@@ -40,7 +39,7 @@ for (const p of order) {
 }
 for (const p of ["Danish and small screens", "Dark"]) {
   const s = screens[p]; total += s.rows.length;
-  out += `### ${p} (${s.rows.length} screens, page ${link(s.pageId)})\n\nCopies of screens above, to check long words, narrow windows and dark colours. Nothing new to build.\n\n| Screen | Layer | Shown as |\n|---|---|---|\n`;
+  out += `### ${p} (${s.rows.length} screens, page ${link(s.pageId)})\n\n${p === "Dark" ? "Copies of the main screens in the dark theme. Same parts, same words: only the colours of the variables change." : "Copies of screens above, to check long words and narrow windows. Nothing new to build."}\n\n| Screen | Layer | ${p === "Dark" ? "Page" : "Shown as"} |\n|---|---|---|\n`;
   for (const [sec, name, id] of s.rows) out += `| ${name} | ${link(id)} | ${sec} |\n`;
   out += "\n";
 }

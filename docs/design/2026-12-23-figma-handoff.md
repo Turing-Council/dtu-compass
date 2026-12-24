@@ -27,30 +27,28 @@ To change the Figma file, read [`figma-work/README.md`](figma-work/README.md) (t
 - [x] Inventory our file (3 pages) and the app (routes, states, components)
 - [x] Gap list, double-checked by an independent subagent (below)
 - [x] Foundations: semantic variables, spacing, radius, text and shadow styles with code names
-- [x] Shared components (132 components, 65 icons)
-- [x] Missing pages and states, built only from the components (304 screens, every one with a note)
+- [x] Shared components (132 components, 67 icons)
+- [x] Missing pages and states, built only from the components (298 screens, 27 more in Danish or on small screens, 44 in
+      the dark theme, every one with a note)
 - [x] Colour palettes page (5 palettes, light and dark)
-- [x] Independent review and fixes (3 reviewers, 104 findings; then 4 fresh reviewers over all pages, all findings fixed)
+- [x] Independent review and fixes (3 reviewers, 104 findings; then 4 fresh reviewers over all pages; then 2 more after the
+      decisions, 67 findings; all repaired or decided)
 - [x] App icons and share images
-- [x] Pages Start here and Dark, click-through prototype (54 screens on a computer, 61 on a phone, 9 starting points)
+- [x] Pages Start here and Dark, click-through prototype (83 screens on a computer, 84 on a phone, 11 starting points)
 - [x] Check at 320 px and 1024 px, check with Danish and long names
 - [x] Code handoff notes, colour and size file, Danish words, map of all screens and parts
-- [x] Clean up: page order, delete "zz Build tools", save a version ("Ready to build, 23 December 2026")
+- [x] Clean up: page order, delete "zz Build tools", save a version ("Ready to build, with all decisions, 24 December 2026")
 
 ## Still open
 
 - [x] Decisions taken on 23 December 2026, all in part 11 of the [code handoff notes](2026-12-23-code-handoff.md)
-- [ ] Put the decisions into the Figma file:
-  - [ ] Library: donut in the plan head, two switches in Share, new rows in the sort menu and the course menu, parts for
-        "Courses like these", AI bar in today's look, Theme row and account menus at launch, new "usual" values
-  - [ ] The Gimbal in place of the drawn compass, light and dark, computer and phone
-  - [ ] Screens: "Courses like these" with its states, Share, planner, account and assistant marked Launch, Danish, click-through
-  - [ ] Dark: all main screens
-  - [ ] Start here: the table When and the board Open questions
-  - [ ] Check by someone who did not build it, new map, new version
+- [x] The decisions are in the Figma file: the Gimbal on Home, the donut in My plan, "Courses like these", new rows in the sort
+      and course menus, two switches in Share, sign-in and assistant at launch, the thesis, the dark theme on all main screens,
+      Danish copies, the click-through and the page Start here. Checked again by two helpers who built nothing of it
 - [ ] A person checks the privacy text, the answer to "Does it track me?" and the words about shared links.
 - [ ] Someone who speaks Danish reads [the Danish words](2026-12-23-danish-words.json).
-- [ ] Try the click-through on a real phone. Nothing was tried on one.
+- [ ] Try the click-through by hand and on a real phone. A script checked that every link leads somewhere and that every screen
+      can be left again. Nobody has played it.
 - [ ] Before the merge: delete `figma-work/`.
 
 ## What was missing (checked twice, 23 Dec 2026)

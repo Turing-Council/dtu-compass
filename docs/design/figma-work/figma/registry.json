@@ -84,7 +84,7 @@
 "Nav link": "74:601",
 "Header link": "74:621",
 "Header": "74:936",
-"AI bar": "74:941",
+"AI bar": "213:137746",
 "Footer": "74:1040",
 "Tab": "74:1057",
 "Top bar": "74:1101",
@@ -133,7 +133,6 @@
 "Needle card": "84:1573",
 "Search panel": "84:1817",
 "Save status": "86:1626",
-"Plan progress": "86:1786",
 "Degree parts": "86:1865",
 "Semester head": "86:1902",
 "Degree edge": "86:1912",
@@ -195,5 +194,8 @@
 "Workload card": "144:8637",
 "Prerequisite group": "144:8716",
 "Week so far": "145:8053",
-"Add courses": "145:10533"
+"Add courses": "145:10533",
+"Icon/thumbs-up": "211:161499",
+"Icon/thumbs-down": "211:161508",
+"Programme ring": "86:1786"
 }

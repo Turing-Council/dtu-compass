@@ -1,6 +1,7 @@
 // Lines up a finished page: sections by topic, notes above their screens, room for everything.
 // const L = await new F("figma", <this text>)(figma); await figma.setCurrentPageAsync(page);
 // return await L.run([["Desktop, results", [screen ids]], ["Phone, results", [ids]], …]); every screen of the page once.
+// A page that already stands in its sections, after a screen or a longer note was added: return await L.again();
 const R=Math.round;
 const run=async(groups)=>{
   const page=figma.currentPage, log=[]; const ids=groups.flatMap(g=>g[1]); const dup=ids.filter((x,i)=>ids.indexOf(x)!==i); if(dup.length) throw new Error("twice "+dup);
@@ -21,4 +22,5 @@ const run=async(groups)=>{
   for(const s of [...keep].reverse()) page.appendChild(s);
   return log;
 };
-return { run };
+const again=async()=>{ const p=figma.currentPage; return run(p.children.filter(s=>s.type==="SECTION").sort((a,b)=>a.y-b.y).map(s=>[s.name,s.children.filter(c=>c.type!=="TEXT").sort((a,b)=>Math.abs(a.y-b.y)>60?a.y-b.y:a.x-b.x).map(c=>c.id)])); };
+return { run, again };
