@@ -4,10 +4,10 @@ import { MARK } from "@/lib/brand";
  * The DTU Compass mark (#26): a ring and a needle, the red half points up and right. Inline, so it takes the colours of
  * the theme: the ring and the dark half are the text colour, the red half is `primary`, or `footer-accent` in the dark
  * footer (`on="footer"`). Icon files are drawn from the same shapes (scripts/brand-icons.mjs).
- * Decorative by default; pass `title` when the mark stands alone as a link or image. No `cn` here: the error boundaries ship
+ * Decorative by default (`needleClassName` moves the needle on the 404 page); pass `title` when the mark stands alone as a link or image. No `cn` here: the error boundaries ship
  * this to every route (PERF-03).
  */
-export function CompassMark({ on = "page", title, className = "size-8" }: { on?: "page" | "footer"; title?: string; className?: string }) {
+export function CompassMark({ on = "page", title, className = "size-8", needleClassName }: { on?: "page" | "footer"; title?: string; className?: string; needleClassName?: string }) {
   return (
     <svg
       viewBox={`0 0 ${MARK.box} ${MARK.box}`}
@@ -17,8 +17,10 @@ export function CompassMark({ on = "page", title, className = "size-8" }: { on?:
     >
       {title && <title>{title}</title>}
       <circle cx="16" cy="16" r={MARK.ring.r} fill="none" stroke="currentColor" strokeWidth={MARK.ring.width} />
-      <path d={MARK.red} className={on === "footer" ? "fill-footer-accent" : "fill-primary"} />
-      <path d={MARK.dark} fill="currentColor" />
+      <g className={needleClassName}>
+        <path d={MARK.red} className={on === "footer" ? "fill-footer-accent" : "fill-primary"} />
+        <path d={MARK.dark} fill="currentColor" />
+      </g>
     </svg>
   );
 }
