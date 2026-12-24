@@ -11,7 +11,7 @@ import { groupsText } from "@/lib/plan-rows";
 import { fill, plural } from "@/lib/plan-text";
 import { CheckRow, FixOption, ShortCheckRow } from "./check-row";
 import { useOpenPlan, usePlannerState } from "./planner-context";
-import type { CheckRows } from "./use-check-rows";
+import { actionKey, type CheckRows } from "./use-check-rows";
 
 const LINK = "hit-pad min-h-6 rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline";
 const MOST = 4; // rows before "Show all"
@@ -38,7 +38,7 @@ export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks:
   const invalid = check.state === "invalid";
   const Item = wide ? CheckRow : ShortCheckRow;
 
-  const row = (r: Row) => (wide ? <CheckRow key={r.key} data-check={r.key} kind={r.kind} title={r.title} text={r.text}>{mine && r.actions.length > 0 && r.actions.map((a) => checks.button(r, a))}</CheckRow> : <ShortCheckRow key={r.key} data-check={r.key} kind={r.kind} title={r.title} onOpen={() => onOpen(r)} />);
+  const row = (r: Row) => (wide ? <CheckRow key={r.key} data-check={r.key} kind={r.kind} title={r.title} text={r.text}>{mine && r.actions.length > 0 && r.actions.map((a, n) => checks.button(r, a, { n }))}</CheckRow> : <ShortCheckRow key={r.key} data-check={r.key} kind={r.kind} title={r.title} onOpen={() => onOpen(r)} />);
   const toggles = (
     <>
       {hidden > 0 && (
@@ -132,8 +132,8 @@ export function ProblemCard({ row, checks, mine, onOther }: { row: Row; checks: 
       </div>
       {mine && (out.length > 0 || row.fixes) && (
         <div className="flex gap-2 p-3">
-          {out.map((a) => (
-            <Button key={a.label} variant="secondary" className={look} onClick={() => checks.run(row, a)}>
+          {out.map((a, n) => (
+            <Button key={actionKey(a, n)} variant="secondary" className={look} onClick={() => checks.run(row, a)}>
               {a.label}
             </Button>
           ))}
@@ -157,10 +157,10 @@ function Fixes({ row, checks, onDone }: { row: Row; checks: CheckRows; onDone?: 
     <>
       <div className="-mx-2.5 flex flex-col">
         {options.map(
-          (a) =>
+          (a, n) =>
             a.kind === "change" && (
               <FixOption
-                key={a.label}
+                key={actionKey(a, n)}
                 icon={a.icon}
                 label={a.label}
                 detail={a.detail}
@@ -206,7 +206,7 @@ export function CheckSheet({ row, open, onClose, checks, mine }: { row: Row | nu
         first && (
           <WindowFooter>
             {checks.button(row, first, { primary: true, onDone: onClose })}
-            {rest.map((a) => checks.button(row, a, { onDone: onClose }))}
+            {rest.map((a, n) => checks.button(row, a, { n: n + 1, onDone: onClose }))}
           </WindowFooter>
         )
       }

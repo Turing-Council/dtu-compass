@@ -128,3 +128,20 @@ test("the courses of a semester that can move: its three weeks too, failed ones 
   const p = { ...plan, items: [item("a", "1", "2027-autumn"), item("b", "2", "2028-jan"), item("c", "3", "2027-autumn", "failed"), item("d", "4", "2028-spring")] };
   assert.deepEqual(movable(p, "2027-autumn").map((i) => i.code), ["1", "2"]);
 });
+
+test("no fix into a semester that is over or before the plan starts, whatever the server says", () => {
+  const to = (start_term, p = plan) => labels(rows([{ ...clash, fix_ops: [{ type: "update", item_id: "b", start_term }] }], { p })[0]);
+  assert.deepEqual(to("2026-spring"), ["Remove 02561"]); // over
+  assert.deepEqual(to("2027-jan", { ...plan, start_term: "2027-spring" }), ["Remove 02561"]); // before the start
+  assert.deepEqual(to("2027-spring", { ...plan, start_term: "2027-spring" }), ["Move 02561 to spring 2027", "Remove 02561"]);
+  const needs = issue("mandatory_prereq_missing", "error", { item_id: "b", codes: ["02561"], term: "2027-autumn", missing_any_of: ["02105"], fix_ops: [{ type: "add", code: "02105", start_term: "2026-spring" }] });
+  assert.deepEqual(labels(rows([needs])[0]), ["Remove 02561"]);
+});
+
+test("a finding keeps its key when another one goes, and no two have the same", () => {
+  const unknown = issue("unknown_course", "error", { item_id: "c", codes: ["02582"], term: "2026-autumn" });
+  const [alone] = rows([clash]);
+  const both = rows([unknown, clash, clash]);
+  assert.equal(both.filter((r) => r.key === alone.key).length, 1);
+  assert.equal(new Set(both.map((r) => r.key)).size, 3);
+});

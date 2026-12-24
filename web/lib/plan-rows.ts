@@ -4,9 +4,9 @@ import type { Issue } from "../app/(site)/plan/actions.ts";
 import { slotCell, slotTime } from "./format.ts";
 import { addCourseChange, type Change, moveChange, removeChange } from "./plan-changes.ts";
 import { capital, dayNames, ectsText, fill, type Locale, type S, termIn, termName } from "./plan-text.ts";
-import type { Info } from "./plan-view.ts";
+import { type Info, teachingOver } from "./plan-view.ts";
 import { listText } from "./plan-words.ts";
-import { isMain, type Item, ordinal, type Plan, semesterOf, termAt, type Version } from "./plan.ts";
+import { type FixOp, isMain, type Item, ordinal, type Plan, semesterOf, termAt, type Version } from "./plan.ts";
 import { intakeOf } from "./programme.ts";
 
 /** `change` edits the plan; the others open something: "Add courses" (`term`), the menus with where to move, a link. */
@@ -48,6 +48,9 @@ export function groupsText(groups: string[][], s: S, locale: Locale): string {
 /** "I've taken them" is kept per group of courses, so "02105 or 02326" never says which of them it was. */
 export const groupKey = (codes: string[]) => codes.join("|");
 
+/** The server does not know the day: a step into a semester that is over, or before the plan starts, is no way out. */
+const usable = (ops: FixOp[], { plan, now }: RowContext) => ops.filter((o) => !o.start_term || (!teachingOver(o.start_term, now) && ordinal(o.start_term) >= ordinal(plan.start_term)));
+
 /** What can be done with one item, as rows and buttons. */
 function itemActions({ s, locale, plan, info, terms, now, versions }: RowContext) {
   const tn = (t: string) => termName(t, locale);
@@ -69,8 +72,8 @@ function itemActions({ s, locale, plan, info, terms, now, versions }: RowContext
   return {
     ...act,
     /** The server's own fix, one button per step. */
-    fixes: (issue: Issue): RowAction[] =>
-      issue.fix_ops.flatMap((o) => {
+    fixes: (ops: FixOp[]): RowAction[] =>
+      ops.flatMap((o) => {
         const item = plan.items.find((i) => i.item_id === o.item_id);
         if (o.type === "add" && o.code && o.start_term) return [act.add(o.code, o.start_term)];
         if (!item) return [];
@@ -80,7 +83,7 @@ function itemActions({ s, locale, plan, info, terms, now, versions }: RowContext
   };
 }
 
-function issueRow(i: Issue, n: number, ctx: RowContext): CheckRow {
+function issueRow(i: Issue, ctx: RowContext): CheckRow {
   const { s, locale, plan, info, terms } = ctx;
   const act = itemActions(ctx);
   const inside = (t: string) => termIn(t, locale);
@@ -91,9 +94,10 @@ function issueRow(i: Issue, n: number, ctx: RowContext): CheckRow {
   const term = i.term ?? item?.start_term ?? null;
   const at = term ? inside(term) : "";
   const both = listText(i.codes, locale);
-  const fixes = act.fixes(i);
+  const ops = usable(i.fix_ops, ctx);
+  const fixes = act.fixes(ops);
   const row = (title: string, text: string, actions: RowAction[], short: { title?: string; text?: string } = {}): CheckRow => ({
-    key: `${i.code} ${i.item_id ?? ""} ${i.related.join()} ${i.term ?? ""} ${groupKey(i.missing_any_of)} ${n}`,
+    key: `${i.code} ${i.item_id ?? ""} ${i.related.join()} ${i.term ?? ""} ${groupKey(i.missing_any_of)}`,
     kind: KINDS[i.severity],
     title,
     text,
@@ -103,7 +107,7 @@ function issueRow(i: Issue, n: number, ctx: RowContext): CheckRow {
   });
   /** A clash: the move first when there is one, then taking that course out; all the ways in `fixes`. */
   const clash = (title: string, short: string, text: string, shortText = text, lead = short, why = shortText): CheckRow => {
-    const mover = fixes.length ? (plan.items.find((x) => x.item_id === i.fix_ops[0].item_id) ?? item) : (item ?? related[0]);
+    const mover = fixes.length ? (plan.items.find((x) => x.item_id === ops[0].item_id) ?? item) : (item ?? related[0]);
     const all = [mover, ...[item, ...related].filter((x) => x !== mover)].flatMap((x) => x ?? []);
     return {
       ...row(title, text, [...fixes, ...(mover ? [act.remove(mover)] : [])], { title: short, text: shortText }),
@@ -128,7 +132,7 @@ function issueRow(i: Issue, n: number, ctx: RowContext): CheckRow {
       };
       const cell = i.slot ? slotCell(i.slot) : null;
       const lead = cell ? fill(s.takenTwice, { when: capital(`${dayNames(locale, true, true)[cell.day]} ${words(s, "halfNames")[cell.half]}`) }) : s.c_clashShort;
-      const move = i.fix_ops.find((o) => o.type === "update");
+      const move = ops.find((o) => o.type === "update");
       const mover = move && plan.items.find((x) => x.item_id === move.item_id);
       const runs = mover ? (info[mover.code]?.periods ?? []) : [];
       const longer = mover && move.start_term && terms.length > 0 && semesterOf(move.start_term) > semesterOf(terms.at(-1)!) && runs.length === 1;
@@ -210,7 +214,14 @@ export function planRows(issues: Issue[], taken: ReadonlySet<string>, ctx: RowCo
   const builds = issues.filter((i) => i.code === "recommended_prereq_missing");
   const ects = issues.filter((i) => i.code === "ects_off_target");
   const rest = issues.filter((i) => !builds.includes(i) && !ects.includes(i));
-  const rows = [...rest.map((i, n) => issueRow(i, n, ctx)), ...ectsRows(ects, ctx), ...buildsRows(builds, taken, ctx)];
+  const rows = [...rest.map((i) => issueRow(i, ctx)), ...ectsRows(ects, ctx), ...buildsRows(builds, taken, ctx)];
+  // The same finding twice would have the same key. Not its place among the rows: that changes when another one goes.
+  const seen = new Map<string, number>();
+  for (const r of rows) {
+    const n = seen.get(r.key) ?? 0;
+    seen.set(r.key, n + 1);
+    if (n) r.key += ` ${n}`;
+  }
   const when = (r: CheckRow) => (r.term ? ordinal(r.term) : Infinity);
   return rows.map((r, n) => [r, n] as const).sort(([a, x], [b, y]) => RANK[a.kind] - RANK[b.kind] || (when(a) === when(b) ? x - y : when(a) - when(b))).map(([r]) => r);
 }

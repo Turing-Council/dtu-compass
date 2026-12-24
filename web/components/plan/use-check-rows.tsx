@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Issue } from "@/app/(site)/plan/actions";
 import { type CheckRow, groupKey, planRows, type RowAction } from "@/lib/plan-rows";
@@ -11,6 +11,9 @@ import { semesterId } from "./plan-semesters";
 import { useOpenPlan, usePlannerState } from "./planner-context";
 import { usePlanTerms } from "./use-plan-terms";
 import { useTaken } from "./use-taken";
+
+/** What an action is among the others of its finding. Not its words: they change with a new answer ("to January 2029"), and the button would lose the focus. */
+export const actionKey = (action: RowAction, n: number) => `${n} ${action.kind} ${action.kind === "change" ? action.icon : ""}`;
 
 /** The first button of the first finding that is left, on the screen. */
 const nextCheck = () => [...document.querySelectorAll<HTMLElement>("[data-check] button, [data-check] a")].find((x) => x.checkVisibility());
@@ -31,6 +34,16 @@ export function useCheckRows(mine: boolean) {
   const hidden = solved && check.key === solved.of && sharedKey !== solved.of ? solved.row : null;
   const rows = planRows(issues, taken, { s, locale, plan, info, terms, now, versions: active.versions.slice(0, active.cursor + 1) }).filter((r) => r.key !== hidden);
 
+  // The next finding has the focus after a fix, and may be gone with the new answer: on to the one that is next then.
+  const waiting = useRef(false);
+  const answered = useEffectEvent(() => {
+    if (!waiting.current || check.key !== sharedKey) return;
+    waiting.current = false;
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost) aimFocus(() => nextCheck() ?? document.getElementById(semesterId(term)) ?? document.getElementById("plan-week"));
+  });
+  useEffect(() => answered(), [check.key]);
+
   /** Does it, and puts the focus on the next finding, or on the semester when none is left. */
   function run(row: CheckRow, action: RowAction) {
     if (action.kind === "add") return openWindow({ kind: "add", term: action.term });
@@ -39,6 +52,7 @@ export function useCheckRows(mine: boolean) {
       return aimFocus(() => document.querySelector<HTMLElement>(`[data-check="taken ${action.code}"] button`));
     }
     if (action.kind !== "change") return;
+    waiting.current = true;
     setSolved({ row: row.key, of: check.key });
     apply(action.change);
     const at = row.term ?? term;
@@ -46,22 +60,22 @@ export function useCheckRows(mine: boolean) {
     aimFocus(() => nextCheck() ?? document.getElementById(semesterId(at)) ?? document.getElementById("plan-week"));
   }
 
-  /** The button of an action. `wide`: as wide as the sheet it stands in. */
-  function button(row: CheckRow, action: RowAction, { primary, onDone }: { primary?: boolean; onDone?: () => void } = {}): ReactNode {
+  /** The button of an action, the `n`th of its finding. `primary`: as wide as the sheet it stands in. */
+  function button(row: CheckRow, action: RowAction, { n = 0, primary, onDone }: { n?: number; primary?: boolean; onDone?: () => void } = {}): ReactNode {
     const look = primary ? ({ className: "w-full" } as const) : ({ variant: "secondary", size: "sm" } as const);
     if (action.kind === "link")
       return (
-        <Button key={action.label} {...look} nativeButton={false} render={<a href={action.href} target="_blank" rel="noopener noreferrer" />}>
+        <Button key={actionKey(action, n)} {...look} nativeButton={false} render={<a href={action.href} target="_blank" rel="noopener noreferrer" />}>
           {action.label}
           <ArrowUpRight aria-hidden strokeWidth={1.75} />
           <span className="sr-only"> {s.newTab}</span>
         </Button>
       );
-    if (action.kind === "moveThesis") return <MoveThesis key={action.label} trigger={<Button {...look}>{action.label}</Button>} />;
-    if (action.kind === "moveCourse") return <MoveCourse key={action.label} term={action.term} trigger={<Button {...look}>{action.label}</Button>} />;
+    if (action.kind === "moveThesis") return <MoveThesis key={actionKey(action, n)} trigger={<Button {...look}>{action.label}</Button>} />;
+    if (action.kind === "moveCourse") return <MoveCourse key={actionKey(action, n)} term={action.term} trigger={<Button {...look}>{action.label}</Button>} />;
     return (
       <Button
-        key={action.label}
+        key={actionKey(action, n)}
         {...look}
         onClick={() => {
           onDone?.();
