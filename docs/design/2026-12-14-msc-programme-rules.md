@@ -95,6 +95,7 @@ Group(id, label, codes: [str], also_before: {Term: [str]},   # older-intake addi
   - the 38401 / 38403 / 38405 alternative is for students with "advanced innovation competences";
   - PhD courses;
   - general engineering courses.
+- **A group without a course for the intake is left out** (`groups_for`): a list only for older intakes asks a newer student for nothing.
 - **The model grows only when a programme being added needs it.**
 
 **`evaluate(plan, view, curriculum) -> Progress`**, greedy and deterministic:

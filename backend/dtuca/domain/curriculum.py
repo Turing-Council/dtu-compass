@@ -78,6 +78,10 @@ class Category:
     min_ects: float
     groups: tuple[Group, ...] = ()
 
+    def groups_for(self, intake: Term) -> tuple[Group, ...]:
+        """The groups with a course for ``intake``: one with none is a list for older intakes."""
+        return tuple(g for g in self.groups if g.codes_for(intake))
+
 
 @dataclass(frozen=True, slots=True)
 class Curriculum:
@@ -331,7 +335,10 @@ def evaluate(
     counted = _counted(plan, view, intake, not_counted)
 
     groups = [
-        (c.kind, g) for c in cur.categories if c.kind is not CategoryKind.THESIS for g in c.groups
+        (c.kind, g)
+        for c in cur.categories
+        if c.kind is not CategoryKind.THESIS
+        for g in c.groups_for(intake)
     ]
     codes = [g.codes_for(intake) for _, g in groups]
     planned = [0.0] * len(groups)
