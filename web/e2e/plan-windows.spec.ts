@@ -1,7 +1,7 @@
 // The planner's windows, first visit, import and shared plan (PLAN-01, PLAN-02, PLAN-07, PLAN-08, PLAN-10, SHR-01, SHR-03, ACC-01, UX-03).
 import { inflateSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
-import { AUTUMN, item, kept, linkOf, nameOf, openPlans, planOf, SPRING, YEAR } from "./plan-helpers";
+import { AUTUMN, item, kept, linkOf, nameOf, openPlans, planOf, SPRING, YEAR } from "./plan-window-helpers";
 
 const MINE = planOf("My plan", [item("00101"), item("00102")]);
 const pressIn = (page: Page, title: string, name: string) => nameOf(page, title).click().then(() => page.getByRole("menuitem", { name }).or(page.getByRole("menuitemradio", { name })).first().click());
