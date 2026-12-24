@@ -409,6 +409,7 @@ function requirements(plan: PlanIn, active: Item[]): S["RequirementsOut"] | null
   const sum = (gs: S["GroupProgressOut"][], k: "planned_ects" | "passed_ects") => gs.reduce((a, g) => a + g[k], 0);
   const cat = (kind: S["CategoryProgressOut"]["kind"], required: number, groups: S["GroupProgressOut"][]): S["CategoryProgressOut"] => ({ kind, required_ects: required, planned_ects: sum(groups, "planned_ects"), passed_ects: sum(groups, "passed_ects"), groups });
   const free = (k: "planned" | "passed") => elective.filter((i) => k === "planned" || i.status === "passed").reduce((a, i) => a + ects(i), 0);
+  const thesis = plan.thesis?.ects ?? 0;
   return {
     programme: CSE.code,
     programme_name: CSE.name,
@@ -416,7 +417,7 @@ function requirements(plan: PlanIn, active: Item[]): S["RequirementsOut"] | null
     total_ects: 120,
     source_url: CSE.source_url,
     spec_url: CSE.source_url,
-    categories: [cat("foundation", 10, foundation), cat("programme", 50, programme), { kind: "elective", required_ects: 30, planned_ects: free("planned"), passed_ects: free("passed"), groups: [] }, cat("thesis", 30, [])],
+    categories: [cat("foundation", 10, foundation), cat("programme", 50, programme), { kind: "elective", required_ects: 30, planned_ects: free("planned") + Math.max(thesis - 30, 0), passed_ects: free("passed"), groups: [] }, { ...cat("thesis", 30, []), planned_ects: Math.min(thesis, 30) }],
     item_category: counted.map((i) => ({ item_id: i.item_id, category: inGroups.get(i.code) ?? "elective" })),
     not_counted: active.filter((i) => !counted.includes(i)).map((i) => i.item_id),
     notes_untrusted: [],
@@ -477,6 +478,8 @@ function validate(plan: PlanIn): S["ValidatePlanOut"] {
       byTerm.set(t, row);
     });
   }
+  // Like the real one: the thesis counts in full where it starts.
+  if (plan.thesis) byTerm.set(plan.thesis.start_term, { passed: 0, ...byTerm.get(plan.thesis.start_term), ects: (byTerm.get(plan.thesis.start_term)?.ects ?? 0) + plan.thesis.ects });
   const target = plan.ects_target ?? 30;
   const semesters = new Map<number, { first: string; ects: number }>();
   for (const [t, v] of [...byTerm].sort((a, b) => ordinal(a[0]) - ordinal(b[0]))) {
