@@ -1,20 +1,14 @@
 "use client";
 
 import { BookmarkIcon } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { fill } from "@/lib/format";
 import type { PartLabels } from "@/lib/i18n";
-import { parseSaved, readSaved, setSavedHere, subscribeSaved } from "@/lib/saved";
+import { setSavedHere } from "@/lib/saved";
 import { cn } from "@/lib/utils";
+import { useSaved } from "./use-saved";
 
-const read = () => readSaved(() => localStorage);
-const onServer = () => null;
-
-/** The saved codes in this browser, last saved first; follows every bookmark on the page and other tabs. Empty on the server. */
-export function useSaved(): string[] {
-  const raw = useSyncExternalStore(subscribeSaved, read, onServer);
-  return useMemo(() => parseSaved(raw).codes, [raw]);
-}
+export { useSaved };
 
 /** The bookmark of a course. Its name stays "Save 02451"; `aria-pressed` says whether it is saved. */
 export function SaveButton({ code, labels, onProblem, className }: { code: string; labels: Pick<PartLabels, "save" | "saveProblem">; /** The browser did not keep it: show it another way than the small text below the button. */ onProblem?: () => void; className?: string }) {

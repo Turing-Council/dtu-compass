@@ -7,7 +7,7 @@ import { ArrowLeftIcon, BookmarkIcon, SearchIcon } from "lucide-react";
 import { Kbd } from "@/components/ui/kbd";
 import { backOf, ownSearch, type Section, SECTION_PATH, sectionOf } from "@/lib/nav";
 import type { PaletteOrigin, SearchStrings } from "./command-palette";
-import { useSaved } from "./save-button";
+import { useSaved } from "./use-saved";
 
 // Client components only because layouts persist across soft navigation, so the current path has to come from the router.
 const usePath = () => usePathname() || "/";

@@ -7,7 +7,7 @@ needed, only the release's vectors.
 """
 
 import os
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -63,6 +63,11 @@ class RecommendCoursesIn(PlanSource):
         default=None, max_length=200, description="next_cursor of the previous page, unchanged."
     )
     limit: int = Field(default=20, ge=1, le=MAX_LIMIT, description="Page size, at most 50.")
+    include: list[Literal["grade_counts"]] = Field(
+        default_factory=list,
+        max_length=1,
+        description="grade_counts: per item, how many students got each grade over all terms.",
+    )
 
     @model_validator(mode="after")
     def _some_input(self) -> Self:
@@ -153,6 +158,7 @@ def recommend_courses(ctx: ToolCtx, inp: RecommendCoursesIn) -> RecommendCourses
         limit=inp.limit,
         cursor=inp.cursor,
         text_weight=_text_weight(),
+        grade_counts="grade_counts" in inp.include,
     )
     try:
         page = recommend(snap, req, vector, spec.duplicate_cosine if spec else 0.99, fit)

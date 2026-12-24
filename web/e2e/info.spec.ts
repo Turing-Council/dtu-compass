@@ -17,7 +17,7 @@ test("On this page on a computer: real links, the part you read is marked, also 
   await expect(list.locator("[aria-current]")).toHaveCount(1);
   expect(await top(page, "errors")).toBeGreaterThanOrEqual(0); // not under the header
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  await expect(list.getByRole("link", { name: "Your account" })).toHaveAttribute("aria-current", "location");
+  await expect(list.getByRole("link", { name: "Questions", exact: true })).toHaveAttribute("aria-current", "location");
 });
 
 test("On this page on a phone: a field opens the parts in a sheet, a choice goes there", async ({ page }) => {
@@ -107,4 +107,12 @@ test("not available: Try again loads the same address, in the language of the pa
   const again = page.waitForRequest((r) => r.url() === url && r.isNavigationRequest());
   await page.getByRole("link", { name: "Prøv igen" }).click();
   await again;
+});
+
+test("Your account shows its rows also when the api names no council account page", async ({ page, context }) => {
+  await context.addCookies([{ name: "dtuca_session", value: "mock", url: test.info().project.use.baseURL ?? "http://localhost:3200" }]);
+  await page.route("**/api/auth/me", (r) => r.fulfill({ json: { user: { display_name: "Ada" }, assistant: true } }));
+  await page.goto("/privacy#your-account");
+  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(page.getByText("Disconnect AI assistants, or delete the council account itself.")).toHaveCount(0);
 });

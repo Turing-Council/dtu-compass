@@ -426,6 +426,28 @@ def term_snapshot() -> Snapshot:
     )
 
 
+async def test_search_adds_up_the_grades_of_every_term_on_request(term_snapshot: Snapshot) -> None:
+    out = await call(term_snapshot, "search_courses", sort="code", include=["grade_counts"])
+    counts = {c["code"]: c.get("grade_counts") for c in out["items"]}
+    assert counts["05001"] == {
+        "12": 40, "10": 0, "7": 105, "4": 0, "02": 0, "00": 15, "-3": 0,
+        "passed": 0, "failed": 0, "absent": 0,
+    }  # fmt: skip
+    assert counts["05002"] is None  # no grades: left out, not a row of zeros
+    # The page of results is the same with and without it, so a cursor works for both.
+    plain = await call(term_snapshot, "search_courses", sort="code", limit=1)
+    assert "grade_counts" not in plain["items"][0]
+    nxt = await call(
+        term_snapshot,
+        "search_courses",
+        sort="code",
+        limit=1,
+        cursor=plain["next_cursor"],
+        include=["grade_counts"],
+    )
+    assert codes(nxt) == ["05002"]
+
+
 async def test_history_has_grade_counts_flags_and_answer_counts(term_snapshot: Snapshot) -> None:
     out = await call(term_snapshot, "get_courses", codes=["05001"], detail="stats")
     h = {x["term"]: x for x in out["courses"][0]["stats"]["history"]}

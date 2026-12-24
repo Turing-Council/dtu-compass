@@ -495,8 +495,3 @@
     bottom: calc(3.5rem + var(--tab-bar));
   }
 }
-
-/* "Get set up" on /plan already leads to /connect: the site-wide MCP banner would say it twice. */
-body:has([data-setup-card]) [data-mcp-banner] {
-  display: none;
-}
