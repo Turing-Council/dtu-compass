@@ -10,6 +10,7 @@ import type { Info } from "@/lib/plan-view";
 import { focusAfterWindow } from "@/lib/plan-window";
 import type { Programme } from "@/lib/programme";
 import type { Account } from "./api";
+import { aimFocus, menuOf, planName } from "./focus";
 import { useAccountPlans } from "./use-account-plans";
 import { useAddPlan } from "./use-add-plan";
 import { useConnected } from "./use-connected";
@@ -156,7 +157,11 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
   function apply(change: Change) {
     const at = Date.now();
     setActive((p) => commit(p, change.edit(current(p)), change.label, at));
+    say(""); // the message speaks for itself; the last word of the region is old now
     if (!change.said) return;
+    // "Undo" goes away with its message: the focus goes on to the item that came back.
+    const after = plan && change.edit(plan);
+    const item = plan?.items.find((b) => !after?.items.some((a) => a.item_id === b.item_id && a.start_term === b.start_term && a.status === b.status))?.item_id ?? "thesis";
     const mine = (p: LocalPlan) => p.versions[p.cursor].at === at && p.versions[p.cursor].label === change.label;
     toast({
       kind: "done",
@@ -166,6 +171,7 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
         onClick: () => {
           setActive((p) => (mine(p) ? undo(p) : p));
           say(s.undone);
+          aimFocus(() => menuOf(item) ?? planName());
         },
       },
     });

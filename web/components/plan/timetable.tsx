@@ -17,12 +17,12 @@ const hours = (half: number) => (half === 2 ? "18–22" : HALVES[half]);
 /** One course at one time of the week. `clash`: another one stands there too. */
 function Block({ code, title, part, clash, s }: { code: string; title: string; part?: Part; clash: boolean; s: S }) {
   return (
-    <div className={`flex min-h-12 flex-1 items-start gap-1.5 rounded-md border border-l-4 px-2.5 py-2 text-detail ${clash ? "border-bad bg-bad-surface" : `bg-card ${partEdge(part)}`}`}>
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold tabular-nums">{code}</p>
-        <p className="line-clamp-3 [overflow-wrap:anywhere]">{title}</p>
-      </div>
-      {clash && <Signal kind="problem" size="sm" label={s.problemMark} />}
+    <div className={`min-h-12 shrink-0 grow rounded-md border border-l-4 px-2 py-2 text-detail xl:px-2.5 ${clash ? "border-bad bg-bad-surface" : `bg-card ${partEdge(part)}`}`}>
+      <p className="flex items-center justify-between gap-1.5 font-semibold tabular-nums">
+        {code}
+        {clash && <Signal kind="problem" size="sm" label={s.problemMark} />}
+      </p>
+      <p className="line-clamp-3 hyphens-auto break-words">{title}</p>
     </div>
   );
 }
@@ -95,7 +95,7 @@ export function Timetable({
   const shorts = group.filter((t) => !isMain(t) && inTerm(t).length > 0);
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:gap-6">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="rounded-xl border bg-card p-4 lg:px-4 lg:py-3.5 xl:px-5">
           <table className="-mx-1.5 hidden w-[calc(100%+0.75rem)] table-fixed border-separate border-spacing-1.5 lg:table">

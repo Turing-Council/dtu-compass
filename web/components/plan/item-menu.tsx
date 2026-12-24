@@ -50,9 +50,9 @@ export function useItemActions() {
       aimFocus(() => document.getElementById(semesterId(thesis.start_term)));
     },
     /** One change of status or grade; the card shows it, so it is only said. */
-    set(change: ReturnType<typeof statusChange>) {
+    set(change: ReturnType<typeof statusChange>, said = change.label) {
       apply(change);
-      say(change.label);
+      say(said);
     },
   };
 }
@@ -134,7 +134,7 @@ export function ItemMenu({ item, notTaken }: { item: Item; notTaken?: () => void
           })}
         {view === "grade" &&
           [...GRADES, null].map((grade) => (
-            <MenuItem key={String(grade)} label={grade === null ? s.noGrade : gradeText(grade)} selected={(item.grade ?? null) === grade} onSelect={() => grade !== (item.grade ?? null) && act.set(gradeChange(s, item, grade))} />
+            <MenuItem key={String(grade)} label={grade === null ? s.noGrade : gradeText(grade)} selected={(item.grade ?? null) === grade} onSelect={() => grade !== (item.grade ?? null) && act.set(gradeChange(s, item, grade), `${item.code}: ${grade === null ? s.noGrade : gradeText(grade)}`)} />
           ))}
       </div>
     </Menu>

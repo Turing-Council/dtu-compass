@@ -2339,7 +2339,7 @@ const da: Dict = {
       f_takenN: "Jeg har taget dem",
       f_dtu: "Åbn på kurser.dtu.dk",
       f_other: "Andre løsninger",
-      f_find: "Find et kursus, der passer, i stedet",
+      f_find: "Find et kursus, der passer",
       f_longer: "Din plan bliver et semester længere.",
       f_choose: "{text} Vælg en løsning. Du kan fortryde den.",
       takenTwice: "{when} er optaget to gange",

@@ -6,7 +6,7 @@
  * something else. `target` finds it, or its place when it is gone.
  */
 export function aimFocus(target: () => HTMLElement | null | undefined) {
-  let last: Element | null = null;
+  let last = document.activeElement; // what was pressed: still there is not "gone on"
   for (const wait of [30, 120, 300, 450])
     setTimeout(() => {
       const now = document.activeElement;
