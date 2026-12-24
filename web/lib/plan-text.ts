@@ -1,7 +1,7 @@
 // The planner's wording (PLAN-05, UX-04): fills the client strings (lib/i18n.ts `plan.client`) with a plan's facts, and
 // the names the planner makes up itself (terms, ECTS, files). Pure: no framework, so any view and node:test can use it.
 import type { Issue } from "../app/(site)/plan/actions.ts";
-import { type FixOp, period } from "./plan.ts";
+import { type FixOp, isMain, period } from "./plan.ts";
 
 export type S = Record<string, string>;
 export type Locale = "en" | "da";
@@ -22,6 +22,31 @@ export function termName(term: string, locale: Locale): string {
   const names: Record<string, string> = PERIOD_NAMES[locale];
   return `${names[period(term)] ?? period(term)} ${term.slice(0, 4)}`;
 }
+
+const INSIDE = { autumn: "efteråret", spring: "foråret" } as Record<string, string>;
+
+/** A term inside a sentence: "in autumn 2027", "i efteråret 2027". */
+export function termIn(term: string, locale: Locale): string {
+  const name = locale === "da" ? (INSIDE[period(term)] ?? termName(term, "da").split(" ")[0].toLowerCase()) : PERIOD_NAMES.en[period(term) as "autumn"];
+  return `${isMain(term) ? name.toLowerCase() : name} ${term.slice(0, 4)}`;
+}
+
+/** A semester on a narrow tab: "Aut 27", "Eft 27". */
+export function termShort(term: string, locale: Locale): string {
+  const name = termName(term, locale);
+  return `${locale === "da" && term.endsWith("spring") ? "For" : name.slice(0, 3)} ${term.slice(2, 4)}`;
+}
+
+export const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Monday to Friday: "Wed" / "Ons", long "Wednesday" / "Onsdag"; `inside` a sentence Danish days are small. */
+export function dayNames(locale: Locale, long = false, inside = false): string[] {
+  const f = new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { weekday: long ? "long" : "short", timeZone: "UTC" });
+  return [1, 2, 3, 4, 5].map((d) => f.format(new Date(Date.UTC(2024, 0, d)))).map((d) => (long ? d : d.slice(0, 3))).map((d) => (inside ? d : capital(d)));
+}
+
+/** A programme's name at the head of a plan; codes like "bsc-software-technology" read as words. */
+export const programmeText = (programme: string) => (/^(bsc|msc|beng)-/.test(programme) ? programme.replace(/^bsc-/, "BSc ").replace(/^msc-/, "MSc ").replace(/^beng-/, "BEng ").replaceAll("-", " ") : programme);
 
 export const ectsText = (n: number, locale: Locale) => n.toLocaleString(locale === "da" ? "da-DK" : "en", { maximumFractionDigits: 1 });
 

@@ -110,9 +110,9 @@ test("not available: Try again loads the same address, in the language of the pa
 });
 
 test("Your account shows its rows also when the api names no council account page", async ({ page, context }) => {
-  await context.addCookies([{ name: "dtuca_session", value: "mock", url: test.info().project.use.baseURL ?? "http://localhost:3200" }]);
+  await context.addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
   await page.route("**/api/auth/me", (r) => r.fulfill({ json: { user: { display_name: "Ada" }, assistant: true } }));
   await page.goto("/privacy#your-account");
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download", exact: true })).toBeVisible();
   await expect(page.getByText("Disconnect AI assistants, or delete the council account itself.")).toHaveCount(0);
 });

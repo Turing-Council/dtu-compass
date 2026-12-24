@@ -1,0 +1,206 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { canRedo, canUndo, commit, current, type LocalPlan, MAX_PLANS, type Plan, planChoices, redo, type Store, undo } from "@/lib/plan";
+import { applyChange, type Change } from "@/lib/plan-changes";
+import type { Check } from "@/lib/plan-checks";
+import { type S, type StoreFlags, type Sync, termName } from "@/lib/plan-text";
+import type { Info } from "@/lib/plan-view";
+import { focusAfterWindow } from "@/lib/plan-window";
+import type { Programme } from "@/lib/programme";
+import type { Account } from "./api";
+import { useAccountPlans } from "./use-account-plans";
+import { useAddPlan } from "./use-add-plan";
+import { useCourseInfo } from "./use-course-info";
+import { useLocalPlans } from "./use-local-plans";
+import { useOnline } from "./use-online";
+import { usePlanCheck } from "./use-plan-check";
+import { useUndoKeys } from "./use-undo-keys";
+import type { PlanWindow } from "./windows";
+
+type AccountPlans = ReturnType<typeof useAccountPlans>;
+type LocalPlans = ReturnType<typeof useLocalPlans>;
+
+export type PlannerState = {
+  // Words. `s`: t.plan.client, `w`: t.plan.windows, `prefix`: "" or "/da", `tn`: the name of a term.
+  s: S;
+  w: S;
+  locale: "en" | "da";
+  prefix: string;
+  tn: (term: string) => string;
+  programmes: Programme[];
+  // The plan on the screen. `sharedKey`: the plan as the check gets it; `check.key === sharedKey`: the result is for it.
+  active: LocalPlan | null;
+  plan: Plan | null;
+  info: Info;
+  addInfo: ReturnType<typeof useCourseInfo>["addInfo"];
+  check: Check;
+  sharedKey: string;
+  // Changing it. `apply` and `say` speak to screen readers through `said`, which the page draws in a live region.
+  apply: (change: Change) => void;
+  edit: (fn: (p: Plan) => Plan, label: string) => void;
+  setActive: (fn: (p: LocalPlan) => LocalPlan) => void;
+  say: (text: string) => void;
+  said: string;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  // All plans.
+  choices: ReturnType<typeof planChoices>;
+  pick: (key: string) => void;
+  full: boolean;
+  max: number;
+  addPlan: ReturnType<typeof useAddPlan>["addPlan"];
+  claimTitle: () => boolean;
+  /** Deletes the open plan, wherever it is stored. */
+  deletePlan: () => Promise<void>;
+  // Saving. `online`: a number that goes up when the browser is back online. `local`: what the account import needs.
+  store: Store;
+  flags: StoreFlags;
+  sync: Sync;
+  dirty: boolean;
+  online: number;
+  local: Pick<LocalPlans, "link" | "drop" | "discardBackup">;
+  account: (Account & { open: AccountPlans["open"] } & Pick<AccountPlans, "undoAssistant" | "dismissUndo" | "onAssistant" | "loadAccount" | "load" | "leave">) | null;
+  // One open window. `back` gets the focus afterwards, else what had it when the window opened. `windowFocus` is the
+  // `finalFocus` of the window's dialog. A plan opened or added closes the window and moves no focus.
+  window: PlanWindow | null;
+  openWindow: (window: PlanWindow, back?: HTMLElement | null) => void;
+  closeWindow: () => void;
+  windowFocus: () => HTMLElement | boolean;
+  /** Brings a semester into view and focuses its title. Does nothing until the new page fills it in. */
+  showTerm: (term: string) => void;
+};
+
+/** The one open window and where the focus goes after it. `drop` closes it because another plan is on the screen. */
+function usePlanWindow() {
+  const [shown, setShown] = useState<PlanWindow | null>(null);
+  const back = useRef<HTMLElement | null>(null);
+  const closed = useRef(false); // by closeWindow: the focus is still to be moved
+  const dropped = useRef(false);
+
+  function openWindow(next: PlanWindow, to?: HTMLElement | null) {
+    const focused = document.activeElement === document.body ? null : (document.activeElement as HTMLElement | null); // <body> is nothing to go back to
+    back.current = focusAfterWindow(shown ? back.current : null, to, focused);
+    closed.current = dropped.current = false;
+    setShown(next);
+  }
+  function closeWindow() {
+    closed.current = true;
+    setShown(null);
+  }
+  const drop = useCallback(() => {
+    dropped.current = true;
+    setShown(null);
+  }, []);
+  // For a window without a dialog of its own to hand the focus back.
+  useEffect(() => {
+    if (shown || !closed.current) return;
+    closed.current = false;
+    if (back.current?.isConnected) back.current.focus();
+  }, [shown]);
+  const windowFocus = () => (dropped.current ? false : back.current?.isConnected ? back.current : true);
+
+  return { window: shown, openWindow, closeWindow, windowFocus, drop };
+}
+
+/**
+ * The planner's state and actions (PLAN-01…12): the plans of this browser and of the account, the open one with its
+ * undo steps and check, and the one open window. planner.tsx calls it once and provides it (planner-context.tsx). Null
+ * until the plans of this browser are read; `onReady` (stable) is called then. `mode` "import": /plan/import.
+ */
+export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; w: S; locale: "en" | "da"; mode: "plan" | "import"; programmes: Programme[]; onReady?: () => void }): PlannerState | null {
+  const [said, say] = useState("");
+  const prefix = locale === "da" ? "/da" : "";
+  const tn = useCallback((t: string) => termName(t, locale), [locale]);
+  const { drop, ...windows } = usePlanWindow();
+
+  const online = useOnline();
+  const local = useLocalPlans(onReady);
+  const { store, flags } = local;
+  const account = useAccountPlans({ s, mode, online, say, onOpened: drop });
+  const { acct, open, sync, dirty, load, loadAccount, leave } = account;
+
+  const inBrowser = store?.plans.find((p) => p.id === store.active) ?? null;
+  const active = open?.local ?? inBrowser;
+  const plan = active ? current(active) : null;
+  const { info, addInfo } = useCourseInfo(plan, online);
+  const { check, sharedKey } = usePlanCheck(plan, online);
+
+  const isOpen = !!open;
+  const setActive = useCallback(
+    (fn: (p: LocalPlan) => LocalPlan) => {
+      if (isOpen) account.update(fn);
+      else local.update(fn);
+    },
+    [isOpen], // eslint-disable-line react-hooks/exhaustive-deps -- `update` only calls a state setter
+  );
+  const edit = useCallback((fn: (p: Plan) => Plan, label: string) => setActive((p) => commit(p, fn(current(p)), label, Date.now())), [setActive]);
+  useUndoKeys(setActive);
+  const { addPlan, claimTitle } = useAddPlan({ s, account, local, onAdded: drop });
+
+  /** The switcher: a key from planChoices. */
+  function pick(key: string) {
+    if (!leave()) return;
+    if (key.startsWith("acct:")) return void load(key.slice(5));
+    account.close();
+    local.activate(key);
+  }
+  async function deletePlan() {
+    if (open) await account.remove();
+    else if (active) local.deletePlan(active.id);
+  }
+
+  if (!store) return null;
+  const max = acct ? acct.max : MAX_PLANS;
+
+  return {
+    s,
+    w,
+    locale,
+    prefix,
+    tn,
+    programmes,
+    active,
+    plan,
+    info,
+    addInfo,
+    check,
+    sharedKey,
+    apply: (change) => applyChange(change, edit, say),
+    edit,
+    setActive,
+    say,
+    said,
+    undo: () => setActive(undo),
+    redo: () => setActive(redo),
+    canUndo: !!active && canUndo(active),
+    canRedo: !!active && canRedo(active),
+    choices: planChoices(store.plans, acct?.plans ?? []),
+    pick,
+    full: (acct ? acct.plans.length : store.plans.length) >= max,
+    max,
+    addPlan,
+    claimTitle,
+    deletePlan,
+    store,
+    flags,
+    sync,
+    dirty,
+    online,
+    local: { link: local.link, drop: local.drop, discardBackup: local.discardBackup },
+    account: acct && {
+      ...acct,
+      open,
+      undoAssistant: account.undoAssistant,
+      dismissUndo: account.dismissUndo,
+      onAssistant: account.onAssistant,
+      loadAccount,
+      load,
+      leave,
+    },
+    ...windows,
+    showTerm: () => {},
+  };
+}
