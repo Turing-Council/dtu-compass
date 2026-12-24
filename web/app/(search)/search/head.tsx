@@ -121,8 +121,8 @@ export function ListHead() {
   );
 }
 
-/** The title of a list made from courses ("Courses like these", REC-01, REC-08), and the list itself as chips. */
-export function BasketHead({ add }: { add: SearchStrings }) {
+/** The title of a list made from courses ("Courses like these", REC-01, REC-08), and the list itself as chips. `filters`: false when there are no courses to filter. */
+export function BasketHead({ add, filters }: { add: SearchStrings; filters: boolean }) {
   const { s, view, change, groups, speech, heading, slow, parts } = useLive();
   const like = view.like ?? [];
   const not = view.not ?? [];
@@ -148,7 +148,7 @@ export function BasketHead({ add }: { add: SearchStrings }) {
         <p className="text-detail text-muted-foreground">{s.closestFirst}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <FiltersButton />
+        {filters && <FiltersButton />}
         <Chips chips={chips} label={s.list} />
         <button ref={button} type="button" data-js="" disabled={full} title={full ? s.full : undefined} aria-haspopup="dialog" onClick={load} className={`${chipClass()} font-semibold!`}>
           <PlusIcon aria-hidden strokeWidth={1.75} />

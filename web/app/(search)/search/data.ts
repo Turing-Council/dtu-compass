@@ -1,7 +1,6 @@
 // What /search asks the API for, shared by the page and its server functions (actions.tsx). Server only.
 import { api, ApiError, type CourseHit, type DatasetInfo, type Recommendation, type RecommendIn, type SearchQuery } from "@/lib/api/client";
 import { MAX_BASKET, takeFor } from "@/lib/discover";
-import { type GradeCounts, sumGrades } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
 import type { MetricLimits } from "@/lib/levels";
 import type { Group, Option, Speech } from "@/lib/search-filters";
@@ -30,7 +29,7 @@ const basket = (state: SearchState) => ({
  */
 export async function similar(state: SearchState) {
   const hidden = state.not ?? [];
-  const ask = (limit: number) => api.recommendCourses({ ...basket(state), limit, cursor: state.cursor?.[0] } as RecommendIn);
+  const ask = (limit: number) => api.recommendCourses({ ...basket(state), limit, cursor: state.cursor?.[0], include: ["grade_counts"] } as RecommendIn);
   let res = await ask(SIMILAR_SIZE + hidden.length);
   const take = takeFor(res.items.map((c) => c.code), hidden, SIMILAR_SIZE);
   if (take < res.items.length) res = await ask(take); // a hidden course was not among them: a shorter page has the right cursor
@@ -38,13 +37,6 @@ export async function similar(state: SearchState) {
 }
 
 export type Found = (CourseHit | Recommendation)[];
-
-/** Students per grade for the small bars on the cards. The cards stand without bars when this fails. */
-export async function gradeCounts(codes: string[]): Promise<Map<string, GradeCounts | null>> {
-  if (codes.length === 0) return new Map();
-  const { courses } = await api.getCourses({ codes, detail: "stats" }).catch(() => ({ courses: [] }));
-  return new Map(courses.map((c) => [c.code, sumGrades((c.stats?.history ?? []).map((h) => h.grade_counts as GradeCounts | null))]));
-}
 
 /** A course with the most students each term: a way on when the words find nothing. */
 export const popular = () => search({}, 4).then((r) => r.items, () => []);

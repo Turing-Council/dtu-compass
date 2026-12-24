@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { RotateCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { Banner } from "@/components/banner";
 import { Signal } from "@/components/signal";
@@ -210,9 +209,9 @@ async function Basket({ state, bad, data, i18n }: { state: SearchState; bad: num
   const { t, parts } = i18n;
   const f = t.find;
   const heading = likeTitle(state.like, f);
-  const page = (total: number, children: ReactNode) => (
+  const page = (total: number, children: ReactNode, filters = false) => (
     <Page data={{ ...data, state, total, heading }} bad={bad} i18n={i18n}>
-      <BasketHead add={t.searchWindow} />
+      <BasketHead add={t.searchWindow} filters={filters} />
       {children}
     </Page>
   );
@@ -230,12 +229,11 @@ async function Basket({ state, bad, data, i18n }: { state: SearchState; bad: num
     if (res.status === 422) return page(0, <LeftOut codes={await leftOut(state.like)} />);
     return page(
       0,
-      <div role="alert" className="flex flex-col items-center gap-2 py-12 text-center lg:py-20">
-        <Signal kind="warning" />
+      <div role="alert" className="flex flex-col items-center gap-2 pt-8 pb-16 text-center lg:pt-0 lg:pb-32">
+        <Signal kind="problem" />
         <h2 className="text-section text-balance">{f.unavailable}</h2>
         <p className="text-body text-muted-foreground">{f.unavailableHint}</p>
         <a href={parts.base + searchHref(state)} className={`${buttonVariants({ variant: "secondary" })} mt-2.5`}>
-          <RotateCw aria-hidden strokeWidth={1.75} />
           {f.tryAgain}
         </a>
       </div>,
@@ -258,5 +256,6 @@ async function Basket({ state, bad, data, i18n }: { state: SearchState; bad: num
         <Results>{res.items.length ? <List state={state} items={res.items} next={res.next_cursor} i18n={i18n} /> : <Nothing ways={ways} i18n={i18n} />}</Results>
       </Columns>
     </>,
+    true,
   );
 }

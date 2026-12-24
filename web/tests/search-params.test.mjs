@@ -20,7 +20,7 @@ test("toQuery maps URL keys to search_courses parameters", () => {
   const q = toQuery(readState({ q: "ml", lang: "English", ects_min: "5", sort: "rating", cursor: "abc", tname: "Ann" }));
   assert.deepEqual(q, {
     limit: 24,
-    include: ["facet_counts"],
+    include: ["facet_counts", "grade_counts"],
     query: "ml",
     mode: "submit", // SRCH-01: a submitted search may rank by meaning
     sort: "rating",
@@ -102,7 +102,7 @@ test("the sort starts at Best match with words and Most taken without; the addre
   assert.deepEqual(sortOf(words), { key: "relevance", reversed: false });
   assert.deepEqual(sortOf({}), { key: "students_per_term", reversed: false });
   assert.deepEqual(sortOf(readState({ sort: "relevance" })), { key: "students_per_term", reversed: false }); // Best match needs words
-  assert.deepEqual(toQuery({}), { limit: 24, include: ["facet_counts"], sort: "students_per_term", order: "desc" });
+  assert.deepEqual(toQuery({}), { limit: 24, include: ["facet_counts", "grade_counts"], sort: "students_per_term", order: "desc" });
   assert.deepEqual(sortChange(words, "relevance"), { sort: [], order: [] });
   assert.deepEqual(sortChange({}, "students_per_term"), { sort: [], order: [] });
   assert.deepEqual(sortChange({}, "students_per_term", true), { sort: ["students_per_term"], order: [] });

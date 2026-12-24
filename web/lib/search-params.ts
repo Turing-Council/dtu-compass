@@ -187,7 +187,7 @@ export function sortChange(state: SearchState, key: SortKey, reversed = false): 
 
 /** The search_courses query for a state. */
 export function toQuery(state: SearchState, limit = PAGE_SIZE): Record<string, unknown> {
-  const q: Record<string, unknown> = { limit, include: ["facet_counts"] };
+  const q: Record<string, unknown> = { limit, include: ["facet_counts", "grade_counts"] };
   for (const [key, values] of Object.entries(state)) {
     if (key === "sort" || key === "order") continue;
     if (key === "weeks") q.durations = values.map(Number);
