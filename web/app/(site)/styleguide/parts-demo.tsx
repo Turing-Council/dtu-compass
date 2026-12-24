@@ -229,6 +229,9 @@ export function PartsDemo() {
           <Switch aria-label="On, disabled" defaultChecked disabled />
         </div>
         <SwitchRow label="Only show what differs" detail="Hidden, about the same: ECTS, language, workload." />
+        <div className="max-w-70">
+          <SwitchRow label="Vis, hvilke kurser jeg har bestået eller ikke bestået" />
+        </div>
       </Part>
       <Part name="Range slider" wide>
         <Ranges />

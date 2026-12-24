@@ -5,7 +5,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { SearchIcon, XIcon } from "lucide-react";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import { Kbd } from "@/components/ui/kbd";
-import { type SearchStrings, useSearchPanel } from "./search-panel";
+import { type Pick, type SearchStrings, useSearchPanel } from "./search-panel";
 
 export type { SearchStrings };
 /** Where a pointer opened it (the field's centre, viewport px); null when opened from the keyboard. */
@@ -15,6 +15,7 @@ export type PaletteOrigin = { x: number; y: number } | null;
  * The search window (⌘K, UX-06): a field and the search panel (search-panel.tsx) over the dimmed page; the whole screen
  * below 1024 px. Base UI's Dialog traps focus, closes on Esc and returns focus to where it was. The field is a plain GET
  * form, so Enter goes to `/search?q=…` with no router code.
+ * With `pick` it is "Add a course": a press gives the code back and closes the window; no page opens.
  * Motion: opened with the pointer it grows out of the field in the header (`origin`), 150 ms. From the keyboard, below
  * 1024 px, and on every close, nothing animates (DESIGN.md: frequent, keyboard).
  */
@@ -24,13 +25,22 @@ export default function CommandPalette({
   origin,
   prefix,
   s,
+  pick,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   origin: PaletteOrigin;
   prefix: string;
   s: SearchStrings;
+  pick?: Pick;
 }) {
+  const adding = pick && {
+    has: pick.has,
+    onPick: (code: string) => {
+      pick.onPick(code);
+      onOpenChange(false);
+    },
+  };
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -38,10 +48,10 @@ export default function CommandPalette({
         <Dialog.Popup
           // The field's centre in the window's own box: it is centred (left 50%, translated back by half its width), 6rem down.
           style={origin ? { transformOrigin: `calc(${origin.x}px - 50vw + 20rem) calc(${origin.y}px - 6rem)` } : undefined}
-          className={`fixed z-50 flex flex-col overflow-hidden bg-background text-foreground outline-none max-lg:inset-0 lg:top-24 lg:left-1/2 lg:max-h-[calc(100dvh-8rem)] lg:w-160 lg:-translate-x-1/2 lg:rounded-2xl lg:bg-card lg:shadow-high ${origin ? "lg:transition-[opacity,scale] lg:duration-150 lg:data-starting-style:scale-[0.4] lg:data-starting-style:opacity-0" : ""}`}
+          className={`fixed z-50 flex flex-col overflow-hidden bg-background text-foreground outline-none max-lg:inset-0 lg:top-24 lg:left-1/2 lg:max-h-[calc(100dvh-8rem)] lg:w-160 lg:-translate-x-1/2 lg:rounded-2xl lg:border lg:border-border-float lg:bg-card lg:shadow-high ${origin ? "lg:transition-[opacity,scale] lg:duration-150 lg:data-starting-style:scale-[0.4] lg:data-starting-style:opacity-0" : ""}`}
         >
-          <Dialog.Title className="sr-only">{s.title}</Dialog.Title>
-          <Search prefix={prefix} s={s} />
+          <Dialog.Title className={pick ? "bg-card px-4 pt-[max(1rem,env(safe-area-inset-top))] text-section" : "sr-only"}>{pick ? s.add.title : s.title}</Dialog.Title>
+          <Search prefix={prefix} s={s} pick={adding} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
@@ -49,11 +59,11 @@ export default function CommandPalette({
 }
 
 /** Mounted with the window, so every opening starts with an empty field. */
-function Search({ prefix, s }: { prefix: string; s: SearchStrings }) {
+function Search({ prefix, s, pick }: { prefix: string; s: SearchStrings; pick?: Pick }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const wide = useMedia(WIDE);
-  const { field, submit, panel } = useSearchPanel({ id: "search-window", text, setText, s, prefix });
+  const { field, submit, panel } = useSearchPanel({ id: "search-window", text, setText, s, prefix, pick });
   return (
     <>
       <form action={`${prefix}/search`} method="get" role="search" onSubmit={submit} className="flex shrink-0 items-center gap-2 bg-card pt-[max(0.625rem,env(safe-area-inset-top))] pr-2 pb-3 pl-4 max-lg:border-b lg:p-4">
@@ -67,8 +77,8 @@ function Search({ prefix, s }: { prefix: string; s: SearchStrings }) {
             name="q"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            aria-label={s.title}
-            placeholder={wide ? s.placeholder : s.placeholderShort}
+            aria-label={pick ? s.add.field : s.title}
+            placeholder={pick ? s.add.field : wide ? s.placeholder : s.placeholderShort}
             autoComplete="off"
             enterKeyHint="search"
             maxLength={500}
@@ -92,9 +102,9 @@ function Search({ prefix, s }: { prefix: string; s: SearchStrings }) {
       </form>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] lg:border-t">{panel}</div>
       <p className="hidden shrink-0 gap-5 border-t bg-background px-5 py-2.5 text-small text-muted-foreground lg:flex">
-        <Key keys={["↑", "↓"]} does={s.toMove} />
-        <Key keys={["Enter"]} does={s.toOpen} />
-        <Key keys={["Esc"]} does={s.toClose} />
+        {!pick && <Key keys={["↑", "↓"]} does={s.toMove} />}
+        <Key keys={["Enter"]} does={pick ? s.add.toAdd : s.toOpen} />
+        <Key keys={["Esc"]} does={pick ? s.add.toClose : s.toClose} />
       </p>
     </>
   );

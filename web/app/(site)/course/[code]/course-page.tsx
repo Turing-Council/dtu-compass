@@ -190,11 +190,11 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
             </p>
             <div className="mt-6 flex flex-wrap items-start gap-3">
               {/* CRS-03: filled in by the browser (plans are local); the space is kept so nothing jumps when it appears. */}
-              <div className="min-h-11 min-w-40">
+              <div className="min-h-(--control-lg) min-w-40">
                 <PlanIsland code={c.code} periods={c.offered_periods} locale={locale} s={islandStrings(i18n)} />
               </div>
               {/* CRS-03 / PLAN-11: starts a comparison with this course; /compare has the box for the other codes. Same for every viewer. */}
-              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-auto min-h-11 max-w-full py-2 whitespace-normal")}>
+              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-auto min-h-(--control-lg) max-w-full py-2 whitespace-normal")}>
                 <ArrowLeftRightIcon aria-hidden />
                 {c18.compare}
               </Link>
@@ -402,7 +402,7 @@ async function Similar({ call, code, i18n, thresholds }: { call: Promise<Recomme
       <ol className="mt-3 lg:hidden">
         {similar.map((s) => (
           <li key={s.code} className="relative border-b py-2.5">
-            <Link prefetch={false} href={href(`/course/${s.code}`)} transitionTypes={[TO_COURSE]} className="group block text-pretty pointer-coarse:min-h-11">
+            <Link prefetch={false} href={href(`/course/${s.code}`)} transitionTypes={[TO_COURSE]} className="group block min-h-6 text-pretty pointer-coarse:min-h-11">
               <span className="label-mono mr-2 text-muted-foreground">{s.code}</span>
               <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">{pick(locale, s.title_en, s.title_da) ?? s.code}</span>
               <LinkPending className="inset-x-0 bottom-0" />

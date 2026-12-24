@@ -7,12 +7,12 @@ import type { ComponentProps, ReactNode } from "react"
 export function RadioRow({ label, detail, className = "", ...props }: Omit<ComponentProps<"input">, "type"> & { label: ReactNode; detail?: ReactNode }) {
   return (
     <label
-      className={`flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:not-has-disabled:border-input has-checked:border-primary has-checked:hover:not-has-disabled:border-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 ${className}`}
+      className={`flex cursor-pointer items-start gap-3 rounded-md border border-input p-3 transition-colors has-checked:border-primary has-disabled:cursor-not-allowed has-disabled:opacity-50 ${className}`}
     >
       <span className="relative inline-grid size-(--checkbox) shrink-0 place-items-center">
         <input
           type="radio"
-          className="peer absolute inset-0 m-0 size-full cursor-[inherit] appearance-none rounded-full border-[1.5px] border-input bg-field outline-transparent checked:border-primary forced-colors:appearance-auto"
+          className="peer absolute inset-0 m-0 size-full cursor-[inherit] appearance-none rounded-full border-[1.5px] border-input bg-field checked:border-primary forced-colors:appearance-auto"
           {...props}
         />
         <span aria-hidden className="pointer-events-none relative hidden size-1/2 rounded-full bg-primary peer-checked:block forced-colors:hidden!" />
