@@ -255,7 +255,7 @@ function OpenPlan() {
         <PlanMessages empty={isEmpty} />
         {isEmpty && canChange && <p className="text-body text-muted-foreground">{s.firstCourse}</p>}
         {loading ? (
-          <div aria-busy="true" className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
+          <div aria-busy="true" data-loading-page className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
             <p className="sr-only" role="status">
               {s.loadingPlan}
             </p>

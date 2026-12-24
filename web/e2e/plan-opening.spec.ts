@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
-import { nameOf } from "./plan-helpers";
+import { linkOf, nameOf } from "./plan-helpers";
 import { A, checked, checks, openPlans, openYear1, pick, planOf, semester, YEAR1 } from "./plan-page";
 
 // What moves when a plan opens (PLAN-05): the findings stand over the semesters, so an answer that comes late pushes them down.
@@ -27,6 +27,21 @@ const watch = (page: Page) =>
   });
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen }).seen);
 const tops = async (page: Page) => (await seen(page)).tops.map((x) => x.top);
+/** The browser's own layout shift from the first frame on: the sum, and whether the footer was seen to move. */
+const watchShift = (page: Page) =>
+  page.addInitScript(() => {
+    const shift = { sum: 0, footer: false };
+    Object.assign(window, { shift });
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & { value: number; sources: { node: Node | null }[] })[]) {
+        shift.sum += e.value;
+        shift.footer ||= e.sources.some((x) => x.node?.nodeName === "FOOTER");
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+const shifted = (page: Page) => page.evaluate(() => (window as unknown as { shift: { sum: number; footer: boolean } }).shift);
+const footer = (page: Page) => page.getByRole("contentinfo");
+
 const isCheck = (body: string | null) => !!body?.includes('"ects_target"');
 /** From now on the check answers late, or never. */
 const delay = (page: Page, wait: Promise<unknown>) =>
@@ -94,6 +109,25 @@ for (const { name, ...use } of SIZES)
       const { head, tops } = await seen(page);
       expect(tops[0].at - head).toBeGreaterThan(400);
     });
+
+    // The loading shapes are shorter than most plans and longer than the import form: the footer shows when the page stands.
+    const PAGES: [string, (page: Page) => Promise<unknown>][] = [
+      ["a saved plan", (page) => openYear1(page).then(() => checked(page)).then(() => page.reload()).then(() => checked(page))],
+      ["a plan without courses", (page) => openPlans(page, [planOf("Empty", [])])],
+      ["the first visit", (page) => page.goto("/plan").then(() => expect(page.getByRole("button", { name: "Create a plan" })).toBeVisible())],
+      ["the import form", (page) => page.goto("/plan/import").then(() => expect(page.getByRole("textbox")).toBeVisible())],
+      ["a plan link", (page) => page.goto(linkOf(YEAR1)).then(() => expect(semester(page, A)).toBeVisible())],
+    ];
+    for (const [what, open] of PAGES)
+      test(`the footer does not move when the planner takes the place of its loading shapes: ${what}`, async ({ page }) => {
+        await watchShift(page);
+        await open(page);
+        await page.waitForLoadState("networkidle");
+        await expect(footer(page)).toBeVisible();
+        const { sum, footer: moved } = await shifted(page);
+        expect(moved).toBe(false);
+        expect(sum).toBeLessThan(0.1);
+      });
   });
 
 test("the kept answer goes with its plan (PLAN-01)", async ({ page }) => {
@@ -120,4 +154,15 @@ test("nothing that was found in an account plan is kept in the browser", async (
   await answered;
   await expect(checks(page).getByRole("status")).not.toHaveText("Checking your plan…");
   expect(await keptChecks(page)).toBeNull();
+});
+
+test.describe("without scripts", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the planner says what it needs, and the footer is there: nothing takes the place of the loading shapes", async ({ page }) => {
+    for (const url of ["/plan", "/plan/import"]) {
+      await page.goto(url);
+      await expect(page.getByText(/JavaScript/).first()).toBeVisible();
+      await expect(footer(page)).toBeVisible();
+    }
+  });
 });

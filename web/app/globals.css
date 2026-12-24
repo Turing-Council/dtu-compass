@@ -402,6 +402,14 @@
   }
 }
 
+/* While a page still draws its loading shapes (`data-loading-page` on them), the footer keeps its place but is not seen:
+   what comes instead is longer or shorter, and the footer would jump. Without scripts nothing comes instead. */
+@media (scripting: enabled) {
+  main:has([data-loading-page]) + footer {
+    visibility: hidden;
+  }
+}
+
 /* The assistant's button (components/assistant-launcher.tsx) stands in the bottom right corner, above the tab bar, whatever else is
    fixed to the bottom (`--bottom-bar`) and a short message (`--toast-room`, components/toast.tsx). A page that has it, or the
    compare bar, keeps the height free at the end of the footer, so the last row can scroll clear of it. */
