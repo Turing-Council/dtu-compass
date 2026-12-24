@@ -1,7 +1,7 @@
 // Saved courses (web/lib/saved.ts): what is stored, and what happens when the browser refuses.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSaved, readSaved, SAVED_BACKUP_KEY, SAVED_KEY, setSaved, setSavedHere, subscribeSaved, withSaved } from "../lib/saved.ts";
+import { canKeep, insertSaved, parseSaved, putBackSaved, readSaved, SAVED_BACKUP_KEY, SAVED_KEY, setSaved, setSavedHere, subscribeSaved, withSaved } from "../lib/saved.ts";
 
 function memory(start = {}) {
   const data = { ...start };
@@ -32,6 +32,25 @@ test("a normal save makes no copy", () => {
   setSaved(() => store, "02105", true);
   setSaved(() => store, "02105", false);
   assert.deepEqual(store.data, { [SAVED_KEY]: "[]" });
+});
+
+test("Undo puts a removed course back in its place", () => {
+  assert.deepEqual(insertSaved(["00001", "00003"], "00002", 1), ["00001", "00002", "00003"]);
+  assert.deepEqual(insertSaved(["00001"], "00002", 9), ["00001", "00002"]);
+  assert.deepEqual(insertSaved(["00002", "00001"], "00002", 1), ["00001", "00002"], "saved again meanwhile: moved, not twice");
+  const store = memory();
+  for (const code of ["00003", "00002", "00001"]) setSaved(() => store, code, true);
+  setSaved(() => store, "00002", false);
+  assert.equal(putBackSaved(() => store, "00002", 1), true);
+  assert.deepEqual(parseSaved(store.getItem(SAVED_KEY)).codes, ["00001", "00002", "00003"]);
+});
+
+test("a browser that keeps nothing is found out", () => {
+  const data = {};
+  assert.equal(canKeep(() => ({ setItem: (k, v) => (data[k] = v), removeItem: (k) => delete data[k] })), true);
+  assert.deepEqual(data, {}, "the probe is removed again");
+  assert.equal(canKeep(() => ({ setItem: () => { throw new Error("QuotaExceededError"); }, removeItem: () => {} })), false);
+  assert.equal(canKeep(() => { throw new Error("SecurityError"); }), false);
 });
 
 test("the caller learns when the browser does not save", () => {

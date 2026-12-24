@@ -1,9 +1,12 @@
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { Toaster } from "@/components/toast";
 import { sourceDates } from "@/lib/api/client";
+import { getI18n } from "@/lib/i18n-server";
 
 /** Every page except home and search: header, main, footer. */
 export default async function SiteLayout({ children }: LayoutProps<"/">) {
+  const { t } = await getI18n();
   return (
     <>
       <SiteHeader />
@@ -11,6 +14,8 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <SiteFooter dates={await sourceDates()} />
+      {/* Messages after a press ("Removed from saved · Undo"), one region for every page here. */}
+      <Toaster label={t.planPick.messages} />
     </>
   );
 }

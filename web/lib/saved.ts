@@ -27,6 +27,14 @@ export function withSaved(codes: readonly string[], code: string, on: boolean): 
   return on && CODE.test(code) ? [code, ...rest] : rest;
 }
 
+/** The list with `code` back at place `at` (Undo after removing it). */
+export function insertSaved(codes: readonly string[], code: string, at: number): string[] {
+  const rest = codes.filter((c) => c !== code);
+  if (!CODE.test(code)) return rest;
+  const i = Math.max(0, Math.min(at, rest.length));
+  return [...rest.slice(0, i), code, ...rest.slice(i)];
+}
+
 /** The stored text, or null when the browser does not let us read. */
 export function readSaved(store: () => Store): string | null {
   try {
@@ -41,12 +49,21 @@ export function readSaved(store: () => Store): string | null {
  * did not keep it (storage blocked or full): tell the person.
  */
 export function setSaved(store: () => Store, code: string, on: boolean): boolean {
+  return change(store, (codes) => withSaved(codes, code, on));
+}
+
+/** Puts a removed course back where it was. */
+export function putBackSaved(store: () => Store, code: string, at: number): boolean {
+  return change(store, (codes) => insertSaved(codes, code, at));
+}
+
+function change(store: () => Store, next: (codes: string[]) => string[]): boolean {
   try {
     const s = store();
     const raw = s.getItem(SAVED_KEY);
     const { codes, clean } = parseSaved(raw);
     if (!clean && raw !== null) s.setItem(SAVED_BACKUP_KEY, raw);
-    s.setItem(SAVED_KEY, JSON.stringify(withSaved(codes, code, on)));
+    s.setItem(SAVED_KEY, JSON.stringify(next(codes)));
     return true;
   } catch {
     return false;
@@ -68,9 +85,28 @@ export function subscribeSaved(changed: () => void): () => void {
   };
 }
 
-/** `setSaved` in this browser, and every bookmark on the page follows. */
-export function setSavedHere(code: string, on: boolean): boolean {
-  const ok = setSaved(() => localStorage, code, on);
+const told = (ok: boolean): boolean => {
   if (ok) for (const f of listeners) f();
   return ok;
+};
+
+/** `setSaved` in this browser, and every bookmark on the page follows. */
+export function setSavedHere(code: string, on: boolean): boolean {
+  return told(setSaved(() => localStorage, code, on));
+}
+
+/** `putBackSaved` in this browser, and every bookmark on the page follows. */
+export function putBackSavedHere(code: string, at: number): boolean {
+  return told(putBackSaved(() => localStorage, code, at));
+}
+
+/** Whether this browser keeps what we write: tried with a small value of our own. */
+export function canKeep(store: () => Pick<Storage, "setItem" | "removeItem">): boolean {
+  try {
+    store().setItem("saved-probe", "1");
+    store().removeItem("saved-probe");
+    return true;
+  } catch {
+    return false;
+  }
 }
