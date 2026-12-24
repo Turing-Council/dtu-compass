@@ -69,7 +69,7 @@ function Messages() {
       ref={root}
       toast={t}
       swipeDirection={["down", "right"]}
-      className="absolute right-0 bottom-0 w-full rounded-[0.625rem] bg-inverse text-body text-inverse-foreground shadow-mid transition-[opacity,translate] duration-base data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:translate-y-2 data-starting-style:opacity-0 lg:w-max lg:max-w-120"
+      className="absolute right-0 bottom-0 w-full rounded-[0.625rem] border border-inverse-foreground/25 bg-inverse text-body text-inverse-foreground shadow-mid transition-[opacity,translate] duration-base data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:translate-y-2 data-starting-style:opacity-0 lg:w-max lg:max-w-120"
     >
       <Toast.Content className="flex items-center gap-3 px-4 py-3.5 lg:gap-5 lg:px-5">
         <span className="flex min-w-0 flex-1 items-start gap-2">
