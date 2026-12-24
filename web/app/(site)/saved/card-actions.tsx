@@ -35,7 +35,7 @@ export function CardState({ code }: { code: string }) {
   return (
     <span className="flex min-w-0 items-center gap-1 text-small font-semibold text-good-text">
       <Check aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
-      <span className="truncate">{text}</span>
+      <span className="truncate max-[22.5rem]:sr-only">{text}</span>
     </span>
   );
 }

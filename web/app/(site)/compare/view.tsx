@@ -50,6 +50,8 @@ const PAGE = "mx-auto flex w-full max-w-360 flex-col gap-4 px-(--gutter) pt-4 pb
 const COLUMNS = "grid grid-cols-2 lg:grid-cols-[12.5rem_repeat(4,minmax(0,1fr))]";
 const PLACE =
   "tactile flex min-h-42 flex-col items-center justify-center gap-1 rounded-[0.625rem] border border-dashed border-input p-4 text-center hover:bg-card";
+/** Two heads on a 320 px phone: the button gives up its icon to keep its words. */
+const NARROW_BUTTON = "max-[22.5rem]:px-2 max-[22.5rem]:[&_svg]:hidden";
 const TEXT_ACTION = "hit-pad inline-flex items-center gap-1.5 text-button text-link underline-offset-4 hover:underline";
 
 export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany, differs: asked, s, search, pick, prefix, locale, tag }: Props) {
@@ -245,17 +247,17 @@ export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany
                         <XIcon aria-hidden strokeWidth={1.75} className="size-5" />
                       </button>
                     </div>
-                    <Link prefetch={false} href={h.href} className="pr-2 text-course [overflow-wrap:anywhere] underline-offset-4 hover:underline">
+                    <Link prefetch={false} href={h.href} className="pr-2 text-course hyphens-auto [overflow-wrap:anywhere] underline-offset-4 hover:underline max-[22.5rem]:text-body max-[22.5rem]:font-semibold">
                       {h.title}
                     </Link>
                   </div>
                   {plan.has(h.code) ? (
-                    <Link href={`${prefix}/plan`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                    <Link href={`${prefix}/plan`} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
                       <CheckIcon aria-hidden strokeWidth={1.75} />
                       {s.inPlan}
                     </Link>
                   ) : h.stopped ? null : (
-                    <button type="button" aria-haspopup="dialog" onClick={() => setPlanning({ code: h.code, periods: h.periods })} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                    <button type="button" aria-haspopup="dialog" onClick={() => setPlanning({ code: h.code, periods: h.periods })} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
                       <PlusIcon aria-hidden strokeWidth={1.75} />
                       {s.addToPlan}
                     </button>
