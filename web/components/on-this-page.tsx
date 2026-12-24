@@ -14,7 +14,8 @@ function useCurrent(parts: readonly Part[]) {
     const look = () => {
       frame = 0;
       const tops = parts.map((p) => document.getElementById(p.id)?.getBoundingClientRect().top ?? Infinity);
-      const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      // A line or two before the end is the end: the text grows a little when its font arrives.
+      const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 48;
       setCurrent(parts[currentPart(tops, innerHeight / 3, atEnd)]?.id);
     };
     const later = () => (frame ||= requestAnimationFrame(look));
