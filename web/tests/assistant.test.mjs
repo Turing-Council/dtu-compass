@@ -73,7 +73,8 @@ test("newId is a v4 UUID, also without crypto.randomUUID", () => {
 test("toolStep words tool calls by what they do; unknown names get the generic step", () => {
   assert.equal(toolStep("get_plan"), "readPlan");
   assert.equal(toolStep("edit_plan"), "write");
-  assert.equal(toolStep("set_sharing"), "approval");
+  assert.equal(toolStep("set_sharing"), "write"); // it only closes a plan: nothing to approve (ADR-017)
+  assert.equal(toolStep("delete_plan"), "approval");
   assert.equal(toolStep("search_courses"), "search");
   assert.equal(toolStep("constructor"), "other");
   assert.equal(toolStep("<img src=x>"), "other");

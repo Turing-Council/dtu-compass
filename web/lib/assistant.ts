@@ -140,7 +140,7 @@ const STEPS: Record<string, Step> = {
   edit_plan: "write",
   restore_plan_version: "write",
   update_me: "write",
-  set_sharing: "approval",
+  set_sharing: "write", // it only closes a plan (ADR-017): nothing to approve
   delete_plan: "approval",
 };
 export const toolStep = (name: string): Step => (Object.hasOwn(STEPS, name) ? STEPS[name] : "other");
