@@ -120,7 +120,7 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
     <div className="mt-auto">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 lg:pt-3">
         <Rating value={c.rating} votes={c.votes} minAnswers={minStudents} labels={labels} className="max-lg:hidden" />
-        <span title={basedOn(c.votes, labels.answers, labels)} className={few ? "max-lg:hidden" : undefined}>
+        <span title={basedOn(c.votes, labels.answers, labels)} className={few ? "flex max-lg:hidden" : "flex"}>
           <WorkloadTag value={c.workload} answers={c.votes} limits={limits} labels={labels} long look="flat" />
         </span>
         <p title={students} className="flex items-center gap-2 text-detail tabular-nums max-lg:ml-auto lg:hidden">
