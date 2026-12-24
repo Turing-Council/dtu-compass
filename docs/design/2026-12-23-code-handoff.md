@@ -20,7 +20,7 @@ Read `AGENTS.md`, `web/AGENTS.md` (this Next.js differs from older ones) and the
 | This file | What the others do not say |
 
 Every screen note starts with when it ships: **Launch**, **Launch if there is time** or **After launch**. Notes on the thesis
-add that the server has to learn it first (part 7).
+add that the server has to learn it first: that part is written on the code branch (part 7).
 
 How to read a Figma part:
 
@@ -235,8 +235,17 @@ Same name, new meaning. Check each use:
 - One function in `lib/` for each number or word: Light / Normal / Heavy, Low / High, "Small sample", ECTS, dates. Today
   the workload word is worked out in three places (`components/course-card.tsx:84`, `course-page.tsx:543`,
   `course-glance.tsx:46`).
-- "Small sample" (under 30 answers) replaces the level word everywhere. Only a card on a phone leaves out a workload with a small
-  sample: it has no count beside it, and next to the average nobody can tell what "Small sample" belongs to.
+- "Small sample" (under 30 answers) replaces the level word everywhere, always as the grey tag. Only a card on a phone leaves out a
+  workload with a small sample: it has no count beside it, and next to the average nobody can tell what "Small sample" belongs to.
+- A rating with under 5 answers shows no number: "Too few to say", as with grades.
+- A pass or fail course has the word High, Low or Small sample beside its pass rate, in lists too, where other courses have it beside
+  the average. On a phone its pass rate is as big as an average.
+- "Absent" is the one word for people who signed up and got no grade: they did not come, were sick or were not approved for the exam. Not
+  "no-show". How it's calculated explains it once.
+- The two filters are called "Term" and "Day and time" everywhere: button, menu, panel.
+- A season has a small letter inside a sentence ("Move 02561 to autumn 2028"), a capital only at the start of a line or a title. In
+  Danish it is always small.
+- A single figure at the end of a title stays with the word before it ("Algorithms and Data Structures 1").
 - An icon button that stays pressed (Save, Compare) has `aria-pressed`, and its name stays the same. The two buttons with
   words on the desktop course page change their words (Saved, In compare) and have no `aria-pressed`.
 - `Sample` on Grade bars, Grade chart, Split bar and Answer row is only for our screens. In code these parts take numbers.
@@ -247,7 +256,7 @@ Same name, new meaning. Check each use:
 - Failed grade bars are hollow, passed ones solid. The words Failed and Passed stand below in the same seven columns (two and
   five) and may wrap.
 - Grade bars take their height from `grade_counts`; the highest bar is always as high as the chart. The number beside the
-  average ("4,845 grades") counts the grades −3 to 12 only, not the people who did not show up. Same on share images.
+  average ("4,845 grades") counts the grades −3 to 12 only, not the absent ones. Same on share images.
 - A name that does not fit on the ring of the compass is left out. Its number stays.
 - Loading, empty and error are states of the same part, at the same size. `null` is missing, never zero (`CAT-11`).
 - Text from DTU or people is in `*_untrusted` or cleaned HTML. Show it as text or through `components/safe-html.tsx`.
@@ -327,7 +336,8 @@ Old links keep working: `/random` and `/course/xxxxx` (`SRCH-10`), `/discover` a
 
 ## 7. Backend work, and web work the API already allows
 
-Backend work:
+Backend work. Written on the code branch, with tests, and live together with the new pages. Two rows are still open and say so. The words
+"today" in the table mean the site before this work:
 
 | The design needs | Requirement | Until it is there |
 |---|---|---|
@@ -335,16 +345,16 @@ Backend work:
 | The limits for Light / Heavy and Low / High and the "usual" value (table below), as a new field `metric_limits` of `get_dataset_info`, and one function in `domain/` that gives the word | `CRS-02` | Show the number without a word |
 | "In short" on Compare, by the rule below | `PLAN-11` | Leave the block out |
 | Equal matches in a search: the course with the most students first. Today the lower course number wins (`catalogue/search.py:537`, `598`) | `SRCH-06` | The lower number stays first |
-| Three-week courses in the calendar file, if wanted | `PLAN-08` | Say that only autumn and spring weekly teaching is in the file |
+| Three-week courses in the calendar file, if wanted. **Open** | `PLAN-08` | Say that only autumn and spring weekly teaching is in the file |
 | One limit for "light workload": 3.1, on the number as shown, for the card, the filter and the search. Today a search sets `workload_max` 3.0 (`domain/intent.py`) | `SRCH-02` | The filter and the card disagree for some courses |
 | Danish "i foråret" and "i efteråret" in a search. `domain/intent.py` reads only "forår" and "efterår" | `SRCH-01` | The season stays a search word |
 | Course codes in front of a prerequisite text become a group too. Today a sentence with a comma and "or" gives none (`_parse_sentence`, `domain/prereqs.py:97`), so 02451 and 02561 have no groups. Keep the pieces in DTU's order | `CAT-09` | DTU's text, with its codes as links |
 | Filters compare the number the page shows. Today they compare the raw one (`catalogue/search.py:472-476`): 3.12 shows as 3.1 and is missing under "At most 3.1" | `SRCH-02` | Some courses are missing at the edge of a filter |
 | `make_plan_link` takes two choices, both off at first: passed and failed, and grades. Without the first every course in the link is "planned". Old links keep working | `SHR-01` | No switch in Share, and the status leaves the link |
 | A copy of someone else's plan starts as "planned" everywhere, without grades. Moving your own plan to another browser keeps both | `SHR-03` | Whoever copies a plan gets the owner's "passed" |
-| Similar courses name a course once, not once per version (62533 and 62T22 have the same title). The closer one stays | `REC-02` | Two rows with the same name |
+| Similar courses name a course once, not once per version (62533 and 62T22 have the same title). The one most students take stays | `REC-02` | Two rows with the same name |
 | The words of `domain/formulas.py` ("marked with a dot", "Overworked") changed to the words on How it's calculated, in both languages | `CRS-12` | The page and the tool say different things |
-| A problem report that is deleted also leaves the Discord chat. `purge_feedback` deletes only our own record | `FDB-04` | The privacy page says that the message in the chat stays |
+| **Open.** A problem report that is deleted also leaves the Discord chat. `purge_feedback` deletes only our own record | `FDB-04` | The privacy page says that the message in the chat stays |
 
 The words, on the number **as the page shows it** (decided from the data of all 1,761 courses, part 11):
 
@@ -367,7 +377,8 @@ The words, on the number **as the page shows it** (decided from the data of all 
 
 The rule for "In short" (it belongs in `domain/`, so that an assistant gets the same sentence): grades first, then workload,
 then pass rate, then when the courses are taught. Two sentences at most. "About the same" is less than 0.5 between two
-averages, less than 0.3 in workload, less than 5 points in pass rate. A small sample is never used.
+averages, less than 0.3 in workload, less than 5 points in pass rate. A small sample is never used: if one course on the page has
+no number or a small sample, "In short" says nothing about that number, because a sentence must be true for every course beside it.
 
 Web work only (the API has it):
 
@@ -396,14 +407,16 @@ Built today (`REC-01` to `REC-08`) and it stays, in the new look. The address is
   course page and with "Find courses like these" on Saved (the 20 courses saved last).
 - **Heading:** "More like 02451", "More like 02451 and 02456", "More like these 3 courses". Beside it "Closest courses first" in
   place of the sort button.
-- **Under it** one chip per course ("Like 02451", "Not 02477"), each with a cross, then "Add a course" (opens the search window,
-  a press adds the course) and "Clear". At most 20 courses.
+- **Under it** one chip per course ("Like 02451", "Not 02477"), each with a cross, then "Add a course" and "Clear". At most 20 courses.
+  "Add a course" opens the search window in its second mode: rows with a plus, "On the list" for courses that are there, a press adds
+  the course and closes the window.
 - **Words in the search field** count for half, the courses for the other half (`REC-01`). Filters work as in every search.
 - **Why a course is there** (`REC-04`): "Most like 02456". Only with two or more courses, and only when one is clearly nearer: its
   `similarity` in `breakdown` is at least 0.01 above the next. Otherwise no line. No percentages: the shares are always about half and
   half, also for very different courses (02451 with 42101: 51 and 49). Words do not count here, they always score lower.
 - **Two versions of one course** (62533 and 62T22): the server keeps the one most students take.
-- **Prerequisites** (`REC-05`): "With these courses you meet the prerequisites of 4 others", "Show them" opens the list.
+- **Prerequisites** (`REC-05`): "With these courses you meet the prerequisites of 7 others", "Show them" opens the list in place,
+  "Hide them" closes it. Each row says which course it needs.
 - **Not this** hides this one course, nothing like it, and says so ("02477 is hidden from this list", Undo). Below the list: "2
   courses hidden", "Show them". Ask the server for as many more as are hidden, so the list does not get shorter.
 - **Weak match:** "None of these is a close match. Add a course you liked, or use other words." **Left out:** "02999 is left out: it
@@ -435,14 +448,14 @@ row. At most four rows, then "Show all".
 
 | `code` | Server | On the page | Row | Fix |
 |---|---|---|---|---|
-| `schedule_clash` | error | Problem | Two courses at the same time in Autumn 2027 | Move, Remove |
+| `schedule_clash` | error | Problem | Two courses at the same time in autumn 2027 | Move, Remove |
 | `schedule_clash`, both three-week courses | error | Problem | Two courses in January 2028 | Move, Remove |
-| `schedule_clash` with three or more `codes` | error | Problem | These three courses can't fit together in Autumn 2027 | Move, Remove |
-| `exam_clash` | error | Problem | Two exams at the same time in Autumn 2027 | Move, Remove |
+| `schedule_clash` with three or more `codes` | error | Problem | These three courses can't fit together in autumn 2027 | Move, Remove |
+| `exam_clash` | error | Problem | Two exams at the same time in autumn 2027 | Move, Remove |
 | `mandatory_prereq_missing` | error | Problem | 28412 needs 28311 first | Add the course, or Move |
 | `point_lock_overlap` | error | Problem | 02451 and 02452 overlap | Remove |
 | `unknown_course` | error | Problem | We don't know the code 02999 | Remove |
-| `not_offered` | warning | Warning | 02582 is not offered in Autumn 2027 | Move |
+| `not_offered` | warning | Warning | 02582 is not offered in autumn 2027 | Move |
 | `ects_off_target`, too few | warning | Warning, one row for all semesters | 3 semesters have fewer than 30 ECTS | Add courses |
 | `ects_off_target`, too many | warning | Warning, one row for all semesters | 1 semester has more than 30 ECTS | Move a course |
 | `duplicate_course` | warning | Warning | 02456 is in your plan twice | Remove |
@@ -479,7 +492,7 @@ teaching is over. A course added to a semester that is over starts as Passed.
   nothing. The part after `#` is not sent when the page opens.
 - A link holds the courses and their semesters. Two switches in Share add more, both off at first (`SHR-01`): "Show which courses I
   passed or failed" and "Show my grades". Grades need the first one: switching grades on switches it on, switching it off takes
-  the grades out. Today a link always holds the status and never a grade (`tools/plans.py:538-540`).
+  the grades out. Before this change a link always held the status and never a grade.
 - A switch makes a new link at once. A link that is already sent stays as it was, and Share says so.
 - A shared plan without the status shows no status anywhere: no word on a course, the ring filled in one way (all solid), and no line
   "Solid: passed. Striped: planned."
@@ -490,8 +503,12 @@ teaching is over. A course added to a semester that is over starts as Passed.
   pasted text goes to the server as it is (`parsePaste`), and nothing is stored.
 - A plan that is too big for a link: "This plan is too big for a link. Download it instead."
 - A plan in an account makes the same link and Share looks the same: no page of its own, no gallery, no name of the owner, and
-  nothing to stop, because the link holds the plan itself. The tool `set_sharing` stays for now, but nothing on the site opens a plan
-  by its slug, so its description points to `make_plan_link`.
+  nothing to stop, because the link holds the plan itself (ADR-017, drafted with the code).
+- Because of that, **sharing needs no approval**. An assistant makes a link when the student asks for one, without grades unless the student
+  asks for them, and nothing is published. The tool `set_sharing` can only close a plan that was opened before. What waits for a yes in
+  Approvals is deleting a plan.
+- After "Copy to my plans" the copy opens in My plan under the same name, with "Copied to your plans. Every course starts as planned." After
+  "This is my own plan": "Added to your plans, with passed courses and grades."
 
 ## 8. Left out on purpose, or later
 
@@ -530,7 +547,7 @@ Every part keeps these (`UX-01`, `UX-02`):
 - Works from 320 px with no sideways page scroll.
 - Colour never works alone: a word, icon or pattern too. Failed grade bars are hollow (hatched today,
   `components/grade-distribution.tsx:119-120`).
-- The grey pieces "no-show", "Neutral" and "as expected" (`chart-absent`, `scale-3`) are paler than 3:1 on purpose. As strong as the
+- The grey pieces "absent", "Neutral" and "as expected" (`chart-absent`, `scale-3`) are paler than 3:1 on purpose. As strong as the
   pieces beside them, colour-blind people could not tell them apart. Their share stands beside the bar in words.
 - The course page shows how many answers or grades a number is based on (`UX-05`). Cards and Compare show it where it is
   drawn. Fewer than 30: "Small sample" takes the place of the level word.
@@ -580,7 +597,7 @@ and their drawn screens in step 9. Every step is checked in the light and in the
 | Passed and failed in a shared link (`SHR-01`) | Only if the owner switches it on |
 | Grades in a shared link | The owner may switch them on. Off at first |
 | A public page or gallery for account plans | No, only the link |
-| An assistant may say yes to its own request to share or delete (ADR-013) | Yes, as today |
+| An assistant may say yes to its own request to share or delete (ADR-013) | Yes, as today. Requests to share are gone since a plan is only shared by its link; requests to delete stay |
 | Problem reports stay in the council's Discord | Yes |
 | Which compass on the home page | The Gimbal: a tilted dial held by two hinges, Figma page Compass variants |
 | A progress bar in place of the donut | No. The donut stays, in colour |
@@ -596,7 +613,6 @@ and their drawn screens in step 9. Every step is checked in the light and in the
   in to (`lib/i18n.ts:1013`, `1058-1071`, and the Danish ones). The site has sign-in.
 - Who checks the Danish sentences?
 - Nothing was tried on a real phone. Who does it?
-- May the compass move when nobody touches it? The screens and the code say no.
 - Versions of one course (62533 and 62T22): show them as one line, as a group, or later?
 - `CRS-07` asks for a graph of the prerequisites. The design has groups in rows with links, on a tab of their own. Change the
   requirement, or draw the graph?
