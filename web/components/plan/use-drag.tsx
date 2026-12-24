@@ -20,10 +20,10 @@ const EDGE = 64; // px from the top and bottom of the window where the page star
 type Held = { id: string; from: string; width: number; left: number; top: number };
 
 /**
- * `itemProps` and `cardProps` go to `PlanSemesters`; `held` is what is under the pointer, drawn by `draw`. The place it was
+ * `itemProps`, `cardProps` and `shortProps` go to `PlanSemesters`; `held` is what is under the pointer, drawn by `draw`. The place it was
  * taken from turns pale, a semester that can take it lights up under the pointer, one that can't says why.
  */
-export function useDrag(draw: (id: string) => ReactNode): Pick<OwnPlan, "itemProps" | "cardProps"> & { held: ReactNode } {
+export function useDrag(draw: (id: string) => ReactNode): Pick<OwnPlan, "itemProps" | "cardProps" | "shortProps"> & { held: ReactNode } {
   const { s, info, say, tin } = usePlannerState();
   const { plan } = useOpenPlan();
   const { terms } = usePlanTerms();
@@ -54,7 +54,7 @@ export function useDrag(draw: (id: string) => ReactNode): Pick<OwnPlan, "itemPro
     const start = startOf(id);
     if (!start) return; // gone from the plan while it was held
     const to = term && landing(id, term);
-    if (!to || semesterOf(to) === semesterOf(start)) return say(fill(s.putBack, { code: nameOf(id), term: tin(start) }));
+    if (!to || to === start) return say(fill(s.putBack, { code: nameOf(id), term: tin(start) }));
     const item = plan.items.find((i) => i.item_id === id);
     if (item) act.move(item, to);
     else act.moveThesis(to);
@@ -140,17 +140,24 @@ export function useDrag(draw: (id: string) => ReactNode): Pick<OwnPlan, "itemPro
     return { onPointerDown: (e: ReactPointerEvent<HTMLLIElement>) => press(e, id), className: "lg:pointer-fine:cursor-grab", ...(held?.id === id ? { look: "left" as const } : {}) };
   };
   const cardProps = (main: string) => {
-    if (!held || !startOf(held.id) || semesterOf(startOf(held.id)!) === semesterOf(main)) return {};
+    const start = held && startOf(held.id);
+    if (!start) return {};
+    const drop = { look: "drop" as const, add: <AddRow tabIndex={-1}>{s.dropHere}</AddRow> };
+    // Its own semester: from January back to the 13 weeks.
+    if (semesterOf(start) === semesterOf(main)) return over === main && start !== main && landing(held.id, main) === main ? drop : {};
     const to = landing(held.id, main);
     if (!to) {
-      const p = isMain(startOf(held.id)!) ? period(main) : period(terms.find((t) => !isMain(t) && semesterOf(t) === semesterOf(main)) ?? main);
+      const p = isMain(start) ? period(main) : period(terms.find((t) => !isMain(t) && semesterOf(t) === semesterOf(main)) ?? main);
       return { look: "off" as const, notice: fill(s.note_notOffered, { season: s[`in_${p}`] }) };
     }
-    return over && semesterOf(over) === semesterOf(main) ? { look: "drop" as const, add: <AddRow tabIndex={-1}>{s.dropHere}</AddRow> } : {};
+    return over && semesterOf(over) === semesterOf(main) ? drop : {};
   };
+  /** The three-week period under the pointer, when it is where the course lands. */
+  const shortProps = (term: string) => (held && over === term && startOf(held.id) !== term && landing(held.id, term) === term ? { look: "drop" as const } : {});
   return {
     itemProps,
     cardProps,
+    shortProps,
     held: held && (
       <div className="pointer-events-none fixed z-50" style={{ left: held.left, top: held.top, width: held.width }}>
         <div ref={box}>

@@ -21,9 +21,10 @@ export type OwnPlan = {
   /** "Add this suggestion" */
   onKeep: (item: Item) => void;
   onAddSemester?: () => void;
-  /** Dragging: properties of a course's list item and of a semester */
+  /** Dragging: properties of a course's list item, of a semester and of a three-week period */
   itemProps?: (item: Item | "thesis", term: string) => Partial<ComponentProps<typeof PlanItem>>;
   cardProps?: (term: string) => Partial<ComponentProps<typeof SemesterCard>>;
+  shortProps?: (term: string) => Partial<ComponentProps<typeof ShortPeriod>>;
 };
 
 /** The id of a semester's title. */
@@ -126,7 +127,7 @@ export function PlanSemesters({
               const list = inTerm(t);
               return list.length || own
                 ? [
-                    <ShortPeriod key={t} title={capital(fill(s.threeWeeks, { month: termName(t, locale).split(" ")[0] }))} onAdd={own && (() => own.onAdd(t))} s={s} data-term={t}>
+                    <ShortPeriod key={t} title={capital(fill(s.threeWeeks, { month: termName(t, locale).split(" ")[0] }))} name={termName(t, locale)} onAdd={own && (() => own.onAdd(t))} s={s} data-term={t} {...own?.shortProps?.(t)}>
                       {list.length > 0 && list.map((i) => course(i, t))}
                     </ShortPeriod>,
                   ]

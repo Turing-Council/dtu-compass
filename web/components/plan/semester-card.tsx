@@ -21,16 +21,19 @@ export function AddRow({ children, className, ...props }: ComponentProps<"button
   );
 }
 
-/** A three-week period under a semester: its courses (`children`, `PlanItem`s) and "Add 3-week course" (`onAdd`). */
-export function ShortPeriod({ title, onAdd, children, s, ...props }: { title: string; onAdd?: () => void; children?: ReactNode; s: Record<string, string> } & Omit<ComponentProps<"section">, "title">) {
+/** A three-week period under a semester: its courses (`children`, `PlanItem`s) and "Add 3-week course" (`onAdd`), which names the period (`name`) for a screen reader. `look`: a course held over it may be dropped. */
+export function ShortPeriod({ title, name, onAdd, look, children, s, ...props }: { title: string; name?: string; onAdd?: () => void; look?: "drop"; children?: ReactNode; s: Record<string, string> } & Omit<ComponentProps<"section">, "title">) {
   return (
-    <section aria-label={title} {...props} className="flex flex-col gap-2 rounded-[0.625rem] bg-muted p-3">
+    <section aria-label={title} {...props} className={`flex flex-col gap-2 rounded-[0.625rem] p-3 ${look ? "bg-accent outline outline-primary" : "bg-muted"}`}>
       <h3 className="text-detail font-semibold">{title}</h3>
       {children && <ul className="flex flex-col gap-2">{children}</ul>}
       {onAdd && (
         <button type="button" onClick={onAdd} className="hit-pad min-h-6 flex w-fit items-center gap-1 rounded-xs text-left text-detail font-semibold text-link underline-offset-4 hover:underline">
           <Plus aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
-          {s.addShort}
+          <span>
+            {s.addShort}
+            {name && <span className="sr-only">, {name}</span>}
+          </span>
         </button>
       )}
     </section>

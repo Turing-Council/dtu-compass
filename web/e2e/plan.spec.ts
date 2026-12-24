@@ -130,6 +130,30 @@ test.describe("planner", () => {
     await expect(checks(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
   });
 
+  test("a mouse drags a course to another period of the same semester (PLAN-02)", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openPlans(page, [planOf("Periods", [item("00102")])]);
+    const january = semester(page, A).getByRole("region", { name: "January, 3 weeks" });
+    await expect(january.getByRole("button", { name: new RegExp(`^Add 3-week course ?, January ${YEAR + 1}$`) })).toBeVisible();
+    const drag = async (to: { x: number; y: number; width: number; height: number }) => {
+      const a = (await page.getByRole("listitem").filter({ has: dots(page, "00102") }).last().boundingBox())!;
+      await page.mouse.move(a.x + 60, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(a.x + 70, a.y + a.height / 2, { steps: 3 });
+      await page.mouse.move(to.x + to.width / 2, to.y + Math.min(20, to.height / 2), { steps: 10 });
+    };
+    await drag((await january.boundingBox())!);
+    await expect(january).toHaveClass(/outline-primary/);
+    await page.mouse.up();
+    await expect(january.getByRole("button", { name: "00102: move, status and more" })).toBeFocused();
+    await expect(message(page)).toContainText(`00102 moved to January ${YEAR + 1}`);
+    expect((await kept(page))[0].items[0].start_term).toBe(`${YEAR + 1}-jan`);
+    await drag((await semester(page, A).boundingBox())!);
+    await expect(semester(page, A).getByRole("button", { name: "Drop here" })).toBeVisible();
+    await page.mouse.up();
+    await expect(message(page)).toContainText(`00102 moved to autumn ${YEAR}`);
+    await expect(january.getByRole("button", { name: "00102: move, status and more" })).toHaveCount(0);
+  });
 
   test("status and grade: a semester that has not started takes neither; a grade is kept in this browser (PLAN-06)", async ({ page }) => {
     const last = `${YEAR - 2}-autumn`;
