@@ -7,13 +7,21 @@ import { Signal } from "@/components/signal";
 
 type Data = { kind: "done" | "problem" };
 const manager = Toast.createToastManager<Data>();
+let ready = false; // is there a <Toaster> on the page?
+let waiting: Message | null = null;
+
+type Message = { kind: "done"; text: string; action?: { label: string; onClick: () => void } } | { kind: "problem"; text: string };
 
 /**
  * A short message after something you did. `done` may have an action ("Undo"), when it can be undone; `problem` says what
  * went wrong and what to do, and never has one. It stays 6 seconds, longer while the pointer or the focus is on it. A new
- * message takes the place of the last one. Needs one `<Toaster>` on the page.
+ * message takes the place of the last one. Needs one `<Toaster>` on the page; a message from before it has loaded waits for it.
  */
-export function toast(message: { kind: "done"; text: string; action?: { label: string; onClick: () => void } } | { kind: "problem"; text: string }) {
+export function toast(message: Message) {
+  if (!ready) {
+    waiting = message;
+    return;
+  }
   const action = message.kind === "done" ? message.action : undefined;
   manager.close(); // one at a time
   const id = manager.add({
@@ -37,12 +45,19 @@ export function toast(message: { kind: "done"; text: string; action?: { label: s
  * While a message stands there, `--toast-room` on <html> is its height: the assistant's button moves up by it.
  */
 export function Toaster({ label }: { label: string }) {
+  // Runs after the effects of the provider inside, so it listens by then.
+  useEffect(() => {
+    ready = true;
+    if (waiting) toast(waiting);
+    waiting = null;
+    return () => void (ready = false);
+  }, []);
   return (
     <Toast.Provider toastManager={manager} timeout={6000} limit={1}>
       <Toast.Portal>
         <Toast.Viewport
           aria-label={label}
-          className="fixed right-4 bottom-[var(--toast-bottom,calc(1rem+max(var(--bottom-bar,var(--tab-bar,0px)),env(safe-area-inset-bottom,0px))))] left-4 z-60 flex flex-col outline-none lg:right-[var(--toast-right,max(2rem,calc((100vw-var(--container-content))/2)))] lg:bottom-[max(1.5rem,calc(var(--bottom-bar,0px)+1rem))] lg:left-auto lg:max-w-120"
+          className="fixed right-4 bottom-[var(--toast-bottom,calc(1rem+max(var(--bottom-bar,var(--tab-bar,0px)),env(safe-area-inset-bottom,0px))))] left-4 z-60 flex flex-col outline-none lg:right-[var(--toast-right,max(2rem,calc((100vw-var(--container-content))/2)))] lg:bottom-[max(1.5rem,calc(var(--bottom-bar,var(--tab-bar,0px))+1rem))] lg:left-auto lg:max-w-120"
         >
           <Messages />
         </Toast.Viewport>

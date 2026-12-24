@@ -303,6 +303,7 @@
     --line: var(--input);
     position: relative;
     height: 2.75rem;
+    margin-block: -2px; /* 44 px to press on, 40 px in the page */
   }
   .range-slider::before,
   .range-slider::after {

@@ -33,3 +33,21 @@ export function reasons<T extends Contribution>(breakdown: T[], score: number, m
     .map((b) => ({ ...b, pct: Math.round((100 * b.contribution) / total) }));
   return { top, more: positive.length - top.length };
 }
+
+/**
+ * "Most like 02456": the course of the list a result is nearest to, when that says something: with one course on the list
+ * it is always that one, and when two are as near the word would be a guess. Free text does not count.
+ */
+export const CLEARLY_NEARER = 0.01;
+export function mostLike(breakdown: readonly { source: "course" | "text"; code: string | null; similarity: number }[]): string | null {
+  const [first, second] = breakdown.filter((b) => b.source === "course" && b.code).sort((a, b) => b.similarity - a.similarity);
+  // Rounded, or 0.88 − 0.87 would be a little less than 0.01.
+  return second && Number((first.similarity - second.similarity).toFixed(6)) >= CLEARLY_NEARER ? first.code : null;
+}
+
+/** How many of `codes` to take so that `shown` of them are left without the hidden ones (all of them when there are not enough). */
+export function takeFor(codes: readonly string[], hidden: readonly string[], shown: number): number {
+  let left = shown;
+  for (let i = 0; i < codes.length; i++) if (!hidden.includes(codes[i]) && --left === 0) return i + 1;
+  return codes.length;
+}

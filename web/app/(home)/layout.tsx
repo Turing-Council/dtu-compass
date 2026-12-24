@@ -2,6 +2,7 @@ import { AccountDeleted } from "@/components/account-deleted";
 import { McpBanner } from "@/components/mcp-banner";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { ToasterIsland } from "@/components/toaster-island";
 import { sourceDates } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 
@@ -16,7 +17,8 @@ export default async function HomeLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <SiteFooter dates={await sourceDates()} />
-      <AccountDeleted text={i18n.t.account.deleted} label={i18n.t.messages} />
+      <ToasterIsland label={i18n.t.messages} />
+      <AccountDeleted text={i18n.t.account.deleted} />
     </>
   );
 }
