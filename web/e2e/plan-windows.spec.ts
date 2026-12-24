@@ -1,7 +1,7 @@
 // The planner's windows, first visit, import and shared plan (PLAN-01, PLAN-02, PLAN-07, PLAN-08, PLAN-10, SHR-01, SHR-03, ACC-01, UX-03).
 import { inflateSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
-import { AUTUMN, item, kept, linkOf, nameOf, openPlans, planOf, SPRING, YEAR } from "./plan-window-helpers";
+import { AUTUMN, item, kept, linkOf, nameOf, openPlans, planOf, SPRING, YEAR } from "./plan-helpers";
 
 const MINE = planOf("My plan", [item("00101"), item("00102")]);
 const pressIn = (page: Page, title: string, name: string) => nameOf(page, title).click().then(() => page.getByRole("menuitem", { name }).or(page.getByRole("menuitemradio", { name })).first().click());
@@ -14,7 +14,7 @@ async function hold(page: Page, matches: (body: string) => boolean) {
   await page.route("**/plan**", async (route) => {
     const r = route.request();
     if (r.method() === "POST" && matches(r.postData() ?? "")) await free;
-    await route.continue();
+    await route.fallback();
   });
   return release;
 }
@@ -256,13 +256,18 @@ test.describe("add courses", () => {
   test("an answer that comes late never shows under another question (PLAN-07)", async ({ page }) => {
     const drawer = await open(page);
     const search = drawer.getByRole("searchbox", { name: "Search all courses" });
-    const release = await hold(page, (b) => b.includes('"q":"00102"'));
+    const first = await hold(page, (b) => b.includes('"q":"00102"'));
+    const second = await hold(page, (b) => b.includes('"q":"00450"'));
+    const asked = page.waitForRequest((r) => (r.postData() ?? "").includes('"q":"00102"'));
     await search.fill("00102");
-    await page.waitForTimeout(400); // asked, and its answer is held
+    await asked;
     await search.fill("00450");
-    release();
+    first();
+    await page.waitForResponse((r) => (r.request().postData() ?? "").includes('"q":"00102"'));
+    await page.waitForTimeout(300); // time to be drawn
+    await expect(drawer.getByRole("checkbox", { name: /00102/ })).toHaveCount(0);
+    second();
     await expect(drawer.getByRole("checkbox", { name: /00450/ })).toBeVisible();
-    await page.waitForTimeout(500);
     await expect(drawer.getByRole("checkbox", { name: /00102/ })).toHaveCount(0);
   });
 
