@@ -338,10 +338,12 @@ function recommend(b: S["RecommendCoursesIn"]): [number, unknown] {
   ];
 }
 
-/** parse_study_planner_text: every 5-character course code (digits, or letters and digits) in the text. */
+/** parse_study_planner_text: every 5-character course code (digits, or letters and digits) in the text; a line without one was not read. */
 function parse(text: string): S["ParseStudyPlannerTextOut"] {
-  const codes = [...new Set(text.toUpperCase().match(/\b(?:\d{5}|[A-Z]{2}\d{3})\b/g) ?? [])];
-  return { items: codes.map((code) => ({ code, term: null, status: "passed", grade: null })), unrecognised_lines_untrusted: [], next_steps: [] };
+  const CODE = /\b(?:\d{5}|[A-Z]{2}\d{3})\b/g;
+  const codes = [...new Set(text.toUpperCase().match(CODE) ?? [])];
+  const unread = text.split("\n").filter((l) => l.trim() && !l.toUpperCase().match(CODE));
+  return { items: codes.map((code) => ({ code, term: null, status: "passed", grade: null })), unrecognised_lines_untrusted: unread.slice(0, 100).map((l) => l.slice(0, 200)), next_steps: [] };
 }
 
 

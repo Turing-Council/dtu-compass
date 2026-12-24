@@ -127,6 +127,96 @@ test.describe("import", () => {
     await page.getByRole("textbox", { name: /^Plan link/ }).fill(`https://compass.example${linkOf(MINE)}`);
     await page.getByRole("button", { name: "Show my plan" }).click();
     await expect(page.getByText("View only")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }).getByText("My plan")).toBeFocused();
+    // Back goes to the page that the address says.
+    await page.getByRole("button", { name: "Copy to my plans" }).click();
+    await expect(page).toHaveURL(/\/plan$/);
+    await expect(nameOf(page, "My plan")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText("View only")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("button", { name: "Show my plan" })).toBeVisible();
+  });
+
+  test("Skip to content leaves the plan where it is, also after a reload (UX-01)", async ({ page }) => {
+    const skip = async () => {
+      await page.getByRole("link", { name: "Skip to content" }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(300);
+    };
+    await page.goto(linkOf(MINE));
+    await expect(page.getByText("View only")).toBeVisible();
+    await skip();
+    await expect(page.getByText("View only")).toBeVisible();
+    await expect(page).toHaveURL(/#v1\./);
+    await page.reload();
+    await expect(page.getByText("View only")).toBeVisible();
+    await page.goto("/plan/import");
+    await page.getByRole("textbox", { name: /^Plan link/ }).fill("00101");
+    await page.getByRole("button", { name: "Show my plan" }).click();
+    await expect(page.getByText("Is this your plan?")).toBeVisible();
+    await skip();
+    await expect(page.getByText("Is this your plan?")).toBeVisible();
+    await expect(page).toHaveURL(/\/plan\/import$/);
+  });
+
+  test("the preview says what is left out, and what was passed (ACC-01)", async ({ page }) => {
+    await page.goto("/plan/import");
+    await page.getByRole("textbox", { name: /^Plan link/ }).fill("00101 Introduction to Programming\nThesis 30");
+    await page.getByRole("button", { name: "Show my plan" }).click();
+    await expect(page.getByText("1 line could not be read")).toBeVisible();
+    await expect(page.getByText("Not in the plan: “Thesis 30”.")).toBeVisible();
+    await expect(page.getByText("1 passed", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.locator("input[type=file]").setInputFiles({ name: "plan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(planOf("From a file", [item("00101")], { thesis: { start_term: SPRING, ects: 30 } }))) });
+    await expect(page.getByRole("definition").filter({ hasText: `Spring ${YEAR + 1}, 30 ECTS` })).toBeVisible();
+  });
+
+  test("a plan that can’t be read is not sent as text: it may hold grades (SHR-01)", async ({ page }) => {
+    const sent: string[] = [];
+    await page.goto("/plan/import");
+    page.on("request", (r) => void (r.method() === "POST" && sent.push(r.postData() ?? "")));
+    const text = page.getByRole("textbox", { name: /^Plan link/ });
+    await text.fill("https://compass.example/plan/import#v2.secret00101");
+    await page.getByRole("button", { name: "Show my plan" }).click();
+    await expect(page.getByText("This link has no plan in it. Ask for a new link.")).toBeVisible();
+    await text.fill('{"title":"secret","items":[{"code":"00101","grade":12');
+    await page.getByRole("button", { name: "Show my plan" }).click();
+    await expect(page.getByText(/^This is not a plan file\./)).toBeVisible();
+    expect(sent.join()).not.toMatch(/secret/);
+  });
+
+  for (const link of [false, true])
+    test(`the course that led here: ${link ? "never in somebody’s plan" : "in one’s own plan, and the message says so"} (CRS-03)`, async ({ page }) => {
+      await page.goto("/plan/import");
+      await page.evaluate(() => sessionStorage.setItem("plan-wish", JSON.stringify({ code: "00110", periods: ["autumn"], at: Date.now() })));
+      await page.getByRole("textbox", { name: /^Plan link/ }).fill(link ? `https://compass.example${linkOf(MINE)}` : "00101");
+      await page.getByRole("button", { name: "Show my plan" }).click();
+      await page.getByRole("button", { name: link ? "Copy to my plans" : "Add as a new plan" }).click();
+      await expect(page.getByText(link ? "Copied to your plans. Every course starts as planned." : "“My plan” is in your plans, with 00110.")).toBeVisible();
+      expect((await kept(page))[0].items.map((i) => i.code)).toEqual(link ? ["00101", "00102"] : ["00101", "00110"]);
+      expect(await page.evaluate(() => sessionStorage.getItem("plan-wish"))).toBeNull();
+    });
+
+  test("without a connection a plan is added and the page stays (UX-04)", async ({ page, context }) => {
+    await page.goto(linkOf(MINE));
+    await expect(page.getByRole("button", { name: "Copy to my plans" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Copy to my plans" }).click();
+    await expect(page.getByText(/^Copied to your plans\..* You can open it when you are online again\.$/)).toBeVisible();
+    await expect(page.getByText("View only")).toBeVisible();
+    await page.getByRole("button", { name: "Open my plans" }).click();
+    expect(await kept(page)).toHaveLength(1);
+    await context.setOffline(false);
+    await page.getByRole("button", { name: "Open my plans" }).click();
+    await expect(nameOf(page, "My plan")).toBeVisible();
+    expect(await kept(page)).toHaveLength(1);
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await nameOf(page, "My plan").click();
+    await expect(page.getByRole("menuitem", { name: /^Import a plan/ })).toBeDisabled();
+    await expect(page.getByRole("menuitem", { name: /^Import a plan/ })).toContainText("Needs the connection");
   });
 });
 
@@ -232,6 +322,23 @@ test.describe("share", () => {
     await expect(panel.getByRole("button", { name: "Make a link" })).toBeVisible();
   });
 
+  test("on a computer Tab stays in the panel, and Esc goes back to its button (UX-01)", async ({ page }) => {
+    await openPlans(page, [PASSED]);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Share this plan" });
+    await expect(panel).toBeVisible();
+    for (let n = 0; n < 6; n++) {
+      await page.keyboard.press("Tab");
+      await expect(panel.locator(":focus")).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Share", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(panel).toBeVisible();
+    await page.mouse.click(300, 700); // beside it
+    await expect(panel).toBeHidden();
+  });
+
   test("a link belongs to one state: it is never shown while another is on its way (SHR-01)", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openPlans(page, [PASSED]);
@@ -298,6 +405,15 @@ test.describe("add courses", () => {
     await expect.poll(async () => (await kept(page))[0].items.length).toBe(1);
   });
 
+  test("a second press adds nothing: one step to undo (PLAN-02)", async ({ page }) => {
+    const drawer = await open(page);
+    await drawer.getByRole("searchbox", { name: "Search all courses" }).fill("00102");
+    await drawer.getByRole("checkbox", { name: /00102/ }).check();
+    await twice(drawer.getByRole("button", { name: "Add 1 course, 5 ECTS" }));
+    await expect(drawer).toBeHidden();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("plans")!).plans[0].versions.length)).toBe(2);
+  });
+
   test("suggestions fit the free slots, and no grade is sent for them (PLAN-07)", async ({ page }) => {
     const sent: string[] = [];
     page.on("request", (r) => void (r.method() === "POST" && sent.push(r.postData() ?? "")));
@@ -322,23 +438,6 @@ test.describe("add courses", () => {
     first();
     await page.waitForResponse((r) => (r.request().postData() ?? "").includes('"q":"00102"'));
     await page.waitForTimeout(300); // time to be drawn
-  test("on a computer Tab stays in the panel, and Esc goes back to its button (UX-01)", async ({ page }) => {
-    await openPlans(page, [PASSED]);
-    await page.getByRole("button", { name: "Share", exact: true }).click();
-    const panel = page.getByRole("dialog", { name: "Share this plan" });
-    await expect(panel).toBeVisible();
-    for (let n = 0; n < 6; n++) {
-      await page.keyboard.press("Tab");
-      await expect(panel.locator(":focus")).toHaveCount(1);
-    }
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Share", exact: true })).toBeFocused();
-    await page.getByRole("button", { name: "Share", exact: true }).click();
-    await expect(panel).toBeVisible();
-    await page.mouse.click(300, 700); // beside it
-    await expect(panel).toBeHidden();
-  });
-
     await expect(drawer.getByRole("checkbox", { name: /00102/ })).toHaveCount(0);
     second();
     await expect(drawer.getByRole("checkbox", { name: /00450/ })).toBeVisible();
@@ -357,23 +456,6 @@ test.describe("add courses", () => {
     expect((await kept(page))[0]).toMatchObject({ thesis: { start_term: AUTUMN, ects: 32.5 } });
   });
 });
-
-  test("on a computer Tab stays in the panel, and Esc goes back to its button (UX-01)", async ({ page }) => {
-    await openPlans(page, [PASSED]);
-    await page.getByRole("button", { name: "Share", exact: true }).click();
-    const panel = page.getByRole("dialog", { name: "Share this plan" });
-    await expect(panel).toBeVisible();
-    for (let n = 0; n < 6; n++) {
-      await page.keyboard.press("Tab");
-      await expect(panel.locator(":focus")).toHaveCount(1);
-    }
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Share", exact: true })).toBeFocused();
-    await page.getByRole("button", { name: "Share", exact: true }).click();
-    await expect(panel).toBeVisible();
-    await page.mouse.click(300, 700); // beside it
-    await expect(panel).toBeHidden();
-  });
 
 test.describe("the plans menu", () => {
   test("undo and redo name the change; the history goes back as a new step (PLAN-10)", async ({ page }) => {
@@ -472,6 +554,14 @@ test.describe("the plans menu", () => {
     expect(text).not.toContain("grade");
   });
 
+  test("a copy is as long as the plan (PLAN-01)", async ({ page }) => {
+    await page.addInitScript((value) => localStorage.getItem("plans") || localStorage.setItem("plans", value), JSON.stringify({ v: 1, active: "p0", plans: [{ id: "p0", until: `${YEAR + 1}-autumn`, versions: [{ plan: planOf("Exchange", []), label: "seed", at: 1 }], cursor: 0 }] }));
+    await page.goto("/plan");
+    await pressIn(page, "Exchange", "Make a copy");
+    await expect(nameOf(page, "Copy of Exchange")).toBeVisible();
+    await expect(page.getByRole("region", { name: `Autumn ${YEAR + 1}` })).toBeVisible();
+  });
+
   test("deleting asks first and leaves no copy in the browser (PLAN-01)", async ({ page }) => {
     await page.addInitScript(() => sessionStorage.getItem("seeded") || (localStorage.setItem("plans-deleted", '{"old":"copy"}'), sessionStorage.setItem("seeded", "1")));
     await openPlans(page, [planOf("Doomed", [item("00101", AUTUMN, { status: "passed", grade: 7 })])]);
@@ -534,11 +624,3 @@ test("Danish words, first visit and shared plan", async ({ page }) => {
   await page.getByRole("button", { name: "Kopiér til mine planer" }).click();
   await expect(page.getByText("Kopieret til dine planer. Alle kurser starter som planlagt.")).toBeVisible();
 });
-  test("a copy is as long as the plan (PLAN-01)", async ({ page }) => {
-    await page.addInitScript((value) => localStorage.getItem("plans") || localStorage.setItem("plans", value), JSON.stringify({ v: 1, active: "p0", plans: [{ id: "p0", until: `${YEAR + 1}-autumn`, versions: [{ plan: planOf("Exchange", []), label: "seed", at: 1 }], cursor: 0 }] }));
-    await page.goto("/plan");
-    await pressIn(page, "Exchange", "Make a copy");
-    await expect(nameOf(page, "Copy of Exchange")).toBeVisible();
-    await expect(page.getByRole("region", { name: `Autumn ${YEAR + 1}` })).toBeVisible();
-  });
-

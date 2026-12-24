@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EN, makeI18n } from "../lib/i18n.ts";
-import { freeTerm, hasResults, linkPart, noTermRow, previewLines, takeOver } from "../lib/plan-import.ts";
+import { brokenPlan, freeTerm, hasResults, isPlanHash, linkPart, noTermRow, overRow, previewLines, resultsText, takeOver, unreadRow } from "../lib/plan-import.ts";
 
 const w = EN.t.plan.windows;
 const da = makeI18n("da").t.plan.windows;
@@ -36,4 +36,30 @@ test("courses without a semester go in the first free one, and it says so (ACC-0
   assert.equal(freeTerm([{ term: null }], "2027-spring"), "2027-spring");
   assert.equal(noTermRow(w, [], "2027-spring", "en"), null);
   assert.equal(noTermRow(w, ["02105"], "2027-spring", "en").text, "We put 02105 in spring 2027. You can move them after you add the plan.");
+});
+
+test("only a plan's own hash is one, and a plan that can't be read is never taken for text (SHR-01)", () => {
+  assert.deepEqual(["v1.eJx", "v2.abc", "main", "", "v1"].map(isPlanHash), [true, true, false, false, false]);
+  assert.equal(brokenPlan('  {"title":"P","items":[{"code":"021'), "importNotFile");
+  assert.equal(brokenPlan("https://compass.example/da/plan/import#v2.abc"), "importNoPlan");
+  assert.equal(brokenPlan("Autumn 2026\n02105 Passed 10"), null);
+});
+
+test("the preview names the thesis and what was passed (ACC-01)", () => {
+  const p = { ...plan(item("02105", "2026-autumn", { status: "passed", grade: 7 }), item("02110", "2027-spring", { status: "failed", grade: 0 })), thesis: { start_term: "2027-autumn", ects: 32.5 } };
+  assert.deepEqual(previewLines(w, p, "en").at(-1), { term: "thesis", name: "Thesis", text: "Autumn 2027, 32.5 ECTS" });
+  assert.equal(resultsText(w, p), "1 passed, 1 failed, 2 grades");
+  assert.equal(resultsText(da, p), "1 bestået, 1 ikke bestået, 2 karakterer");
+  assert.equal(resultsText(w, plan(item("02105", "2026-autumn", { status: "passed" }))), "1 passed");
+  assert.equal(resultsText(w, plan(item("02105", "2026-autumn"))), null);
+});
+
+test("the preview says what is left out (ACC-01)", () => {
+  assert.equal(unreadRow(w, [], "en"), null);
+  assert.deepEqual(unreadRow(w, ["Thesis 30"], "en"), { title: "1 line could not be read", text: "Not in the plan: “Thesis 30”." });
+  const many = unreadRow(w, ["a", "b".repeat(200), " c ", "d", "e"], "en");
+  assert.equal(many.title, "5 lines could not be read");
+  assert.equal(many.text, `Not in the plan: “a”, “${"b".repeat(59)}…”, “c” and 2 more.`);
+  assert.equal(overRow(w, 100), null);
+  assert.deepEqual(overRow(w, 200), { title: "Only the first 100 courses are in the plan", text: "Your text has 200 courses." });
 });
