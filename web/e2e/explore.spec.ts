@@ -250,12 +250,14 @@ test.describe("filters and order", () => {
     await page.getByRole("menuitem", { name: "Reverse the order" }).click();
     await expect(sort).toHaveAccessibleName("Sort by Lowest rated");
     await sort.click();
+    await expect(page.getByRole("menu")).toBeVisible(); // a key in the same instant as the click is lost
     await page.keyboard.press("Escape");
     await expect(sort).toBeFocused();
     // Best match is for words only.
     await hydrated(page, "/search?level=BSc");
     await expect(sort).toHaveAccessibleName("Sort by Most taken");
     await sort.click();
+    await expect(page.getByRole("menu")).toBeVisible();
     await expect(page.getByRole("menuitemradio", { name: "Best match" })).toHaveCount(0);
   });
 });

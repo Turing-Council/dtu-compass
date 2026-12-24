@@ -17,7 +17,7 @@ export function useLocalPlans(onLoaded?: () => void) {
   const [store, setStore] = useState<Store | null>(null);
   const [flags, setFlags] = useState<StoreFlags>({ unreadable: false, saveFailed: false, blocked: false, frozen: false, newer: false, addFailed: false, otherTab: null });
   const [tries, setTries] = useState(0);
-  const latest = useRef<Store | null>(null); // for the listener: the store as last drawn
+  const latest = useRef<Store | null>(null); // for the listener: the store as last read or drawn
   const theirs = useRef<Store | null>(null); // came from another tab: it is saved already
   const saved = useRef(false);
 
@@ -29,7 +29,9 @@ export function useLocalPlans(onLoaded?: () => void) {
     // A semester added by hand that stayed empty goes when the page opens again. Without a programme it is the length
     // the student chose.
     const plans = loaded.plans.map((p) => (p.until && p.versions[p.cursor].plan.programme ? { ...p, until: null } : p));
-    setStore({ ...loaded, plans, active: plans.some((p) => p.id === asked) ? asked : loaded.active }); // eslint-disable-line react-hooks/set-state-in-effect
+    const first = { ...loaded, plans, active: plans.some((p) => p.id === asked) ? asked : loaded.active };
+    latest.current = first; // now, not when it is drawn: what another tab saves in between must not be written over
+    setStore(first); // eslint-disable-line react-hooks/set-state-in-effect
     // Saved by a newer planner: read-only here (no saves at all), so that version's data survives this one.
     setFlags((f) => ({ ...f, unreadable: unreadable && !newer, frozen: newer, newer }));
     onLoaded?.();
