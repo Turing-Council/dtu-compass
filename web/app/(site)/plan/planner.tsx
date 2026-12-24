@@ -38,7 +38,6 @@ import type { CheckRow } from "@/lib/plan-rows";
 import { ectsText, fill, type S, termShort } from "@/lib/plan-text";
 import { itemTerms, MAX_SEMESTERS, nextSemesterEnd, passedEcts, semesterEcts, semesterGroups, summary } from "@/lib/plan-view";
 import { itemCategories, type Programme } from "@/lib/programme";
-import { AccountImport } from "./account-import";
 
 const PAGE = "mx-auto w-full max-w-360 px-(--gutter)";
 
@@ -69,37 +68,19 @@ function ImportView() {
   );
 }
 
-/** /plan. The assistant and the account import keep their places in every view: a conversation and a message survive a switch. */
+/** /plan. The assistant keeps its place in every view: a conversation survives a switch. */
 function PlanView({ a }: { a?: AssistantStrings }) {
-  const { s, locale, active, plan, account, store, flags, local, courseData } = usePlannerState();
+  const { locale, active, plan, account, courseData, claimTitle } = usePlannerState();
 
   // A plan was just added: start from its name.
-  const { claimTitle } = usePlannerState();
   const added = useEffectEvent(() => {
     if (claimTitle()) aimFocus(planName);
   });
   useEffect(() => added(), [active?.id]);
 
-  // PLAN-01: a signed-in student chooses, per plan of this browser, to import it into the account or to discard it.
-  const accountImport = !flags.frozen && (
-    <AccountImport
-      s={s}
-      signedIn={!!account}
-      plans={store.plans}
-      onImported={async (id) => {
-        if (!account) return;
-        await account.loadAccount();
-        if (account.leave()) await account.load(id);
-      }}
-      onLink={local.link}
-      onRemove={local.drop}
-      onDiscard={local.discardBackup}
-    />
-  );
   return (
     <>
       {a && account && <AssistantLauncher s={a} locale={locale} planId={account.open?.a.id} onEvent={account.onAssistant} />}
-      {account && <div className={`${PAGE} pb-6 empty:hidden`}>{accountImport}</div>}
       {!active || !plan ? (
         <>
           <div className={`${PAGE} empty:hidden`}>

@@ -1,14 +1,17 @@
-// The account page's profile form (ACC-03; app/(site)/account/account.tsx). No React, so tests/account.test.mjs runs it.
+// The account page's profile form (ACC-03; app/(site)/account/profile.tsx). No React, so tests/account.test.mjs runs it.
 
-export type Profile = { display_name_untrusted: string; programme: string | null; start_term: string | null; locale: "en" | "da" };
-export type ProfileForm = { name: string; programme: string; start: string; lang: "en" | "da" };
+export type Profile = { display_name_untrusted: string; programme: string | null; start_term: string | null };
+export type ProfileForm = { name: string; programme: string; start: string };
+
+export const MAX_NAME = 80;
+/** Longer than the api takes, counted as it counts: characters, without the spaces around the name. */
+export const nameTooLong = (name: string) => [...name.trim()].length > MAX_NAME;
 
 /** The api stores an empty display name as "anonymous"; the form shows that as an empty field. */
 export const formOf = (p: Profile): ProfileForm => ({
   name: p.display_name_untrusted === "anonymous" ? "" : p.display_name_untrusted,
   programme: p.programme ?? "",
   start: p.start_term ?? "",
-  lang: p.locale,
 });
 
 /**
@@ -19,7 +22,6 @@ export function profileChanges(p: Profile, f: ProfileForm): { display_name: stri
   const me = {
     ...(f.programme && f.programme !== p.programme ? { programme: f.programme } : {}),
     ...(f.start && f.start !== p.start_term ? { start_term: f.start } : {}),
-    ...(f.lang !== p.locale ? { locale: f.lang } : {}),
   };
   return { display_name: f.name.trim() !== formOf(p).name ? f.name.trim() : null, me: Object.keys(me).length ? me : null };
 }

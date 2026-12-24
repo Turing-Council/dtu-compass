@@ -53,6 +53,12 @@ async function reach(page: Page, url: string, heading: string | RegExp) {
 
 const signIn = (p: Page) => p.context().addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
 
+/** The overview of a course: "Similar courses" comes after the rest and fades in, so scan when it is there. */
+async function overview(page: Page, url: string) {
+  await page.goto(url);
+  await expect(page.locator("#similar")).toBeVisible();
+}
+
 const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "home", run: (p) => p.goto("/") },
   {
@@ -65,14 +71,14 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   },
   { name: "search", run: (p) => p.goto("/search?q=algorithms") },
   { name: "search, no results", run: (p) => p.goto("/search?q=nothing-matches") },
-  { name: "course", run: (p) => p.goto("/course/00105") },
-  { name: "course (da)", run: (p) => p.goto("/da/course/00105") },
+  { name: "course", run: (p) => overview(p, "/course/00105") },
+  { name: "course (da)", run: (p) => overview(p, "/da/course/00105") },
   { name: "course, evaluations", run: (p) => p.goto("/course/00105/evaluations") },
   { name: "course, prerequisites", run: (p) => p.goto("/course/00701/prerequisites") },
   { name: "course, official text", run: (p) => p.goto("/course/00105/official") },
-  { name: "course, no longer offered", run: (p) => p.goto("/course/00100") },
-  { name: "course, too few to say (da)", run: (p) => p.goto("/da/course/00999") },
-  { name: "course, pass/fail", run: (p) => p.goto("/course/00700") },
+  { name: "course, no longer offered", run: (p) => overview(p, "/course/00100") },
+  { name: "course, too few to say (da)", run: (p) => overview(p, "/da/course/00999") },
+  { name: "course, pass/fail", run: (p) => overview(p, "/course/00700") },
   { name: "compare", run: (p) => reach(p, "/compare?c=00105,00110,00450,00700", "Compare courses") },
   { name: "compare (da)", run: (p) => reach(p, "/da/compare?c=00105,00110", "Sammenlign kurser") },
   { name: "compare, one course", run: (p) => reach(p, "/compare?c=00105", "Compare courses") },
@@ -137,7 +143,16 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await signIn(p);
       await reach(p, "/account", "Account");
-      await expect(p.getByText("Claude Code on my laptop")).toBeVisible(); // the token list has loaded
+      await expect(p.getByRole("button", { name: "Revoke Claude Code on my laptop" })).toBeVisible(); // the token list has loaded
+    },
+  },
+  {
+    name: "account, new token",
+    run: async (p) => {
+      await signIn(p);
+      await p.goto("/account");
+      await p.getByRole("button", { name: "New token" }).click();
+      await expect(p.getByRole("dialog", { name: "New token" })).toBeVisible();
     },
   },
   {
@@ -145,7 +160,17 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await signIn(p);
       await reach(p, "/approvals", "Approvals");
-      await expect(p.getByRole("button", { name: "Approve" })).toBeVisible();
+      await expect(p.getByRole("button", { name: "Hold to delete" })).toBeVisible();
+    },
+  },
+  {
+    name: "my plans, with one of this browser",
+    run: async (p) => {
+      await signIn(p);
+      await p.addInitScript(() => localStorage.setItem("plans", JSON.stringify({ v: 1, active: "a", plans: [{ id: "a", versions: [{ plan: { title: "Mine", programme: null, start_term: "2027-autumn", ects_target: 30, items: [] }, label: "x", at: 0 }], cursor: 0 }] })));
+      await reach(p, "/plans", "My plans");
+      await expect(p.getByRole("button", { name: "Save to my account Mine" })).toBeVisible();
+      await expect(p.getByText("7.5 ECTS, changed")).toBeVisible();
     },
   },
   {
