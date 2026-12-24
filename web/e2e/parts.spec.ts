@@ -66,7 +66,8 @@ for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
     await expect(win.getByRole("heading", { name: "Name your plan" })).toBeFocused();
     for (let i = 0; i < 6; i++) {
       await page.keyboard.press("Tab");
-      expect(await win.evaluate((w) => w.contains(document.activeElement))).toBe(true);
+      // After the last control the focus is on the library's hidden guard for a few ms, then on the first one.
+      await expect.poll(() => win.evaluate((w) => w.contains(document.activeElement)), { timeout: 1000 }).toBe(true);
     }
     await page.keyboard.press("Escape");
     await expect(win).toBeHidden();
