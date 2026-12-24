@@ -58,6 +58,7 @@ class RecommendRequest(BaseModel):
     limit: int = Field(default=20, ge=1, le=MAX_LIMIT)
     cursor: str | None = None
     text_weight: float = Field(default=TEXT_WEIGHT, ge=0, le=1)
+    grade_counts: bool = False
 
 
 class Contribution(BaseModel):
@@ -243,7 +244,7 @@ def recommend(
                 )
             )
         parts.sort(key=lambda p: -p.contribution)
-        base = hit(snap, c, fit, req.filter).model_dump()
+        base = hit(snap, c, fit, req.filter, grade_counts=req.grade_counts).model_dump()
         # The input that contributed most is the reason it is similar.
         base["reasons"] = [Reason(kind="similar_to", similar_to=parts[0].code), *base["reasons"]]
         items.append(

@@ -55,6 +55,7 @@ def test_openai_tools_list_has_it_with_a_strict_schema(client: TestClient) -> No
         "filter",
         "cursor",
         "limit",
+        "include",
         "plan_json",
         "plan_link",
         "plan_id",

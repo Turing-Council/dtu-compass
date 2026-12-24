@@ -31,7 +31,7 @@ export function Logo({ on, nameClassName = "" }: { on?: "page" | "footer"; nameC
     <span className="inline-flex items-center gap-2">
       <CompassMark on={on} />
       <span className={`font-heading text-lg leading-7 font-semibold tracking-[-0.005em] whitespace-nowrap lg:text-[1.375rem] ${nameClassName}`}>
-        <span className="font-light">DTU</span> Compass
+        <span className="font-logo font-light">DTU</span> Compass
       </span>
     </span>
   );

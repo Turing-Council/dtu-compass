@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { JsonLd } from "@/components/json-ld";
 import { THEME_COLORS, THEME_SCRIPT } from "@/components/theme-script";
@@ -20,6 +21,15 @@ const outfit = Outfit({
   variable: "--font-outfit",
   subsets: ["latin", "latin-ext"],
   weight: ["600"],
+});
+
+// The thin "DTU" in the logo: Outfit Light with these three letters only (fonts.googleapis.com/css2?family=Outfit:wght@300&text=DTU),
+// 0.9 KB where the whole weight is 14.
+const outfitLight = localFont({
+  variable: "--font-outfit-light",
+  src: "../assets/fonts/outfit-light-dtu.woff2",
+  weight: "300",
+  adjustFontFallback: false,
 });
 
 // Code text only: addresses, commands, formulas, tokens. Few pages have any, so it is not preloaded.
@@ -63,7 +73,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const { t } = await getI18n();
   const sentry = browserConfig();
   return (
-    <html lang={t.htmlLang} className={`${inter.variable} ${outfit.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang={t.htmlLang} className={`${inter.variable} ${outfit.variable} ${outfitLight.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Static string, no user input: applies a saved theme before first paint. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

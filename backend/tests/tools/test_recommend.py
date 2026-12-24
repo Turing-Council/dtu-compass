@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from dtuca.catalogue.embeddings import reset_embedder, set_embedder
-from dtuca.catalogue.snapshot import Snapshot
+from dtuca.catalogue.snapshot import Snapshot, TermStatRec
 from dtuca.tools.registry import REGISTRY, ToolError, validate_input
 
 from .test_tools import call, codes
@@ -23,6 +23,20 @@ async def test_recommend_from_a_basket(embedded_snapshot: Snapshot) -> None:
     assert out["basket_used"] == ["02101"] and out["basket_ignored"] == []
     assert [u["code"] for u in out["prereqs_unlocked"]["courses"]] == ["02210", "02200"]
     assert "02111" not in codes(out)  # a clone of the basket course
+
+
+async def test_recommend_adds_the_grades_on_request(embedded_snapshot: Snapshot) -> None:
+    plain = await call(embedded_snapshot, "recommend_courses", basket_codes=["02101"])
+    assert not any("grade_counts" in c for c in plain["items"])
+    data = embedded_snapshot.data
+    graded = TermStatRec(
+        code="02200", term="2025-autumn", grade_counts=(5, 0, 9, 0, 0, 1, 0, 0, 0, 2)
+    )
+    snap = Snapshot.build(data.model_copy(update={"term_stats": (*data.term_stats, graded)}))
+    out = await call(snap, "recommend_courses", basket_codes=["02101"], include=["grade_counts"])
+    by_code = {c["code"]: c.get("grade_counts") for c in out["items"]}
+    assert by_code["02200"]["7"] == 9 and by_code["02200"]["absent"] == 2
+    assert by_code["02210"] is None
 
 
 async def test_recommend_text_is_cut_to_256_tokens_and_search_to_128(

@@ -1252,6 +1252,8 @@ export interface components {
              * @description The terms of filter.fits_terms this course fits (a plan is needed); null when the filter did not ask.
              */
             fits_terms?: string[] | null;
+            /** @description Students per grade over all terms, without the hidden ones. Only with include=['grade_counts'], and only when there are grades. */
+            grade_counts?: components["schemas"]["GradeCountsOut"] | null;
             grade_state: components["schemas"]["GradeState"];
             /**
              * Grade Students
@@ -2316,7 +2318,7 @@ export interface components {
         };
         /**
          * GradeCountsOut
-         * @description Students per grade in one term; JSON keys are the grade labels.
+         * @description Students per grade; JSON keys are the grade labels.
          */
         GradeCountsOut: {
             /** 4 */
@@ -3266,6 +3268,11 @@ export interface components {
             /** @description The same filter as search_courses; unset or empty means no restriction. `fits_terms` and `prereqs_met` also need a plan (plan_json, plan_link or plan_id). */
             filter?: components["schemas"]["CourseFilter"];
             /**
+             * Include
+             * @description grade_counts: per item, how many students got each grade over all terms.
+             */
+            include?: "grade_counts"[];
+            /**
              * Interests Text
              * @description What the student wants to learn, in their own words (any language). Only the first 256 tokens count.
              */
@@ -3347,6 +3354,8 @@ export interface components {
              * @description The terms of filter.fits_terms this course fits (a plan is needed); null when the filter did not ask.
              */
             fits_terms?: string[] | null;
+            /** @description Students per grade over all terms, without the hidden ones. Only with include=['grade_counts'], and only when there are grades. */
+            grade_counts?: components["schemas"]["GradeCountsOut"] | null;
             grade_state: components["schemas"]["GradeState"];
             /**
              * Grade Students
@@ -3527,9 +3536,9 @@ export interface components {
             filter?: components["schemas"]["CourseFilter"];
             /**
              * Include
-             * @description facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set.
+             * @description facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set. grade_counts: per item, how many students got each grade over all terms.
              */
-            include?: ("facet_counts" | "summary_stats")[];
+            include?: ("facet_counts" | "summary_stats" | "grade_counts")[];
             /**
              * Limit
              * @description Page size, at most 50.
@@ -5852,8 +5861,8 @@ export interface operations {
                 sort?: "relevance" | "code" | "title" | "rating" | "workload" | "avg_grade" | "ects" | "students_per_term" | "schedule" | "fail_pct" | "votes" | "learning" | "motivation" | "feedback" | "best_value" | "random";
                 /** @description Default: desc for relevance and best_value, else asc. */
                 order?: ("asc" | "desc") | null;
-                /** @description facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set. */
-                include?: ("facet_counts" | "summary_stats")[];
+                /** @description facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set. grade_counts: per item, how many students got each grade over all terms. */
+                include?: ("facet_counts" | "summary_stats" | "grade_counts")[];
                 /** @description Only for sort=random: the same seed gives the same order within a catalogue release (pages are stable); a new seed gives a new order. Omitted = seed 0. */
                 seed?: number | null;
                 /** @description next_cursor of the previous page, unchanged. */

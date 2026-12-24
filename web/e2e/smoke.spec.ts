@@ -521,7 +521,7 @@ test.describe("info pages and SEO files", () => {
     for (const id of ["grades", "levels", "hidden", "evaluations", "workload", "students", "best-value", "limits"]) await expect(page.locator(`#${id}`)).toBeVisible();
     await expect(page.getByText(/Σ\(grade × students\)/)).toBeVisible();
     await expect(page.getByText(/3 students or fewer/)).toBeVisible();
-    await expect(page.getByText("distance of the rating - distance of the workload")).toBeVisible();
+    await expect(page.getByText("distance of the rating − distance of the workload")).toBeVisible();
     await page.goto("/da/methodology"); // the same formulas from the API, in Danish
     await expect(page.getByText(/Σ\(karakter × studerende\)/)).toBeVisible();
   });

@@ -370,6 +370,7 @@
 @theme inline {
   --font-sans: var(--font-inter, Arial), Arial, sans-serif;
   --font-heading: var(--font-outfit, Arial), Arial, sans-serif;
+  --font-logo: var(--font-outfit-light, Arial), var(--font-outfit, Arial), Arial, sans-serif; /* only "DTU" in the logo */
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 
   --radius-xs: 0.25rem;
