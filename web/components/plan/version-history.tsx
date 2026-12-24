@@ -57,7 +57,7 @@ export function VersionHistory({ s, locale, name, versions, failed, onRetry, onG
             const by = fill(v.by === "you" ? s.byYou : v.by === "assistant" ? s.byAssistant : s.byAgent, { when });
             return (
               <li key={v.id} className="flex items-start gap-3 py-3.5 not-last:border-b">
-                <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted">
+                <span aria-hidden className={`flex size-7 shrink-0 items-center justify-center rounded-full ${v.current ? "bg-good-surface text-good-text" : "bg-muted"}`}>
                   <Icon strokeWidth={1.75} className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
