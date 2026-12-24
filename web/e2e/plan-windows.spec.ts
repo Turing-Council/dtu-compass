@@ -245,7 +245,7 @@ test("the calendar file holds one semester and no grades (PLAN-08)", async ({ pa
 test.describe("add courses", () => {
   const open = async (page: Page) => {
     await openPlans(page, [planOf("My plan", [item("00101")])]);
-    await page.getByRole("button", { name: "Add course", exact: true }).first().click();
+    await page.getByRole("button", { name: `Add course, autumn ${YEAR}` }).first().click();
     return page.getByRole("dialog", { name: `Add to autumn ${YEAR}` });
   };
 

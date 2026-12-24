@@ -216,12 +216,12 @@ test.describe("search window", () => {
     await page.keyboard.type("algorithms january");
     await expect(dialog.getByText("No course matches “algorithms january”").last()).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Search “algorithms”" })).toBeVisible();
-    await dialog.getByRole("combobox").fill("highly rated january");
+    await dialog.getByRole("combobox").fill("in danish, january");
     await expect(dialog.getByText("Take away a filter to see courses again.")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: /^Search “/ })).toHaveCount(0); // not "Search “rated”"
+    await expect(dialog.getByRole("button", { name: /^Search “/ })).toHaveCount(0); // not "Search “danish”"
     await dialog.getByRole("link", { name: "Change the filters" }).click();
-    await expect(page).toHaveURL(/\/search\?.*period=january/);
-    await expect(page.getByRole("link", { name: /^Without January: / }).or(page.getByRole("button", { name: /^Without January: / }))).toBeVisible();
+    await expect(page).toHaveURL(/\/search\?.*period=jan(&|$)/);
+    await expect(page.getByRole("link", { name: /^Without 3 weeks in January: \d+ courses?$/ })).toBeVisible();
   });
 
   test("the search fails: it says so and the words stay", async ({ page }) => {
