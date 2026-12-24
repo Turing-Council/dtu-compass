@@ -21,7 +21,7 @@ import { MotionDemo } from "./motion-demo";
 import { CompassDemo } from "./compass-demo";
 import { COMPASS_SAMPLE } from "./compass-sample";
 import { PartsDemo } from "./parts-demo";
-import { ProgrammeDemo } from "./programme-demo";
+import { PlanPartsDemo } from "./plan-parts-demo";
 
 export const metadata: Metadata = {
   title: "Styleguide",
@@ -261,17 +261,13 @@ export default function StyleguidePage() {
         </ThemePair>
       </Section>
 
-      <Section id="programme" title="Programme progress">
-        <p className="max-w-2xl text-muted-foreground">
-          The programme ring and the requirements panel (ADR-014). DTU&apos;s four category colours appear here and nowhere
-          else: solid is passed, hatched is planned, grey is still open, and every segment is also written out. Sample
-          data.
+      <Section id="planner" title="Planner">
+        <p className="mb-6 max-w-2xl text-muted-foreground">
+          A plan: its head with the degree as a ring, and its semesters. Each part of the degree has its own colour, here and nowhere else.
+          Solid is passed, striped is planned, pale is still open, and every part is also written out. The courses are made up. On a phone
+          one semester shows at a time.
         </p>
-        <div className="mt-6">
-          <ThemePair>
-            <ProgrammeDemo s={EN.t.plan.client} />
-          </ThemePair>
-        </div>
+        <ThemePair stacked render={(scheme) => <PlanPartsDemo id={scheme} locale={scheme === "dark" ? "da" : "en"} s={makeI18n(scheme === "dark" ? "da" : "en").t.plan.client} />} />
       </Section>
 
       <Section id="compass" title="Compass">

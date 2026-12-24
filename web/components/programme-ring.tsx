@@ -1,120 +1,86 @@
 import { useId } from "react";
-import type { RevealState } from "@/components/motion/use-in-view-once";
+import { PART_INK } from "@/components/plan/part-colours";
 import { ects } from "@/lib/format";
-import { arcPath, categoryName, type CategoryKind, type Requirements, ringArcs, ringCategories, ringSummary, say } from "@/lib/programme";
+import { arcPath, type CategoryProgress, type Requirements, ringArcs, ringCategories, ringSummary, say } from "@/lib/programme";
 
-const SIZE = 200;
-const R = 78;
-const STROKE = 24;
-const GAP = 2.5; // degrees between segments: about 3.4 px at the arc's middle
+const SIZE = 128;
+const STROKE = 16;
+const R = (SIZE - STROKE) / 2;
+const GAP = 3; // degrees between two parts
+
+type Arc = { key: string; ink: string; start: number; end: number; plannedEnd: number; passedEnd: number };
 
 /**
- * DTU's MSc structure as a donut (PLAN-13, ADR-014; hand-rolled SVG like the grade chart, PERF-03).
- * Segments are sized by required ECTS in DTU's order. In each: passed ECTS solid, planned-but-not-passed hatched in the
- * same hue's tint, the rest track. The category colours are the one exception to DESIGN.md's accent rules and live here
- * and in the requirements panel's dots only (`--cat-*` tokens). Colour is never the only signal (UX-01, WCAG 1.4.11):
- * the legend gives every segment's name and `planned / required`, the tint is hatched, and a table repeats it for
- * screen readers. `wipe` (from useInViewOnce, in a client parent): "pending" hides the arcs, "in" wipes them in clockwise
- * from 12 o'clock once (a stroke-dashoffset transition on an SVG mask: CSS only, so this stays a server-safe component).
- * Without it, or "idle" (reduced motion, on screen at mount, seen before), the ring is static.
- *
- * <ProgrammeRing req={requirements} s={t.plan.client} locale="en" />
+ * The degree as a donut (PLAN-13, ADR-014): one part after the other from 12 o'clock, each as long as its ECTS. In a part
+ * the passed ECTS are solid, the planned ones striped and what is open is its colour at 30 %. Without rules it is one grey
+ * ring. `status={false}`: a shared plan that does not say what is passed, so everything planned is solid. Colour is never
+ * the only signal (UX-01): the picture has a name with all numbers, and `DegreeParts` beside it says them in words.
+ * `total` null: the length of the degree is not known; the ring then fills against `goal`.
  */
-export function ProgrammeRing({ req, s, locale, className, wipe }: { req: Requirements; s: Record<string, string>; locale: string; className?: string; wipe?: RevealState }) {
+export function ProgrammeRing({
+  rules,
+  planned,
+  passed,
+  total,
+  goal,
+  status = true,
+  s,
+  locale,
+  className = "",
+}: {
+  rules: Requirements | null;
+  planned: number;
+  passed: number;
+  total: number | null;
+  goal?: number;
+  status?: boolean;
+  s: Record<string, string>;
+  locale: string;
+  className?: string;
+}) {
   const id = useId();
-  const cats = ringCategories(req);
-  const arcs = ringArcs(cats, GAP);
-  const planned = cats.reduce((a, c) => a + c.planned_ects, 0);
-  const passed = cats.reduce((a, c) => a + c.passed_ects, 0);
-  const v = (kind: CategoryKind, tint = false) => `var(--cat-${kind}${tint ? "-tint" : ""})`;
-  const arc = (a0: number, a1: number, stroke: string, key: string) =>
-    a1 - a0 > 0.01 && <path key={key} d={arcPath(SIZE / 2, SIZE / 2, R, a0, a1)} fill="none" stroke={stroke} strokeWidth={STROKE} />;
-
+  const cats = rules ? ringCategories(rules) : [{ kind: "programme", required_ects: total ?? goal ?? 0, planned_ects: planned, passed_ects: passed, groups: [] } as CategoryProgress];
+  const arcs: Arc[] = ringArcs(cats, rules ? GAP : 0).map((a) => ({ ...a, key: a.kind, ink: rules ? PART_INK[a.kind] : "text-chart-normal", passedEnd: status ? a.passedEnd : a.plannedEnd }));
+  const n = (v: number) => ects(v, locale)!;
   return (
-    <div className={`flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8 ${className ?? ""}`}>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={ringSummary(s, req, locale)} className="size-48 shrink-0 sm:size-56">
+    <div className={`relative size-22 shrink-0 lg:size-32 ${className}`}>
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={ringSummary(s, { rules, planned, passed, total, status }, locale)} className="size-full">
         <defs>
-          {cats.map((c) => (
-            // The planned tint: its colour with diagonal stripes of the solid colour.
-            <pattern key={c.kind} id={`${id}-${c.kind}`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="7" height="7" fill={v(c.kind, true)} />
-              <rect width="2.5" height="7" fill={v(c.kind)} />
-            </pattern>
-          ))}
-          {wipe && (
-            <mask id={`${id}-wipe`} maskUnits="userSpaceOnUse" x="0" y="0" width={SIZE} height={SIZE}>
-              <circle
-                cx={SIZE / 2}
-                cy={SIZE / 2}
-                r={R}
-                fill="none"
-                stroke="#fff"
-                strokeWidth={STROKE + 4}
-                pathLength={1}
-                strokeDasharray="1.02 1"
-                transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
-                className={wipe === "in" ? "transition-[stroke-dashoffset] duration-400 ease-out" : ""}
-                style={{ strokeDashoffset: wipe === "pending" ? 1.02 : 0 }}
-              />
-            </mask>
-          )}
+          <pattern id={id} width="5.5" height="5.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="5.5" height="5.5" fill="#fff" />
+            <rect width="1.75" height="5.5" fill="#000" />
+          </pattern>
+          <mask id={`${id}-m`} maskUnits="userSpaceOnUse" x="0" y="0" width={SIZE} height={SIZE}>
+            <rect width={SIZE} height={SIZE} fill={`url(#${id})`} />
+          </mask>
         </defs>
-        <g mask={wipe ? `url(#${id}-wipe)` : undefined}>
-          {arcs.map((a) => [
-            arc(a.start, a.end, "var(--chart-track)", `${a.kind}-track`),
-            arc(a.start, a.plannedEnd, `url(#${id}-${a.kind})`, `${a.kind}-planned`),
-            arc(a.start, a.passedEnd, v(a.kind), `${a.kind}-passed`),
-          ])}
-        </g>
-        <text x={SIZE / 2} y={SIZE / 2 - 2} textAnchor="middle" className="fill-foreground text-[18px] font-medium tabular-nums">
-          {ects(planned, locale)} / {ects(req.total_ects, locale)}
-        </text>
-        <text x={SIZE / 2} y={SIZE / 2 + 16} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-          {s.prog_centre}
-        </text>
-        <text x={SIZE / 2} y={SIZE / 2 + 34} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-          {say(s, "prog_passedOf", { passed: ects(passed, locale) })}
-        </text>
-      </svg>
-      {/* The visible legend and the table say the same; screen readers get the table. */}
-      <ul aria-hidden className="grid w-full min-w-0 gap-3">
-        {cats.map((c) => (
-          <li key={c.kind} className="flex items-start gap-3">
-            <span className="mt-1.5 size-3 shrink-0 rounded-full" style={{ background: v(c.kind) }} />
-            <span className="min-w-0">
-              <span className="block text-caption">{categoryName(s, c)}</span>
-              <span className="block text-label tabular-nums text-muted-foreground">
-                {say(s, "prog_legend", { planned: ects(c.planned_ects, locale), required: ects(c.required_ects, locale) })}
-              </span>
-              <span className="block text-label tabular-nums text-muted-foreground">{say(s, "prog_passedOf", { passed: ects(c.passed_ects, locale) })}</span>
-            </span>
-          </li>
+        {arcs.map((a) => (
+          <g key={a.key} className={a.ink} fill="none" stroke="currentColor" strokeWidth={STROKE}>
+            <Part a0={a.start} a1={a.end} className={rules ? "opacity-30" : "text-chart-track"} />
+            <g mask={`url(#${id}-m)`}>
+              <Part a0={a.passedEnd} a1={a.plannedEnd} />
+            </g>
+            <Part a0={a.start} a1={a.passedEnd} />
+          </g>
         ))}
-        <li className="text-caption text-muted-foreground">{s.prog_key}</li>
-      </ul>
-      <div className="sr-only">
-        <table>
-          <caption>{s.prog_ringTitle}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{s.prog_colCategory}</th>
-              <th scope="col">{s.prog_colPlanned}</th>
-              <th scope="col">{s.prog_colPassed}</th>
-              <th scope="col">{s.prog_colRequired}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cats.map((c) => (
-              <tr key={c.kind}>
-                <th scope="row">{categoryName(s, c)}</th>
-                <td>{ects(c.planned_ects, locale)}</td>
-                <td>{ects(c.passed_ects, locale)}</td>
-                <td>{ects(c.required_ects, locale)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      </svg>
+      <p aria-hidden className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
+        <span className="text-number-sm lg:text-number">{n(planned)}</span>
+        {total === null ? (
+          <span className="max-w-14 text-center text-tiny text-muted-foreground lg:max-w-16 lg:text-small lg:leading-4">{s.ectsPlanned}</span>
+        ) : (
+          <>
+            <span className="text-tiny text-muted-foreground lg:hidden">{say(s, "of", { n: n(total) })}</span>
+            <span className="hidden text-small text-muted-foreground lg:block">{say(s, "ofEcts", { n: n(total) })}</span>
+          </>
+        )}
+      </p>
     </div>
   );
+}
+
+function Part({ a0, a1, className }: { a0: number; a1: number; className?: string }) {
+  if (a1 - a0 < 0.01) return null;
+  // One arc can't be a whole circle: its two ends would be the same point.
+  return a1 - a0 > 359.9 ? <circle cx={SIZE / 2} cy={SIZE / 2} r={R} className={className} /> : <path d={arcPath(SIZE / 2, SIZE / 2, R, a0, a1)} className={className} />;
 }
