@@ -149,7 +149,9 @@ export function PlanPartsDemo({ id, s, locale }: { id: string; s: S; locale: "en
       <Piece name="A semester while a course is dragged">
         <div className="grid gap-4 lg:grid-cols-3">
           <SemesterCard look="drop" title="Drop" titleId={`${id}-drop`} ects={0} target={30} week={null} add={<AddRow>{s.dropHere}</AddRow>} s={s} locale={locale} />
-          <SemesterCard look="off" title="Off" titleId={`${id}-off`} ects={37.5} target={30} week={null} notice={fill(s.note_notOffered, { season: s.in_autumn })} s={s} locale={locale} />
+          <SemesterCard look="off" title="Off" titleId={`${id}-off`} ects={37.5} target={30} week={null} notice={fill(s.note_notOffered, { season: s.in_autumn })} add={<AddRow>{s.addCourse}</AddRow>} s={s} locale={locale}>
+            <PlanItem code="00001" detail="5 ECTS" title="Example course" part="programme" menu={dots} />
+          </SemesterCard>
           <ShortPeriod title={fill(s.threeWeeks, { month: "2027" })} onAdd={() => {}} s={s} />
         </div>
       </Piece>

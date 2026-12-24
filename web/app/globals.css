@@ -472,18 +472,6 @@
   --dock-room: 10.5rem;
 }
 
-/* Phones: the planner's bottom bar sits where the assistant's dock button would; lift the dock above it. */
 #assistant-dock {
   bottom: max(var(--tab-bar), var(--bottom-bar, 0px)); /* --bottom-bar: a page's own bar, or the compare bar */
-}
-@media (width < 48rem) {
-  :root:has([data-plan-bar]) {
-    --dock-room: 3.5rem;
-  }
-  :root:has([data-plan-bar]):has(#assistant-dock) {
-    --dock-room: 9rem;
-  }
-  body:has([data-plan-bar]) #assistant-dock {
-    bottom: calc(3.5rem + var(--tab-bar));
-  }
 }

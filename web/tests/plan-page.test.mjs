@@ -5,7 +5,7 @@ import { EN, makeI18n } from "../lib/i18n.ts";
 import { newLocal } from "../lib/plan.ts";
 import { itemNotes } from "../lib/plan-notes.ts";
 import { dayNames, programmeText, termIn, termShort } from "../lib/plan-text.ts";
-import { degreeTotal, planTerms, summary, teachingOver, termStarted } from "../lib/plan-view.ts";
+import { degreeTotal, dropTerm, moveRows, planTerms, summary, teachingOver, termStarted } from "../lib/plan-view.ts";
 
 const en = EN.t.plan.client;
 const da = makeI18n("da").t.plan.client;
@@ -78,4 +78,27 @@ test("a course over two semesters says so in both, and its clash only where it i
   const clash = issue("schedule_clash", { term: "2028-spring", slot: "F5A" });
   assert.deepEqual(itemNotes(it, "2027-autumn", long, [clash], en, "en").map((n) => n.text), ["Goes on in spring 2028"]);
   assert.deepEqual(itemNotes(it, "2028-spring", long, [clash], en, "en").map((n) => n.text), ["Wed 8–12 is taken twice", "Started in autumn 2027"]);
+});
+
+test("Move to: every semester with why not, and the next one after them in which the course runs", () => {
+  const terms = planTerms(plan([]), {}, { total: 120 });
+  const rows = (start, periods) => moveRows(start, periods && { periods }, terms, new Date(2026, 11, 24)).map((r) => `${r.term} ${r.state}`);
+  assert.deepEqual(rows("2027-autumn", ["autumn"]), ["2026-autumn over", "2027-spring no", "2027-autumn here", "2028-spring no", "2028-autumn adds"]);
+  assert.deepEqual(rows("2027-jan", ["jan"]), ["2027-jan here", "2028-jan free", "2029-jan adds"]);
+  assert.deepEqual(rows("2028-spring", undefined), ["2026-autumn over", "2027-spring free", "2027-autumn free", "2028-spring here", "2028-autumn adds"]); // the thesis
+  assert.deepEqual(rows("2027-autumn", ["autumn", "jan"]).filter((r) => r.includes("jan")), ["2027-jan free", "2028-jan free"]);
+  assert.equal(moveRows("2027-autumn", undefined, planTerms(plan([]), {}, { total: 240 }), new Date(2026, 11, 24)).some((r) => r.state === "adds"), false); // eight at most
+});
+
+test("a drop lands in the period the course runs in", () => {
+  const terms = planTerms(plan([]), {}, { total: 120 });
+  assert.equal(dropTerm("2027-jan", "2027-autumn", { periods: ["autumn"] }, terms), "2026-autumn");
+  assert.equal(dropTerm("2027-autumn", "2027-jan", { periods: ["jan"] }, terms), "2028-jan");
+  assert.equal(dropTerm("2027-spring", "2027-autumn", { periods: ["autumn"] }, terms), null);
+  assert.equal(dropTerm("2027-spring", "2027-autumn", undefined, terms), "2027-spring");
+});
+
+test("without a degree the chosen length counts, also one semester", () => {
+  assert.deepEqual(planTerms(plan([]), {}, { until: "2027-jan" }), ["2026-autumn", "2027-jan"]);
+  assert.deepEqual(planTerms(plan([item("i1", "A", "2027-spring")]), {}, { until: "2027-jan" }).at(-1), "2027-jun");
 });

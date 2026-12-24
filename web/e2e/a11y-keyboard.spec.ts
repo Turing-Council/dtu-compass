@@ -2,14 +2,9 @@
 // live regions, target sizes (WCAG 2.5.8), reduced motion and reflow at 320 px / 200 % zoom. Method and results:
 // docs/a11y/j1-audit.md.
 import { expect, type Page, test } from "@playwright/test";
+import { A, card, checked, checks, dots, message, openYear1 } from "./plan-page";
 
-async function templatePlan(page: Page) {
-  await page.goto("/plan");
-  await expect(page.getByRole("combobox", { name: "Programme", exact: true })).toHaveValue("bsc-example-2026");
-  await page.getByRole("button", { name: "Preview" }).first().click();
-  await page.getByRole("button", { name: "Add as new plan" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
-}
+const templatePlan = (page: Page) => openYear1(page);
 
 /** The focused field looks different without the focus. The caret does not count: `screenshot` hides it. */
 async function focusShows(page: Page) {
@@ -86,33 +81,47 @@ test.describe("keyboard", () => {
     await expect(trigger).toBeFocused();
   });
 
-  test("plan: History popover and card disclosures work from the keyboard", async ({ page }) => {
+  test("plan: a course's menu works from the keyboard, and Escape gives the focus back", async ({ page }) => {
     await templatePlan(page);
-    const history = page.getByRole("button", { name: /^History/ });
-    await history.focus();
+    const menu = dots(page, "00101", A);
+    await menu.focus();
     await page.keyboard.press("Enter");
-    const pop = page.locator(`#${await history.getAttribute("popovertarget")}`);
-    await expect(pop).toBeVisible();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("menu")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(pop).toBeHidden();
-    await expect(history).toBeFocused();
-
-    const card = page.getByRole("button", { name: /^Edit 00101/ }).first();
-    await card.focus();
-    await page.keyboard.press("Enter");
-    await expect(card).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("Enter");
-    await expect(card).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(menu).toBeFocused();
   });
 
-  test("plan: Move to… announces and keeps focus on the card (live region)", async ({ page }) => {
+  test("plan: every Tab stop shows a focus ring and has a name, nothing traps", async ({ page }) => {
     await templatePlan(page);
-    const live = page.locator("p.sr-only[aria-live=polite]");
-    await page.getByRole("button", { name: /^Edit 00700/ }).click();
-    await page.getByRole("combobox", { name: /^Move to/ }).selectOption({ index: 1 });
-    await page.getByRole("button", { name: "Move", exact: true }).click();
-    await expect(live).toContainText(/00700/);
-    await expect(page.getByRole("button", { name: /^Edit 00700/ })).toBeFocused();
+    await checked(page);
+    const problems: string[] = [];
+    for (let i = 0; i < 120; i++) {
+      await page.keyboard.press("Tab");
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body || el === document.documentElement) return null;
+        const cs = getComputedStyle(el);
+        const over = getComputedStyle(el, "::after");
+        const ring = (s: CSSStyleDeclaration) => s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2;
+        const name = (el.getAttribute("aria-label") || el.textContent || "").trim();
+        return { name, ok: !!name && (ring(cs) || (over.position === "absolute" && ring(over))) };
+      });
+      if (!stop) return expect(problems).toEqual([]);
+      if (!stop.ok) problems.push(stop.name || "no name");
+    }
+    throw new Error("more than 120 Tab stops: a trap or an endless list");
+  });
+
+  test("plan: Move announces and keeps the focus on the course (live region)", async ({ page }) => {
+    await templatePlan(page);
+    await dots(page, "00700", A).click();
+    await page.getByRole("menuitem", { name: "Move to another semester" }).click();
+    await page.getByRole("menuitemradio", { disabled: false, checked: false }).first().click();
+    await expect(message(page)).toContainText(/00700 moved/);
+    await expect(message(page)).toHaveAttribute("aria-live", "polite");
+    await expect(dots(page, "00700")).toBeFocused();
   });
 });
 
@@ -141,7 +150,7 @@ test.describe("semantics", () => {
       }
     }
     await templatePlan(page);
-    await page.getByRole("button", { name: /^Week/ }).first().click();
+    await page.getByRole("tab", { name: "Timetable" }).click();
     const week = page.locator("table").first();
     await expect(week).toBeVisible();
     expect(await week.evaluate((e) => !!(e.querySelector("caption")?.textContent?.trim() || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby")))).toBe(true);
@@ -149,16 +158,16 @@ test.describe("semantics", () => {
 
   test("clashes and issues are never colour alone: a word and a shape come with them", async ({ page }) => {
     await templatePlan(page);
-    await expect(page.getByRole("button", { name: /^Edit 00700/ })).toContainText("Clash");
-    const checks = page.getByRole("complementary", { name: "Checks" });
-    await expect(checks.getByText(/^(Problem|Warning|Note): /).first()).toBeVisible(); // each issue names its severity
-    await page.getByRole("button", { name: /^Week/ }).first().click();
-    await expect(page.locator("main").getByText("Clash", { exact: true }).first()).toBeVisible(); // the week cell says it
+    await expect(card(page, "00700", A)).toContainText("Mon 8–12 is taken twice");
+    await expect(checks(page).getByRole("status")).toContainText("2 problems"); // how many of each kind, in words
+    await expect(card(page, "00700", A).locator("p", { hasText: "is taken twice" }).locator("svg")).toBeVisible(); // a mark beside the words
+    await page.getByRole("tab", { name: "Timetable" }).click();
+    await expect(page.getByRole("table").first().getByRole("img", { name: "Problem" }).first()).toBeVisible(); // the week says it
   });
 
   test("planner checks announce their count politely", async ({ page }) => {
     await templatePlan(page);
-    await expect(page.getByRole("complementary", { name: "Checks" }).locator("[aria-live=polite]")).toBeAttached();
+    await expect(checks(page).getByRole("status")).toBeAttached();
   });
 });
 
@@ -210,6 +219,7 @@ test.describe("targets, motion, reflow", () => {
   test("reduced motion: no transition or animation runs longer than a frame", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await templatePlan(page);
+    await checked(page); // the grey shapes are gone: they only wait, and nothing in them moves
     const long = await page.evaluate(() => {
       const ms = (v: string) => Math.max(...v.split(",").map((x) => parseFloat(x) * (x.trim().endsWith("ms") ? 1 : 1000)));
       return [...document.querySelectorAll<HTMLElement>("*")]
@@ -231,8 +241,9 @@ test.describe("targets, motion, reflow", () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${url} at ${width}`).toBeLessThanOrEqual(0);
       }
       await templatePlan(page);
-      await page.getByRole("button", { name: /^Week/ }).first().click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `plan at ${width}`).toBeLessThanOrEqual(0);
+      await page.getByRole("button", { name: "Open timetable" }).first().click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `timetable at ${width}`).toBeLessThanOrEqual(0);
     });
   }
 });

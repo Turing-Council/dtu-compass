@@ -248,15 +248,6 @@ test.describe("phones", () => {
     }
   });
 
-  test("the planner's bar stands on the tab bar", async ({ page }) => {
-    await page.goto("/plan");
-    await page.getByRole("textbox", { name: "Plan name" }).fill("Phone");
-    await page.getByRole("button", { name: "Start blank" }).click();
-    const plan = (await page.locator("[data-plan-bar]").boundingBox())!;
-    const tabs = (await page.locator("[data-tab-bar]").boundingBox())!;
-    expect(Math.round(plan.y + plan.height)).toBe(Math.round(tabs.y));
-  });
-
   test("a course page has a way back in place of the logo", async ({ page }) => {
     await page.goto("/da/course/00105");
     await expect(page.getByRole("banner").getByRole("link", { name: "Tilbage til Kurser" })).toHaveAttribute("href", "/da/search");

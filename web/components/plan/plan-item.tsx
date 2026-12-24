@@ -23,7 +23,7 @@ const LOOK = {
   suggested: "border-y-input border-r-input border-dashed [border-left-style:solid]",
   /** Under the pointer while it is moved */
   moving: "border-y-input border-r-input shadow-high",
-  /** The place it was taken from */
+  /** The place it was taken from: nothing to read or press there, the one under the pointer is the course */
   left: "opacity-50",
 };
 
@@ -55,7 +55,7 @@ export function PlanItem({
   look?: keyof typeof LOOK;
 } & Omit<ComponentProps<"li">, "title" | "part">) {
   return (
-    <li {...props} className={cn("flex items-start gap-2 rounded-md border border-l-4 bg-card p-3 text-body", partEdge(part), LOOK[look], className)}>
+    <li {...props} {...(look === "left" ? { "aria-hidden": true, inert: true } : {})} className={cn("flex items-start gap-2 rounded-md border border-l-4 bg-card p-3 text-body", partEdge(part), LOOK[look], className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-detail font-semibold tabular-nums">{code}</span>
@@ -69,7 +69,7 @@ export function PlanItem({
           </p>
         ))}
         {keep && (
-          <button type="button" onClick={keep.onKeep} className="hit-pad mt-1 flex w-fit items-center gap-1 rounded-xs text-left text-detail font-semibold text-link underline-offset-4 hover:underline">
+          <button type="button" onClick={keep.onKeep} className="hit-pad min-h-6 mt-1 flex w-fit items-center gap-1 rounded-xs text-left text-detail font-semibold text-link underline-offset-4 hover:underline">
             <Plus aria-hidden strokeWidth={1.75} className="size-4" />
             {keep.label}
           </button>

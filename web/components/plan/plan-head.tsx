@@ -37,6 +37,7 @@ export function PlanHead({
   ects,
   programme,
   results = true,
+  loading,
   onSeeAll,
   tabs,
   s,
@@ -54,6 +55,8 @@ export function PlanHead({
   /** Whether the plan names a programme (only matters without rules). */
   programme?: boolean;
   results?: boolean;
+  /** The facts of the courses are on their way: the sums would be wrong, so only their place is held. */
+  loading?: boolean;
   onSeeAll?: () => void;
   tabs?: ReactNode;
   s: Record<string, string>;
@@ -77,7 +80,7 @@ export function PlanHead({
           </div>
           {actions && <div className="hidden shrink-0 items-center gap-2.5 lg:flex">{actions}</div>}
         </div>
-        <div className="flex items-center gap-4 lg:gap-8 lg:pt-4">
+        <div className={`flex items-center gap-4 lg:gap-8 lg:pt-4 ${loading ? "invisible" : ""}`}>
           <ProgrammeRing rules={rules} planned={ects.planned} passed={ects.passed} total={ects.total} goal={ects.goal} status={results} s={s} locale={locale} />
           <DegreeParts rules={rules} programme={programme} status={results} onSeeAll={onSeeAll} s={s} locale={locale} />
         </div>

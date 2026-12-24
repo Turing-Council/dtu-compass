@@ -4,6 +4,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
+import { linkOf } from "./plan-helpers";
+import { dots, openYear1, YEAR, YEAR1 } from "./plan-page";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 // `A11Y_ALL=1 pnpm exec playwright test e2e/a11y.spec.ts` also fails on moderate and minor findings (the audit's view).
@@ -35,16 +37,9 @@ async function compareSaved(page: Page, url: string, codes = ["00105", "00101"])
   await page.goto(url, { waitUntil: "networkidle" });
 }
 
-async function templatePlan(page: Page) {
-  await page.goto("/plan");
-  await expect(page.getByRole("combobox", { name: "Programme", exact: true })).toHaveValue("bsc-example-2026");
-  await page.getByRole("button", { name: "Preview" }).first().click();
-  await page.getByRole("button", { name: "Add as new plan" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Example BSc, first year" })).toBeFocused();
-  // Below lg the checks fold to their count (I-5): open them, so axe scans the issues too.
-  const fold = page.getByRole("button", { name: /^Checks/ });
-  if (await fold.isVisible()) await fold.click();
-  await expect(page.getByRole("complementary", { name: "Checks" }).getByText(/clashes with/)).toBeVisible();
+async function templatePlan(page: Page, prefix = "") {
+  await openYear1(page, prefix);
+  await expect(page.getByText(prefix ? /To kurser på samme tid/ : /Two courses at the same time/).first()).toBeVisible();
 }
 
 const DOWN = `http://localhost:${PORTS.downWeb}`;
@@ -120,12 +115,13 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
       await p.waitForTimeout(500); // the (empty) template list has answered
     },
   },
-  { name: "plan, template with clashes", run: templatePlan },
+  { name: "plan with a clash", run: (p) => templatePlan(p) },
   {
-    name: "plan, week view",
+    name: "plan, timetable",
     run: async (p) => {
       await templatePlan(p);
-      await p.getByRole("button", { name: /^Week/ }).first().click();
+      await p.getByRole("tab", { name: "Timetable" }).click();
+      await expect(p.getByRole("table", { name: `Your week in autumn ${YEAR}` })).toBeVisible();
     },
   },
   { name: "connect", run: (p) => p.goto("/connect") },
@@ -169,6 +165,15 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await p.goto("/da/plan");
       await expect(p.getByRole("heading", { name: "Start en plan" })).toBeVisible();
+    },
+  },
+  { name: "plan with a clash (da)", run: (p) => templatePlan(p, "/da") },
+  {
+    name: "plan, account plan with a request",
+    run: async (p) => {
+      await signIn(p);
+      await p.goto("/plan");
+      await expect(p.getByText("A request is waiting for your yes")).toBeVisible();
     },
   },
   { name: "about", run: (p) => p.goto("/about") },
@@ -304,13 +309,18 @@ for (const scheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width: 375, height: 812 });
       await templatePlan(page);
       await scan(page, `plan, 375 px (${scheme})`);
+      await dots(page, "00101").click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await scan(page, `a course's sheet (${scheme})`, "[data-base-ui-focus-guard]");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await page.getByRole("button", { name: "Open timetable" }).first().click();
+      await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+      await scan(page, `timetable, 375 px (${scheme})`);
     });
 
     test("plan import preview", async ({ page }) => {
-      await templatePlan(page);
-      await page.getByRole("button", { name: "Copy link" }).click();
-      const link = await page.getByRole("textbox", { name: "Plan link" }).inputValue();
-      await page.goto(`/plan/import${new URL(link).hash}`);
+      await page.goto(linkOf(YEAR1));
       await expect(page.getByText("This plan came from a link or file.")).toBeVisible();
       await scan(page, `plan import (${scheme})`);
     });

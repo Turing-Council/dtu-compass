@@ -1,20 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "@/components/toast";
 import { canRedo, canUndo, commit, current, type LocalPlan, MAX_PLANS, type Plan, planChoices, redo, type Store, undo } from "@/lib/plan";
-import { applyChange, type Change } from "@/lib/plan-changes";
+import type { Change } from "@/lib/plan-changes";
 import type { Check } from "@/lib/plan-checks";
-import { type S, type StoreFlags, type Sync, termName } from "@/lib/plan-text";
+import { type S, type StoreFlags, type Sync, termIn, termName } from "@/lib/plan-text";
 import type { Info } from "@/lib/plan-view";
 import { focusAfterWindow } from "@/lib/plan-window";
 import type { Programme } from "@/lib/programme";
 import type { Account } from "./api";
+import { intakeOf } from "@/lib/programme";
+import { aimFocus, menuOf, planName } from "./focus";
 import { useAccountPlans } from "./use-account-plans";
 import { useAddPlan } from "./use-add-plan";
+import { useConnected } from "./use-connected";
 import { useCourseInfo } from "./use-course-info";
 import { useLocalPlans } from "./use-local-plans";
 import { useOnline } from "./use-online";
 import { usePlanCheck } from "./use-plan-check";
+import { usePlace } from "./use-place";
 import { useUndoKeys } from "./use-undo-keys";
 import type { PlanWindow } from "./windows";
 
@@ -22,12 +27,13 @@ type AccountPlans = ReturnType<typeof useAccountPlans>;
 type LocalPlans = ReturnType<typeof useLocalPlans>;
 
 export type PlannerState = {
-  // Words. `s`: t.plan.client, `w`: t.plan.windows, `prefix`: "" or "/da", `tn`: the name of a term.
+  // Words. `s`: t.plan.client, `w`: t.plan.windows, `prefix`: "" or "/da". `tn`: the name of a term ("Autumn 2027"), `tin`: inside a sentence.
   s: S;
   w: S;
   locale: "en" | "da";
   prefix: string;
   tn: (term: string) => string;
+  tin: (term: string) => string;
   programmes: Programme[];
   // The plan on the screen. `sharedKey`: the plan as the check gets it; `check.key === sharedKey`: the result is for it.
   active: LocalPlan | null;
@@ -35,8 +41,12 @@ export type PlannerState = {
   info: Info;
   addInfo: ReturnType<typeof useCourseInfo>["addInfo"];
   check: Check;
+  checkAgain: () => void;
   sharedKey: string;
-  // Changing it. `apply` and `say` speak to screen readers through `said`, which the page draws in a live region.
+  /** Whether the courses of the plan could be loaded; `again` asks once more. */
+  courseData: ReturnType<typeof useCourseInfo>["courseData"];
+  // Changing it. `apply` shows what it did, with "Undo" (`said` of the change; nothing without). `say` speaks to screen
+  // readers through `said`, which the page draws in a live region.
   apply: (change: Change) => void;
   edit: (fn: (p: Plan) => Plan, label: string) => void;
   setActive: (fn: (p: LocalPlan) => LocalPlan) => void;
@@ -61,7 +71,9 @@ export type PlannerState = {
   sync: Sync;
   dirty: boolean;
   online: number;
-  local: Pick<LocalPlans, "link" | "drop" | "discardBackup">;
+  /** Whether there is a connection right now */
+  connected: boolean;
+  local: Pick<LocalPlans, "link" | "drop" | "discardBackup" | "saveAgain" | "seen">;
   account: (Account & { open: AccountPlans["open"] } & Pick<AccountPlans, "undoAssistant" | "dismissUndo" | "onAssistant" | "loadAccount" | "load" | "leave">) | null;
   // One open window. `back` gets the focus afterwards, else what had it when the window opened. `windowFocus` is the
   // `finalFocus` of the window's dialog. A plan opened or added closes the window and moves no focus.
@@ -69,7 +81,9 @@ export type PlannerState = {
   openWindow: (window: PlanWindow, back?: HTMLElement | null) => void;
   closeWindow: () => void;
   windowFocus: () => HTMLElement | boolean;
-  /** Brings a semester into view and focuses its title. Does nothing until the new page fills it in. */
+  // What of the plan is on the screen: `place.view`, and the semester picked in the address (`place.term`, null: none).
+  place: ReturnType<typeof usePlace>;
+  /** Brings a semester into view and focuses its title. */
   showTerm: (term: string) => void;
 };
 
@@ -114,9 +128,12 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
   const [said, say] = useState("");
   const prefix = locale === "da" ? "/da" : "";
   const tn = useCallback((t: string) => termName(t, locale), [locale]);
+  const tin = useCallback((t: string) => termIn(t, locale), [locale]);
   const { drop, ...windows } = usePlanWindow();
+  const place = usePlace();
 
   const online = useOnline();
+  const connected = useConnected();
   const local = useLocalPlans(onReady);
   const { store, flags } = local;
   const account = useAccountPlans({ s, mode, online, say, onOpened: drop });
@@ -125,8 +142,8 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
   const inBrowser = store?.plans.find((p) => p.id === store.active) ?? null;
   const active = open?.local ?? inBrowser;
   const plan = active ? current(active) : null;
-  const { info, addInfo } = useCourseInfo(plan, online);
-  const { check, sharedKey } = usePlanCheck(plan, online);
+  const { info, addInfo, courseData } = useCourseInfo(plan, online);
+  const { check, sharedKey, checkAgain } = usePlanCheck(plan, online);
 
   const isOpen = !!open;
   const setActive = useCallback(
@@ -137,6 +154,32 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     [isOpen], // eslint-disable-line react-hooks/exhaustive-deps -- `update` only calls a state setter
   );
   const edit = useCallback((fn: (p: Plan) => Plan, label: string) => setActive((p) => commit(p, fn(current(p)), label, Date.now())), [setActive]);
+  /** A change with its message. "Undo" takes back this change only: once something else happened it does nothing. */
+  function apply(change: Change) {
+    const at = Date.now();
+    setActive((p) => commit(p, change.edit(current(p)), change.label, at));
+    say(""); // the message speaks for itself; the last word of the region is old now
+    if (!change.said) return;
+    // "Undo" goes away with its message: the focus goes on to the item that came back.
+    const after = plan && change.edit(plan);
+    const item = plan?.items.find((b) => !after?.items.some((a) => a.item_id === b.item_id && a.start_term === b.start_term && a.status === b.status));
+    const thesis = plan?.thesis && plan.thesis.start_term !== after?.thesis?.start_term ? plan.thesis : null;
+    const [id, term] = item ? [item.item_id, item.start_term] : ["thesis", thesis?.start_term];
+    const mine = (p: LocalPlan) => p.versions[p.cursor].at === at && p.versions[p.cursor].label === change.label;
+    toast({
+      kind: "done",
+      text: change.said,
+      action: {
+        label: s.undo,
+        onClick: () => {
+          setActive((p) => (mine(p) ? undo(p) : p));
+          say(s.undone);
+          if (term) place.setTerm(intakeOf(term)); // on a phone only one semester shows: the one it is back in
+          aimFocus(() => (term ? menuOf(id) : null) ?? planName());
+        },
+      },
+    });
+  }
   useUndoKeys(setActive);
   const { addPlan, claimTitle } = useAddPlan({ s, account, local, onAdded: drop });
 
@@ -161,14 +204,17 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     locale,
     prefix,
     tn,
+    tin,
     programmes,
     active,
     plan,
     info,
     addInfo,
     check,
+    checkAgain,
     sharedKey,
-    apply: (change) => applyChange(change, edit, say),
+    courseData,
+    apply,
     edit,
     setActive,
     say,
@@ -189,7 +235,8 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     sync,
     dirty,
     online,
-    local: { link: local.link, drop: local.drop, discardBackup: local.discardBackup },
+    connected,
+    local: { link: local.link, drop: local.drop, discardBackup: local.discardBackup, saveAgain: local.saveAgain, seen: local.seen },
     account: acct && {
       ...acct,
       open,
@@ -201,6 +248,7 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
       leave,
     },
     ...windows,
-    showTerm: () => {},
+    place,
+    showTerm: place.show,
   };
 }

@@ -455,6 +455,8 @@ function validate(plan: PlanIn): S["ValidatePlanOut"] {
       const ok = active.some((p) => g.any_of.includes(p.code) && (p.status === "passed" || ordinal(terms(p).at(-1)!) < ordinal(x.start_term)));
       if (!ok) issue("mandatory_prereq_missing", "error", x, `${x.code} needs ${g.any_of.join(" or ")} before it (mandatory).`, [], active.filter((p) => g.any_of.includes(p.code)).map((p) => p.item_id), null, { missing_any_of: g.any_of.filter((c) => c !== x.code) });
     }
+    for (const g of (info(x.code)?.prerequisites ?? []).filter((g) => g.kind === "recommended"))
+      if (!active.some((p) => g.any_of.includes(p.code))) issue("recommended_prereq_missing", "info", x, `${x.code} builds on ${g.any_of.join(" or ")}.`, [], [], null, { missing_any_of: g.any_of });
   }
   const byTerm = new Map<string, { ects: number; passed: number }>();
   for (const i of active) {

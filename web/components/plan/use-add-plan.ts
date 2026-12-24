@@ -5,6 +5,7 @@ import { commit, importToAccount, current, MAX_PLANS, newLocal, type Plan, saveS
 import type { S } from "@/lib/plan-text";
 import { withWish } from "@/lib/plan-wish";
 import { postJson } from "./api";
+import { browserStorage, tabStorage } from "./storage";
 import type { useAccountPlans } from "./use-account-plans";
 import type { useLocalPlans } from "./use-local-plans";
 
@@ -64,8 +65,8 @@ export function useAddPlan({ s, account, local: saved, onAdded }: { s: S; accoun
     }
     const local = newLocal(p, crypto.randomUUID(), label, Date.now());
     // A course that led here ("Create a plan" on its page) is in the plan from the start.
-    const next = withWish({ ...store, active: local.id, plans: [...store.plans, local] }, local.id, sessionStorage, new Date());
-    if (!saveStore(localStorage, next)) {
+    const next = withWish({ ...store, active: local.id, plans: [...store.plans, local] }, local.id, tabStorage(), new Date());
+    if (!saveStore(browserStorage(), next)) {
       setFlags((f) => ({ ...f, addFailed: true }));
       return false;
     }
