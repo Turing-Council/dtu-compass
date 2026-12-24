@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "@/components/toast";
 import { isMain, type Plan } from "@/lib/plan";
 import { addCoursesChange, startStatus, thesisChange } from "@/lib/plan-add";
@@ -132,8 +132,9 @@ function Calendar(props: OfPlan & { term?: string }) {
 }
 
 function Versions({ plan, ...props }: OfPlan) {
-  const { w, locale, active, account, apply } = usePlannerState();
+  const { w, locale, active, account, goBack } = usePlannerState();
   const signedOut = useSignedOut();
+  const busy = useRef(false); // an account answers later: one press until then
   const open = account?.open;
   // An account plan's versions are the account's: also those of another day, and an assistant's.
   const { last, again } = useAnswer<VersionRow[] | "signedOut">(open ? `${open.a.id} ${open.a.version}` : null, async () => {
@@ -149,20 +150,26 @@ function Versions({ plan, ...props }: OfPlan) {
       toast({ kind: "problem", text: r.status === 401 ? signedOut() : w.restoreFailed });
       return null;
     }
-    await account?.load(id, undefined, true); // as a reload: this window stays
+    await account?.load(id, undefined, true);
     return r.body!.version as number;
   }
-  async function goBack(row: VersionRow, when: string) {
+  /** Then the window goes: every row stands somewhere else now, and a second press would hit another one. */
+  async function pressed(row: VersionRow, when: string) {
+    if (!props.open || busy.current) return;
     const text = when ? fill(w.wentBack, { when: when.charAt(0).toLowerCase() + when.slice(1) }) : fill(w.didBack, { what: row.text });
     if (!open) {
-      const then = active?.versions[Number(row.id)]?.plan;
-      return then && apply({ edit: () => then, label: fill(w.didBack, { what: row.text }), said: text });
+      goBack(Number(row.id), fill(w.didBack, { what: row.text }), text);
+      return props.onOpenChange(false);
     }
     const { id, version } = open.a;
+    busy.current = true;
     const made = await restoreInAccount(id, Number(row.id), version);
-    if (made !== null) toast({ kind: "done", text, action: { label: w.undo, onClick: () => void restoreInAccount(id, version, made) } });
+    busy.current = false;
+    if (made === null) return;
+    props.onOpenChange(false);
+    toast({ kind: "done", text, action: { label: w.undo, onClick: () => void restoreInAccount(id, version, made) } });
   }
-  return <VersionHistory {...props} s={w} locale={locale} name={plan.title || w.untitled} versions={versions === "signedOut" ? "failed" : versions} failed={versions === "signedOut" ? signedOut() : undefined} onRetry={again} onGoBack={(row, when) => void goBack(row, when)} />;
+  return <VersionHistory {...props} s={w} locale={locale} name={plan.title || w.untitled} versions={versions === "signedOut" ? "failed" : versions} failed={versions === "signedOut" ? signedOut() : undefined} onRetry={again} onGoBack={(row, when) => void pressed(row, when)} />;
 }
 
 function Delete({ plan, ...props }: OfPlan) {

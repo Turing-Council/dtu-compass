@@ -334,6 +334,28 @@ test.describe("the plans menu", () => {
     await expect(history.getByRole("listitem")).toHaveCount(3);
   });
 
+  test("going back after several undone steps loses no version, and Undo goes to what was open (PLAN-10)", async ({ page }) => {
+    await openPlans(page, [MINE]);
+    for (const [from, to] of [["My plan", "One"], ["One", "Two"], ["Two", "Three"]]) {
+      await pressIn(page, from, "Edit plan");
+      await page.getByRole("textbox", { name: "Name of the plan" }).fill(to);
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(nameOf(page, to)).toBeVisible();
+    }
+    await pressIn(page, "Three", "Undo");
+    await pressIn(page, "Two", "Undo");
+    await pressIn(page, "One", "Version history");
+    const rows = page.getByRole("dialog", { name: "Version history" }).getByRole("listitem");
+    await rows.last().getByRole("button", { name: /^Go back to this/ }).click();
+    await expect(nameOf(page, "My plan")).toBeVisible();
+    await expect(rows).toHaveCount(0); // one press, one version: the window goes
+    await pressIn(page, "My plan", "Version history");
+    await expect(rows).toHaveText([/^Went back to.*This version$/, /“Three”/, /“Two”/, /“One”/, /seed/]);
+    await page.keyboard.press("Escape");
+    await pressIn(page, "My plan", "Undo");
+    await expect(nameOf(page, "One")).toBeVisible();
+  });
+
   test("switch and copy; the downloaded file says what is passed and holds no grade (PLAN-01)", async ({ page }) => {
     await openPlans(page, [planOf("First", [item("00101", AUTUMN, { status: "passed", grade: 7 })]), planOf("Second", [])]);
     await pressIn(page, "First", "Second");

@@ -91,6 +91,21 @@ test("store: every change is a version; undo, redo and restore never lose one", 
   assert.ok(canUndo(p));
 });
 
+test("store: going back to a version keeps the undone ones, and Undo goes to what was open (PLAN-10)", () => {
+  let p = newLocal(plan(), "a", "Created", 1);
+  for (const [n, code] of ["00101", "00102", "00105", "00110"].entries()) p = commit(p, plan([item("i1", code, "2027-autumn")]), code, n + 2);
+  p = undo(undo(undo(p))); // "00101" is open
+  p = restore(p, 0, "Back", 6);
+  assert.deepEqual(p.versions.map((v) => v.label), ["Created", "00102", "00105", "00110", "00101", "Back"]);
+  assert.ok(!canRedo(p));
+  assert.equal(undo(p).versions[undo(p).cursor].label, "00101");
+  assert.equal(restore(p, 99, "Nothing", 7), p);
+  for (let n = 0; n < MAX_VERSIONS; n++) p = commit(p, plan(), `v${n}`, n + 7);
+  p = restore(undo(undo(p)), 0, "Back", 99);
+  assert.equal(p.versions.length, MAX_VERSIONS);
+  assert.deepEqual(p.versions.slice(-2).map((v) => v.label), [`v${MAX_VERSIONS - 3}`, "Back"]);
+});
+
 test("store: at most MAX_VERSIONS snapshots are kept, newest last", () => {
   let p = newLocal(plan(), "a", "v0", 0);
   for (let n = 1; n <= MAX_VERSIONS + 10; n++) p = commit(p, { ...plan(), title: `v${n}` }, `v${n}`, n);

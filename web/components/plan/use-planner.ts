@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/toast";
-import { canRedo, canUndo, commit, current, type Kept, type LocalPlan, MAX_PLANS, type Plan, planChoices, redo, type Store, undo } from "@/lib/plan";
+import { canRedo, canUndo, commit, current, type Kept, type LocalPlan, MAX_PLANS, type Plan, planChoices, redo, restore, type Store, undo } from "@/lib/plan";
 import type { Change } from "@/lib/plan-changes";
 import type { Check } from "@/lib/plan-checks";
 import { type S, type StoreFlags, type Sync, termIn, termName } from "@/lib/plan-text";
@@ -45,8 +45,9 @@ export type PlannerState = {
   /** Whether the courses of the plan could be loaded; `again` asks once more. */
   courseData: ReturnType<typeof useCourseInfo>["courseData"];
   // Changing it. `apply` shows what it did, with "Undo" (`said` of the change; nothing without). `say` speaks to screen
-  // readers through `said`, which the page draws in a live region.
+  // readers through `said`, which the page draws in a live region. `goBack` makes a copy of an earlier version the newest one.
   apply: (change: Change) => void;
+  goBack: (index: number, label: string, said: string) => void;
   edit: (fn: (p: Plan) => Plan, label: string) => void;
   setActive: (fn: (p: LocalPlan) => LocalPlan) => void;
   say: (text: string) => void;
@@ -166,10 +167,10 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     [isOpen], // eslint-disable-line react-hooks/exhaustive-deps -- `update` only calls a state setter
   );
   const edit = useCallback((fn: (p: Plan) => Plan, label: string) => setActive((p) => commit(p, fn(current(p)), label, Date.now())), [setActive]);
-  /** A change with its message. "Undo" takes back this change only: once something else happened it does nothing. */
-  function apply(change: Change) {
+  /** A change with its message. "Undo" takes back this change only: once something else happened it does nothing. `step`: another way to keep it. */
+  function apply(change: Change, step = (p: LocalPlan, at: number) => commit(p, change.edit(current(p)), change.label, at)) {
     const at = Date.now();
-    setActive((p) => commit(p, change.edit(current(p)), change.label, at));
+    setActive((p) => step(p, at));
     say(""); // the message speaks for itself; the last word of the region is old now
     if (!change.said) return;
     // "Undo" goes away with its message: the focus goes on to the item that came back.
@@ -191,6 +192,10 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
         },
       },
     });
+  }
+  function goBack(index: number, label: string, said: string) {
+    const then = active?.versions[index]?.plan;
+    if (then) apply({ edit: () => then, label, said }, (p, at) => restore(p, index, label, at));
   }
   useUndoKeys(setActive);
   const { addPlan, claimTitle } = useAddPlan({ s, account, local, onAdded: drop });
@@ -227,7 +232,8 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     checkAgain,
     sharedKey,
     courseData,
-    apply,
+    apply: (change) => apply(change),
+    goBack,
     edit,
     setActive,
     say,
