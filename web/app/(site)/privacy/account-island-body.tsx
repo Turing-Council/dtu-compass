@@ -14,7 +14,7 @@ import type { Dict } from "@/lib/i18n";
 
 type Strings = Dict["info"]["privacy"]["account"] & { holding: string; holdCancelled: string; pressAgain: string };
 type Plan = components["schemas"]["PlanSummaryOut"];
-type State = { accountUrl: string; plans: Plan[] | null } | "out"; // plans null: get_me failed
+type State = { accountUrl?: string; plans: Plan[] | null } | "out"; // plans null: get_me failed
 
 /** The way back after signing in. */
 const signInUrl = (extra = "") => `/api/auth/login?${extra}return_to=${encodeURIComponent(`${location.pathname}#your-account`)}`;
@@ -31,7 +31,7 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
     (async () => {
       const r = await fetch("/api/auth/me", { cache: "no-store" });
       if (!r.ok) return; // this api has no web sign-in
-      const me = (await r.json()) as { user: unknown; account_url: string };
+      const me = (await r.json()) as { user: unknown; account_url?: string };
       if (!me.user) return setState("out");
       // Without the list nobody can choose which shared plans to keep: then nothing can be deleted, never "no plans".
       const plans = await fetch("/api/v1/get_me", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
@@ -59,12 +59,14 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
       <SettingsRow title={s.deleteTitle} text={s.deleteRowText}>
         <DeleteAccount s={s} plans={state.plans} />
       </SettingsRow>
-      <SettingsRow inline title={s.councilTitle} text={s.councilText}>
-        <TextLink href={state.accountUrl} target="_blank" rel="noopener" endIcon={<ArrowUpRight aria-hidden strokeWidth={1.75} className="size-4!" />}>
-          {s.councilLink}
-          <span className="sr-only"> ({s.newTab})</span>
-        </TextLink>
-      </SettingsRow>
+      {state.accountUrl && (
+        <SettingsRow inline title={s.councilTitle} text={s.councilText}>
+          <TextLink href={state.accountUrl} target="_blank" rel="noopener" endIcon={<ArrowUpRight aria-hidden strokeWidth={1.75} className="size-4!" />}>
+            {s.councilLink}
+            <span className="sr-only"> ({s.newTab})</span>
+          </TextLink>
+        </SettingsRow>
+      )}
     </div>
   );
 }

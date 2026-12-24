@@ -589,7 +589,7 @@ createServer(async (req, res) => {
       "content-type": "application/json",
       ...(url.pathname === "/api/auth/logout" ? { "set-cookie": "dtuca_session=; Path=/; Max-Age=0" } : {}),
     });
-    return res.end(JSON.stringify(url.pathname === "/api/auth/me" ? { user: signedIn ? { display_name: "Ada" } : null, assistant: true } : { redirect_to: "/" }));
+    return res.end(JSON.stringify(url.pathname === "/api/auth/me" ? { user: signedIn ? { display_name: "Ada" } : null, account_url: "https://id.example.com/account", assistant: true } : { redirect_to: "/" }));
   }
   calls.push(url.pathname + url.search + (body ? ` ${body}` : ""));
   const send = (status: number, body: unknown) => {
