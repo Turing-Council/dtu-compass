@@ -15,14 +15,14 @@ const WindowKind = createContext<Kind>("modal")
 const parts = (kind: Kind) => (kind === "sheet" ? Drawer : Dialog)
 
 const BACKDROP = "fixed inset-0 z-50 bg-scrim transition-opacity duration-base data-ending-style:opacity-0 data-starting-style:opacity-0"
-const POPUP = "z-50 flex flex-col overflow-hidden border bg-popover text-body text-popover-foreground shadow-high outline-none"
+const POPUP = "z-50 flex flex-col overflow-hidden border border-border-float bg-popover text-body text-popover-foreground shadow-high outline-none"
 const LOOK: Record<Kind, string> = {
   modal:
     "fixed top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-130 max-w-[calc(100vw-2rem)] -translate-1/2 rounded-2xl transition-[opacity,scale] duration-base data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0",
   drawer:
     "fixed inset-y-4 right-4 w-160 max-w-[calc(100vw-2rem)] rounded-2xl transition-[opacity,translate] duration-slow data-ending-style:translate-x-8 data-ending-style:opacity-0 data-starting-style:translate-x-8 data-starting-style:opacity-0",
   sheet:
-    "fixed inset-x-0 bottom-0 mx-auto max-h-[90dvh] w-full max-w-160 translate-y-(--drawer-swipe-movement-y,0px) rounded-t-2xl border-b-0 transition-[translate] duration-slow data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:duration-0 data-swiping:select-none",
+    "fixed inset-x-0 bottom-0 mx-auto max-h-[90dvh] w-full max-w-160 translate-y-(--drawer-swipe-movement-y,0px) rounded-t-2xl border-x-0 border-b-0 transition-[translate] duration-slow data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:duration-0 data-swiping:select-none",
 }
 
 type OpenProps = {

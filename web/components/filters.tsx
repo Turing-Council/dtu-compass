@@ -81,8 +81,8 @@ export function FilterFields({
  */
 export function CheckboxRow({ label, count = null, ...props }: ComponentProps<typeof Checkbox> & { label: string; count?: number | null }) {
   return (
-    <label className="group/row flex min-h-(--control-sm) cursor-pointer items-center gap-2.5 rounded-sm py-1 text-detail hover:not-has-disabled:bg-muted has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed">
-      <Checkbox {...props} className="[&>input]:outline-transparent" />
+    <label className="group/row flex min-h-(--control-sm) cursor-pointer items-center gap-2.5 rounded-sm py-1 text-detail hover:not-has-disabled:bg-muted has-checked:font-semibold has-disabled:cursor-not-allowed">
+      <Checkbox {...props} />
       <span className="min-w-0 flex-1 group-has-disabled/row:opacity-50">{label}</span>
       {count !== null && <span className="font-normal text-muted-foreground tabular-nums group-has-disabled/row:opacity-50">{count}</span>}
     </label>

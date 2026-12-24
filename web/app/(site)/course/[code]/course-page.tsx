@@ -189,11 +189,11 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
             </p>
             <div className="mt-6 flex flex-wrap items-start gap-3">
               {/* CRS-03: filled in by the browser (plans are local); the space is kept so nothing jumps when it appears. */}
-              <div data-tour="add-to-plan" className="min-h-11 min-w-40">
+              <div data-tour="add-to-plan" className="min-h-(--control-lg) min-w-40">
                 <PlanIsland code={c.code} periods={c.offered_periods} locale={locale} s={islandStrings(i18n)} />
               </div>
               {/* CRS-03 / PLAN-11: starts a comparison with this course; /compare has the box for the other codes. Same for every viewer. */}
-              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-auto min-h-11 max-w-full py-2 whitespace-normal")}>
+              <Link href={`${href("/compare")}?${new URLSearchParams({ c: c.code })}`} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-auto min-h-(--control-lg) max-w-full py-2 whitespace-normal")}>
                 <ArrowLeftRightIcon aria-hidden />
                 {c18.compare}
               </Link>
@@ -346,7 +346,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
       )}
 
       <Suspense fallback={<SimilarSkeleton />}>
-        <Similar call={similarCall} i18n={i18n} thresholds={thresholds} />
+        <Similar call={similarCall} code={c.code} i18n={i18n} thresholds={thresholds} />
       </Suspense>
 
       <Section id="sources" title={c18.sources}>
@@ -379,7 +379,7 @@ export async function CoursePage({ code, year, term }: { code: string; year?: st
 }
 
 /** CRS-09 "Similar courses", streamed: hidden when the call failed or timed out (see similarTo). */
-async function Similar({ call, i18n, thresholds }: { call: Promise<Recommendation[]>; i18n: I18n; thresholds: Thresholds }) {
+async function Similar({ call, code, i18n, thresholds }: { call: Promise<Recommendation[]>; code: string; i18n: I18n; thresholds: Thresholds }) {
   const similar = await call;
   if (similar.length === 0) return null;
   const limits = await getLimits();
@@ -393,6 +393,11 @@ async function Similar({ call, i18n, thresholds }: { call: Promise<Recommendatio
           <CourseRow key={s.code} c={s} limits={limits} minStudents={thresholds.minShareN} labels={i18n.parts} transitionName />
         ))}
       </ol>
+      <p className="mt-4">
+        <Link href={`${i18n.href("/search")}?like=${code}`} className="inline-flex min-h-6 items-center text-link underline pointer-coarse:min-h-11">
+          {c18.moreLikeThis(code)}
+        </Link>
+      </p>
     </Section>
   );
 }

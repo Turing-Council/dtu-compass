@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ComparedTag } from "@/components/compared-tag";
 import { CourseCode } from "@/components/course-code";
-import { hitTitle, whenLine } from "@/components/course-card";
+import { basedOn, hitTitle, whenLine } from "@/components/course-card";
 import { LinkPending } from "@/components/link-pending";
 import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
 import { WorkloadTag } from "@/components/workload-tag";
@@ -55,7 +55,7 @@ export function CourseRow({
     <li
       aria-current={here ? "true" : undefined}
       className={cn(
-        "relative bg-card has-[[data-row-link]:focus-visible]:z-1 has-[[data-row-link]:focus-visible]:ring-2 has-[[data-row-link]:focus-visible]:ring-ring max-lg:rounded-xl max-lg:border max-lg:px-3.5 max-lg:py-2.5 lg:px-5 lg:py-1.5 lg:not-last:border-b lg:hover:bg-accent",
+        "relative bg-card max-lg:rounded-xl max-lg:border max-lg:px-3.5 max-lg:py-2.5 lg:px-5 lg:py-1.5 lg:not-last:border-b lg:hover:bg-accent",
         here && "bg-muted before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary max-lg:before:rounded-l-xl lg:hover:bg-muted",
       )}
     >
@@ -66,7 +66,7 @@ export function CourseRow({
             <span className="min-w-0 truncate text-detail text-muted-foreground lg:hidden">{whenLine(c, labels, false)}</span>
           </div>
           <div className="min-w-0 lg:grow">
-            <Link prefetch={false} href={`${labels.base}/course/${c.code}`} transitionTypes={[TO_COURSE]} data-row-link className="block text-body font-medium outline-none after:absolute after:inset-0 lg:truncate">
+            <Link prefetch={false} href={`${labels.base}/course/${c.code}`} transitionTypes={[TO_COURSE]} className="-my-px block py-px text-body font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring max-lg:after:rounded-xl lg:truncate">
               {vt("title", <span className="[overflow-wrap:anywhere]">{hitTitle(c, labels.locale)}</span>)}
               <LinkPending />
             </Link>
@@ -75,7 +75,7 @@ export function CourseRow({
           </div>
           {chosen ? null : (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-small tabular-nums lg:shrink-0 lg:flex-nowrap lg:gap-x-3.5">
-              <span className="lg:min-w-19">
+              <span title={basedOn(c.votes, labels.answers, labels)} className="lg:min-w-19">
                 <span className="sr-only">{labels.metrics.workload}: </span>
                 {c.workload == null ? (
                   <span className="sr-only">{labels.noRating}</span>
@@ -83,7 +83,7 @@ export function CourseRow({
                   <WorkloadTag value={c.workload} answers={c.votes} limits={limits} labels={labels} look="flat" />
                 )}
               </span>
-              <span className="flex items-center gap-1.5 lg:min-w-24 lg:justify-end">
+              <span title={view === "shown" || view === "pass_fail" ? basedOn(c.grade_students, labels.chart.students, labels) : undefined} className="flex items-center gap-1.5 lg:min-w-24 lg:justify-end">
                 {view === "shown" ? (
                   <>
                     <ComparedTag metric="avg_grade" value={c.avg_grade} sample={c.grade_students} limits={limits} labels={labels} hideNormal look="flat" />
@@ -92,7 +92,10 @@ export function CourseRow({
                     </span>
                   </>
                 ) : (
-                  <span className="text-detail text-muted-foreground">{word}</span>
+                  <>
+                    {view === "pass_fail" && <ComparedTag metric="pass_pct" value={c.pass_pct} sample={c.grade_students} limits={limits} labels={labels} hideNormal look="flat" />}
+                    <span className="text-detail text-muted-foreground">{word}</span>
+                  </>
                 )}
               </span>
             </div>

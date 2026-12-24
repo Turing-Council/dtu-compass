@@ -238,7 +238,7 @@ async function HeroTerrain({ i18n }: { i18n: I18n }) {
       {/* Phones: the course and legend come first, so you know what the picture shows before you see it. */}
       <figcaption className="flex flex-col gap-1.5 max-lg:order-first max-lg:mb-4 max-lg:border-b max-lg:pb-4 lg:mt-4 lg:border-t lg:pt-4">
         {/* The code and title morph into the course page's hero (T2). Named only here: no other element on Home names this code. */}
-        <Link prefetch={false} href={href(`/course/${course.code}`)} transitionTypes={[TO_COURSE]} className="group w-fit rounded-sm font-semibold">
+        <Link prefetch={false} href={href(`/course/${course.code}`)} transitionTypes={[TO_COURSE]} className="group min-h-6 w-fit rounded-sm font-semibold">
           <CourseTransition code={course.code} part="code">
             <span className="label-mono mr-2 inline-block">{course.code}</span>
           </CourseTransition>
@@ -396,7 +396,7 @@ async function StarterPlan({ i18n }: { i18n: I18n }) {
                         {[i.suggested && t.landing.elective, i.ects != null && `${ects(i.ects, tag)} ECTS`].filter(Boolean).join(" · ")}
                       </span>
                     </p>
-                    <a href={href(`/course/${i.code}`)} className="mt-1 block font-medium after:absolute after:inset-0 after:rounded-lg">
+                    <a href={href(`/course/${i.code}`)} className="mt-1 block min-h-6 font-medium after:absolute after:inset-0 after:rounded-lg">
                       {i.title_untrusted ?? i.code}
                     </a>
                   </li>
