@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import respx
 from oidc_mock import ISSUER, MockIssuer
+from sqlalchemy import create_engine, make_url, text
 
 from dtuca import auth
 from dtuca.catalogue.embeddings import reset_embedder
@@ -23,6 +24,23 @@ from dtuca.pipeline.fetch.sources import (
 from dtuca.pipeline.sources.v1 import files as v1_files
 
 os.environ.pop("SENTRY_DSN", None)  # tests never report
+
+
+def pytest_configure() -> None:
+    """``pytest -n``: DB tests wipe their schema, so every worker has a database of its own."""
+    worker, url = os.environ.get("PYTEST_XDIST_WORKER"), os.environ.get("TEST_DATABASE_URL")
+    if not worker or not url:
+        return
+    shared = make_url(url)
+    name = f"{shared.database}_{worker}"
+    engine = create_engine(shared, isolation_level="AUTOCOMMIT")
+    with engine.connect() as conn:
+        conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        conn.execute(text(f'CREATE DATABASE "{name}" TEMPLATE template0'))
+    engine.dispose()
+    own = shared.set(database=name)
+    os.environ["TEST_DATABASE_URL"] = own.render_as_string(hide_password=False)
+
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pipeline"
 V1_FIXTURES = Path(__file__).parent / "fixtures" / "v1"
