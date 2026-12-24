@@ -31,8 +31,8 @@ export default async function NotFound() {
             </button>
           </form>
           <nav aria-label={n.linksLabel} className="flex items-center gap-6 max-lg:flex-col max-lg:pt-1">
-            <TextLink href={href("/")}>{n.home}</TextLink>
-            <TextLink href={href("/search")}>{n.allCourses}</TextLink>
+            <TextLink className="min-h-6" href={href("/")}>{n.home}</TextLink>
+            <TextLink className="min-h-6" href={href("/search")}>{n.allCourses}</TextLink>
           </nav>
         </div>
       </main>
