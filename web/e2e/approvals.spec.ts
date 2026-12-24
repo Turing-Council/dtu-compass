@@ -6,14 +6,14 @@ import { dots, pick, step } from "./plan-page";
 // Owner approvals (AGT-08) and the account's plan in the planner (PLAN-01) against the mock API, signed in with the
 // mock's session cookie. The browser calls the api's tools itself (same origin, proxied as Traefik does in production).
 // The main mock's call log is shared by parallel specs: read with `?keep`, never cleared; only these tests call
-// decide_approval, create_plan and edit_plan, one after another.
+// create_plan and edit_plan, and decide_approval for the ids below (assistant.spec.ts has random ones), one after another.
 test.describe.configure({ mode: "default" });
 const API = `http://localhost:${PORTS.api}`;
 const signIn = (page: Page) => page.context().addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
 const calls = async (page: Page): Promise<string[]> => (await page.request.get(`${API}/__calls?keep`)).json();
 
 const ID = "00000000-0000-4000-8000-0000000000a1";
-const decisions = async (page: Page) => (await calls(page)).filter((c) => c.startsWith("/api/v1/decide_approval")).map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1)));
+const decisions = async (page: Page) => (await calls(page)).filter((c) => c.startsWith("/api/v1/decide_approval")).map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1))).filter((d) => d.approval_id.startsWith("00000000-"));
 const plan = (page: Page) => page.getByRole("article", { name: "Delete “<b>Plan B</b> with more robotics”" }); // untrusted text stays text
 
 test("approvals: a deletion needs holding; the card stays and says it is done", async ({ page }) => {

@@ -4,7 +4,8 @@ import { PORTS } from "../playwright.config";
 
 // The assistant panel (AGT-06, AGT-08, PRIV-05, SEC-06) against the mock's scripted SSE turn, signed in as the mock's
 // own assistant student (cookie `dtuca_session=assistant`), whose account plan no other spec reads. The main mock's
-// call log is shared: read with `?keep`, never cleared.
+// call log is shared: read with `?keep`, never cleared. In order, as the student's plan, requests and last message are one.
+test.describe.configure({ mode: "default" });
 const API = `http://localhost:${PORTS.api}`;
 const PLAN = "00000000-0000-4000-8000-0000000000c1";
 const signIn = (page: Page) => page.context().addCookies([{ name: "dtuca_session", value: "assistant", url: `http://localhost:${PORTS.web}` }]);
@@ -249,7 +250,9 @@ test("a deletion waits for your yes under the answer: Keep the plan, or hold", a
   await page.keyboard.down("Enter");
   await expect(cards.nth(1).getByText("Approved. The plan is deleted.")).toBeFocused({ timeout: 5000 });
   await page.keyboard.up("Enter");
-  expect((await sent(page, "/api/v1/decide_approval")).slice(-2).map((d) => d.decision)).toEqual(["reject", "approve"]);
+  // The requests of approvals.spec.ts, in the same log, have fixed ids.
+  const own = (await sent(page, "/api/v1/decide_approval")).filter((d) => !d.approval_id.startsWith("00000000-"));
+  expect(own.slice(-2).map((d) => d.decision)).toEqual(["reject", "approve"]);
 });
 
 // An answer that comes in steps, each when the test says so. The rest of the page is the mock's.

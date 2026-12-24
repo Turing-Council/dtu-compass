@@ -27,7 +27,7 @@ test("On this page on a phone: a field opens the parts in a sheet, a choice goes
   const field = page.getByRole("button", { name: "On this page" });
   const sheet = page.getByRole("dialog", { name: "On this page" });
   await expect(async () => {
-    await field.click({ timeout: 1000 });
+    if (!(await sheet.isVisible())) await field.click({ timeout: 1000 });
     await expect(sheet).toBeVisible({ timeout: 1000 });
   }).toPass();
   await page.keyboard.press("Escape");
@@ -102,7 +102,7 @@ test("connect on a phone: the assistant is chosen from a list", async ({ page })
   await page.goto("/connect?access=plans");
   const list = page.getByRole("dialog", { name: "Your assistant" });
   await expect(async () => {
-    await page.getByRole("button", { name: "Your assistant Claude" }).click({ timeout: 1000 });
+    if (!(await list.isVisible())) await page.getByRole("button", { name: "Your assistant Claude" }).click({ timeout: 1000 });
     await expect(list).toBeVisible({ timeout: 1000 });
   }).toPass();
   await list.getByRole("link", { name: "Cursor" }).click();
@@ -163,7 +163,7 @@ test("Something went wrong: the site's fonts and the chosen theme", async ({ pag
 });
 
 test("the header has no search field where the page has one: a page that does not exist", async ({ page }) => {
-  await page.goto("/nope");
+  await page.goto("/nope", { waitUntil: "networkidle" }); // the shortcut listens once the scripts have run
   await expect(page.getByRole("main").getByRole("searchbox")).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "Search courses" })).toHaveCount(0);
   await page.keyboard.press("Control+k"); // the shortcut works everywhere
