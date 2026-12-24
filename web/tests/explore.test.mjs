@@ -1,7 +1,7 @@
 // Explore (I-4): the intent box's chips in the URL state, the one-line "why", the basket and the compare tray.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyIntent, basketCodes, keepChips, whyLine, withBasketCode } from "../lib/explore.ts";
+import { applyIntent, basketCodes, keepChips, whyLine, withBasket, withBasketCode } from "../lib/explore.ts";
 import { addCompare, readTray } from "../lib/compare.ts";
 import { addCourse, emptyStore, current, nextOfferedTerm } from "../lib/plan.ts";
 import { activeFilters, readState, searchHref, toQuery, urlKey } from "../lib/search-params.ts";
@@ -108,4 +108,11 @@ test("one-tap + Plan: the next term the course runs, into the active plan or a n
   assert.equal(b.created, false);
   assert.equal(b.store.plans.length, 1);
   assert.equal(current(b.store.plans[0]).items.length, 2);
+});
+
+test("withBasket writes exactly these courses and keeps known titles and other fields", () => {
+  const raw = JSON.stringify({ basket: [{ code: "02105", title: "Algorithms" }, { code: "01005", title: "Maths" }], interests: "x" });
+  assert.deepEqual(JSON.parse(withBasket(raw, ["02403", "02105"])), { basket: [{ code: "02403", title: null }, { code: "02105", title: "Algorithms" }], interests: "x" });
+  assert.deepEqual(JSON.parse(withBasket("{broken", [])), { basket: [] });
+  assert.deepEqual(basketCodes(withBasket(null, ["02105"])), ["02105"]);
 });

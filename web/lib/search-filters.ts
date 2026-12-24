@@ -204,7 +204,8 @@ export async function waysOut(chips: readonly Chosen[], count: (off: SearchState
         const total = await count(off);
         if (some.length === 1) alone.set(some[0], total);
         // Taking a second one away has to give more courses than the first alone.
-        return { label, off, total: some.every((c) => total > (alone.get(c) ?? 0)) ? total : 0 };
+        else if (some.some((c) => total <= (alone.get(c) ?? 0))) return { label, off, total: 0 };
+        return { label, off, total };
       }),
     );
     return found.filter((w) => w.total > 0).sort((a, b) => a.total - b.total);

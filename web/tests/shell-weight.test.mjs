@@ -21,6 +21,7 @@ function wayToMerge(start) {
   const todo = [[start, false, []]];
   while (todo.length) {
     const [file, above, way] = todo.pop();
+    if (/^"use server"/.test(readFileSync(file, "utf8"))) continue; // the browser gets only its names
     const inBrowser = above || /^"use client"/m.test(readFileSync(file, "utf8").slice(0, 400));
     if (seen.has(`${file} ${inBrowser}`)) continue;
     seen.add(`${file} ${inBrowser}`);
@@ -31,9 +32,9 @@ function wayToMerge(start) {
   return null;
 }
 
-test("what every page loads does not bring the class merger into the browser (PERF-03)", () => {
-  for (const file of ["app/layout.tsx", "app/(site)/layout.tsx", "app/(site)/error.tsx", "app/not-found.tsx", "app/global-error.tsx", "components/site-header.tsx", "components/site-footer.tsx"])
+test("what every page loads, and /search, does not bring the class merger into the browser (PERF-03)", () => {
+  for (const file of ["app/layout.tsx", "app/(site)/layout.tsx", "app/(site)/error.tsx", "app/not-found.tsx", "app/global-error.tsx", "app/(search)/layout.tsx", "app/(search)/search/page.tsx", "app/(search)/search/error.tsx", "components/site-header.tsx", "components/site-footer.tsx"])
     assert.equal(wayToMerge(join(root, file)), null, file);
-  // The search itself works: the bookmark needs the merger.
-  assert.deepEqual(wayToMerge(join(root, "components/save-button.tsx")), ["components/save-button.tsx", "lib/utils.ts"]);
+  // The search itself works: the tabs need the merger.
+  assert.deepEqual(wayToMerge(join(root, "components/ui/tabs.tsx")), ["components/ui/tabs.tsx", "lib/utils.ts"]);
 });

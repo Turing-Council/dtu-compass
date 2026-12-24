@@ -3,7 +3,6 @@ import { RevealOnce } from "@/components/reveal-once";
 import { Signal } from "@/components/signal";
 import { alternatives, HALVES, slotCell } from "@/lib/format";
 import type { I18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 
 const SLOT = {
   free: "bg-muted",
@@ -22,7 +21,9 @@ const SLOT = {
 };
 export type SlotKind = keyof typeof SLOT;
 
-const slotClass = (kind: SlotKind) => cn("flex h-9 w-full min-w-0 items-center justify-center gap-1 rounded-sm px-0.5 text-tiny font-semibold tabular-nums", SLOT[kind]);
+/** Joined, not merged: this grid is also in the browser (/search), and the class merger is 27 KB (PERF-03). */
+const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" ");
+const slotClass = (kind: SlotKind) => join("flex h-9 w-full min-w-0 items-center justify-center gap-1 rounded-sm px-0.5 text-tiny font-semibold tabular-nums", SLOT[kind]);
 
 function SlotContent({ kind, children }: { kind: SlotKind; children?: ReactNode }) {
   return (
@@ -36,7 +37,7 @@ function SlotContent({ kind, children }: { kind: SlotKind; children?: ReactNode 
 /** One place in the week. What it says is `children`: a course code, or how many courses clash. */
 export function WeekSlot({ kind, children, className, ...props }: { kind: SlotKind } & ComponentProps<"div">) {
   return (
-    <div {...props} className={cn(slotClass(kind), className)}>
+    <div {...props} className={join(slotClass(kind), className)}>
       <SlotContent kind={kind}>{children}</SlotContent>
     </div>
   );
@@ -45,7 +46,7 @@ export function WeekSlot({ kind, children, className, ...props }: { kind: SlotKi
 /** The same place as a button: to pick a time or open what is there. Give it a name with the day, the time and the text it shows. */
 export function WeekSlotButton({ kind, children, className, ...props }: { kind: SlotKind; "aria-label": string } & ComponentProps<"button">) {
   return (
-    <button type="button" {...props} className={cn(slotClass(kind), "hover:outline hover:outline-input pointer-coarse:h-11", className)}>
+    <button type="button" {...props} className={join(slotClass(kind), "hover:outline hover:outline-input pointer-coarse:h-11", className)}>
       <SlotContent kind={kind}>{children}</SlotContent>
     </button>
   );
@@ -57,7 +58,7 @@ export function WeekSlotButton({ kind, children, className, ...props }: { kind: 
  */
 export function WeekGrid({ days, caption, evening, slot, className }: { days: readonly string[]; caption?: ReactNode; evening?: boolean; slot: (day: number, half: number) => ReactNode; className?: string }) {
   return (
-    <table className={cn("w-full table-fixed border-separate border-spacing-1", className)}>
+    <table className={join("w-full table-fixed border-separate border-spacing-1", className)}>
       {caption && <caption className="px-1 pb-1 text-left text-small font-semibold">{caption}</caption>}
       <thead>
         <tr className="text-tiny text-muted-foreground">
@@ -141,7 +142,7 @@ export function CourseWeeks({
       />
     );
   });
-  const cls = cn("flex flex-wrap gap-6", className);
+  const cls = join("flex flex-wrap gap-6", className);
   return revealKey ? (
     <RevealOnce k={revealKey} attr="data-wipe" className={cls}>
       {grids}

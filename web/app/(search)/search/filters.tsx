@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronUp, SearchIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { CheckboxRow } from "@/components/filters";
-import { FIELD_BOX } from "@/components/ui/input";
+import { FIELD_BOX } from "@/components/ui/field-box";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { WeekGrid, WeekSlot, WeekSlotButton } from "@/components/week-grid";
 import { fill, HALVES } from "@/lib/format";
