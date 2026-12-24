@@ -4,6 +4,7 @@ import { ArrowLeft, CalendarPlus, Share } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { AssistantLauncher, type AssistantStrings } from "@/components/assistant-launcher";
 import { useMedia, WIDE } from "@/components/motion/use-media";
+import { PlanBoundary } from "@/components/plan/broken-plan";
 import { FirstVisitPage } from "@/components/plan/first-visit";
 import { aimFocus, planName } from "@/components/plan/focus";
 import { ImportPlan } from "@/components/plan/import-plan";
@@ -51,8 +52,10 @@ export default function Planner({ s, w, a, locale, mode, programmes, onReady }: 
       <p aria-live="polite" className="sr-only">
         {state.said}
       </p>
-      {mode === "import" ? <ImportView /> : <PlanView a={a} />}
-      <PlanWindows />
+      <PlanBoundary of={state.plan} importing={mode === "import"}>
+        {mode === "import" ? <ImportView /> : <PlanView a={a} />}
+        <PlanWindows />
+      </PlanBoundary>
     </PlannerProvider>
   );
 }

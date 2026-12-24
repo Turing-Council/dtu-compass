@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
-import { createPlan, kept, nameOf } from "./plan-helpers";
+import { createPlan, kept, linkOf, nameOf } from "./plan-helpers";
 import { A, AUTUMN, card, checked, checks, dots, item, message, openPlans, openYear1, pick, planOf, S, said, semester, SPRING, step, YEAR, YEAR1 } from "./plan-page";
 
 // The plan itself (PLAN-01, PLAN-02, PLAN-05…07, UX-01…04). Its windows, the first visit, import and sharing: plan-windows.spec.ts.
@@ -259,6 +259,53 @@ test.describe("planner", () => {
 
 // The student's plan never gets lost and never changes by itself (PLAN-01).
 test.describe("keeping the plan", () => {
+  test("a plan with a 3-week course before its first semester opens: stored, from a link, and after the start is edited", async ({ page }) => {
+    const early = (title: string, period: string) => planOf(title, [item("00999", `${YEAR + 1}-${period}`), item("00110", `${YEAR + 1}-autumn`)], { start_term: period === "jan" ? SPRING : `${YEAR + 1}-autumn` });
+    await openPlans(page, [early("January", "jan"), early("June", "jun"), YEAR1]);
+    await expect(card(page, "00999", A)).toBeVisible();
+    await nameOf(page, "January").click();
+    await page.getByRole("menuitemradio", { name: "June" }).click();
+    await expect(card(page, "00999", S)).toBeVisible();
+    await nameOf(page, "June").click();
+    await page.getByRole("menuitemradio", { name: "First year" }).click();
+    await page.getByRole("button", { name: "Edit plan", exact: true }).click();
+    await page.getByRole("combobox", { name: "When did you start?" }).click();
+    await page.getByRole("option", { name: `Spring ${YEAR + 1}`, exact: true }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(card(page, "00999", A)).toBeVisible();
+    await page.goto(linkOf(early("Shared", "jan")));
+    await expect(page.getByRole("heading", { level: 1, name: "Shared" })).toBeVisible();
+    await expect(page.getByText("View only")).toBeVisible();
+  });
+
+  test("when the page breaks while it draws a plan, it says that the plan is still there, with ways out (UX-04)", async ({ page }) => {
+    // The names of the days are only asked for to draw a week: while `broken` is set, that fails.
+    await page.addInitScript(() => {
+      const Real = Intl.DateTimeFormat;
+      Intl.DateTimeFormat = new Proxy(Real, {
+        construct(target, args) {
+          if (sessionStorage.getItem("broken") && args[1]?.weekday) throw new Error("test: the week can't be drawn");
+          return Reflect.construct(target, args);
+        },
+      });
+    });
+    await openPlans(page, [YEAR1]);
+    await step(page, "00102", "Remove from plan");
+    await expect(dots(page, "00102")).toHaveCount(0);
+    await page.evaluate(() => sessionStorage.setItem("broken", "1"));
+    await page.reload();
+    const alert = page.getByRole("alert").filter({ hasText: "We couldn’t show this plan" });
+    await expect(alert).toContainText("Your plan is still in this browser.");
+    await expect(alert.getByRole("link", { name: "My plans" })).toHaveAttribute("href", "/plans");
+    const file = page.waitForEvent("download");
+    await alert.getByRole("button", { name: "Download my plan" }).click();
+    expect((await file).suggestedFilename()).toBe("first-year.json");
+    await page.evaluate(() => sessionStorage.removeItem("broken"));
+    await alert.getByRole("button", { name: "Undo the last change" }).click();
+    await expect(dots(page, "00102")).toBeVisible();
+    await expect(alert).toHaveCount(0);
+  });
+
   test("a store we can't read is backed up, never lost", async ({ page }) => {
     // Set before the page's own scripts run: writing it after goto raced the planner's hydration, which saves its own store over it.
     await page.addInitScript(() => localStorage.setItem("plans", "{oops"));

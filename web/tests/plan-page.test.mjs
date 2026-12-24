@@ -102,3 +102,13 @@ test("without a degree the chosen length counts, also one semester", () => {
   assert.deepEqual(planTerms(plan([]), {}, { until: "2027-jan" }), ["2026-autumn", "2027-jan"]);
   assert.deepEqual(planTerms(plan([item("i1", "A", "2027-spring")]), {}, { until: "2027-jan" }).at(-1), "2027-jun");
 });
+
+test("terms always begin with a whole semester, also when a 3-week course or the thesis lies before the start", () => {
+  const first = (items, more) => planTerms(plan(items, more), {}).slice(0, 2);
+  assert.deepEqual(first([item("i1", "A", "2028-jan")], { start_term: "2028-spring" }), ["2027-autumn", "2028-jan"]);
+  assert.deepEqual(first([item("i1", "A", "2026-jun")]), ["2026-spring", "2026-jun"]);
+  assert.deepEqual(first([item("i1", "A", "2026-aug")], { start_term: "2027-jan" }), ["2026-spring", "2026-jun"]);
+  assert.deepEqual(first([], { thesis: { start_term: "2026-spring", ects: 30 } }), ["2026-spring", "2026-jun"]);
+  // The degree still counts from the start of the plan.
+  assert.equal(planTerms(plan([item("i1", "A", "2026-jan")]), {}, { total: 120 }).at(-1), "2028-jun");
+});

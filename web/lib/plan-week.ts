@@ -3,6 +3,7 @@
 import { alternatives, assignAlternatives, slotCell } from "./format.ts";
 import { isMain, type Plan } from "./plan.ts";
 import { type Info, itemTerms } from "./plan-view.ts";
+import { intakeOf } from "./programme.ts";
 
 /** The courses of the plan that run in `term`; a failed one takes no time. */
 export const runIn = (plan: Plan, info: Info, term: string) => plan.items.filter((i) => i.status !== "failed" && itemTerms(i, info).includes(term));
@@ -32,7 +33,7 @@ export function clashIn(plan: Plan, info: Info, code: string, term: string): { o
  * alternatives are in `maybe` (#96). `unknown`: courses with no published time. `short`: the 3-week periods' codes.
  */
 export function weekGrid(plan: Plan, info: Info, group: string[]) {
-  const main = group.find(isMain)!;
+  const main = group.find(isMain) ?? intakeOf(group[0]);
   const inMain = runIn(plan, info, main);
   const cells = new Map<string, string[]>();
   const maybe = new Map<string, string[]>();

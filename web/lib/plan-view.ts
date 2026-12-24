@@ -1,6 +1,7 @@
 // What the planner draws, worked out from a plan and its course facts (PLAN-02, PLAN-05, PLAN-06, PLAN-12): sums, term
 // lists and one course's facts. No checks here: those are validate_plan's (OPS-02). Pure: no framework, no clock.
 import type { Checked, CourseInfo } from "../app/(site)/plan/actions.ts";
+import { intakeOf } from "./programme.ts";
 import { addTerms, isMain, type Item, type LocalPlan, ordinal, period, type Plan, semesterOf, spanTerms, timeline } from "./plan.ts";
 
 /** Course facts by code (get_courses), as far as they have been fetched. */
@@ -56,10 +57,10 @@ export function degreeTotal(plan: Pick<Plan, "programme">, rules: { total_ects: 
 
 /**
  * The terms a plan's semesters show: all that hold something, `until` (a semester added by hand), and as many semesters
- * as the degree takes (`total` ECTS, 30 each). July and August only when a course is there.
+ * as the degree takes (`total` ECTS, 30 each). The first one is whole too: it starts with its autumn or spring. July and August only when a course is there.
  */
 export function planTerms(plan: Plan, info: Info, { total, until }: { total?: number | null; until?: string | null } = {}): string[] {
-  const first = isMain(plan.start_term) ? plan.start_term : addTerms(plan.start_term, period(plan.start_term) === "jan" ? -1 : -2);
+  const first = intakeOf(plan.start_term);
   // Without a degree it is two semesters, or the length the student chose (`until`), which may be one.
   let last = addTerms(first, 1);
   if (!total) last = until ?? nextSemesterEnd(last);
@@ -67,7 +68,8 @@ export function planTerms(plan: Plan, info: Info, { total, until }: { total?: nu
   const used = plan.items.flatMap((i) => itemTerms(i, info));
   // The last semester is whole: with the three weeks after it.
   for (const t of [until, plan.thesis?.start_term, ...used]) if (t && ordinal(t) >= ordinal(last)) last = isMain(t) ? addTerms(t, 1) : t;
-  const shown = timeline(plan, [first, ...used], last, false);
+  const from = [first, ...used].reduce((a, b) => (ordinal(b) < ordinal(a) ? b : a));
+  const shown = timeline(plan, [intakeOf(from), ...used], last, false);
   return shown.filter((t) => ordinal(t) <= ordinal(last));
 }
 

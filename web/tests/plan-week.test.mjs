@@ -26,3 +26,10 @@ test("an alternative schedule is taken when it avoids a clash; the other one is 
   assert.deepEqual(w.maybe.get("0-0"), ["B"]);
   assert.deepEqual(w.halves, [0, 1, 2]);
 });
+
+test("a 3-week period alone has the week of the semester it belongs to: a plan always opens", () => {
+  const w = weekGrid(plan([item("j", "J", "2028-jan")]), { J: course([]) }, ["2028-jan"]);
+  assert.equal(w.main, "2027-autumn");
+  assert.deepEqual(w.short, [{ term: "2028-jan", codes: ["J"] }]);
+  assert.equal(weekGrid(plan([]), {}, ["2028-jun", "2028-jul"]).main, "2028-spring");
+});
