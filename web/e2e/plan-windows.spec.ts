@@ -322,6 +322,23 @@ test.describe("add courses", () => {
   });
 });
 
+  test("on a computer Tab stays in the panel, and Esc goes back to its button (UX-01)", async ({ page }) => {
+    await openPlans(page, [PASSED]);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Share this plan" });
+    await expect(panel).toBeVisible();
+    for (let n = 0; n < 6; n++) {
+      await page.keyboard.press("Tab");
+      await expect(panel.locator(":focus")).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Share", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(panel).toBeVisible();
+    await page.mouse.click(300, 700); // beside it
+    await expect(panel).toBeHidden();
+  });
+
 test.describe("the plans menu", () => {
   test("undo and redo name the change; the history goes back as a new step (PLAN-10)", async ({ page }) => {
     await openPlans(page, [MINE]);
