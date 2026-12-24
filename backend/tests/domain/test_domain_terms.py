@@ -34,9 +34,19 @@ def test_term_comparison_with_other_type_raises() -> None:
         _ = Term(2027, Period.AUTUMN) < 3
 
 
-@pytest.mark.parametrize("raw", ["2027-winter", "27-autumn", "autumn", ""])
+@pytest.mark.parametrize(
+    "raw", ["2027-winter", "27-autumn", "autumn", "", "0000-spring", "0999-jan"]
+)
 def test_parse_term_rejects_malformed(raw: str) -> None:
     assert parse_term(raw) is None
+
+
+def test_every_accepted_term_can_be_read_again() -> None:
+    """What is stored is ``str(term)``: a plan with a term nobody can read is lost."""
+    for year in range(10_000):
+        for period in Period:
+            if t := parse_term(f"{year:04d}-{period}"):
+                assert parse_term(str(t)) == t
 
 
 def test_parse_term_is_lenient_about_case_and_space() -> None:
