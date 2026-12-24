@@ -1,0 +1,18 @@
+$ next build
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 221ms
+- Experiments (use with caution):
+  · clientTraceMetadata
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 9.6s
+  Running next.config.js provided runAfterProductionCompile ...
+[@sentry/nextjs - After Production Compile] Warning: No auth token provided. Will not create release. Please set the `authToken` option. You can find information on how to generate a Sentry auth token here: https://docs.sentry.io/api/auth/
+[@sentry/nextjs - After Production Compile] Warning: No auth token provided. Will not upload source maps. Please set the `authToken` option. You can find information on how to generate a Sentry auth token here: https://docs.sentry.io/api/auth/
+✓ Completed runAfterProductionCompile in 27ms
+  Running TypeScript ...
+e2e/plan-windows.spec.ts(50,34): error TS2339: Property 'programme' does not exist on type '{ title: string; start_term: string; ects_target: number; items: { code: string; start_term: string; status: string; grade?: number | undefined; item_id: string; }[]; }'.
+e2e/plan-windows.spec.ts(64,34): error TS2339: Property 'programme' does not exist on type '{ title: string; start_term: string; ects_target: number; items: { code: string; start_term: string; status: string; grade?: number | undefined; item_id: string; }[]; }'.
+Failed to type check.
+
+[ELIFECYCLE] Command failed with exit code 1.
