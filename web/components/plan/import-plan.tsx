@@ -134,7 +134,7 @@ export function ImportPlan() {
 /** A plan that was read, with its courses' facts and its check, and the way into the student's plans. */
 function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () => void }) {
   const { s: parts, w: s, locale, prefix, programmes, online, full, addPlan } = usePlannerState();
-  const { info } = useCourseInfo(plan, online);
+  const { info } = useCourseInfo(plan, online, locale);
   const { check, sharedKey } = usePlanCheck(plan, online);
   const router = useRouter();
   const [adding, setAdding] = useState(false);

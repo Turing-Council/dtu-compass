@@ -154,7 +154,7 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
   const inBrowser = store?.plans.find((p) => p.id === store.active) ?? null;
   const active = open?.local ?? inBrowser;
   const plan = active ? current(active) : null;
-  const { info, addInfo, courseData } = useCourseInfo(plan, online);
+  const { info, addInfo, courseData } = useCourseInfo(plan, online, locale);
   const { check, sharedKey, checkAgain } = usePlanCheck(plan, online, active?.id);
 
   const isOpen = !!open;

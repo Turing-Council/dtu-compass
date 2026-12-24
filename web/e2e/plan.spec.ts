@@ -76,6 +76,14 @@ test.describe("planner", () => {
     await expect(checks(page).getByRole("button", { name: /^(Move|Remove)/ })).toHaveCount(0);
   });
 
+  test("facts of a course that this browser kept are replaced by the ones of today (PLAN-02)", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("plan-courses", JSON.stringify({ "00102": { code: "00102", title: "OLD TITLE", ects: 10, slots: ["E1A"], periods: ["autumn"], weeks: 13, span: 1 } })));
+    await openPlans(page, [planOf("Kept", [item("00102")])]);
+    await expect(card(page, "00102", A)).toContainText("Discrete Mathematics");
+    await expect(page.getByText("OLD TITLE")).toHaveCount(0);
+    expect(await store(page, "plan-courses")).toContain("Discrete Mathematics");
+  });
+
   test("a plan the check does not take says why, not “try again” (PLAN-05)", async ({ page }) => {
     await openPlans(page, [planOf("Bachelor", [item("00101")], { programme: "bsc-software-technology", thesis: { start_term: SPRING, ects: 30 } })]);
     await expect(checks(page)).toContainText("This plan can’t be checked");

@@ -30,7 +30,7 @@ type Props = {
 export function BrowserPlans({ plans, save, s, w, locale, programmes }: Props) {
   // One plan with the courses of all: their ECTS are asked for once.
   const all: Plan | null = plans.length ? { ...current(plans[0]), items: plans.flatMap((p) => current(p).items) } : null;
-  const { info } = useCourseInfo(all, useOnline());
+  const { info } = useCourseInfo(all, useOnline(), locale);
   if (!plans.length) return null;
   const many = plans.length > 1;
   return (
