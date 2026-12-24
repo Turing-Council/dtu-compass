@@ -25,43 +25,43 @@ const row = (page: Page, name: string) => page.getByRole("menuitem", { name, exa
 const box = (page: Page, name: string) => page.getByRole("dialog", { name });
 
 const PAGES = [
-  { name: "Home", path: "/" },
-  { name: "/search", path: "/search?q=00105" },
-  { name: "/saved", path: "/saved" },
+  { name: "Home", path: "/", code: "00450" }, // one of the courses most students take
+  { name: "/search", path: "/search?q=00105", code: "00105" },
+  { name: "/saved", path: "/saved", code: "00105" },
 ];
 for (const size of [
   { name: "a computer", width: 1280, height: 900 },
   { name: "a phone", width: 390, height: 844 },
 ])
-  for (const { name, path } of PAGES)
+  for (const { name, path, code } of PAGES)
     test(`from a card on ${name}, on ${size.name}: add, see where it is, take it out`, async ({ page }) => {
       await page.setViewportSize(size);
       await open(page, path, { plans: plans(), saved: '["00105"]' });
-      await dots(page, "00105").click();
+      await dots(page, code).click();
       await row(page, "Add to plan…").click();
-      const add = box(page, "Add 00105 to your plan");
+      const add = box(page, `Add ${code} to your plan`);
       await expect(add).toBeInViewport({ ratio: 1 });
       await expect(add.getByRole("heading")).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(add).toHaveCount(0);
-      await expect(dots(page, "00105")).toBeFocused();
+      await expect(dots(page, code)).toBeFocused();
 
-      await dots(page, "00105").click();
+      await dots(page, code).click();
       await row(page, "Add to plan…").click();
       await add.getByRole("button", { name: /^Add to Spring 2027/i }).click();
-      await expect(page.getByRole("region", { name: "Messages" }).getByText("00105 added to Spring 2027")).toBeVisible();
-      expect(await codesIn(page)).toEqual(["00105"]);
+      await expect(page.getByRole("region", { name: "Messages" }).getByText(`${code} added to Spring 2027`)).toBeVisible();
+      expect(await codesIn(page)).toEqual([code]);
       if (path === "/saved") await expect(page.getByRole("main").getByText("In plan")).toBeVisible();
 
-      await dots(page, "00105").click();
+      await dots(page, code).click();
       await expect(row(page, "Add to plan…")).toHaveCount(0);
       await row(page, "In your plan").click();
-      const mine = box(page, "00105 is in your plan");
+      const mine = box(page, `${code} is in your plan`);
       await expect(mine.getByText("Spring 2027")).toBeVisible();
       await expect(mine.getByRole("button", { name: "Open my plan" })).toHaveAttribute("href", "/plan");
       await mine.getByRole("button", { name: "Remove from plan" }).click();
       await expect.poll(() => codesIn(page)).toEqual([]);
-      await expect(dots(page, "00105")).toBeFocused();
+      await expect(dots(page, code)).toBeFocused();
     });
 
 test("from a column on /compare, and a course that overlaps with one in the plan says so", async ({ page }) => {

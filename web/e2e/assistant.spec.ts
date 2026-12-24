@@ -76,7 +76,8 @@ test("course page: the course is the page context, in Danish too", async ({ page
   const box = page.getByRole("textbox", { name: "Dit spørgsmål" });
   await box.fill("Er det svært?");
   await box.press("Enter");
-  await expect(page.getByRole("link", { name: "00105 Test (åbner i en ny fane)" })).toHaveAttribute("href", "/da/course/00105");
+  // The course has a row of its own under the answer, with its Danish title.
+  await expect(page.getByRole("link", { name: /^00105 Algoritmer og datastrukturer 1 \(åbner i en ny fane\)/ })).toHaveAttribute("href", "/da/course/00105");
   expect((await sent(page, "/api/assistant/")).at(-1)).toEqual({ content: "Er det svært?", history: [], course_code: "00105" });
 });
 

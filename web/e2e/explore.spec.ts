@@ -69,8 +69,9 @@ test.describe("searching", () => {
     await expect(field(page)).toHaveValue("not too heavy autumn");
     await page.getByRole("link", { name: "Clear filters" }).click();
     await expect(field(page)).toHaveValue("");
+    await expect(page).toHaveURL(/\/search$/); // the address has followed, so Back has a step of its own
     await ask("not too heavy");
-    await expect(page).toHaveURL(/workload_max=3/);
+    await expect(page).toHaveURL(/\/search\?workload_max=3[^&]*$/);
     await page.goBack();
     await expect(chips(page).getByRole("link")).toHaveCount(0);
     await expect(field(page)).toHaveValue("");
@@ -198,12 +199,16 @@ test.describe("filters and order", () => {
   });
 
   test("the week shows the plan and follows it when another tab adds a course", async ({ page, context }) => {
+    await context.clock.setSystemTime(new Date("2026-10-01T10:00:00Z"));
+    const plan = { title: "My first plan", programme: null, start_term: "2026-autumn", ects_target: 30, items: [] };
+    await context.addInitScript((p) => localStorage.getItem("plans") ?? localStorage.setItem("plans", p), JSON.stringify({ v: 1, active: "p", plans: [{ id: "p", cursor: 0, versions: [{ label: "", at: 1, plan }] }] }));
     await hydrated(page, "/search");
     const planned = page.getByRole("button", { name: /00105 in your plan/ });
     await expect(planned).toHaveCount(0);
     const other = await context.newPage();
     await hydrated(other, "/search?q=00105");
     await press(other, "00105", "Add to plan…");
+    await other.getByRole("dialog", { name: "Add 00105 to your plan" }).getByRole("button", { name: /^Add to Spring 2027/i }).click();
     await expect(planned.first()).toBeVisible();
   });
 

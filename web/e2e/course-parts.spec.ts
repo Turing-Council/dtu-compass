@@ -29,7 +29,7 @@ test("bookmark: says so when the browser does not store anything", async ({ page
   await page.goto("/styleguide", { waitUntil: "networkidle" });
   const save = page.getByRole("button", { name: "Save 00001", exact: true });
   await save.click();
-  await expect(page.getByText("We couldn’t save this course.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Messages" }).getByText("We couldn’t save this course.")).toBeVisible();
   await expect(save).toHaveAttribute("aria-pressed", "false");
 });
 

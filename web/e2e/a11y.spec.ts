@@ -137,7 +137,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await p.goto(linkOf(YEAR1));
       await expect(p.getByText("View only")).toBeVisible();
-      await expect(p.getByRole("img", { name: "has a problem" }).first()).toBeVisible();
+      await expect(p.getByText("Mon 8–12 is taken twice").first()).toBeVisible(); // the plan is checked
     },
   },
   { name: "plan with a clash", run: (p) => templatePlan(p) },
@@ -208,7 +208,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     name: "plan (da)",
     run: async (p) => {
       await p.goto("/da/plan");
-      await expect(p.getByRole("heading", { name: "Start en plan" })).toBeVisible();
+      await expect(p.getByRole("button", { name: "Opret en plan" })).toBeVisible();
     },
   },
   { name: "plan with a clash (da)", run: (p) => templatePlan(p, "/da") },

@@ -42,6 +42,7 @@ test.describe("keyboard", () => {
   for (const url of J1) {
     test(`every Tab stop shows a focus ring, nothing traps, focus stays on screen: ${url}`, async ({ page }) => {
       await page.goto(url);
+      if (url === "/plan") await expect(page.getByRole("button", { name: "Start from this" })).toBeVisible(); // the planner comes after the page
       const problems: string[] = [];
       // Explore lists every course with four actions each (+ Plan, + Compare, More like this, Not this) under the rows.
       const stops = url === "/search" ? 300 : 120;
