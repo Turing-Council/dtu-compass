@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Banner } from "@/components/banner";
 import type { AddAt } from "@/components/compare/add-course";
-import { storedTray, writeTray } from "@/components/compare/use-tray";
 import { AddButton } from "@/components/plan/add-button";
 import type { AddStrings } from "@/components/plan/add-to-plan";
 import type { SearchStrings } from "@/components/search-panel";
@@ -15,7 +14,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { SwitchRow } from "@/components/ui/switch-row";
 import { useLater } from "@/components/use-later";
 import { useSaved } from "@/components/use-saved";
-import { addCompare, MAX_COMPARE, readTray } from "@/lib/compare";
+import { addCompare, MAX_COMPARE, readCompareHere, readTray, setCompareHere } from "@/lib/compare";
 import { compareQuery, showCode, shownPair } from "@/lib/compare-view";
 import { countText, fill } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
@@ -86,7 +85,7 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
   const none = codes.length === 0 && unknown.length === 0;
   useEffect(() => {
     if (!none) return;
-    const tray = readTray(storedTray());
+    const tray = readTray(readCompareHere());
     if (tray.length) router.replace(`${prefix}/compare${compareQuery(tray)}`, { scroll: false });
   }, [none]); // eslint-disable-line react-hooks/exhaustive-deps -- only on arriving at an empty address
 
@@ -111,7 +110,7 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
   }, [codes.join()]); // eslint-disable-line react-hooks/exhaustive-deps -- the codes are what changes
 
   const go = (next: string[]) => {
-    writeTray(next); // storage blocked: the address still holds them
+    setCompareHere(next); // storage blocked: the address still holds them
     start(() => router.push(`${prefix}/compare${compareQuery(next, differs && next.length > 1)}`, { scroll: false }));
   };
   function add(code: string) {

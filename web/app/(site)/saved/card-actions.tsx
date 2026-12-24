@@ -21,7 +21,6 @@ export type CardContext = {
   tray: readonly string[];
   onRemoved: (code: string) => void;
   onNotSaved: () => void;
-  onCompare: (code: string) => void;
 };
 
 export const Cards = createContext<CardContext | null>(null);
@@ -45,10 +44,10 @@ export function CardState({ code }: { code: string }) {
 
 /** The "…" menu and the bookmark in the corner of a card. */
 export function CardActions({ code, ...course }: CardCourse) {
-  const { menu, labels, tag, prefix, onRemoved, onNotSaved, onCompare } = useCards();
+  const { menu, labels, tag, prefix, onRemoved, onNotSaved } = useCards();
   return (
     <>
-      <CourseMenu code={code} {...course} s={menu} tag={tag} base={prefix} saved={{ compare: () => onCompare(code), remove: () => onRemoved(code) }} />
+      <CourseMenu code={code} {...course} s={menu} tag={tag} base={prefix} bar onRemove={() => onRemoved(code)} />
       <span data-bookmark={code} className="contents">
         <SaveButton code={code} labels={labels} onProblem={onNotSaved} onChange={(saved) => !saved && onRemoved(code)} />
       </span>

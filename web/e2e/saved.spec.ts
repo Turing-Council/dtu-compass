@@ -48,13 +48,13 @@ test.describe("computer", () => {
   test("sorting is in the address and survives a reload", async ({ page }) => {
     await saved(page, ["00105", "00101", "00700"]);
     await open(page);
-    await main(page).getByRole("button", { name: "Sort by: Last saved" }).click();
+    await main(page).getByRole("button", { name: "Sort by Last saved" }).click();
     await page.getByRole("menuitemradio", { name: "Highest average" }).click();
     await expect(page).toHaveURL(/sort=avg_grade/);
     await expect(titles(page)).toHaveText([PROGRAMMING, ALGORITHMS, SEMINAR]); // 7.9, 6.8, no average
     await page.reload({ waitUntil: "networkidle" });
     await expect(titles(page)).toHaveText([PROGRAMMING, ALGORITHMS, SEMINAR]);
-    await main(page).getByRole("button", { name: "Sort by: Highest average" }).click();
+    await main(page).getByRole("button", { name: "Sort by Highest average" }).click();
     await page.getByRole("menuitem", { name: "Reverse the order" }).click();
     await expect(titles(page)).toHaveText([ALGORITHMS, PROGRAMMING, SEMINAR]);
   });
@@ -92,6 +92,46 @@ test.describe("computer", () => {
 
     await main(page).getByRole("button", { name: "More for 00105" }).click();
     await expect(page.getByRole("menuitem", { name: /^Open on kurser\.dtu\.dk/ })).toHaveAttribute("href", "https://kurser.dtu.dk/course/2026-2027/00105");
+  });
+
+  test("the compare bar: one course is not enough, a cross takes one out, and every change is said", async ({ page }) => {
+    await saved(page, ["00105", "00101"]);
+    await open(page);
+    const compare = async (code: string) => {
+      await main(page).getByRole("button", { name: `More for ${code}` }).click();
+      await page.getByRole("menuitem", { name: "Compare" }).click();
+    };
+    const said = (text: string) => expect(page.getByRole("status").filter({ hasText: text })).toBeAttached();
+    const bar = page.getByRole("region", { name: "Compare" });
+    await compare("00105");
+    await said("00105 added, 1 of 4");
+    const go = bar.getByRole("button", { name: "Compare", exact: true });
+    await expect(go).toHaveAttribute("aria-disabled", "true");
+    await expect(go).toHaveAccessibleDescription("Add one more to compare");
+    await compare("00101");
+    await expect(bar.getByText("Room for 2 more")).toBeVisible();
+    await bar.getByRole("button", { name: "Take 00105 out" }).click();
+    await expect(bar.getByRole("button", { name: "Take 00101 out" })).toBeFocused();
+    await bar.getByRole("button", { name: "Take 00101 out" }).click();
+    await expect(bar).toHaveCount(0);
+    await expect(main(page)).toBeFocused();
+    await said("00101 taken out, 0 of 4");
+  });
+
+  test("a course the browser cannot keep for comparing is said", async ({ page }) => {
+    await page.addInitScript(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key === "compare") throw new DOMException("blocked", "QuotaExceededError");
+        set.call(this, key, value);
+      };
+    });
+    await saved(page, ["00105"]);
+    await open(page);
+    await main(page).getByRole("button", { name: "More for 00105" }).click();
+    await page.getByRole("menuitem", { name: "Compare" }).click();
+    await expect(page.getByRole("region", { name: "Messages" })).toContainText("We couldn’t keep this course for comparing.");
+    await expect(page.getByRole("region", { name: "Compare" })).toHaveCount(0);
   });
 
   test("a course saved in another tab arrives", async ({ page, context }) => {
@@ -137,7 +177,7 @@ test.describe("phone", () => {
     await open(page);
     await main(page).getByRole("button", { name: "More for 00701" }).click();
     await page.getByRole("menuitem", { name: "Compare" }).click();
-    await expect(page.getByRole("region", { name: "Compare" }).getByRole("link", { name: "Compare 1" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Compare" }).getByRole("button", { name: "Compare", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 });
@@ -150,4 +190,13 @@ test("a menu that does not load leaves the page as it is, and says so", async ({
   await main(page).getByRole("button", { name: "More for 00105" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "This could not load" })).toBeVisible();
   await expect(titles(page)).toHaveCount(1);
+});
+
+test("a course that is no longer offered says so in full on its card", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await saved(page, ["00100"]);
+  await open(page);
+  const note = main(page).getByText("No longer offered");
+  await expect(note).toBeVisible();
+  expect(await note.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 });

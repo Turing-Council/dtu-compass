@@ -1,13 +1,11 @@
 "use client";
 
 import { ArrowLeftRightIcon, BookmarkIcon, CheckIcon, EllipsisIcon } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { BottomAction } from "@/components/bottom-action";
-import { useTray, writeTray } from "@/components/compare/use-tray";
-import type { TrayStrings } from "@/components/compare/compare-tray";
+import { CompareBarIsland } from "@/components/compare-bar-island";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import { AddButton, quiet } from "@/components/plan/add-button";
 import type { AddCourse, AddStrings } from "@/components/plan/add-to-plan";
@@ -15,9 +13,10 @@ import { activePlan, itemIn, useMyPlans } from "@/components/plan/use-my-plan";
 import { useLater } from "@/components/use-later";
 import { toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { toggleCompared, useCompared } from "@/components/use-compared";
 import { useSaved } from "@/components/use-saved";
-import { addCompare } from "@/lib/compare";
 import { fill } from "@/lib/format";
+import type { Dict } from "@/lib/i18n";
 import { setSavedHere } from "@/lib/saved";
 import type { MoreStrings } from "./more-sheet";
 import type { ReportStrings } from "./report-window";
@@ -39,21 +38,16 @@ export type ActionStrings = {
   compare: string;
   compared: string;
   compareCode: string;
-  compareAdded: string;
-  compareFull: string;
-  compareProblem: string;
   add: AddStrings;
   more: MoreStrings;
   report: ReportStrings;
-  tray: TrayStrings;
+  bar: Dict["compareBar"];
 };
 type Props = { course: CourseForActions; s: ActionStrings; tag: string; prefix: string };
 
 const loadAdd = () => import("@/components/plan/add-to-plan");
 const loadMore = () => import("./more-sheet");
 const loadReport = () => import("./report-window");
-// It has no button: when its file does not come, only the bar is missing.
-const CompareTray = dynamic(() => import("@/components/compare/compare-tray").then((m) => m.CompareTray).catch(() => () => null), { ssr: false });
 
 function useSave(code: string, s: ActionStrings) {
   const saved = useSaved().includes(code);
@@ -64,17 +58,15 @@ function useSave(code: string, s: ActionStrings) {
 }
 
 function useCompare(code: string, s: ActionStrings, prefix: string) {
-  const tray = useTray();
+  const tray = useCompared();
   const router = useRouter();
   const chosen = tray.includes(code);
   /** `say`: with a message, where no bar shows what was chosen. */
   const toggle = (say: boolean) => {
-    const { codes, full } = chosen ? { codes: tray.filter((c) => c !== code), full: false } : addCompare(tray, code);
-    if (full) return toast({ kind: "problem", text: s.compareFull });
-    if (!writeTray(codes)) return toast({ kind: "problem", text: s.compareProblem });
-    if (say && !chosen) toast({ kind: "done", text: fill(s.compareAdded, { code, n: codes.length }), action: { label: s.compare, onClick: () => router.push(`${prefix}/compare?c=${codes.join(",")}`) } });
+    const codes = toggleCompared(code, s.bar);
+    if (codes && say && !chosen) toast({ kind: "done", text: fill(s.bar.addedMessage, { code, n: codes.length }), action: { label: s.compare, onClick: () => router.push(`${prefix}/compare?c=${codes.join(",")}`) } });
   };
-  return { tray, chosen, toggle };
+  return { chosen, toggle };
 }
 
 const icon = { "aria-hidden": true, strokeWidth: 1.75 } as const;
@@ -86,7 +78,7 @@ export function CourseActions(props: Props) {
   const { course, s, tag, prefix } = props;
   const wide = useMedia(WIDE);
   const { saved, toggle: save } = useSave(course.code, s);
-  const { tray, chosen, toggle: compare } = useCompare(course.code, s, prefix);
+  const { chosen, toggle: compare } = useCompare(course.code, s, prefix);
   const other = buttonVariants({ variant: "secondary" });
   return (
     <>
@@ -101,7 +93,7 @@ export function CourseActions(props: Props) {
         </button>
         {!course.gone && <AddButton course={course} s={s.add} tag={tag} prefix={prefix} className={addLook("default")} />}
       </div>
-      {wide && tray.length > 0 && <CompareTray codes={tray} s={s.tray} prefix={prefix} tag={tag} onRemove={(code) => writeTray(tray.filter((c) => c !== code))} onClear={() => writeTray([])} />}
+      {wide && <CompareBarIsland s={s.bar} prefix={prefix} tag={tag} />}
       <TopBar {...props} />
     </>
   );
@@ -171,19 +163,23 @@ export function CourseBottomBar({ course, s, tag, prefix }: Props) {
   );
 }
 
-/** Tells the messages how high the bar is (components/toast.tsx). */
+/** Tells the messages how high the bar is (components/toast.tsx), and from 1024 px, where it is hidden, nothing any more. */
 function useBottomBar(bar: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = bar.current;
     if (!el) return;
-    const root = document.documentElement;
-    const watch = new ResizeObserver(() => {
-      if (el.offsetHeight > 0) root.style.setProperty("--bottom-bar", `${el.offsetHeight}px`);
-    });
+    const { style } = document.documentElement;
+    let mine = "";
+    const set = (height: number) => {
+      // Only its own value is taken away: the compare bar sets the same one.
+      if (height > 0) style.setProperty("--bottom-bar", (mine = `${height}px`));
+      else if (mine && style.getPropertyValue("--bottom-bar") === mine) style.removeProperty("--bottom-bar");
+    };
+    const watch = new ResizeObserver(() => set(el.offsetHeight));
     watch.observe(el);
     return () => {
       watch.disconnect();
-      root.style.removeProperty("--bottom-bar");
+      set(0);
     };
   }, [bar]);
 }

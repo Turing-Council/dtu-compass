@@ -33,7 +33,7 @@ export function CardActions({ code, name, periods, gone, official }: { code: str
   return (
     <>
       <span data-js="" className="contents">
-        <CourseMenu code={code} title={name} periods={periods} gone={gone} official={official} s={menu} tag={parts.tag} base={parts.base} list={list} />
+        <CourseMenu code={code} title={name} periods={periods} gone={gone} official={official} s={menu} tag={parts.tag} base={parts.base} list={list} bar />
       </span>
       <SaveButton code={code} labels={parts} />
     </>

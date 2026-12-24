@@ -14,12 +14,9 @@ export function actionStrings(i18n: I18n): ActionStrings {
     compare: w.compare,
     compared: w.compared,
     compareCode: w.compareCode,
-    compareAdded: w.compareAdded,
-    compareFull: w.compareFull,
-    compareProblem: w.compareProblem,
     add: addStrings(i18n),
     more: { button: w.moreTitle, close: w.close, add: w.add.buttonMenu, in: w.add.in, compare: w.compare, compared: w.compared, save: w.save, saved: w.saved, like: w.moreLike, official: w.openOfficial, newTab: w.newTab, report: w.report.open },
     report: w.report,
-    tray: { label: w.compare, room: [w.compareRoom, w.compareRoom], go: w.compareNow, goShort: w.compareShort, remove: w.compareTakeOut, clear: w.compareClear },
+    bar: t.compareBar,
   };
 }

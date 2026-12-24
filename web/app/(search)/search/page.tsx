@@ -13,12 +13,13 @@ import { changed, chipsOf, waysOut } from "@/lib/search-filters";
 import { type Known, readKnownState, readState, searchHref, type SearchState } from "@/lib/search-params";
 import { alternates, pageMetadata } from "@/lib/seo";
 import { AssistantIsland } from "@/components/assistant-island";
+import { CompareBarIsland } from "@/components/compare-bar-island";
 import { Cards } from "./cards";
 import { confirmTeacher, countCourses, filterGroups, firstWord, type Found, leftOut, openTimes, popular, search, similar, speechOf } from "./data";
 import { SearchField } from "./field";
 import { FilterColumn } from "./filters";
 import { BasketHead, ListHead, OffLink } from "./head";
-import { BadFilter, BottomIsland, CourseList, LeftOut, Results, Unlocked } from "./list";
+import { BadFilter, CourseList, LeftOut, Results, Unlocked } from "./list";
 import { SearchLive } from "./live";
 
 /** "02451 and 02456", "these 3 courses" */
@@ -136,7 +137,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
 type Data = Omit<Parameters<typeof SearchLive>[0], "children">;
 
 function Page({ data, bad, i18n, children }: { data: Data; bad: number; i18n: I18n; children: ReactNode }) {
-  const { t } = i18n;
+  const { t, parts, tag } = i18n;
   const f = t.find;
   return (
     <>
@@ -153,7 +154,7 @@ function Page({ data, bad, i18n, children }: { data: Data; bad: number; i18n: I1
           <BadFilter key={searchHref(data.state)} n={bad} />
           {children}
         </div>
-        <BottomIsland />
+        <CompareBarIsland s={t.compareBar} prefix={parts.base} tag={tag} />
       </SearchLive>
       {/* Outside the search form: the panel has its own. */}
       <AssistantIsland s={t.assistant} locale={i18n.locale} />

@@ -1,8 +1,6 @@
 // /compare?c=02105,01017 (PLAN-11). Pure (no framework imports), tested in tests/compare.test.mjs.
 
 export const MAX_COMPARE = 4;
-/** The localStorage key of the courses chosen to compare (also written by the search page's tray). */
-export const TRAY_KEY = "compare";
 // Same shape proxy.ts accepts for a course code.
 const CODE = /^[A-Z0-9]{1,10}$/;
 
@@ -24,6 +22,11 @@ export function addCompare(codes: string[], code: string): { codes: string[]; fu
   return { codes: [...codes, code], full: false };
 }
 
+/** The compare bar's press: `code` put in or taken out. `full` when four are in it and this is not one of them. */
+export function toggleCompare(codes: string[], code: string): { codes: string[]; full: boolean } {
+  return codes.includes(code) ? { codes: codes.filter((c) => c !== code), full: false } : addCompare(codes, code);
+}
+
 /** The tray as kept in localStorage (untrusted): valid, unique codes, at most MAX_COMPARE. */
 export function readTray(raw: string | null): string[] {
   try {
@@ -34,6 +37,7 @@ export function readTray(raw: string | null): string[] {
   }
 }
 
+/** The localStorage key of the courses chosen to compare. */
 export const COMPARE_KEY = "compare";
 const listeners = new Set<() => void>();
 
