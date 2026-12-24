@@ -35,7 +35,7 @@ export function OfficialTab({ c, i18n, report }: { c: Course; i18n: I18n; report
   return (
     <div className="flex flex-col gap-4">
       {hasExam(c) && (
-        <Card id="exam-short" title={w.exam} className="lg:hidden">
+        <Card id="exam-short" title={w.examShort} className="lg:hidden">
           <ExamRows c={c} i18n={i18n} />
         </Card>
       )}
