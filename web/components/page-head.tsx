@@ -13,7 +13,7 @@ export function PageHead({ title, text, back, children, className }: { title: Re
             {back.text}
           </TextLink>
         )}
-        <h1 className="font-heading text-title text-balance">{title}</h1>
+        <h1 tabIndex={-1} className="font-heading text-title text-balance outline-none">{title}</h1>
         {text && <p className="max-w-reading text-body text-pretty text-muted-foreground">{text}</p>}
       </div>
       {children && <div className="flex gap-2.5 max-lg:flex-col lg:shrink-0">{children}</div>}

@@ -43,6 +43,55 @@ test.describe("computer", () => {
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(titles(page)).toHaveText([ALGORITHMS, PROGRAMMING, SEMINAR]);
     expect(await stored(page)).toBe('["00105","00101","00700"]');
+    await expect(main(page).getByRole("button", { name: "Save 00101" })).toBeFocused();
+  });
+
+  test("taking out the last saved course leaves the focus on the title, and Undo on the course", async ({ page }) => {
+    await saved(page, ["00105"]);
+    await open(page);
+    await main(page).getByRole("button", { name: "Save 00105" }).click();
+    await expect(main(page).getByRole("heading", { level: 1 })).toBeFocused();
+    await page.getByRole("button", { name: "Undo" }).press("Enter");
+    await expect(main(page).getByRole("button", { name: "Save 00105" })).toBeFocused();
+  });
+
+  test("cards that could not be loaded leave no sorting and no hint, and a good try ends on the title", async ({ page }) => {
+    await saved(page, ["00105", "00101"]);
+    let fail = true;
+    await page.route("**/saved", (route) => (fail && route.request().method() === "POST" ? route.abort() : route.continue()));
+    await open(page);
+    await expect(main(page).getByRole("alert")).toBeVisible();
+    await expect(main(page).getByRole("button", { name: /Sort by/ })).toHaveCount(0);
+    await expect(main(page).getByText("Want to see courses side by side?")).toHaveCount(0);
+    fail = false;
+    await main(page).getByRole("button", { name: "Try again" }).click();
+    await expect(titles(page)).toHaveCount(2);
+    await expect(main(page).getByRole("button", { name: /Sort by/ })).toBeVisible();
+    await expect(main(page).getByRole("heading", { level: 1 })).toBeFocused();
+  });
+
+  test("on a narrow card the words wrap and the number stays inside", async ({ page }) => {
+    await saved(page, ["00700"]); // pass or fail: the longest words a card has, in Danish
+    await open(page, "/da/saved");
+    const card = main(page).locator("li").filter({ has: page.locator("[data-card-link]") });
+    await expect(card.getByText("Bestået/ikke bestået")).toBeVisible();
+    // The row under the line, the text itself and not the boxes around it: nothing leaves the card, and the words never
+    // lie under the number.
+    const wrong = await card.evaluate((li: HTMLElement) => {
+      li.style.width = "210px";
+      const edge = li.getBoundingClientRect().right;
+      const texts = (el: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()];
+      };
+      const [words, number] = [...li.querySelectorAll("div.border-t > *")].filter((el) => el.getBoundingClientRect().width);
+      return {
+        out: Math.max(0, ...[...li.querySelectorAll("div.border-t p, div.border-t span")].flatMap(texts).map((r) => Math.round(r.right - edge))),
+        under: Math.max(0, Math.round(Math.max(...texts(words).map((r) => r.right)) - Math.min(...texts(number).map((r) => r.left)))),
+      };
+    });
+    expect(wrong).toEqual({ out: 0, under: 0 });
   });
 
   test("sorting is in the address and survives a reload", async ({ page }) => {

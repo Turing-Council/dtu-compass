@@ -8,6 +8,22 @@ import { type Message, showWith } from "@/components/toast";
 
 type Data = { kind: Message["kind"] };
 const manager = Toast.createToastManager<Data>();
+/** What had the focus before it went to the message. */
+let before: HTMLElement | null = null;
+const MESSAGES = "data-messages";
+
+/**
+ * A message closes with its button, so the focus goes back to where it was, or to the page when that is gone. A moment
+ * later: what the action puts the focus on itself keeps it.
+ */
+function giveBackFocus() {
+  const to = before;
+  setTimeout(() => {
+    const now = document.activeElement;
+    if (now && now !== document.body && !now.closest(`[${MESSAGES}]`)) return;
+    (to?.isConnected && to.checkVisibility() ? to : document.getElementById("main"))?.focus({ preventScroll: true });
+  }, 100);
+}
 
 function show(message: Message | null) {
   manager.close(); // one at a time
@@ -22,6 +38,7 @@ function show(message: Message | null) {
       onClick: () => {
         manager.close(id);
         action.onClick();
+        giveBackFocus();
       },
     },
   });
@@ -39,11 +56,19 @@ function show(message: Message | null) {
 export function Toaster({ label }: { label: string }) {
   // Runs after the effects of the provider inside, so it listens by then.
   useEffect(() => showWith(show), []);
+  useEffect(() => {
+    const note = ({ target }: FocusEvent) => {
+      if (target instanceof HTMLElement && !target.closest(`[${MESSAGES}], [data-base-ui-focus-guard]`)) before = target;
+    };
+    document.addEventListener("focusin", note);
+    return () => document.removeEventListener("focusin", note);
+  }, []);
   return (
     <Toast.Provider toastManager={manager} timeout={6000} limit={1}>
       <Toast.Portal>
         <Toast.Viewport
           aria-label={label}
+          data-messages=""
           className="fixed right-4 bottom-[var(--toast-bottom,calc(1rem+max(var(--bottom-bar,var(--tab-bar,0px)),env(safe-area-inset-bottom,0px))))] left-4 z-60 flex flex-col outline-none lg:right-[var(--toast-right,max(2rem,calc((100vw-var(--container-content))/2)))] lg:bottom-[max(1.5rem,calc(var(--bottom-bar,var(--tab-bar,0px))+1rem))] lg:left-auto lg:max-w-120"
         >
           <Messages />
