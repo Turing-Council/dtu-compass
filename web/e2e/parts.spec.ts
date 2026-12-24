@@ -157,10 +157,9 @@ test("sheet: at most 90% of the height, the content scrolls and the foot stays",
 test("toast: Undo works, the message goes after 6 seconds, and not while the pointer is on it", async ({ page }) => {
   await open(page, 1280);
   const text = page.getByRole("region", { name: "Messages" }).getByText("00000 removed from Autumn 2027", { exact: true });
-  await expect(async () => {
-    await button(page, "Done").click();
-    await expect(text).toBeVisible({ timeout: 500 });
-  }).toPass();
+  await page.waitForLoadState("networkidle"); // a press before hydration does nothing, and a second one would show a second message
+  await button(page, "Done").click();
+  await expect(text).toBeVisible();
   await text.hover();
   await page.waitForTimeout(7000);
   await expect(text).toBeVisible();
