@@ -1,4 +1,6 @@
-// The planner's signed-in calls from the browser (/api/v1/*, the session cookie; PLAN-01). No React.
+// The planner's signed-in calls from the browser (/api/v1/*, the session cookie; PLAN-01), and how a failed server
+// action looks. No React.
+import type { Failed } from "@/app/(site)/plan/actions";
 import type { Me } from "@/lib/onboarding";
 import type { AccountSummary, PostTool, ToolCall } from "@/lib/plan";
 
@@ -26,3 +28,5 @@ export const postJson: PostTool = async (path, body) => {
   const r = await call(path, body);
   return r.status === 200 ? r.body : null;
 };
+/** A server action (app/(site)/plan/actions.ts) answered with a failure. */
+export const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;

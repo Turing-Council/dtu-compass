@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { courseInfo, type CourseInfo, type Failed } from "@/app/(site)/plan/actions";
+import { courseInfo, type CourseInfo } from "@/app/(site)/plan/actions";
 import type { Plan } from "@/lib/plan";
 import type { Info } from "@/lib/plan-view";
+import { isFailed } from "./api";
 
 const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
-const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
 
 /**
  * The facts (title, ECTS, slots, periods) of the plan's courses, fetched once per code and kept for reading offline.

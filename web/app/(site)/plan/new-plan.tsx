@@ -1,76 +1,33 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Magnetic } from "@/components/motion/magnetic";
 import { ProgressButton } from "@/components/motion/progress-button";
-import { defaultStart, newLocal, type Plan, readImport, stripGrades } from "@/lib/plan";
-import { type Checked, checkPlan, type Failed, parsePaste, type Template, templatePlan, templates } from "./actions";
+import { useLinkPlan, usePlanSource, usePreview, useTemplates } from "@/components/plan/use-new-plan";
+import { defaultStart, newLocal, type Plan } from "@/lib/plan";
 import { Board } from "./board";
 import { ProgrammeFields } from "./programme";
 import type { Programme } from "@/lib/programme";
-import { previewFindings } from "@/lib/plan-checks";
-import { blankPlan, blankStart as startFor, exampleInfo, examplePlan, pastedPlan, planTerms, startOptions } from "@/lib/plan-new";
+import { blankPlan, blankStart as startFor, exampleInfo, examplePlan, planTerms, startOptions } from "@/lib/plan-new";
 import { fill, issueText, plural, type S } from "@/lib/plan-text";
 import { BTN, BTN_PRIMARY, FIELD, SELECT } from "./shared";
 import EXAMPLE from "@/lib/example-plan.json";
 
 // The ways to add a whole new plan: the start card and its example, the preview, and /plan/import (ACC-01).
 
-const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
-
 /** First visit and "New plan": from a programme template, blank, or an import (ACC-01: always a new plan). */
 export function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate, onCancel }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; setup: boolean; programmes: Programme[]; onCreate: (p: Plan, label: string) => boolean | Promise<boolean>; onCancel?: () => void }) {
   const options = useMemo(() => startOptions(defaultStart(new Date())), []);
-  const [list, setList] = useState<Template[] | "failed" | null>(null);
-  const [tpl, setTpl] = useState("");
+  const { list, tpl, setTpl } = useTemplates();
   const [tplStart, setTplStart] = useState(options.find((t) => t.endsWith("autumn")) ?? options[0]);
   const [blankStart, setBlankStart] = useState(options[0]);
   const [blankProgramme, setBlankProgramme] = useState<string | null>(null); // an MSc programme: its intake replaces the first term
   const [blankTitle, setBlankTitle] = useState("");
-  const [preview, setPreview] = useState<{ plan: Plan; warnings: string[]; fromLink: boolean; label: string } | null>(null);
-  const [msg, setMsg] = useState("");
+  const { preview, msg, busy, fromTemplate, fromImport, cancel } = usePlanSource(s, tn);
   const [file, setFile] = useState("");
-  const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const fileId = useId();
-
-  useEffect(() => {
-    void templates().then(
-      (res) => {
-        setList(isFailed(res) ? "failed" : res);
-        if (!isFailed(res) && res[0]) setTpl(res[0].id);
-      },
-      () => setList("failed"),
-    );
-  }, []);
-
-  async function fromTemplate() {
-    setBusy(true);
-    setMsg("");
-    const res = await templatePlan(tpl, tplStart).catch((): Failed => ({ error: "unavailable" }));
-    setBusy(false);
-    if (isFailed(res)) return setMsg(s.paused);
-    setPreview({ plan: res.plan, warnings: [...res.warnings, ...res.itemWarnings], fromLink: false, label: res.title });
-  }
-
-  async function fromImport(text: string) {
-    setBusy(true);
-    setMsg("");
-    try {
-      const linked = await readImport(text);
-      if (linked) return setPreview({ plan: { ...linked, title: linked.title || s.untitled }, warnings: [], fromLink: true, label: s.importH });
-      const res = await parsePaste(text).catch((): Failed => ({ error: "unavailable" }));
-      if (isFailed(res)) return setMsg(res.error === "limited" ? s.limited : s.paused);
-      if (!res.items.length) return setMsg(s.importNone);
-      const start = options[0];
-      const pasted = pastedPlan(res.items, s.untitled, start);
-      if (!pasted) return setMsg(s.importNone);
-      setPreview({ plan: pasted.plan, warnings: pasted.noTerm ? [fill(s.pasteNoTerm, { term: tn(start) })] : [], fromLink: false, label: s.importH });
-    } finally {
-      setBusy(false);
-    }
-  }
 
   if (preview) {
     return (
@@ -83,7 +40,7 @@ export function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate
         fromLink={preview.fromLink}
         full={full}
         onAdd={() => onCreate(preview.plan, preview.label)}
-        onCancel={() => setPreview(null)}
+        onCancel={cancel}
       />
     );
   }
@@ -137,7 +94,7 @@ export function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate
                   </p>
                 )}
                 <TermSelect s={s} tn={tn} options={options} value={tplStart} onChange={setTplStart} />
-                <button type="button" className={`${BTN_PRIMARY} mt-auto`} onClick={fromTemplate} disabled={busy || full || !tpl}>
+                <button type="button" className={`${BTN_PRIMARY} mt-auto`} onClick={() => fromTemplate(tpl, tplStart)} disabled={busy || full || !tpl}>
                   {s.preview}
                 </button>
               </>
@@ -190,7 +147,7 @@ export function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 setFile(f?.name ?? "");
-                if (f && f.size < 200_000) void fromImport(await f.text());
+                if (f && f.size < 200_000) void fromImport(await f.text(), options[0]);
               }}
             />
             <label htmlFor={fileId} className={`${BTN} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-ring`}>
@@ -198,7 +155,7 @@ export function Start({ s, locale, tn, prefix, full, setup, programmes, onCreate
             </label>
             <span className="min-w-0 truncate text-caption font-normal text-muted-foreground">{file || s.noFile}</span>
           </div>
-          <button type="button" className={`${BTN} mt-auto h-11 text-body`} onClick={() => fromImport(box.current?.value ?? "")} disabled={busy || full}>
+          <button type="button" className={`${BTN} mt-auto h-11 text-body`} onClick={() => fromImport(box.current?.value ?? "", options[0])} disabled={busy || full}>
             {s.preview}
           </button>
         </div>
@@ -311,13 +268,9 @@ function Preview({
   onAdd: () => unknown;
   onCancel?: () => void;
 }) {
-  const [checked, setChecked] = useState<Checked | "failed" | null>(null);
-  const [adding, setAdding] = useState(false); // signed in, it goes to the account first (create_plan, then grades)
-  useEffect(() => {
-    void checkPlan(stripGrades(plan)).then((r) => setChecked(isFailed(r) ? "failed" : r), () => setChecked("failed"));
-  }, [plan]);
+  const { checked, findings, adding, add } = usePreview(plan, onAdd);
   const terms = planTerms(plan);
-  const { found, errors, warnings: hints } = previewFindings(checked === "failed" ? null : checked);
+  const { found, errors, warnings: hints } = findings;
   return (
     <section aria-labelledby="preview-h" className="glass mt-8 rounded-lg border p-5">
       <p className="label-mono text-muted-foreground">{s.previewH}</p>
@@ -389,13 +342,7 @@ function Preview({
             pendingLabel={s.adding}
             doneLabel=""
             className="h-11 px-5 text-body"
-            onClick={() => {
-              const r = onAdd();
-              if (r instanceof Promise) {
-                setAdding(true);
-                void r.finally(() => setAdding(false));
-              }
-            }}
+            onClick={add}
           >
             {s.addAsNew}
           </ProgressButton>
@@ -412,15 +359,8 @@ function Preview({
 
 /** /plan/import#v1.…: the fragment is read here only (it never reaches a server), previewed, then added as a new plan. */
 export function ImportLink({ s, locale, tn, prefix, full, onAdd, notes }: { s: S; locale: "en" | "da"; tn: (t: string) => string; prefix: string; full: boolean; onAdd: (p: Plan, label: string) => boolean | Promise<boolean>; notes: React.ReactNode }) {
-  const [plan, setPlan] = useState<Plan | null | "none">(null);
+  const plan = useLinkPlan(s.untitled);
   const router = useRouter();
-  useEffect(() => {
-    void decode();
-    async function decode() {
-      const p = location.hash.length > 4 ? await readImport(location.hash.slice(1)) : null;
-      setPlan(p ? { ...p, title: p.title || s.untitled } : "none");
-    }
-  }, [s.untitled]);
   if (plan === null) return <p className="mt-6 min-h-96 text-muted-foreground">{s.loading}</p>;
   if (plan === "none") {
     return (

@@ -5,8 +5,7 @@ import { type Failed, planLink } from "@/app/(site)/plan/actions";
 import { useConfirm } from "@/components/motion/use-confirm";
 import { type LocalPlan, type Plan, stripGrades } from "@/lib/plan";
 import { planFileName, type S } from "@/lib/plan-text";
-
-const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
+import { isFailed } from "./api";
 
 /** PLAN-01: exported JSON never includes grades. */
 export function downloadPlan(plan: Plan) {

@@ -4,8 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { checkPlan, type Failed } from "@/app/(site)/plan/actions";
 import { type Plan, stripGrades } from "@/lib/plan";
 import type { Check } from "@/lib/plan-checks";
-
-const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;
+import { isFailed } from "./api";
 
 /**
  * validate_plan on the plan as it is now (PLAN-05). `check` keeps the last result while one runs or fails (lib/plan-checks
