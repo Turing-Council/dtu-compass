@@ -556,9 +556,11 @@ function link(b: S["MakePlanLinkIn"]): [number, unknown] {
 
 /** A calendar with one event per slot of the plan's courses in the asked terms; its contents are not checked here. */
 function calendar(b: S["ExportPlanIn"]): [number, unknown] {
-  const events = (b.plan_json?.items ?? []).flatMap((i) => info(i.code)?.slots ?? []);
+  const items = b.plan_json?.items ?? [];
+  const events = items.flatMap((i) => info(i.code)?.slots ?? []);
+  const untimed = items.filter((i) => !info(i.code)?.slots.length).map((i) => ({ item_id: i.item_id ?? "", code: i.code, term: i.start_term, reason: "schedule_unknown" as const }));
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", ...events.flatMap((slot) => ["BEGIN:VEVENT", `SUMMARY:${slot}`, "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");
-  return [200, { format: "ics", ics, event_count: events.length, skipped_terms: [], thesis: null, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] } satisfies S["ExportPlanOut"]];
+  return [200, { format: "ics", ics, event_count: events.length, skipped_terms: untimed, thesis: null, release_id: 1, data_as_of: DATA_AS_OF, next_steps: [] } satisfies S["ExportPlanOut"]];
 }
 
 function templates(): S["ListTemplatesOut"] {

@@ -107,12 +107,12 @@ export async function suggestedToAdd(raw: unknown, term: unknown): Promise<Found
   });
 }
 
-/** PLAN-08: one semester as a calendar file (export_plan). `events` 0: nothing in it has a time, or DTU has no dates yet. */
-export async function calendarFile(raw: unknown): Promise<{ ics: string; events: number; noDates: boolean } | Failed> {
+/** PLAN-08: one semester as a calendar file (export_plan). `events` 0: nothing in it has a time, or DTU has no dates yet. `untimed`: the courses left out because they have no time. */
+export async function calendarFile(raw: unknown): Promise<{ ics: string; events: number; noDates: boolean; untimed: string[] } | Failed> {
   const plan = cleanPlan(raw);
   if (!plan) return { error: "invalid" };
   return guarded(2, async () => {
     const out = await api.exportPlan({ plan_json: planJson(plan), format: "ics" });
-    return { ics: out.ics, events: out.event_count, noDates: out.skipped_terms.some((t) => t.reason === "unknown_term_dates") };
+    return { ics: out.ics, events: out.event_count, noDates: out.skipped_terms.some((t) => t.reason === "unknown_term_dates"), untimed: [...new Set(out.skipped_terms.filter((t) => t.reason === "schedule_unknown").map((t) => t.code))] };
   });
 }

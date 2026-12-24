@@ -239,7 +239,19 @@ test("the calendar file holds one semester and no grades (PLAN-08)", async ({ pa
   await expect(panel.getByRole("combobox", { name: "Semester" })).toContainText(`Autumn ${YEAR}`);
   const [file] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "Download calendar file" }).click()]);
   expect(file.suggestedFilename()).toBe(`my-plan-${AUTUMN}.ics`);
-  await expect(page.getByText("Calendar file downloaded.")).toBeVisible();
+  await expect(page.getByText("Calendar file downloaded.", { exact: true })).toBeVisible();
+});
+
+test("the calendar says which courses are not in the file (PLAN-08)", async ({ page }) => {
+  await openPlans(page, [planOf("My plan", [item("00101"), item("00701"), item("00999", `${YEAR + 1}-jun`)])]);
+  await page.getByRole("button", { name: "Add to calendar" }).click();
+  const panel = page.getByRole("dialog", { name: "Add to your calendar" });
+  await panel.getByRole("button", { name: "Download calendar file" }).click();
+  await expect(page.getByText("Calendar file downloaded. 00701 is not in it, because it has no time.")).toBeVisible();
+  await page.getByRole("button", { name: "Add to calendar" }).click();
+  await panel.getByRole("combobox", { name: "Semester" }).click();
+  await page.getByRole("option", { name: `Spring ${YEAR + 1}` }).click();
+  await expect(panel.getByText(`Only 3-week courses are planned in spring ${YEAR + 1}. They are not in the file.`)).toBeVisible();
 });
 
 test.describe("add courses", () => {
