@@ -212,6 +212,7 @@ def edit_plan(ctx: ToolCtx, inp: EditPlanIn) -> EditPlanOut:
 - **Flat inputs.** No nested unions. Alternatives are sibling optional fields with an "exactly one of" check, e.g. `plan_id` / `plan_json` / `plan_link`.
 - **Small op set.** `edit_plan` has 7 op types, each a flat object with a `type` field: `add`, `remove`, `update`, `set_meta`, `replace_items`, `set_thesis`, `remove_thesis`.
 - **Shared filter.** `CourseFilter` is one flat object shared by `search_courses`, `recommend_courses` and the web UI.
+- **Open outputs.** Published output schemas never say `additionalProperties: false`, because MCP clients keep the tool list they read when they connected and check every answer against it: adding a field to an answer doesn't break them, removing or renaming a required one does.
 
 **Entry points generated from the registry:**
 1. **MCP.**

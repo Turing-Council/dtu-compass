@@ -2,18 +2,22 @@
 
 import json
 from importlib.metadata import version
+from typing import Any
 
 import httpx2
 import pytest
 from catalogue.course_fixtures import FixedSnapshot, mcp_client
 from fastapi import FastAPI
 from mcp.shared.exceptions import MCPError
+from pydantic import BaseModel
 
+from dtuca.api import mcp as mcp_api
 from dtuca.api.app import create_app
 from dtuca.api.mcp import security_from_env
 from dtuca.tools import registry as reg
 
 URL = "http://localhost/mcp/public"
+PLAN = {"items": [{"item_id": "a", "code": "02105", "start_term": "2027-autumn"}]}
 
 
 async def test_initialize_and_list_tools(source: FixedSnapshot) -> None:
@@ -83,6 +87,35 @@ async def test_new_fields_and_random_seed_over_mcp(source: FixedSnapshot) -> Non
     h = g.structured_content["courses"][0]["stats"]["history"][-1]
     assert h["grade_counts"]["12"] == 5 and h["answer_counts"]["learning"] is None
     assert s.structured_content["total"] > 1
+
+
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("get_dataset_info", {}),
+        ("get_courses", {"codes": ["01001", "02105"], "detail": "full"}),
+        ("validate_plan", {"plan_json": PLAN}),
+    ],
+)
+async def test_fields_added_by_a_release_do_not_break_a_client_connected_before_it(
+    source: FixedSnapshot, monkeypatch: pytest.MonkeyPatch, name: str, args: dict[str, Any]
+) -> None:
+    """The SDK's client checks each answer against the tool list it already holds (AGT-05)."""
+
+    def newer(node: Any) -> Any:  # the next release: one more field in every object
+        if isinstance(node, dict):
+            return {**{k: newer(v) for k, v in node.items()}, "added_later": 1}
+        return [newer(v) for v in node] if isinstance(node, list) else node
+
+    async def invoke(d: reg.ToolDef, ctx: reg.ToolCtx, inp: BaseModel) -> dict[str, Any]:
+        return newer(await reg.invoke(d, ctx, inp))  # type: ignore[no-any-return]
+
+    async with mcp_client(source) as c:
+        await c.list_tools()
+        monkeypatch.setattr(mcp_api, "invoke", invoke)
+        r = await c.call_tool(name, args)
+    assert not r.is_error
+    assert r.structured_content and r.structured_content["added_later"] == 1
 
 
 async def test_user_tools_are_not_listed_or_callable() -> None:
