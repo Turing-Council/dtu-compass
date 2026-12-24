@@ -72,7 +72,7 @@ With DTU's approval, ask DTU to add a "See grades, reviews & plan → DTU Course
    - If a programme is chosen, the plan starts from that programme's **starter template** (SHR-05a): the first-year mandatory and polytechnical-foundation courses are already placed, and this course is added on top.
    - The plan is created locally, and a toast offers "Open plan".
    - A persistent note says "Saved in this browser only. Safari may delete it after 7 days without a visit." It offers "Copy link" (URL-encoded plan, without status and grades unless the student chooses to include them) and "Sign in with DTU to sync".
-   - Signing in later with a local plan while synced plans already exist asks "Import as new plan" or "Discard"; nothing is merged silently.
+   - Signing in later leaves a local plan where it is. My plans offers "Save to my account" for it; nothing is merged silently.
 3. **Course page sections** (sticky tabs on mobile):
    - **Overview:** description and learning objectives.
    - **Grades:** accessible bar chart, per-term trend, re-exam terms marked.
