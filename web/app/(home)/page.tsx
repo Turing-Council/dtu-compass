@@ -145,18 +145,17 @@ function MostTaken({ i18n, data }: { i18n: I18n; data: HomeData }) {
           </div>
           <div className="@container">
             <ol className="mt-4 grid gap-3 lg:mt-5 lg:gap-5 @min-[37.5rem]:grid-cols-2 @min-[56.25rem]:grid-cols-3 @min-[75rem]:grid-cols-4 @max-[56.25rem]:[&>li:nth-child(n+5)]:hidden @max-[75rem]:[&>li:nth-child(n+7)]:hidden">
-              {taken.map(({ c, counts, official }) => (
+              {taken.map((c) => (
                 <CourseCard
                   key={c.code}
                   c={c}
-                  counts={counts}
                   limits={metricLimits}
                   minStudents={thresholds.minShareN}
                   labels={parts}
                   transitionName
                   corner={
                     <>
-                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={official} s={t.courseMenu} closeLabel={t.filterMenus.close} base={parts.base} />
+                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} s={t.courseMenu} closeLabel={t.filterMenus.close} base={parts.base} />
                       <SaveButton code={c.code} labels={{ save: parts.save, saveProblem: parts.saveProblem }} />
                     </>
                   }

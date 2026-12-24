@@ -22,6 +22,7 @@
 import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
 import type { components } from "../lib/api/schema";
+import { sumGrades } from "../lib/grades.ts";
 import { addTerms, ordinal, period, semesterOf, spanTerms } from "../lib/plan.ts";
 import { intakeOf } from "../lib/programme.ts";
 import { COURSES, CSE, DATA_AS_OF, DATASET, TEMPLATE, TOOLS } from "./fixtures.ts";
@@ -152,7 +153,7 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     release_id: 1,
     data_as_of: DATA_AS_OF,
     total: items.length,
-    items: items.slice(start, start + limit),
+    items: items.slice(start, start + limit).map((h) => (p.getAll("include").includes("grade_counts") ? { ...h, grade_counts: sumGrades((info(h.code)?.stats?.history ?? []).map((t) => t.grade_counts)) as S["GradeCountsOut"] | null } : h)),
     next_cursor: start + limit < items.length ? String(start + limit) : null,
     semantic: false,
     facet_counts: p.getAll("include").includes("facet_counts") ? facet_counts : null,
