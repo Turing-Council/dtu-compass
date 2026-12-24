@@ -40,6 +40,15 @@ export function resultsOf(terms: readonly Term[]) {
   return { counts, graded, passed, failed, absent: sum("absent"), signUps: passed + failed + sum("absent") };
 }
 
+/**
+ * How many people the average and the pass rate of these terms are about: everyone who signed up, less who stayed away.
+ * Under `minShareN` of them neither is shown (`gradeView`). Without the counts it is `students`.
+ */
+export function peopleGraded(terms: readonly Term[], students: number | null): number | null {
+  const { passed, failed } = resultsOf(terms);
+  return passed + failed > 0 ? passed + failed : students;
+}
+
 type TermKey = "learning" | "motivation" | "feedback" | "workload";
 /** The five answers to one question, over some terms; null when nobody was asked. */
 export function answersOf(terms: readonly Term[], key: TermKey): number[] | null {

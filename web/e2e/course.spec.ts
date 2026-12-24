@@ -101,6 +101,20 @@ test.describe("too few people to say", () => {
     await page.goto("/course/00999/evaluations");
     await expect(page.getByRole("main").getByText(/% (dis)?agree|Average out of 5|out of 5, where|10\.4/)).toHaveCount(0);
   });
+
+  // 00450: 4 grades in autumn 2023 and 4 answers in autumn 2024, between terms with enough of both.
+  test("a term with too few has no number, and the line of past terms leaves it out", async ({ page }) => {
+    await page.goto("/course/00450");
+    await expect(page.getByRole("img", { name: /^Average grade by term: Autumn 2024 7\.0, Autumn 2025 7\.2\./ })).toBeVisible();
+    await expect(page.getByText("11.5")).toHaveCount(0);
+    await page.goto("/course/00450?term=2023-autumn");
+    await expect(page.getByText("Too few grades to show")).toBeVisible();
+    await page.goto("/course/00450/evaluations?term=2024-autumn");
+    await expect(page.getByRole("row", { name: /^Autumn 2023/ })).toContainText("Too few to say");
+    await expect(page.getByText("11.5")).toHaveCount(0);
+    await expect(page.getByText("Too few answers to show").first()).toBeVisible();
+    await expect(page.getByRole("main").getByText(/% (dis)?agree|Average out of 5|out of 5, where/)).toHaveCount(0);
+  });
 });
 
 test.describe("add to plan", () => {
@@ -179,6 +193,22 @@ test.describe("add to plan", () => {
     await page.getByRole("link", { name: "Open 00101" }).click();
     await expect(page).toHaveURL(/\/course\/00101$/);
   });
+});
+
+test("a window that does not load leaves the page in place, and the next press tries again", async ({ page }) => {
+  await open(page, "/course/00105", { plans: plans() });
+  const chunks = "**/_next/static/chunks/**";
+  await page.route(chunks, (r) => r.abort());
+  for (const name of ["Add to plan", "Report a problem", "2026–2027. Choose a year"]) {
+    await button(page, name).click();
+    const said = page.getByRole("alert").filter({ hasText: "This could not load" });
+    await expect(said, name).toBeVisible();
+    await said.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algorithms and Data Structures 1");
+  }
+  await page.unroute(chunks);
+  await button(page, "Add to plan").click();
+  await expect(page.getByRole("dialog", { name: "Add 00105 to your plan" })).toBeVisible();
 });
 
 test.describe("save, compare and the phone", () => {

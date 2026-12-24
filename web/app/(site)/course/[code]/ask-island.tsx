@@ -7,4 +7,4 @@ import dynamic from "next/dynamic";
  * island it loads after the page and shows only for a signed-in student with the assistant on, so the cached HTML is
  * the same for every viewer.
  */
-export const AskIsland = dynamic(() => import("./ask-island-body"), { ssr: false });
+export const AskIsland = dynamic(() => import("./ask-island-body").catch(() => ({ default: () => null })), { ssr: false });

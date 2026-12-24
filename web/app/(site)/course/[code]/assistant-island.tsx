@@ -7,4 +7,4 @@ import dynamic from "next/dynamic";
  * loads after the page arrives, as its own chunk outside the route's first-load JS, and shows only for a signed-in
  * student when the api has the assistant on (components/assistant-launcher.tsx), so the cached HTML is the same for all.
  */
-export const AssistantIsland = dynamic(() => import("@/components/assistant-launcher").then((m) => m.AssistantLauncher), { ssr: false });
+export const AssistantIsland = dynamic(() => import("@/components/assistant-launcher").then((m) => m.AssistantLauncher).catch(() => () => null), { ssr: false });

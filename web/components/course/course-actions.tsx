@@ -3,13 +3,14 @@
 import { ArrowLeftRightIcon, BookmarkIcon, CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { BottomAction } from "@/components/bottom-action";
 import { useTray, writeTray } from "@/components/compare/use-tray";
 import type { TrayStrings } from "@/components/compare/compare-tray";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import type { AddCourse, AddStrings } from "@/components/plan/add-to-plan";
+import { useLater } from "@/components/use-later";
 import { clearToast, toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useSaved } from "@/components/use-saved";
@@ -49,34 +50,19 @@ type Props = { course: CourseForActions; s: ActionStrings; tag: string; prefix: 
 
 const loadAdd = () => import("@/components/plan/add-to-plan");
 const loadMore = () => import("./more-sheet");
-const AddToPlan = dynamic(loadAdd, { ssr: false });
-const MoreSheet = dynamic(loadMore, { ssr: false });
-const ReportWindow = dynamic(() => import("./report-window"), { ssr: false });
-const CompareTray = dynamic(() => import("@/components/compare/compare-tray").then((m) => m.CompareTray), { ssr: false });
-const soon = (load: () => Promise<unknown>) => () => void load().catch(() => {});
+const loadReport = () => import("./report-window");
+// It has no button: when its file does not come, only the bar is missing.
+const CompareTray = dynamic(() => import("@/components/compare/compare-tray").then((m) => m.CompareTray).catch(() => () => null), { ssr: false });
 
-/** Pressing the button of something open closes it; Base UI has closed it by then, so the button must remember. */
-function useOpener() {
-  const [open, setOpen] = useState(false);
-  const [wanted, setWanted] = useState(false);
-  const was = useRef(false);
-  const show = (next: boolean) => {
-    if (next) {
-      setWanted(true);
-      clearToast();
-    }
-    setOpen(next);
-  };
-  return {
-    open,
-    wanted,
-    show,
-    press: {
-      onPointerDown: () => (was.current = open),
-      onClick: (e: { detail: number }) => (e.detail > 0 && was.current ? setOpen(false) : show(!open)),
-    },
-  };
-}
+type Press = ReturnType<typeof useLater>["button"];
+/** The press takes the last message away, so that it does not lie on what opens. */
+const quiet = (button: Press): Press => ({
+  ...button,
+  onClick: (e) => {
+    clearToast();
+    button.onClick(e);
+  },
+});
 
 function useSave(code: string, s: ActionStrings) {
   const saved = useSaved().includes(code);
@@ -105,23 +91,21 @@ const icon = { "aria-hidden": true, strokeWidth: 1.75 } as const;
 function AddButton({ course, s, tag, prefix, look }: Props & { look: "head" | "bar" }) {
   const inPlan = !!itemIn(activePlan(useMyPlans()), course.code);
   const button = useRef<HTMLButtonElement>(null);
-  const { open, wanted, show, press } = useOpener();
+  const add = useLater(loadAdd);
   return (
     <>
       <button
         ref={button}
         type="button"
         aria-haspopup="dialog"
-        aria-expanded={open}
-        onPointerEnter={soon(loadAdd)}
-        onFocus={soon(loadAdd)}
-        {...press}
+        {...quiet(add.button)}
         className={`${buttonVariants({ variant: inPlan ? "secondary" : "default", size: look === "bar" ? "lg" : "default" })} aria-expanded:outline-2 aria-expanded:outline-offset-2 aria-expanded:outline-ring`}
       >
         {inPlan ? <CheckIcon {...icon} /> : <PlusIcon {...icon} />}
         {inPlan ? s.add.in : s.add.button}
       </button>
-      {wanted && <AddToPlan open={open} onOpenChange={show} button={button} course={course} s={s.add} tag={tag} prefix={prefix} />}
+      {add.Part && <add.Part open={add.open} onOpenChange={add.setOpen} button={button} course={course} s={s.add} tag={tag} prefix={prefix} />}
+      {add.problem}
     </>
   );
 }
@@ -163,9 +147,9 @@ function TopBar({ course, s, tag, prefix }: Props) {
   const { chosen, toggle: compare } = useCompare(course.code, s, prefix);
   const inPlan = !!itemIn(activePlan(useMyPlans()), course.code);
   const button = useRef<HTMLButtonElement>(null);
-  const more = useOpener();
-  const add = useOpener();
-  const report = useOpener();
+  const more = useLater(loadMore);
+  const add = useLater(loadAdd);
+  const report = useLater(loadReport);
   if (!place) return null;
   return createPortal(
     <>
@@ -175,13 +159,13 @@ function TopBar({ course, s, tag, prefix }: Props) {
       <button type="button" aria-pressed={saved} aria-label={fill(s.saveCode, { code: course.code })} onClick={save} className={PHONE_ICON}>
         <BookmarkIcon {...icon} className="size-5" fill={saved ? "currentColor" : "none"} />
       </button>
-      <button ref={button} type="button" aria-label={s.more.button} aria-haspopup="menu" aria-expanded={more.open} onPointerEnter={soon(loadMore)} onFocus={soon(loadMore)} {...more.press} className={PHONE_ICON}>
+      <button ref={button} type="button" aria-label={s.more.button} aria-haspopup="menu" {...quiet(more.button)} className={PHONE_ICON}>
         <EllipsisIcon {...icon} className="size-5" />
       </button>
-      {more.wanted && (
-        <MoreSheet
+      {more.Part && (
+        <more.Part
           open={more.open}
-          onOpenChange={more.show}
+          onOpenChange={more.setOpen}
           button={button}
           course={course}
           s={s.more}
@@ -191,12 +175,13 @@ function TopBar({ course, s, tag, prefix }: Props) {
           inPlan={inPlan}
           onSave={save}
           onCompare={() => compare(true)}
-          onAdd={() => add.show(true)}
-          onReport={() => report.show(true)}
+          onAdd={() => add.setOpen(true)}
+          onReport={() => report.setOpen(true)}
         />
       )}
-      {add.wanted && <AddToPlan open={add.open} onOpenChange={add.show} button={button} course={course} s={s.add} tag={tag} prefix={prefix} />}
-      {report.wanted && <ReportWindow open={report.open} onOpenChange={report.show} button={button} code={course.code} name={course.name} s={s.report} tag={tag} />}
+      {add.Part && <add.Part open={add.open} onOpenChange={add.setOpen} button={button} course={course} s={s.add} tag={tag} prefix={prefix} />}
+      {report.Part && <report.Part open={report.open} onOpenChange={report.setOpen} button={button} code={course.code} name={course.name} s={s.report} tag={tag} />}
+      {more.problem || add.problem || report.problem}
     </>,
     place,
   );

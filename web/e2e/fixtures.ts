@@ -309,6 +309,7 @@ export const COURSES: S["CourseOut"][] = [
       workload: 3.8,
       votes: 9,
       history: [
+        term("2023-autumn", 4, 11.5, 0, null, null, { inherited_from_code: "00451" }), // too few grades to show an average
         term("2024-autumn", 610, 7.0, 12, 3.8, 4, { inherited_from_code: "00451" }),
         term("2025-autumn", 690, 7.2, 11, 4.0, 5),
       ],

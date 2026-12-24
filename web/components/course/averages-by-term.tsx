@@ -1,4 +1,4 @@
-import { averageScale, joined, type Term, termInside } from "@/lib/course";
+import { averageScale, joined, peopleGraded, type Term, termInside } from "@/lib/course";
 import { countText, fill, fixed, termLabel } from "@/lib/format";
 import { gradeTotal } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
@@ -8,12 +8,13 @@ const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * The average of every term as one line, with what is usual at DTU above or below it. Drawn on the server. The first and the
- * last value are written; a screen reader gets all of them as one sentence. Left out with fewer than two averages.
+ * last value are written; a screen reader gets all of them as one sentence. Terms with too few grades are not in it, and with fewer than two averages
+ * there is no line.
  */
-export function AveragesByTerm({ history, usual, i18n }: { history: readonly Term[]; usual: number | null; i18n: I18n }) {
+export function AveragesByTerm({ history, minStudents, usual, i18n }: { history: readonly Term[]; /** `thresholds.minShareN` */ minStudents: number; usual: number | null; i18n: I18n }) {
   const { t, tag, parts } = i18n;
   const w = t.coursePage;
-  const terms = history.filter((x): x is Term & { avg_grade: number } => x.avg_grade != null);
+  const terms = history.filter((x): x is Term & { avg_grade: number } => x.avg_grade != null && (peopleGraded([x], x.students) ?? minStudents) >= minStudents);
   if (terms.length < 2) return null;
   const { at, lines } = averageScale(terms.map((x) => x.avg_grade), usual);
   const n = terms.length;

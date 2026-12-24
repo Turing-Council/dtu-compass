@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Course } from "@/lib/api/client";
-import { answersOf, answerTerms, firstOwnTerm, oldCodes, type Term, total } from "@/lib/course";
+import { answersOf, answerTerms, firstOwnTerm, oldCodes, peopleGraded, type Term, total } from "@/lib/course";
 import { countText, fill, fixed, percent, termLabel } from "@/lib/format";
 import { gradeView } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
@@ -77,7 +77,7 @@ function EveryTerm({ c, history, i18n, thresholds }: { c: Course; history: reado
         </thead>
         <tbody className="tabular-nums">
           {rows.map((h) => {
-            const view = gradeView({ state: h.grade_state, students: h.students, avg_grade: h.avg_grade, pass_pct: h.pass_pct }, thresholds.minShareN);
+            const view = gradeView({ state: h.grade_state, students: peopleGraded([h], h.students), avg_grade: h.avg_grade, pass_pct: h.pass_pct }, thresholds.minShareN);
             const why = view === "hidden" ? parts.tile.hidden : view === "few" ? parts.tile.few : view === "none" ? parts.tile.none : null;
             const signUps = h.students == null ? null : h.students.toLocaleString(tag);
             let average: ReactNode = <strong className="font-semibold">{fixed(h.avg_grade, 1, tag)}</strong>;

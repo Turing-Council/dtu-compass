@@ -31,8 +31,9 @@ async function read() {
     // Storage is blocked: there is no plan here.
   }
   if (raw === null) return show(null);
-  const { loadStore } = await import("@/lib/plan");
-  const { store, newer } = loadStore(localStorage);
+  const file = await import("@/lib/plan").catch(() => null);
+  if (!file) return void (started = false); // no connection: read again when the next part of the page asks
+  const { store, newer } = file.loadStore(localStorage);
   show(store.plans.length > 0 || newer ? { store, newer } : null);
 }
 

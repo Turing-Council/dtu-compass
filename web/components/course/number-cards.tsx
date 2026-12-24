@@ -5,7 +5,7 @@ import { Key } from "@/components/key";
 import { shareText, SplitBar } from "@/components/split-bar";
 import { WorkloadTag } from "@/components/workload-tag";
 import type { Course } from "@/lib/api/client";
-import { answersOf, averageAnswer, gradeList, gradeTerms, oldCodes, resultsOf, type Term, termSpan, timeParts, total } from "@/lib/course";
+import { answersOf, averageAnswer, gradeList, gradeTerms, oldCodes, peopleGraded, resultsOf, type Term, termSpan, timeParts, total } from "@/lib/course";
 import { countText, ects, fill, fixed, termLabel } from "@/lib/format";
 import { gradeView, percentShares } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
@@ -54,7 +54,8 @@ export function GradesCard({ c, term, base, i18n, thresholds }: Omit<Shared, "li
   const chosen = terms.find((x) => x.term === term);
   const list = chosen ? [chosen] : history;
   const grade = chosen ? { state: chosen.grade_state, students: chosen.students, avg_grade: chosen.avg_grade, pass_pct: chosen.pass_pct } : c.stats?.grade;
-  const view = grade ? gradeView(grade, thresholds.minShareN) : "none";
+  const people = peopleGraded(list, grade?.students ?? null);
+  const view = grade ? gradeView({ ...grade, students: people }, thresholds.minShareN) : "none";
   const r = resultsOf(list);
   const withResults = list.filter((x) => x.grade_counts);
   const gradesText = (n: number) => countText(n, parts.grades, tag);
@@ -93,7 +94,7 @@ export function GradesCard({ c, term, base, i18n, thresholds }: Omit<Shared, "li
         </Small>
       </>
     );
-  else body = <GradeChart view={view} counts={null} students={grade?.students ?? null} labels={parts} />;
+  else body = <GradeChart view={view} counts={null} students={people} labels={parts} />;
 
   return (
     <Card

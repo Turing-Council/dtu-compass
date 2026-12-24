@@ -7,7 +7,7 @@ import { SafeHtml } from "@/components/safe-html";
 import { shareText } from "@/components/split-bar";
 import { TextLink } from "@/components/ui/text-link";
 import type { Course, Recommendation } from "@/lib/api/client";
-import { answersOf, answerTerms, beforeCourse, bigLine, resultsOf, total } from "@/lib/course";
+import { answersOf, answerTerms, beforeCourse, bigLine, peopleGraded, resultsOf, total } from "@/lib/course";
 import { countText, fill } from "@/lib/format";
 import { gradeView, percentShares } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
@@ -28,7 +28,7 @@ const METRICS = ["avg_grade", "pass_pct", "workload", "rating"] as const;
 function numbers({ c, thresholds }: Pick<Shared, "c" | "thresholds">) {
   const g = c.stats?.grade;
   const ev = c.stats?.evaluations;
-  const view = g ? gradeView(g, thresholds.minShareN) : "none";
+  const view = g ? gradeView({ ...g, students: peopleGraded(c.stats?.history ?? [], g.students) }, thresholds.minShareN) : "none";
   const { graded, signUps } = resultsOf(c.stats?.history ?? []);
   const few = (n: number | null | undefined) => (n && n < thresholds.minShareN ? ("few" as const) : undefined);
   // The rating is an average over three questions, so its votes are counted three times: the people are the ones who answered most.
@@ -126,7 +126,7 @@ export function OverviewTab({ term, base, links, fits, similar, ...shared }: Sha
           </CourseLinkCard>
         </>
       )}
-      <AveragesByTerm history={history} usual={limits.find((l) => l.metric === "avg_grade")?.usual ?? null} i18n={i18n} />
+      <AveragesByTerm history={history} minStudents={thresholds.minShareN} usual={limits.find((l) => l.metric === "avg_grade")?.usual ?? null} i18n={i18n} />
       {(hasExam(c) || (c.teachers?.length ?? 0) > 0) && (
         <CourseLinkCard title={w.examTeachers} href={links.official}>
           {exam || w.tabsShort.official}

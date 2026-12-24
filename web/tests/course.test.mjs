@@ -1,7 +1,7 @@
 // What the course page says about a course (lib/course.ts; CRS-02 to CRS-07).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answersOf, averageAnswer, averageScale, beforeCourse, bigLine, courseWeeks, firstOwnTerm, gradeList, joined, needs, resultsOf, splitCodes, teachingText, termSpan, textLines, timeParts } from "../lib/course.ts";
+import { answersOf, averageAnswer, averageScale, beforeCourse, bigLine, courseWeeks, firstOwnTerm, gradeList, joined, needs, peopleGraded, resultsOf, splitCodes, teachingText, termSpan, textLines, timeParts } from "../lib/course.ts";
 import { dictionaries } from "../lib/i18n.ts";
 
 const EN = dictionaries.en.coursePage;
@@ -136,4 +136,11 @@ test("how many lines a text of DTU's takes, without its tags", () => {
   assert.equal(textLines("", 80), 0);
   assert.equal(textLines("<p>Short.</p><p></p><p>Also&nbsp;short.</p>", 80), 2);
   assert.equal(textLines(`<ul><li>${"a".repeat(170)}</li><li>b<br/>c</li></ul>`, 80), 5);
+});
+
+test("who stayed away is not among the people an average is about; without the counts it is everyone with a result", () => {
+  assert.equal(peopleGraded([term("2025-spring", { grade_counts: counts({ "12": 3, absent: 4 }) })], 7), 3); // 7 signed up, 3 got a grade: under 5
+  assert.equal(peopleGraded([term("2025-spring", { grade_counts: counts({ passed: 6, failed: 1, absent: 1 }) })], 8), 7);
+  assert.equal(peopleGraded([term("2025-spring")], 12), 12);
+  assert.equal(peopleGraded([], null), null);
 });
