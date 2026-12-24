@@ -42,7 +42,7 @@ export function MetricTile({
   sample: number | null;
   /** The number printed below, when it is not `sample`: for the average only the grades from −3 to 12. */
   count?: number | null;
-  /** For the two grade numbers: `gradeView` (lib/grades.ts). */
+  /** For the two grade numbers: `gradeView` (lib/grades.ts). A rating from too few answers: "few". */
   view?: GradeView;
   limits: readonly MetricLimits[];
   labels: PartLabels;
@@ -58,7 +58,7 @@ export function MetricTile({
     view === "hidden"
       ? [tile.hidden, tile.hiddenWhy]
       : view === "few"
-        ? [tile.few, countText(sample ?? 0, labels.fewLong, tag)]
+        ? [tile.few, countText(sample ?? 0, grades ? labels.fewLong : tile.fewAnswers, tag)]
         : view === "pass_fail" && metric === "avg_grade"
           ? [tile.passFail, tile.passFailWhy]
           : value == null || view === "none"
@@ -71,10 +71,10 @@ export function MetricTile({
   const bad = metric === "workload" ? l === "high" : l === "low";
   return (
     <dl className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-3.5 lg:p-4", !missing && "min-h-43", className)}>
-      <div className="flex min-h-5 items-center gap-1">
-        <dt className="min-w-0 text-detail text-muted-foreground [overflow-wrap:anywhere]">{labels.metrics[metric]}</dt>
-        {info && <dd className="flex shrink-0">{info}</dd>}
-      </div>
+      <dt className="flex min-h-5 items-center gap-1 text-detail text-muted-foreground">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{labels.metrics[metric]}</span>
+        {info}
+      </dt>
       {missing || value == null ? (
         <>
           <dd className="font-heading text-card-title">{missing?.[0]}</dd>
@@ -87,9 +87,7 @@ export function MetricTile({
               {text(value, usual?.decimals)}
               {!grades && <span className="text-body font-normal tracking-normal text-muted-foreground">/5</span>}
             </span>
-            {l === "small_sample" ? (
-              <span className="text-small font-semibold text-check-text">{labels.smallSample}</span>
-            ) : metric === "workload" ? (
+            {metric === "workload" ? (
               l && <WorkloadTag value={value} answers={sample} limits={limits} labels={labels} />
             ) : (
               <ComparedTag metric={metric} value={value} sample={sample} limits={limits} labels={labels} />

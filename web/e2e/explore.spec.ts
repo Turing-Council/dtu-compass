@@ -84,7 +84,7 @@ test("the bare page opens with a row that says why; cards keep n in each value's
   const row = page.getByRole("region", { name: "Highly rated, light workload" });
   await expect(row.getByText("The best rating for the workload, among courses with at least 10 evaluation responses.")).toBeVisible();
   await expect(row.getByText(/n = /)).toHaveCount(0); // maintainer decision 2026-12-12: no printed n on cards
-  await expect(row.locator("dd[title^='Based on']").first()).toBeAttached(); // UX-05: the sample size is still there
+  await expect(row.locator("[title^='Based on'][title$=' students']").first()).toBeAttached(); // UX-05: the sample size is still there
   // No plan, no basket in this browser: no personal rows, and no empty stand-ins for them.
   await expect(page.getByRole("region", { name: "Fits your plan" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "More like your basket" })).toHaveCount(0);

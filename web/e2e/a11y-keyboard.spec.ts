@@ -42,7 +42,10 @@ test.describe("keyboard", () => {
           if (!el || el === document.body || el === document.documentElement) return null; // focus left the page: no trap
           const cs = getComputedStyle(el);
           const b = el.getBoundingClientRect();
-          const ring = cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2 && cs.outlineColor !== "rgba(0, 0, 0, 0)";
+          const outlined = (s: CSSStyleDeclaration) => s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2 && s.outlineColor !== "rgba(0, 0, 0, 0)";
+          // The link of a course card or row is stretched over it by its ::after, and so is its ring.
+          const over = getComputedStyle(el, "::after");
+          const ring = outlined(cs) || (over.content !== "none" && over.position === "absolute" && outlined(over));
           const name = `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30)}"`;
           return { name, ring, onscreen: b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight, label: !!(el.getAttribute("aria-label") || el.textContent?.trim() || (el as HTMLInputElement).labels?.length || el.getAttribute("aria-labelledby")) };
         });

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // The shared course parts on /styleguide: what needs a browser. Their words and numbers are tested in tests/course-parts.test.mjs.
 
@@ -58,4 +58,56 @@ test("course card: a workload from few answers is left out on a phone, and said 
   const grade = await card.getByText("Grades hidden").boundingBox();
   const box = (await card.boundingBox())!;
   expect(box.x + box.width - (grade!.x + grade!.width)).toBeLessThan(24); // still on the right
+});
+
+const cardOf = (page: Page, code: string) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Save ${code}`, exact: true }) });
+const size = (el: Locator) => el.evaluate((e) => getComputedStyle(e).fontSize);
+
+test("a rating from under 5 answers shows no number", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/styleguide");
+  const card = cardOf(page, "00007"); // rating 5.0 from 4 answers
+  await expect(card.getByText("Too few to say", { exact: true })).toBeVisible();
+  await expect(card.getByText("5.0")).toHaveCount(0);
+  await expect(card.getByText("(4)")).toHaveCount(0);
+  await expect(cardOf(page, "00005").getByText("(9)")).toBeVisible();
+  await expect(page.locator("dl").filter({ hasText: "Student rating" }).getByText("Only 4 students answered.")).toBeVisible();
+});
+
+test("pass or fail: Low and High stand beside the pass rate, and on a phone it is as big as an average", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/styleguide");
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^Example of a pass or fail course/ }), hasNot: page.getByRole("button") });
+  await expect(cardOf(page, "00007").getByText("Low", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(row.getByText("Low", { exact: true })).toHaveCount(1);
+  await expect(cardOf(page, "00001").getByText(/^(Low|Normal|High)$/).filter({ visible: true })).toHaveCount(0); // 94% is usual: no word
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(cardOf(page, "00007").getByText("Low", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  const shown = (code: string, n: string) => cardOf(page, code).getByText(n, { exact: true }).filter({ visible: true });
+  expect(await size(shown("00007", "82%"))).toBe(await size(shown("00004", "8.1")));
+});
+
+test("a small sample on a tile is the grey tag of the lists, not a warning", async ({ page }) => {
+  await page.goto("/styleguide");
+  const tile = (value: string) => page.locator("dl").filter({ hasText: "Average grade" }).filter({ hasText: value }).first();
+  const look = (el: Locator) => el.evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
+  expect(await look(tile("9.8").getByText("Small sample", { exact: true }))).toEqual(await look(tile("8.1").getByText("Normal", { exact: true })));
+});
+
+test("cards in one row: same height, with the rating and the grades at the same height, whatever stands above", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/styleguide");
+  // Two lines of title; one more line below the term; both.
+  const at = await Promise.all(
+    ["00003", "00004", "00007"].map(async (code) => {
+      const li = cardOf(page, code);
+      return li.evaluate((e: HTMLElement) => {
+        const top = e.getBoundingClientRect().top;
+        const [rating, grades] = e.querySelector(".mt-auto")!.children;
+        return { top, height: e.offsetHeight, rating: rating.getBoundingClientRect().top - top, grades: grades.getBoundingClientRect().top - top };
+      });
+    }),
+  );
+  expect(at[1]).toEqual(at[0]);
+  expect(at[2]).toEqual(at[0]);
 });

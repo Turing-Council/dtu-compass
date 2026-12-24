@@ -9,9 +9,9 @@ import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition
 import { Rating } from "@/components/rating";
 import { WorkloadTag } from "@/components/workload-tag";
 import type { CourseHit } from "@/lib/api/client";
-import { ects, fill, fixed, percent, whenParts } from "@/lib/format";
+import { countText, ects, fill, fixed, percent, whenParts } from "@/lib/format";
 import { type GradeCounts, gradeView } from "@/lib/grades";
-import type { PartLabels } from "@/lib/i18n";
+import type { PartLabels, Unit } from "@/lib/i18n";
 import { level, type MetricLimits } from "@/lib/levels";
 
 /** The title in the reader's language. A short last word ("1", "II") stays with the word before it. */
@@ -22,6 +22,11 @@ export const hitTitle = (c: Pick<CourseHit, "code" | "title_en" | "title_da">, l
 export function whenLine(c: Pick<CourseHit, "offered_periods" | "slots" | "schedule_groups" | "level">, labels: PartLabels, withLevel = true): string {
   const { periods, time } = whenParts(c, labels);
   return [periods, time, withLevel && c.level.map((l) => labels.levels[l] ?? l).join(", ")].filter(Boolean).join(" · ");
+}
+
+/** How many people a number comes from, for its tooltip (UX-05): cards and rows do not print it. */
+export function basedOn(n: number | null | undefined, unit: Unit, labels: PartLabels): string | undefined {
+  return n == null ? undefined : fill(labels.basedOn, { n: countText(n, unit, labels.tag) });
 }
 
 /**
@@ -65,7 +70,7 @@ export function CourseCard({
   return (
     // Press (T29): the card shrinks only while its title link is pressed. On the li, not on the link: a scale on the link
     // would make it the containing block of its stretched ::after, and a press outside the title would lose the click.
-    <li className="relative flex min-w-0 flex-col rounded-xl border bg-card pt-1.5 pr-2 pb-3.5 pl-4 transition-[border-color,box-shadow,scale] duration-150 hover:border-input hover:shadow-low has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-ring has-[[data-card-link]:focus-visible]:ring-offset-2 has-[[data-card-link]:focus-visible]:ring-offset-background motion-safe:has-[[data-card-link]:active]:scale-[.985] lg:min-h-64 lg:pt-2 lg:pb-4">
+    <li className="relative flex min-w-0 flex-col rounded-xl border bg-card pt-1.5 pr-2 pb-3.5 pl-4 transition-[border-color,box-shadow,scale] duration-150 hover:border-input hover:shadow-low motion-safe:has-[[data-card-link]:active]:scale-[.985] lg:min-h-64 lg:pt-2 lg:pb-4">
       <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
         {vt("code", <CourseCode code={c.code} />)}
         {c.ects != null && <span className="text-detail whitespace-nowrap text-muted-foreground tabular-nums">{ects(c.ects, labels.tag)} ECTS</span>}
@@ -85,7 +90,7 @@ export function CourseCard({
           href={`${labels.base}/course/${c.code}`}
           transitionTypes={[TO_COURSE]}
           data-card-link
-          className="text-course text-pretty outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl"
+          className="text-course text-pretty outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-3 focus-visible:after:outline-ring"
         >
           {vt("title", <span className="line-clamp-2 w-fit">{hitTitle(c, labels.locale)}</span>)}
           <LinkPending />
@@ -104,17 +109,21 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
   const view = gradeView({ state: c.grade_state, students: c.grade_students, avg_grade: c.avg_grade, pass_pct: c.pass_pct }, minStudents);
   const average = fixed(c.avg_grade, 1, tag);
   const pass = percent(c.pass_pct, tag);
-  const word = <ComparedTag metric="avg_grade" value={c.avg_grade} sample={c.grade_students} limits={limits} labels={labels} hideNormal />;
+  const metric = view === "pass_fail" ? "pass_pct" : "avg_grade";
+  const word = <ComparedTag metric={metric} value={c[metric]} sample={c.grade_students} limits={limits} labels={labels} hideNormal />;
   // On a phone the number of answers is not there, so "Small sample" would not say what it belongs to: left out.
   const few = level(limits, "workload", c.workload, c.votes) === "small_sample";
+  const students = view === "shown" || view === "pass_fail" ? basedOn(c.grade_students, labels.chart.students, labels) : undefined;
   const missing = view === "hidden" ? labels.hidden : view === "few" ? labels.few : labels.noGrades;
   const why = view === "hidden" ? labels.hiddenLong : view === "few" ? labels.few : labels.noGrades;
   return (
     <div className="mt-auto">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 lg:pt-3">
-        <Rating value={c.rating} votes={c.votes} labels={labels} className="max-lg:hidden" />
-        <WorkloadTag value={c.workload} answers={c.votes} limits={limits} labels={labels} long look="flat" className={few ? "max-lg:hidden" : undefined} />
-        <p className="flex items-center gap-2 text-detail tabular-nums max-lg:ml-auto lg:hidden">
+        <Rating value={c.rating} votes={c.votes} minAnswers={minStudents} labels={labels} className="max-lg:hidden" />
+        <span title={basedOn(c.votes, labels.answers, labels)} className={few ? "max-lg:hidden" : undefined}>
+          <WorkloadTag value={c.workload} answers={c.votes} limits={limits} labels={labels} long look="flat" />
+        </span>
+        <p title={students} className="flex items-center gap-2 text-detail tabular-nums max-lg:ml-auto lg:hidden">
           {view === "shown" ? (
             <>
               {word}
@@ -123,7 +132,12 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
               </span>
             </>
           ) : view === "pass_fail" ? (
-            <strong className="font-semibold">{fill(labels.passShare, { n: pass! })}</strong>
+            <>
+              {word}
+              <span>
+                <span className="text-number-sm">{pass}</span> <span className="text-muted-foreground">{labels.pass}</span>
+              </span>
+            </>
           ) : (
             <span className="text-muted-foreground">{missing}</span>
           )}
@@ -133,7 +147,7 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
         {view === "shown" ? (
           <>
             {counts && <GradeBars counts={counts} labels={labels} />}
-            <div className="ml-auto flex flex-col items-end text-right tabular-nums">
+            <div title={students} className="ml-auto flex flex-col items-end text-right tabular-nums">
               <p className="flex items-center gap-2">
                 {word}
                 <span className="text-number-sm">{average}</span>
@@ -144,8 +158,11 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
         ) : view === "pass_fail" ? (
           <>
             <p className="pb-1 text-detail text-muted-foreground">{labels.passFail}</p>
-            <p className="tabular-nums">
-              <span className="text-number-sm">{pass}</span> <span className="text-small text-muted-foreground">{labels.pass}</span>
+            <p title={students} className="flex items-center gap-2 tabular-nums">
+              {word}
+              <span>
+                <span className="text-number-sm">{pass}</span> <span className="text-small text-muted-foreground">{labels.pass}</span>
+              </span>
             </p>
           </>
         ) : (

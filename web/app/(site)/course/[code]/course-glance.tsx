@@ -39,7 +39,7 @@ export async function AtAGlance({ c, i18n, thresholds, idPrefix = "", className 
   );
   return (
     <div className={className ?? "grid grid-cols-2 gap-3 lg:grid-cols-4"}>
-      <MetricTile {...shared} metric="rating" value={ev?.rating.average ?? null} sample={ev?.rating.votes ?? null} info={info("rating", c18.rating, c18.explainRating)} />
+      <MetricTile {...shared} metric="rating" view={ev?.rating.average != null && (ev.rating.votes ?? 0) < thresholds.minShareN ? "few" : undefined} value={ev?.rating.average ?? null} sample={ev?.rating.votes ?? null} info={info("rating", c18.rating, c18.explainRating)} />
       <MetricTile {...shared} metric="workload" value={ev?.workload.average ?? null} sample={ev?.workload.votes ?? null} info={info("workload", c18.workload, c18.explainWorkload)} />
       <MetricTile {...shared} metric="pass_pct" view={view} value={g?.pass_pct ?? null} sample={students} note={note} info={info("pass", c18.passRate, c18.explainPass)} />
       <MetricTile {...shared} metric="avg_grade" view={view} value={g?.avg_grade ?? null} sample={students} count={counts && gradeTotal(counts)} note={note} info={info("avg", c18.avgGrade, c18.explainAvg)} />

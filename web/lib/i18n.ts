@@ -7,7 +7,7 @@ export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
 
 /** `[singular, plural]` of a unit word. */
-type Unit = readonly [string, string];
+export type Unit = readonly [string, string];
 export type Section = { id: string; title: string; paras: string[]; list?: string[] };
 type Faq = { q: string; a: string; link?: [href: string, text: string] };
 
@@ -152,6 +152,9 @@ const en = {
     hiddenShort: "Hidden",
     fewShort: "Too few",
     chosen: "Chosen",
+    /** Signed up but no grade: did not come, was sick or was not approved for the exam. */
+    absent: ["{n} absent", "{n} absent"] as Unit,
+    basedOn: "Based on {n}",
     stopped: "No longer offered",
     tile: {
       few: "Too few to say",
@@ -178,7 +181,7 @@ const en = {
     split: {
       passed: "passed",
       failed: "failed",
-      noShow: "no-show",
+      absent: "absent",
       less: "less time than expected",
       lessShort: "less",
       expected: "as expected",
@@ -1428,6 +1431,8 @@ const da: Dict = {
     hiddenShort: "Skjult",
     fewShort: "For få",
     chosen: "Valgt",
+    absent: ["{n} fraværende", "{n} fraværende"],
+    basedOn: "Baseret på {n}",
     stopped: "Udbydes ikke længere",
     tile: {
       few: "For få til at sige noget",
@@ -1454,7 +1459,7 @@ const da: Dict = {
     split: {
       passed: "bestod",
       failed: "bestod ikke",
-      noShow: "udeblev",
+      absent: "fraværende",
       less: "mindre tid end forventet",
       lessShort: "mindre",
       expected: "som forventet",

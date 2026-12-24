@@ -13,7 +13,7 @@ test("search, then open a course page", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/search\?q=algorithms/);
   await expect(page.getByRole("heading", { name: "2 courses" })).toBeVisible();
-  await expect(page.getByText("Mon 13–17 · Thu 8–12")).toBeVisible(); // decoded slots in the When column
+  await expect(page.getByText(/^Spring · Mon 13–17.*Thu 8–12/)).toBeVisible(); // decoded slots
   await page.getByRole("link", { name: /Algorithms and Data Structures 1/ }).click();
 
   await expect(page).toHaveURL(/\/course\/00105$/);
@@ -39,6 +39,11 @@ test("a course view makes one full get_courses call for the course", async ({ pa
   expect(calls.filter((c) => c.startsWith("/api/v1/get_courses?codes=00456&detail=summary"))).toHaveLength(1);
 });
 
+test("the similar courses end with a link to more of them (CRS-09)", async ({ page }) => {
+  await page.goto("/course/00105");
+  await expect(page.locator("#similar").getByRole("link", { name: "More courses like 00105" })).toHaveAttribute("href", "/search?like=00105");
+});
+
 test("grade distributions switch by term", async ({ page }) => {
   await page.goto("/course/00105");
   await expect(page.getByText("Spring 2026", { exact: true }).first()).toBeVisible();
@@ -46,7 +51,7 @@ test("grade distributions switch by term", async ({ page }) => {
   await terms.locator("summary").click(); // the list is a dropdown; the arrows step one term at a time
   await terms.getByRole("link", { name: "August 2023 (re-exam)" }).click();
   await expect(page).toHaveURL(/term=2023-aug/);
-  await expect(page.locator("#grades figcaption").first()).toContainText("August 2023 (re-exam)");
+  await expect(page.locator("#grades p").filter({ hasText: /^August 2023 \(re-exam\)/ }).first()).toBeVisible();
   await terms.getByRole("link", { name: "Later: Spring 2024" }).click(); // the arrows step one term
   await expect(page).toHaveURL(/term=2024-spring/);
   await terms.locator("summary").click();
@@ -394,7 +399,7 @@ test.describe("language", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Algoritmer og datastrukturer 1");
     await expect(page.getByRole("heading", { name: "Passer det i din uge" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Før du starter" })).toBeVisible();
-    await expect(page.getByText("812 besvarelser").first()).toBeVisible();
+    await expect(page.getByText("812 svar").first()).toBeVisible();
     // Danish number format and periods.
     await expect(page.getByText("7,5 ECTS")).toBeVisible();
     await expect(page.getByText("Dansk, Engelsk", { exact: true })).toBeVisible(); // language and level labels are translated

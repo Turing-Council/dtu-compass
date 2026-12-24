@@ -20,7 +20,8 @@ test("the page applies the published thresholds, fetched once per release", asyn
   await page.goto(`${WEB}/course/00105`);
   await page.goto(`${WEB}/course/00105`);
   expect(await formulaCalls(request)).toBe(1); // two views of the same release: one call
-  await expect(page.getByText("Small sample")).toHaveCount(0);
+  await expect(page.locator("#similar")).toBeVisible();
+  await expect(page.locator("section:not(#similar)").getByText("Small sample")).toHaveCount(0); // the similar courses have their own numbers
   await expect(page.getByText("Fewer than")).toHaveCount(0);
   await expect(page.locator("main").getByText("Too few to say", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("img", { name: /^Grades: / })).toBeVisible();
@@ -40,7 +41,8 @@ test("the page applies the published thresholds, fetched once per release", asyn
   // And back: the next release restores the first behaviour.
   await publish(request, {});
   await page.goto(`${WEB}/course/00105`);
-  await expect(page.getByText("Small sample")).toHaveCount(0);
+  await expect(page.locator("#similar")).toBeVisible();
+  await expect(page.locator("section:not(#similar)").getByText("Small sample")).toHaveCount(0); // the similar courses have their own numbers
   await expect(page.getByText("Fewer than")).toHaveCount(0);
 });
 

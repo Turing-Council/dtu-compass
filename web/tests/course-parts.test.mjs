@@ -67,3 +67,11 @@ test("the small week picture takes the first schedule of a period the course run
   assert.deepEqual(weekCells(when(["autumn"], ["E1A", "E3A"], [["E1A"], ["E3A"]])), [{ day: 0, half: 0 }]);
   assert.deepEqual(weekCells(when(["jun"], [])), []);
 });
+
+test("who signed up and got no grade is absent, in both languages", () => {
+  assert.equal(countText(72, en.absent), "72 absent");
+  assert.equal(countText(72, da.absent, "da-DK"), "72 fraværende");
+  assert.equal(en.split.absent, "absent");
+  assert.equal(da.split.absent, "fraværende");
+  assert.equal(da.tile.few, "For få til at sige noget");
+});

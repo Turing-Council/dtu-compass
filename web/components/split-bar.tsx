@@ -4,13 +4,13 @@ import { percentShares, shareLabel } from "@/lib/grades";
 import type { PartLabels } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-type Kind = "passed" | "failed" | "noShow" | "less" | "expected" | "more";
+type Kind = "passed" | "failed" | "absent" | "less" | "expected" | "more";
 
-const LOOK = { passed: "passed", failed: "failed", noShow: "absent", less: "less", expected: "absent", more: "more" } as const;
+const LOOK = { passed: "passed", failed: "failed", absent: "absent", less: "less", expected: "absent", more: "more" } as const;
 const FILL: Record<Kind, string> = {
   passed: "bg-chart-pass",
   failed: "border-[1.5px] border-chart-fail bg-card",
-  noShow: "bg-chart-absent",
+  absent: "bg-chart-absent",
   less: "bg-good",
   expected: "bg-chart-absent",
   more: "bg-bad",
