@@ -101,7 +101,16 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await signIn(p);
       await reach(p, "/account", "Account");
-      await expect(p.getByText("Claude Code on my laptop")).toBeVisible(); // the token list has loaded
+      await expect(p.getByRole("button", { name: "Revoke Claude Code on my laptop" })).toBeVisible(); // the token list has loaded
+    },
+  },
+  {
+    name: "account, new token",
+    run: async (p) => {
+      await signIn(p);
+      await p.goto("/account");
+      await p.getByRole("button", { name: "New token" }).click();
+      await expect(p.getByRole("dialog", { name: "New token" })).toBeVisible();
     },
   },
   {
@@ -109,7 +118,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
     run: async (p) => {
       await signIn(p);
       await reach(p, "/approvals", "Approvals");
-      await expect(p.getByRole("button", { name: "Approve" })).toBeVisible();
+      await expect(p.getByRole("button", { name: "Hold to delete" })).toBeVisible();
     },
   },
   {

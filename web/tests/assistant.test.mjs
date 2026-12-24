@@ -1,7 +1,8 @@
 // The assistant panel's logic (AGT-06, AGT-08, PRIV-05, SEC-06; lib/assistant.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_BODY_BYTES, newId, problem, requestBody, segments, sseParser, toolStep, trimHistory, undoTarget } from "../lib/assistant.ts";
+import { courseLine, MAX_BODY_BYTES, namedCourses, newId, plainText, problem, requestBody, segments, sseParser, toolStep, trimHistory, undoTarget } from "../lib/assistant.ts";
+import { dictionaries } from "../lib/i18n.ts";
 
 test("sseParser reassembles events split anywhere, including inside a line break", () => {
   const feed = sseParser();
@@ -75,6 +76,7 @@ test("toolStep words tool calls by what they do; unknown names get the generic s
   assert.equal(toolStep("edit_plan"), "write");
   assert.equal(toolStep("set_sharing"), "write"); // it only closes a plan: nothing to approve (ADR-017)
   assert.equal(toolStep("delete_plan"), "approval");
+  assert.equal(toolStep("decide_approval"), "write"); // your yes, given in the chat
   assert.equal(toolStep("search_courses"), "search");
   assert.equal(toolStep("constructor"), "other");
   assert.equal(toolStep("<img src=x>"), "other");
@@ -127,4 +129,33 @@ test("undoTarget: back past the assistant's newest run since the turn began, nev
   assert.equal(undoTarget(4, h([5, "web"], [4, "assistant"])), null); // the newest change isn't the assistant's
   assert.equal(undoTarget(4, h([4, "assistant"])), null); // nothing new: a request filed for approval
   assert.equal(undoTarget(4, null), null);
+});
+
+test("plainText and namedCourses: what is heard, and the courses that stand under the answer, each once", () => {
+  const text = "**Two** fit: [02105 Algorithms](/course/02105), [again](/course/02105) and [02450](/course/02450). [x](https://evil.test)";
+  assert.equal(plainText(text), "Two fit: 02105 Algorithms, again and 02450. [x](https://evil.test)");
+  assert.deepEqual(namedCourses(text), ["02105", "02450"]);
+  assert.deepEqual(namedCourses(text, 1), ["02105"]);
+  assert.deepEqual(namedCourses("02105 without a link"), []);
+});
+
+test("courseLine: one line with what is known, words only where they say something", () => {
+  const limits = [
+    { metric: "avg_grade", low_max: 7, high_min: 9, min_sample: 20, decimals: 1 },
+    { metric: "workload", low_max: 2.8, high_min: 3.6, min_sample: 20, decimals: 1 },
+  ];
+  const course = (avg, students, workload, votes, more = {}) => ({
+    ects: 7.5,
+    offered_periods: ["spring"],
+    slots: ["F5A"],
+    schedule_groups: [["F5A"]],
+    stats: { grade: { avg_grade: avg, students }, evaluations: { workload: { average: workload, votes } } },
+    ...more,
+  });
+  const line = (c, locale = "en") => courseLine(c, limits, dictionaries[locale].assistant.course, dictionaries[locale].assistant.times, locale === "da" ? "da-DK" : "en");
+  assert.equal(line(course(9.3, 100, 2.5, 100)), "7.5 ECTS, spring, Wed 8–12, average 9.3 High, light workload");
+  assert.equal(line(course(8, 100, 3, 100), "da"), "7,5 ECTS, forår, ons 8–12, gennemsnit 8,0, normal arbejdsbyrde");
+  assert.equal(line(course(9.3, 5, 2.5, 5)), "7.5 ECTS, spring, Wed 8–12, average 9.3"); // too few to say more
+  assert.equal(line(course(null, null, null, null, { offered_periods: ["jan"], slots: [], schedule_groups: [] })), "7.5 ECTS, January, 3 weeks");
+  assert.equal(line({ ects: null, offered_periods: [], slots: [], schedule_groups: [] }), "");
 });

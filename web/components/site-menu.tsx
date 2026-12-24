@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { MenuIcon, UserIcon } from "lucide-react";
+import { onAnswered } from "@/lib/approval";
 import { getMe, getWaiting } from "@/lib/me";
 import type { MenuStrings } from "./site-menu-body";
 import { readTheme, showTheme, subscribeTheme } from "./theme";
@@ -36,6 +37,7 @@ export function SiteMenu({ s, locale }: { s: MenuStrings; locale: "en" | "da" })
       if (body?.user) setWaiting(await getWaiting());
     });
   }, []);
+  useEffect(() => onAnswered(() => setWaiting((n) => Math.max(0, n - 1))), []); // the dot goes with the last answer
   // If hydration fails React renders the whole document again, which drops the theme the head script set; put it back.
   // Another tab's choice is followed here too, menu open or not.
   useLayoutEffect(() => showTheme(readTheme()), []);

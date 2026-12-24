@@ -15,10 +15,7 @@ import {
   LogOutIcon,
   type LucideIcon,
   MessageSquareIcon,
-  MonitorIcon,
-  MoonIcon,
   RefreshCwIcon,
-  SunIcon,
   UserIcon,
 } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -32,6 +29,7 @@ import { COMPARE_IN_NAV, GITHUB, inLocale } from "@/lib/nav";
 import { rememberLocale } from "./locale-switch";
 import type { Person } from "./site-menu";
 import { chooseTheme, readTheme, subscribeTheme, type Theme, THEMES } from "./theme";
+import { THEME_ICONS } from "./theme-icons";
 
 export type MenuStrings = Dict["menu"] & { menu: string; close: string; compare: string; github: string; pages: Dict["footer"]["pages"] };
 
@@ -43,7 +41,6 @@ const PAGES = [
   ["help", BookOpenIcon],
   ["privacy", LockIcon],
 ] as const;
-const THEME_ICONS: Record<Theme, LucideIcon> = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
 // Each language in its own words, whichever one the page is in.
 const LANGUAGES = [
   { to: "en", name: "English", detail: undefined },

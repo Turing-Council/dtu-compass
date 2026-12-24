@@ -2,6 +2,7 @@
 
 import { Toast } from "@base-ui/react/toast";
 import { Check } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Signal } from "@/components/signal";
 
 type Data = { kind: "done" | "problem" };
@@ -33,6 +34,7 @@ export function toast(message: { kind: "done"; text: string; action?: { label: s
  * Where the messages stand: on a computer at the bottom right, in line with the content; on a phone above the bottom bar, as
  * wide as the screen less 16 px on each side. Whatever is fixed to the bottom of the window (tab bar, compare bar) sets
  * its height as `--bottom-bar` on <html>, safe area included, and the message stands 16 px above it. `label` names the region.
+ * While a message stands there, `--toast-room` on <html> is its height: the assistant's button moves up by it.
  */
 export function Toaster({ label }: { label: string }) {
   return (
@@ -40,7 +42,7 @@ export function Toaster({ label }: { label: string }) {
       <Toast.Portal>
         <Toast.Viewport
           aria-label={label}
-          className="fixed right-4 bottom-[calc(1rem+max(var(--bottom-bar,0px),env(safe-area-inset-bottom,0px)))] left-4 z-60 flex flex-col outline-none lg:right-[max(2rem,calc((100vw-var(--container-content))/2))] lg:bottom-[max(1.5rem,calc(var(--bottom-bar,0px)+1rem))] lg:left-auto lg:max-w-120"
+          className="fixed right-4 bottom-[var(--toast-bottom,calc(1rem+max(var(--bottom-bar,0px),env(safe-area-inset-bottom,0px))))] left-4 z-60 flex flex-col outline-none lg:right-[var(--toast-right,max(2rem,calc((100vw-var(--container-content))/2)))] lg:bottom-[max(1.5rem,calc(var(--bottom-bar,0px)+1rem))] lg:left-auto lg:max-w-120"
         >
           <Messages />
         </Toast.Viewport>
@@ -51,9 +53,18 @@ export function Toaster({ label }: { label: string }) {
 
 function Messages() {
   const { toasts } = Toast.useToastManager<Data>();
+  const root = useRef<HTMLDivElement>(null);
+  const shown = toasts.some((t) => t.transitionStatus !== "ending");
+  useEffect(() => {
+    if (!shown) return;
+    const page = document.documentElement.style;
+    page.setProperty("--toast-room", `${(root.current?.offsetHeight ?? 0) + 16}px`);
+    return () => void page.removeProperty("--toast-room");
+  }, [shown, toasts]);
   return toasts.map((t) => (
     <Toast.Root
       key={t.id}
+      ref={root}
       toast={t}
       swipeDirection={["down", "right"]}
       className="absolute right-0 bottom-0 w-full rounded-[0.625rem] bg-inverse text-body text-inverse-foreground shadow-mid transition-[opacity,translate] duration-base data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:translate-y-2 data-starting-style:opacity-0 lg:w-max lg:max-w-120"

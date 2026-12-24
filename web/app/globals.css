@@ -474,24 +474,31 @@
   }
 }
 
-/* The assistant dock (components/assistant-launcher.tsx) floats above it: a page that shows the dock keeps its height
-   free at the end of the footer, so the closed dock never covers anything. */
+/* The assistant's button (components/assistant-launcher.tsx) stands in the bottom right corner, above the tab bar, whatever else is
+   fixed to the bottom (`--bottom-bar`) and a short message (`--toast-room`, components/toast.tsx). A page that has it keeps its
+   height free at the end of the footer, so the last row can scroll clear of it. */
 :root:has(#assistant-dock) {
-  --dock-room: 5.5rem;
+  --dock-room: 5rem;
 }
-
-/* Phones: the planner's bottom bar sits where the assistant's dock button would; lift the dock above it. */
-#assistant-dock {
-  bottom: var(--tab-bar);
+#assistant-dock > button {
+  bottom: calc(1rem + var(--bottom-bar, var(--tab-bar)) + var(--toast-room, 0px));
 }
 @media (width < 48rem) {
   :root:has([data-plan-bar]) {
     --dock-room: 3.5rem;
   }
   :root:has([data-plan-bar]):has(#assistant-dock) {
-    --dock-room: 9rem;
+    --bottom-bar: calc(3.5rem + var(--tab-bar));
+    --dock-room: 8.5rem;
   }
-  body:has([data-plan-bar]) #assistant-dock {
-    bottom: calc(3.5rem + var(--tab-bar));
+}
+@media (width >= 64rem) {
+  #assistant-dock > button {
+    bottom: calc(1.5rem + var(--bottom-bar, 0px) + var(--toast-room, 0px));
   }
+}
+/* While the panel is open a message stands beside it: left of it on a computer, above the sheet on a phone. */
+:root:has(#assistant-panel:not([hidden])) {
+  --toast-right: 28.75rem;
+  --toast-bottom: calc(min(40rem, 100dvh - 6rem) + 1rem);
 }

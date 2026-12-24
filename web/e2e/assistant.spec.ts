@@ -28,7 +28,7 @@ test("planner: the answer streams with only internal links, the plan reloads, an
   await page.goto("/plan");
   const launcher = page.getByRole("button", { name: "Ask the assistant" });
   await launcher.click();
-  const panel = page.getByRole("region", { name: "DTU Compass assistant" });
+  const panel = page.getByRole("region", { name: "Assistant" });
   const box = panel.getByRole("textbox", { name: "Your question" });
   await expect(box).toBeFocused();
   await box.fill("Move my course");
@@ -52,8 +52,11 @@ test("planner: the answer streams with only internal links, the plan reloads, an
 
   // The next message carries the first turn; a quota answer says so in words.
   await box.fill("[mock:429] and now?");
-  await panel.getByRole("button", { name: "Send" }).click();
-  await expect(panel.getByRole("listitem").getByText("You've used today's assistant allowance.", { exact: false })).toBeVisible();
+  await box.press("Enter");
+  await expect(box).toHaveAccessibleDescription("You've used today's questions. Everything else works as usual.");
+  await expect(box).toHaveAttribute("placeholder", "Back tomorrow");
+  await expect(box).not.toBeEditable();
+  await expect(box).toBeFocused();
   const { history } = (await sent(page, "/api/assistant/")).at(-1);
   expect(history).toEqual([
     { role: "user", content: "Move my course" },
@@ -111,7 +114,7 @@ test("the dock: a failed download can be retried; while the panel loads it keeps
   await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
 });
 
-test("the dock: a keyboard open is instant; on phones the page dims and a tap on it closes", async ({ page }) => {
+test("the button: opened by keyboard, Escape gives the focus back; on phones the page dims and a tap on it closes", async ({ page }) => {
   await signIn(page);
   await page.goto("/course/00105");
   const dock = page.locator('button[aria-controls="assistant-panel"]');
@@ -119,13 +122,14 @@ test("the dock: a keyboard open is instant; on phones the page dims and a tap on
   await page.keyboard.press("Enter");
   const box = page.getByRole("textbox", { name: "Your question" });
   await expect(box).toBeFocused();
-  expect(await page.locator("#assistant-panel").evaluate((el) => el.getAnimations().length)).toBe(0); // no grow from the dock
   await box.press("Escape");
   await expect(dock).toBeFocused();
 
   await page.setViewportSize({ width: 375, height: 700 });
   await dock.click();
-  await expect(box).toBeFocused();
+  const sheet = page.getByRole("dialog", { name: "Assistant" });
+  await expect(sheet.getByRole("heading", { name: "Assistant" })).toBeFocused(); // no keyboard over the examples
+  await expect(page.getByRole("main")).toHaveCount(0); // the page behind can't be reached
   await page.mouse.click(20, 20); // the scrim over the page
   await expect(page.locator("#assistant-panel")).toBeHidden();
   await expect(dock).toBeFocused();
@@ -137,7 +141,7 @@ test("phones: dragging the panel's header down closes it and focus returns to th
   await page.goto("/course/00105");
   const dock = page.locator('button[aria-controls="assistant-panel"]');
   await dock.click();
-  await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Assistant" })).toBeVisible();
   const header = page.locator("#assistant-panel header");
   const box = (await header.boundingBox())!;
   const at = (dy: number) => ({ pointerType: "touch", pointerId: 7, isPrimary: true, clientX: box.x + box.width / 2, clientY: box.y + 8 + dy });
@@ -146,4 +150,87 @@ test("phones: dragging the panel's header down closes it and focus returns to th
   await header.dispatchEvent("pointerup", at(120));
   await expect(page.locator("#assistant-panel")).toBeHidden();
   await expect(dock).toBeFocused();
+});
+
+const openPanel = async (page: Page, path = "/course/00105") => {
+  await signIn(page);
+  await page.goto(path);
+  await page.getByRole("button", { name: "Ask the assistant" }).click();
+  const panel = page.locator("#assistant-panel");
+  await expect(panel.getByRole("heading", { name: "Assistant" })).toBeVisible();
+  return { panel, box: panel.getByRole("textbox", { name: "Your question" }) };
+};
+
+test("the examples fit the page, and a press sends one at once", async ({ page }) => {
+  const { panel, box } = await openPanel(page);
+  await expect(panel.getByRole("button", { name: /\?$/ })).toHaveText(["Is 00105 hard?", "What do I need before 00105?", "What can I take after 00105?"]);
+  await panel.getByRole("button", { name: "Is 00105 hard?" }).click();
+  await expect(panel.getByRole("listitem").filter({ hasText: "You: Is 00105 hard?" })).toBeVisible();
+  await expect(box).toBeFocused();
+  expect((await sent(page, "/api/assistant/")).at(-1)).toEqual({ content: "Is 00105 hard?", history: [], course_code: "00105" });
+});
+
+test("a course the answer names stands under it with its numbers; one we don't have stays a link in the text", async ({ page }) => {
+  const { panel, box } = await openPanel(page);
+  await box.fill("[mock:courses]");
+  await box.press("Enter");
+  const row = panel.getByRole("link", { name: /Algorithms and Data Structures 1 \(opens in a new tab\)/ });
+  await expect(row).toHaveAttribute("href", "/course/00105");
+  await expect(row).toHaveAttribute("target", "_blank");
+  await expect(row).toContainText("7.5 ECTS, spring, Mon 13–17, Thu 8–12, average 6.8 Low, normal workload");
+  await expect(panel.getByRole("link")).toHaveCount(2);
+  await expect(panel.getByRole("link", { name: "00106 (opens in a new tab)" })).toHaveAttribute("href", "/course/00106");
+});
+
+test("Stop ends an answer; a question without an answer goes back into the field and is asked once", async ({ page }) => {
+  const { panel, box } = await openPanel(page);
+  await box.fill("[mock:slow]");
+  await box.press("Enter");
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByText("Stopped.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Send" })).toBeFocused();
+  await expect(box).toHaveValue("");
+
+  await box.fill("[mock:break]");
+  await box.press("Enter");
+  await expect(panel.getByText("The assistant couldn't answer. Try again.")).toBeVisible();
+  await expect(box).toHaveValue("[mock:break]");
+  await box.fill("And now?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.locator("strong")).toHaveText("done");
+  await expect(panel.getByText("[mock:break]")).toHaveCount(0);
+  await expect(panel.getByText("The assistant couldn't answer. Try again.")).toHaveCount(0);
+});
+
+test("signed out meanwhile: the panel asks to sign in again, without a field", async ({ page }) => {
+  const { panel, box } = await openPanel(page);
+  await page.context().clearCookies();
+  await box.fill("Hello");
+  await box.press("Enter");
+  await expect(panel.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fcourse%2F00105");
+  await expect(box).toHaveCount(0);
+  await expect(panel.getByRole("heading", { name: "Assistant" })).toBeFocused();
+});
+
+test("a deletion waits for your yes under the answer: Keep the plan, or hold", async ({ page }) => {
+  const { panel, box } = await openPanel(page, "/search");
+  const ask = async () => {
+    await box.fill("Delete my Plan B [mock:delete]");
+    await box.press("Enter");
+  };
+  const cards = panel.getByRole("article", { name: "Delete “Plan B with more robotics”" });
+  await ask();
+  await expect(cards.getByText("Asked by your assistant, just now")).toBeVisible();
+  await cards.getByRole("button", { name: "Keep the plan" }).click();
+  await expect(cards.getByText("Rejected. Nothing changed.")).toBeFocused();
+  await ask();
+  await expect(cards).toHaveCount(2); // the answered one stays as it was
+  const hold = cards.nth(1).getByRole("button", { name: "Hold to delete" });
+  await hold.click();
+  await expect(hold).toBeVisible(); // one press deletes nothing
+  await hold.focus();
+  await page.keyboard.down("Enter");
+  await expect(cards.nth(1).getByText("Approved. The plan is deleted.")).toBeFocused({ timeout: 5000 });
+  await page.keyboard.up("Enter");
+  expect((await sent(page, "/api/v1/decide_approval")).slice(-2).map((d) => d.decision)).toEqual(["reject", "approve"]);
 });

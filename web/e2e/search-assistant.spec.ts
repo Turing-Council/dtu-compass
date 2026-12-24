@@ -9,6 +9,6 @@ test("the Ask about these results link opens the assistant panel", async ({ page
   await expect(page.getByRole("button", { name: "Ask the assistant" })).toBeVisible(); // the launcher has mounted
   await page.getByRole("link", { name: "Ask about these results" }).click();
   await expect(page).toHaveURL(/\/search\?q=algorithms/); // no navigation
-  await expect(page.getByRole("region", { name: "DTU Compass assistant" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Assistant" })).toBeVisible();
   expect(await page.locator("#search-form #assistant-panel").count()).toBe(0); // the panel is outside the search form
 });

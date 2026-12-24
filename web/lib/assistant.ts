@@ -1,5 +1,10 @@
 // The assistant panel's logic (AGT-06, AGT-08, PRIV-05, SEC-06; 02-architecture §6), framework-free so node:test
-// loads it: the SSE parser, history trimming, the safe renderer's segments, error wording and the undo decision.
+// loads it: the SSE parser, history trimming, the safe renderer's segments, the courses under an answer, error wording and
+// the undo decision.
+import type { components } from "./api/schema";
+import { fill, fixed, whenParts, type WhenLabels } from "./format.ts";
+import type { Dict } from "./i18n.ts";
+import { level, type MetricLimits } from "./levels.ts";
 
 /** One server-sent event of POST /api/assistant/{conversation}/messages (backend/dtuca/api/assistant.py). */
 export type SseEvent = { event: string; data: unknown };
@@ -108,6 +113,34 @@ export function segments(text: string): Segment[] {
   return out;
 }
 
+/** The text as it is heard and read: no markup. */
+export const plainText = (text: string) => segments(text).map((g) => ("code" in g ? g.label : "bold" in g ? g.bold : g.text)).join("");
+
+/** The courses an answer names, each once, in order: they stand as rows under it. More than five would be a list to search, not an answer. */
+export const namedCourses = (text: string, most = 5): string[] => [...new Set(segments(text).flatMap((g) => ("code" in g ? [g.code] : [])))].slice(0, most);
+
+type Course = Pick<components["schemas"]["CourseOut"], "ects" | "offered_periods" | "slots" | "schedule_groups" | "stats">;
+
+/** A course in one line: "5 ECTS, spring, Fri 8–12, average 9.3 High, light workload". What isn't known is left out; "Normal" is not said of grades. */
+export function courseLine(c: Course, limits: readonly MetricLimits[], s: Dict["assistant"]["course"], times: WhenLabels, tag: string): string {
+  const { periods, time } = whenParts(c, times, true);
+  // whenParts starts a line; here it stands inside one: "spring", but "January".
+  const first = Object.values(times.periodsIn).find((p) => periods.toLowerCase().startsWith(p.toLowerCase()));
+  const grade = c.stats?.grade;
+  const work = c.stats?.evaluations.workload;
+  const high = level(limits, "avg_grade", grade?.avg_grade, grade?.students);
+  const heavy = level(limits, "workload", work?.average, work?.votes);
+  return [
+    c.ects !== null && fill(s.ects, { n: c.ects.toLocaleString(tag) }),
+    first && first + periods.slice(first.length),
+    time,
+    grade?.avg_grade != null && [fill(s.average, { n: fixed(grade.avg_grade, 1, tag) ?? "" }), high === "high" ? s.high : high === "low" ? s.low : ""].filter(Boolean).join(" "),
+    heavy && heavy !== "small_sample" && { low: s.light, normal: s.normal, high: s.heavy }[heavy],
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** Which message a failure shows: an HTTP error before the stream (status and `code`), or an SSE `error` event's `code`. */
 export type Problem = "quota" | "budget" | "busy" | "signedOut" | "off" | "tooLong" | "failed";
 export function problem(status: number, code: unknown): Problem {
@@ -141,12 +174,13 @@ const STEPS: Record<string, Step> = {
   restore_plan_version: "write",
   update_me: "write",
   set_sharing: "write", // it only closes a plan (ADR-017): nothing to approve
+  decide_approval: "write",
   delete_plan: "approval",
 };
 export const toolStep = (name: string): Step => (Object.hasOwn(STEPS, name) ? STEPS[name] : "other");
 
 /** Tools that change an account plan the planner may have open: after one succeeds, the planner reloads it. */
-export const PLAN_WRITES = new Set(["edit_plan", "restore_plan_version", "set_sharing", "delete_plan", "create_plan", "update_me"]);
+export const PLAN_WRITES = new Set(["edit_plan", "restore_plan_version", "set_sharing", "delete_plan", "create_plan", "update_me", "decide_approval"]);
 
 /**
  * "Assistant changed… · Undo" (AGT-08): the version to restore, or null when there is nothing to undo. `before`: the

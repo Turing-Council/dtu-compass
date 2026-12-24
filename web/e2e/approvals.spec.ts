@@ -9,24 +9,80 @@ const API = `http://localhost:${PORTS.api}`;
 const signIn = (page: Page) => page.context().addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
 const calls = async (page: Page): Promise<string[]> => (await page.request.get(`${API}/__calls?keep`)).json();
 
-test("approvals: the agent's request is shown as text and approving sends exactly that decision", async ({ page }) => {
+const ID = "00000000-0000-4000-8000-0000000000a1";
+const decisions = async (page: Page) => (await calls(page)).filter((c) => c.startsWith("/api/v1/decide_approval")).map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1)));
+const plan = (page: Page) => page.getByRole("article", { name: "Delete “<b>Plan B</b> with more robotics”" }); // untrusted text stays text
+
+test("approvals: a deletion needs holding; the card stays and says it is done", async ({ page }) => {
   await page.goto("/approvals");
-  await expect(page.getByText("Sign in to see the requests waiting for you.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sign in" }).last()).toHaveAttribute("href", "/api/auth/login?return_to=%2Fapprovals");
+  await expect(page.getByRole("heading", { name: "Sign in to see your approvals" })).toBeVisible();
+  await expect(page.locator("main").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fapprovals");
 
   await signIn(page);
-  await page.goto("/approvals/00000000-0000-4000-8000-0000000000a1");
-  await expect(page.getByRole("heading", { name: "Make the plan public (listed in the gallery)" })).toBeVisible();
-  await expect(page.getByText("<b>Shared</b> plan")).toBeVisible(); // untrusted text stays text
-  await expect(page.getByText("visibility=public")).toBeVisible();
-  await expect(page.getByText(/Asked by a connected agent \(oauth:claude-ai\)/)).toBeVisible();
-  await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByRole("status")).toHaveText("Approved and applied.");
-  const sent = (await calls(page)).filter((c) => c.startsWith("/api/v1/decide_approval"));
-  expect(sent.map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1)))).toEqual([{ approval_id: "00000000-0000-4000-8000-0000000000a1", decision: "approve" }]);
+  await page.goto(`/approvals/${ID}`);
+  await expect(plan(page).getByText(/^Asked by Claude, a program you connected, /)).toBeVisible();
+  await expect(plan(page).getByText("The plan and all its versions are deleted. It can't be undone.")).toBeVisible();
+  const hold = plan(page).getByRole("button", { name: "Hold to delete" });
+  await hold.click();
+  await page.waitForTimeout(300);
+  expect(await decisions(page)).toEqual([]);
+  await hold.hover();
+  await page.mouse.down();
+  await expect(plan(page).getByText("Approved. The plan is deleted.")).toBeFocused({ timeout: 5000 });
+  await page.mouse.up();
+  await expect(plan(page).getByRole("button")).toHaveCount(0);
+  expect(await decisions(page)).toEqual([{ approval_id: ID, decision: "approve" }]);
+  await expect(page.getByRole("button", { name: /1 request/ })).toBeVisible(); // the header counts one less
+});
 
-  await page.goto("/da/approvals/00000000-0000-4000-8000-00000000dead");
-  await expect(page.getByText("Anmodningen, du fulgte, er ikke længere åben: den er afgjort eller udløbet.")).toBeVisible();
+test("approvals: Keep the plan is one press; an old request to publish gets the server's own answer", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/approvals");
+  await plan(page).getByRole("button", { name: "Keep the plan" }).click();
+  await expect(plan(page).getByText("Rejected. Nothing changed.")).toBeFocused();
+  const old = page.getByRole("article", { name: "Publish “Thesis track”" });
+  await old.getByRole("button", { name: "Approve" }).click();
+  await expect(old.getByRole("alert")).toHaveText("A plan is shared only by its link now, so this old request cannot be approved.");
+  await expect(old.getByRole("button")).toHaveText(["Reject"]);
+});
+
+test("approvals: an old sign-in is asked first, nothing changes, and the way back leads to the request", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/v1/decide_approval", (r) => r.fulfill({ status: 403, json: { code: "recent_sign_in_required" } }));
+  await page.goto("/da/approvals");
+  const hold = page.getByRole("button", { name: "Hold for at slette" });
+  await hold.focus();
+  await page.keyboard.down("Enter");
+  const ask = page.getByRole("dialog", { name: "Log ind igen for at slette planen" });
+  await expect(ask).toBeVisible({ timeout: 5000 });
+  await page.keyboard.up("Enter");
+  await expect(ask.getByRole("link", { name: "Log ind igen" })).toHaveAttribute("href", `/api/auth/login?reauth=1&return_to=${encodeURIComponent(`/da/approvals/${ID}`)}`);
+  await ask.getByRole("button", { name: "Annuller" }).click();
+  await expect(hold).toBeFocused();
+});
+
+test("approvals: a failure keeps the buttons; a request answered in the chat closes here; a gone link says so", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/v1/decide_approval", (r) => r.fulfill({ status: 500, json: { code: "internal" } }));
+  await page.goto("/approvals/00000000-0000-4000-8000-00000000dead");
+  await expect(page.getByRole("status").filter({ hasText: "This request is no longer open." })).toBeVisible();
+  const keep = plan(page).getByRole("button", { name: "Keep the plan" });
+  await keep.click();
+  await expect(plan(page).getByRole("alert")).toHaveText("That didn't work, try again");
+  await page.unroute("**/api/v1/decide_approval");
+  await page.route("**/api/v1/decide_approval", (r) => r.fulfill({ status: 409, json: { code: "approval_closed" } }));
+  await keep.click();
+  await expect(plan(page).getByText("This request was already answered.")).toBeFocused();
+});
+
+test("approvals: nothing waiting; coming back to the tab asks again", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/v1/list_approvals", (r) => r.fulfill({ json: { approvals: [] } }));
+  await page.goto("/approvals");
+  await expect(page.getByRole("heading", { name: "Nothing is waiting" })).toBeVisible();
+  await page.unroute("**/api/v1/list_approvals");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(plan(page)).toBeVisible();
 });
 
 test("signed in with a local plan: import it without grades, then the grades in one batch; the local copy goes", async ({ page }) => {
