@@ -72,7 +72,10 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "compare, one course", run: (p) => reach(p, "/compare?c=00105", "Compare courses") },
   { name: "compare, unknown code", run: (p) => reach(p, "/compare?c=00105,00199", "Compare courses") },
   { name: "explore", run: (p) => p.goto("/search") },
-  { name: "explore, more like this", run: (p) => p.goto("/search?like=00105") },
+  { name: "explore, more like this", run: (p) => p.goto("/search?like=00105&like=00199&not=00110") },
+  { name: "explore, filters leave nothing", run: (p) => p.goto("/search?q=algorithms&level=MSc&period=autumn") },
+  { name: "explore, a filter that is not valid", run: (p) => p.goto("/search?q=algorithms&level=XX") },
+  { name: "explore, no similar courses now", run: (p) => p.goto("/search?like=00701") },
   {
     name: "plan, empty",
     run: async (p) => {
@@ -151,7 +154,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "course not found, year", run: (p) => reach(p, "/course/00105/2019-2020", "00105 wasn’t offered in 2019-2020") },
   { name: "course not found (da)", run: (p) => reach(p, "/da/course/00199", "Intet kursus 00199") },
   { name: "unavailable (503), course", run: (p) => reach(p, `${DOWN}/course/00105`, UNAVAILABLE) },
-  { name: "unavailable (503), search", run: (p) => reach(p, `${DOWN}/search?q=algorithms`, UNAVAILABLE) },
+  { name: "unavailable (503), search", run: (p) => reach(p, `${DOWN}/search?q=algorithms`, "We couldn’t load the courses") },
   // The home page has no error boundary: with the API down it renders in a degraded form, not the unavailable state.
   { name: "home, API down", run: (p) => reach(p, `${DOWN}/`, /./) },
   { name: "error, wrong API_URL", run: (p) => reach(p, `http://localhost:${PORTS.strayWeb}/course/00105`, UNAVAILABLE) },
@@ -194,6 +197,26 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
 
+    for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
+      test(`/search: what opens over the page, on a ${device}`, async ({ page }) => {
+        test.slow(); // four scans
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto("/search?like=00105&like=00700", { waitUntil: "networkidle" });
+        const open = async (name: string | RegExp, shown: ReturnType<Page["getByRole"]>, close = true) => {
+          await page.getByRole("button", { name }).filter({ visible: true }).first().click();
+          await expect(shown).toBeVisible();
+          await scan(page, `${name}, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
+          if (close) await page.keyboard.press("Escape");
+        };
+        await open("Add a course", page.getByRole("dialog", { name: "Add a course" }));
+        await open(/^More for/, page.getByRole("menuitem", { name: "Not this" }), false);
+        await page.getByRole("menuitem", { name: "Compare" }).click();
+        await scan(page, `compare bar, ${width} px (${scheme})`);
+        await page.goto("/search?q=algorithms", { waitUntil: "networkidle" });
+        await open(/^Sort by|^Best match/, page.getByRole("menuitemradio", { name: "Title, A to Z" }));
+        if (width < 1024) await open("Filters", page.getByRole("dialog", { name: "Filters" }));
+      });
+    }
     test("what opens over the home page", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 1200 });
       await page.goto("/");

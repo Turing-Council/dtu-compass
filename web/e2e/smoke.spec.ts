@@ -130,14 +130,14 @@ test("small samples: no average grade below 5 students; hints of one kind share 
 });
 
 test("filter changes apply right away and keep defaults out of the URL", async ({ page }) => {
-  await page.goto("/search?q=algorithms", { waitUntil: "networkidle" }); // hydrated: AutoSubmit listens
-  await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /BSc/ }).check();
+  await page.goto("/search?q=algorithms", { waitUntil: "networkidle" }); // hydrated
+  await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /Bachelor/ }).check();
   await expect(page).toHaveURL(/level=BSc/);
   await page.waitForLoadState("networkidle"); // the new page is hydrated before the next change (else it can race)
   expect(page.url()).not.toMatch(/sort=|order=/);
-  await page.getByLabel("Sort by").selectOption("title");
+  await page.getByRole("button", { name: /^Sort by/ }).filter({ visible: true }).click();
+  await page.getByRole("menuitemradio", { name: "Title, A to Z" }).click();
   await expect(page).toHaveURL(/sort=title/);
-  await expect(page.getByText("Press Search to apply filter changes.")).toBeHidden(); // <noscript> only
 });
 
 test("metric explanations open as popovers", async ({ page }) => {
@@ -260,7 +260,7 @@ test("v1 redirects: /course/xxxxx and /random go to a random course, /browse map
 test("a v1 browse link lands on a working search", async ({ page }) => {
   await page.goto("/browse?eng=language&bsc=course_type");
   await expect(page).toHaveURL(/\/search\?lang=English&level=BSc$/);
-  await expect(page.getByRole("heading", { level: 2, name: /courses?$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /courses?$/ })).toBeVisible();
 });
 
 test("security headers are set", async ({ request }) => {
@@ -390,23 +390,23 @@ test.describe("without JavaScript", () => {
 
   test("the search form filters through the URL", async ({ page }) => {
     await page.goto("/search");
-    await page.getByRole("searchbox", { name: "What are you looking for?" }).fill("algorithms");
-    await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /BSc/ }).check();
+    await page.getByRole("searchbox", { name: "Search courses" }).fill("algorithms");
+    await page.getByRole("group", { name: "Level" }).getByRole("checkbox", { name: /Bachelor/ }).check();
     await page.getByRole("button", { name: "Search", exact: true }).click();
 
     await expect(page).toHaveURL(/q=algorithms/);
     await expect(page).toHaveURL(/level=BSc/);
     await expect(page.getByRole("heading", { name: "2 courses" })).toBeVisible();
 
-    await page.getByRole("link", { name: /Level: BSc/ }).click();
+    await page.getByRole("link", { name: "Remove Bachelor (BSc)" }).click();
     await expect(page).not.toHaveURL(/level=BSc/);
     await expect(page).toHaveURL(/q=algorithms/);
   });
 
   test("zero results offer a way out", async ({ page }) => {
     await page.goto("/search?q=algorithms&level=MSc");
-    await expect(page.getByText("No courses match all of these.")).toBeVisible();
-    await page.getByRole("link", { name: "Remove Level: MSc" }).click();
+    await expect(page.getByText("No course matches all of this")).toBeVisible();
+    await page.getByRole("link", { name: "Without Master (MSc): 2 courses" }).click();
     await expect(page.getByRole("heading", { name: "2 courses" })).toBeVisible();
   });
 });

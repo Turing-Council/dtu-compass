@@ -13,7 +13,7 @@ import { countText, fill } from "@/lib/format";
 import type { I18n } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
-import { sortHref } from "@/lib/sorting";
+import { sortHref } from "@/lib/search-params";
 import { homeData, type HomeData } from "./data";
 
 const COUNCIL = "Turing Council";
@@ -155,7 +155,7 @@ function MostTaken({ i18n, data }: { i18n: I18n; data: HomeData }) {
                   transitionName
                   corner={
                     <>
-                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} s={t.courseMenu} closeLabel={t.filterMenus.close} base={parts.base} />
+                      <CourseMenu code={c.code} title={hitTitle(c, i18n.locale)} official={`https://kurser.dtu.dk/course/${c.academic_year}/${c.code}`} periods={c.offered_periods} s={t.courseMenu} closeLabel={t.filterMenus.close} locale={i18n.locale} base={parts.base} />
                       <SaveButton code={c.code} labels={{ save: parts.save, saveProblem: parts.saveProblem }} />
                     </>
                   }

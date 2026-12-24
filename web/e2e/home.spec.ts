@@ -20,7 +20,7 @@ test("the courses most students take, as the server sorts them; four, six or eig
   await expect(cards(page)).toHaveCount(4);
   await expect(page.getByText(/^Showing 4 of/)).toBeVisible();
   await page.getByRole("link", { name: /^Show all \d+ courses$/ }).click();
-  await expect(page).toHaveURL(/\/search\?sort=students_per_term&order=desc$/);
+  await expect(page).toHaveURL(/\/search$/);
 });
 
 test("results come while you type; the needle's card gives way, arrows and Enter open a course, Esc clears and closes", async ({ page }) => {
@@ -115,6 +115,11 @@ test("sort and course menu: real addresses, and a saved course stays saved after
   await expect(page.getByRole("menuitem", { name: "Highest average" })).toHaveAttribute("href", "/search?sort=avg_grade&order=desc");
   await page.keyboard.press("Escape");
   const first = cards(page).first();
+  await first.getByRole("button", { name: /^More for/ }).click();
+  await page.getByRole("menuitem", { name: "Add to plan…" }).click();
+  const planned = () => page.evaluate(() => JSON.parse(localStorage.getItem("plans") ?? "{}").plans?.length ?? 0);
+  await expect.poll(planned).toBe(1);
+  await expect(page.getByText(/ is in My plan, /)).toBeVisible();
   await first.getByRole("button", { name: /^More for/ }).click();
   await expect(page.getByRole("menuitem", { name: "Open on kurser.dtu.dk" })).toHaveAttribute("target", "_blank");
   await page.getByRole("menuitem", { name: "Save", exact: true }).click();

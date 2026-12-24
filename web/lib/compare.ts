@@ -31,3 +31,39 @@ export function readTray(raw: string | null): string[] {
     return [];
   }
 }
+
+export const COMPARE_KEY = "compare";
+const listeners = new Set<() => void>();
+
+/** The tray in this browser as stored text, or null when the browser does not let us read. */
+export function readCompareHere(): string | null {
+  try {
+    return localStorage.getItem(COMPARE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps the tray in this browser, and everything on the page that shows it follows. False when the browser did not keep it. */
+export function setCompareHere(codes: readonly string[]): boolean {
+  try {
+    localStorage.setItem(COMPARE_KEY, JSON.stringify(codes));
+  } catch {
+    return false;
+  }
+  for (const f of listeners) f();
+  return true;
+}
+
+/** Calls `changed` after a change here or in another tab. */
+export function subscribeCompare(changed: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === COMPARE_KEY || e.key === null) changed();
+  };
+  listeners.add(changed);
+  addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(changed);
+    removeEventListener("storage", onStorage);
+  };
+}

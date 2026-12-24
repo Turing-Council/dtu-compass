@@ -1,11 +1,9 @@
 // Explore page helpers (I-4: SRCH-01/07, REC-01/04, UX-05). Pure: no framework imports, tested in tests/explore.test.mjs.
-import { type SearchState, urlKey } from "./search-params.ts";
+import { NUMBERS, type SearchState, urlKey } from "./search-params.ts";
 
 /** A parse_search_intent chip as the page uses it: the filter field, its value, and the words it came from. */
 export type IntentChip = { field: string; value: string; text: string };
 export type Pair = [key: string, value: string];
-
-const SINGLE_KEYS = new Set(["ects_min", "ects_max", "rating_min", "workload_max"]);
 
 /**
  * The URL state after the intent box was read again: the filters the previous text produced (`fromText`) come off, the
@@ -25,7 +23,7 @@ export function applyIntent(state: SearchState, fromText: Pair[], parsed: { quer
     if (!key) continue;
     const value = String(chip.value);
     if (next[key]?.includes(value)) continue; // already set by hand: not the text's to remove later
-    next[key] = SINGLE_KEYS.has(key) ? [value] : [...(next[key] ?? []), value];
+    next[key] = key in NUMBERS ? [value] : [...(next[key] ?? []), value];
     added.push([key, value]);
   }
   if (parsed.query?.trim()) next.q = [parsed.query.trim()];
@@ -69,6 +67,19 @@ export function withBasketCode(raw: string | null, code: string): string | null 
   }
   const basket = Array.isArray(saved.basket) ? saved.basket.filter((c) => CODE.test((c as { code?: unknown })?.code as string)) : [];
   return JSON.stringify({ ...saved, basket: [...basket, { code, title: null }] });
+}
+
+/** The stored JSON with exactly these courses on the list (known titles and other fields kept). */
+export function withBasket(raw: string | null, codes: readonly string[]): string {
+  let saved: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(raw ?? "null");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) saved = parsed as Record<string, unknown>;
+  } catch {
+    // unreadable: a new list
+  }
+  const old = (Array.isArray(saved.basket) ? saved.basket : []) as ({ code?: unknown; title?: unknown } | null)[];
+  return JSON.stringify({ ...saved, basket: codes.map((code) => ({ code, title: old.find((c) => c?.code === code)?.title ?? null })) });
 }
 
 /** One machine-readable reason from search_courses / recommend_courses (`reasons[]`). */

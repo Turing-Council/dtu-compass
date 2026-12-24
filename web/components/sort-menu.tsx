@@ -1,6 +1,7 @@
 "use client";
 
 import { Chip } from "@/components/chip";
+import { sortName } from "@/lib/search-filters";
 import type { SortMenuProps } from "./sort-menu-body";
 import { useLater } from "./use-later";
 
@@ -10,10 +11,11 @@ const load = () => import("./sort-menu-body");
 export function SortMenu(props: SortMenuProps) {
   const menu = useLater(load);
   if (menu.Part) return <menu.Part {...props} />;
+  const now = sortName(props.sort, !!props.reversed, props.s.names);
   return (
     <>
-      <Chip kind="choose" aria-haspopup="menu" aria-label={`${props.s.by} ${props.s.names[props.sort][props.reversed ? 1 : 0]}`} {...menu.button}>
-        {props.s.names[props.sort][props.reversed ? 1 : 0]}
+      <Chip kind="choose" aria-haspopup="menu" aria-label={`${props.s.by} ${now}`} {...menu.button}>
+        {now}
       </Chip>
       {menu.problem}
     </>
