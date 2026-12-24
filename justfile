@@ -76,8 +76,9 @@ typecheck-backend:
 typecheck-web:
     cd web && pnpm typecheck
 
+# One process per core, each with its own copy of the test database (backend/tests/conftest.py).
 test-backend:
-    cd backend && uv run --locked pytest --cov=dtuca --cov-report=
+    cd backend && uv run --locked pytest -n auto --dist worksteal --cov=dtuca --cov-report=
 
 # OPS-02: domain/ keeps >= 90% coverage (passes while it is empty). Run after test-backend.
 test-domain-cov: test-backend
@@ -119,7 +120,12 @@ gen-client:
 smoke base_url:
     scripts/smoke.sh "{{base_url}}"
 
-# Smoke test of the standalone server (as shipped) against a mock API serving fixtures (needs `just build-web` first).
-test-web-e2e:
+# Smoke test of the standalone server (as shipped) against a mock API serving fixtures (needs `just build-web` first). Arguments go to Playwright: `just test-web-e2e e2e/plan.spec.ts`, `just test-web-e2e --last-failed`.
+test-web-e2e *args:
     cd web && cp -R .next/static .next/standalone/.next/ && cp -R public .next/standalone/
-    cd web && pnpm exec playwright install ${CI:+--with-deps} chromium && pnpm exec playwright test
+    cd web && pnpm exec playwright install ${CI:+--only-shell} chromium && pnpm exec playwright test {{args}}
+
+# One of `parts` equal parts of the browser tests, counted from 0, as CI runs them. They are dealt out one by one: the slow ones stand next to each other.
+test-web-e2e-part part parts:
+    cd web && pnpm exec playwright test --list | grep " › " | awk 'NR % {{parts}} == {{part}}' > .next/e2e-part.txt
+    just test-web-e2e --test-list=.next/e2e-part.txt
