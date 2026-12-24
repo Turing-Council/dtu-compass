@@ -618,6 +618,17 @@
             "description": "The terms of filter.fits_terms this course fits (a plan is needed); null when the filter did not ask.",
             "title": "Fits Terms"
           },
+          "grade_counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GradeCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Students per grade over all terms, without the hidden ones. Only with include=['grade_counts'], and only when there are grades."
+          },
           "grade_state": {
             "$ref": "#/components/schemas/GradeState"
           },
@@ -3689,7 +3700,7 @@
       },
       "GradeCountsOut": {
         "additionalProperties": false,
-        "description": "Students per grade in one term; JSON keys are the grade labels.",
+        "description": "Students per grade; JSON keys are the grade labels.",
         "properties": {
           "-3": {
             "title": "-3",
@@ -5992,6 +6003,16 @@
             "$ref": "#/components/schemas/CourseFilter",
             "description": "The same filter as search_courses; unset or empty means no restriction. `fits_terms` and `prereqs_met` also need a plan (plan_json, plan_link or plan_id)."
           },
+          "include": {
+            "description": "grade_counts: per item, how many students got each grade over all terms.",
+            "items": {
+              "const": "grade_counts",
+              "type": "string"
+            },
+            "maxItems": 1,
+            "title": "Include",
+            "type": "array"
+          },
           "interests_text": {
             "anyOf": [
               {
@@ -6250,6 +6271,17 @@
             ],
             "description": "The terms of filter.fits_terms this course fits (a plan is needed); null when the filter did not ask.",
             "title": "Fits Terms"
+          },
+          "grade_counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GradeCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Students per grade over all terms, without the hidden ones. Only with include=['grade_counts'], and only when there are grades."
           },
           "grade_state": {
             "$ref": "#/components/schemas/GradeState"
@@ -6741,15 +6773,16 @@
             "description": "Facets, ranges and exclusions; unset or empty means no restriction. `fits_terms` and `prereqs_met` also need a plan (plan_json, plan_link or plan_id)."
           },
           "include": {
-            "description": "facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set.",
+            "description": "facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set. grade_counts: per item, how many students got each grade over all terms.",
             "items": {
               "enum": [
                 "facet_counts",
-                "summary_stats"
+                "summary_stats",
+                "grade_counts"
               ],
               "type": "string"
             },
-            "maxItems": 2,
+            "maxItems": 3,
             "title": "Include",
             "type": "array"
           },
@@ -10790,20 +10823,21 @@
             }
           },
           {
-            "description": "facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set.",
+            "description": "facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set. grade_counts: per item, how many students got each grade over all terms.",
             "in": "query",
             "name": "include",
             "required": false,
             "schema": {
-              "description": "facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set.",
+              "description": "facet_counts: per filter field, how many courses match each value given the other filters. summary_stats: mean/median/min/max of rating, workload, avg_grade and fail_pct over the whole result set. grade_counts: per item, how many students got each grade over all terms.",
               "items": {
                 "enum": [
                   "facet_counts",
-                  "summary_stats"
+                  "summary_stats",
+                  "grade_counts"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "title": "Include",
               "type": "array"
             }

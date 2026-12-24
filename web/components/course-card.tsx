@@ -46,7 +46,7 @@ export function basedOn(n: number | null | undefined, unit: Unit, labels: PartLa
  */
 export function CourseCard({
   c,
-  counts,
+  counts = c.grade_counts,
   limits,
   minStudents,
   labels,
@@ -56,8 +56,9 @@ export function CourseCard({
   foot,
   transitionName = false,
 }: {
+  /** With `include: ["grade_counts"]` the search and the recommendations send the grades for the small bars too. */
   c: CourseHit;
-  /** Students per grade, for the small bars. Without them the numbers stand alone. */
+  /** Students per grade, when they come from somewhere else. Without any the numbers stand alone. */
   counts?: GradeCounts | null;
   /** `get_dataset_info().metric_limits`. */
   limits: readonly MetricLimits[];
