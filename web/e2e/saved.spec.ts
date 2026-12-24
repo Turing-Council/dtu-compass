@@ -84,7 +84,7 @@ test.describe("computer", () => {
 
     await main(page).getByRole("button", { name: "More for 00105" }).click();
     await page.getByRole("menuitemradio", { name: "In the compare bar" }).click(); // a second press takes it out
-    await expect(tray.getByRole("link", { name: "Compare 1 course" })).toBeVisible();
+    await expect(tray.getByRole("button", { name: "Compare", exact: true })).toHaveAttribute("aria-disabled", "true"); // one is no comparison
     await menu("00101", "Remove from saved");
     await expect(titles(page)).toHaveText([ALGORITHMS]);
     await page.getByRole("button", { name: "Undo" }).click();
