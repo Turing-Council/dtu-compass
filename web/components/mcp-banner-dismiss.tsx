@@ -14,6 +14,8 @@ export function McpBannerDismiss({ label }: { label: string }) {
         try {
           localStorage.setItem(MCP_BANNER_KEY, "off");
         } catch {}
+        // The cross is gone with the bar: the focus goes on where the page begins.
+        document.getElementById("main")?.focus({ preventScroll: true });
       }}
       className="tactile-sm hit-pad flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground"
     >

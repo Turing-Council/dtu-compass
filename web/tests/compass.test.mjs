@@ -108,6 +108,51 @@ test("a name that does not fit on the ring is left out, its number stays", () =>
   assert.ok(texts.includes("01") && texts.includes("Compute"));
 });
 
+/** The corners of a path, curves in eight pieces. */
+function corners(path) {
+  const out = [];
+  for (let i = 0; i < path.length; ) {
+    const op = path[i++];
+    if (op < 2) out.push([path[i++], path[i++]]);
+    else if (op === 2) {
+      const [a, b, c, d, x, y] = path.slice(i, (i += 6));
+      const [p, q] = out.at(-1);
+      for (let s = 1; s <= 8; s++) {
+        const [u, v] = [s / 8, 1 - s / 8];
+        out.push([v ** 3 * p + 3 * v * v * u * a + 3 * v * u * u * c + u ** 3 * x, v ** 3 * q + 3 * v * v * u * b + 3 * v * u * u * d + u ** 3 * y]);
+      }
+    }
+  }
+  return out;
+}
+const within = ([x, y], poly) => poly.reduce((odd, [ax, ay], i) => {
+  const [bx, by] = poly.at(i - 1);
+  return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd;
+}, false);
+
+test("no half of a ring is drawn over the letters of a name", () => {
+  const names = { "01": "Maths", 10: "Physics", 12: "Environment", 22: "Health", 23: "Food", 25: "Aqua", 26: "Chemistry", 27: "Bio", 28: "Chem Eng", 30: "Space", 34: "Electro", 41: "Civil & Mech", 42: "Management", 46: "Wind", 47: "Energy", 62: "Engineering Tech" };
+  const some = (department_code, d, n) => Array.from({ length: n }, (_, i) => ({ code: String(d * 500 + i).padStart(5, "0"), department_code, workload: 3, votes: 40 }));
+  // The larger the first part (KU, no name), the further all names move along the ring: each of them passes the seam.
+  for (let first = 0; first < 450; first += 25) {
+    const many = [...some("KU", 99, first), ...Object.keys(names).flatMap((code, d) => some(code, d, 60))];
+    const full = compassLayout(unpackCourses(packCourses(many, limits)), [{ code: "KU", name: null }, ...Object.entries(names).map(([code, name]) => ({ code, name }))], limits);
+    const scene = compassScene(full, stillView(full, "desktop", null));
+    // The faces of the rings: outer behind, inner behind, inner in front, outer in front. The needle's pivot is small.
+    const wide = (m) => Math.max(...corners(m.path).map(([x]) => x)) - Math.min(...corners(m.path).map(([x]) => x)) > 100;
+    const faces = scene.marks.filter((m) => m.kind === "path" && m.fill === "card" && !m.line && wide(m));
+    assert.equal(faces.length, 4);
+    const front = corners(faces[2].path);
+    const texts = marks(scene, "text").filter((m) => Object.values(names).includes(m.text));
+    assert.ok(texts.length > 8);
+    for (const t of texts) {
+      if (scene.marks.indexOf(t) > scene.marks.indexOf(faces[2])) continue;
+      const half = (t.text.length * 0.5 * t.size) / 2;
+      for (const x of [-half, -half / 2, 0, half / 2, half]) assert.ok(!within([t.m[0] * x + t.m[4], t.m[1] * x + t.m[5]], front), `${t.text} is under the ring, first part ${first}`);
+    }
+  }
+});
+
 test("pointing at a dot finds its course, in every pose", () => {
   const rest = restTilt("desktop");
   for (const [x, y] of [[320, 289], [460, 200], [150, 420]]) {

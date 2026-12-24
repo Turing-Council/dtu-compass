@@ -2,7 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
-import { useInViewOnce } from "@/components/motion/use-in-view-once";
+import { DegreeParts } from "@/components/plan/degree-parts";
 import { ProgrammeRing } from "@/components/programme-ring";
 import { ects } from "@/lib/format";
 import { ordinal } from "@/lib/plan";
@@ -70,9 +70,6 @@ export function ProgressCard({ s, locale, req, items, onAdd }: { s: S; locale: "
   const [reqOpen, setReqOpen] = useState(roomy);
   const { titles, add } = useProgrammeCourses(req, reqOpen, onAdd);
   const planned = req.categories.reduce((a, c) => a + c.planned_ects, 0);
-  // The ring wipes in clockwise the first time it scrolls into view (or is unfolded on a phone); never on a data change.
-  // Keyed by programme and intake: the planner doesn't pass the plan's id here.
-  const [ring, wipe] = useInViewOnce<HTMLDivElement>(`ring:${req.programme}:${req.intake}`);
 
   return (
     <section aria-labelledby={`${id}-h`} className="glass mt-6 rounded-lg border p-5 max-md:p-4">
@@ -92,8 +89,9 @@ export function ProgressCard({ s, locale, req, items, onAdd }: { s: S; locale: "
         </button>
       </h2>
       <div id={`${id}-body`} className={`${open ? "flex" : "hidden"} mt-4 flex-col gap-6`}>
-        <div ref={ring}>
-          <ProgrammeRing req={req} s={s} locale={locale} wipe={wipe} />
+        <div className="flex items-center gap-4 lg:gap-8">
+          <ProgrammeRing rules={req} planned={planned} passed={req.categories.reduce((a, c) => a + c.passed_ects, 0)} total={req.total_ects} s={s} locale={locale} />
+          <DegreeParts rules={req} s={s} locale={locale} />
         </div>
         <details open={reqOpen} onToggle={(e) => setReqOpen(e.currentTarget.open)}>
           <summary className="cursor-pointer py-1 text-caption text-link underline underline-offset-4 max-md:min-h-11 max-md:py-2.5 pointer-coarse:min-h-11">{s.prog_requirements}</summary>

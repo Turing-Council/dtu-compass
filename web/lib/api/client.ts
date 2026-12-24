@@ -70,6 +70,8 @@ export const api = {
   datasetInfo: cache(() => unwrap(client.GET("/api/v1/get_dataset_info"))),
   // Opt-in (about 2k tokens): only /methodology renders them.
   datasetFormulas: cache(() => unwrap(client.GET("/api/v1/get_dataset_info", { params: { query: { include: ["formulas"] } } }))),
+  // Opt-in (more than a thousand entries): only the home page's compass draws them all.
+  datasetWorkloads: () => unwrap(client.GET("/api/v1/get_dataset_info", { params: { query: { include: ["workloads"] } } })),
 };
 
 /**

@@ -22,6 +22,7 @@
 import { createServer } from "node:http";
 import { deflateSync, inflateSync } from "node:zlib";
 import type { components } from "../lib/api/schema";
+import { sumGrades } from "../lib/grades.ts";
 import { addTerms, ordinal, period, semesterOf, spanTerms } from "../lib/plan.ts";
 import { intakeOf } from "../lib/programme.ts";
 import { COURSES, CSE, DATA_AS_OF, DATASET, TEMPLATE, TOOLS } from "./fixtures.ts";
@@ -112,6 +113,8 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
   const min = p.get("ects_min"), max = p.get("ects_max");
   items = items.filter((h) => (min === null || (h.ects ?? 0) >= Number(min)) && (max === null || (h.ects ?? 0) <= Number(max)));
   items = items.filter((h) => !h.slots.some((s) => p.getAll("exclude_days").some((d) => SLOT_DAY[s.slice(1)] === DAYS[d])));
+  // As the API: a course goes when one of its slots is left out ("Day and time" sends every time that was not chosen).
+  items = items.filter((h) => !h.slots.some((x) => p.getAll("exclude_slots").includes(x)));
   // Explore (I-4): rating / workload / votes bounds, best_value (rating − workload, as a stand-in for the z-scores) and
   // `reasons` for what was asked; study_lines keeps everything (the fixtures have no study-line tags) and says so.
   const ratingMin = p.get("rating_min"), workloadMax = p.get("workload_max"), minVotes = p.get("min_votes");
@@ -152,7 +155,7 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     release_id: 1,
     data_as_of: DATA_AS_OF,
     total: items.length,
-    items: items.slice(start, start + limit),
+    items: items.slice(start, start + limit).map((h) => (p.getAll("include").includes("grade_counts") ? { ...h, grade_counts: sumGrades((info(h.code)?.stats?.history ?? []).map((t) => t.grade_counts)) as S["GradeCountsOut"] | null } : h)),
     next_cursor: start + limit < items.length ? String(start + limit) : null,
     semantic: false,
     facet_counts: p.getAll("include").includes("facet_counts") ? facet_counts : null,
@@ -621,7 +624,11 @@ createServer(async (req, res) => {
   if (url.pathname === "/api/v1/get_dataset_info") {
     // Formulas are opt-in (include=formulas), like the real tool.
     const formulas = DATASET.formulas?.map((f) => ({ ...f, thresholds: f.thresholds.map((t) => ({ ...t, value: thresholdOverrides[t.name] ?? t.value })) }));
-    const info = { ...DATASET, release_id: release };
+    // The workload of every current course, for the compass (include=workloads).
+    const workloads = COURSES.filter((c) => !c.discontinued && c.stats?.evaluations.workload.average != null)
+      .map((c) => ({ code: c.code, title_en: c.title_en, title_da: c.title_da, department_code: c.department_code, workload: c.stats!.evaluations.workload.average!, avg_grade: c.stats!.grade.avg_grade, votes: c.stats!.evaluations.workload.votes }))
+      .sort((a, b) => a.code.localeCompare(b.code));
+    const info = { ...DATASET, release_id: release, ...(url.searchParams.getAll("include").includes("workloads") ? { workloads } : {}) };
     return send(200, url.searchParams.getAll("include").includes("formulas") ? { ...info, formulas } : { ...info, formulas: [] });
   }
   if (url.pathname === "/api/v1/report_data_issue") {

@@ -37,8 +37,8 @@ export type Requirements = {
 /** A course's state in the plan, by code; a code that is not a key is not in the plan. */
 export type CodeStatus = Record<string, "passed" | "planned">;
 
-/** DTU's diagram order (ADR-014). */
-export const RING_ORDER: CategoryKind[] = ["programme", "thesis", "elective", "foundation"];
+/** The order of the parts of a degree, in the ring (clockwise from 12 o'clock) and in every list. */
+export const RING_ORDER: CategoryKind[] = ["programme", "foundation", "elective", "thesis"];
 
 /** Lists longer than this fold away behind a disclosure and get a filter box. */
 export const FOLD_AFTER = 8;
@@ -93,16 +93,20 @@ export function categoryName(s: Strings, c: CategoryProgress) {
 
 export const ringCategories = (r: Requirements) => RING_ORDER.flatMap((k) => r.categories.filter((c) => c.kind === k));
 
-/** The ring's `aria-label`: totals first, then each category. */
-export function ringSummary(s: Strings, r: Requirements, locale: string) {
-  const parts = ringCategories(r).map((c) => say(s, "prog_ariaPart", { name: categoryName(s, c), planned: ects(c.planned_ects, locale), required: ects(c.required_ects, locale) }));
-  return say(s, "prog_aria", {
-    name: r.programme_name,
-    planned: ects(sum(r.categories.map((c) => c.planned_ects)), locale),
-    total: ects(r.total_ects, locale),
-    passed: ects(sum(r.categories.map((c) => c.passed_ects)), locale),
-    parts: parts.join("; "),
-  });
+/** The ring's name for a screen reader: the sum first, then each part. `status` false: a plan that does not say what is passed. */
+export function ringSummary(s: Strings, r: { rules: Requirements | null; planned: number; passed: number; total: number | null; status?: boolean }, locale: string) {
+  const n = (v: number) => ects(v, locale);
+  const sumText = r.total === null ? `${n(r.planned)} ${s.ectsPlanned}.` : say(s, r.status === false ? "ringAriaPlain" : "ringAria", { planned: n(r.planned), total: n(r.total), passed: n(r.passed) });
+  const parts = r.rules ? ringCategories(r.rules).map((c) => say(s, "ringAriaPart", { name: s[`part_${c.kind}`], planned: n(c.planned_ects), required: n(c.required_ects) })) : [];
+  return [sumText, ...parts].join(" ");
+}
+
+/** How far a part of the degree is, in a few words: "All planned", "42.5 of 50 planned", "30 ECTS left, free choice". */
+export function partState(s: Strings, c: CategoryProgress, locale: string, status = true): string {
+  if (status && c.passed_ects >= c.required_ects) return s.allPassed;
+  if (c.planned_ects >= c.required_ects) return s.allPlanned;
+  if (c.planned_ects > 0) return say(s, "partPlanned", { n: ects(c.planned_ects, locale), total: ects(c.required_ects, locale) });
+  return say(s, c.kind === "elective" ? "freeChoice" : "ectsLeft", { n: ects(c.required_ects, locale) });
 }
 
 export type Arc = { kind: CategoryKind; start: number; end: number; plannedEnd: number; passedEnd: number };
