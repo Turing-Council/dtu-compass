@@ -49,7 +49,10 @@ export function HeaderStart({ children, prefix, back, names }: { children: React
           <span className="truncate">{names[up]}</span>
         </a>
       )}
-      <div className={up ? "max-lg:hidden" : "contents"}>{children}</div>
+      {/* The box behind the Beta tag is in here. The header stays when a link in it opens a page, so the box is closed by hand. */}
+      <div className={up ? "max-lg:hidden" : "contents"} onClick={(e) => (e.target as Element).closest("a")?.closest<HTMLElement>("[popover]")?.hidePopover()}>
+        {children}
+      </div>
     </>
   );
 }

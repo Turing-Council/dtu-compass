@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 import { ApiError, getThresholds, lookupCourse } from "@/lib/api/client";
+import { BETA, BETA_PLATE } from "@/lib/beta";
 import { BRAND, MARK } from "@/lib/brand";
 import { shareFacts, shareNumbers } from "@/lib/share-image";
 
@@ -45,6 +46,17 @@ export default async function Image({ params }: { params: Promise<{ code: string
               <span style={{ fontWeight: 300 }}>DTU</span>
               <span>Compass</span>
             </div>
+            {BETA && (
+              <div style={{ display: "flex", justifyContent: "center", position: "relative", marginLeft: 5, width: BETA_PLATE.w * 1.4, height: BETA_PLATE.h * 1.4 }}>
+                <svg width={BETA_PLATE.w * 1.4} height={BETA_PLATE.h * 1.4} viewBox={`0 0 ${BETA_PLATE.w} ${BETA_PLATE.h}`} style={{ position: "absolute", left: 0, top: 0 }}>
+                  <path d={BETA_PLATE.short} stroke={BRAND.inkSoft} />
+                  <path d={BETA_PLATE.long} stroke={BRAND.ink} />
+                  <path d={BETA_PLATE.plate} fill="none" stroke={BRAND.ink} />
+                  <path d={BETA_PLATE.mark} fill={BRAND.red} />
+                </svg>
+                <div style={{ marginTop: 14, fontSize: BETA_PLATE.word.size * 1.4, lineHeight: "23px" }}>Beta</div>
+              </div>
+            )}
           </div>
         </div>
         {/* lineClamp works on display: block only */}

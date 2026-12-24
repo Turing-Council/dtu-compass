@@ -44,6 +44,14 @@ const en = {
     switchText: "DA",
     switchLabel: "Dansk: dette site på dansk",
   },
+  beta: {
+    // The tag beside the logo and the box it opens (components/beta-tag.tsx).
+    tag: "Beta",
+    ask: "Beta, what does that mean?", // starts with the word you see
+    title: "This is a beta",
+    text: "DTU Compass is new and we are still testing it. Numbers and degree rules can be wrong, so check important choices with DTU.",
+    more: "What beta means for you",
+  },
   searchWindow: {
     // The search window and the panel under the home page's field (components/search-panel.tsx). `{x}` is filled in there.
     title: "Search courses",
@@ -2060,6 +2068,16 @@ const en = {
       { id: "assistant", title: "6. Ask the assistant", paras: ["Sign in, then choose “Ask the assistant” at the bottom of a course page, a search or the planner. It answers from the data in DTU Compass, and it can change your plan when you ask. Its answers can be wrong."], link: ["/privacy#assistant", "What the assistant can see"] },
       { id: "connect", title: "7. Connect your own AI", paras: ["Add DTU Compass to Claude, ChatGPT, Cursor or VS Code, and your assistant can look up courses for you. If you connect your account, it can also see and change your plans."], link: ["/connect", "Connect your AI"] },
     ] as Section[],
+    beta: {
+      id: "beta",
+      title: "What beta means for you",
+      paras: [
+        "DTU Compass is new and we are still testing it. A number can be wrong, a degree rule can be wrong or missing, and a page can break.",
+        "Before you sign up for courses or decide on your study plan, check times, prerequisites and the rules of your degree with DTU.",
+        "Is something wrong with a course? Open it and choose “Report a problem”. On a computer it is in the box on the right, on a phone in the … menu. For anything else, tell us on GitHub.",
+      ],
+      link: ["https://github.com/Turing-Council/dtu-compass/issues", "Report it on GitHub"],
+    } as Section,
   },
 };
 
@@ -2085,6 +2103,13 @@ const da: Words = {
     command: "Søg i kurser",
     switchText: "EN",
     switchLabel: "English: this site in English",
+  },
+  beta: {
+    tag: "Beta",
+    ask: "Beta, hvad betyder det?",
+    title: "Det her er en beta",
+    text: "DTU Compass er nyt, og vi tester det stadig. Tal og regler for uddannelser kan være forkerte, så tjek vigtige valg hos DTU.",
+    more: "Hvad beta betyder for dig",
   },
   searchWindow: {
     title: "Søg i kurser",
@@ -4052,6 +4077,16 @@ const da: Words = {
       { id: "assistant", title: "6. Spørg assistenten", paras: ["Log ind, og vælg så “Spørg assistenten” nederst på en kursusside, en søgning eller i planlæggeren. Den svarer ud fra data i DTU Compass, og den kan ændre din plan, når du beder om det. Dens svar kan være forkerte."], link: ["/privacy#assistant", "Det kan assistenten se"] },
       { id: "connect", title: "7. Forbind din egen AI", paras: ["Tilføj DTU Compass i Claude, ChatGPT, Cursor eller VS Code, så kan din assistent slå kurser op for dig. Hvis du forbinder din konto, kan den også se og ændre dine planer."], link: ["/connect", "Forbind din AI"] },
     ],
+    beta: {
+      id: "beta",
+      title: "Hvad beta betyder for dig",
+      paras: [
+        "DTU Compass er nyt, og vi tester det stadig. Et tal kan være forkert, en regel for en uddannelse kan være forkert eller mangle, og en side kan gå i stykker.",
+        "Før du tilmelder dig kurser eller lægger dig fast på din studieplan, så tjek tider, forudsætninger og reglerne for din uddannelse hos DTU.",
+        "Er der noget galt med et kursus? Åbn det, og vælg “Meld en fejl”. På en computer står det i boksen til højre, på en telefon i menuen …. Alt andet kan du skrive til os om på GitHub.",
+      ],
+      link: ["https://github.com/Turing-Council/dtu-compass/issues", "Meld det på GitHub"],
+    },
   },
 };
 
