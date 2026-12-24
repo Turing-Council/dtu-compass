@@ -48,6 +48,11 @@ export default function AddToPlan({ open, onOpenChange, button, ...shared }: Sha
   }
   const done = () => onOpenChange(false);
   const { course, s } = shared;
+  // Another tab changed the plans, and what the box says is no longer so: it closes, and the next press starts anew.
+  const past = open && ((kind === "in" && now !== "in") || (kind === "add" && !mine) || (kind === "none" && now !== "none"));
+  useEffect(() => {
+    if (past) onOpenChange(false);
+  }, [past, onOpenChange]);
 
   const title = kind === "none" ? s.noneTitle : fill(kind === "in" ? s.inTitle : s.title, { code: course.code });
   const frame: Frame = (body, footer) =>
@@ -151,16 +156,16 @@ function InPlan({ course, s, prefix, mine, plan, frame, done }: Shared & { mine:
 }
 
 /** Adds the course as one undo step, or says in words why it could not. */
-async function addTo(planId: string, code: string, term: string, s: AddStrings): Promise<{ planId: string; at: number } | string> {
+async function addTo(planId: string, code: string, term: string, s: AddStrings): Promise<{ planId: string; at: number; before: string | null } | string> {
   const { store, newer } = loadStore(browserStorage()); // the planner may have changed it in another tab
   if (newer) return s.newer;
   const at = Date.now();
   const res = addCourse(store, planId, code, term, `+ ${code} · ${termLabel(term, s.periods)}`, { id: crypto.randomUUID(), title: s.untitled, label: s.create }, at);
-  return res && (await writePlans(res.store)) ? { planId: res.planId, at } : s.failed;
+  return res && (await writePlans(res.store)) ? { planId: res.planId, at, before: store.active } : s.failed;
 }
 
-async function undoAt(planId: string, at: number, s: AddStrings) {
-  const back = takeBack(loadStore(browserStorage()).store, planId, at);
+async function undoAt(planId: string, at: number, s: AddStrings, before?: string | null) {
+  const back = takeBack(loadStore(browserStorage()).store, planId, at, before);
   if (!back || !(await writePlans(back))) toast({ kind: "problem", text: s.failedRemove });
 }
 
@@ -215,7 +220,7 @@ function Choose({ course, s, tag, mine, open, frame, done }: Shared & { mine: My
     setBusy(false);
     if (typeof res === "string") return setProblem(res);
     done();
-    toast({ kind: "done", text: fill(s.added, { code: course.code, term: termLabel(chosen.term, s.periods) }), action: { label: s.undo, onClick: () => undoAt(res.planId, res.at, s) } });
+    toast({ kind: "done", text: fill(s.added, { code: course.code, term: inside! }), action: { label: s.undo, onClick: () => undoAt(res.planId, res.at, s, res.before) } });
   }
 
   return frame(

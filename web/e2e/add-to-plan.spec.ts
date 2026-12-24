@@ -49,7 +49,7 @@ for (const size of [
       await dots(page, code).click();
       await row(page, "Add to plan…").click();
       await add.getByRole("button", { name: /^Add to Spring 2027/i }).click();
-      await expect(page.getByRole("region", { name: "Messages" }).getByText(`${code} added to Spring 2027`)).toBeVisible();
+      await expect(page.getByRole("region", { name: "Messages" }).getByText(new RegExp(`^${code} added to spring 2027$`))).toBeVisible();
       expect(await codesIn(page)).toEqual([code]);
       if (path === "/saved") await expect(page.getByRole("main").getByText("In plan")).toBeVisible();
 

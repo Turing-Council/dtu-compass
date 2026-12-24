@@ -43,9 +43,13 @@ function timeOf(key: string, days: readonly string[]): string {
   return `${days[day]} ${half === 2 ? "18–22" : HALVES[half]}`;
 }
 
-/** The store with the last change to `planId` taken back, or null when it was changed again since (then Undo would undo that). */
-export function takeBack(store: Store, planId: string, at: number): Store | null {
+/**
+ * The store with the last change to `planId` taken back, or null when it was changed again since (then Undo would undo
+ * that). `before`: the plan that was open before the change opened this one; it is opened again.
+ */
+export function takeBack(store: Store, planId: string, at: number, before?: string | null): Store | null {
   const local = store.plans.find((p) => p.id === planId);
   if (!local || local.cursor === 0 || local.versions[local.cursor].at !== at) return null;
-  return { ...store, plans: store.plans.map((p) => (p.id === planId ? undo(p) : p)) };
+  const back = before !== undefined && store.active === planId && (before === null || store.plans.some((p) => p.id === before));
+  return { ...store, active: back ? before : store.active, plans: store.plans.map((p) => (p.id === planId ? undo(p) : p)) };
 }

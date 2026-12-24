@@ -77,6 +77,17 @@ test("Undo takes back the course that was added, but nothing that came after it"
   assert.equal(takeBack(store, "p", 50), null);
 });
 
+test("Undo opens the plan again that was open before the course went into another one", () => {
+  const store = { v: 1, active: "p", plans: [plan([]), { ...plan([]), id: "q" }] };
+  const added = addCourse(store, "q", "02451", "2027-spring", "+ 02451", { id: "n", title: "", label: "" }, 50).store;
+  assert.equal(added.active, "q");
+  assert.equal(takeBack(added, "q", 50, "p").active, "p");
+  assert.equal(takeBack(added, "q", 50, null).active, null); // none was chosen: the first one is shown
+  assert.equal(takeBack(added, "q", 50).active, "q"); // Undo of "Remove from plan"
+  assert.equal(takeBack({ ...added, active: "p" }, "q", 50, null).active, "p"); // opened since by the student
+  assert.equal(takeBack({ ...added, plans: added.plans.slice(1) }, "q", 50, "p").active, "q"); // deleted since
+});
+
 test("one rule for a clash, on a course page and in the planner's Add courses", () => {
   const facts = {
     ...INFO,
