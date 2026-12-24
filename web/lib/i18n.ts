@@ -1408,7 +1408,7 @@ const da: Dict = {
     normalLong: "Normal arbejdsbyrde",
     heavyLong: "Tung arbejdsbyrde",
     smallSample: "Lille stikprøve",
-    metrics: { avg_grade: "Karaktergennemsnit", pass_pct: "Beståelsesprocent", workload: "Arbejdsbyrde", rating: "Vurdering" },
+    metrics: { avg_grade: "Karakter\u00adgennemsnit", pass_pct: "Beståelses\u00adprocent", workload: "Arbejdsbyrde", rating: "Vurdering" },
     usual: "Normalt på DTU: {n}",
     grades: ["{n} karakter", "{n} karakterer"],
     signUps: ["{n} tilmeldt", "{n} tilmeldte"],
