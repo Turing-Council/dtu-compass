@@ -274,7 +274,7 @@ test.describe("the menu of a course", () => {
     await expect(bar.getByRole("link", { name: "Compare 2 courses" })).toHaveAttribute("href", `/compare?c=${codes[0]},${codes[1]}`);
     await press(page, codes[2], "Compare");
     await press(page, codes[3], "Compare");
-    await expect(bar.getByText("Four is the most")).toBeVisible();
+    await expect(bar.getByText("Four is the most").filter({ visible: true })).toBeVisible();
     await press(page, codes[4], "Compare");
     await expect(page.getByText("You can compare 4 courses at a time. Take one out first.")).toBeVisible();
     for (const c of codes.slice(0, 4)) await bar.getByRole("button", { name: `Take ${c} out` }).click();
@@ -285,7 +285,7 @@ test.describe("the menu of a course", () => {
     await hydrated(page, "/search?q=00105");
     const more = page.getByRole("button", { name: "More for 00105" });
     await more.click();
-    await expect(page.getByRole("menuitem", { name: "Open on kurser.dtu.dk" })).toHaveAttribute("href", /kurser\.dtu\.dk\/course\/00105$/);
+    await expect(page.getByRole("menuitem", { name: "Open on kurser.dtu.dk" })).toHaveAttribute("href", /kurser\.dtu\.dk\/course\/\d{4}-\d{4}\/00105$/);
     await expect(page.getByRole("menuitem", { name: "Not this" })).toHaveCount(0); // only in a list of similar courses
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
@@ -319,6 +319,8 @@ test("a menu or window that does not load leaves the list as it is, and the next
     await expect(message).toBeVisible();
     await expect(cards(page)).toHaveCount(10);
     await message.getByRole("button", { name: "Close" }).click();
+    await expect(button).toBeFocused();
+    await page.waitForTimeout(300); // the focus asks for the file again: that is not told a second time
     await expect(message).toHaveCount(0);
   }
   await page.unroute(chunks);

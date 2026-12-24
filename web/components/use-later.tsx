@@ -32,15 +32,21 @@ export function useLater<P>(load: () => Promise<{ default: ComponentType<P> }>, 
   const open = openOn === path;
   const wasOpen = useRef(false);
   const from = useRef<Element | null>(null);
+  // Only a press is told that the file did not come. A pointer or the focus passing by is not: closing the message puts the
+  // focus back on the button, and the message would be there again.
+  const pressed = useRef(false);
 
   const bring = useCallback(
     () =>
       void load().then(
         (file) => {
+          pressed.current = false;
           setPart({ is: file.default });
           setFailed(false);
         },
         () => {
+          if (!pressed.current) return;
+          pressed.current = false;
           setFailed(true);
           setOpenOn(null);
         },
@@ -54,6 +60,7 @@ export function useLater<P>(load: () => Promise<{ default: ComponentType<P> }>, 
       from.current = document.activeElement;
       setAsked(true);
       setFailed(false);
+      pressed.current = !part;
       if (!part) bring();
     }
     setOpenOn(next ? path : null);
