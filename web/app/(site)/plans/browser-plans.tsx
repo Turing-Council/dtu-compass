@@ -58,7 +58,7 @@ export function BrowserPlans({ plans, save, s, w, locale, programmes }: Props) {
                       className="data-disabled:cursor-not-allowed data-disabled:opacity-45 data-disabled:hover:bg-field"
                     >
                       {save.busy === p.id ? s.saving : s.save}
-                      <span className="sr-only">: {name}</span>
+                      <span className="sr-only"> {name}</span>
                     </Button>
                   </div>
                 ) : (

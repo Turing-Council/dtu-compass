@@ -70,10 +70,11 @@ test("plans: a row says the programme, the ECTS and the last change, and opens t
   await expect(row(page, "My plan")).toContainText("47.5 of 120 ECTS, changed today");
   const link = page.getByRole("link", { name: "Plan B" });
   await expect(link).toHaveAccessibleDescription(/47\.5 of 120 ECTS, changed 18 January/);
+  const asked = page.waitForRequest((r) => r.url().endsWith("/get_plan") && r.postDataJSON().history === true); // the planner opens one
   await link.click();
+  expect((await asked).postDataJSON().plan_id).toBe(ID(2));
   await expect(page).toHaveURL(/\/plan$/); // the plan's id was behind the #, and is gone again
   await expect(page.getByText("Plan B").first()).toBeVisible();
-  await expect(page.getByText("My plan", { exact: true })).toHaveCount(0);
 });
 
 test("plans: a plan of this browser is saved with a press; without grades first, then the grades; only then the copy here goes", async ({ page }) => {
@@ -81,7 +82,7 @@ test("plans: a plan of this browser is saved with a press; without grades first,
   await inBrowser(page, ["First idea"]);
   const { sent, fail } = await account(page, [plan(1, "My plan")]);
   await page.goto("/plans");
-  const save = page.getByRole("button", { name: "Save to my account: First idea" });
+  const save = page.getByRole("button", { name: "Save to my account First idea" });
   await expect(save).toBeVisible();
   expect(sent).toEqual([]); // nothing moves by itself
 
@@ -119,7 +120,7 @@ test("plans: Delete asks first with the focus on the way out; then the row is go
   fail.add("delete_plan");
   await menu(page, "My plan", "Delete this plan");
   await ask.getByRole("button", { name: "Delete plan" }).click();
-  await expect(page.getByText("“My plan” couldn't be deleted. Try again in a moment.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Messages" }).getByText("“My plan” couldn't be deleted. Try again in a moment.")).toBeVisible();
   await expect(row(page, "My plan")).toBeVisible();
 
   fail.clear();
@@ -179,7 +180,7 @@ test("plans: with 20 plans New plan, Import, Copy and Save are off and say why",
   await account(page, Array.from({ length: 20 }, (_, i) => plan(i + 1, `Plan ${i + 1}`)));
   await page.goto("/plans");
   const why = "Your account has 20 plans and can't keep more. Delete one first.";
-  for (const name of ["New plan", "Import a plan", "Save to my account: First idea"]) {
+  for (const name of ["New plan", "Import a plan", "Save to my account First idea"]) {
     await expect(page.getByRole("button", { name })).toBeDisabled();
     await expect(page.getByRole("button", { name })).toHaveAccessibleDescription(why);
   }

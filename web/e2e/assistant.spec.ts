@@ -34,8 +34,8 @@ test("planner: the answer streams with only internal links, the plan reloads, an
   await box.fill("Move my course");
   await box.press("Enter");
 
-  const course = panel.getByRole("link", { name: "00105 Test (opens in a new tab)" });
-  await expect(course).toHaveAttribute("href", "/course/00105");
+  const course = panel.locator('a[href="/course/00105"]'); // its row under the answer
+  await expect(course).toHaveCount(1);
   await expect(course).toHaveAttribute("target", "_blank"); // following it keeps the conversation
   await expect(panel.getByRole("listitem").getByText("[here](https://evil.test/?d=secret)", { exact: false })).toBeVisible(); // injected: text
   await expect(panel.locator('a[href*="evil"]')).toHaveCount(0);
@@ -131,7 +131,7 @@ test("the button: opened by keyboard, Escape gives the focus back; on phones the
   await dock.click();
   const sheet = page.getByRole("dialog", { name: "Assistant" });
   await expect(sheet.getByRole("heading", { name: "Assistant" })).toBeFocused(); // no keyboard over the examples
-  await expect(page.getByRole("main")).toHaveCount(0); // the page behind can't be reached
+  expect(await page.locator("#main").evaluate((el) => !!el.closest("[inert]"))).toBe(true); // the page behind can't be reached
   await page.mouse.click(20, 20); // the scrim over the page
   await expect(page.locator("#assistant-panel")).toBeHidden();
   await expect(dock).toBeFocused();

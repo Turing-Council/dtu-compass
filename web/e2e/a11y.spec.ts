@@ -135,7 +135,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
       await signIn(p);
       await p.addInitScript(() => localStorage.setItem("plans", JSON.stringify({ v: 1, active: "a", plans: [{ id: "a", versions: [{ plan: { title: "Mine", programme: null, start_term: "2027-autumn", ects_target: 30, items: [] }, label: "x", at: 0 }], cursor: 0 }] })));
       await reach(p, "/plans", "My plans");
-      await expect(p.getByRole("button", { name: "Save to my account: Mine" })).toBeVisible();
+      await expect(p.getByRole("button", { name: "Save to my account Mine" })).toBeVisible();
       await expect(p.getByText("7.5 ECTS, changed")).toBeVisible();
     },
   },
