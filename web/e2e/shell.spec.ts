@@ -18,8 +18,10 @@ test.describe("desktop", () => {
     await expect(bar).toHaveCount(0);
     await page.goto("/");
     await expect(bar).toBeVisible();
-    await page.locator("[data-mcp-banner]").last().getByRole("button").click();
+    await page.locator("[data-mcp-banner]").last().getByRole("button").focus();
+    await page.keyboard.press("Enter");
     await expect(bar).toBeHidden();
+    await expect(page.getByRole("main")).toBeFocused(); // the cross is gone, so the focus goes on where the page begins
     await page.reload();
     await expect(bar).toBeHidden();
   });
@@ -103,6 +105,17 @@ test.describe("desktop", () => {
     await expect(button).toBeFocused();
   });
 
+  test("Tab closes the menu and stays on its button", async ({ page }) => {
+    await page.goto("/about");
+    const button = page.getByRole("button", { name: "Menu" });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: /^Sign in/ })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+
   test("a second press on the button closes the menu", async ({ page }) => {
     await page.goto("/about");
     const button = page.getByRole("button", { name: "Menu" });
@@ -110,6 +123,16 @@ test.describe("desktop", () => {
     await expect(page.getByRole("menu")).toBeVisible();
     await button.click();
     await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+
+  test("the other language opens at the same part of the page, from the header and from the menu", async ({ page }) => {
+    await page.goto("/faq?x=1#track");
+    await page.getByRole("banner").getByRole("link", { name: /^DA/ }).click();
+    await expect(page).toHaveURL(/\/da\/faq\?x=1#track$/);
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("menuitem", { name: /^Sprog/ }).click();
+    await page.getByRole("menuitemradio", { name: /^English/ }).click();
+    await expect(page).toHaveURL(/3200\/faq\?x=1#track$/);
   });
 
   test("Language in the menu opens the same page in the other language and is remembered", async ({ page }) => {
@@ -255,5 +278,65 @@ test.describe("phones", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(burger).toBeFocused();
+  });
+});
+
+// A menu or window is a file of its own. Without a connection, or after a new version of the site, it may not come.
+test.describe("a part that does not load", () => {
+  /** Files are fetched by a press only: nothing is brought early. */
+  const lazy = (page: Page) => page.addInitScript(() => Object.assign(window, { requestIdleCallback: () => 0 }));
+  const chunks = "**/_next/static/chunks/**";
+
+  for (const [what, press, opened] of [
+    ["the menu", (page: Page) => page.getByRole("button", { name: "Menu" }).click(), (page: Page) => page.getByRole("menu")],
+    ["the search window", (page: Page) => page.keyboard.press("Control+k"), (page: Page) => page.getByRole("dialog", { name: "Search courses" })],
+  ] as const)
+    test(`${what}: the page stays, a message says so, and the next press tries again`, async ({ page }) => {
+      await lazy(page);
+      await page.goto("/about");
+      const h1 = page.getByRole("main").getByRole("heading", { level: 1 });
+      await expect(h1).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.route(chunks, (r) => r.abort());
+      await press(page);
+      const message = page.getByRole("banner").getByRole("alert");
+      await expect(message).toContainText("This could not load");
+      await expect(message.getByRole("link", { name: "Reload the page" })).toBeVisible();
+      await expect(h1).toBeVisible();
+      expect(await axe(page, "header")).toEqual([]);
+      await page.unroute(chunks);
+      await press(page);
+      await expect(opened(page)).toBeVisible();
+      await expect(message).toHaveCount(0);
+    });
+
+  test("its cross closes the message and gives the focus back", async ({ page }) => {
+    await lazy(page);
+    await page.goto("/about");
+    await page.waitForLoadState("networkidle");
+    await page.route(chunks, (r) => r.abort());
+    const button = page.getByRole("button", { name: "Menu" });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const message = page.getByRole("banner").getByRole("alert");
+    await message.getByRole("button", { name: "Close" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(message).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("both are there soon after the page, so they open without a connection", async ({ page, context }) => {
+    const files = () => page.evaluate(() => performance.getEntriesByType("resource").filter((r) => r.name.includes("/_next/static/chunks/")).length);
+    await page.goto("/about");
+    const first = await files();
+    await expect.poll(files).toBeGreaterThan(first);
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog", { name: "Search courses" })).toBeVisible();
   });
 });
