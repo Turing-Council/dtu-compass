@@ -202,7 +202,7 @@ test.describe("planner", () => {
   test("a window opened from a row or from another window gives the focus back to what is still on the page (UX-04)", async ({ page }) => {
     await openPlans(page, [planOf("Master", [item("00101")], { programme: "msc-computer-science-and-engineering" })]);
     const add = page.getByRole("dialog", { name: /^Add to / });
-    const row = semester(page, A).getByRole("button", { name: "Add course", exact: true });
+    const row = semester(page, A).getByRole("button", { name: /^Add course/ });
     await row.click();
     await expect(add).toBeVisible();
     await page.keyboard.press("Escape");
