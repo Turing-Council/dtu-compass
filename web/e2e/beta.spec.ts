@@ -7,12 +7,15 @@ test.skip(!BETA, "the site is no beta any more");
 
 const tag = (page: Page) => page.getByRole("banner").getByRole("button", { name: "Beta, what does that mean?" });
 const box = (page: Page) => page.getByRole("note", { name: "This is a beta" });
-/** Presses again if the box is not there: right after a press outside closed it, a busy machine can lose the next one. */
-const open = (page: Page) =>
-  expect(async () => {
-    if (!(await box(page).isVisible())) await tag(page).click();
-    await expect(box(page)).toBeVisible({ timeout: 1000 });
-  }).toPass();
+/**
+ * One press opens the box. Then it has to stand still: Playwright forces an element that still moves on its third look to the
+ * top of the window (`scrollOptions` in its `_retryPointerAction`), so its press on the link landed on the page behind the box.
+ */
+const open = async (page: Page, button = tag(page), note = box(page)) => {
+  await button.click();
+  await expect.poll(() => note.evaluate((el) => el.matches(":popover-open") && el.getAnimations().length === 0)).toBe(true);
+  await expect(note).toBeVisible();
+};
 const shift = (page: Page) => tag(page).locator(".beta-scale").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).e);
 
 test("on Home, a course and the planner: in the header, not in the logo's link, and in the footer", async ({ page }) => {
@@ -28,9 +31,7 @@ test("on Home, a course and the planner: in the header, not in the logo's link, 
 test("the mouse opens the box, a press outside closes it, its link goes to the Help page and closes it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/about");
-  await tag(page).click();
-  await expect(box(page)).toBeVisible();
-  await expect.poll(() => box(page).evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await open(page);
   expect((await new AxeBuilder({ page }).include("header").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.mouse.click(900, 700);
   await expect(box(page)).toBeHidden();
@@ -72,8 +73,9 @@ test("the scale glides under the pointer, and stands still for people who want l
 
 test("in Danish", async ({ page }) => {
   await page.goto("/da");
-  await page.getByRole("button", { name: "Beta, hvad betyder det?" }).click();
-  await page.getByRole("note", { name: "Det her er en beta" }).getByRole("link", { name: "Hvad beta betyder for dig" }).click();
+  const note = page.getByRole("note", { name: "Det her er en beta" });
+  await open(page, page.getByRole("button", { name: "Beta, hvad betyder det?" }), note);
+  await note.getByRole("link", { name: "Hvad beta betyder for dig" }).click();
   await expect(page).toHaveURL(/\/da\/help#beta$/);
   await expect(page.getByRole("heading", { name: "Hvad beta betyder for dig" })).toBeInViewport();
 });
