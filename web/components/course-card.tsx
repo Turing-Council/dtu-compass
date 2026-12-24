@@ -29,8 +29,8 @@ export const hitTitle = (c: Pick<CourseHit, "code" | "title_en" | "title_da">, l
   ((locale === "da" ? (c.title_da ?? c.title_en) : (c.title_en ?? c.title_da)) ?? c.code).replace(/ (\S{1,3})$/, "\u00a0$1");
 
 /** "Spring · Tue 13–17 · BSc" */
-export function whenLine(c: Pick<CourseHit, "offered_periods" | "slots" | "schedule_groups" | "level">, labels: PartLabels, withLevel = true): string {
-  const { periods, time } = whenParts(c, labels);
+export function whenLine(c: Pick<CourseHit, "offered_periods" | "slots" | "schedule_groups" | "level"> & { discontinued?: boolean }, labels: PartLabels, withLevel = true): string {
+  const { periods, time } = c.discontinued ? { periods: labels.stopped, time: null } : whenParts(c, labels);
   return [periods, time, withLevel && c.level.map((l) => labels.levels[l] ?? l).join(", ")].filter(Boolean).join(" · ");
 }
 
@@ -86,7 +86,6 @@ export function CourseCard({
         {vt("code", <CourseCode code={c.code} />)}
         {c.ects != null && <span className="text-detail whitespace-nowrap text-muted-foreground tabular-nums">{ects(c.ects, labels.tag)} ECTS</span>}
         {typeof status === "string" ? status && <CardStatus>{status}</CardStatus> : status}
-        {c.discontinued && <span className="min-w-0 text-small leading-tight text-muted-foreground">{labels.stopped}</span>}
         {corner && <div className="relative z-10 ml-auto flex shrink-0 items-center">{corner}</div>}
       </div>
       <div className="flex grow flex-col gap-0.5 pr-2 lg:gap-1 lg:pt-1.5">

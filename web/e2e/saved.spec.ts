@@ -196,7 +196,7 @@ test("a course that is no longer offered says so in full on its card", async ({ 
   await page.setViewportSize({ width: 1280, height: 800 });
   await saved(page, ["00100"]);
   await open(page);
-  const note = main(page).getByText("No longer offered");
+  const note = main(page).getByText("No longer offered · BSc", { exact: true }); // in place of its old times
   await expect(note).toBeVisible();
   expect(await note.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 });
