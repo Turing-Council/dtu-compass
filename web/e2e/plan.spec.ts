@@ -224,6 +224,22 @@ test.describe("planner", () => {
     await expect(page.getByRole("button", { name: "See all" })).toHaveCount(0);
   });
 
+  test("nothing is said about degree rules while the check is on its way (PLAN-13)", async ({ page }) => {
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/plan", async (route) => {
+      if (route.request().postData()?.includes('"ects_target"')) await held;
+      await route.fallback();
+    });
+    await openPlans(page, [planOf("My plan", [item("00101")], { programme: "msc-computer-science-and-engineering" })]);
+    await expect(card(page, "00101", A)).toBeVisible();
+    await expect(checks(page).getByRole("status")).toContainText("Checking");
+    await expect(page.getByText(/no degree rules/i)).toHaveCount(0);
+    answer();
+    await expect(page.getByRole("button", { name: "See all" })).toBeVisible();
+    await expect(page.getByText(/no degree rules/i)).toHaveCount(0);
+  });
+
   test("a course added is kept when the plan has none of its facts: a code we don't know stays in the plan", async ({ page }) => {
     await openPlans(page, [planOf("Unknown", [item("00101"), item("09999")])]);
     await expect(card(page, "09999", A)).toContainText("We don’t know this code");

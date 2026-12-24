@@ -7,7 +7,7 @@ import { useMedia, WIDE } from "@/components/motion/use-media";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isMain, type Plan } from "@/lib/plan";
-import { clashesIn, inSemester } from "@/lib/plan-checks";
+import { clashesIn, inSemester, rulesOf } from "@/lib/plan-checks";
 import { aboutPlan } from "@/lib/plan-form";
 import { hasResults } from "@/lib/plan-import";
 import { fill, type Locale, type S, termIn, termName, termShort } from "@/lib/plan-text";
@@ -34,7 +34,7 @@ export function SharedPlan({ s, parts, locale, plan, info, checked, programmes, 
   }, [focus]);
   const results = hasResults(plan);
   const known = programmes.find((p) => p.code === plan.programme);
-  const rules = checked?.requirements && checked.requirements.programme === plan.programme ? checked.requirements : null;
+  const rules = rulesOf(checked, plan);
   const total = degreeTotal(plan, rules) ?? (known ? 120 : null);
   const terms = planTerms(plan, info, { total });
   const { ects, total: planned } = summary(plan, { id: "", versions: [], cursor: 0 }, info, checked);

@@ -5,6 +5,7 @@ import { toast } from "@/components/toast";
 import { isMain, type Plan } from "@/lib/plan";
 import { addCoursesChange, startStatus, thesisChange } from "@/lib/plan-add";
 import type { Change } from "@/lib/plan-changes";
+import { rulesOf } from "@/lib/plan-checks";
 import { accountVersions, localVersions, type VersionRow } from "@/lib/plan-history";
 import { fill, termIn } from "@/lib/plan-text";
 import { listText } from "@/lib/plan-words";
@@ -81,7 +82,7 @@ function Edit({ plan, ...props }: OfPlan) {
 function Add({ plan, what, ...props }: OfPlan & { what: Extract<PlanWindow, { kind: "add" }> }) {
   const { w, locale, info, check, programmes, apply } = usePlannerState();
   const online = useConnected();
-  const parts = check.result?.requirements?.programme === plan.programme ? check.result?.requirements : null;
+  const parts = rulesOf(check.result, plan);
   const kinds = itemCategories(parts);
   const codes = parts?.categories.filter((c) => c.kind === what.only).flatMap((c) => c.groups.flatMap((g) => g.codes)) ?? [];
   const term = termIn(what.term, locale);

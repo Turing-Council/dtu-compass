@@ -5,26 +5,29 @@ import { type Requirements, ringCategories } from "@/lib/programme";
 
 /**
  * The parts of the degree beside the ring: four columns, on a phone four short rows. `status={false}`: a shared plan that
- * does not say what is passed; then the line about solid and striped is left out. Without rules it says why there are none
- * (`programme`: the plan names one). `onSeeAll`: "See all" opens the window with every part.
+ * does not say what is passed; then the line about solid and striped is left out. Without rules (null) it says why there
+ * are none (`programme`: the plan names one); while nobody knows yet (undefined) it says nothing. `onSeeAll`: "See all" opens
+ * the window with every part.
  */
-export function DegreeParts({ rules, programme = true, status = true, onSeeAll, s, locale }: { rules: Requirements | null; programme?: boolean; status?: boolean; onSeeAll?: () => void; s: Record<string, string>; locale: string }) {
+export function DegreeParts({ rules, programme = true, status = true, onSeeAll, s, locale }: { rules: Requirements | null | undefined; programme?: boolean; status?: boolean; onSeeAll?: () => void; s: Record<string, string>; locale: string }) {
   const n = (v: number) => ects(v, locale);
   const key = status && <span className="text-small text-muted-foreground">{s.ringKey}</span>;
   if (!rules)
     return (
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-        <p className="flex items-start gap-1.5 text-detail text-muted-foreground">
-          <Info aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-good-text max-lg:size-4 max-lg:translate-y-0.5" />
-          {programme ? (
-            <>
-              <span className="lg:hidden">{s.noRulesShort}</span>
-              <span className="max-lg:hidden">{s.noRules}</span>
-            </>
-          ) : (
-            s.noProgrammeYet
-          )}
-        </p>
+        {(rules === null || !programme) && (
+          <p className="flex items-start gap-1.5 text-detail text-muted-foreground">
+            <Info aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-good-text max-lg:size-4 max-lg:translate-y-0.5" />
+            {programme ? (
+              <>
+                <span className="lg:hidden">{s.noRulesShort}</span>
+                <span className="max-lg:hidden">{s.noRules}</span>
+              </>
+            ) : (
+              s.noProgrammeYet
+            )}
+          </p>
+        )}
         {key}
       </div>
     );

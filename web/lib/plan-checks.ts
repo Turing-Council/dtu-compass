@@ -2,6 +2,7 @@
 // (OPS-02). Pure: no framework.
 import type { Checked, CourseInfo, Issue } from "../app/(site)/plan/actions.ts";
 import { type Plan, semesterOf } from "./plan.ts";
+import type { Requirements } from "./programme.ts";
 
 /** `key`: the plan (as posted) the result is for, so a result is never taken for another plan's. `at`: when it came. */
 export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited"; key?: string; at?: number };
@@ -18,3 +19,7 @@ export const inSemester = (issues: Issue[], plan: Plan, term: string) =>
 
 /** "Fill this term": the suggestions that don't take the semester (`sum` ECTS now) more than 5 ECTS over the target. */
 export const fillFits = (courses: CourseInfo[], sum: number, target: number) => courses.filter((c) => c.ects == null || sum + c.ects <= target + 5);
+
+/** The degree rules of a plan with its progress: null when we have none for its programme, undefined while no check has answered for it. */
+export const rulesOf = (checked: Checked | null | undefined, plan: Pick<Plan, "programme"> | null): Requirements | null | undefined =>
+  checked && plan && checked.programme === (plan.programme ?? null) ? checked.requirements : undefined;

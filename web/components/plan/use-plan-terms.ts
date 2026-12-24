@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { rulesOf } from "@/lib/plan-checks";
 import { degreeTotal, planTerms, semesterGroups } from "@/lib/plan-view";
 import { isMain, semesterOf, termAt } from "@/lib/plan";
 import { usePlannerState } from "./planner-context";
@@ -9,7 +10,7 @@ import { usePlannerState } from "./planner-context";
 export function usePlanTerms() {
   const { active, plan, info, check, place } = usePlannerState();
   const [now] = useState(() => new Date()); // one time for the whole page, so nothing changes while it is read
-  const rules = check.result?.requirements?.programme === plan?.programme ? (check.result?.requirements ?? null) : null;
+  const rules = rulesOf(check.result, plan);
   const total = plan ? degreeTotal(plan, rules) : null;
   const until = active?.until;
   const terms = useMemo(() => (plan ? planTerms(plan, info, { total, until }) : []), [plan, info, total, until]);
