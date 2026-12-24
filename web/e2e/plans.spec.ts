@@ -168,7 +168,7 @@ test("plans: when the session ended, every deed, Save and New plan say so and le
   await expect(row(page, "My plan")).toContainText("47.5");
   session.out = true;
   const message = page.getByRole("region", { name: "Messages" });
-  const link = message.getByRole("link", { name: "Sign in again" });
+  const link = message.getByRole("link", { name: "Sign in again", includeHidden: true }); // a screen reader gets the message from an alert beside it
   await menu(page, "My plan", "Make a copy");
   await expect(message.getByText("You are signed out.")).toBeVisible();
   await expect(link).toHaveAttribute("href", "/api/auth/login?return_to=%2Fplans");
@@ -206,7 +206,7 @@ test("planner: when the session ended, its windows say so and signing in leads b
   await open.click();
   await page.getByRole("menuitem", { name: "Delete this plan" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete plan" }).click();
-  await expect(page.getByRole("region", { name: "Messages" }).getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", back);
+  await expect(page.getByRole("region", { name: "Messages" }).getByRole("link", { name: "Sign in again", includeHidden: true })).toHaveAttribute("href", back);
   await expect(open).toBeVisible();
 });
 
