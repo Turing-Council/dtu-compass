@@ -50,7 +50,7 @@ _DAYS = {
     "friday": "fri",
     "fredag": "fri",
 }
-_DAY = "(" + "|".join(_DAYS) + ")(?:s|en)?"
+_DAY = "(" + "|".join(_DAYS) + ")(?:s|e(?:ne?)?)?"
 _THREE_WEEKS = (
     r"(?:3|tre|three)[- ]?"
     r"(?:uger?s?(?:[- ]?(?:kursus|kurset|kurser(?:ne)?|perioden?))?|weeks?(?: periods?)?)"
@@ -88,21 +88,34 @@ _SEASON = rf"(?:(?P<da>{_DA_SEASON}){_DANISH_ENDING}|(?P<en>{_EN_SEASON}))"
 _PERIOD = re.compile(
     rf"\b(?:(?:(?:det )?(?:næste|kommende)|dette|next|this) )?{_SEASON}\b", re.IGNORECASE
 )
-# No filter leaves a period or a course length out, so what is ruled out is only reported: the
-# whole list ("not in january or june"). A comma continues the list, "but" ends it.
+# What a sentence rules out: "not in january", "I don't want courses on Fridays". A day becomes a
+# filter. No filter leaves a period or a course length out, so those are only reported: the whole
+# list ("not in january or june"). "but" ends a list. A comma continues a list of periods; after a
+# day it starts the next wish ("avoid Fridays, autumn"), unless "and" or "or" ends the list.
+_NOT = (
+    r"\b(?:(?:do|does|can|could|would|will|should)\s+not|(?:do|does|ca|could|would|wo|should)n['\u2019]?t"
+    r"|cannot|no|not|nothing|neither|never|avoid|except|without"
+    r"|ikke|ingen|intet|hverken|undgå|uden)"
+)
+_SMALL_WORDS = (
+    r"(?:(?:in|on|the|a|an|any|anything|during|want|like|need|to|have|take|study|attend|courses?"
+    r"|class(?:es)?|lectures?|teaching|i|om|på|en|et|nogen|noget|tage|læse|kurser|kursus"
+    r"|undervisning)\s+)*"
+)
 _UNWANTED = rf"(?:(?:{_DA_SEASON}){_DANISH_ENDING}|{_EN_SEASON}|{_THREE_WEEKS})\b"
-_BEFORE_UNWANTED = r"(?:(?:in|the|i|om|på|during|a|an|any|en|et|nogen|courses?|kurser|kursus)\s+)*"
-_AVOID_PERIOD = re.compile(
-    r"\b(?:no|not|neither|avoid|except|without|ikke|ingen|hverken|undgå|uden)"
-    rf"\s+{_BEFORE_UNWANTED}{_UNWANTED}"
-    rf"(?:(?:\s*,\s*|\s+(?=(?:or|and|nor|eller|og)\b))(?:(?:or|and|nor|eller|og)\s+)?"
-    rf"{_BEFORE_UNWANTED}{_UNWANTED})*",
-    re.IGNORECASE,
-)
+_AND = r"(?:or|and|nor|eller|og)"
 _AVOID_DAY = re.compile(
-    rf"\b(?:no|not(?: on)?|avoid|except|without|ikke(?: (?:om|på))?|ingen|undgå)\s+{_DAY}\b",
+    rf"{_NOT}\s+{_SMALL_WORDS}{_DAY}\b"
+    rf"(?:(?:\s*,\s*{_SMALL_WORDS}{_DAY}\b)*\s*,?\s+{_AND}\s+{_SMALL_WORDS}(?:{_DAY}\b|{_UNWANTED}))*",
     re.IGNORECASE,
 )
+_AVOID_PERIOD = re.compile(
+    rf"{_NOT}\s+{_SMALL_WORDS}{_UNWANTED}"
+    rf"(?:(?:\s*,\s*|\s+(?={_AND}\b))(?:{_AND}\s+)?{_SMALL_WORDS}(?:{_DAY}\b|{_UNWANTED}))*",
+    re.IGNORECASE,
+)
+_A_DAY = re.compile(rf"\b{_DAY}\b", re.IGNORECASE)
+_A_PERIOD = re.compile(rf"\b{_UNWANTED}", re.IGNORECASE)
 _NEEDS_PLAN = re.compile(
     r"\bfits? (?:in )?(?:my|the) (?:plan|schedule|timetable|calendar|terms?)\b", re.IGNORECASE
 )
@@ -149,8 +162,11 @@ def parse_intent(text: str) -> Intent:
         if not any(c.field == field_ and c.value == value for c in out.chips):
             out.chips.append(Chip(field_, value, words.strip()))
 
-    def avoid(m: re.Match[str]) -> None:
-        add("exclude_days", _DAYS[m.group(1).lower()], m.group(0))
+    def rule_out(m: re.Match[str]) -> None:
+        for day in _A_DAY.finditer(m.group(0)):
+            add("exclude_days", _DAYS[day.group(1).lower()], m.group(0))
+        if _A_PERIOD.search(m.group(0)):
+            out.unmatched.append(m.group(0).strip())
 
     def season(m: re.Match[str]) -> None:
         for period in _PERIODS[(m["da"] or m["en"]).lower()]:
@@ -160,9 +176,9 @@ def parse_intent(text: str) -> Intent:
         out.needs_plan = True
         out.unmatched.append(m.group(0).strip())
 
-    take(_AVOID_DAY, avoid)  # before periods and days of "fits my"
+    take(_AVOID_DAY, rule_out)  # before periods and days of "fits my"
     take(_FITS_DAY, fits_day)
-    take(_AVOID_PERIOD, lambda m: out.unmatched.append(m.group(0).strip()))  # before periods
+    take(_AVOID_PERIOD, rule_out)  # before periods
     take(_STUDY_LINE, lambda m: out.unmatched.append(m.group(0).strip()))
     take(_NEEDS_PLAN, lambda m: setattr(out, "needs_plan", True))
     for pattern, field_, value in _RULES:

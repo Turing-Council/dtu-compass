@@ -10,6 +10,12 @@ import { intakeName, type Programme } from "./programme.ts";
 export type Change = { edit: (p: Plan) => Plan; label: string; said?: string };
 type Tn = (term: string) => string;
 
+/** Makes a change: one undo step under its history label, and its sentence for the screen reader. */
+export function applyChange(change: Change, edit: (fn: Change["edit"], label: string) => void, say: (text: string) => void): void {
+  edit(change.edit, change.label);
+  if (change.said) say(change.said);
+}
+
 /** One item changed; a grade lives only on a passed course, and `suggested` only while it is true. */
 export function patch(p: Plan, id: string, change: Partial<Item>): Plan {
   return {

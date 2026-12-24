@@ -4,7 +4,7 @@ import { type Target } from "@/components/plan/use-board";
 import { type Item, type Plan, type Status } from "@/lib/plan";
 import { type CategoryKind } from "@/lib/programme";
 import type { Issue } from "./actions";
-import { type Change, moveChange } from "@/lib/plan-changes";
+import { applyChange, type Change, moveChange } from "@/lib/plan-changes";
 import { type S } from "@/lib/plan-text";
 import { type Info } from "@/lib/plan-view";
 
@@ -41,10 +41,8 @@ export const DOT: Record<Status, string> = { planned: "border border-foreground"
 
 export const DAYS = { en: ["Mon", "Tue", "Wed", "Thu", "Fri"], da: ["Man", "Tir", "Ons", "Tor", "Fre"] };
 
-/** Makes a change: one undo step, and its announcement. */
 export function apply(ctx: Ctx, change: Change) {
-  ctx.edit(change.edit, change.label);
-  if (change.said) ctx.say(change.said);
+  applyChange(change, ctx.edit, ctx.say);
 }
 
 export function moveItem(ctx: Ctx, item: Item, to: string) {
