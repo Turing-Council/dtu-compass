@@ -1,9 +1,12 @@
+from datetime import date
+
 import pytest
 
 from dtuca.domain.terms import (
     Period,
     Term,
     academic_year_terms,
+    next_term,
     parse_academic_year,
     parse_term,
     realign_year,
@@ -171,3 +174,20 @@ def test_semester_index_counts_semesters() -> None:
     a, b = parse_term("2027-autumn"), parse_term("2028-spring")
     assert a is not None and b is not None
     assert semester_index(b) - semester_index(a) == 1
+
+
+@pytest.mark.parametrize(
+    ("day", "term"),
+    [
+        ("2026-12-24", "2027-jan"),
+        ("2027-01-01", "2027-spring"),  # January has begun
+        ("2027-02-15", "2027-jun"),
+        ("2027-05-31", "2027-jun"),
+        ("2027-06-01", "2027-jul"),
+        ("2027-07-20", "2027-aug"),
+        ("2027-08-31", "2027-autumn"),
+        ("2027-09-01", "2028-jan"),
+    ],
+)
+def test_the_next_term_is_the_first_that_has_not_begun(day: str, term: str) -> None:
+    assert str(next_term(date.fromisoformat(day))) == term

@@ -13,6 +13,7 @@ one way out is ``make_plan_link(include_grades=true)``, the owner's choice (SHR-
 import json
 import os
 from dataclasses import replace
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal, Self, cast
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -39,7 +40,7 @@ from dtuca.domain.plan import (
 )
 from dtuca.domain.studyplanner import MAX_TEXT_CHARS
 from dtuca.domain.studyplanner import parse_study_planner_text as parse_text
-from dtuca.domain.terms import Term, parse_term
+from dtuca.domain.terms import Term, next_term, parse_term
 from dtuca.tools.plan_codec import MAX_LINK_CHARS, PlanLinkError, pack, unpack
 from dtuca.tools.programmes import RequirementsOut, evaluate_programme, requirements_out
 from dtuca.tools.registry import ToolCtx, ToolError, tool
@@ -430,6 +431,10 @@ def issue_counts(report: PlanReport) -> dict[str, int]:
     }
 
 
+def today() -> date:
+    return datetime.now(UTC).date()
+
+
 def check_plan(
     snap: Snapshot,
     plan: Plan,
@@ -438,13 +443,15 @@ def check_plan(
     start: Term | None = None,
 ) -> tuple[PlanReport, RequirementsOut | None]:
     """``validate`` on the snapshot's latest offerings (prerequisites outside the plan included,
-    so an `add` fix can name them). With a served ``programme`` (exact code) the report also
-    carries the programme's issues, and the progress comes back as the second value."""
+    so an `add` fix can name them). A fix never names a term that has begun or that lies before
+    ``start``. With a served ``programme`` (exact code) the report also carries the programme's
+    issues, and the progress comes back as the second value."""
     view = {i.code: course_info(snap.latest[i.code]) for i in plan.items if i.code in snap.latest}
     for info in list(view.values()):
         for group in info.prereqs:
             view.update({c: course_info(snap.latest[c]) for c in group.codes if c in snap.latest})
-    report = validate(plan, view, groups)
+    coming = next_term(today())
+    report = validate(plan, view, groups, max(coming, start or coming))
     found = evaluate_programme(snap, plan, view, programme, start)
     if early := thesis_issue(plan, view, start, found[1].not_counted if found else ()):
         report = replace(report, issues=(*report.issues, early))
