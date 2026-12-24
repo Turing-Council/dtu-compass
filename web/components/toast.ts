@@ -7,18 +7,21 @@ export type Message = { kind: "done"; text: string; action?: { label: string; on
 
 let show: ((message: Message | null) => void) | null = null; // the <Toaster> of this page
 let waiting: Message | null = null;
+let last: Message | null = null;
 
 /**
  * `done` may have an action ("Undo"), when it can be undone; `problem` says what went wrong and what to do, and never has
  * one: at most a link in its text (signed-out.tsx). A new message takes the place of the last one. Said before the `<Toaster>` is there, it waits for it.
  */
 export function toast(message: Message) {
+  last = message;
   if (show) show(message);
   else waiting = message;
 }
 
-/** Takes the message away: before something opens that it would lie on (a sheet on a phone). */
-export function clearToast() {
+/** Takes the message away: before something opens that it would lie on (a sheet on a phone). With `only`: not when another one came since. */
+export function clearToast(only?: Message) {
+  if (only && only !== last) return;
   waiting = null;
   show?.(null);
 }

@@ -33,13 +33,52 @@ test.describe("planner", () => {
     await expect(message(page)).toContainText("00102 removed");
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(dots(page, "00102", A)).toBeFocused();
+    await expect(said(page)).toHaveText("Undone: Removed 00102");
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(dots(page, "00102")).toHaveCount(0);
+    await expect(said(page)).toHaveText("Done again: Removed 00102");
+    await expect(semester(page, A).getByRole("heading", { level: 2 })).toBeFocused();
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(dots(page, "00102", A)).toBeVisible();
+    await expect(dots(page, "00102", A)).toBeFocused();
+    await expect(said(page)).toHaveText("Undone: Removed 00102");
+    // The course moves, so its button is another one: the focus goes along both ways.
+    await step(page, "00700", "Move to another semester");
+    await pick(page, new RegExp(`^${S}`));
+    await expect(dots(page, "00700", S)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(dots(page, "00700", A)).toBeFocused();
+    // Behind an open window the keys do nothing; from the menu it is said too.
+    await page.getByRole("button", { name: "Edit plan", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "Edit plan" });
+    await form.getByRole("button", { name: "Save changes" }).focus();
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
+    await expect(dots(page, "00700", A)).toBeVisible();
+    await nameOf(page, "First year").click();
+    await pick(page, /^Redo/);
+    await expect(said(page)).toHaveText(`Done again: Moved 00700 to spring ${YEAR + 1}`);
+    await nameOf(page, "First year").click();
+    await pick(page, /^Undo/);
+    await expect(dots(page, "00700", A)).toBeVisible();
     await page.reload();
     await expect(dots(page, "00102", A)).toBeVisible();
     expect((await kept(page))[0].items.map((i) => i.code)).toEqual(YEAR1.items.map((i) => i.code)); // in their old order
+  });
+
+  test("a message offers Undo only while it can take that change back (PLAN-10)", async ({ page }) => {
+    const last = `${YEAR - 2}-autumn`;
+    await openPlans(page, [planOf("Started", [item("00101", last), item("00102")], { start_term: last })]);
+    await step(page, "00102", "Remove from plan");
+    await expect(message(page).getByRole("button", { name: "Undo" })).toBeVisible();
+    await step(page, "00101", "Status");
+    await pick(page, /^Failed/);
+    await expect(message(page).getByRole("button", { name: "Undo" })).toHaveCount(0);
+    await expect(said(page)).toHaveText("00101: Failed");
+    await step(page, "00101", "Remove from plan");
+    await expect(message(page)).toContainText("00101 removed");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(message(page).getByRole("button", { name: "Undo" })).toHaveCount(0);
   });
 
   test("moving a course says what happens to its status and grade; back again it is as it was (PLAN-02, PLAN-06)", async ({ page }) => {

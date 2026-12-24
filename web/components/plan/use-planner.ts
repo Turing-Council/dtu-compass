@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "@/components/toast";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { clearToast, type Message, toast } from "@/components/toast";
 import { canRedo, canUndo, commit, current, type Kept, type LocalPlan, MAX_PLANS, type Plan, planChoices, redo, type Store, undo } from "@/lib/plan";
-import type { Change } from "@/lib/plan-changes";
+import { type Change, changedItem } from "@/lib/plan-changes";
 import type { Check } from "@/lib/plan-checks";
-import { type S, type StoreFlags, type Sync, termIn, termName } from "@/lib/plan-text";
+import { stepText } from "@/lib/plan-history";
+import { fill, type S, type StoreFlags, type Sync, termIn, termName } from "@/lib/plan-text";
 import type { Info } from "@/lib/plan-view";
 import { focusAfterWindow } from "@/lib/plan-window";
 import type { Programme } from "@/lib/programme";
 import type { Account } from "./api";
 import { intakeOf } from "@/lib/programme";
 import { aimFocus, menuOf, planName } from "./focus";
+import { semesterId } from "./plan-semesters";
 import { useAccountPlans } from "./use-account-plans";
 import { useAddPlan } from "./use-add-plan";
 import { useConnected, useOnline } from "./use-connected";
@@ -166,33 +168,51 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     [isOpen], // eslint-disable-line react-hooks/exhaustive-deps -- `update` only calls a state setter
   );
   const edit = useCallback((fn: (p: Plan) => Plan, label: string) => setActive((p) => commit(p, fn(current(p)), label, Date.now())), [setActive]);
-  /** A change with its message. "Undo" takes back this change only: once something else happened it does nothing. */
+  // The open plan as it is now: "Undo" in a message is pressed later than the drawing that made it.
+  const live = useRef(active);
+  // The message on the screen that offers to take a change back, and the version that this change made.
+  const offer = useRef<{ message: Message; plan: string; at: number; label: string } | null>(null);
+  useLayoutEffect(() => {
+    live.current = active;
+    const o = offer.current;
+    const v = active?.versions[active.cursor];
+    if (!o || (active?.id === o.plan && v?.at === o.at && v.label === o.label)) return;
+    // Something else happened since: its "Undo" could no longer take that change back.
+    offer.current = null;
+    clearToast(o.message);
+  }, [active]);
+
+  /** One step back or on, said in words. `aim`: with the focus on the course it was about. */
+  function travel(to: typeof undo, aim = true) {
+    const was = live.current;
+    const now = was && to(was);
+    if (!was || !now || now === was) return;
+    setActive(to);
+    const back = to === undo;
+    const what = fill(back ? s.undone : s.redone, { what: stepText(w, (back ? was : now).versions[(back ? was : now).cursor].label, locale) });
+    say((old) => (old === what ? `${what}\u00a0` : what)); // the same words twice are only read when the text changes
+    if (!aim) return;
+    const item = changedItem(current(was), current(now));
+    if (!item) return aimFocus(() => (document.activeElement === document.body ? planName() : null));
+    const term = intakeOf(item.term);
+    place.setTerm(term); // on a phone only one semester shows: the one it is in
+    aimFocus(() => (item.gone ? document.getElementById(semesterId(term)) : menuOf(item.id)) ?? planName());
+  }
+  /** A change with its message. "Undo" takes back this change only: the message goes as soon as something else happens. */
   function apply(change: Change) {
     const at = Date.now();
     setActive((p) => commit(p, change.edit(current(p)), change.label, at));
     say(""); // the message speaks for itself; the last word of the region is old now
-    if (!change.said) return;
-    // "Undo" goes away with its message: the focus goes on to the item that came back.
-    const after = plan && change.edit(plan);
-    const item = plan?.items.find((b) => !after?.items.some((a) => a.item_id === b.item_id && a.start_term === b.start_term && a.status === b.status));
-    const thesis = plan?.thesis && plan.thesis.start_term !== after?.thesis?.start_term ? plan.thesis : null;
-    const [id, term] = item ? [item.item_id, item.start_term] : ["thesis", thesis?.start_term];
-    const mine = (p: LocalPlan) => p.versions[p.cursor].at === at && p.versions[p.cursor].label === change.label;
-    toast({
+    if (!change.said || !active) return;
+    const message: Message = {
       kind: "done",
       text: change.said,
-      action: {
-        label: s.undo,
-        onClick: () => {
-          setActive((p) => (mine(p) ? undo(p) : p));
-          say(s.undone);
-          if (term) place.setTerm(intakeOf(term)); // on a phone only one semester shows: the one it is back in
-          aimFocus(() => (term ? menuOf(id) : null) ?? planName());
-        },
-      },
-    });
+      action: { label: s.undo, onClick: () => offer.current?.message === message && travel(undo) },
+    };
+    offer.current = { message, plan: active.id, at, label: change.label };
+    toast(message);
   }
-  useUndoKeys(setActive);
+  useUndoKeys(() => travel(undo), () => travel(redo));
   const { addPlan, claimTitle } = useAddPlan({ s, account, local, onAdded: drop });
 
   /** The switcher: a key from planChoices. */
@@ -232,8 +252,8 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     setActive,
     say,
     said,
-    undo: () => setActive(undo),
-    redo: () => setActive(redo),
+    undo: () => travel(undo, false),
+    redo: () => travel(redo, false),
     canUndo: !!active && canUndo(active),
     canRedo: !!active && canRedo(active),
     choices: planChoices(store.plans, acct?.plans ?? [], s.untitled),
