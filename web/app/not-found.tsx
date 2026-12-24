@@ -13,6 +13,7 @@ export default async function NotFound() {
       <SiteHeader />
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         <EmptyState
+          page
           eyebrow="404"
           title={t.notFound.h1Generic}
           actions={

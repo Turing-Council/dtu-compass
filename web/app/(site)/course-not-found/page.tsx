@@ -41,6 +41,7 @@ export default async function CourseNotFound() {
 
   return (
     <EmptyState
+      page
       eyebrow="404"
       title={years.length > 0 && year ? c.notOffered(code, year) : code ? c.noCourse(code) : c.courseTitle}
       actions={

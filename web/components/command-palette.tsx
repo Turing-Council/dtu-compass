@@ -2,6 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { SearchIcon } from "lucide-react";
+import { Kbd } from "@/components/ui/kbd";
 import type { Dict } from "@/lib/i18n";
 
 export type PaletteStrings = Dict["header"]["palette"];
@@ -51,12 +52,12 @@ export default function CommandPalette({
                 className="h-14 min-w-0 flex-1 bg-transparent text-body text-popover-foreground placeholder:text-muted-foreground focus-visible:outline-offset-[-2px] focus-visible:shadow-none [&::-webkit-search-cancel-button]:hidden"
               />
             </label>
-            <p className="label-mono flex flex-wrap gap-x-5 gap-y-1 border-t px-4 py-3 text-muted-foreground">
+            <p className="label-mono flex flex-wrap gap-x-5 gap-y-1 border-t px-4 py-3 text-muted-foreground max-lg:hidden">
               <span>
-                <kbd className="rounded-sm border px-2 py-0.5">Enter</kbd> {s.toSearch}
+                <Kbd>Enter</Kbd> {s.toSearch}
               </span>
               <span>
-                <kbd className="rounded-sm border px-2 py-0.5">Esc</kbd> {s.toClose}
+                <Kbd>Esc</Kbd> {s.toClose}
               </span>
             </p>
           </form>
