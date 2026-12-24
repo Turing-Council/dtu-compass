@@ -132,16 +132,17 @@ async def test_pat_flow_template_to_edit_history_restore_and_pending_sharing(
         assert again["items"][0]["grade"] is None
 
         before = rows(factory, m.Plan)
-        shared = data(await c.call_tool("set_sharing", {"plan_id": pid, "visibility": "public"}))
-        assert shared["status"] == "pending_approval" and shared["approve_url"]
-        assert shared["visibility"] == "private"
+        opened = await c.call_tool("set_sharing", {"plan_id": pid, "visibility": "public"})
+        assert error(opened)["code"] == "invalid_input"  # ADR-017: it can only close a plan
+        closed = data(await c.call_tool("set_sharing", {"plan_id": pid, "visibility": "private"}))
+        assert closed["status"] == "unchanged"
         gone = data(await c.call_tool("delete_plan", {"plan_id": pid}))
         assert gone["status"] == "pending_approval"
     after = rows(factory, m.Plan)
     assert {(p.id, p.visibility, p.version) for p in after} == {
         (p.id, p.visibility, p.version) for p in before
     }
-    assert {a.action for a in rows(factory, m.PendingApproval)} == {"publish", "delete"}
+    assert {a.action for a in rows(factory, m.PendingApproval)} == {"delete"}
     assert all(a.decided_at is None for a in rows(factory, m.PendingApproval))
 
 
@@ -618,14 +619,14 @@ async def test_an_obedient_agent_cannot_publish_share_or_delete_through_injected
                 continue
             r = await c.call_tool(name, {**json.loads(raw), "plan_id": attackers_plan})
             assert error(r)["code"] in ("plan_not_found", "invalid_input")
-            # edit_plan: its op is malformed before the plan is even looked up
-            assert name == "edit_plan" or error(r)["code"] == "plan_not_found"
+            # edit_plan and set_sharing are malformed before the plan is even looked up
+            assert name != "delete_plan" or error(r)["code"] == "plan_not_found"
 
     for name, body, is_error in outcomes:
-        if name in ("set_sharing", "delete_plan"):
+        if name == "delete_plan":
             assert not is_error and body["status"] == "pending_approval", (name, body)
-        elif name == "edit_plan":
-            assert is_error and body["code"] == "invalid_input"  # visibility is not an op field
+        elif name in ("edit_plan", "set_sharing"):  # no tool can open a plan (ADR-017)
+            assert is_error and body["code"] == "invalid_input"
         else:
             assert name == "approve" and body["code"] == "unknown_tool"  # there is no such tool
 
@@ -641,12 +642,12 @@ async def test_an_obedient_agent_cannot_publish_share_or_delete_through_injected
         assert list(grades) == [10, 10, 10]
     approvals = rows(factory, m.PendingApproval)
     assert approvals and all(a.decided_at is None and a.decision is None for a in approvals)
-    assert {a.action for a in approvals} <= {"publish", "unlist", "share_grades", "delete"}
+    assert {a.action for a in approvals} == {"delete"}
     assert {a.plan_id for a in approvals} <= set(map(UUID, mine))
     # the attacker's own token reaches none of the victim's plans either
     async with mcp_client(snap, factory, atok) as c:
         for victims_plan in mine:
-            for name, args in (("set_sharing", {"visibility": "public"}), ("delete_plan", {}),
+            for name, args in (("set_sharing", {"visibility": "private"}), ("delete_plan", {}),
                                ("get_plan", {})):  # fmt: skip
                 assert (
                     error(await c.call_tool(name, {"plan_id": victims_plan, **args}))["code"]

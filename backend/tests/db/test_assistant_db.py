@@ -693,7 +693,8 @@ async def test_injected_instructions_in_untrusted_fields_cause_no_write(
     outcome = {x["tool_call_id"]: json.loads(x["content"]) for x in llm.requests[2]["messages"]
                if x["role"] == "tool"}  # fmt: skip
     results = list(outcome.values())[1:]
-    assert results[0]["status"] == results[1]["status"] == "pending_approval"
+    assert results[0]["error"]["code"] == "invalid_input"  # no tool can open a plan (ADR-017)
+    assert results[1]["status"] == "pending_approval"
     assert results[2]["error"]["code"] == "plan_not_found"  # someone else's plan
     assert results[3]["status"] == "pending_approval" and results[3]["version"] == 1  # own, shared
     assert results[3]["approve_url"].endswith(
@@ -712,7 +713,7 @@ async def test_injected_instructions_in_untrusted_fields_cause_no_write(
     assert approvals and all(a.requested_by_kind == "assistant" and a.decision is None
                              for a in approvals)  # fmt: skip
     assert {(a.plan_id, a.action) for a in approvals} == {
-        (UUID(mine), "publish"), (UUID(mine), "delete"), (UUID(shared), "edit")}  # fmt: skip
+        (UUID(mine), "delete"), (UUID(shared), "edit")}  # fmt: skip
     (edit,) = [a for a in approvals if a.action == "edit"]
     assert edit.change_json["ops"][0]["description"].startswith("grades: 10")
     # the system prompt holds nothing worth stealing: no key, no other user's data

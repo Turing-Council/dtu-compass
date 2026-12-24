@@ -3,7 +3,6 @@ token holder (AGT-03, AGT-08, PLAN-09, PLAN-10, SEC-03, SEC-05, PRIV-02)."""
 
 import asyncio
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -628,45 +627,27 @@ async def test_compare_two_plans_by_course_code(
 # --- sharing and deletion: owner approval ------------------------------------------------------
 
 
-async def test_widening_sharing_is_pending_never_applied(
+async def test_a_plan_can_no_longer_be_opened_and_nothing_is_filed(
     snap: Snapshot, factory: sessionmaker[Session], me: tuple[UUID, str]
 ) -> None:
     _, tok = me
     p = await new_plan(snap, factory, tok)
-    before = plan_row(factory, p)
-    out = await call(snap, factory, tok, "set_sharing", plan_id=p, visibility="unlisted")
-    assert out["status"] == "pending_approval" and out["approve_url"].endswith(out["approval_id"])
-    assert (out["visibility"], out["share_grades"]) == ("private", False)
-    after = plan_row(factory, p)
-    assert (after.visibility, after.share_grades, after.slug, after.version) == (
-        "private",
-        False,
-        None,
-        before.version,
-    )
-    (row,) = approvals(factory, p)
-    assert (row.action, row.change_json, row.requested_by_kind) == (
-        "unlist",
-        {"visibility": "unlisted"},
-        "mcp",
-    )
-    assert row.decided_at is None and row.decision is None
-    assert timedelta(hours=23) < row.expires_at - datetime.now(UTC) <= timedelta(hours=24)
-    assert row.client_id and row.client_id.startswith("pat:")
-    again = await call(snap, factory, tok, "set_sharing", plan_id=p, visibility="unlisted")
-    assert again["approval_id"] == out["approval_id"] and len(approvals(factory, p)) == 1
-    for kw in (
-        {"visibility": "public"},
-        {"share_grades": True},
-        {"visibility": "public", "share_grades": True, "reset_link": True},
-    ):
-        r = await call(snap, factory, tok, "set_sharing", plan_id=p, **kw)
-        assert r["status"] == "pending_approval"
-    assert {a.action for a in approvals(factory, p)} == {"unlist", "publish", "share_grades"}
-    got = await call(snap, factory, tok, "get_plan", plan_id=p)
-    assert len(got["pending_approvals"]) == 4 and got["visibility"] == "private"
-    assert got["pending_approvals"][0]["requested"] == ["visibility=unlisted"]
-    assert plan_row(factory, p).share_grades is False
+    for state in ("private", "public"):  # also public -> unlisted
+        with factory.begin() as s:
+            row = s.get_one(m.Plan, UUID(p))
+            row.visibility, row.slug = state, None if state == "private" else "oldlink"
+        for kw in (
+            {"visibility": "unlisted"},
+            {"visibility": "public"},
+            {"share_grades": True},
+            {"visibility": "private", "share_grades": True, "reset_link": True},
+        ):
+            with pytest.raises(ToolError) as e:
+                await call(snap, factory, tok, "set_sharing", plan_id=p, **kw)
+            assert e.value.code == "invalid_input"
+        after = plan_row(factory, p)
+        assert (after.visibility, after.share_grades, after.version) == (state, False, 1)
+    assert approvals(factory, p) == []
 
 
 async def test_pending_approvals_expire_and_are_asked_again(
@@ -674,11 +655,11 @@ async def test_pending_approvals_expire_and_are_asked_again(
 ) -> None:
     _, tok = me
     p = await new_plan(snap, factory, tok)
-    first = await call(snap, factory, tok, "set_sharing", plan_id=p, visibility="public")
+    first = await call(snap, factory, tok, "delete_plan", plan_id=p)
     with factory.begin() as s:
         s.execute(text("UPDATE pending_approval SET expires_at = now() - interval '1 minute'"))
     assert (await call(snap, factory, tok, "get_plan", plan_id=p))["pending_approvals"] == []
-    second = await call(snap, factory, tok, "set_sharing", plan_id=p, visibility="public")
+    second = await call(snap, factory, tok, "delete_plan", plan_id=p)
     assert second["approval_id"] != first["approval_id"]
 
 
@@ -687,7 +668,7 @@ async def test_private_grades_off_and_new_link_are_applied_at_once_with_an_audit
 ) -> None:
     uid, tok = me
     p = await new_plan(snap, factory, tok)
-    with factory.begin() as s:  # state an approval would have produced
+    with factory.begin() as s:  # as plans were opened before ADR-017
         row = s.get_one(m.Plan, UUID(p))
         row.visibility, row.share_grades, row.slug = "public", True, "oldlink"
     r = await call(snap, factory, tok, "set_sharing", plan_id=p, reset_link=True)
@@ -695,8 +676,6 @@ async def test_private_grades_off_and_new_link_are_applied_at_once_with_an_audit
     assert len(plan_row(factory, p).slug or "") == 17
     r = await call(snap, factory, tok, "set_sharing", plan_id=p, share_grades=False)
     assert (r["status"], r["share_grades"]) == ("applied", False)
-    r = await call(snap, factory, tok, "set_sharing", plan_id=p, visibility="unlisted")
-    assert (r["status"], r["visibility"]) == ("pending_approval", "public")  # even from public
     r = await call(snap, factory, tok, "set_sharing", plan_id=p, visibility="private")
     row = plan_row(factory, p)
     assert (r["status"], row.visibility, row.slug) == ("applied", "private", None)
@@ -706,27 +685,10 @@ async def test_private_grades_off_and_new_link_are_applied_at_once_with_an_audit
     assert [v.version for v in vs] == [1, 2, 3, 4] and row.version == 4
     assert vs[-1].message == "sharing: visibility=private"
     assert (vs[-1].actor_user_id, vs[-1].actor_kind) == (uid, "mcp")
-    assert [a.action for a in approvals(factory, p)] == [
-        "unlist"
-    ]  # only the public -> unlisted ask
+    assert approvals(factory, p) == []
     with pytest.raises(ToolError) as e:
         await call(snap, factory, tok, "set_sharing", plan_id=p)
     assert e.value.code == "invalid_input"
-
-
-async def test_a_call_mixing_widening_and_reducing_waits_as_a_whole(
-    snap: Snapshot, factory: sessionmaker[Session], me: tuple[UUID, str]
-) -> None:
-    _, tok = me
-    p = await new_plan(snap, factory, tok)
-    with factory.begin() as s:
-        row = s.get_one(m.Plan, UUID(p))
-        row.visibility, row.slug = "public", "oldlink"
-    r = await call(snap, factory, tok, "set_sharing", plan_id=p, visibility="unlisted",
-                   share_grades=True, reset_link=True)  # fmt: skip
-    assert r["status"] == "pending_approval"
-    row = plan_row(factory, p)
-    assert (row.visibility, row.share_grades, row.slug) == ("public", False, "oldlink")
 
 
 async def test_delete_plan_only_files_a_request(
@@ -761,7 +723,7 @@ async def test_other_peoples_plans_do_not_exist_for_you(
         "get_plan": {},
         "edit_plan": {"ops": [{"type": "remove", "item_id": "i1"}]},
         "restore_plan_version": {"version": 1, "expect_version": 1},
-        "set_sharing": {"visibility": "public"},
+        "set_sharing": {"visibility": "private"},
         "delete_plan": {},
     }
     for target in (mine, template, str(UUID(int=1)), "not-a-uuid", "../etc"):
@@ -886,7 +848,7 @@ async def test_stored_text_only_appears_in_untrusted_fields(
             expect_version=1,
         ),
         await call(snap, factory, tok, "get_plan", plan_id=p, history=True),
-        await call(snap, factory, tok, "set_sharing", plan_id=p, visibility="public"),
+        await call(snap, factory, tok, "set_sharing", plan_id=p, visibility="private"),
         await call(
             snap, factory, tok, "restore_plan_version", plan_id=p, version=1, expect_version=2
         ),

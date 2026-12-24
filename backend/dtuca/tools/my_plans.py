@@ -5,13 +5,13 @@
 act only on the caller's own plans (``plan_store.load_owned``: anything else is a 404).
 
 ``edit_plan`` and ``restore_plan_version`` return a compact answer: the new version, a diff and only
-the validation issues that appeared or went away. ``set_sharing`` and ``delete_plan`` never change
-exposure or delete anything when an agent calls them: they file a ``pending_approval``, which the
-owner approves in the web app or the agent approves with ``decide_approval`` after asking them
-(ADR-013: an explicit, audited confirm step, no longer a guard). Only changes that cannot widen
-exposure (private, grades off, new link) are applied straight away. Called by the owner's own web
-session (``CallerKind.WEB_SESSION``, the REST routes behind ``current_web_user``) they apply
-directly: that call is the owner's decision.
+the validation issues that appeared or went away. ``delete_plan`` never deletes anything when an
+agent calls it: it files a ``pending_approval``, which the owner approves in the web app or the
+agent approves with ``decide_approval`` after asking them (ADR-013: an explicit, audited confirm
+step, no longer a guard). Called by the owner's own web session (``CallerKind.WEB_SESSION``, the
+REST routes behind ``current_web_user``) it applies directly: that call is the owner's decision.
+``set_sharing`` can only close a plan (private, grades off, new link), so it applies directly for
+everyone: a plan is shared by ``make_plan_link`` alone (ADR-017).
 ``star_plan`` waits for the gallery (M4).
 
 Text that came from outside (titles, descriptions, tags, a version message, the display name) is in
@@ -586,7 +586,7 @@ class GetPlanIn(_Model):
     master's `thesis` if there is one, the validation `issues` as they are now (each with `fix_ops`
     you can pass to edit_plan), ECTS per term, `requirements` (progress in the plan's MSc programme
     when its `programme` is a code from get_dataset_info `programmes`, as in validate_plan; else
-    null) and `pending_approvals` (sharing or delete requests waiting for the student).
+    null) and `pending_approvals` (requests waiting for the student, e.g. to delete the plan).
     `history=true` lists versions (who changed what, when). `diff_against_version=N` shows what
     changed from version N to now; `diff_against_plan_id` compares with another of your plans.
     Use `version` as `expect_version` when you edit. Needs `plans:read`.
@@ -1221,15 +1221,10 @@ def restore_plan_version(ctx: ToolCtx, inp: RestorePlanVersionIn) -> EditPlanOut
 
 class SetSharingIn(_Model):
     plan_id: str = Field(max_length=36, description="From get_me or create_plan.")
-    visibility: Literal["private", "unlisted", "public"] | None = Field(
-        default=None,
-        description="unlisted = anyone with the link; public = listed in the gallery.",
-    )
-    share_grades: bool | None = Field(
-        default=None, description="Show grades to people who can see the plan."
-    )
+    visibility: Literal["private"] | None = Field(default=None, description="Close the plan.")
+    share_grades: Literal[False] | None = Field(default=None, description="Stop showing grades.")
     reset_link: bool = Field(
-        default=False, description="Replace the share link: the old one stops working."
+        default=False, description="Replace the plan's old share address: it stops working."
     )
 
     @model_validator(mode="after")
@@ -1240,15 +1235,10 @@ class SetSharingIn(_Model):
 
 
 class SetSharingOut(_Model):
-    status: Literal["applied", "pending_approval", "unchanged"]
+    status: Literal["applied", "unchanged"]
     plan_id: str
     visibility: Literal["private", "unlisted", "public"] = Field(description="As it is now.")
     share_grades: bool = Field(description="As it is now.")
-    approval_id: str | None
-    approve_url: str | None = Field(
-        description="pending_approval: the student can approve it here, signed in."
-    )
-    expires_at: datetime | None
     next_steps: list[str]
 
 
@@ -1275,21 +1265,13 @@ def _approval_steps(approval_id: UUID, url: str) -> list[str]:
     ]
 
 
-_NO_PAGE = "This site has no page for a shared plan: to give someone a plan, use make_plan_link."
-
-
 @tool(
     "set_sharing",
-    f"""
-    Change who can see a plan. `visibility` private | unlisted (anyone with the link) | public
-    (listed); `share_grades` (show grades to viewers); `reset_link` (replace the share link). Making
-    a plan unlisted or public, or turning on share_grades, is never applied by this call alone: it
-    files a request and returns `status: "pending_approval"` with an `approval_id` (24 hours).
-    Ask the student, then approve it with decide_approval; or give them the `approve_url`.
-    Changes that only reduce exposure (private, grades off, reset_link) are applied at once
-    (`status: "applied"`). A call that mixes both waits for approval as a whole. {_NO_PAGE} Needs
-    `plans:write`. (The student's own signed-in web app applies everything directly.)
-    Typical sequence: set_sharing(visibility="unlisted") -> ask the student -> decide_approval.
+    """
+    Close a plan that was opened to other people before: `visibility: "private"`, `share_grades:
+    false`, or `reset_link` (its old share address stops working). It cannot open a plan: this site
+    has no page for a shared plan. To give someone a plan, use make_plan_link; a link already given
+    cannot be taken back. Applied at once. Needs `plans:write`.
     """,
     auth="user",
     scopes=_WRITE,
@@ -1303,84 +1285,30 @@ _NO_PAGE = "This site has no page for a shared plan: to give someone a plan, use
     http="POST",
 )
 def set_sharing(ctx: ToolCtx, inp: SetSharingIn) -> SetSharingOut:
+    applied: list[str] = []
     with ctx.db() as s, s.begin():
         plan = store.load_owned(s, ctx, inp.plan_id, lock=True)
-        # §5.1: making it unlisted or public, or turning grades on, is the owner's to approve.
-        # Even public -> unlisted waits (it is "making it unlisted"); only private is direct.
-        widens = (
-            inp.visibility in ("unlisted", "public") and inp.visibility != plan.visibility
-        ) or (inp.share_grades is True and not plan.share_grades)
-        no_page = [_NO_PAGE] if inp.visibility in ("unlisted", "public") else []
-        if widens and ctx.caller != CallerKind.WEB_SESSION:  # the owner in the web decides
-            change: dict[str, Any] = {
-                k: v
-                for k, v in (
-                    ("visibility", inp.visibility),
-                    ("share_grades", inp.share_grades),
-                    ("reset_link", inp.reset_link or None),
-                )
-                if v is not None
-            }
-            action = (
-                "publish"
-                if inp.visibility == "public"
-                else "unlist"
-                if inp.visibility == "unlisted"
-                else "share_grades"
-            )
-            row = store.request_approval(s, ctx, plan, action, change)
-            url = store.approve_url(row.id)
-            return SetSharingOut(
-                status="pending_approval",
-                plan_id=str(plan.id),
-                visibility=plan.visibility,
-                share_grades=plan.share_grades,
-                approval_id=str(row.id),
-                approve_url=url,
-                expires_at=row.expires_at,
-                next_steps=[*_approval_steps(row.id, url), *no_page],
-            )
-        applied = apply_sharing(s, ctx, plan, inp)
+        if inp.visibility == "private" and plan.visibility != "private":
+            plan.visibility, plan.slug = "private", None
+            applied.append("visibility=private")
+        if inp.share_grades is False and plan.share_grades:
+            plan.share_grades = False
+            applied.append("share_grades=false")
+        if inp.reset_link and plan.slug is not None and plan.visibility != "private":
+            plan.slug = store.new_slug()
+            applied.append("link reset")
+        if applied:  # a version (same content) so the audit trail says who changed sharing
+            plan.version += 1
+            plan.updated_at = datetime.now(UTC)
+            message = "sharing: " + ", ".join(applied)
+            store.snapshot(s, plan, store.read_doc(s, plan), ctx, message)
         return SetSharingOut(
             status="applied" if applied else "unchanged",
             plan_id=str(plan.id),
             visibility=plan.visibility,
             share_grades=plan.share_grades,
-            approval_id=None,
-            approve_url=None,
-            expires_at=None,
-            next_steps=[
-                "Done." if applied else "Nothing to change: it is already so.",
-                *no_page,
-            ],
+            next_steps=["Done." if applied else "Nothing to change: it is already so."],
         )
-
-
-def apply_sharing(
-    s: Session, ctx: ToolCtx, plan: m.Plan, inp: SetSharingIn, note: str = ""
-) -> list[str]:
-    """Apply ``inp`` to the row-locked ``plan`` as it stands; what changed. Widening only ever
-    reaches here for the owner's web session or through ``decide_approval``."""
-    applied: list[str] = []
-    if inp.visibility is not None and inp.visibility != plan.visibility:
-        plan.visibility = inp.visibility
-        if inp.visibility == "private":
-            plan.slug = None
-        elif plan.slug is None:
-            plan.slug = store.new_slug()
-        applied.append(f"visibility={inp.visibility}")
-    if inp.share_grades is not None and inp.share_grades != plan.share_grades:
-        plan.share_grades = inp.share_grades
-        applied.append(f"share_grades={str(inp.share_grades).lower()}")
-    if inp.reset_link and plan.slug is not None and plan.visibility != "private":
-        plan.slug = store.new_slug()
-        applied.append("link reset")
-    if applied:  # a version (same content) so the audit trail says who changed sharing
-        plan.version += 1
-        plan.updated_at = datetime.now(UTC)
-        message = note + "sharing: " + ", ".join(applied)
-        store.snapshot(s, plan, store.read_doc(s, plan), ctx, message)
-    return applied
 
 
 @tool(
