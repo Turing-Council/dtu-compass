@@ -252,12 +252,12 @@ export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany
                     </Link>
                   </div>
                   {plan.has(h.code) ? (
-                    <Link href={`${prefix}/plan`} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
+                    <Link href={`${prefix}/plan`} aria-label={`${s.inPlan}: ${h.code}`} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
                       <CheckIcon aria-hidden strokeWidth={1.75} />
                       {s.inPlan}
                     </Link>
                   ) : h.stopped ? null : (
-                    <button type="button" aria-haspopup="dialog" onClick={() => setPlanning({ code: h.code, periods: h.periods })} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
+                    <button type="button" aria-haspopup="dialog" aria-label={`${s.addToPlan}: ${h.code}`} onClick={() => setPlanning({ code: h.code, periods: h.periods })} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
                       <PlusIcon aria-hidden strokeWidth={1.75} />
                       {s.addToPlan}
                     </button>
