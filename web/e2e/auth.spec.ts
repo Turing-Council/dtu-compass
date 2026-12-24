@@ -5,7 +5,7 @@ import { PORTS } from "../playwright.config";
 // production). No identity provider: the sign-in link itself is only checked, not followed.
 test("signed out: a sign-in link back to this page; signed in: sign out ends it", async ({ page, context }) => {
   await page.goto("/course/00105");
-  const menu = page.locator("header").getByRole("button");
+  const menu = page.getByRole("banner").getByRole("button");
   const signIn = page.getByRole("menuitem", { name: /^Sign in/ });
   await menu.click();
   await expect(signIn).toHaveAttribute("href", "/api/auth/login?return_to=%2Fcourse%2F00105");
@@ -37,7 +37,7 @@ test("/connect: signed out, With my plans starts with signing in; signed in with
 
 test("no sign-in control when the api has no web sign-in", async ({ page }) => {
   await page.goto(`http://localhost:${PORTS.strayWeb}/`); // this mock answers every /api/ path with a 404
-  await page.locator("header").getByRole("button").click();
+  await page.getByRole("banner").getByRole("button").click();
   await expect(page.getByRole("menuitem", { name: /^Theme/ })).toBeVisible(); // the rest of the menu is there
   await expect(page.getByRole("menuitem", { name: /^Sign in/ })).toHaveCount(0);
 });

@@ -54,12 +54,12 @@ test("grade distributions switch by term, with an address for each", async ({ pa
   };
   await choose("August 2023");
   await expect(page).toHaveURL(/term=2023-aug/);
-  await expect(card.getByText(/Sign-ups: 41 in August 2023/i)).toBeVisible();
+  await expect(card.getByText(/Bars: 41 grades .* in August 2023/i)).toBeVisible();
   await choose("August 2024");
   await expect(page).toHaveURL(/term=2024-aug/);
   await expect(card.getByText("DTU hides these grades")).toBeVisible();
   await page.goBack();
-  await expect(card.getByText(/Sign-ups: 41 in August 2023/i)).toBeVisible();
+  await expect(card.getByText(/Bars: 41 grades .* in August 2023/i)).toBeVisible();
   await choose("All terms");
   await expect(page).toHaveURL(/\/course\/00105$/);
 });
