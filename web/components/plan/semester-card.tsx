@@ -28,7 +28,7 @@ export function ShortPeriod({ title, onAdd, children, s, ...props }: { title: st
       <h3 className="text-detail font-semibold">{title}</h3>
       {children && <ul className="flex flex-col gap-2">{children}</ul>}
       {onAdd && (
-        <button type="button" onClick={onAdd} className="hit-pad flex w-fit items-center gap-1 rounded-xs text-left text-detail font-semibold text-link underline-offset-4 hover:underline">
+        <button type="button" onClick={onAdd} className="hit-pad min-h-6 flex w-fit items-center gap-1 rounded-xs text-left text-detail font-semibold text-link underline-offset-4 hover:underline">
           <Plus aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
           {s.addShort}
         </button>
@@ -41,8 +41,8 @@ const LOOK = {
   plain: "",
   /** A course is held over it and may be dropped */
   drop: "lg:border-primary lg:bg-accent lg:outline lg:outline-primary",
-  /** A course is held that can't go here; `note` says why */
-  off: "[&>*:not([data-courses])]:opacity-50 [&>[data-courses]>*:not([data-notice])]:opacity-50",
+  /** A course is held that can't go here: its name and the reason (`notice`) stay clear, what is in it turns pale and says it is not active */
+  off: "",
 };
 
 /**
@@ -85,6 +85,7 @@ export function SemesterCard({
   s: Record<string, string>;
   locale: Locale;
 } & Omit<ComponentProps<"section">, "title">) {
+  const pale = (className = "") => (look === "off" ? ({ role: "group", "aria-disabled": true, className: `${className} opacity-50` } as const) : { className });
   return (
     <section aria-labelledby={titleId} {...props} className={cn("flex min-w-0 flex-col gap-3.5 lg:rounded-xl lg:border lg:bg-card lg:p-4", LOOK[look], className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -93,19 +94,23 @@ export function SemesterCard({
         </h2>
         <SemesterEcts ects={ects} target={target} s={s} locale={locale} />
       </div>
-      <div className="max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:pt-3.5 max-lg:pb-0.5">
+      <div {...pale("max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:pt-3.5 max-lg:pb-0.5")}>
         {week}
         <div className="flex min-h-11 items-center lg:hidden">{weekLink}</div>
       </div>
       {(notice || children || note || add) && (
-        <div data-courses="" className="flex flex-col gap-2">
-          {notice && <p data-notice="" className="text-detail text-muted-foreground">{notice}</p>}
-          {children && <ul className="flex flex-col gap-2">{children}</ul>}
-          {note && <p className="text-detail text-muted-foreground">{note}</p>}
-          {add}
+        <div className="flex flex-col gap-2">
+          {notice && <p className="text-detail text-muted-foreground">{notice}</p>}
+          {(children || note || add) && (
+            <div {...pale("flex flex-col gap-2")}>
+              {children && <ul className="flex flex-col gap-2">{children}</ul>}
+              {note && <p className="text-detail text-muted-foreground">{note}</p>}
+              {add}
+            </div>
+          )}
         </div>
       )}
-      {shorts && <div className="mt-auto flex flex-col gap-2">{shorts}</div>}
+      {shorts && <div {...pale("mt-auto flex flex-col gap-2")}>{shorts}</div>}
     </section>
   );
 }

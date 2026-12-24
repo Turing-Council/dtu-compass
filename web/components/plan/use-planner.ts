@@ -10,6 +10,7 @@ import type { Info } from "@/lib/plan-view";
 import { focusAfterWindow } from "@/lib/plan-window";
 import type { Programme } from "@/lib/programme";
 import type { Account } from "./api";
+import { intakeOf } from "@/lib/programme";
 import { aimFocus, menuOf, planName } from "./focus";
 import { useAccountPlans } from "./use-account-plans";
 import { useAddPlan } from "./use-add-plan";
@@ -161,7 +162,9 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     if (!change.said) return;
     // "Undo" goes away with its message: the focus goes on to the item that came back.
     const after = plan && change.edit(plan);
-    const item = plan?.items.find((b) => !after?.items.some((a) => a.item_id === b.item_id && a.start_term === b.start_term && a.status === b.status))?.item_id ?? "thesis";
+    const item = plan?.items.find((b) => !after?.items.some((a) => a.item_id === b.item_id && a.start_term === b.start_term && a.status === b.status));
+    const thesis = plan?.thesis && plan.thesis.start_term !== after?.thesis?.start_term ? plan.thesis : null;
+    const [id, term] = item ? [item.item_id, item.start_term] : ["thesis", thesis?.start_term];
     const mine = (p: LocalPlan) => p.versions[p.cursor].at === at && p.versions[p.cursor].label === change.label;
     toast({
       kind: "done",
@@ -171,7 +174,8 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
         onClick: () => {
           setActive((p) => (mine(p) ? undo(p) : p));
           say(s.undone);
-          aimFocus(() => menuOf(item) ?? planName());
+          if (term) place.setTerm(intakeOf(term)); // on a phone only one semester shows: the one it is back in
+          aimFocus(() => (term ? menuOf(id) : null) ?? planName());
         },
       },
     });

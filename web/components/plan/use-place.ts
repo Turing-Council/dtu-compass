@@ -33,14 +33,16 @@ export function usePlace() {
   const view: PlanView = params.get("view") === "timetable" ? "timetable" : "semesters";
   const term = termOfAddress(params.get("term"));
   function go(next: { view?: PlanView; term?: string }) {
+    // From the address and not from the last drawing: "Undo" in a message may be pressed after the view was changed.
     const query = new URLSearchParams(location.search);
-    const [v, t] = [next.view ?? view, next.term ?? term];
+    const was = query.get("view") === "timetable" ? "timetable" : "semesters";
+    const [v, t] = [next.view ?? was, next.term];
     if (v === "timetable") query.set("view", v);
     else query.delete("view");
     if (t) query.set("term", termForAddress(t));
     const search = query.size ? `?${query}` : "";
     if (search === location.search) return;
-    history[v === view ? "replaceState" : "pushState"](null, "", location.pathname + search + location.hash);
+    history[v === was ? "replaceState" : "pushState"](null, "", location.pathname + search + location.hash);
   }
   return {
     view,

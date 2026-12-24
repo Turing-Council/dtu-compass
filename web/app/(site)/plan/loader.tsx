@@ -36,6 +36,7 @@ export function PlanLoader({ s, w, a, locale, mode, programmes = [] }: { s: Reco
           </p>
           {mode === "plan" && (
             <>
+              <h1 className="sr-only">{s.pageTitle}</h1>
               <div className="border-b bg-card">
                 <Skeleton of="plan-head" className="mx-auto w-full max-w-360 px-(--gutter)" />
               </div>

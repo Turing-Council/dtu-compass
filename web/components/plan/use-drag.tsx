@@ -152,7 +152,7 @@ export function useDrag(draw: (id: string) => ReactNode): Pick<OwnPlan, "itemPro
     itemProps,
     cardProps,
     held: held && (
-      <div aria-hidden inert className="pointer-events-none fixed z-50" style={{ left: held.left, top: held.top, width: held.width }}>
+      <div className="pointer-events-none fixed z-50" style={{ left: held.left, top: held.top, width: held.width }}>
         <div ref={box}>
           <ul>{draw(held.id)}</ul>
         </div>

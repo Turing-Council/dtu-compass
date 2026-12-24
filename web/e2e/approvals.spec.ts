@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
+import { nameOf } from "./plan-helpers";
+import { dots, pick, step } from "./plan-page";
 
 // Owner approvals (AGT-08) and the signed-in import of local plans (PLAN-01) against the mock API, signed in with the
 // mock's session cookie. The browser calls the api's tools itself (same origin, proxied as Traefik does in production).
@@ -45,7 +47,7 @@ test("signed in with a local plan: import it without grades, then the grades in 
   const edit = sent.find((c) => c.startsWith("/api/v1/edit_plan "))!;
   expect(JSON.parse(edit.slice(edit.indexOf(" ") + 1)).ops).toEqual([{ type: "update", item_id: "i1", grade: 10 }]);
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem("plans"))) ?? "{}").plans).toEqual([]);
-  await expect(page.getByRole("heading", { name: "Thesis track" })).toBeVisible(); // the account's plan opens in its place
+  await expect(nameOf(page, "Thesis track")).toBeVisible(); // the account's plan opens in its place
 });
 
 test("signed in with a local plan: Discard is hold to confirm (T12), and says what it did", async ({ page }) => {
@@ -69,22 +71,35 @@ test("signed in with a local plan: Discard is hold to confirm (T12), and says wh
 test("signed in: the account's plan opens in the planner with the agent's change and its open request; edits go to edit_plan", async ({ page }) => {
   await signIn(page);
   await page.goto("/plan");
-  await expect(page.getByRole("heading", { name: "Thesis track" })).toBeVisible();
-  await expect(page.getByText("Saved in your account.")).toBeVisible();
-  await expect(page.getByText("Last changed by a connected agent.")).toBeVisible();
-  await expect(page.getByText("1 change an agent asked for is waiting for your approval.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Review" })).toHaveAttribute("href", "/approvals/00000000-0000-4000-8000-0000000000a1");
+  await expect(nameOf(page, "Thesis track")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("A program you connected changed this plan")).toBeVisible();
+  await expect(page.getByText("A request is waiting for your yes")).toBeVisible();
+  await expect(page.getByRole("link", { name: "See the request" })).toHaveAttribute("href", "/approvals/00000000-0000-4000-8000-0000000000a1");
   const seen = (await calls(page)).length;
-  const title = page.getByRole("textbox", { name: "Plan name" });
-  await title.fill("Thesis");
-  await title.press("Enter");
-  await expect
-    .poll(async () => (await calls(page)).slice(seen).filter((c) => c.startsWith("/api/v1/edit_plan ")).map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1))))
-    .toEqual([{ plan_id: "00000000-0000-4000-8000-0000000000c1", ops: [{ type: "set_meta", title: "Thesis" }], expect_version: 1, message: "“Thesis”" }]);
+  const edits = async () => (await calls(page)).slice(seen).filter((c) => c.startsWith("/api/v1/edit_plan ")).map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1)));
+  await step(page, "00105", "Status");
+  await pick(page, /^Planned/);
+  await expect.poll(edits).toHaveLength(1);
+  expect((await edits())[0]).toMatchObject({ plan_id: "00000000-0000-4000-8000-0000000000c1", ops: [{ type: "replace_items", items: [{ item_id: "i1", code: "00105", status: "planned" }] }], expect_version: 1 });
+  await expect(page.getByRole("main").getByText("Saved", { exact: true })).toBeVisible();
   // An agent changed the plan meanwhile: the next save is refused, and the plan is reloaded as the account has it.
   await page.route("**/api/v1/edit_plan", (r) => r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "version_conflict" }) }));
-  await title.fill("Other");
-  await title.press("Enter");
-  await expect(page.getByText(/^This plan was changed somewhere else/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Thesis track" })).toBeVisible();
+  await step(page, "00105", "Remove from plan");
+  await expect(page.getByText("This plan was changed somewhere else")).toBeVisible();
+  await expect(dots(page, "00105")).toBeVisible();
+});
+
+test("signed out while a plan of the account is open: it can only be looked at and downloaded, and says how to go on (UX-04)", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/plan");
+  await expect(dots(page, "00105")).toBeVisible();
+  await page.route("**/api/v1/edit_plan", (r) => r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "auth_required" }) }));
+  await step(page, "00105", "Remove from plan");
+  const message = page.getByRole("status", { name: "Messages" });
+  await expect(message.getByText("You were signed out")).toBeVisible();
+  await expect(message.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fplan");
+  await expect(message.getByRole("button", { name: "Download my plan" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Add course/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Share" })).toBeDisabled();
 });

@@ -11,7 +11,7 @@ export function PartsWindow({ open, onClose, rules, onFind, s, locale }: { open:
   const groups = parts.flatMap((part) => part.groups.map((g) => ({ part, g })));
   const find = (part: CategoryProgress, name: string) =>
     onFind && (
-      <button type="button" onClick={() => onFind(part.kind)} className="hit-pad shrink-0 rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline">
+      <button type="button" onClick={() => onFind(part.kind)} className="hit-pad min-h-6 shrink-0 rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline">
         {part.kind === "thesis" ? s.addThesis : s.findCourses}
         <span className="sr-only">, {name}</span>
       </button>

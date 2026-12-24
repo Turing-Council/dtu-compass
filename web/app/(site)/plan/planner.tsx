@@ -94,7 +94,7 @@ function PlanView({ a }: { a?: AssistantStrings }) {
   return (
     <>
       {a && account && <AssistantLauncher s={a} locale={locale} planId={account.open?.a.id} onEvent={account.onAssistant} />}
-      {account && store.plans.length > 0 && <div className={`${PAGE} pb-6 empty:hidden`}>{accountImport}</div>}
+      {account && <div className={`${PAGE} pb-6 empty:hidden`}>{accountImport}</div>}
       {empty ? (
         <div className={`${PAGE} pt-6 pb-(--page-end) lg:pt-10`}>
           <h1 className="text-title">{s.pageTitle}</h1>
@@ -241,7 +241,7 @@ function OpenPlan() {
           about={<span>{about(plan, now)}</span>}
           aboutAction={
             canChange && (
-              <button type="button" onClick={() => openWindow({ kind: "edit" })} className="hit-pad rounded-xs text-button text-link underline-offset-4 hover:underline">
+              <button type="button" onClick={() => openWindow({ kind: "edit" })} className="hit-pad min-h-6 rounded-xs text-button text-link underline-offset-4 hover:underline">
                 {s.editPlan}
               </button>
             )

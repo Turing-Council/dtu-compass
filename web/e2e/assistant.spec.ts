@@ -44,7 +44,7 @@ test("planner: the answer streams with only internal links, the plan reloads, an
   const { violations } = await new AxeBuilder({ page }).include("#assistant-panel").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 
-  const bar = page.getByRole("status").filter({ hasText: "Your AI assistant just changed this plan." });
+  const bar = page.locator("main").getByText("Your assistant changed this plan").locator("xpath=ancestor::*[.//button[normalize-space()='Undo']][1]");
   await bar.getByRole("button", { name: "Undo" }).click();
   await expect(bar).toHaveCount(0);
   const restore = (await sent(page, "/api/v1/restore_plan_version")).at(-1);

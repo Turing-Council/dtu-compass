@@ -12,7 +12,7 @@ import { CheckRow, FixOption, ShortCheckRow } from "./check-row";
 import { usePlannerState } from "./planner-context";
 import type { CheckRows } from "./use-check-rows";
 
-const LINK = "hit-pad rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline";
+const LINK = "hit-pad min-h-6 rounded-xs text-detail font-semibold text-link underline-offset-4 hover:underline";
 const MOST = 4; // rows before "Show all"
 const TONE = { problem: "bad", warning: "warning", tip: "good" } as const;
 

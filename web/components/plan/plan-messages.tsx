@@ -7,7 +7,7 @@ import { usePlannerState } from "./planner-context";
 import { aimFocus, planName } from "./focus";
 import { downloadPlan } from "./use-share";
 
-const LINK = "hit-pad rounded-xs text-left font-semibold underline underline-offset-4 hover:no-underline";
+const LINK = "hit-pad min-h-6 rounded-xs text-left font-semibold underline underline-offset-4 hover:no-underline";
 const clock = (at: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(at);
 
 /**
