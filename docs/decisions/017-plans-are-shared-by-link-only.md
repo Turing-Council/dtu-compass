@@ -21,13 +21,13 @@ For the new design the maintainer decided on 2026-12-23:
 3. **The link is a copy.** Later changes to the plan are not in it, and it cannot be taken back. Share says both before the student sends it.
 4. **A copy starts fresh.** Whoever copies a shared plan gets every course as "planned", without grades, also when the owner showed more. "This is my own plan" keeps both, for moving a plan to another browser.
 5. **Not built:** the pages `/s/{slug}` and `/p/{slug}`, the gallery, stars, reporting and moderation of plans (`SHR-04`, `SHR-05b`, `SHR-07`, `SHR-08`, `SHR-09`), and the preview picture of a shared plan (`SHR-02`): the server never sees the plan when the page opens, so it cannot draw one.
-6. **`set_sharing` stays** as it is, so that no agent breaks. Its description says that nothing opens a slug yet and points to `make_plan_link`. No data is removed and no migration is needed.
+6. **`set_sharing` stays, but can only close a plan:** make it private, turn grades off, or replace the slug. It takes no other value, applies at once and points to `make_plan_link` for giving a plan to someone. Before, an agent could file a request to make a plan public; the student said yes and nothing they could see happened. A request of that kind from before this change can be rejected but not approved. No data is removed and no migration is needed.
 
 ## Alternatives Considered
 
 - **Unlisted pages with a slug.** A shared plan could follow later changes and be taken back. It needs a page that is never cached, purging, a way to reset links and a decision about what happens to the page when the account is deleted. The link does the main job today.
 - **A gallery.** It needs moderation, rules for names and enough plans to look alive. Starter templates and example plans can do that job without publishing a student's own plan.
-- **Taking `set_sharing` out.** Clean, but it changes a tool that agents may already use, and the choice would be hard to turn around if unlisted pages come later.
+- **Taking `set_sharing` out.** Clean, but a plan that was opened before could then not be closed again, and `get_shared_plan` still opens such a plan by its slug.
 
 ## Consequences
 

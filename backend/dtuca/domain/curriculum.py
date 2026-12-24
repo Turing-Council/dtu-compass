@@ -23,7 +23,7 @@ programme takes a thesis, and they are all ``MSC_ECTS``.
 """
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -459,10 +459,13 @@ def evaluate(
     )
 
 
-def thesis_issue(plan: Plan, view: CatalogueView, start: Term | None = None) -> Issue | None:
+def thesis_issue(
+    plan: Plan, view: CatalogueView, start: Term | None = None, not_counted: Collection[str] = ()
+) -> Issue | None:
     """``thesis_too_early``: more than ``MAX_OPEN_ECTS`` besides the thesis would still be open when
     it starts. Counts every course that is not failed and ends before the thesis, once per code,
-    from the intake of ``start`` on (bachelor courses kept in the plan are not part of the MSc). A
+    from the intake of ``start`` on (bachelor courses kept in the plan are not part of the MSc), and
+    without the items in ``not_counted`` (``Progress.not_counted`` of a covered programme). A
     warning: the student can apply for an exemption."""
     thesis = plan.extras.thesis
     if thesis is None:
@@ -473,6 +476,7 @@ def thesis_issue(plan: Plan, view: CatalogueView, start: Term | None = None) -> 
         for i in plan.items
         if i.code in view
         and i.status is not Status.FAILED
+        and i.item_id not in not_counted
         and (intake is None or i.start_term >= intake)
         and item_terms(i, view[i.code])[-1] < thesis.start_term
     }

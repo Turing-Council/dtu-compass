@@ -237,14 +237,15 @@ const results = () =>
     item("i3", "01002", "2028-spring", { status: "enrolled", suggested: true }),
     item("i4", "01003", "2028-spring", { status: "failed", grade: -3 }),
   ]);
-const planned = () => plan([item("i2", "01001", "2028-autumn"), item("i3", "01002", "2028-spring", { suggested: true }), item("i4", "01003", "2028-spring")]);
+// Numbered afresh: a gap in the ids would tell that a failed attempt was left out.
+const planned = () => plan([item("i1", "01001", "2028-autumn"), item("i2", "01002", "2028-spring", { suggested: true }), item("i3", "01003", "2028-spring")]);
 
 test("a copy starts as planned, without grades and without a sign of a failed attempt (SHR-03)", () => {
   const mine = { ...results(), thesis: THESIS };
   assert.deepEqual(asCopy(mine), { ...planned(), thesis: THESIS });
   assert.deepEqual(mine, { ...results(), thesis: THESIS }); // the plan itself is untouched
   const twice = plan([item("a", "01001", "2027-autumn", { status: "failed" }), item("b", "01001", "2028-autumn", { status: "failed" })]);
-  assert.deepEqual(asCopy(twice).items.map((i) => i.item_id), ["b"]); // failed twice: in the copy once
+  assert.deepEqual(asCopy(twice).items, [item("i1", "01001", "2028-autumn")]); // failed twice: in the copy once
 });
 
 test("a link holds status and grades only when the owner chose them (SHR-01)", () => {
@@ -278,6 +279,11 @@ test("thesis: kept by storage, undo, JSON, links and the account; an invalid one
   assert.deepEqual(sent[0].from_plan_json.thesis, THESIS);
   assert.deepEqual(fromAccount({ ...getPlan(), thesis: THESIS }, new Date()).plan.thesis, THESIS);
   assert.equal("thesis" in fromAccount({ ...getPlan(), thesis: null }, new Date()).plan, false);
+});
+
+test("a year below 1000 is no term, as in the api: one such item would fail every check of the plan", () => {
+  const p = { ...plan([item("i1", "01001", "0999-spring"), item("i2", "01001", "2027-autumn")]), thesis: { start_term: "0000-spring", ects: 30 } };
+  assert.deepEqual(cleanPlan(p), plan([item("i2", "01001", "2027-autumn")]));
 });
 
 test("thesis: the account gets one op when it changed (PLAN-13)", () => {

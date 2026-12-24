@@ -187,6 +187,24 @@ and deploying; remove it to follow `main` again. Never re-run an old Images run 
 it neither moves `:main` nor deploys once its commit is no longer the head of `main`. A deploy kills a running pipeline job (see
 below). Setup and details: `infra/dokploy/README.md`, "Deploy on merge".
 
+**Rolling back past a migration** needs one step first. The old image runs its own migrations and
+stops at a revision it does not know (`Can't locate revision identified by '0011'`), so the api
+does not start. Before you set `IMAGE_TAG`, set the revision to the last one the old image knows
+(the newest file in `backend/dtuca/db/alembic/versions/` at that commit). For an image from before
+`0011`, in the `compass-db` terminal:
+
+```
+psql -U dtuca -d dtuca -c "update alembic_version set version_num = '0010'"
+```
+
+This is for `0011` only: it adds a column that the old code ignores, and it can run again when you
+return. Read any other migration before you do the same. Do not use `alembic downgrade 0010`: it
+drops the column with every thesis in it. With the step above, the theses stay in the database. While the old code runs, and after you return:
+
+- A plan version written by the old code has no thesis, so the history shows it as removed and
+  restoring that version removes it. The plan itself keeps it.
+- The old server refuses a plan link that holds a thesis (`invalid_plan_link`). Other links open.
+
 ## Load test (PERF-01, PERF-02)
 
 `scripts/load/` has the k6 script and how to run it: [`scripts/load/README.md`](../scripts/load/README.md). Non-production targets only.
@@ -321,7 +339,7 @@ Connect an agent: `claude mcp add --transport http dtu-compass https://<api host
 - Only the SHA-256 of a token is stored; a lost token cannot be recovered, create another. `last_used_at` is written at most once a minute per token. Tokens never appear in logs.
 - Without a token, `/mcp` answers 401 with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`. That document names **no authorisation server** until the broker decision (#79); clients that cannot run OAuth use a token. A call needing a scope the token lacks is a tool result `insufficient_scope` (HTTP 200), not the 403 challenge of the MCP authorisation spec: write tools are hidden from `tools/list` for read-only tokens and a token's scopes never change; revisit with OAuth step-up (#79).
 - Write calls are limited to 5 a second per user, counted in Postgres (`write_rate`; rows older than a minute are removed by the next write). A batch of up to 100 `edit_plan` ops is one call.
-- Called by an agent (MCP or the assistant), `set_sharing` (to unlisted or public, or grades on) and `delete_plan` only file a `pending_approval` row and return `approve_url` (`<SITE_URL>/approvals/<id>`). With web sign-in on (`AUTH_ENABLED`), the owner opens that page signed in and approves or rejects (`list_approvals`, `decide_approval`: web-only tools, never on `/mcp` or for the assistant). Approving needs a council sign-in within the last 10 minutes (`web_session.auth_time`, migration 0009); an older one is sent through `/api/auth/login?reauth=1` (Keycloak `prompt=login`) and back. A request expires after 24 hours; an approved `edit` that no longer fits the plan is marked `stale` and changes nothing. Without web sign-in nothing applies them and they just expire. The owner's own web session (REST with the session cookie) applies both directly, without a row. Open requests: `SELECT action, requested_by_kind, client_id, created_at FROM pending_approval WHERE decided_at IS NULL AND expires_at > now();`.
+- `set_sharing` only closes a plan (private, grades off, new slug) and applies at once; plans are shared by link only (ADR-017). Called by an agent (MCP or the assistant), `delete_plan` only files a `pending_approval` row and returns `approve_url` (`<SITE_URL>/approvals/<id>`). With web sign-in on (`AUTH_ENABLED`), the owner opens that page signed in and approves or rejects (`list_approvals`, `decide_approval`: web-only tools, never on `/mcp` or for the assistant). Approving needs a council sign-in within the last 10 minutes (`web_session.auth_time`, migration 0009); an older one is sent through `/api/auth/login?reauth=1` (Keycloak `prompt=login`) and back. A request expires after 24 hours; an approved `edit` that no longer fits the plan is marked `stale` and changes nothing. A request to share from before ADR-017 (`publish`, `unlist`, `share_grades`) can only be rejected; approving it answers 409 `shared_by_link_only`. Without web sign-in nothing applies them and they just expire. The owner's own web session (REST with the session cookie) deletes directly, without a row. Open requests: `SELECT action, requested_by_kind, client_id, created_at FROM pending_approval WHERE decided_at IS NULL AND expires_at > now();`.
 
 ## Go live with council sign-in (ADR-010, #87; AGT-07, ACC-02, ACC-04, AGT-08)
 

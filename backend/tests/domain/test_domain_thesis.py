@@ -124,6 +124,14 @@ def test_no_thesis_no_warning() -> None:
     assert thesis_issue(Plan((item(1, 25, A25),)), VIEW) is None
 
 
+def test_items_the_programme_does_not_count_are_still_open() -> None:
+    """BEng courses and BSc courses over the elective cap (``Progress.not_counted``)."""
+    a, b = item(1, 25, A25), item(2, 20, A26)
+    plan = Plan((a, b), extras=thesis())
+    issue = thesis_issue(plan, VIEW, not_counted=("i1",))
+    assert issue and issue.ects == 70
+
+
 # --- counting ------------------------------------------------------------------------------------
 
 
@@ -174,6 +182,7 @@ def test_extras_json_is_only_what_the_plan_holds_and_comes_back() -> None:
 @pytest.mark.parametrize(
     ("raw", "field"),
     [
+        ({"start_term": "0000-spring", "ects": 30}, "start_term"),
         ({"start_term": "2027-jan", "ects": 30}, "start_term"),
         ({"start_term": "soon", "ects": 30}, "start_term"),
         ({"start_term": "2027-spring", "ects": 31}, "ects"),
@@ -262,22 +271,25 @@ def test_without_results_plans_everything_and_drops_grades() -> None:
         PlanItem("c", "01003", A25, 1, Status.FAILED, -3),
     )
     assert without_results(items) == (
-        PlanItem("a", "01001", A25, 2),
-        PlanItem("b", "01002", A25, suggested=True),  # about the plan, not the student
-        PlanItem("c", "01003", A25),
+        PlanItem("i1", "01001", A25, 2),
+        PlanItem("i2", "01002", A25, suggested=True),  # about the plan, not the student
+        PlanItem("i3", "01003", A25),
     )
 
 
 def test_a_failed_attempt_beside_a_retake_does_not_show() -> None:
     F, P, N = Status.FAILED, Status.PASSED, Status.PLANNED
 
-    def kept(*statuses: Status) -> list[str]:
-        attempts = [PlanItem(f"i{n}", "01001", A25 + n, status=s) for n, s in enumerate(statuses)]
-        return [i.item_id for i in without_results(attempts)]
+    def kept(*statuses: Status) -> list[int]:
+        attempts = [PlanItem(f"x{n}", "01001", A25 + n, status=s) for n, s in enumerate(statuses)]
+        out = without_results(attempts)
+        # numbered afresh: a gap in the ids would tell that something was left out
+        assert [i.item_id for i in out] == [f"i{n}" for n in range(1, len(out) + 1)]
+        return [i.start_term.ordinal - A25.ordinal for i in out]
 
-    assert kept(F, P) == ["i1"] and kept(P, F) == ["i0"] and kept(F, F, N) == ["i2"]
-    assert kept(F, F) == ["i1"]  # still in the plan once
-    assert kept(N, N) == ["i0", "i1"]  # a duplicate, not a result: left for the checks
+    assert kept(F, P) == [1] and kept(P, F) == [0] and kept(F, F, N) == [2]
+    assert kept(F, F) == [1]  # still in the plan once
+    assert kept(N, N) == [0, 1]  # a duplicate, not a result: left for the checks
 
 
 def test_random_plans_never_keep_a_result() -> None:

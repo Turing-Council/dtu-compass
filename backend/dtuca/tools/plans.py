@@ -445,9 +445,10 @@ def check_plan(
         for group in info.prereqs:
             view.update({c: course_info(snap.latest[c]) for c in group.codes if c in snap.latest})
     report = validate(plan, view, groups)
-    if early := thesis_issue(plan, view, start):
+    found = evaluate_programme(snap, plan, view, programme, start)
+    if early := thesis_issue(plan, view, start, found[1].not_counted if found else ()):
         report = replace(report, issues=(*report.issues, early))
-    if (found := evaluate_programme(snap, plan, view, programme, start)) is None:
+    if found is None:
         return report, None
     cur, progress = found
     return replace(report, issues=(*report.issues, *progress.issues)), requirements_out(
@@ -598,7 +599,10 @@ class MakePlanLinkOut(_Model):
     includes_grades: bool = Field(description="The link holds the grades the plan has.")
     release_id: int
     data_as_of: DataAsOf
-    issues: list[IssueOut] = Field(description="validate_plan's findings for the plan as linked.")
+    issues: list[IssueOut] = Field(
+        description="validate_plan's findings for the plan as linked: "
+        "without the status its items are numbered afresh, so an `item_id` is the link's."
+    )
     issue_counts: dict[str, int] = Field(description="error, warning and info counts.")
     next_steps: list[str]
 
@@ -616,7 +620,8 @@ def site_url() -> str:
     it. Share the link even with issues, unless you can fix them first with their `fix_ops`.
     Input: `plan_json` as for validate_plan (a `thesis` goes along). What the student passed or
     failed and their grades stay out of the link unless you ask for them: by default every course
-    in it is `planned`, and a failed attempt at a course that is in the plan again is left out.
+    in it is `planned`, and a failed attempt at a course that is in the plan again is left out and
+    the items are numbered afresh.
     `include_status` keeps the statuses, `include_grades` keeps the grades and the statuses. Set
     either only when the student asked for exactly that in this conversation, never on your own,
     also for a plan from their account: anyone with the link can read them, and a link cannot be

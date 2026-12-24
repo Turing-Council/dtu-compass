@@ -69,7 +69,7 @@ async def test_results_are_stripped_and_suggested_is_kept(snap: Snapshot) -> Non
     assert [i.get("suggested") for i in body["items"]] == [None, True]
     assert [i["status"] for i in body["items"]] == ["planned", "planned"]
     assert (out["includes_status"], out["includes_grades"]) == (False, False)
-    assert body["items"][1]["item_id"] == "mine" and body["items"][0]["item_id"] == "i1"
+    assert [i["item_id"] for i in body["items"]] == ["i1", "i2"]  # afresh, not the plan's own
     assert body["items"][1]["span_periods"] == 2  # filled from the course
     assert "12" not in out["url"] and body["ects_target"] == 25
 
@@ -119,7 +119,8 @@ async def test_no_status_or_grade_leaves_without_the_choice(snap: Snapshot) -> N
         {"item_id": "b", "code": "01001", "start_term": "2028-autumn", "status": "passed"},
     ]
     out = await call(snap, "make_plan_link", plan_json={"items": retake})
-    assert [i["item_id"] for i in body_of(out)["items"]] == ["b"]
+    (left,) = body_of(out)["items"]
+    assert (left["item_id"], left["start_term"]) == ("i1", "2028-autumn")  # no gap, no "b"
     kept = await call(snap, "make_plan_link", plan_json={"items": retake}, include_status=True)
     assert [i["status"] for i in body_of(kept)["items"]] == ["failed", "passed"]
 
@@ -149,8 +150,10 @@ async def test_a_plan_without_a_thesis_gives_the_same_link_as_before(snap: Snaps
     items = [{k: v for k, v in PLAN["items"][0].items() if k not in ("status", "grade")}]  # type: ignore[index]
     plan = {**PLAN, "items": [*items, PLAN["items"][1]]}  # type: ignore[index]
     out = await call(snap, "make_plan_link", plan_json=plan)
-    # the bytes before compression: zlib builds may pack the same text differently
-    assert plan_codec.unpack(out["url"]) == plan_codec.unpack(OLD_LINK)
+    # The bytes before compression: zlib builds may pack the same text differently. Only an id the
+    # caller chose is another one now: items are numbered afresh (SHR-01).
+    before = plan_codec.unpack(OLD_LINK).replace(b'"mine"', b'"i2"')
+    assert plan_codec.unpack(out["url"]) == before
     old = await call(snap, "validate_plan", plan_link=OLD_LINK)
     assert old["plan"]["thesis"] is None and len(old["plan"]["items"]) == 2
 
@@ -248,12 +251,13 @@ async def test_a_plan_over_the_compressed_cap_is_refused_with_advice(snap: Snaps
     items = [
         {"item_id": secrets.token_urlsafe(24), "code": "01001", "start_term": "2027-autumn"}
         for _ in range(100)
-    ]  # random ids do not compress
+    ]  # random ids do not compress; a link with the results keeps them
     with pytest.raises(ToolError) as e:
         await call(
             snap,
             "make_plan_link",
             plan_json={"description": secrets.token_urlsafe(1500), "items": items},
+            include_status=True,
         )
     assert e.value.code == "plan_too_large" and e.value.status == 422
     assert "compressed" in e.value.message and "Remove items" in e.value.fix

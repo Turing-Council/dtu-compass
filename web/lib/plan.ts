@@ -42,7 +42,7 @@ export const STATUSES: readonly Status[] = ["planned", "enrolled", "passed", "fa
 export const GRADES: readonly number[] = [12, 10, 7, 4, 2, 0, -3];
 export const THESIS_ECTS: readonly Thesis["ects"][] = [30, 32.5, 35];
 export const PERIODS = ["autumn", "jan", "spring", "jun", "jul", "aug"] as const;
-export const TERM = /^(\d{4})-(autumn|jan|spring|jun|jul|aug)$/;
+export const TERM = /^([1-9]\d{3})-(autumn|jan|spring|jun|jul|aug)$/;
 const CODE = /^[A-Z0-9]{1,10}$/;
 const ITEM_ID = /^[\w-]{1,32}$/; // as the api's item ids (an agent's may be longer than ours)
 const MAX_SPAN = 6; // the api's limit: a longer span is left out, so the course's own is used
@@ -195,11 +195,11 @@ export function stripGrades(plan: Plan): Plan {
 /**
  * The plan as a copy of someone else's starts (SHR-03): every course planned, no grades. A failed attempt goes when the
  * course is in the plan again, because the double would tell that it was failed. `suggested` and the thesis stay.
- * As the api's `without_results`.
+ * Numbered afresh, because a gap in the ids would tell it too. As the api's `without_results`.
  */
 export function asCopy(plan: Plan): Plan {
   const kept = plan.items.filter((i, n) => i.status !== "failed" || !plan.items.some((o, m) => o.code === i.code && (o.status !== "failed" || m > n)));
-  return { ...plan, items: stripGrades({ ...plan, items: kept }).items.map((i) => ({ ...i, status: "planned" })) };
+  return { ...plan, items: stripGrades({ ...plan, items: kept }).items.map((i, n) => ({ ...i, item_id: `i${n + 1}`, status: "planned" })) };
 }
 
 /** What the owner puts in a link besides the plan itself (SHR-01), both off unless they turn it on. */

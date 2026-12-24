@@ -468,7 +468,7 @@ class PlanVersion(Base):
 
 class PendingApproval(Base):
     """AGT-08: an owner-approval action an agent asked for. ``change_json`` is the whole requested
-    change (visibility / share_grades / reset_link, or an ``edit``'s ops), applied only by
+    change (an ``edit``'s ops; in rows from before ADR-017 also sharing), applied only by
     ``decide_approval`` (the owner in the web app, or an agent after asking, ADR-013). ``decision``
     ``stale``: an
     approved ``edit`` that no longer applied to the plan, so nothing changed."""
