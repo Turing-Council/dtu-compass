@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { hitTitle } from "@/components/course-card";
+import { CourseCode } from "@/components/course-code";
+import { PageHead } from "@/components/page-head";
 import { api, ApiError, type Course, getLimits, getThresholds } from "@/lib/api/client";
 import { readCodes } from "@/lib/compare";
 import { overlapPairs } from "@/lib/compare-view";
@@ -38,7 +40,8 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
 
   return (
     <CompareView
-      heads={courses.map((c) => ({ code: c.code, title: hitTitle(c, locale), href: href(`/course/${c.code}`), periods: c.offered_periods, stopped: c.discontinued }))}
+      head={<PageHead title={t.compare.title} text={t.compare.intro} />}
+      heads={courses.map((c) => ({ code: c.code, badge: <CourseCode code={c.code} />, title: hitTitle(c, locale), href: href(`/course/${c.code}`), periods: c.offered_periods, stopped: c.discontinued }))}
       groups={thresholds ? compareGroups({ courses, s: t.compare, labels: parts, word: label, limits, minStudents: thresholds.minShareN, fewResponses: thresholds.fewResponses }) : []}
       inShort={inShort}
       overlaps={overlapPairs(courses)}

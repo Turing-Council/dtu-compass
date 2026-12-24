@@ -30,8 +30,11 @@ function remember(text: string) {
   }
 }
 
-/** Adding a course to a list: a press gives back its code and opens no page. `has`: the codes that are on the list. */
-export type Pick = { has: readonly string[]; onPick: (code: string) => void };
+/**
+ * Adding a course to a list: a press gives back its code and opens no page. `has`: the codes that are on the list.
+ * `all`: a link to the whole result page stands under the rows.
+ */
+export type Pick = { has: readonly string[]; onPick: (code: string) => void; all?: boolean };
 type Options = { id: string; text: string; setText: (text: string) => void; s: SearchStrings; prefix: string; pick?: Pick };
 
 /**
@@ -220,12 +223,14 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick }: Options) 
             );
           })}
         </ul>
-        <div className="px-4 py-3 lg:border-t lg:px-5">
-          <a href={prefix + res.more} onClick={() => remember(words)} className="hit-pad inline-flex items-center gap-1.5 text-button text-link hover:underline">
-            {res.total === 1 ? s.showOne : fill(s.showAll, { n: res.total })}
-            <ArrowRightIcon aria-hidden strokeWidth={1.75} className="size-4" />
-          </a>
-        </div>
+        {pick.all && (
+          <div className="px-4 py-3 lg:border-t lg:px-5">
+            <a href={prefix + res.more} onClick={() => remember(words)} className="hit-pad inline-flex items-center gap-1.5 text-button text-link hover:underline">
+              {res.total === 1 ? s.showOne : fill(s.showAll, { n: res.total })}
+              <ArrowRightIcon aria-hidden strokeWidth={1.75} className="size-4" />
+            </a>
+          </div>
+        )}
       </div>
     );
   } else if (res && res.total > 0) {

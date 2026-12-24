@@ -38,9 +38,9 @@ const SheetClose = createContext<(() => void) | null>(null)
  * A list of actions or choices. Arrow keys move, Enter chooses, Esc closes, and the focus goes back to the button.
  * Below 1024 px the same rows stand in a sheet from the bottom with `title` over them (a floating menu has it as its name).
  */
-export function Menu({ trigger, title, closeLabel, align = "start", children }: { trigger: ReactElement; title: string; closeLabel: string; align?: "start" | "center" | "end"; children: ReactNode }) {
+export function Menu({ trigger, title, closeLabel, align = "start", defaultOpen = false, children }: { trigger: ReactElement; title: string; closeLabel: string; align?: "start" | "center" | "end"; defaultOpen?: boolean; children: ReactNode }) {
   const wide = useMedia(WIDE)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const button = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
   return (

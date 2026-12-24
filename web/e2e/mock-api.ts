@@ -88,6 +88,13 @@ function hit(c: S["CourseOut"]): S["CourseHit"] {
   };
 }
 
+// `include=grade_counts`, like the real tool: students per grade over all terms, left out without grades.
+function gradeCountsOf(code: string): S["GradeCountsOut"] | undefined {
+  const terms = COURSES.find((c) => c.code === code)!.stats!.history.flatMap((t) => (t.grade_counts ? [t.grade_counts] : []));
+  if (!terms.length) return undefined;
+  return terms.reduce((a, b) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v + b[k as keyof S["GradeCountsOut"]]])) as S["GradeCountsOut"]);
+}
+
 const FACETS: [string, (h: S["CourseHit"]) => string[]][] = [
   ["levels", (h) => h.level],
   ["languages", (h) => h.language],
@@ -102,6 +109,7 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
   const q = (p.get("query") ?? "").toLowerCase();
   const teacher = p.get("teacher_id");
   let items = COURSES.filter((c) => !c.discontinued || p.get("include_discontinued") === "true")
+    .filter((c) => !p.has("within_codes") || p.getAll("within_codes").includes(c.code))
     .filter((c) => !teacher || c.teachers?.some((t) => t.person_id === teacher))
     .filter((c) => !q || c.code.toLowerCase().startsWith(q) || (c.title_en ?? "").toLowerCase().includes(q))
     .map(hit);
@@ -150,7 +158,7 @@ function search(p: URLSearchParams): S["SearchCoursesOut"] {
     release_id: 1,
     data_as_of: DATA_AS_OF,
     total: items.length,
-    items: items.slice(start, start + limit),
+    items: items.slice(start, start + limit).map((h) => (p.getAll("include").includes("grade_counts") ? { ...h, grade_counts: gradeCountsOf(h.code) } : h)),
     next_cursor: start + limit < items.length ? String(start + limit) : null,
     semantic: false,
     facet_counts: p.getAll("include").includes("facet_counts") ? facet_counts : null,
@@ -226,7 +234,10 @@ function getCourses(p: URLSearchParams): [number, unknown] {
   if (courses.length === 0) {
     return [404, { code: "course_not_found", message: "No requested course exists.", fix: "Check the codes.", not_found }];
   }
-  return [200, { release_id: 1, data_as_of: DATA_AS_OF, courses, not_found, next_steps: [] } satisfies S["GetCoursesOut"]];
+  // `include=in_short`: the server's sentence for two to four courses; the real one reads their numbers.
+  const codes = courses.map((c) => c.code);
+  const in_short = p.getAll("include").includes("in_short") && codes.length > 1 ? { text_en: `${codes[0]} has the highest grades. The workload is about the same.`, text_da: `${codes[0]} har de højeste karakterer. Arbejdsbyrden er cirka den samme.` } : undefined;
+  return [200, { release_id: 1, data_as_of: DATA_AS_OF, courses, not_found, next_steps: [], ...(in_short && { in_short }) } satisfies S["GetCoursesOut"]];
 }
 
 /**

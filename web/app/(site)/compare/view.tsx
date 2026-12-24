@@ -5,12 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Banner } from "@/components/banner";
-import { AddCourse, type AddAt } from "@/components/compare/add-course";
-import { type PickStrings, type PlanCourse, PlanPick } from "@/components/compare/plan-pick";
+import type { AddAt } from "@/components/compare/add-course";
+import { Messages, useLater } from "@/components/compare/later";
+import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
 import { usePlanCodes } from "@/components/compare/use-plan";
 import { storedTray, writeTray } from "@/components/compare/use-tray";
-import { CourseCode } from "@/components/course-code";
-import { PageHead } from "@/components/page-head";
 import { useSaved } from "@/components/save-button";
 import type { SearchStrings } from "@/components/search-panel";
 import { Skeleton } from "@/components/skeleton";
@@ -24,7 +23,8 @@ import { savedRows } from "./actions";
 import type { Group } from "./model";
 import { AddToCompare } from "./row-add";
 
-export type Head = { code: string; title: string; href: string; periods: string[]; stopped: boolean };
+/** `badge`: the course's code, drawn on the server. */
+export type Head = { code: string; badge: ReactNode; title: string; href: string; periods: string[]; stopped: boolean };
 
 export type Comparison = {
   /** The chosen courses the server has, in the order they were chosen. */
@@ -39,7 +39,8 @@ export type Comparison = {
   differs: boolean;
 };
 
-type Props = Comparison & { s: Dict["compare"]; search: SearchStrings; pick: PickStrings; prefix: string; locale: Locale; tag: string };
+/** `head`: the page's title, drawn on the server. */
+type Props = Comparison & { head: ReactNode; s: Dict["compare"]; search: SearchStrings; pick: PickStrings; prefix: string; locale: Locale; tag: string };
 
 const never = () => () => {};
 /** False on the server and in the first render: the tray and the saved courses are in the browser. */
@@ -54,10 +55,12 @@ const PLACE =
 const NARROW_BUTTON = "max-[22.5rem]:px-2 max-[22.5rem]:[&_svg]:hidden";
 const TEXT_ACTION = "hit-pad inline-flex items-center gap-1.5 text-button text-link underline-offset-4 hover:underline";
 
-export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany, differs: asked, s, search, pick, prefix, locale, tag }: Props) {
+export function CompareView({ head, heads, groups, inShort, overlaps, unknown, tooMany, differs: asked, s, search, pick, prefix, locale, tag }: Props) {
   const router = useRouter();
   const inBrowser = useInBrowser();
   const plan = usePlanCodes();
+  const addCourse = useLater(() => import("@/components/compare/add-course"));
+  const planPick = useLater(() => import("@/components/compare/plan-pick"));
   const codes = heads.map((h) => h.code);
   const [differs, setDiffers] = useState(asked);
   const [wanted, setWanted] = useState<string[]>([]);
@@ -180,7 +183,7 @@ export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany
 
   return (
     <div ref={top} className={PAGE}>
-      <PageHead title={s.title} text={s.intro} />
+      {head}
 
       {tooMany && (
         <Banner tone="warning" role="status" title={s.tooMany}>
@@ -242,7 +245,7 @@ export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany
                 <div key={h.code} className={`flex min-w-0 flex-col items-start gap-2.5 bg-card pt-2.5 pr-2 pb-4 pl-4 ${phoneHidden(i)}`}>
                   <div className="flex w-full min-w-0 grow flex-col gap-1.5 pb-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <CourseCode code={h.code} />
+                      {h.badge}
                       <button type="button" data-remove={h.code} aria-label={fill(s.remove, { code: h.code })} onClick={() => remove(h.code)} className="tactile-sm inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-muted lg:size-9">
                         <XIcon aria-hidden strokeWidth={1.75} className="size-5" />
                       </button>
@@ -325,8 +328,9 @@ export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
-      <AddCourse at={adding} onClose={() => setAdding(null)} pick={{ has: codes, onPick: add }} s={search} prefix={prefix} closeLabel={s.close} />
-      <PlanPick course={planning} onClose={() => setPlanning(null)} s={pick} locale={locale} />
+      {addCourse && <addCourse.AddCourse at={adding} onClose={() => setAdding(null)} pick={{ has: codes, onPick: add, all: true }} s={search} prefix={prefix} closeLabel={s.close} />}
+      {planPick && <planPick.PlanPick course={planning} onClose={() => setPlanning(null)} s={pick} locale={locale} />}
+      <Messages label={pick.messages} />
     </div>
   );
 }

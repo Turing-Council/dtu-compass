@@ -70,7 +70,7 @@ test.describe("desktop", () => {
 
     await button.click();
     await field.fill("algorithms");
-    await expect(row).toContainText("On the list");
+    await expect(row).toContainText("Chosen");
     await expect(row).toHaveAttribute("aria-disabled", "true");
     await expect(row).toHaveAttribute("aria-selected", "false"); // the mark is on the next one
     await row.click({ force: true });

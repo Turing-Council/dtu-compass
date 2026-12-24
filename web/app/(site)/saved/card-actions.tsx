@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowLeftRight, Bookmark, Check, Ellipsis, ExternalLink, Flag, Plus, ThumbsUp } from "lucide-react";
+import { Check, Ellipsis } from "lucide-react";
 import { createContext, use } from "react";
+import { LaterMenu } from "@/components/compare/later";
 import type { PlanCourse } from "@/components/compare/plan-pick";
 import { SaveButton } from "@/components/save-button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { Menu, MenuDivider, MenuItem } from "@/components/ui/menu";
 import { fill } from "@/lib/format";
 import type { Dict, PartLabels } from "@/lib/i18n";
 
@@ -25,7 +25,9 @@ export type CardContext = {
 };
 
 export const Cards = createContext<CardContext | null>(null);
-const useCards = () => use(Cards)!;
+export const useCards = () => use(Cards)!;
+
+export type CardCourse = { code: string; title: string; periods: string[]; stopped: boolean; official?: string | null };
 
 /** "✓ Chosen" (to compare) or "✓ In plan" in the head of a card. */
 export function CardState({ code }: { code: string }) {
@@ -41,36 +43,18 @@ export function CardState({ code }: { code: string }) {
 }
 
 /** The "…" menu and the bookmark in the corner of a card. */
-export function CardActions({ code, title, periods, stopped, official }: { code: string; title: string; periods: string[]; stopped: boolean; official?: string | null }) {
-  const { s, labels, prefix, tray, plan, onRemoved, onNotSaved, onCompare, onAddToPlan } = useCards();
-  const m = s.menu;
-  const icon = { "aria-hidden": true, strokeWidth: 1.75 } as const;
-  const inPlan = plan.has(code);
-  const chosen = tray.includes(code);
+export function CardActions({ code, ...course }: CardCourse) {
+  const { s, labels, onRemoved, onNotSaved } = useCards();
   return (
     <>
-      <Menu
-        title={title}
-        closeLabel={s.close}
-        align="end"
-        trigger={
-          <button type="button" aria-label={fill(s.actions, { code })} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
-            <Ellipsis {...icon} />
-          </button>
-        }
+      <LaterMenu
+        load={() => import("./menus")}
+        label={fill(s.actions, { code })}
+        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+        menu={(m, trigger, defaultOpen) => <m.CardMenu code={code} {...course} trigger={trigger} defaultOpen={defaultOpen} />}
       >
-        {inPlan ? (
-          <MenuItem icon={<Check {...icon} />} label={m.inPlan} href={`${prefix}/plan`} />
-        ) : (
-          !stopped && <MenuItem icon={<Plus {...icon} />} label={m.addToPlan} onSelect={() => onAddToPlan({ code, periods })} />
-        )}
-        <MenuItem icon={<ArrowLeftRight {...icon} />} label={chosen ? m.chosen : m.compare} selected={chosen || undefined} onSelect={() => onCompare(code)} />
-        <MenuItem icon={<Bookmark {...icon} />} label={m.remove} onSelect={() => onRemoved(code)} />
-        <MenuItem icon={<ThumbsUp {...icon} />} label={m.more} href={`${prefix}/search?like=${code}`} />
-        <MenuDivider />
-        {official && <MenuItem icon={<ExternalLink {...icon} />} label={m.official} href={official} />}
-        <MenuItem icon={<Flag {...icon} />} label={m.report} href={`${prefix}/course/${code}#report`} />
-      </Menu>
+        <Ellipsis aria-hidden strokeWidth={1.75} />
+      </LaterMenu>
       <span data-bookmark={code} className="contents">
         <SaveButton code={code} labels={labels} onProblem={onNotSaved} onChange={(saved) => !saved && onRemoved(code)} />
       </span>

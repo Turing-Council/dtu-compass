@@ -5,7 +5,6 @@ import { useState } from "react";
 import { fill } from "@/lib/format";
 import type { PartLabels } from "@/lib/i18n";
 import { setSavedHere } from "@/lib/saved";
-import { cn } from "@/lib/utils";
 import { useSaved } from "./use-saved";
 
 export { useSaved };
@@ -15,7 +14,7 @@ export function SaveButton({ code, labels, onProblem, onChange, className }: { c
   const saved = useSaved().includes(code);
   const [problem, setProblem] = useState(false);
   return (
-    <span className={cn("relative inline-flex", className)}>
+    <span className={`relative inline-flex ${className ?? ""}`}>
       <button
         type="button"
         aria-pressed={saved}

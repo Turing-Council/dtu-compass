@@ -3,24 +3,22 @@
 import { ArrowUpDown, ChevronDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "@/components/banner";
 import { CompareTray } from "@/components/compare/compare-tray";
-import { type PickStrings, type PlanCourse, PlanPick } from "@/components/compare/plan-pick";
+import { LaterMenu, Messages, say, useLater } from "@/components/compare/later";
+import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
 import { usePlanCodes } from "@/components/compare/use-plan";
 import { storedTray, useTray, writeTray } from "@/components/compare/use-tray";
 import { EmptyState } from "@/components/empty-state";
-import { PageHead } from "@/components/page-head";
 import { useSaved } from "@/components/save-button";
 import { Skeleton } from "@/components/skeleton";
-import { toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { Menu, MenuDivider, MenuItem } from "@/components/ui/menu";
 import { addCompare, MAX_COMPARE, readTray } from "@/lib/compare";
 import { countText, fill } from "@/lib/format";
 import type { Dict, Locale, PartLabels } from "@/lib/i18n";
 import { canKeep, parseSaved, putBackSavedHere, readSaved, setSavedHere } from "@/lib/saved";
-import { canReverse, readSort, SAVED_SORTS, type SavedOrder, sortQuery, sortSaved } from "@/lib/saved-sort";
+import { readSort, type SavedOrder, sortQuery, sortSaved } from "@/lib/saved-sort";
 import { savedCards, type SavedCard } from "./actions";
 import { Cards, type CardContext } from "./card-actions";
 
@@ -31,6 +29,8 @@ type Props = {
   prefix: string;
   locale: Locale;
   tag: PartLabels["tag"];
+  /** The page's title, drawn on the server: with the sentence under it, and without (nothing can be kept). */
+  head: { full: ReactNode; bare: ReactNode };
 };
 
 /** "Find courses like these" starts from at most this many courses, the ones saved last. */
@@ -42,7 +42,7 @@ const never = () => () => {};
 /** False on the server and in the first render: the list is in the browser, so nothing is said about it before. */
 const useInBrowser = () => useSyncExternalStore(never, () => true, () => false);
 
-export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
+export function SavedList({ s, pick, labels, prefix, locale, tag, head }: Props) {
   const inBrowser = useInBrowser();
   const saved = useSaved();
   const tray = useTray();
@@ -54,6 +54,7 @@ export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
   const [blocked, setBlocked] = useState(false);
   const [said, setSaid] = useState("");
   const [picking, setPicking] = useState<PlanCourse | null>(null);
+  const planPick = useLater(() => import("@/components/compare/plan-pick"));
   const list = useRef<HTMLUListElement>(null);
   const before = useRef(saved);
   const focusNext = useRef<string | null>(null);
@@ -92,7 +93,7 @@ export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
     return () => clearTimeout(timer);
   }, [items]);
 
-  const notSaved = () => toast({ kind: "problem", text: `${s.blocked}. ${s.blockedText}` });
+  const notSaved = () => say({ kind: "problem", text: `${s.blocked}. ${s.blockedText}` });
 
   function remove(code: string) {
     const at = before.current.indexOf(code);
@@ -100,7 +101,7 @@ export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
     focusNext.current = (items[i + 1] ?? items[i - 1])?.code ?? null;
     // The bookmark has removed it already; the menu has not.
     if (parseSaved(readSaved(() => localStorage)).codes.includes(code) && !setSavedHere(code, false)) return notSaved();
-    toast({ kind: "done", text: fill(s.removed, { code }), action: { label: s.undo, onClick: () => void (putBackSavedHere(code, Math.max(at, 0)) || notSaved()) } });
+    say({ kind: "done", text: fill(s.removed, { code }), action: { label: s.undo, onClick: () => void (putBackSavedHere(code, Math.max(at, 0)) || notSaved()) } });
   }
 
   function compare(code: string) {
@@ -110,7 +111,7 @@ export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
       return setSaid(fill(s.tray.removed, { code }));
     }
     const { codes, full } = addCompare(now, code);
-    if (full) return toast({ kind: "problem", text: s.tray.full });
+    if (full) return say({ kind: "problem", text: s.tray.full });
     if (!writeTray(codes)) return notSaved();
     setSaid(fill(s.tray.added, { code, n: codes.length, max: MAX_COMPARE }));
   }
@@ -128,15 +129,6 @@ export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
       {s.browse}
     </Link>
   );
-  const like = `${prefix}/search?${saved.filter((c) => !unknown.has(c)).slice(0, LIKE).map((c) => `like=${c}`).join("&")}`;
-  const findLike = (className: string) =>
-    inBrowser &&
-    count > 0 && (
-      <Link prefetch={false} href={like} className={`${buttonVariants({ variant: "secondary" })} ${className}`}>
-        <ThumbsUp aria-hidden strokeWidth={1.75} />
-        {s.findLike}
-      </Link>
-    );
   const nothing = inBrowser && saved.length === 0;
   const showList = inBrowser && saved.length > 0;
   const loading = !inBrowser || (showList && items.length === 0 && !failed && count > 0);
@@ -144,9 +136,7 @@ export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
   return (
     <Cards value={context}>
       <div className={`mx-auto flex w-full max-w-360 flex-col px-(--gutter) pt-4 pb-6 lg:pt-7 lg:pb-(--page-end) ${nothing || blocked ? "gap-8" : "gap-4 lg:gap-5"} ${tray.length ? "max-lg:pb-28 lg:pb-32" : ""}`}>
-        <PageHead title={s.title} text={blocked && !showList ? undefined : s.intro} className="max-lg:gap-0">
-          {findLike("max-lg:hidden")}
-        </PageHead>
+        {blocked && !showList ? head.bare : head.full}
 
         {blocked && (
           <Banner
@@ -216,7 +206,16 @@ export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
               {inBrowser && (
                 <div className="flex items-center gap-2">
                   <span className="text-detail text-muted-foreground max-lg:hidden">{s.sortBy}</span>
-                  <SortMenu s={s} order={order} onSort={sort} />
+                  <LaterMenu
+                    load={() => import("./menus")}
+                    label={`${s.sortBy}: ${name(order)}`}
+                    className={`${buttonVariants({ variant: "secondary" })} max-lg:h-(--control-md) max-lg:px-3 max-lg:text-detail lg:font-medium lg:text-detail lg:px-3.5`}
+                    menu={(m, trigger, defaultOpen) => <m.SortMenu s={s} order={order} onSort={sort} trigger={trigger} defaultOpen={defaultOpen} />}
+                  >
+                    <ArrowUpDown aria-hidden strokeWidth={1.75} className="size-4! lg:hidden" />
+                    {name(order)}
+                    <ChevronDown aria-hidden strokeWidth={1.75} className="size-4! max-lg:hidden" />
+                  </LaterMenu>
                 </div>
               )}
             </div>
@@ -236,7 +235,7 @@ export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
                 ))}
               </ul>
             )}
-            {findLike("h-(--control-lg) lg:hidden")}
+            <FindLike text={s.findLike} prefix={prefix} className="h-(--control-lg) lg:hidden" />
             <p className="text-detail text-muted-foreground max-lg:hidden">{s.howTo}</p>
           </>
         )}
@@ -255,36 +254,20 @@ export function SavedList({ s, pick, labels, prefix, locale, tag }: Props) {
           onClear={() => void (writeTray([]) || notSaved())}
         />
       )}
-      <PlanPick course={picking} onClose={() => setPicking(null)} s={pick} locale={locale} />
+      {planPick && <planPick.PlanPick course={picking} onClose={() => setPicking(null)} s={pick} locale={locale} />}
+      <Messages label={pick.messages} />
     </Cards>
   );
 }
 
-function SortMenu({ s, order, onSort }: { s: Dict["savedPage"]; order: SavedOrder; onSort: (order: SavedOrder) => void }) {
-  const current = s.sorts[order.sort][order.reversed ? 1 : 0];
+/** "Find courses like these", from the courses saved last. Nothing without any. */
+export function FindLike({ text, prefix, className }: { text: string; prefix: string; className: string }) {
+  const codes = useSaved().slice(0, LIKE);
+  if (codes.length === 0) return null;
   return (
-    <Menu
-      title={s.sortBy}
-      closeLabel={s.close}
-      align="end"
-      trigger={
-        <button type="button" aria-label={`${s.sortBy}: ${current}`} className={`${buttonVariants({ variant: "secondary" })} max-lg:h-(--control-md) max-lg:px-3 max-lg:text-detail lg:font-medium lg:text-detail lg:px-3.5`}>
-          <ArrowUpDown aria-hidden strokeWidth={1.75} className="size-4! lg:hidden" />
-          {current}
-          <ChevronDown aria-hidden strokeWidth={1.75} className="size-4! max-lg:hidden" />
-        </button>
-      }
-    >
-      {SAVED_SORTS.map((key) => {
-        const on = key === order.sort;
-        return <MenuItem key={key} label={on ? current : s.sorts[key][0]} detail={key === "best_value" ? s.bestValue : undefined} selected={on} onSelect={() => onSort({ sort: key, reversed: false })} />;
-      })}
-      {canReverse(order.sort) && (
-        <>
-          <MenuDivider />
-          <MenuItem label={s.reverse} onSelect={() => onSort({ sort: order.sort, reversed: !order.reversed })} />
-        </>
-      )}
-    </Menu>
+    <Link prefetch={false} href={`${prefix}/search?${codes.map((c) => `like=${c}`).join("&")}`} className={`${buttonVariants({ variant: "secondary" })} ${className}`}>
+      <ThumbsUp aria-hidden strokeWidth={1.75} />
+      {text}
+    </Link>
   );
 }
