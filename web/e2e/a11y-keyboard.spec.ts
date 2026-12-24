@@ -70,6 +70,21 @@ test.describe("keyboard", () => {
     });
   }
 
+  test("in a menu the row the keys are on shows a focus ring, beside its button and in a sheet", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("saved", '["00105","00101"]'));
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/saved", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "More for 00105" }).focus();
+      await page.keyboard.press("Enter");
+      const rows = page.locator("[role=menuitem], [role=menuitemradio], [role=dialog] button, [role=dialog] a");
+      await expect(rows.first()).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await expect.poll(() => page.evaluate(() => ((s) => `${s.outlineStyle} ${s.outlineWidth}`)(getComputedStyle(document.activeElement!))), `${width} px`).toBe("solid 2px");
+      expect(await rows.evaluateAll((all) => all.includes(document.activeElement as HTMLElement)), `${width} px: the focus is on a row`).toBe(true);
+    }
+  });
+
   test("info popover: Enter opens, Escape closes and returns focus", async ({ page }) => {
     await page.goto("/course/00105");
     const trigger = page.locator("button[popovertarget]").first();

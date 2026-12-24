@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { arrowTarget } from "../lib/arrow-keys.ts";
 import { moveHandle, rangePart } from "../lib/range.ts";
@@ -48,4 +49,12 @@ test("select list: every typed word has to fit, accents don't matter, the last r
   assert.deepEqual(found("  design CAFE "), ["b"]);
   assert.deepEqual(found("another"), []);
   assert.deepEqual(filterOptions(options, "zzz").always.map((o) => o.value), ["a"]);
+});
+
+test("no part takes its own focus ring away: Tailwind's outline-none also turns off a focus-visible:outline-2 beside it (UX-01)", () => {
+  const at = { cwd: new URL("..", import.meta.url).pathname };
+  const both = globSync("{app,components}/**/*.tsx", at).filter((file) =>
+    (readFileSync(new URL(`../${file}`, import.meta.url), "utf8").match(/"[^"\n]*"|`[^`]*`/g) ?? []).some((words) => /(?<![\w:-])outline-none(?![\w-])/.test(words) && /(?<![\w:-])(focus-visible|data-highlighted):outline-(\d|solid)/.test(words)),
+  );
+  assert.deepEqual(both, []);
 });

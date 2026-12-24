@@ -14,7 +14,7 @@ export const FLOAT =
 
 /** One row, also of a select and a select list. The row under the pointer or the arrow keys has `data-highlighted`. */
 export const ROW =
-  "flex min-h-(--control-md) w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body outline-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+  "flex min-h-(--control-md) w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
 export const rowLook = ({ selected, danger, disabled }: { selected?: boolean; danger?: boolean; disabled?: boolean }) =>
   disabled ? "cursor-not-allowed text-muted-foreground" : `${selected ? "bg-accent font-semibold hover:bg-accent" : "hover:bg-muted data-highlighted:bg-muted"} ${danger ? "text-bad-text" : ""}`
 
