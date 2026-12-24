@@ -77,14 +77,14 @@
   /* Numbers */
   --chart-pass: var(--good); /* Passed grades */
   --chart-fail: light-dark(#9a8f8f, #8f8485); /* Failed grades. Grey, never the bad colour */
-  --chart-absent: light-dark(#ddd3d3, #4c4344); /* Did not show up */
+  --chart-absent: light-dark(#cec4c4, #5f5556); /* Did not show up */
   --chart-normal: light-dark(#8a8080, #9a8f8f); /* Normal values in dots and meters */
   --chart-track: light-dark(#e9e2e2, #3a3233); /* Empty part of a bar */
 
   /* Answer scale, from worst to best */
   --scale-1: var(--bad); /* Answer scale, worst */
   --scale-2: light-dark(#e8ac90, #9a5638); /* Answer scale */
-  --scale-3: light-dark(#e3dada, #54494a); /* Answer scale, middle */
+  --scale-3: light-dark(#cec4c4, #5f5556); /* Answer scale, middle */
   --scale-4: light-dark(#93b7dc, #3f6a99); /* Answer scale */
   --scale-5: var(--good); /* Answer scale, best */
 
@@ -138,10 +138,10 @@
   --input: light-dark(#748c85, #6e8f86);
   --check: light-dark(#f2a93b, #ffb84d);
   --chart-fail: light-dark(#84958f, #7f958e);
-  --chart-absent: light-dark(#d3deda, #2f4a43);
+  --chart-absent: light-dark(#bcc9c4, #3d5750);
   --chart-normal: light-dark(#778982, #8ba19a);
   --chart-track: light-dark(#dfeae6, #234038);
-  --scale-3: light-dark(#d6e0dc, #3a564e);
+  --scale-3: light-dark(#bcc9c4, #3d5750);
   --cat-foundation: light-dark(#8a6a12, #ad8f14);
   --cat-elective: light-dark(#c9548c, #ee6b9e);
 }
@@ -173,10 +173,10 @@
   --border-float: light-dark(#e4e6dc, #474552);
   --input: light-dark(#85847f, #83818d);
   --chart-fail: light-dark(#92918f, #85838f);
-  --chart-absent: light-dark(#dadbd3, #3c3b45);
+  --chart-absent: light-dark(#c8c9c4, #575660);
   --chart-normal: light-dark(#85848a, #95939f);
   --chart-track: light-dark(#e6e8de, #2e2d36);
-  --scale-3: light-dark(#dfe1d7, #4a4954);
+  --scale-3: light-dark(#c8c9c4, #575660);
 }
 [data-palette="harbour"],
 [data-palette="harbour"] .scheme-light,
@@ -210,10 +210,10 @@
   --good-surface: light-dark(#e3f3f1, #0f2f2e);
   --good-on-inverse: light-dark(#8adbd2, #075e55);
   --chart-fail: light-dark(#8894a2, #7f8ea0);
-  --chart-absent: light-dark(#d4dbe3, #304257);
+  --chart-absent: light-dark(#c8d0d9, #47586c);
   --chart-normal: light-dark(#7b8796, #8e9dae);
   --chart-track: light-dark(#dfe5ec, #26374a);
-  --scale-3: light-dark(#d8dee5, #40536a);
+  --scale-3: light-dark(#c8d0d9, #47586c);
   --scale-4: light-dark(#83c2bb, #2c756e);
   --cat-programme: light-dark(#5b3fc4, #7e7aef);
   --cat-foundation: light-dark(#7a7000, #a38b09);
@@ -247,10 +247,10 @@
   --border-float: light-dark(#e5dae1, #56444f);
   --input: light-dark(#8e7f88, #91828c);
   --chart-fail: light-dark(#998c94, #90828b);
-  --chart-absent: light-dark(#ddd2d9, #4b3d46);
+  --chart-absent: light-dark(#cfc4cb, #62545d);
   --chart-normal: light-dark(#8b7e86, #9d9098);
   --chart-track: light-dark(#eae1e7, #3a2c35);
-  --scale-3: light-dark(#e3d9df, #54454e);
+  --scale-3: light-dark(#cfc4cb, #62545d);
   --cat-thesis: light-dark(#6b5b00, #cdbb4a);
 }
 

@@ -99,8 +99,10 @@ A text size may not share its name with a colour: Tailwind then builds only the 
   more. It is saved under `theme`, as today.
 - `themeColor` gets two entries, `#FFFFFF` and `#1E1A1B`, each with its `media`. The theme script writes the chosen one into both.
 - The token tests check every pair in both themes. Look at every page in both before it goes live.
-- A shadow does not show on a dark page. So everything that floats (menus, panels, info boxes, the compare bar, the assistant) has a
-  `border-float` line around it, which is stronger in the dark theme. Windows with a dimmed page behind them do not need it.
+- A shadow does not show on a dark page. So everything that floats has a `border-float` line, which is stronger in the dark theme:
+  menus, panels, info boxes, the compare bar, the assistant, windows and drawers all around, a sheet from below only on top.
+- "All filters" is a normal white button like the filters beside it. In black it was louder than Search, most of all in the dark theme.
+- What is still open in the ring of a plan is the colour of its part at 30 %, in both themes.
 - A disabled main or black button is a `muted` box with `muted-foreground` words. Not see-through: that was hard to read.
 - The mark of a problem in a toast is `bad-on-inverse`. The footer has a 1px `border` line on top.
 
@@ -233,7 +235,8 @@ Same name, new meaning. Check each use:
 - One function in `lib/` for each number or word: Light / Normal / Heavy, Low / High, "Small sample", ECTS, dates. Today
   the workload word is worked out in three places (`components/course-card.tsx:84`, `course-page.tsx:543`,
   `course-glance.tsx:46`).
-- "Small sample" (under 30 answers) replaces the level word everywhere.
+- "Small sample" (under 30 answers) replaces the level word everywhere. Only a card on a phone leaves out a workload with a small
+  sample: it has no count beside it, and next to the average nobody can tell what "Small sample" belongs to.
 - An icon button that stays pressed (Save, Compare) has `aria-pressed`, and its name stays the same. The two buttons with
   words on the desktop course page change their words (Saved, In compare) and have no `aria-pressed`.
 - `Sample` on Grade bars, Grade chart, Split bar and Answer row is only for our screens. In code these parts take numbers.
@@ -481,7 +484,8 @@ teaching is over. A course added to a semester that is over starts as Passed.
 - A shared plan without the status shows no status anywhere: no word on a course, the ring filled in one way (all solid), and no line
   "Solid: passed. Striped: planned."
 - Whoever copies a plan starts with every course as "planned", also when the owner showed more. "This is my own plan" keeps the
-  status and the grades, for moving a plan to another browser.
+  status and the grades, for moving a plan to another browser. It is there only when the link holds a status: without one, a copy is
+  the same thing.
 - Everywhere else grades are taken out twice, in the browser and on the web server (`actions.ts`), before a plan is sent. Only
   pasted text goes to the server as it is (`parsePaste`), and nothing is stored.
 - A plan that is too big for a link: "This plan is too big for a link. Download it instead."
@@ -526,6 +530,8 @@ Every part keeps these (`UX-01`, `UX-02`):
 - Works from 320 px with no sideways page scroll.
 - Colour never works alone: a word, icon or pattern too. Failed grade bars are hollow (hatched today,
   `components/grade-distribution.tsx:119-120`).
+- The grey pieces "no-show", "Neutral" and "as expected" (`chart-absent`, `scale-3`) are paler than 3:1 on purpose. As strong as the
+  pieces beside them, colour-blind people could not tell them apart. Their share stands beside the bar in words.
 - The course page shows how many answers or grades a number is based on (`UX-05`). Cards and Compare show it where it is
   drawn. Fewer than 30: "Small sample" takes the place of the level word.
 - Visible focus: 2px outline, offset 2px.
