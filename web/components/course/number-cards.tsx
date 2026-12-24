@@ -140,7 +140,7 @@ export function WorkloadCard({ c, terms, average, i18n, thresholds, limits }: Sh
   const mean = (every && c.stats?.evaluations.workload.average) || averageAnswer(counts);
   const work = ects(c.ects, tag);
   return (
-    <Card id="workload" title={w.workload} side={!few && <WorkloadTag value={mean} answers={n} limits={limits} labels={parts} long />}>
+    <Card id="workload" title={w.workload} side={!few && <WorkloadTag value={mean} answers={answered(asked)} limits={limits} labels={parts} long />}>
       {few ? (
         <Note title={w.fewAnswers} text={countText(n, w.fewAnswersText, tag)} />
       ) : (

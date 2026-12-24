@@ -36,7 +36,8 @@ function numbers({ c, thresholds }: Pick<Shared, "c" | "thresholds">) {
   return {
     avg_grade: { value: g?.avg_grade ?? null, sample: g?.students ?? null, count: graded || (g?.students ?? null), view },
     pass_pct: { value: g?.pass_pct ?? null, sample: g?.students ?? null, count: signUps || (g?.students ?? null), view },
-    workload: { value: ev?.workload.average ?? null, sample: ev?.workload.votes ?? null, count: ev?.workload.votes ?? null, view: few(ev?.workload.votes) },
+    // Light, Normal, Heavy or Small sample as on a card: by everybody who answered. The number shown is the one of this question.
+    workload: { value: ev?.workload.average ?? null, sample: raters || null, count: ev?.workload.votes ?? null, view: few(ev?.workload.votes) },
     rating: { value: ev?.rating.average ?? null, sample: raters || null, count: raters || null, view: few(raters) },
   };
 }
