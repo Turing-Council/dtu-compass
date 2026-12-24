@@ -45,6 +45,24 @@ function useOpen({ open, onOpenChange }: OpenProps) {
   ] as const
 }
 
+type FinalFocus = ComponentProps<typeof Dialog.Popup>["finalFocus"]
+
+/**
+ * `finalFocus`, but what has the focus by the time the window is gone keeps it (UX-01): the window that a row of a sheet opened
+ * while the sheet was still on its way down, or the field that was pressed next.
+ */
+function useReturn(to: FinalFocus) {
+  const ref = useRef<HTMLDivElement>(null)
+  const finalFocus: FinalFocus = (how) => {
+    const now = document.activeElement
+    const place = ref.current?.closest("[data-base-ui-portal]")
+    if (place && now && now !== document.body && !place.contains(now)) return false
+    return typeof to === "function" ? to(how) : typeof to === "object" ? (to?.current ?? null) : to
+  }
+  // Without one of its own Base UI looks for the place itself, and leaves the focus where it has gone.
+  return { ref, finalFocus: to === undefined ? undefined : finalFocus }
+}
+
 /** Long content without a link or a field in it is a Tab stop, so the arrow keys can scroll it. Runs on every render. */
 function scrollsByKey(box: HTMLDivElement | null) {
   if (!box) return
@@ -83,7 +101,7 @@ export function Window({
   contentClassName?: string
   /** Something better than the title: the search field, the first row of a menu. */
   initialFocus?: ComponentProps<typeof Dialog.Popup>["initialFocus"]
-  finalFocus?: ComponentProps<typeof Dialog.Popup>["finalFocus"]
+  finalFocus?: FinalFocus
 }) {
   const wide = useMedia(WIDE)
   const kind = wide ? wanted : "sheet"
@@ -93,7 +111,7 @@ export function Window({
     if (!next && !closeLabel && e.reason !== "close-press") e.cancel()
     else setOpen(next)
   }
-  const focus = { initialFocus: initialFocus ?? titleRef, finalFocus }
+  const focus = { initialFocus: initialFocus ?? titleRef, ...useReturn(finalFocus) }
   const inside = (
     <WindowKind value={kind}>
       <WindowHeader title={title} text={text} closeLabel={closeLabel} titleRef={titleRef} />
@@ -184,13 +202,14 @@ export function WindowFooter({ note, cancel, children }: { note?: ReactNode; can
 export function Confirm({ title, children, cancel, action, onConfirm, trigger, finalFocus, ...state }: OpenProps & { title: ReactNode; children?: ReactNode; cancel: string; action: string; onConfirm: () => void; finalFocus?: ComponentProps<typeof AlertDialog.Popup>["finalFocus"] }) {
   const [open, setOpen] = useOpen(state)
   const out = useRef<HTMLButtonElement>(null)
+  const back = useReturn(finalFocus)
   useBackCloses(open, () => setOpen(false))
   return (
     <AlertDialog.Root open={open} onOpenChange={setOpen}>
       {trigger && <AlertDialog.Trigger render={trigger} />}
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className={BACKDROP} />
-        <AlertDialog.Popup initialFocus={out} finalFocus={finalFocus} className={cn(POPUP, LOOK.modal, "w-110 gap-2 overflow-y-auto p-6")}>
+        <AlertDialog.Popup initialFocus={out} {...back} className={cn(POPUP, LOOK.modal, "w-110 gap-2 overflow-y-auto p-6")}>
           <AlertDialog.Title className="text-card-title [overflow-wrap:anywhere]">{title}</AlertDialog.Title>
           {children && <AlertDialog.Description render={<div />} className="text-body text-muted-foreground">{children}</AlertDialog.Description>}
           <div className="flex flex-wrap gap-2 pt-3">

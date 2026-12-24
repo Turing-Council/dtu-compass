@@ -201,6 +201,26 @@ test.describe("the focus follows", () => {
     await expect(button(page, "2025–2026. Choose a year")).toBeInViewport();
   });
 
+  test("on a phone: into the window that a row of “More” opens, and it stays there when the list has gone (UX-01)", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await open(page, "/course/00105", { plans: plans() });
+    const more = page.getByRole("button", { name: "More", exact: true });
+    for (const [row, title] of [
+      ["Add to plan…", "Add 00105 to your plan"],
+      ["Report a problem", "Report a problem"],
+    ]) {
+      await more.click();
+      await page.getByRole("menuitem", { name: row }).click();
+      const heading = page.getByRole("dialog", { name: title }).getByRole("heading", { name: title });
+      await expect(heading).toBeFocused();
+      await expect(page.locator("[role=dialog]")).toHaveCount(1); // the list, hidden already, was still on its way down
+      await expect(heading).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(more).toBeFocused();
+    }
+  });
+
   test("the text that Read more opens", async ({ page }) => {
     await open(page, "/course/00103/official");
     await button(page, "Read more: Content").focus();
