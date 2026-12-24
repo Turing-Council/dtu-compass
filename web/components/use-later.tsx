@@ -1,11 +1,23 @@
 "use client";
 
-import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentType, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { Banner } from "@/components/banner";
 import { useErrorLang } from "@/components/error-message";
 import { savesData, whenIdle } from "@/lib/when-idle";
+
+/** The press whose file did not come, and the page it was on. One for the whole site, so there is never more than one message. */
+let missed: { id: string; path: string } | null = null;
+const watchers = new Set<() => void>();
+const miss = (next: typeof missed) => {
+  missed = next;
+  watchers.forEach((tell) => tell());
+};
+const watch = (tell: () => void) => {
+  watchers.add(tell);
+  return () => void watchers.delete(tell);
+};
 
 /**
  * A menu or window in a file of its own (PERF-03), and the button that opens it. The file is fetched when the pointer or the
@@ -24,7 +36,6 @@ import { savesData, whenIdle } from "@/lib/when-idle";
 export function useLater<P>(load: () => Promise<{ default: ComponentType<P> }>, { early = false }: { early?: boolean } = {}) {
   const path = usePathname();
   const [part, setPart] = useState<{ is: ComponentType<P> } | null>(null);
-  const [failed, setFailed] = useState(false);
   // Drawn from the first opening on, so that it can also close in its own time.
   const [asked, setAsked] = useState(false);
   // The page it was opened on: going elsewhere closes it.
@@ -32,36 +43,37 @@ export function useLater<P>(load: () => Promise<{ default: ComponentType<P> }>, 
   const open = openOn === path;
   const wasOpen = useRef(false);
   const from = useRef<Element | null>(null);
-  // Only a press is told that the file did not come. A pointer or the focus passing by is not: closing the message puts the
-  // focus back on the button, and the message would be there again.
-  const pressed = useRef(false);
+  /** The page of a press that waits for the file. */
+  const pressed = useRef<string | null>(null);
+  const id = useId();
+  const failed = useSyncExternalStore(watch, () => missed?.id === id && missed.path === path, () => false);
 
   const bring = useCallback(
     () =>
       void load().then(
-        (file) => {
-          pressed.current = false;
-          setPart({ is: file.default });
-          setFailed(false);
-        },
+        (file) => setPart((now) => now ?? { is: file.default }),
         () => {
-          if (!pressed.current) return;
-          pressed.current = false;
-          setFailed(true);
+          // Fetched early or by the pointer: nobody asked for it yet, and the press tries again.
+          if (pressed.current === null) return;
+          miss({ id, path: pressed.current });
+          pressed.current = null;
           setOpenOn(null);
         },
       ),
-    [load],
+    [load, id],
   );
   useEffect(() => (early && !savesData() ? whenIdle(bring) : undefined), [early, bring]);
+  useEffect(() => () => void (missed?.id === id && miss(null)), [id]);
 
   const setOpen = (next: boolean) => {
     if (next) {
       from.current = document.activeElement;
       setAsked(true);
-      setFailed(false);
-      pressed.current = !part;
-      if (!part) bring();
+      miss(null);
+      if (!part) {
+        pressed.current = path;
+        bring();
+      }
     }
     setOpenOn(next ? path : null);
   };
@@ -79,10 +91,10 @@ export function useLater<P>(load: () => Promise<{ default: ComponentType<P> }>, 
       onPointerDown: () => void (wasOpen.current = open),
       onClick: (e: { detail: number }) => setOpen(!(open || (e.detail > 0 && wasOpen.current))),
     },
-    problem: asked && failed && (
+    problem: failed && (
       <DidNotLoad
         onClose={() => {
-          setFailed(false);
+          miss(null);
           if (from.current instanceof HTMLElement) from.current.focus();
         }}
       />
