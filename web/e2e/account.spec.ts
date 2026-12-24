@@ -101,7 +101,7 @@ test("account: the language changes at once, on the account and in this browser;
   await signIn(page);
   const sent = await answer(page, "/api/v1/update_me", {});
   await page.goto("/account");
-  await page.getByRole("button", { name: "Theme: Same as device" }).click();
+  await page.getByRole("button", { name: "Theme: Light" }).click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("link", { name: "Switch to Danish" }).click();

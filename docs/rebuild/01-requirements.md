@@ -268,7 +268,7 @@ Browse, home and recommend requests re-parse JSON files on disk every time, whic
 |---|---|
 | UX-01 | WCAG 2.2 AA: every control reachable and usable by keyboard, visible focus, labelled inputs, alt text, 4.5:1 contrast. Colour is never the only signal (grade bars and clashes also use a pattern or text). |
 | UX-02 | Mobile-first and responsive from 320 px; no horizontal scroll; the planner works on a phone (list view instead of the week grid). |
-| UX-03 | Light and dark themes (follow the system setting, with a manual switch). |
+| UX-03 | Light and dark themes. Light is the default; the menu also offers dark and "Same as device" (follow the system setting). |
 | UX-04 | English and Danish UI. Course content is shown in the language DTU provides. |
 | UX-05 | Every metric shows its sample size and data freshness. Small samples are visibly marked. |
 | UX-06 | No personal branding or emoji used as labels. The visual language is consistent and calm (design tokens, one component library). |

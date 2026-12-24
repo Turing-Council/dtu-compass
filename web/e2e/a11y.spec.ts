@@ -241,6 +241,8 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
 for (const scheme of ["light", "dark"] as const) {
   test.describe(`axe, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
+    // Light is the default: only "Same as device" follows the scheme.
+    test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("theme", "system")));
     for (const { name, run } of PAGES) {
       test(name, async ({ page }) => {
         await run(page);

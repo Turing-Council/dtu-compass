@@ -7,8 +7,8 @@ import { item, planOf, YEAR } from "./plan-helpers.ts";
 
 const [base = "http://localhost:3200", out = "/tmp/shots", ...wanted] = process.argv.slice(2);
 const SIZES = [
-  { size: "1440-light", colorScheme: "light", viewport: { width: 1440, height: 900 } },
-  { size: "390-dark", colorScheme: "dark", viewport: { width: 390, height: 844 } },
+  { size: "1440-light", theme: "light", viewport: { width: 1440, height: 900 } },
+  { size: "390-dark", theme: "dark", viewport: { width: 390, height: 844 } },
 ];
 // Two semesters done, one going on (with two courses at the same time), the thesis ahead.
 const [A, B, C, D] = [`${YEAR - 2}-autumn`, `${YEAR - 1}-spring`, `${YEAR - 1}-autumn`, `${YEAR}-spring`];
@@ -45,10 +45,10 @@ const SHOTS = [
 
 const browser = await chromium.launch();
 for (const { name, path, phone, keep = {}, session, act } of SHOTS.filter((s) => !wanted.length || wanted.includes(s.name)))
-  for (const { size, ...look } of SIZES) {
-    const context = await browser.newContext({ ...look, deviceScaleFactor: 2 });
+  for (const { size, theme, viewport } of SIZES) {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 2 });
     if (session) await context.addCookies([{ name: "dtuca_session", value: session, url: base }]);
-    await context.addInitScript((kept) => Object.entries(kept).forEach(([k, v]) => localStorage.setItem(k, v)), keep);
+    await context.addInitScript((kept) => Object.entries(kept).forEach(([k, v]) => localStorage.setItem(k, v)), { theme, ...keep });
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log(`${name} ${size}: ${e.message}`));
     await page.goto(base + (size.startsWith("390") ? (phone ?? path) : path), { waitUntil: "networkidle" });

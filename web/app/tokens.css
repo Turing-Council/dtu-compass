@@ -1,7 +1,7 @@
 /*
  * DTU Compass design tokens: every colour, size, shadow and text size of the design (UX-03, UX-05). Imported by globals.css.
  *
- * Every colour is `light-dark(<light>, <dark>)`, so the theme follows `color-scheme` (html[data-theme], or the system).
+ * Every colour is `light-dark(<light>, <dark>)`, so the theme follows `color-scheme` (html[data-theme], light without it).
  * Palettes: html[data-palette="evergreen|signal|harbour|plum"], nothing for Campus, the one the site uses.
  * Fonts: Inter for text and numbers, Outfit for titles, JetBrains Mono for code text only (app/layout.tsx).
  * tests/tokens.test.mjs parses this file and checks the contrast of every pair in both themes.

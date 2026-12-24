@@ -91,7 +91,7 @@ test.describe("desktop", () => {
     await expect(page.getByRole("menuitem", { name: /^Language/ })).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("menuitemradio", { name: "Same as device" })).toBeFocused(); // the chosen one
+    await expect(page.getByRole("menuitemradio", { name: "Light" })).toBeFocused(); // the chosen one, light is the default
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -278,8 +278,8 @@ test.describe("phones", () => {
     await sheet.getByRole("menuitem", { name: /^Theme/ }).click();
     await expect(page.getByRole("dialog", { name: "Theme" })).toBeVisible();
     expect(await axe(page, "[role=dialog]")).toEqual([]);
-    await page.getByRole("menuitemradio", { name: "Light" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.getByRole("menuitemradio", { name: "Same as device" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(burger).toBeFocused();
   });

@@ -28,7 +28,7 @@ import type { Dict } from "@/lib/i18n";
 import { COMPARE_IN_NAV, GITHUB, inLocale } from "@/lib/nav";
 import { rememberLocale } from "./locale-switch";
 import type { Person } from "./site-menu";
-import { chooseTheme, readTheme, subscribeTheme, type Theme, THEMES } from "./theme";
+import { chooseTheme, DEFAULT_THEME, readTheme, subscribeTheme, THEMES } from "./theme";
 import { THEME_ICONS } from "./theme-icons";
 
 export type MenuStrings = Dict["menu"] & { menu: string; close: string; compare: string; github: string; pages: Dict["footer"]["pages"] };
@@ -105,7 +105,7 @@ export default function SiteMenuBody({
   const wide = useMedia(WIDE);
   const list = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>("main");
-  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as Theme);
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => DEFAULT_THEME);
   const [leaving, setLeaving] = useState(false);
   const path = usePathname() || "/";
   const search = useSearchParams().toString();

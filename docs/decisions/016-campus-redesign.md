@@ -22,7 +22,7 @@ replaces the parts below; everything else in the older records stands.
 
 | Record | Replaced | By | Still stands |
 |---|---|---|---|
-| ADR-011 | Navy canvas; dark is designed first and is the reference; pill buttons; the course page as a grid of tiles; the timeline planner | Warm grey page, white cards with a line, corners of 8 and 12 px, four tabs on the course page, semesters side by side. Both themes are equal and are there at launch | `DESIGN.md` is the authority; themes follow the system with a manual switch (`UX-03`); no invented data |
+| ADR-011 | Navy canvas; dark is designed first and is the reference; pill buttons; the course page as a grid of tiles; the timeline planner | Warm grey page, white cards with a line, corners of 8 and 12 px, four tabs on the course page, semesters side by side. Both themes are equal and are there at launch | `DESIGN.md` is the authority; two themes with a manual switch (`UX-03`, light first since 2026-12-24, below); no invented data |
 | ADR-012 | Translucent header, palette and dock; navy, white and lilac with study-line accents; the grade terrain on Home | Solid surfaces; no colour per study line; the compass on Home | The anti-slop list; 3D on the landing page only, with every guardrail; the CSP facts |
 | ADR-014 (point 4) | DTU's own four hex values in the ring; tints for planned ECTS | The ring stays, in the `cat-*` tokens, which hold in both themes. Electives are pink and the thesis is purple, because orange means heavy or bad and red means press. Planned is hatched | The rule files, the model and the tools; the colours belong to the degree only; labels and a table carry the meaning |
 | ADR-015 (point 2) | Springs and everything that overshoots: magnetic button, toggle squash, velocity tilt, liquid toggle, rubber-band, confirm pulse; layered shadows; hold to confirm for deleting a plan | Nothing bounces; 120, 180 and 260 ms; one soft shadow, only under what floats; a question window before a plan is deleted | The `motion` library and how it is loaded; hold to confirm in the account and approvals; reduced motion; nothing opened from the keyboard animates |
@@ -37,6 +37,9 @@ In detail:
 - **Logo.** The ring with the needle is approved (#26) and replaces the draft, an isometric rose in the four study-line colours.
 - **Home.** The compass is the Gimbal, a tilted dial held by two hinges. It stands still until somebody searches, points or
   scrolls.
+- **Theme (maintainer, 2026-12-24).** Light is the default on every device. Until then a page without a choice followed the device.
+  The menu keeps all three: "Same as device", "Light" and "Dark". A choice stays in the browser. Who chose "Same as device" before
+  that day has to choose it again, because the old code saved nothing for it.
 - **What stays as it is.** The donut in the plan head, in colour, and the bar for AI assistants with its row of moving logos, the
   one loop ADR-012 and the maintainer decision of 2026-12-12 left.
 

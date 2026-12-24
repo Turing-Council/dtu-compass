@@ -6,8 +6,8 @@
 
 /*
  * Global rules and utilities. Colours, sizes, shadows and text sizes live in tokens.css.
- * Theme (UX-03): system default is `color-scheme: light dark` on :root, no JS needed; a manual choice is
- * html[data-theme], set by the inline script in layout.tsx; a region that is always dark sets `scheme-dark` locally.
+ * Theme (UX-03): light is the default. Another choice is html[data-theme="dark"] or, for "Same as device",
+ * html[data-theme="system"], set by the inline script in layout.tsx; a region that is always dark sets `scheme-dark` locally.
  */
 
 /* Light and dark follow the scheme; `dark:` utilities match it too. */
@@ -16,18 +16,18 @@
     @slot;
   }
   @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
       @slot;
     }
   }
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-[data-theme="light"] {
-  color-scheme: light;
+[data-theme="system"] {
+  color-scheme: light dark;
 }
 [data-theme="dark"] {
   color-scheme: dark;

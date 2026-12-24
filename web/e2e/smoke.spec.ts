@@ -192,23 +192,37 @@ test("course 404s are server-rendered with the theme script, the shell and noind
   }
 });
 
-// The browser's own bar follows the chosen theme, not only the system's (UX-03).
-test("theme-color: a chosen theme is in every tag, the system's theme gives each tag its own", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
+// Light is the default whatever the device is set to, and the browser's own bar follows the theme (UX-03).
+test("theme: light until somebody chooses another one, Same as device follows it, and the browser's bar has the same colour", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/about");
+  const [LIGHT, DARK] = ["rgb(255, 255, 255)", "rgb(30, 26, 27)"];
+  const look = () => page.getByRole("banner").evaluate((el) => getComputedStyle(el).backgroundColor);
   const colours = () => page.locator('meta[name="theme-color"]').evaluateAll((ms) => ms.map((m) => `${/dark/.test((m as HTMLMetaElement).media) ? "dark" : "light"} ${(m as HTMLMetaElement).content}`).sort());
-  expect([...new Set(await colours())]).toEqual(["dark #1E1A1B", "light #FFFFFF"]);
+  expect(await look()).toBe(LIGHT);
+  expect([...new Set(await colours())]).toEqual(["dark #FFFFFF", "light #FFFFFF"]);
   const choose = async (theme: string) => {
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("menuitem", { name: /^Theme/ }).click();
     await page.getByRole("menuitemradio", { name: theme }).click();
   };
-  await choose("Light");
-  await expect.poll(async () => [...new Set(await colours())]).toEqual(["dark #FFFFFF", "light #FFFFFF"]);
+  // Each choice holds at once and after a reload.
+  const holds = async (theme: string, tags: string[]) => {
+    await expect.poll(look).toBe(theme);
+    await expect.poll(async () => [...new Set(await colours())]).toEqual(tags);
+    await page.reload();
+    expect(await look()).toBe(theme);
+    await expect.poll(async () => [...new Set(await colours())]).toEqual(tags);
+  };
+  await choose("Same as device");
+  await holds(DARK, ["dark #1E1A1B", "light #FFFFFF"]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await holds(LIGHT, ["dark #1E1A1B", "light #FFFFFF"]);
   await choose("Dark");
-  await expect.poll(async () => [...new Set(await colours())]).toEqual(["dark #1E1A1B", "light #1E1A1B"]);
-  await page.reload();
-  await expect.poll(async () => [...new Set(await colours())]).toEqual(["dark #1E1A1B", "light #1E1A1B"]);
+  await holds(DARK, ["dark #1E1A1B", "light #1E1A1B"]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await choose("Light");
+  await holds(LIGHT, ["dark #FFFFFF", "light #FFFFFF"]);
 });
 
 test("a saved dark theme applies to a course 404", async ({ page }) => {
@@ -342,7 +356,7 @@ test("pages hydrate and run with zero CSP violations", async ({ page }) => {
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("menuitem", { name: /^(Theme|Tema)/ }).click();
     await page.getByRole("menuitemradio", { name: /^(Same as device|Som enheden)$/ }).click();
-    await expect(page.locator("html"), path).not.toHaveAttribute("data-theme");
+    await expect(page.locator("html"), path).toHaveAttribute("data-theme", "system");
     await page.evaluate(() => localStorage.setItem("theme", "dark"));
   }
   // Client-side navigation from a nonce page into a course page loads its chunks under the policy.

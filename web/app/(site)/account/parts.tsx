@@ -7,7 +7,7 @@ import { rememberLocale } from "@/components/locale-switch";
 import { OnThisPage } from "@/components/on-this-page";
 import { SettingsRow } from "@/components/settings-row";
 import { TextSection } from "@/components/text-section";
-import { chooseTheme, readTheme, subscribeTheme, type Theme, THEMES } from "@/components/theme";
+import { chooseTheme, DEFAULT_THEME, readTheme, subscribeTheme, THEMES } from "@/components/theme";
 import { THEME_ICONS } from "@/components/theme-icons";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -77,7 +77,7 @@ function LanguageRow({ s, to }: { s: AccountStrings; to: "en" | "da" }) {
 }
 
 function ThemeRow({ s }: { s: AccountStrings }) {
-  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as Theme);
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => DEFAULT_THEME);
   const Icon = THEME_ICONS[theme];
   return (
     <SettingsRow title={s.theme} text={s.themeText}>

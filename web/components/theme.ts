@@ -1,21 +1,23 @@
-// The colour theme (UX-03): system unless the student chose one, kept under `theme` in this browser. The head script
+// The colour theme (UX-03): light unless the student chose another one, kept under `theme` in this browser. The head script
 // (theme-script.ts) applies it before first paint and keeps the browser's own bar in the same colour.
 import { THEME_KEY as KEY } from "./theme-script";
 
 export type Theme = "system" | "light" | "dark";
 export const THEMES: Theme[] = ["system", "light", "dark"];
+export const DEFAULT_THEME: Theme = "light";
 
 export function readTheme(): Theme {
   try {
     const t = localStorage.getItem(KEY);
-    return t === "light" || t === "dark" ? t : "system";
+    return t === "system" || t === "dark" ? t : DEFAULT_THEME;
   } catch {
-    return "system";
+    return DEFAULT_THEME;
   }
 }
 
+/** `html[data-theme]` names a theme other than the default (globals.css). */
 export function showTheme(theme: Theme) {
-  if (theme === "system") document.documentElement.removeAttribute("data-theme");
+  if (theme === DEFAULT_THEME) document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", theme);
 }
 
@@ -35,8 +37,7 @@ export function subscribeTheme(onChange: () => void) {
 
 export function chooseTheme(theme: Theme) {
   try {
-    if (theme === "system") localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, theme);
+    localStorage.setItem(KEY, theme); // the default too: it was chosen, so it stays if the default ever changes
   } catch {
     // Storage blocked: the choice still applies to this page view.
   }

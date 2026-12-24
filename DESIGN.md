@@ -102,7 +102,7 @@ Pick a colour by its job, never by how it looks. Most hues have a solid (marks),
 
 - **Surfaces:** `background` behind everything, `card` for cards, menus, windows and the header, `muted` for quiet boxes inside a card (course codes, empty slots), `field` inside anything you fill in, `inverse` for black buttons and short messages, `footer` for the footer. The footer is dark in both themes.
 - **Text:** `foreground` for what you read first, `muted-foreground` for times, notes and sample sizes. On red use `primary-foreground`.
-- **Both themes are equal** and ship together (`UX-03`). The site follows the system until somebody picks System, Light or Dark in the menu. In the dark theme red is lighter and carries dark text.
+- **Both themes are equal** and ship together (`UX-03`). Light is the default, whatever the device is set to. The menu offers Same as device, Light and Dark. In the dark theme red is lighter and carries dark text.
 - **Contrast:** text has at least 4.5:1 on every surface it stands on, main text 7:1. Marks, control edges and the focus ring have at least 3:1. `web/tests/tokens.test.mjs` checks the pairs in both themes.
 - **Study lines have no colours.** The Turing Council logo keeps its own.
 
