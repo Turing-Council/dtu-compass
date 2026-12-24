@@ -180,7 +180,7 @@ export function WindowFooter({ note, cancel, children }: { note?: ReactNode; can
  * Only for things that can't be undone; everything else happens at once and offers Undo. The focus starts on the way out
  * (`cancel`), and a press outside does nothing. `action` says what happens: "Delete plan".
  */
-export function Confirm({ title, children, cancel, action, onConfirm, trigger, ...state }: OpenProps & { title: ReactNode; children?: ReactNode; cancel: string; action: string; onConfirm: () => void }) {
+export function Confirm({ title, children, cancel, action, onConfirm, trigger, finalFocus, ...state }: OpenProps & { title: ReactNode; children?: ReactNode; cancel: string; action: string; onConfirm: () => void; finalFocus?: ComponentProps<typeof AlertDialog.Popup>["finalFocus"] }) {
   const [open, setOpen] = useOpen(state)
   const out = useRef<HTMLButtonElement>(null)
   return (
@@ -188,7 +188,7 @@ export function Confirm({ title, children, cancel, action, onConfirm, trigger, .
       {trigger && <AlertDialog.Trigger render={trigger} />}
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className={BACKDROP} />
-        <AlertDialog.Popup initialFocus={out} className={cn(POPUP, LOOK.modal, "w-110 gap-2 overflow-y-auto p-6")}>
+        <AlertDialog.Popup initialFocus={out} finalFocus={finalFocus} className={cn(POPUP, LOOK.modal, "w-110 gap-2 overflow-y-auto p-6")}>
           <AlertDialog.Title className="text-card-title [overflow-wrap:anywhere]">{title}</AlertDialog.Title>
           {children && <AlertDialog.Description render={<div />} className="text-body text-muted-foreground">{children}</AlertDialog.Description>}
           <div className="flex flex-wrap gap-2 pt-3">

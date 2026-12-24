@@ -51,7 +51,7 @@ export function Toolbar({
   choices: ReturnType<typeof planChoices>;
   pick: (key: string) => void;
   /** The open plan is an account plan (not saved in this browser). */
-  account: { saving: boolean; onDelete: () => Promise<void> } | null;
+  account: { saving: boolean; onDelete: () => Promise<unknown> } | null;
   info: Info;
   check: Check;
   locale: "en" | "da";

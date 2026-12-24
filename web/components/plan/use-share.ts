@@ -7,15 +7,17 @@ import { type LocalPlan, type Plan, stripGrades } from "@/lib/plan";
 import { planFileName, type S } from "@/lib/plan-text";
 import { isFailed } from "./api";
 
-/** PLAN-01: exported JSON never includes grades. */
-export function downloadPlan(plan: Plan) {
-  const blob = new Blob([JSON.stringify(stripGrades(plan), null, 2)], { type: "application/json" });
+/** Gives the student a file made here. */
+export function saveFile(content: string, type: string, name: string) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = planFileName(plan.title);
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name;
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/** PLAN-01: exported JSON never includes grades. */
+export const downloadPlan = (plan: Plan) => saveFile(JSON.stringify(stripGrades(plan), null, 2), "application/json", planFileName(plan.title));
 
 /**
  * "Copy link" (PLAN-01): `copy` makes a link without grades and puts it on the clipboard. `link` is the address and what

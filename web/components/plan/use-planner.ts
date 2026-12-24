@@ -53,8 +53,8 @@ export type PlannerState = {
   max: number;
   addPlan: ReturnType<typeof useAddPlan>["addPlan"];
   claimTitle: () => boolean;
-  /** Deletes the open plan, wherever it is stored. */
-  deletePlan: () => Promise<void>;
+  /** Deletes the open plan, wherever it is stored. False when it is still there. */
+  deletePlan: () => Promise<boolean>;
   // Saving. `online`: a number that goes up when the browser is back online. `local`: what the account import needs.
   store: Store;
   flags: StoreFlags;
@@ -148,8 +148,9 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     local.activate(key);
   }
   async function deletePlan() {
-    if (open) await account.remove();
-    else if (active) local.deletePlan(active.id);
+    if (open) return account.remove();
+    if (active) local.deletePlan(active.id);
+    return !!active;
   }
 
   if (!store) return null;

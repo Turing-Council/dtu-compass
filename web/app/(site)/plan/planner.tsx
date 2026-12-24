@@ -4,20 +4,19 @@ import { AssistantLauncher, type AssistantStrings } from "@/components/assistant
 import { useRef } from "react";
 import { PlannerProvider, usePlannerState } from "@/components/plan/planner-context";
 import { usePlanner } from "@/components/plan/use-planner";
-import { useSetupSteps } from "@/components/plan/use-setup-steps";
 import { PlanWindows } from "@/components/plan/windows";
 import { nextOfferedTerm } from "@/lib/plan";
 import { Board } from "./board";
 import { ProgressCard } from "./programme";
 import type { Programme } from "@/lib/programme";
-import { Setup } from "./setup";
 import { type Check } from "@/lib/plan-checks";
 import { addCourseChange } from "@/lib/plan-changes";
 import { planNotes, plural, type S } from "@/lib/plan-text";
 import { BTN } from "./shared";
 import { AccountImport } from "./account-import";
 import { LINK_BTN, Toolbar } from "./toolbar";
-import { ImportLink, Start } from "./new-plan";
+import { FirstVisitPage } from "@/components/plan/first-visit";
+import { ImportPlan } from "@/components/plan/import-plan";
 
 export type { Check };
 
@@ -33,14 +32,13 @@ export default function Planner({ s, w, a, locale, mode, programmes, onReady }: 
   );
 }
 
-/** Today's page, until the new one takes its place. "New plan" is the "create" window: it shows the start cards. */
+/** Today's page, until the new one takes its place. */
 function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "import" }) {
   const state = usePlannerState();
-  const { s, locale, prefix, tn, programmes, active, plan, info, addInfo, check, sharedKey, edit, say, said, setActive, account, store, flags, sync, dirty, full, addPlan } = state;
-  const { openWindow, closeWindow } = state;
+  const { s, locale, prefix, tn, programmes, active, plan, info, addInfo, check, sharedKey, edit, say, said, setActive, account, store, flags, sync, dirty, full } = state;
+  const { openWindow } = state;
   const open = account?.open ?? null;
   const area = useRef<HTMLDivElement>(null);
-  const setup = useSetupSteps(account, open);
 
   const note = (text: string) => <p className="mt-4 rounded-md border border-dashed px-4 py-3 text-caption font-normal">{text}</p>;
   const notes = (
@@ -64,7 +62,13 @@ function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "imp
     </div>
   );
 
-  if (mode === "import") return <ImportLink s={s} locale={locale} tn={tn} prefix={prefix} full={full} onAdd={addPlan} notes={notes} />;
+  if (mode === "import")
+    return (
+      <>
+        <div className="mx-auto w-full max-w-360 px-(--gutter)">{notes}</div>
+        <ImportPlan />
+      </>
+    );
 
   // PLAN-01: a signed-in student chooses, per local plan, to import it into the account or discard it.
   const accountImport = !flags.frozen && (
@@ -85,25 +89,7 @@ function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "imp
 
   // Signed in, the assistant (AGT-06) with the open account plan as its page context.
   const assistant = as && account && <AssistantLauncher s={as} locale={locale} planId={open?.a.id} onEvent={account.onAssistant} />;
-  // Signed in, "Get set up" (PLAN-08).
-  const { steps } = setup;
-  const empty = !active || !plan || state.window?.kind === "create";
-  // The card goes away (dismissed, or its last step done): focus moves to the plan, not to <body>.
-  const toPlan = () => (area.current ?? document.getElementById("start-import"))?.focus();
-  const setupCard = steps?.next && (
-    <Setup
-      s={s}
-      prefix={prefix}
-      steps={steps}
-      next={steps.next}
-      empty={empty}
-      onReviewed={() => setup.reviewed(toPlan)}
-      onDismiss={() => {
-        setup.dismiss();
-        toPlan();
-      }}
-    />
-  );
+  const empty = !active || !plan;
   // `assistant` and `accountImport` keep their places in both views: the conversation and the import message survive a switch.
   // What an action just did; outside both views, so a message survives the switch (the last plan deleted).
   const live = (
@@ -114,12 +100,13 @@ function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "imp
   if (empty) {
     return (
       <>
-        {live}
-        {assistant}
-        {setupCard}
-        {accountImport}
-        {notes}
-        <Start s={s} locale={locale} tn={tn} prefix={prefix} full={full} setup={!!setupCard} programmes={programmes} onCreate={addPlan} onCancel={active ? closeWindow : undefined} />
+        <div className="mx-auto w-full max-w-360 px-(--gutter)">
+          {live}
+          {assistant}
+          {accountImport}
+          {notes}
+        </div>
+        <FirstVisitPage />
       </>
     );
   }
@@ -139,10 +126,11 @@ function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "imp
   }
 
   return (
-    <>
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-10">
+      <h1 className="text-h2">{state.w.plannerTitle}</h1>
+      <p className="mt-2 max-w-2xl text-muted-foreground max-md:hidden">{s.lead}</p>
       {live}
       {assistant}
-      {setupCard}
       {accountImport}
       <div className="mt-6 outline-none" ref={area} tabIndex={-1}>
         {notes}
@@ -223,6 +211,6 @@ function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "imp
           undo={{ can: state.canUndo, run: state.undo }}
         />
       </div>
-    </>
+    </div>
   );
 }
