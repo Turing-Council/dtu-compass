@@ -4,7 +4,7 @@ import { McpBannerDismiss } from "@/components/mcp-banner-dismiss";
 import type { I18n } from "@/lib/i18n";
 
 /**
- * Site-wide strip under the header that points to /connect: the client logos lift one by one (an SVG animation,
+ * The strip under the header of Home that points to /connect: the client logos lift one by one (an SVG animation,
  * off under reduced motion). Dismissed per browser: theme-script.ts hides it before first paint, so cached HTML stays
  * the same for everyone.
  */
