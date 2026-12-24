@@ -476,8 +476,12 @@
 
 /* The assistant dock (components/assistant-launcher.tsx) floats above it: a page that shows the dock keeps its height
    free at the end of the footer, so the closed dock never covers anything. */
-:root:has(#assistant-dock) {
+:root:has(#assistant-dock),
+:root:has([data-compare-bar]) {
   --dock-room: 5.5rem;
+}
+:root:has(#assistant-dock):has([data-compare-bar]) {
+  --dock-room: 10.5rem;
 }
 
 /* Phones: the planner's bottom bar sits where the assistant's dock button would; lift the dock above it. */

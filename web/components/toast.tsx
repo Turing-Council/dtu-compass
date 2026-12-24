@@ -29,6 +29,9 @@ export function toast(message: { kind: "done"; text: string; action?: { label: s
   });
 }
 
+/** Takes the message away: before something opens that it would lie on (a sheet on a phone). */
+export const clearToast = () => manager.close();
+
 /**
  * Where the messages stand: on a computer at the bottom right, in line with the content; on a phone above the bottom bar, as
  * wide as the screen less 16 px on each side. Whatever is fixed to the bottom of the window (tab bar, compare bar) sets

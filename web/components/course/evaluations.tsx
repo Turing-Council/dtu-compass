@@ -33,7 +33,7 @@ export function EvaluationsTab({ c, term, base, i18n, thresholds, limits }: { c:
         ) : (
           <div className="flex flex-col gap-4 transition-opacity duration-fast group-has-[[data-pending]]/terms:opacity-45">
             <Answers terms={terms} i18n={i18n} thresholds={thresholds} />
-            <Averages terms={terms} i18n={i18n} />
+            <Averages terms={terms} i18n={i18n} thresholds={thresholds} />
             <AnswersSpan n={n} terms={terms} i18n={i18n} />
           </div>
         )}

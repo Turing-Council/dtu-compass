@@ -37,6 +37,7 @@ export function CompareTray({ codes, s, prefix, tag, onRemove, onClear }: { code
   return (
     <section
       ref={bar}
+      data-compare-bar=""
       aria-label={s.label}
       className="fixed inset-x-4 bottom-[calc(var(--tab-bar)+0.5rem)] z-40 flex items-center gap-3 rounded-2xl border border-border-float bg-card py-3 pr-3 pl-5 shadow-mid lg:inset-x-auto lg:bottom-6 lg:left-1/2 lg:-translate-x-1/2 lg:pl-5 print:hidden"
     >

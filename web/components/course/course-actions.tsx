@@ -10,7 +10,7 @@ import { useTray, writeTray } from "@/components/compare/use-tray";
 import type { TrayStrings } from "@/components/compare/compare-tray";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import type { AddCourse, AddStrings } from "@/components/plan/add-to-plan";
-import { toast } from "@/components/toast";
+import { clearToast, toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useSaved } from "@/components/use-saved";
 import { addCompare } from "@/lib/compare";
@@ -61,7 +61,10 @@ function useOpener() {
   const [wanted, setWanted] = useState(false);
   const was = useRef(false);
   const show = (next: boolean) => {
-    if (next) setWanted(true);
+    if (next) {
+      setWanted(true);
+      clearToast();
+    }
     setOpen(next);
   };
   return {
@@ -113,7 +116,7 @@ function AddButton({ course, s, tag, prefix, look }: Props & { look: "head" | "b
         onPointerEnter={soon(loadAdd)}
         onFocus={soon(loadAdd)}
         {...press}
-        className={buttonVariants({ variant: inPlan ? "secondary" : "default", size: look === "bar" ? "lg" : "default" })}
+        className={`${buttonVariants({ variant: inPlan ? "secondary" : "default", size: look === "bar" ? "lg" : "default" })} aria-expanded:outline-2 aria-expanded:outline-offset-2 aria-expanded:outline-ring`}
       >
         {inPlan ? <CheckIcon {...icon} /> : <PlusIcon {...icon} />}
         {inPlan ? s.add.in : s.add.button}

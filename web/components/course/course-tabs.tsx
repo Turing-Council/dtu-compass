@@ -1,7 +1,9 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { tabOfHash } from "@/lib/course-path";
 
 export type TabLink = { key: string; href: string; text: string; short: string; current: boolean };
 
@@ -27,6 +29,12 @@ export function CourseTabs({ label, tabs, loading }: { label: string; tabs: TabL
     const link = box?.querySelector<HTMLElement>("[aria-current]");
     if (box && link) box.scrollLeft = link.offsetLeft - (box.clientWidth - link.offsetWidth) / 2;
   }, [here]);
+  // Old links: /course/02105#evaluations was a place on one long page, and is a tab now. The server never sees a "#".
+  const router = useRouter();
+  useEffect(() => {
+    const to = here === "overview" ? tabs.find((t) => t.key === tabOfHash(location.hash))?.href : undefined;
+    if (to) router.replace(to);
+  }, [here, router, tabs]);
   return (
     <nav ref={row} aria-label={label} className="relative -mx-(--gutter) flex gap-5 overflow-x-auto px-(--gutter) scrollbar-none lg:gap-7">
       {tabs.map((t) => (
