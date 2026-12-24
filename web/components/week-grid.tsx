@@ -21,7 +21,7 @@ export type SlotKind = keyof typeof SLOT;
 
 /** Joined, not merged: this grid is also in the browser (/search), and the class merger is 27 KB (PERF-03). */
 const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" ");
-const slotClass = (kind: SlotKind) => join("flex h-9 w-full min-w-0 items-center justify-center gap-1 rounded-sm px-0.5 text-tiny font-semibold tabular-nums", SLOT[kind]);
+const slotClass = (kind: SlotKind) => join("flex h-full min-h-9 w-full min-w-0 items-center justify-center gap-1 rounded-sm px-0.5 py-1 text-tiny font-semibold tabular-nums", SLOT[kind]);
 
 function SlotContent({ kind, children }: { kind: SlotKind; children?: ReactNode }) {
   return (
@@ -44,7 +44,7 @@ export function WeekSlot({ kind, children, className, ...props }: { kind: SlotKi
 /** The same place as a button: to pick a time or open what is there. Give it a name with the day, the time and the text it shows. */
 export function WeekSlotButton({ kind, children, className, ...props }: { kind: SlotKind; "aria-label": string } & ComponentProps<"button">) {
   return (
-    <button type="button" {...props} className={join(slotClass(kind), "hover:outline hover:outline-input pointer-coarse:h-11", className)}>
+    <button type="button" {...props} className={join(slotClass(kind), "hover:outline hover:outline-input pointer-coarse:min-h-11", className)}>
       <SlotContent kind={kind}>{children}</SlotContent>
     </button>
   );
@@ -75,7 +75,7 @@ export function WeekGrid({ days, caption, evening, slot, className }: { days: re
               {half === 2 ? "18–22" : HALVES[half]}
             </th>
             {days.map((d, day) => (
-              <td key={d} className="p-0">
+              <td key={d} className="h-px p-0">
                 {slot(day, half)}
               </td>
             ))}
