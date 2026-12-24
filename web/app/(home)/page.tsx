@@ -302,7 +302,7 @@ async function CourseSection({ i18n }: { i18n: I18n }) {
           <p className="text-muted-foreground">{t.landing.courseLead(course.code)}</p>
         </div>
         <RevealOnce k="home-glance" className="mt-8">
-          <AtAGlance c={course} i18n={i18n} thresholds={thresholds} idPrefix="home-" hideSample className="grid grid-cols-2 gap-3 lg:grid-cols-4" />
+          <AtAGlance c={course} i18n={i18n} thresholds={thresholds} idPrefix="home-" className="grid grid-cols-2 gap-3 lg:grid-cols-4" />
         </RevealOnce>
         <div className="mt-10 grid gap-10 md:grid-cols-2 md:gap-12">
           <div>

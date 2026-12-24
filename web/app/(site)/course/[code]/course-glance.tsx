@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { InfoPopover } from "@/components/info-popover";
 import { MetricTile } from "@/components/metric-tile";
-import { WeekGrid } from "@/components/week-grid";
-import type { Course } from "@/lib/api/client";
-import { alternatives, fixed, periodLabel, slotTimes } from "@/lib/format";
+import { CourseWeeks } from "@/components/week-grid";
+import { type Course, getLimits } from "@/lib/api/client";
+import { alternatives, periodLabel, slotTimes } from "@/lib/format";
+import { gradeTotal, gradeView, sumGrades } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
 import type { Thresholds } from "@/lib/thresholds";
 
@@ -15,79 +16,33 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 /** `idPrefix` keeps the info popovers' ids unique when several are on one page (/compare); `className` replaces the default grid. */
-export function AtAGlance({ c, i18n, thresholds, idPrefix = "", className, hideSample }: { c: Course; i18n: I18n; thresholds: Thresholds; idPrefix?: string; className?: string; hideSample?: boolean }) {
-  const { t, tag } = i18n;
+export async function AtAGlance({ c, i18n, thresholds, idPrefix = "", className }: { c: Course; i18n: I18n; thresholds: Thresholds; idPrefix?: string; className?: string }) {
+  const { t, parts } = i18n;
   const c18 = t.course;
   const g = c.stats?.grade;
   const ev = c.stats?.evaluations;
   if ((!g || g.state === "no_data") && ev?.rating.average == null && ev?.workload.average == null) {
     return <Empty>{c18.emptyAll}</Empty>;
   }
-  const graded = { one: t.units.gradedTotal[0], other: t.units.gradedTotal[1] };
-  const hidden = g?.state === "hidden";
-  const few = !hidden && g?.students != null && g.students < thresholds.minShareN;
-  const inherited = [
-    ...new Set((c.stats?.history ?? []).flatMap((h) => (h.inherited_from_code && h.grade_state === "ok" ? [h.inherited_from_code] : []))),
-  ];
-  const asOld = inherited.length ? <span className="text-muted-foreground">{c18.includesTerms(inherited.join(", "))}</span> : undefined;
+  const limits = await getLimits();
+  const history = c.stats?.history ?? [];
+  const inherited = [...new Set(history.flatMap((h) => (h.inherited_from_code && h.grade_state === "ok" ? [h.inherited_from_code] : [])))];
+  const note = inherited.length ? c18.includesTerms(inherited.join(", ")) : undefined;
+  const view = g ? gradeView(g, thresholds.minShareN) : "none";
+  const counts = sumGrades(history.map((h) => h.grade_counts));
+  const students = g?.students ?? null;
+  const shared = { limits, labels: parts, className: "h-full" };
+  const info = (id: string, label: string, explain: string) => (
+    <InfoPopover id={`info-${idPrefix}${id}`} label={label} aria={c18.whatMeans(label)}>
+      <p>{explain}</p>
+    </InfoPopover>
+  );
   return (
     <div className={className ?? "grid grid-cols-2 gap-3 lg:grid-cols-4"}>
-      <Tile id={`${idPrefix}rating`} label={c18.rating} explain={c18.explainRating} i18n={i18n}>
-        <MetricTile hideSample={hideSample} className="h-full pr-11" label={c18.rating} value={fixed(ev?.rating.average, 1, tag)} unit="/ 5" sampleSize={ev?.rating.votes ?? null} i18n={i18n} thresholds={thresholds} />
-      </Tile>
-      <Tile id={`${idPrefix}workload`} label={c18.workload} explain={c18.explainWorkload} i18n={i18n}>
-        <MetricTile hideSample={hideSample}
-          className="h-full pr-11"
-          label={c18.workload}
-          value={fixed(ev?.workload.average, 1, tag)}
-          unit="/ 5"
-          sampleSize={ev?.workload.votes ?? null}
-          thresholds={thresholds}
-          detail={ev?.workload.average != null ? c18.workloadWords[Math.min(4, Math.max(0, Math.round(ev.workload.average) - 1))] : undefined}
-          i18n={i18n}
-        />
-      </Tile>
-      <Tile id={`${idPrefix}pass`} label={c18.passRate} explain={c18.explainPass} i18n={i18n}>
-        <MetricTile hideSample={hideSample}
-          className="h-full pr-11"
-          label={c18.passRate}
-          value={hidden || few ? null : fixed(g?.pass_pct, 0, tag)}
-          unit="%"
-          missing={hidden ? "hidden" : few ? "few" : "none"}
-          sampleSize={g?.students ?? null}
-          sampleUnit={graded}
-          thresholds={thresholds}
-          detail={asOld}
-          i18n={i18n}
-        />
-      </Tile>
-      <Tile id={`${idPrefix}avg`} label={c18.avgGrade} explain={c18.explainAvg} i18n={i18n}>
-        <MetricTile hideSample={hideSample}
-          className="h-full pr-11"
-          label={c18.avgGrade}
-          value={hidden || few || g?.pass_fail_only ? null : fixed(g?.avg_grade, 1, tag)}
-          unit="/ 12"
-          missing={hidden ? "hidden" : g?.pass_fail_only ? "passfail" : few ? "few" : "none"}
-          sampleSize={g?.students ?? null}
-          sampleUnit={graded}
-          thresholds={thresholds}
-          detail={asOld}
-          i18n={i18n}
-        />
-      </Tile>
-    </div>
-  );
-}
-
-function Tile({ id, label, explain, i18n, children }: { id: string; label: string; explain: string; i18n: I18n; children: ReactNode }) {
-  return (
-    <div className="relative min-w-0">
-      {children}
-      <div className="absolute top-3 right-3">
-        <InfoPopover id={`info-${id}`} label={label} aria={i18n.t.course.whatMeans(label)}>
-          <p>{explain}</p>
-        </InfoPopover>
-      </div>
+      <MetricTile {...shared} metric="rating" view={ev?.rating.average != null && (ev.rating.votes ?? 0) < thresholds.minShareN ? "few" : undefined} value={ev?.rating.average ?? null} sample={ev?.rating.votes ?? null} info={info("rating", c18.rating, c18.explainRating)} />
+      <MetricTile {...shared} metric="workload" value={ev?.workload.average ?? null} sample={ev?.workload.votes ?? null} info={info("workload", c18.workload, c18.explainWorkload)} />
+      <MetricTile {...shared} metric="pass_pct" view={view} value={g?.pass_pct ?? null} sample={students} note={note} info={info("pass", c18.passRate, c18.explainPass)} />
+      <MetricTile {...shared} metric="avg_grade" view={view} value={g?.avg_grade ?? null} sample={students} count={counts && gradeTotal(counts)} note={note} info={info("avg", c18.avgGrade, c18.explainAvg)} />
     </div>
   );
 }
@@ -127,7 +82,7 @@ export function Week({ c, i18n, revealKey }: { c: Course; i18n: I18n; revealKey?
           ))}
         </ul>
       )}
-      <WeekGrid slots={c.slots} groups={c.schedule_groups} i18n={i18n} revealKey={revealKey} />
+      <CourseWeeks slots={c.slots} groups={c.schedule_groups} i18n={i18n} revealKey={revealKey} />
       {c.exam_forms.length > 0 && (
         <p className="text-caption text-muted-foreground">
           {t.course.exam1}: {c.exam_forms.map(i18n.label).join(", ")}

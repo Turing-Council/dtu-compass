@@ -50,7 +50,7 @@ export function Actions({ c, i18n, state }: { c: CourseHit; i18n: I18n; state: S
   const solid = `${buttonVariants({ variant: "secondary", size: "sm" })} max-sm:h-11`;
   const thumb = `${buttonVariants({ variant: "ghost", size: "icon-sm" })} text-muted-foreground hover:text-foreground max-sm:size-11`;
   return (
-    <div role="group" aria-label={e.actionsLabel(c.code)} className="relative z-10 flex flex-wrap items-center gap-2 border-t pt-3">
+    <div role="group" aria-label={e.actionsLabel(c.code)} className="flex flex-wrap items-center gap-2">
       <a href={href(`/course/${c.code}`)} data-plan={c.code} data-periods={c.offered_periods.join(" ")} className={`confirm-host ${solid}`}>
         <IconSwap from={<PlusIcon />} to={<ConfirmCheck className="size-3.5" />} on={false} />
         {e.plan}
@@ -91,10 +91,22 @@ export function Card({
 }) {
   const line = why(c, i18n, info);
   return (
-    <CourseCard c={c} i18n={i18n} thresholds={thresholds} transitionName={transitionName} actions={<Actions c={c} i18n={i18n} state={state} />}>
-      {line && <p className="text-caption text-muted-foreground">{line}</p>}
-      {children}
-    </CourseCard>
+    <CourseCard
+      c={c}
+      limits={info?.metric_limits ?? []}
+      minStudents={thresholds.minShareN}
+      labels={i18n.parts}
+      transitionName={transitionName}
+      because={
+        (line || children) && (
+          <>
+            {line && <p>{line}</p>}
+            {children}
+          </>
+        )
+      }
+      foot={<Actions c={c} i18n={i18n} state={state} />}
+    />
   );
 }
 

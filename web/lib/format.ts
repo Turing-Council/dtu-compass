@@ -10,6 +10,22 @@ export function ects(v: number | null | undefined, tag = "en"): string | null {
   return v == null ? null : v.toLocaleString(tag, { maximumFractionDigits: 1 });
 }
 
+/** A share in whole percent: "74%", in Danish "74 %" (the space never breaks). Null for missing data. */
+export function percent(v: number | null | undefined, tag = "en"): string | null {
+  return v == null ? null : `${fixed(v, 0, tag)}${tag.startsWith("da") ? "\u00a0" : ""}%`;
+}
+
+/** An ISO date as people read it: "4 Jun 2026", long "4 June 2026". Always UTC, so server and browser agree. */
+export function dateText(iso: string, locale: "en" | "da" = "en", month: "short" | "long" = "short"): string {
+  return new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { day: "numeric", month, year: "numeric", timeZone: "UTC" }).format(new Date(iso));
+}
+
+/** Fills `{name}` in a plain text: fill("{n} answers", { n: 12 }). A name without a value stays. */
+export const fill = (text: string, vars: Record<string, string | number>): string => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all));
+
+/** The right word for a count from a pair with `{n}` in it: countText(1318, ["{n} answer", "{n} answers"]) → "1,318 answers". */
+export const countText = (n: number, [one, many]: readonly [string, string], tag = "en"): string => fill(n === 1 ? one : many, { n: n.toLocaleString(tag) });
+
 const PERIODS: Record<string, string> = {
   autumn: "Autumn",
   jan: "January",
@@ -119,6 +135,60 @@ export function slotTimes(slots: string[], days: readonly string[] = DAYS): stri
   });
   cells.sort((a, b) => a.c.day - b.c.day || a.c.half - b.c.half);
   return [...new Set(cells.map(({ s }) => slotTime(s, days)!))];
+}
+
+/** What a course says about when it runs (a search hit and a course page both have these fields). */
+export type CourseTimes = { offered_periods: string[]; slots: string[]; schedule_groups?: string[][] };
+/** The words `whenParts` needs; `i18n.parts` has them all. */
+export type WhenLabels = { periodsIn: Record<string, string>; days: readonly string[]; daysIn: readonly string[]; or: string; threeWeeks: string; noTime: string; noTimeIn: string; noTerm: string };
+
+const PERIOD_ORDER = ["autumn", "jan", "spring", "jun", "jul", "aug"];
+
+/** Cells of one schedule as short text; a morning and an afternoon of one day are one: "Wed 8–17", "Mon 8–12, Thu 13–17". */
+function cellTimes(slots: string[], days: readonly string[]): string {
+  const halves = new Map<number, Set<number>>();
+  for (const s of slots) {
+    const c = slotCell(s);
+    if (c) halves.set(c.day, (halves.get(c.day) ?? new Set()).add(c.half));
+  }
+  return [...halves]
+    .sort(([a], [b]) => a - b)
+    .flatMap(([day, set]) => {
+      const full = set.has(0) && set.has(1);
+      const times = [...set].sort().filter((h) => !full || h === 2).map((h) => (h === 2 ? "18–22" : HALVES[h]));
+      return (full ? ["8–17", ...times] : times).map((t) => `${days[day]} ${t}`);
+    })
+    .join(", ");
+}
+
+/**
+ * When a course runs, in two parts: the periods ("Autumn or spring") and the time ("Tue 13–17", "No fixed time", "3 weeks").
+ * The time is null when it would not say which period it belongs to, or when the period itself is not given.
+ * `inside`: the time stands inside a sentence, which matters for Danish days ("tir", not "Tir").
+ */
+export function whenParts(c: CourseTimes, l: WhenLabels, inside = false): { periods: string; time: string | null } {
+  const known = PERIOD_ORDER.filter((p) => c.offered_periods.includes(p));
+  if (known.length === 0) return { periods: l.noTerm, time: null };
+  const names = known.map((p) => l.periodsIn[p] ?? p);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} ${l.or} ${names[names.length - 1]}`;
+  const periods = list[0].toUpperCase() + list.slice(1);
+  const long = known.filter((p) => p === "autumn" || p === "spring");
+  if (long.length === 0) return { periods, time: l.threeWeeks };
+  const days = inside ? l.daysIn : l.days;
+  const times = long.map((p) => [...new Set(alternatives(c.slots, c.schedule_groups, p === "autumn" ? "E" : "F", false).map((g) => cellTimes(g, days)))].join(` ${l.or} `));
+  if (known.length === 1) return { periods, time: times[0] || (inside ? l.noTimeIn : l.noTime) };
+  // More than one period: only a time that is the same in all of them.
+  return { periods, time: long.length === known.length && times.every((t) => t === times[0]) ? times[0] || null : null };
+}
+
+/** The cells a course takes in a week, for the small week picture: its first schedule, in the first period that has times. */
+export function weekCells(c: CourseTimes): { day: number; half: number }[] {
+  for (const season of ["E", "F"] as const) {
+    if (!c.offered_periods.includes(season === "E" ? "autumn" : "spring")) continue;
+    const [first] = alternatives(c.slots, c.schedule_groups, season, false);
+    if (first) return first.flatMap((s) => slotCell(s) ?? []).map(({ day, half }) => ({ day, half }));
+  }
+  return [];
 }
 
 /** Initials for an avatar: "Anne Marie Jensen" → "AJ". */
