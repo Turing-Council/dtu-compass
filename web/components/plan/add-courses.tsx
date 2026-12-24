@@ -18,7 +18,7 @@ import { canAddThesis, rowState, type RowState, sortPicks, weekSoFar } from "@/l
 import { fillFits } from "@/lib/plan-checks";
 import { capital, ectsText, fill, type Locale, plural, type S, termIn } from "@/lib/plan-text";
 import type { Info } from "@/lib/plan-view";
-import { cellTime, freeText, onlyIn } from "@/lib/plan-words";
+import { cellTime, freeText, listText, onlyIn } from "@/lib/plan-words";
 import type { CategoryKind } from "@/lib/programme";
 import { isFailed } from "./api";
 import type { WindowProps } from "./panel-window";
@@ -75,7 +75,7 @@ export function AddCourses({ s, locale, plan, info, term, tab: firstTab, part, c
     ? s.offlineAdd
     : !picked.length
       ? s.tickHint
-      : `${fill(picked.length === 1 ? s.pickFits1 : s.pickFitsN, { codes: new Intl.ListFormat(locale, { type: "conjunction" }).format(codes) })}${week.free.length ? ` ${capital(freeText(s, week.free, locale))}.` : ""}`;
+      : `${fill(picked.length === 1 ? s.pickFits1 : s.pickFitsN, { codes: listText(codes, locale) })}${week.free.length ? ` ${capital(freeText(s, week.free, locale))}.` : ""}`;
 
   const within = narrow && part?.codes.length ? part.codes : [];
   const asked = { q: q.trim(), within, fits };
@@ -308,7 +308,7 @@ function statusOf(s: S, locale: Locale, state: RowState): PickStatus {
     case "clash":
       return { tone: "problem", text: state.cell ? fill(s.sameTime, { code: state.other, time: cellTime(state.cell, locale) }) : fill(s.samePeriod, { code: state.other }) };
     case "builds":
-      return { tone: "warning", text: fill(s.buildsOn, { codes: new Intl.ListFormat(locale, { type: "disjunction" }).format(state.on) }) };
+      return { tone: "warning", text: fill(s.buildsOn, { codes: listText(state.on, locale, true) }) };
     case "fits":
       return { tone: "good", text: state.cells.length ? fill(s.fitsFree, { free: capital(freeText(s, state.cells, locale)) }) : s.fits };
     default:

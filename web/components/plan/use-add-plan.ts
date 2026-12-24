@@ -7,6 +7,9 @@ import { postJson } from "./api";
 import type { useAccountPlans } from "./use-account-plans";
 import type { useLocalPlans } from "./use-local-plans";
 
+/** A plan was added and its name has not had the focus yet. Kept beside the hook: /plan/import adds one and /plan shows it. */
+const added = { focus: false };
+
 /** `plan` with the grades `from` has for the same items (an account plan created from `from`, whose grades call failed). */
 const withGrades = (plan: Plan, from: Plan): Plan => ({
   ...plan,
@@ -19,16 +22,15 @@ const withGrades = (plan: Plan, from: Plan): Plan => ({
 /**
  * Adding a whole new plan (from a template, blank, an import or a link; ACC-01): to the account when signed in, else to
  * this browser. `addPlan(plan, label, until)` answers false when it could not be kept (`until`: the last term to show, LocalPlan). `claimTitle()` is true once, on the
- * render after a plan was added, for the view to move focus to its name. `onAdded` closes the start view.
+ * render after a plan was added, also on another page, for the view to move focus to its name. `onAdded` closes the start view.
  */
 export function useAddPlan({ s, account, local: saved, onAdded }: { s: S; account: ReturnType<typeof useAccountPlans>; local: ReturnType<typeof useLocalPlans>; onAdded: () => void }) {
   const { acct, setOpen, setSync, load, loadAccount, leave } = account;
   const { store, flags, setFlags, setStore } = saved;
   const creating = useRef(false);
-  const focusTitle = useRef(false);
   const claimTitle = () => {
-    const want = focusTitle.current;
-    focusTitle.current = false;
+    const want = added.focus;
+    added.focus = false;
     return want;
   };
 
@@ -42,7 +44,7 @@ export function useAddPlan({ s, account, local: saved, onAdded }: { s: S; accoun
         setSync({ id: null, state: "unavailable" });
         return false;
       }
-      focusTitle.current = true;
+      added.focus = true;
       await loadAccount();
       await load(accountId);
       // The grades didn't make it: they wait on the open plan as an unsaved change and go with the next save.
@@ -69,7 +71,7 @@ export function useAddPlan({ s, account, local: saved, onAdded }: { s: S; accoun
       return false;
     }
     setFlags((f) => ({ ...f, addFailed: false }));
-    focusTitle.current = true;
+    added.focus = true;
     setStore(next);
     onAdded();
     return true;

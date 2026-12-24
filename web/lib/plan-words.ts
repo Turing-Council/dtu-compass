@@ -8,8 +8,11 @@ import { current, type LocalPlan, type Plan } from "./plan.ts";
 /** "Autumn only" for a course that runs in none of the periods asked for. */
 export function onlyIn(s: S, periods: string[], locale: Locale): string {
   const names = periods.map((p) => (locale === "da" || p === "autumn" || p === "spring" ? periodName(p, locale).toLowerCase() : periodName(p, locale)));
-  return capital(fill(s.onlyIn, { periods: new Intl.ListFormat(locale, { type: "disjunction" }).format(names) }));
+  return capital(fill(s.onlyIn, { periods: listText(names, locale, true) }));
 }
+
+/** "02561, 02562 and 02807"; `or`: "02105 or 02326". */
+export const listText = (words: readonly string[], locale: Locale, or = false) => new Intl.ListFormat(locale === "da" ? "da" : "en-GB", { type: or ? "disjunction" : "conjunction" }).format(words);
 
 const periodName = (p: string, locale: Locale) => termName(`2000-${p}`, locale).slice(0, -5);
 
@@ -32,7 +35,7 @@ export function freeText(s: S, cells: Cell[], locale: Locale): string {
       if (mine.includes(2)) parts.push(fill(s.dayHalf, { day: days[day], half: halves[2] }));
     } else for (const h of mine) parts.push(fill(s.dayHalf, { day: days[day], half: halves[h] }));
   }
-  return fill(parts.length === 1 ? s.isFree : s.areFree, { what: new Intl.ListFormat(locale, { type: "conjunction" }).format(parts) });
+  return fill(parts.length === 1 ? s.isFree : s.areFree, { what: listText(parts, locale) });
 }
 
 /** "Today 14:05", "Yesterday 16:40", "12 Dec 14:05"; "" when the time is not known. */

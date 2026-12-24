@@ -6,12 +6,13 @@ import { current, isMain, type Plan, restore } from "@/lib/plan";
 import { addCoursesChange, startStatus, thesisChange } from "@/lib/plan-add";
 import { accountVersions, localVersions, type VersionRow } from "@/lib/plan-history";
 import { fill, termIn } from "@/lib/plan-text";
-import { localSumText } from "@/lib/plan-words";
-import type { CategoryKind } from "@/lib/programme";
+import { listText, localSumText } from "@/lib/plan-words";
+import { type CategoryKind, itemCategories } from "@/lib/programme";
 import { AddCourses } from "./add-courses";
 import { call, isFailed } from "./api";
 import { CalendarPanel } from "./calendar-panel";
 import { DeletePlan } from "./delete-plan";
+import { FIRST_TITLE } from "./first-visit";
 import { FullList } from "./full-list";
 import type { WindowProps } from "./panel-window";
 import { PlanForm } from "./plan-form";
@@ -95,7 +96,7 @@ function Add({ plan, what, ...props }: OfPlan & { what: Extract<PlanWindow, { ki
   const { w, locale, info, check, programmes, apply, undo } = usePlannerState();
   const online = useConnected();
   const parts = check.result?.requirements?.programme === plan.programme ? check.result?.requirements : null;
-  const codeOf = new Map(plan.items.map((i) => [i.item_id, i.code]));
+  const kinds = itemCategories(parts);
   const codes = parts?.categories.filter((c) => c.kind === what.only).flatMap((c) => c.groups.flatMap((g) => g.codes)) ?? [];
   const term = termIn(what.term, locale);
   const done = (text: string) => {
@@ -112,13 +113,13 @@ function Add({ plan, what, ...props }: OfPlan & { what: Extract<PlanWindow, { ki
       term={what.term}
       tab={what.tab}
       part={what.only && { kind: what.only, codes: [...new Set(codes)] }}
-      categories={Object.fromEntries((parts?.item_category ?? []).map((x) => [codeOf.get(x.item_id) ?? "", x.category]))}
+      categories={Object.fromEntries(plan.items.flatMap((i) => (kinds[i.item_id] ? [[i.code, kinds[i.item_id]]] : [])))}
       msc={programmes.some((p) => p.code === plan.programme)}
       online={online}
       onAdd={(courses) => {
         const added = courses.map((c) => c.code);
         apply(addCoursesChange(added, what.term, startStatus(what.term, new Date()), locale));
-        done(fill(w.added, { codes: new Intl.ListFormat(locale, { type: "conjunction" }).format(added), term }));
+        done(fill(w.added, { codes: listText(added, locale), term }));
       }}
       onAddThesis={(thesis) => {
         apply(thesisChange(w, thesis));
@@ -181,12 +182,18 @@ function Versions({ plan, ...props }: OfPlan) {
 }
 
 function Delete({ plan, ...props }: OfPlan) {
-  const { w, account, deletePlan } = usePlannerState();
+  const { w, account, deletePlan, windowFocus } = usePlannerState();
+  // The last plan is gone: its name is no longer there, the first visit's title is.
+  const focus = () => {
+    const to = windowFocus();
+    return to === true ? (document.getElementById(FIRST_TITLE) ?? true) : to;
+  };
   const [name] = useState(plan.title); // the next plan is open while this one goes away
   const [where] = useState<"account" | "browser">(account?.open ? "account" : "browser");
   return (
     <DeletePlan
       {...props}
+      finalFocus={focus}
       s={w}
       name={name}
       where={where}
@@ -198,15 +205,15 @@ function Delete({ plan, ...props }: OfPlan) {
   );
 }
 
-/** Then goes on with what was started. `plan`: the one to copy, as it was: it may be the one that is deleted. */
-function Full({ then, plan, ...props }: WindowProps & { then: "create" | "import" | "copy"; plan: Plan | null }) {
-  const { w, locale, store, info, programmes, account, active, max, full, choices, openWindow, closeWindow } = usePlannerState();
-  const { deleteOne, copyNow, toImport } = usePlanActions();
-  const [copying, setCopying] = useState(false);
-  const copy = useEffectEvent(() => plan && void copyNow(plan));
+/** "You already have 5 plans": `onRoom` goes on with what was started, once there is room for one more. */
+export function FullWindow({ onRoom, ...props }: WindowProps & { onRoom: () => void }) {
+  const { w, locale, store, info, programmes, account, active, max, full, choices } = usePlannerState();
+  const { deleteOne } = usePlanActions();
+  const [gone, setGone] = useState(false);
+  const goOn = useEffectEvent(onRoom);
   useEffect(() => {
-    if (copying && !full) copy(); // once there is room: the list is one shorter from the next render on
-  }, [copying, full]);
+    if (gone && !full) goOn(); // the list is one shorter from the next render on
+  }, [gone, full]);
   const openKey = account?.open ? `acct:${account.open.a.id}` : active?.id;
   const [plans] = useState(() =>
     choices
@@ -224,12 +231,22 @@ function Full({ then, plan, ...props }: WindowProps & { then: "create" | "import
       max={max}
       where={account ? "account" : "browser"}
       onDelete={async (key) => {
-        if (!(await deleteOne(key))) return toast({ kind: "problem", text: w.deleteFailed });
-        if (then === "create") return openWindow({ kind: "create" });
-        closeWindow();
-        if (then === "import") toImport();
-        else if (then === "copy") setCopying(true);
+        if (await deleteOne(key)) setGone(true);
+        else toast({ kind: "problem", text: w.deleteFailed });
       }}
     />
   );
+}
+
+/** `plan`: the one to copy, as it was: it may be the one that is deleted. */
+function Full({ then, plan, ...props }: WindowProps & { then: "create" | "import" | "copy"; plan: Plan | null }) {
+  const { openWindow, closeWindow } = usePlannerState();
+  const { copyNow, toImport } = usePlanActions();
+  function goOn() {
+    if (then === "create") return openWindow({ kind: "create" });
+    closeWindow();
+    if (then === "import") toImport();
+    else if (plan) void copyNow(plan);
+  }
+  return <FullWindow {...props} onRoom={goOn} />;
 }

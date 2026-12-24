@@ -139,36 +139,6 @@ export async function planLink(raw: unknown, choices?: LinkChoices): Promise<{ f
   });
 }
 
-export type Template = { id: string; title: string; programme: string | null; start: string | null; items: number; ects: number; suggested: number };
-
-/** Starter templates (list_templates). */
-export async function templates(): Promise<Template[] | Failed> {
-  return guarded(1, async () => {
-    const res = await api.listTemplates({ kind: "starter" });
-    return res.templates.map((t) => ({
-      id: t.template_id,
-      title: t.title_untrusted,
-      programme: t.programme_name ?? t.programme,
-      start: t.start_term,
-      items: t.item_count,
-      ects: t.ects_total,
-      suggested: t.suggested_count,
-    }));
-  });
-}
-
-/** A template moved to the student's start (get_shared_plan): the plan plus the realignment warnings. */
-export async function templatePlan(id: unknown, start: unknown): Promise<{ plan: Plan; title: string; warnings: string[]; itemWarnings: string[] } | Failed> {
-  if (typeof id !== "string" || id.length > 100 || typeof start !== "string" || !TERM.test(start)) return { error: "invalid" };
-  return guarded(1, async () => {
-    const res = await api.getSharedPlan({ template_id: id, start_term: start });
-    const plan = cleanPlan({ ...res.plan_json, title: res.title_untrusted, start_term: res.start_term ?? start });
-    if (!plan) throw new ApiError(422, null);
-    const itemWarnings = res.items.flatMap((i) => i.warnings.map((w) => `${i.code}: ${w.message}`));
-    return { plan, title: res.title_untrusted, warnings: res.warnings, itemWarnings };
-  });
-}
-
 /** REC-06 for plans: a studieplan.dtu.dk paste as plan items with their terms and statuses (parse_study_planner_text). */
 export async function parsePaste(text: unknown): Promise<{ items: { code: string; term: string | null; status: Plan["items"][number]["status"]; grade: number | null }[]; skipped: number } | Failed> {
   if (typeof text !== "string" || !text.trim()) return { items: [], skipped: 0 };

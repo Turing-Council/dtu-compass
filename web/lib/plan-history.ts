@@ -1,6 +1,7 @@
 // "Version history" and the detail of Undo (PLAN-10): a history label as a sentence. Labels are kept with the plan in the
 // language they were made in (lib/plan-changes.ts, "+ 02561 · Autumn 2027"), so they are read back here. Pure.
 import { fill, type Locale, type S, termIn, termName } from "./plan-text.ts";
+import { listText } from "./plan-words.ts";
 import { type LocalPlan, PERIODS } from "./plan.ts";
 
 const NAMES = new Map((["en", "da"] as const).flatMap((l) => PERIODS.map((p) => [termName(`2000-${p}`, l).slice(0, -5), p] as const)));
@@ -14,7 +15,7 @@ function termOf(name: string): string | null {
 
 /** What a step did, in the reader's language: "Added 02561 to autumn 2027". A label that is not one of ours stays. */
 export function stepText(s: S, label: string, locale: Locale): string {
-  const list = (codes: string) => new Intl.ListFormat(locale, { type: "conjunction" }).format(codes.split(", "));
+  const list = (codes: string) => listText(codes.split(", "), locale);
   const added = /^\+ (.+) · (.+)$/.exec(label);
   const addedTo = added && termOf(added[2]);
   if (added && addedTo) return fill(s.didAdd, { codes: list(added[1]), term: termIn(addedTo, locale) });
