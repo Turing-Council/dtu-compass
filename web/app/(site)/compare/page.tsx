@@ -59,6 +59,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
       unknown={[...codes.filter((code) => !found.some((c) => c.code === code)), ...invalid].slice(0, 5)}
       tooMany={found.length > MAX_COMPARE}
       s={t.compare}
+      offline={t.find.offline}
       search={t.searchWindow}
       plan={addStrings(i18n)}
       prefix={parts.base}

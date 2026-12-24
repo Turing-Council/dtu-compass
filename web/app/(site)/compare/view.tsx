@@ -2,7 +2,7 @@
 
 import { CheckIcon, LinkIcon, PlusIcon, SearchIcon, Share2Icon, XIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Banner } from "@/components/banner";
 import type { AddAt } from "@/components/compare/add-course";
@@ -10,6 +10,7 @@ import { AddButton } from "@/components/plan/add-button";
 import type { AddStrings } from "@/components/plan/add-to-plan";
 import type { SearchStrings } from "@/components/search-panel";
 import { Skeleton } from "@/components/skeleton";
+import { toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { SwitchRow } from "@/components/ui/switch-row";
 import { useLater } from "@/components/use-later";
@@ -33,13 +34,12 @@ export type Comparison = {
   overlaps: [string, string][];
   /** Codes (or words) in the address that are no course. */
   unknown: string[];
-  /** More than four were in the address. */
+  /** More than four of the codes in the address are courses. */
   tooMany: boolean;
-  differs: boolean;
 };
 
-/** `head`: the page's title, drawn on the server. */
-type Props = Comparison & { head: ReactNode; s: Dict["compare"]; search: SearchStrings; plan: AddStrings; prefix: string; tag: string };
+/** `head`: the page's title, drawn on the server. `offline`: what a press says that needs the server and has none. */
+type Props = Comparison & { head: ReactNode; s: Dict["compare"]; offline: string; search: SearchStrings; plan: AddStrings; prefix: string; tag: string };
 
 const never = () => () => {};
 /** False on the server and in the first render: the tray and the saved courses are in the browser. */
@@ -56,27 +56,39 @@ const TEXT_ACTION = "hit-pad inline-flex items-center gap-1.5 text-button text-l
 
 const loadAddCourse = () => import("@/components/compare/add-course").then((m) => ({ default: m.AddCourse }));
 
-export function CompareView({ head, heads, groups, inShort, overlaps, unknown, tooMany, differs: asked, s, search, plan, prefix, tag }: Props) {
+export function CompareView({ head, heads, groups, inShort, overlaps, unknown, tooMany, s, offline, search, plan, prefix, tag }: Props) {
   const router = useRouter();
   const inBrowser = useInBrowser();
   const addCourse = useLater(loadAddCourse);
   const codes = heads.map((h) => h.code);
-  const [differs, setDiffers] = useState(asked);
+  const differs = useSearchParams().get("differs") === "1";
   const [wanted, setWanted] = useState<string[]>([]);
   const [adding, setAdding] = useState<AddAt | null>(null);
   const [dismissed, setDismissed] = useState("");
   const [copied, setCopied] = useState(false);
   const [said, setSaid] = useState("");
-  const [, start] = useTransition();
+  const [pending, start] = useTransition();
   const top = useRef<HTMLDivElement>(null);
   const focusAfter = useRef<string | null>(null);
 
-  // What was asked for in the address wins when the address changes (back and forward).
-  const [last, setLast] = useState(asked);
-  if (last !== asked) {
-    setLast(asked);
-    setDiffers(asked);
-  }
+  // The list asked for last: until its page is here, the one still shown is behind it, and a press counts from this.
+  const newest = useRef<string[] | null>(null);
+  useEffect(() => {
+    if (!pending) newest.current = null;
+  }, [pending]);
+
+  // Back and Forward change the list this browser keeps, as a press does. A link that was just opened does not.
+  const byHistory = useRef(false);
+  useEffect(() => {
+    const note = () => void (byHistory.current = true);
+    addEventListener("popstate", note, true);
+    return () => removeEventListener("popstate", note, true);
+  }, []);
+  useEffect(() => {
+    if (!byHistory.current) return;
+    byHistory.current = false;
+    setCompareHere(codes);
+  }, [codes.join()]); // eslint-disable-line react-hooks/exhaustive-deps -- the codes are what changes
 
   const shown = shownPair(wanted, codes);
   const phoneHidden = (i: number) => (shown.includes(codes[i]) ? "" : "max-lg:hidden");
@@ -96,12 +108,14 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
   }, [bad, tooMany]); // eslint-disable-line react-hooks/exhaustive-deps -- once per bad address
 
   // After a course left, the focus goes to the next one's remove button, or to the place that is free now. After one
-  // came, only when what was pressed to add it is gone.
+  // came, only when what was pressed to add it is gone, or when it was picked in a sheet.
   const added = useRef<string | null>(null);
   useEffect(() => {
     const came = added.current;
     added.current = null;
-    const lost = came !== null && (document.activeElement === null || document.activeElement === document.body);
+    // A sheet that is still closing does not count: it gives the focus to nothing (add-course.tsx).
+    const at = document.activeElement;
+    const lost = came !== null && (at === null || at === document.body || at.closest('[data-kind="sheet"]') !== null);
     const next = lost ? came : focusAfter.current;
     if (next === null) return;
     focusAfter.current = null;
@@ -109,27 +123,35 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
     [...(found ?? [])].find((el) => el.offsetParent !== null)?.focus();
   }, [codes.join()]); // eslint-disable-line react-hooks/exhaustive-deps -- the codes are what changes
 
+  const latest = () => newest.current ?? codes;
+  /** Without a connection Next would load the browser's own error page: say it instead, and change nothing. */
+  const online = () => navigator.onLine || (toast({ kind: "problem", text: offline }), false);
   const go = (next: string[]) => {
+    newest.current = next;
     setCompareHere(next); // storage blocked: the address still holds them
-    start(() => router.push(`${prefix}/compare${compareQuery(next, differs && next.length > 1)}`, { scroll: false }));
+    const url = `${prefix}/compare${compareQuery(next, differs && next.length > 1)}`;
+    // The first course takes the empty page's place: Back to it would only fill it again.
+    start(() => router[codes.length ? "push" : "replace"](url, { scroll: false }));
   };
   function add(code: string) {
-    const { codes: next, full } = addCompare(codes, code);
-    if (full || next === codes) return;
+    const now = latest();
+    const { codes: next, full } = addCompare(now, code);
+    if (full || next === now || !online()) return;
     added.current = code;
-    setWanted(showCode(shown, code));
+    setWanted(showCode(shownPair(wanted, now), code));
     setSaid(fill(s.added, { code, n: next.length }));
     go(next);
   }
   function remove(code: string) {
-    const i = codes.indexOf(code);
-    const next = codes.filter((c) => c !== code);
+    const now = latest();
+    const i = now.indexOf(code);
+    if (i < 0 || !online()) return;
+    const next = now.filter((c) => c !== code);
     focusAfter.current = next[i] ?? next[i - 1] ?? "";
     setSaid(fill(s.removed, { code }));
     go(next);
   }
   function toggle(on: boolean) {
-    setDiffers(on);
     window.history.replaceState(null, "", window.location.pathname + compareQuery(codes, on));
     setSaid(on ? countText(hidden, s.linesHidden, tag) : "");
   }
@@ -268,7 +290,7 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
               ))}
             </div>
             {codes.length > 1 && codes.length < MAX_COMPARE && (
-              <button type="button" data-place aria-haspopup="dialog" onClick={(e) => setAdding({ element: e.currentTarget })} className={`${buttonVariants({ variant: "secondary" })} mt-3 h-(--control-lg) lg:hidden`}>
+              <button type="button" data-place aria-haspopup="dialog" {...addCourse.soon} onClick={(e) => openAdd({ element: e.currentTarget })} className={`${buttonVariants({ variant: "secondary" })} mt-3 h-(--control-lg) lg:hidden`}>
                 <PlusIcon aria-hidden strokeWidth={1.75} />
                 {s.add}
               </button>
