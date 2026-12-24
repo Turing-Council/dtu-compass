@@ -2,6 +2,7 @@
 
 import { type AnchorHTMLAttributes, createContext, type MouseEvent, type ReactNode, use, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/components/toast";
 import type { Dict, FindStrings, PartLabels } from "@/lib/i18n";
 import type { Group, Speech } from "@/lib/search-filters";
 import { readState, searchHref, type SearchState } from "@/lib/search-params";
@@ -43,9 +44,8 @@ export const useLive = () => use(Context)!;
 
 const SLOW_MS = 300;
 
-const loadToast = () => import("@/components/toast");
 /** Says what went wrong, in the message at the bottom. */
-export const sayProblem = (text: string) => void loadToast().then((m) => m.toast({ kind: "problem", text })).catch(() => {});
+export const sayProblem = (text: string) => toast({ kind: "problem", text });
 
 /**
  * The live part of /search (SRCH-01, SRCH-07). The address holds the whole search and the server draws it; a change
@@ -62,8 +62,6 @@ export function SearchLive({ children, ...data }: PageData & { children: ReactNo
   const asked = useRef(0);
   const after = useRef<(() => void) | null>(null);
 
-  // Fetched with the bar at the bottom, which has it too: without a connection it is too late.
-  useEffect(() => void loadToast().catch(() => {}), []);
   useEffect(() => {
     if (pending) return;
     latest.current = state;
