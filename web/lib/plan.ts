@@ -34,7 +34,7 @@ export type Store = { v: 1; active: string | null; plans: LocalPlan[] };
 
 export const KEY = "plans";
 export const BACKUP_KEY = "plans-backup"; // data we couldn't read, or are about to drop, is kept here first
-export const DELETED_KEY = "plans-deleted"; // the store before a plan was dropped at the account import; before 2027 also the last deleted plan
+export const DELETED_KEY = "plans-deleted"; // only read to remove it: before 2027 the last deleted or discarded plan
 export const MAX_PLANS = 5;
 export const MAX_VERSIONS = 50;
 export const MAX_ITEMS = 100;
@@ -453,10 +453,10 @@ export function parseStore(raw: string | null): { store: Store; unreadable: bool
   return { store: { v: 1, active, plans }, unreadable, dropped: dropped && !unreadable };
 }
 
-/** Keeps `raw` in `key` (one slot each, the latest). False when storage refuses. */
-export function backup(storage: Pick<Storage, "setItem">, raw: string, key = BACKUP_KEY): boolean {
+/** Keeps a store that could not be read (one slot, the latest). False when storage refuses. */
+export function backup(storage: Pick<Storage, "setItem">, raw: string): boolean {
   try {
-    storage.setItem(key, raw);
+    storage.setItem(BACKUP_KEY, raw);
     return true;
   } catch {
     return false;

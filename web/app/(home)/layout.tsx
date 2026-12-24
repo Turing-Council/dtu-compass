@@ -16,7 +16,7 @@ export default async function HomeLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <SiteFooter dates={await sourceDates()} />
-      <AccountDeleted text={i18n.t.account.deleted} label={i18n.t.personal.messages} />
+      <AccountDeleted text={i18n.t.account.deleted} label={i18n.t.messages} />
     </>
   );
 }

@@ -13,7 +13,7 @@ import { SafeHtml } from "@/components/safe-html";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { AskIsland } from "./ask-island";
-import { AssistantIsland } from "./assistant-island";
+import { AssistantIsland } from "@/components/assistant-island";
 import { PlanIsland } from "./plan-island";
 import { ReportIsland } from "./report-island";
 import { AtAGlance, Week } from "./course-glance";

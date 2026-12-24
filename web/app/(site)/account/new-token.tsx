@@ -19,7 +19,7 @@ type Scope = Token["scopes"][number];
  * Makes a token (ACC-05): a form, then the token itself, once. While it shows, only "I stored it" closes the window. With an old
  * sign-in it asks for a new one first, and comes back with the form open.
  */
-export function NewToken({ start, s, max, onMade, finalFocus }: { start: "new" | "reauth"; s: AccountStrings; max: number; onMade: (t: Token) => void; finalFocus: (made: string | null) => HTMLElement | true }) {
+export default function NewToken({ start, s, max, onMade, finalFocus }: { start: "new" | "reauth"; s: AccountStrings; max: number; onMade: (t: Token) => void; finalFocus: (made: string | null) => HTMLElement | true }) {
   const [reauth, setReauth] = useState(start === "reauth");
   const [open, setOpen] = useState(true);
   const [name, setName] = useState("");

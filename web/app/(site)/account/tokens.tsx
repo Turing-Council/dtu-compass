@@ -1,11 +1,11 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { SettingsRow } from "@/components/settings-row";
 import { Button } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/dialog";
+import { useLater } from "@/components/use-later";
 import type { components } from "@/lib/api/schema";
 import { callTool } from "@/lib/call-tool";
 import { fill } from "@/lib/format";
@@ -13,7 +13,7 @@ import { dayText } from "@/lib/when";
 import type { Loaded } from "./account";
 import type { AccountStrings } from "./parts";
 
-const NewToken = dynamic(() => import("./new-token").then((m) => m.NewToken), { ssr: false });
+const loadForm = () => import("./new-token");
 
 export type Token = components["schemas"]["TokenOut"];
 const FEW = 3; // more than these wait behind "Show all"
@@ -36,6 +36,7 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
   const [making, setMaking] = useState<{ start: "new" | "reauth"; n: number } | null>(null); // a new window each time, empty again
   const [goTo, setGoTo] = useState<string | null>(null); // the row that gets the focus once it is there
   const add = useRef<HTMLButtonElement>(null);
+  const form = useLater(loadForm);
   const live = tokens.length - revoked.size;
   const full = live >= list.max_tokens;
 
@@ -45,6 +46,7 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
     const r = await callTool("/api/v1/list_personal_tokens");
     setChecking(false);
     setMaking((m) => ({ start: r.body && !r.body.signed_in_recently ? "reauth" : "new", n: (m?.n ?? 0) + 1 })); // no answer: the server still checks at the end
+    form.setOpen(true);
   }
   // Back from signing in again: go on where it stopped.
   useEffect(() => {
@@ -123,6 +125,7 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
           disabled={full}
           focusableWhenDisabled
           aria-describedby={full ? "tokens-full" : undefined}
+          {...form.soon}
           onClick={() => void open()}
           className="max-lg:h-(--control-lg) data-disabled:cursor-not-allowed data-disabled:opacity-45 data-disabled:hover:bg-field"
         >
@@ -144,8 +147,8 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
       >
         {s.revokeText}
       </Confirm>
-      {making && (
-        <NewToken
+      {making && form.open && form.Part && (
+        <form.Part
           key={making.n}
           start={making.start}
           s={s}
@@ -155,6 +158,7 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
           finalFocus={(made) => (made && row(made)) || add.current || true}
         />
       )}
+      {form.problem}
     </div>
   );
 }

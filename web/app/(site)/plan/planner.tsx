@@ -13,7 +13,6 @@ import { type Check } from "@/lib/plan-checks";
 import { addCourseChange } from "@/lib/plan-changes";
 import { planNotes, plural, type S } from "@/lib/plan-text";
 import { BTN } from "./shared";
-import { AccountImport } from "./account-import";
 import { LINK_BTN, Toolbar } from "./toolbar";
 import { FirstVisitPage } from "@/components/plan/first-visit";
 import { ImportPlan } from "@/components/plan/import-plan";
@@ -35,7 +34,7 @@ export default function Planner({ s, w, a, locale, mode, programmes, onReady }: 
 /** Today's page, until the new one takes its place. */
 function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "import" }) {
   const state = usePlannerState();
-  const { s, locale, prefix, tn, programmes, active, plan, info, addInfo, check, sharedKey, edit, say, said, setActive, account, store, flags, sync, dirty, full } = state;
+  const { s, locale, prefix, tn, programmes, active, plan, info, addInfo, check, sharedKey, edit, say, said, setActive, account, flags, sync, dirty, full } = state;
   const { openWindow } = state;
   const open = account?.open ?? null;
   const area = useRef<HTMLDivElement>(null);
@@ -70,27 +69,10 @@ function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "imp
       </>
     );
 
-  // PLAN-01: a signed-in student chooses, per local plan, to import it into the account or discard it.
-  const accountImport = !flags.frozen && (
-    <AccountImport
-      s={s}
-      signedIn={!!account}
-      plans={store.plans}
-      onImported={async (id) => {
-        if (!account) return;
-        await account.loadAccount();
-        if (account.leave()) await account.load(id);
-      }}
-      onLink={state.local.link}
-      onRemove={state.local.drop}
-      onDiscard={state.local.discardBackup}
-    />
-  );
-
   // Signed in, the assistant (AGT-06) with the open account plan as its page context.
   const assistant = as && account && <AssistantLauncher s={as} locale={locale} planId={open?.a.id} onEvent={account.onAssistant} />;
   const empty = !active || !plan;
-  // `assistant` and `accountImport` keep their places in both views: the conversation and the import message survive a switch.
+  // `assistant` keeps its place in both views: the conversation survives a switch.
   // What an action just did; outside both views, so a message survives the switch (the last plan deleted).
   const live = (
     <p aria-live="polite" className="sr-only">
@@ -103,7 +85,6 @@ function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "imp
         <div className="mx-auto w-full max-w-360 px-(--gutter)">
           {live}
           {assistant}
-          {accountImport}
           {notes}
         </div>
         <FirstVisitPage />
@@ -131,7 +112,6 @@ function TodaysView({ a: as, mode }: { a?: AssistantStrings; mode: "plan" | "imp
       <p className="mt-2 max-w-2xl text-muted-foreground max-md:hidden">{s.lead}</p>
       {live}
       {assistant}
-      {accountImport}
       <div className="mt-6 outline-none" ref={area} tabIndex={-1}>
         {notes}
         {open && (open.a.by || open.a.pending.length > 0) && (

@@ -173,6 +173,22 @@ test("account: an old sign-in is asked to sign in again before the form, and com
   await expect(ask).toBeVisible();
 });
 
+test("account: when the form for a token can't load, the page stays and the next press tries again", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/account");
+  const add = page.getByRole("button", { name: "New token" });
+  await expect(add).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const chunks = "**/_next/static/chunks/**";
+  await page.route(chunks, (r) => r.abort());
+  await add.click();
+  await expect(page.getByRole("alert").filter({ hasText: "This could not load" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Account");
+  await page.unroute(chunks);
+  await add.click();
+  await expect(page.getByRole("dialog", { name: "New token" })).toBeVisible();
+});
+
 test("account: with ten tokens three are shown, and New token says why it is off", async ({ page }) => {
   await signIn(page);
   await page.route("**/api/v1/list_personal_tokens", async (r) => {

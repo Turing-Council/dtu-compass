@@ -1,17 +1,17 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 import { HoldButton } from "@/components/motion/hold-button";
 import { Signal } from "@/components/signal";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { useLater } from "@/components/use-later";
 import { type Approval, type Outcome, goneOutcome, onAnswered, programName, refusedOutcome, tellAnswered } from "@/lib/approval";
 import { callTool, signInUrl } from "@/lib/call-tool";
 import { fill } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
 import { whenText } from "@/lib/when";
 
-const SignInAgain = dynamic(() => import("@/components/sign-in-again").then((m) => m.SignInAgain), { ssr: false });
+const loadSignIn = () => import("@/components/sign-in-again").then((m) => ({ default: m.SignInAgain }));
 
 export type ApprovalStrings = Dict["assistant"]["request"];
 
@@ -28,7 +28,7 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string>(); // the server's own words, when it will never do this
   const [problem, setProblem] = useState(false);
-  const [reauth, setReauth] = useState<boolean>(); // undefined: its code is not needed yet
+  const signIn = useLater(loadSignIn);
   const result = useRef<HTMLParagraphElement>(null);
   const buttons = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -45,7 +45,7 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
     setProblem(false);
     const r = await callTool("/api/v1/decide_approval", { approval_id: a.approval_id, decision });
     setBusy(false);
-    if (r.code === "recent_sign_in_required") return setReauth(true);
+    if (r.code === "recent_sign_in_required") return signIn.setOpen(true);
     if (r.code === "shared_by_link_only") return setRefused(r.message ?? s.failed);
     const end = r.body?.status ?? refusedOutcome(r.code);
     if (!end) return setProblem(true);
@@ -108,10 +108,10 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
           )}
         </>
       )}
-      {reauth !== undefined && (
-        <SignInAgain
-          open={reauth}
-          onOpenChange={setReauth}
+      {signIn.Part && (
+        <signIn.Part
+          open={signIn.open}
+          onOpenChange={signIn.setOpen}
           title={deletes ? s.reauthDelete : s.reauthApprove}
           text={s.reauthText}
           href={signInUrl(`${path}/${a.approval_id}`, true)}
@@ -121,6 +121,7 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
           finalFocus={() => buttons.current?.querySelector("button") ?? true}
         />
       )}
+      {signIn.problem}
     </article>
   );
 }

@@ -90,8 +90,10 @@ test("the dock: a failed download can be retried; while the panel loads it keeps
   // The panel's code fails to arrive: the dock closes again instead of hanging.
   await page.route(chunks, (route) => route.abort());
   await dock.click();
+  await expect(page.getByRole("alert").filter({ hasText: "This could not load" })).toBeVisible();
   await expect(dock).toHaveAttribute("aria-expanded", "false");
   await expect(dock).toHaveText("Ask the assistant");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.unroute(chunks);
 
   // It is on its way: the button stays, busy and focused, until Escape.

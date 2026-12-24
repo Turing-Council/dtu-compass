@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { NotLoaded, type PersonalStrings, usePersonal } from "@/components/personal";
 import { Skeleton } from "@/components/skeleton";
 import type { components } from "@/lib/api/schema";
@@ -9,16 +8,15 @@ import type { SignedIn } from "@/lib/me";
 import type { AccountProps } from "./parts";
 
 // Everything with a form or a window comes after the answer (PERF-03).
-const load = () => import("./parts");
-const Parts = dynamic(() => load().then((m) => m.Parts), { ssr: false, loading: () => <Shape /> });
+const load = () => import("./parts").then((m) => m.Parts, () => null);
 
 export type Loaded = { me: components["schemas"]["GetMeOut"]; tokens: components["schemas"]["ListPersonalTokensOut"]; accountUrl?: string };
+type Ready = Loaded & { Parts: NonNullable<Awaited<ReturnType<typeof load>>> };
 
-async function ask({ account_url }: SignedIn): Promise<Loaded | "out" | null> {
-  void load().catch(() => {});
-  const [me, tokens] = await Promise.all([callTool("/api/v1/get_me"), callTool("/api/v1/list_personal_tokens")]);
+async function ask({ account_url }: SignedIn): Promise<Ready | "out" | null> {
+  const [me, tokens, Parts] = await Promise.all([callTool("/api/v1/get_me"), callTool("/api/v1/list_personal_tokens"), load()]);
   if (me.status === 401 || tokens.status === 401) return "out";
-  return me.body && tokens.body ? { me: me.body, tokens: tokens.body, accountUrl: account_url } : null;
+  return me.body && tokens.body && Parts ? { me: me.body, tokens: tokens.body, accountUrl: account_url, Parts } : null;
 }
 
 /** The account page after the browser has asked who it is. The token tools are web-only (`auth="web"`): no assistant or token reaches them. */
@@ -30,7 +28,8 @@ export function Account({ page, personal, ...props }: Omit<AccountProps, "loaded
         <Shape />
       </NotLoaded>
     );
-  return <Parts loaded={state.data} onThisPage={page.onThisPage} {...props} />;
+  const { Parts, ...loaded } = state.data;
+  return <Parts loaded={loaded} onThisPage={page.onThisPage} {...props} />;
 }
 
 const Shape = () => (

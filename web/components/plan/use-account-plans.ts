@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssistantEvent } from "@/components/assistant-launcher";
 import { undoTarget } from "@/lib/assistant";
-import { type AccountPlan, accountOps, current, fromAccount, type LocalPlan, newLocal, saveToAccount } from "@/lib/plan";
+import { askedPlan, firstPlan } from "@/lib/my-plans";
+import { type AccountPlan, accountOps, current, fromAccount, loadStore, type LocalPlan, newLocal, saveToAccount } from "@/lib/plan";
 import type { S, Sync, SyncState } from "@/lib/plan-text";
 import { type Account, call, readMe } from "./api";
 
@@ -57,11 +58,15 @@ export function useAccountPlans({ s, mode, online, say, onOpened }: { s: S; mode
     },
     [s.fromAccount, onOpened],
   );
-  // Local plans draw at once; signed in, the newest-changed account plan opens when the account answers.
+  // Local plans draw at once; signed in, the plan that /plans asked for (or the newest-changed
+  // account plan) opens when the account answers.
   useEffect(() => {
+    const asked = askedPlan(location.hash);
     void readMe().then(async (me) => {
       setAcct(me);
-      if (mode === "plan" && me?.plans[0]) await load(me.plans[0].plan_id);
+      if (asked) history.replaceState(history.state, "", location.pathname + location.search); // it is for this visit only
+      const id = mode === "plan" && me ? firstPlan(asked, me.plans, loadStore(localStorage).store.plans) : null;
+      if (id) await load(id);
     });
   }, [mode, load]);
 

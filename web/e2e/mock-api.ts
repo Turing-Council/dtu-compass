@@ -49,6 +49,8 @@ const ACCOUNT_PLAN = {
   start_term: "2027-autumn",
   ects_target: 30,
   items: [{ item_id: "i1", code: "00105", start_term: "2027-autumn", span_periods: 1, status: "passed", grade: 10, suggested: false }],
+  ects_by_term: [{ term: "2027-autumn", ects: 7.5, passed_ects: 7.5 }],
+  requirements: null,
   pending_approvals: [{ approval_id: APPROVAL.approval_id, action: "delete", requested: ["delete"], expires_at: APPROVAL.expires_at, approve_url: `/approvals/${APPROVAL.approval_id}` }],
   history: [{ version: 1, created_at: APPROVAL.created_at, actor_kind: "mcp", client_id: "oauth:claude-ai", message_untrusted: null, item_count: 1 }],
 };

@@ -19,7 +19,7 @@ import type { I18n } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates, pageMetadata } from "@/lib/seo";
 import type { Thresholds } from "@/lib/thresholds";
-import { AssistantIsland } from "./assistant-island";
+import { AssistantIsland } from "@/components/assistant-island";
 import { ExploreIsland, PersonalRowsIsland } from "./explore-island";
 import { Card, RatedRow } from "./rows";
 import {

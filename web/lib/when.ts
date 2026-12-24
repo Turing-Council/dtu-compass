@@ -17,6 +17,12 @@ export function dayText(iso: string, now: Date, locale: Locale, w: Pick<WhenWord
   return days <= 0 ? w.today : days === 1 ? w.yesterday : date(at, now, locale);
 }
 
+/** The same as a part of a sentence: "changed 18 December", "ændret den 18. december". */
+export const dayIn = (iso: string, now: Date, locale: Locale, w: Pick<WhenWords, "today" | "yesterday" | "on">): string => {
+  const day = dayText(iso, now, locale, w);
+  return day === w.today || day === w.yesterday ? day : w.on.replace("{date}", day);
+};
+
 /** As exact as it helps: "5 minutes ago", "today 14:05", "yesterday 11:20", "3 December". A clock that is behind says "just now". */
 export function whenText(iso: string, now: Date, locale: Locale, w: WhenWords): string {
   const at = new Date(iso);

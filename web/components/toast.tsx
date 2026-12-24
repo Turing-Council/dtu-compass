@@ -42,7 +42,7 @@ export function Toaster({ label }: { label: string }) {
       <Toast.Portal>
         <Toast.Viewport
           aria-label={label}
-          className="fixed right-4 bottom-[var(--toast-bottom,calc(1rem+max(var(--bottom-bar,0px),env(safe-area-inset-bottom,0px))))] left-4 z-60 flex flex-col outline-none lg:right-[var(--toast-right,max(2rem,calc((100vw-var(--container-content))/2)))] lg:bottom-[max(1.5rem,calc(var(--bottom-bar,0px)+1rem))] lg:left-auto lg:max-w-120"
+          className="fixed right-4 bottom-[var(--toast-bottom,calc(1rem+max(var(--bottom-bar,var(--tab-bar,0px)),env(safe-area-inset-bottom,0px))))] left-4 z-60 flex flex-col outline-none lg:right-[var(--toast-right,max(2rem,calc((100vw-var(--container-content))/2)))] lg:bottom-[max(1.5rem,calc(var(--bottom-bar,0px)+1rem))] lg:left-auto lg:max-w-120"
         >
           <Messages />
         </Toast.Viewport>

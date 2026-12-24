@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 
-// Owner approvals (AGT-08) and the signed-in import of local plans (PLAN-01) against the mock API, signed in with the
+// Owner approvals (AGT-08) and the account's plan in the planner (PLAN-01) against the mock API, signed in with the
 // mock's session cookie. The browser calls the api's tools itself (same origin, proxied as Traefik does in production).
 // The main mock's call log is shared by parallel specs: read with `?keep`, never cleared; only these tests call
 // decide_approval, create_plan and edit_plan, one after another (tests in a file run in order).
@@ -61,6 +61,19 @@ test("approvals: an old sign-in is asked first, nothing changes, and the way bac
   await expect(hold).toBeFocused();
 });
 
+test("approvals: when the window to sign in again can't load, the page stays and says so", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/v1/decide_approval", (r) => r.fulfill({ status: 403, json: { code: "recent_sign_in_required" } }));
+  await page.goto("/approvals");
+  const keep = page.getByRole("button", { name: "Keep the plan" });
+  await expect(keep).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.route("**/_next/static/chunks/**", (r) => r.abort());
+  await keep.click();
+  await expect(page.getByRole("alert").filter({ hasText: "This could not load" })).toBeVisible();
+  await expect(keep).toBeVisible();
+});
+
 test("approvals: a failure keeps the buttons; a request answered in the chat closes here; a gone link says so", async ({ page }) => {
   await signIn(page);
   await page.route("**/api/v1/decide_approval", (r) => r.fulfill({ status: 500, json: { code: "internal" } }));
@@ -83,43 +96,6 @@ test("approvals: nothing waiting; coming back to the tab asks again", async ({ p
   await page.unroute("**/api/v1/list_approvals");
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(plan(page)).toBeVisible();
-});
-
-test("signed in with a local plan: import it without grades, then the grades in one batch; the local copy goes", async ({ page }) => {
-  await signIn(page);
-  await page.goto("/plan");
-  const local = { title: "Mine", programme: null, start_term: "2027-autumn", ects_target: 30, items: [{ item_id: "i1", code: "00105", start_term: "2027-autumn", status: "passed", grade: 10 }] };
-  await page.evaluate((plan) => localStorage.setItem("plans", JSON.stringify({ v: 1, active: "a", plans: [{ id: "a", versions: [{ plan, label: "x", at: 0 }], cursor: 0 }] })), local);
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Save your plans to your account" })).toBeVisible();
-  await page.getByRole("button", { name: "Import as new plan" }).click();
-  await expect(page.getByText("“Mine” is now a plan in your account and was removed from this browser.")).toBeVisible();
-  const sent = await calls(page);
-  const create = sent.find((c) => c.startsWith("/api/v1/create_plan "))!;
-  expect(create).not.toContain("grade");
-  expect(JSON.parse(create.slice(create.indexOf(" ") + 1)).from_plan_json.items[0].item_id).toBe("i1");
-  const edit = sent.find((c) => c.startsWith("/api/v1/edit_plan "))!;
-  expect(JSON.parse(edit.slice(edit.indexOf(" ") + 1)).ops).toEqual([{ type: "update", item_id: "i1", grade: 10 }]);
-  expect(JSON.parse((await page.evaluate(() => localStorage.getItem("plans"))) ?? "{}").plans).toEqual([]);
-  await expect(page.getByRole("heading", { name: "Thesis track" })).toBeVisible(); // the account's plan opens in its place
-});
-
-test("signed in with a local plan: Discard is hold to confirm (T12), and says what it did", async ({ page }) => {
-  await signIn(page);
-  await page.goto("/plan");
-  const local = { title: "Mine", programme: null, start_term: "2027-autumn", ects_target: 30, items: [] };
-  await page.evaluate((plan) => localStorage.setItem("plans", JSON.stringify({ v: 1, active: "a", plans: [{ id: "a", versions: [{ plan, label: "x", at: 0 }], cursor: 0 }] })), local);
-  await page.reload();
-  const hold = page.getByRole("button", { name: "Hold to discard" });
-  await expect(hold).toHaveAccessibleDescription("Discard “Mine” from this browser? It is not in your account.");
-  await hold.click(); // a short press is not a discard
-  await expect(page.getByRole("heading", { name: "Save your plans to your account" })).toBeVisible();
-  await hold.focus();
-  await page.keyboard.down("Enter");
-  await expect(page.getByText("“Mine” was discarded from this browser.")).toBeVisible({ timeout: 5000 }); // held until it fires
-  await page.keyboard.up("Enter");
-  expect(JSON.parse((await page.evaluate(() => localStorage.getItem("plans"))) ?? "{}").plans).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem("plans-deleted"))).toContain("Mine"); // still recoverable by hand
 });
 
 test("signed in: the account's plan opens in the planner with the agent's change and its open request; edits go to edit_plan", async ({ page }) => {

@@ -1,9 +1,10 @@
 "use client";
 
 import { MessageSquareIcon } from "lucide-react";
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { useLater } from "@/components/use-later";
 import type { Dict } from "@/lib/i18n";
 import { getMe } from "@/lib/me";
 
@@ -19,7 +20,8 @@ export type AssistantProps = {
   onEvent?: (e: AssistantEvent) => void;
 };
 export type PanelProps = AssistantProps & { open: boolean; onClose: () => void };
-type PanelType = ComponentType<PanelProps>;
+
+const loadPanel = () => import("./assistant-panel");
 
 /**
  * The built-in assistant (AGT-06) for a signed-in student, when the api has it on: `/api/auth/me` says both, and that
@@ -32,15 +34,13 @@ type PanelType = ComponentType<PanelProps>;
  */
 export function AssistantLauncher(props: AssistantProps) {
   const [on, setOn] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [Panel, setPanel] = useState<PanelType | null>(null);
+  // A failed download says so and closes it again; the next press tries again.
+  const { Part: Panel, open, setOpen, soon, problem } = useLater(loadPanel);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     void getMe().then((me) => setOn(!!me?.user && me.assistant === true));
   }, []);
   if (!on) return null;
-  // A failed download (offline, a new deploy) closes it again; the next hover, focus or click retries.
-  const load = () => void import("./assistant-panel").then((m) => setPanel(() => m.default), () => setOpen(false));
   const close = () => {
     flushSync(() => setOpen(false)); // the button is back: focus returns to it
     button.current?.focus();
@@ -58,12 +58,8 @@ export function AssistantLauncher(props: AssistantProps) {
         aria-expanded={open}
         aria-controls="assistant-panel"
         aria-busy={warming}
-        onPointerEnter={load}
-        onFocus={load}
-        onClick={() => {
-          load();
-          setOpen(true);
-        }}
+        {...soon}
+        onClick={() => setOpen(true)}
         onKeyDown={(e) => {
           if (e.key === "Escape" && warming) setOpen(false);
         }}
@@ -72,6 +68,7 @@ export function AssistantLauncher(props: AssistantProps) {
         <MessageSquareIcon aria-hidden strokeWidth={1.75} />
         {warming ? props.s.warming : props.s.open}
       </button>
+      {problem}
     </div>,
     document.body,
   );

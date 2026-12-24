@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
-import { backup, DELETED_KEY, forgetDeleted, KEY, type LocalPlan, loadStore, parseStore, saveStore, type Store } from "@/lib/plan";
+import { askedPlan } from "@/lib/my-plans";
+import { forgetDeleted, KEY, type LocalPlan, loadStore, parseStore, saveStore, type Store } from "@/lib/plan";
 import type { StoreFlags } from "@/lib/plan-text";
 
 /**
  * The plans saved in this browser (PLAN-01): read after mount, saved on every change, following other tabs.
  * `store` is null until read; `onLoaded` (stable) is called in the same commit that sets it. `flags` say what went
  * wrong (lib/plan-text `planNotes`). `update` changes the active plan, `activate` picks another, `link` and `drop`
- * serve the account import, `discardBackup` keeps the store before something is dropped, `deletePlan` deletes one for good: no copy stays.
+ * serve "Save to my account" (/plans), `deletePlan` deletes one for good: no copy stays.
  */
 export function useLocalPlans(onLoaded?: () => void) {
   const [store, setStore] = useState<Store | null>(null);
@@ -18,7 +19,8 @@ export function useLocalPlans(onLoaded?: () => void) {
   useEffect(() => {
     const { store: loaded, unreadable, newer } = loadStore(localStorage);
     forgetDeleted(localStorage);
-    setStore(loaded); // eslint-disable-line react-hooks/set-state-in-effect
+    const asked = askedPlan(location.hash); // from /plans
+    setStore(loaded.plans.some((p) => p.id === asked) ? { ...loaded, active: asked } : loaded); // eslint-disable-line react-hooks/set-state-in-effect
     // Saved by a newer planner: read-only here (no saves at all), so that version's data survives this one.
     setFlags((f) => ({ ...f, unreadable: unreadable && !newer, frozen: newer, newer }));
     onLoaded?.();
@@ -46,12 +48,11 @@ export function useLocalPlans(onLoaded?: () => void) {
   const activate = (id: string) => setStore((st) => st && { ...st, active: id });
   const link = (id: string, accountId: string) => setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === id ? { ...p, account_id: accountId } : p)) } : st));
   const drop = (id: string) => setStore((st) => (st ? { ...st, plans: st.plans.filter((p) => p.id !== id), active: st.active === id ? (st.plans.find((p) => p.id !== id)?.id ?? null) : st.active } : st));
-  const discardBackup = () => backup(localStorage, JSON.stringify(store), DELETED_KEY);
   function deletePlan(id: string) {
     if (!store) return;
     const plans = store.plans.filter((p) => p.id !== id);
     setStore({ ...store, plans, active: plans[0]?.id ?? null });
   }
 
-  return { store, setStore, flags, setFlags, update, activate, link, drop, discardBackup, deletePlan };
+  return { store, setStore, flags, setFlags, update, activate, link, drop, deletePlan };
 }
