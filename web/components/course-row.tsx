@@ -9,7 +9,7 @@ import type { Thresholds } from "@/lib/thresholds";
 
 /** Column template shared by the header row and every result row (desktop). */
 /** The row's one link, stretched over the whole row (its ::after); the row also shows its focus ring. */
-const ROW_LINK = "group block min-w-0 rounded-sm text-pretty after:absolute after:inset-0 after:rounded-lg";
+const ROW_LINK = "group block min-h-6 min-w-0 rounded-sm text-pretty after:absolute after:inset-0 after:rounded-lg";
 
 export const ROW_GRID =
   "lg:grid lg:grid-cols-[minmax(0,1fr)_2.5rem_9.5rem_repeat(4,5.25rem)] lg:items-baseline lg:gap-x-4";
