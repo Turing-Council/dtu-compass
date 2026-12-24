@@ -3,38 +3,71 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkPlan, type Failed } from "@/app/(site)/plan/actions";
 import { type Plan, stripGrades } from "@/lib/plan";
-import { type Check, checkOf } from "@/lib/plan-checks";
+import { type Check, checkOf, keepCheck, keptCheck } from "@/lib/plan-checks";
 import { isFailed } from "./api";
+import { browserStorage } from "./storage";
+
+const AFTER_CHANGE = 400; // ms without another change before the server is asked
+const FIRST_ANSWER = 500; // ms a plan that opens waits for its first answer, at the most
 
 /**
- * validate_plan on the plan as it is now (PLAN-05). `check` keeps the last result while one runs or fails; `sharedKey` is the plan as posted, without grades, so `check.key === sharedKey` means "for this plan".
+ * validate_plan on the plan as it is now (PLAN-05): asked at once when a plan opens, and a moment after every change. `check` keeps the last result while one runs or fails; `sharedKey` is the plan as posted, without grades, so `check.key === sharedKey` means "for this plan".
  * `id`: the id of the plan. When another one opens, the result of the last one is gone at once.
+ * `keep`: the plan is one of this browser. Its last answer is kept there and stands from the first drawing of the next opening (`check.kept`), until the server answers or can't.
+ * `waiting`: a plan has just opened without a kept answer and the first one is on its way. Half a second at the most: what is drawn before it would be pushed down.
  * `plan` must keep its identity while unchanged. `online` (useOnline) runs a failed check again, and so does `checkAgain`.
  */
-export function usePlanCheck(plan: Plan | null, online: number, id = "") {
+export function usePlanCheck(plan: Plan | null, online: number, id = "", keep = false) {
   const [check, setCheck] = useState<Check>({ result: null, state: "idle", of: id });
   const [tries, setTries] = useState(0);
-  const seq = useRef(0);
+  const [waited, setWaited] = useState<string | null>(null); // the plan that has waited long enough
+  const asked = useRef<string | null>(null); // the plan the server was last asked about
   // Grades stay in this browser: everything posted to the server is the plan without them (PLAN-01, PLAN-03).
   const shared = useMemo(() => (plan ? stripGrades(plan) : null), [plan]);
   const sharedKey = shared ? JSON.stringify(shared) : "";
+  // Read while drawing, not in an effect: the first frame has it. (The planner is only ever drawn in the browser.)
+  const opened = useMemo<Check | null>(() => {
+    const result = keep && shared ? keptCheck(browserStorage(), id, shared) : null;
+    return result && { result, state: "busy", key: sharedKey, of: id, kept: true };
+  }, [id, keep]); // eslint-disable-line react-hooks/exhaustive-deps -- as the plan was when it opened
 
   // Debounced after every change; a stale answer is dropped.
   useEffect(() => {
     if (!sharedKey) return;
-    const n = ++seq.current;
-    const say = (state: Check["state"]) => setCheck((c) => ({ ...checkOf(c, id), state }));
+    let stale = false;
+    const say = (state: Check["state"]) =>
+      setCheck((c) => {
+        const now = checkOf(c, id, opened);
+        // What was found before the plan opened is only there until the server answers, or can't.
+        return now.kept && state !== "busy" ? { result: null, state, of: id } : { ...now, state };
+      });
     say("busy");
-    const timer = setTimeout(async () => {
-      const res = await checkPlan(JSON.parse(sharedKey)).catch((): Failed => ({ error: "unavailable" }));
-      if (n !== seq.current) return;
-      if (!isFailed(res)) setCheck({ result: res, state: "idle", key: sharedKey, at: Date.now(), of: id });
-      else if (res.error === "invalid") setCheck({ result: null, state: "invalid", of: id }); // it stays so until the plan changes
-      else if (res.error === "limited") say("limited");
-      else say(navigator.onLine ? "paused" : "offline");
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [sharedKey, online, tries, id]);
+    const timer = setTimeout(
+      async () => {
+        asked.current = id;
+        const res = await checkPlan(JSON.parse(sharedKey)).catch((): Failed => ({ error: "unavailable" }));
+        if (stale) return;
+        if (!isFailed(res)) {
+          setCheck({ result: res, state: "idle", key: sharedKey, at: Date.now(), of: id });
+          if (keep) keepCheck(browserStorage(), id, JSON.parse(sharedKey), res);
+        } else if (res.error === "invalid") setCheck({ result: null, state: "invalid", of: id }); // it stays so until the plan changes
+        else if (res.error === "limited") say("limited");
+        else say(navigator.onLine ? "paused" : "offline");
+      },
+      asked.current === id ? AFTER_CHANGE : 0,
+    );
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [sharedKey, online, tries, id, keep, opened]);
 
-  return { check: checkOf(check, id), sharedKey, checkAgain: () => setTries((n) => n + 1) };
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(id), FIRST_ANSWER);
+    return () => clearTimeout(timer);
+  }, [id]);
+
+  const now = checkOf(check, id, opened);
+  const waiting = waited !== id && now.state === "busy" && !now.result && !!plan && (plan.items.length > 0 || !!plan.thesis);
+  return { check: now, waiting, sharedKey, checkAgain: () => setTries((n) => n + 1) };
 }

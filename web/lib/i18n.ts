@@ -1927,7 +1927,7 @@ const en = {
         title: "In this browser",
         text: "We save these in this browser only, so you find them again next time. Clear the site data in your browser to remove them.",
         rows: [
-          ["Your plans", "Every plan you make without signing in, with your grades, and a copy of one we couldn’t read"],
+          ["Your plans", "Every plan you make without signing in, with your grades and what our last check of it found, and a copy of one we couldn’t read"],
           ["Courses", "The ones you saved, chose to compare, marked “More like this” or last opened in the planner"],
           ["Courses you took before", "The ones you marked in the planner, so it stops asking"],
           ["Searches", "The last few things you looked for"],
@@ -3940,7 +3940,7 @@ const da: Words = {
         title: "I denne browser",
         text: "Vi gemmer kun dette i denne browser, så du finder det igen næste gang. Ryd sidens data i din browser for at fjerne det.",
         rows: [
-          ["Dine planer", "Alle planer, du laver uden at logge ind, med dine karakterer, og en kopi af en, vi ikke kunne læse"],
+          ["Dine planer", "Alle planer, du laver uden at logge ind, med dine karakterer og det, vores seneste tjek fandt, og en kopi af en, vi ikke kunne læse"],
           ["Kurser", "Dem, du har gemt, valgt at sammenligne, markeret med “Flere som dette” eller sidst åbnet i planlæggeren"],
           ["Kurser, du har haft før", "Dem, du har markeret i planlæggeren, så den holder op med at spørge"],
           ["Søgninger", "De sidste par ting, du søgte efter"],

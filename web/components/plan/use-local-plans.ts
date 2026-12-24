@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { askedPlan } from "@/lib/my-plans";
 import { forgetCourses, forgetDeleted, KEY, type LocalPlan, loadStore, mergeStore, parseStore, saveStore, type Store } from "@/lib/plan";
+import { forgetChecks } from "@/lib/plan-checks";
 import type { StoreFlags } from "@/lib/plan-text";
 import { browserStorage } from "./storage";
 
@@ -76,14 +77,19 @@ export function useLocalPlans(onLoaded?: () => void) {
   const activate = (id: string) => setStore((st) => st && { ...st, active: id });
   const link = (id: string, accountId: string) => setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === id ? { ...p, account_id: accountId } : p)) } : st));
   const without = (id: string) => store?.plans.filter((p) => p.id !== id) ?? [];
+  /** What is kept beside the plans goes with the plan it was about. */
+  const forget = (left: LocalPlan[]) => {
+    forgetCourses(browserStorage(), left);
+    forgetChecks(browserStorage(), left);
+  };
   const drop = (id: string) => {
-    forgetCourses(browserStorage(), without(id));
+    forget(without(id));
     setStore((st) => (st ? { ...st, plans: st.plans.filter((p) => p.id !== id), active: st.active === id ? (st.plans.find((p) => p.id !== id)?.id ?? null) : st.active } : st));
   };
   function deletePlan(id: string) {
     if (!store) return;
     const plans = without(id);
-    forgetCourses(browserStorage(), plans);
+    forget(plans);
     setStore({ ...store, plans, active: plans[0]?.id ?? null });
   }
   const saveAgain = () => setTries((n) => n + 1);

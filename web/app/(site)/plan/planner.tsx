@@ -129,7 +129,7 @@ function NoCourseData({ plan }: { plan: Plan }) {
 /** The open plan: its head, what the server found in it, and its semesters or its timetable. */
 function OpenPlan() {
   const state = usePlannerState();
-  const { s, locale, info, check, sharedKey, programmes, account, sync, dirty, flags, connected, place, openWindow, setActive, apply, courseData } = state;
+  const { s, locale, info, check, waiting, sharedKey, programmes, account, sync, dirty, flags, connected, place, openWindow, setActive, apply, courseData } = state;
   const { plan, active } = useOpenPlan();
   const { terms, semesters, term, total, rules, now } = usePlanTerms();
   const wide = useMedia(WIDE);
@@ -193,7 +193,7 @@ function OpenPlan() {
   const why = off ? s.needsConnection : undefined;
   const semesterTabs = (look: "tab" | "chip", panel: string) => <SemesterTabs semesters={tabs} value={term} onChange={place.setTerm} look={look} label={s.semesters} panel={panel} s={s} locale={locale} />;
   const view = place.view;
-  const loading = courseData.state === "loading";
+  const loading = courseData.state === "loading" || waiting;
 
   return (
     <>
