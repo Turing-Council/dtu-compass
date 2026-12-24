@@ -1,8 +1,9 @@
 "use client";
 
 import { type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { ArrowRightIcon, HistoryIcon, PlusIcon, SearchIcon, ThumbsUpIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, HistoryIcon, PlusIcon, SearchIcon, ThumbsUpIcon, XIcon } from "lucide-react";
 import { type Quick, quickSearch } from "@/app/(search)/search/actions";
+import { useMedia, WIDE } from "@/components/motion/use-media";
 import { BASKET_KEY, basketCodes } from "@/lib/explore";
 import type { Dict } from "@/lib/i18n";
 import { lastSearches, SEARCHES_KEY, withSearch } from "@/lib/last-searches";
@@ -58,6 +59,8 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick }: Options) 
   const [slow, setSlow] = useState("");
   const [active, setActive] = useState(-1);
   const [again, setAgain] = useState("");
+  // Adding with a keyboard: the first course not on the list is marked for Enter. A sheet for fingers marks nothing.
+  const wide = useMedia(WIDE);
   const latest = useRef("");
 
   // One question is one key: an answer to an older one is dropped.
@@ -81,7 +84,7 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick }: Options) 
   const list = `${key} ${answer?.key}`;
   if (again !== list) {
     setAgain(list);
-    setActive(pick && answer?.key === key ? (answer?.res?.rows.findIndex((r) => !pick.has.includes(r.code)) ?? -1) : -1);
+    setActive(pick && wide && answer?.key === key ? (answer?.res?.rows.findIndex((r) => !pick.has.includes(r.code)) ?? -1) : -1);
   }
 
   const ready = !!key && answer?.key === key;
@@ -142,6 +145,17 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick }: Options) 
         </div>
       </div>
     );
+  } else if (failed && pick) {
+    body = (
+      <div className="flex flex-col items-start gap-3 px-4 py-4 lg:px-5">
+        <p className="text-muted-foreground">{s.add.failed}</p>
+        <button type="button" onClick={() => setTries(tries + 1)} className={BUTTON}>
+          {s.again}
+        </button>
+      </div>
+    );
+  } else if (ready && res && res.total === 0 && pick) {
+    body = <p className="px-4 py-4 text-muted-foreground lg:px-5">{s.add.nothing}</p>;
   } else if (failed) {
     body = (
       <Message title={s.failed} hint={s.failedHint}>
@@ -168,31 +182,51 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick }: Options) 
       </Message>
     );
   } else if (pick && res && res.total > 0) {
+    // Adding to a list: the rows of the result list, but a press takes the course; what is on the list says so.
     body = (
-      <ul id={`${id}-list`} role="listbox" aria-label={s.results} aria-busy={!ready} className={`py-2 ${ready ? "" : "opacity-60 transition-opacity delay-300"}`}>
-        {res.rows.map((r) => {
-          const i = count++;
-          const on = pick.has.includes(r.code);
-          return (
-            <li
-              key={r.code}
-              id={`${id}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              aria-disabled={on || undefined}
-              onClick={on || !ready ? undefined : () => pick.onPick(r.code)}
-              className="relative flex min-h-13.5 cursor-pointer items-center gap-3.5 px-4 py-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden hover:bg-muted aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent aria-selected:bg-muted lg:px-5"
-            >
-              <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-small font-semibold tabular-nums">{r.code}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block [overflow-wrap:anywhere] lg:truncate">{r.title}</span>
-                <span className="block text-detail text-muted-foreground lg:truncate">{r.when}</span>
-              </span>
-              {on ? <span className="shrink-0 text-detail">{s.add.onList}</span> : <PlusIcon aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-link" />}
-            </li>
-          );
-        })}
-      </ul>
+      <div aria-busy={!ready} className={ready ? "" : "opacity-60 transition-opacity delay-300"}>
+        {res.chips.length === 0 && (
+          <div aria-hidden className="hidden justify-end gap-3.5 px-5 pt-3 text-tiny text-muted-foreground lg:flex">
+            <span className="w-19">{s.workload}</span>
+            <span className="w-24 text-right">{s.average}</span>
+          </div>
+        )}
+        <ul id={`${id}-list`} role="listbox" aria-label={s.results} className="max-lg:flex max-lg:flex-col max-lg:gap-2 max-lg:px-4 max-lg:pt-3 lg:py-1">
+          {res.rows.map((r) => {
+            const i = count++;
+            const on = pick.has.includes(r.code);
+            return (
+              <li
+                key={r.code}
+                id={`${id}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                aria-disabled={on || undefined}
+                onClick={on || !ready ? undefined : () => pick.onPick(r.code)}
+                className={`relative flex min-h-13.5 cursor-pointer items-center gap-3.5 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden hover:bg-muted aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-selected:bg-muted max-lg:rounded-xl max-lg:border max-lg:bg-card max-lg:px-3.5 max-lg:py-2.5 max-lg:before:hidden max-lg:aria-selected:border-primary lg:px-5 lg:py-1.5 ${on ? "**:data-numbers:hidden" : ""}`}
+              >
+                <div className="flex min-w-0 grow">{r.row}</div>
+                {on ? (
+                  <span className="flex shrink-0 items-center gap-1 text-small font-semibold text-good-text">
+                    <CheckIcon aria-hidden strokeWidth={1.75} className="size-4" />
+                    {s.add.onList}
+                  </span>
+                ) : (
+                  <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-input bg-card lg:hidden">
+                    <PlusIcon strokeWidth={1.75} className="size-5" />
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="px-4 py-3 lg:border-t lg:px-5">
+          <a href={prefix + res.more} onClick={() => remember(words)} className="hit-pad inline-flex items-center gap-1.5 text-button text-link hover:underline">
+            {res.total === 1 ? s.showOne : fill(s.showAll, { n: res.total })}
+            <ArrowRightIcon aria-hidden strokeWidth={1.75} className="size-4" />
+          </a>
+        </div>
+      </div>
     );
   } else if (res && res.total > 0) {
     // Also while the next answer is on its way: the last one stays, a step back.
@@ -275,6 +309,13 @@ export function useSearchPanel({ id, text, setText, s, prefix, pick }: Options) 
               <XIcon aria-hidden strokeWidth={1.75} className="size-4" />
             </button>
           ))}
+          {/* Adding to a list: the column heads stand on this line. */}
+          {pick && (res?.total ?? 0) > 0 && (
+            <span aria-hidden className="ml-auto hidden gap-3.5 text-tiny lg:flex">
+              <span className="w-19">{s.workload}</span>
+              <span className="w-24 text-right">{s.average}</span>
+            </span>
+          )}
         </div>
       )}
       {body}
