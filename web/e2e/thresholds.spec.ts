@@ -35,7 +35,8 @@ test("the page applies the published thresholds, fetched once per release", asyn
   await expect(page.getByText(/^Outline:/)).toHaveCount(0); // no ghost shares below MIN_SHARE_N either
   expect(await formulaCalls(request)).toBe(1);
   await page.goto(`${WEB}/faq`); // the FAQ names the same cut-off
-  await expect(page.getByText("below 2000 students")).toBeVisible();
+  await page.getByText("Why does a course say “Too few to say” or “Hidden”?").click();
+  await expect(page.getByText(/Under 2000 students/)).toBeVisible();
 
   // And back: the next release restores the first behaviour.
   await publish(request, {});

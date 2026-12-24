@@ -214,7 +214,8 @@ function getCourses(p: URLSearchParams): [number, unknown] {
   const not_found: S["NotFound"][] = [];
   for (const raw of p.getAll("codes")) {
     const code = raw.toUpperCase();
-    const c = COURSES.find((x) => x.code === code);
+    // The course behind the example numbers on /methodology: 00105's numbers under the real code.
+    const c = code === "02451" ? { ...COURSES.find((x) => x.code === "00105")!, code } : COURSES.find((x) => x.code === code);
     if (c && (!year || c.available_years?.includes(year))) courses.push(year ? { ...c, academic_year: year } : c);
     else if (c) not_found.push({ code, reason: "not_offered_in_year", suggestions: [], available_years: c.available_years ?? [] });
     else {

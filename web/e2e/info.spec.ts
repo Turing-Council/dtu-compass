@@ -1,0 +1,109 @@
+// The text pages (ADM-01), Connect your AI (AGT-12) and the page for a wrong address (UX-02).
+import { expect, type Page, test } from "@playwright/test";
+import { PORTS } from "../playwright.config";
+
+const top = (page: Page, id: string) => page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
+
+test("On this page on a computer: real links, the part you read is marked, also by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/privacy");
+  const list = page.getByRole("navigation", { name: "On this page" });
+  await expect(list.getByRole("link", { name: "In this browser" })).toHaveAttribute("aria-current", "location");
+  const link = list.getByRole("link", { name: "Error reports" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#errors$/);
+  await expect(link).toHaveAttribute("aria-current", "location");
+  await expect(list.locator("[aria-current]")).toHaveCount(1);
+  expect(await top(page, "errors")).toBeGreaterThanOrEqual(0); // not under the header
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(list.getByRole("link", { name: "Your account" })).toHaveAttribute("aria-current", "location");
+});
+
+test("On this page on a phone: a field opens the parts in a sheet, a choice goes there", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/methodology");
+  const field = page.getByRole("button", { name: "On this page" });
+  const sheet = page.getByRole("dialog", { name: "On this page" });
+  await expect(async () => {
+    await field.click({ timeout: 1000 });
+    await expect(sheet).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await field.click();
+  await sheet.getByRole("link", { name: "Best value" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/#best-value$/);
+  await expect(page.getByRole("heading", { name: "Best value" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Best value" })).toBeFocused();
+});
+
+test("a question opens from its address", async ({ page }) => {
+  await page.goto("/faq#track");
+  await expect(page.getByText(/^No\. There are no ads/)).toBeVisible();
+  await expect(page.getByText(/^A free guide to DTU courses/)).toBeHidden();
+});
+
+test("printing opens every answer and leaves out the list of parts", async ({ page }) => {
+  await page.goto("/faq");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByText(/^A free guide to DTU courses/)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "On this page" })).toBeHidden();
+});
+
+test("connect: the address holds both choices; copying says so and copies what the step shows", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/da/connect?client=codex&access=plans");
+  await expect(page.getByRole("heading", { name: "Tilføj den i Codex" })).toBeVisible();
+  await page.goto("/connect");
+  const steps = page.getByRole("main").getByRole("list").filter({ hasText: "Open Settings" });
+  await expect(steps.getByText(/\/mcp\/public$/)).toBeVisible();
+  await page.getByRole("link", { name: "Claude Code" }).click();
+  await expect(page).toHaveURL(/\?client=claudeCode$/);
+  await expect(page.getByRole("link", { name: "Claude Code" })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "Copy" }).first().click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^claude mcp add --transport http dtu-compass http.*\/mcp\/public$/);
+});
+
+test("connect on a phone: the assistant is chosen from a list", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/connect?access=plans");
+  const list = page.getByRole("listbox", { name: "Your assistant" });
+  await expect(async () => {
+    await page.getByRole("combobox", { name: /^Your assistant/ }).click({ timeout: 1000 });
+    await expect(list).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await list.getByRole("option", { name: "Cursor" }).click();
+  await expect(page).toHaveURL(/\?client=cursor&access=plans$/);
+  await expect(page.getByRole("heading", { name: "Add it to Cursor" })).toBeVisible();
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("questions open, the choices on Connect are links and a wrong address can search", async ({ page }) => {
+    await page.goto("/faq");
+    await page.getByText("What does workload mean?").click();
+    await expect(page.getByText(/^The average answer to/)).toBeVisible();
+    await page.goto("/connect");
+    await page.getByRole("link", { name: "With my plans" }).click();
+    await expect(page.getByText("Choose Connect and sign in")).toBeVisible();
+    expect((await page.goto("/no-such-page"))?.status()).toBe(404);
+    await page.getByRole("main").getByRole("searchbox", { name: "Search for a course" }).fill("algorithms");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/search\?q=algorithms$/);
+  });
+});
+
+test("not available: Try again loads the same address, in the language of the page", async ({ page }) => {
+  const url = `http://localhost:${PORTS.downWeb}/da/course/00105`;
+  await page.goto(url);
+  await expect(page.getByRole("heading", { level: 1, name: "DTU Compass er ikke tilgængelig lige nu" })).toBeVisible();
+  const again = page.waitForRequest((r) => r.url() === url && r.isNavigationRequest());
+  await page.getByRole("link", { name: "Prøv igen" }).click();
+  await again;
+});

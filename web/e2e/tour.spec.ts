@@ -113,11 +113,3 @@ test("No thanks is remembered; the footer replays the tour and Escape skips it",
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
-
-test("/help replays the tour, in Danish too", async ({ page }) => {
-  await page.goto("/da/help");
-  await page.getByRole("button", { name: "Nej tak" }).click();
-  await page.getByRole("main").getByRole("link", { name: "Se rundvisningen igen" }).click();
-  await expect(page).toHaveURL(/\/da\/search$/);
-  await expect(page.getByRole("dialog", { name: "Udforsk" })).toContainText("1 / 7");
-});

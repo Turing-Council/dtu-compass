@@ -19,15 +19,17 @@ test("signed out: a sign-in link back to this page; signed in: sign out ends it"
 
 test("/connect: signed out, With my plans starts with signing in; signed in with an agent, it says so", async ({ page, context }) => {
   await page.goto("/connect");
-  await expect(page.getByRole("radio", { name: "With my plans" })).toBeChecked();
-  const signIn = page.getByRole("link", { name: "Sign in on this site first. That sets up your account." }).first();
-  await expect(signIn).toHaveAttribute("href", "/api/auth/login?return_to=%2Fconnect");
+  await expect(page.getByText("Sign in on this site first")).toHaveCount(0); // course data only needs no account
+  await page.getByRole("link", { name: "With my plans" }).click();
+  await expect(page).toHaveURL(/\/connect\?access=plans$/);
+  await expect(page.getByText("Sign in on this site first")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fconnect%3Faccess%3Dplans");
 
   const url = `http://localhost:${PORTS.web}`;
   await context.addCookies([{ name: "dtuca_session", value: "mock", url }, { name: "mock_agent", value: "1", url }]);
   await page.reload();
   await expect(page.getByText("Your AI is connected to your account.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sign in on this site first. That sets up your account." })).toHaveCount(0);
+  await expect(page.getByText("Sign in on this site first")).toHaveCount(0);
 });
 
 test("no sign-in control when the api has no web sign-in", async ({ page }) => {

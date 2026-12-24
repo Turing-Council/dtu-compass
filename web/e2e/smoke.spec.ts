@@ -339,7 +339,7 @@ test("API unavailable: a 5xx the CDN won't cache, never 200 or 404", async ({ re
     expect(res.headers()["cache-control"], path).toContain("no-store");
   }
   await page.goto(`${DOWN}/course/00105`);
-  await expect(page.getByRole("heading", { name: "The course catalogue is not available right now" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "DTU Compass is not available right now" })).toBeVisible();
 });
 
 // A routing 404 (wrong API_URL, API version mismatch) is a fault, not a missing course: never a 404 a CDN would cache.
@@ -488,14 +488,14 @@ test.describe("info pages and SEO files", () => {
   test("About, FAQ, How it's calculated, Data and Privacy render in both languages", async ({ page }) => {
     for (const [path, h1] of [
       ["/about", "About DTU Compass"],
-      ["/faq", "Frequently asked questions"],
+      ["/faq", "Questions and answers"],
       ["/methodology", "How it's calculated"],
-      ["/data", "Data and freshness"],
+      ["/data", "Data status"],
       ["/privacy", "Privacy"],
       ["/da/about", "Om DTU Compass"],
-      ["/da/faq", "Ofte stillede spørgsmål"],
+      ["/da/faq", "Spørgsmål og svar"],
       ["/da/methodology", "Sådan regner vi"],
-      ["/da/data", "Data og aktualitet"],
+      ["/da/data", "Datastatus"],
       ["/da/privacy", "Privatliv"],
     ]) {
       const res = await page.goto(path);
@@ -512,10 +512,10 @@ test.describe("info pages and SEO files", () => {
 
   test("Methodology states each metric's formula", async ({ page }) => {
     await page.goto("/methodology");
-    for (const id of ["grades", "hidden", "evaluations", "students", "best-value"]) await expect(page.locator(`#${id}`)).toBeVisible();
+    for (const id of ["grades", "levels", "hidden", "evaluations", "workload", "students", "best-value", "limits"]) await expect(page.locator(`#${id}`)).toBeVisible();
     await expect(page.getByText(/Σ\(grade × students\)/)).toBeVisible();
     await expect(page.getByText(/3 students or fewer/)).toBeVisible();
-    await expect(page.getByText(/z-score/)).toBeVisible();
+    await expect(page.getByText("distance of the rating - distance of the workload")).toBeVisible();
     await page.goto("/da/methodology"); // the same formulas from the API, in Danish
     await expect(page.getByText(/Σ\(karakter × studerende\)/)).toBeVisible();
   });
@@ -524,13 +524,35 @@ test.describe("info pages and SEO files", () => {
     await page.goto("/data");
     await expect(page.getByText("20 November 2026")).toBeVisible();
     await expect(page.getByText("1 September 2026")).toBeVisible();
-    await expect(page.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /CC BY 4\.0/ })).toBeVisible();
     await expect(page.getByText(/Technical University of Denmark/)).toBeVisible();
+  });
+
+  test("How it's calculated: the limits and the example numbers come from the API", async ({ page }) => {
+    await page.goto("/methodology");
+    const row = (name: string) => page.getByRole("row", { name });
+    await expect(row("Average grade")).toContainText("Up to 6.9");
+    await expect(row("Workload, 1 to 5")).toContainText("Heavy, from 3.7");
+    await expect(page.getByText(/^02451: .* sign-ups passed, which is/)).toBeVisible();
+    await page.goto("/da/methodology");
+    await expect(row("Beståelsesprocent")).toContainText("Fra 98\u00a0%");
+    await expect(page.getByText(/^02451: .* tilmeldte bestod, og det er/)).toBeVisible();
+  });
+
+  test("How it's calculated and Data status without the API: a message in place of the numbers, the rest stays", async ({ page }) => {
+    expect((await page.goto(`${DOWN}/methodology`))?.status()).toBe(200);
+    await expect(page.getByRole("alert").filter({ hasText: "The formulas could not load" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/methodology");
+    await expect(page.locator("#grades")).toHaveCount(0);
+    expect((await page.goto(`${DOWN}/data`))?.status()).toBe(200);
+    await expect(page.getByRole("alert").filter({ hasText: "We can't show the dates right now" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What is in it" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /karakterer\.dtu\.dk/ })).toBeVisible();
   });
 
   test("Privacy says no cookies, and none are set", async ({ page, context }) => {
     await page.goto("/privacy");
-    await expect(page.getByText(/No cookies/).first()).toBeVisible();
+    await expect(page.getByText("You can use DTU Compass without signing in, and then we set no cookies.")).toBeVisible();
     await page.goto("/course/00105");
     expect(await context.cookies()).toEqual([]);
   });
@@ -538,7 +560,7 @@ test.describe("info pages and SEO files", () => {
   test("the footer links to every info page", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("navigation", { name: "Footer" });
-    for (const [name, href] of [["About", "/about"], ["FAQ", "/faq"], ["How it's calculated", "/methodology"], ["Data", "/data"], ["Privacy", "/privacy"]]) {
+    for (const [name, href] of [["About", "/about"], ["Questions and answers", "/faq"], ["How it's calculated", "/methodology"], ["Data status", "/data"], ["Privacy", "/privacy"]]) {
       await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
     }
   });

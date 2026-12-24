@@ -81,6 +81,7 @@ test("privacy: holding Enter on Delete my account deletes it with the same reque
   await signIn(page);
   const sent = await answer(page, "/api/account/delete", { redirect_to: "/" });
   await page.goto("/privacy");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
   const del = page.getByRole("button", { name: "Hold to delete my account" });
   await expect(del).toBeDisabled(); // the consent box first, then the hold
   await page.getByRole("checkbox", { name: /^I understand/ }).check();
@@ -90,6 +91,42 @@ test("privacy: holding Enter on Delete my account deletes it with the same reque
   await page.keyboard.up("Enter");
   await expect(page).toHaveURL(`http://localhost:${PORTS.web}/`);
   expect(sent).toEqual([{ anonymise_plan_ids: [] }]);
+});
+
+test("privacy: signed out, one link signs in and comes back to Your account", async ({ page }) => {
+  await page.goto("/privacy");
+  await expect(page.getByRole("link", { name: "Download or delete your data" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fprivacy%23your-account");
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+});
+
+test("privacy: a shared plan can stay online without a name; an old sign-in asks for a new one", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/v1/get_me", async (r) => {
+    const res = await r.fetch();
+    const body = await res.json();
+    body.plans = body.plans.map((p: object) => ({ ...p, visibility: "public" }));
+    await r.fulfill({ response: res, json: body });
+  });
+  const sent = await answer(page, "/api/account/delete", { code: "reauth_required" }, 403);
+  await page.goto("/privacy");
+  await expect(page.getByRole("link", { name: "Download", exact: true })).toHaveAttribute("href", "/api/account/export");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("checkbox", { name: /^Keep “.+” online without my name$/ }).check();
+  await page.getByRole("checkbox", { name: /^I understand/ }).check();
+  await hold(page, page.getByRole("button", { name: "Hold to delete my account" }));
+  await expect(page.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/api/auth/login?reauth=1&return_to=%2Fprivacy%23your-account");
+  expect(sent).toEqual([{ anonymise_plan_ids: [expect.any(String)] }]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeFocused();
+});
+
+test("privacy: when the plans can't load, nothing can be deleted", async ({ page }) => {
+  await signIn(page);
+  await answer(page, "/api/v1/get_me", { code: "internal" }, 500);
+  await page.goto("/privacy");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText(/^Your plans could not load/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hold to delete my account" })).toHaveCount(0);
 });
 
 test("approvals: deleting a plan is approved by holding; Reject stays a click", async ({ page }) => {
@@ -119,6 +156,7 @@ test.describe("reduced motion", () => {
     await signIn(page);
     const sent = await answer(page, "/api/account/delete", { redirect_to: "/" });
     await page.goto("/privacy");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
     const del = page.getByRole("button", { name: "Hold to delete my account" });
     await page.getByRole("checkbox", { name: /^I understand/ }).check();
     await del.click();

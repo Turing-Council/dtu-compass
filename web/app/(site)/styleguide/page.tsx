@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { SAMPLE_COURSE } from "@/lib/sample-data";
 import { EN } from "@/lib/i18n";
 import { CourseTransition, TO_COURSE } from "@/components/motion/view-transition";
+import { InfoDemo } from "./info-demo";
 import { MotionDemo } from "./motion-demo";
 import { PartsDemo } from "./parts-demo";
 import { ProgrammeDemo } from "./programme-demo";
@@ -282,6 +283,10 @@ export default function StyleguidePage() {
           </ThemePair>
         </div>
         <Toaster label="Messages" />
+      </Section>
+
+      <Section id="info-parts" title="Parts of the text pages">
+        <InfoDemo />
       </Section>
 
       <Section id="components" title="Components">
