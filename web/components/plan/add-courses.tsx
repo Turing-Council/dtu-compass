@@ -1,7 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { type Found, type FoundCourse, savedToAdd, searchToAdd, suggestedToAdd } from "@/app/(site)/plan/add-actions";
 import type { Failed } from "@/app/(site)/plan/actions";
 import { Chip } from "@/components/chip";
@@ -96,7 +96,7 @@ export function AddCourses({ s, locale, plan, info, term, tab: firstTab, part, c
         facts={[c.when, c.ects != null && fill(s.sum, { n: ectsText(c.ects, locale) })].filter(Boolean).join(" · ")}
         status={statusOf(s, locale, state)}
         out={outOf(s, locale, state, term)}
-        numbers={c.numbers}
+        numbers={<Suspense>{c.numbers}</Suspense>} // drawn by the server: while its code loads, only the numbers wait, not the page
         checked={codes.includes(c.code)}
         onChange={(on) => setPicked((old) => (on ? [...old.filter((x) => x.code !== c.code), c] : old.filter((x) => x.code !== c.code)))}
       />
