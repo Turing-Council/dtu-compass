@@ -9,7 +9,10 @@ let mine: Promise<Me | undefined> | undefined;
 /** The answer, or undefined when the api has no web sign-in (404) or didn't answer; a failure is asked again next time. */
 export function getMe(): Promise<Me | undefined> {
   mine ??= fetch("/api/auth/me", { cache: "no-store" })
-    .then((r) => (r.ok ? (r.json() as Promise<Me>) : undefined))
+    .then(async (r) => {
+      const body = (await r.json()) as Me; // read also when it says no: an unread answer keeps the request open
+      return r.ok ? body : undefined;
+    })
     .catch(() => undefined)
     .then((me) => {
       if (!me) mine = undefined;
@@ -22,7 +25,8 @@ export function getMe(): Promise<Me | undefined> {
 export async function getWaiting(): Promise<number> {
   try {
     const r = await fetch("/api/v1/list_approvals", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-    return r.ok ? ((await r.json()) as { approvals: unknown[] }).approvals.length : 0;
+    const body = (await r.json()) as { approvals: unknown[] };
+    return r.ok ? body.approvals.length : 0;
   } catch {
     return 0;
   }

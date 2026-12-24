@@ -11,6 +11,31 @@ const approvals = (page: Page, n: number) => page.route("**/api/v1/list_approval
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
+  test("the bar about AI assistants stands on Home only, and its cross hides it for good", async ({ page }) => {
+    await page.goto("/help");
+    const bar = page.getByText("Ask about courses inside your AI agent.");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    await page.goto("/");
+    await expect(bar).toBeVisible();
+    await page.locator("[data-mcp-banner]").last().getByRole("button").click();
+    await expect(bar).toBeHidden();
+    await page.reload();
+    await expect(bar).toBeHidden();
+  });
+
+  test("the logo: a thin DTU beside a strong Compass", async ({ page }) => {
+    await page.goto("/help");
+    const dtu = page.locator("header").getByText("DTU", { exact: true });
+    // The font file is there and has the three letters; without it the browser would draw them strong.
+    expect(await dtu.evaluate(async (el) => {
+      const { fontFamily, fontWeight } = getComputedStyle(el);
+      const first = fontFamily.split(",")[0]!;
+      await document.fonts.load(`${fontWeight} 22px ${first}`, "DTU");
+      return [fontWeight, first, [...document.fonts].find((f) => f.family === first.replaceAll('"', ""))?.status];
+    })).toEqual(["300", expect.stringMatching(/outfitLight/i), "loaded"]);
+  });
+
   test("the header says where you are, and has a search field except where the page has its own", async ({ page }) => {
     const nav = page.getByRole("banner").getByRole("navigation", { name: "Main" });
     const search = page.getByRole("banner").getByRole("link", { name: "Search courses" });
