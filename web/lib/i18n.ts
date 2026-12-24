@@ -45,7 +45,8 @@ const en = {
     andMore: "{codes} and {n} more",
     and: "{a} and {b}",
     try: "Try",
-    examples: ["light workload in spring", "something with robots", "machine learning, no Fridays"],
+    // Every example is read by parse_search_intent: try a new one there first.
+    examples: ["light workload in spring", "highly rated MSc courses in January", "robotics in autumn, avoid Fridays", "something with robots"],
     understood: "Understood as",
     asWords: "{words}: search for these words instead",
     workload: "Workload",
@@ -64,6 +65,8 @@ const en = {
     toMove: "to move",
     toOpen: "to open",
     toClose: "to close",
+    // The same window when it adds a course to a list instead of opening one.
+    add: { title: "Add a course", field: "Course code or name", onList: "On the list", toAdd: "to add", toClose: "to close" },
   },
   menu: {
     // The menus behind the person button and ☰ (components/site-menu-body.tsx). Plain strings: `{x}` is filled in there.
@@ -1267,7 +1270,7 @@ const en = {
     lead: "Seven short steps, each with a link to the place in the app.",
     video: "A one-minute video of DTU Compass. It has no sound; the captions are part of the picture.",
     sections: [
-      { id: "find", title: "Find a course", body: "Search by topic, code or teacher on Explore. Filters narrow by period, level and language; “More like this” finds similar courses.", link: ["/search", "Open Explore"] },
+      { id: "find", title: "Find a course", body: "Search by topic, name or code on Explore. Filters narrow by period, level and language; “More like this” finds similar courses.", link: ["/search", "Open Explore"] },
       { id: "grades", title: "Read grades and n", body: "A course page shows the grade distribution per term. n is the number of students behind a number; small groups are marked, so read them with care.", link: ["/methodology", "How the numbers are calculated"] },
       { id: "evaluations", title: "Evaluations", body: "Students' answers on learning, motivation, feedback and workload, with how many answered.", link: ["/methodology", "How evaluations are counted"] },
       { id: "plan", title: "Plan your terms", body: "Press “+ Plan” on a course page, or start in the planner from a blank plan, an example or your courses pasted from studieplan.dtu.dk.", link: ["/plan", "Open the planner"] },
@@ -1313,7 +1316,7 @@ const da: Dict = {
     andMore: "{codes} og {n} mere",
     and: "{a} og {b}",
     try: "Prøv",
-    examples: ["let arbejdsbyrde, forår", "noget med robotter", "maskinlæring, ikke om fredagen"],
+    examples: ["let arbejdsbyrde i foråret", "MSc-kurser med lav arbejdsbyrde i januar", "robotteknologi om efteråret, undgå fredag", "noget med robotter"],
     understood: "Forstået som",
     asWords: "{words}: søg efter ordene i stedet",
     workload: "Arbejdsbyrde",
@@ -1332,6 +1335,7 @@ const da: Dict = {
     toMove: "for at flytte",
     toOpen: "for at åbne",
     toClose: "for at lukke",
+    add: { title: "Tilføj et kursus", field: "Kursusnummer eller navn", onList: "På listen", toAdd: "tilføjer", toClose: "lukker" },
   },
   menu: {
     signIn: "Log ind",
@@ -2517,7 +2521,7 @@ const da: Dict = {
     lead: "Syv korte trin, hver med et link til stedet i appen.",
     video: "En video på et minut om DTU Compass. Den har ingen lyd; teksterne er en del af billedet.",
     sections: [
-      { id: "find", title: "Find et kursus", body: "Søg på emne, kode eller underviser under Udforsk. Filtre afgrænser på periode, niveau og sprog; “Mere som dette” finder lignende kurser.", link: ["/search", "Åbn Udforsk"] },
+      { id: "find", title: "Find et kursus", body: "Søg på emne, navn eller kode under Udforsk. Filtre afgrænser på periode, niveau og sprog; “Mere som dette” finder lignende kurser.", link: ["/search", "Åbn Udforsk"] },
       { id: "grades", title: "Læs karakterer og n", body: "En kursusside viser karakterfordelingen for hvert semester. n er antallet af studerende bag et tal; små grupper er markeret, så læs dem med forsigtighed.", link: ["/methodology", "Sådan regnes tallene ud"] },
       { id: "evaluations", title: "Evalueringer", body: "De studerendes svar om læring, motivation, feedback og arbejdsbyrde, og hvor mange der svarede.", link: ["/methodology", "Sådan tælles evalueringerne"] },
       { id: "plan", title: "Planlæg dine semestre", body: "Tryk “+ Plan” på en kursusside, eller start i planlæggeren med en tom plan, et eksempel eller dine kurser indsat fra studieplan.dtu.dk.", link: ["/plan", "Åbn planlæggeren"] },

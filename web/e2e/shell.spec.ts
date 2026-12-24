@@ -22,6 +22,37 @@ test.describe("desktop", () => {
     await expect(page.locator("[data-tab-bar]")).toBeHidden();
   });
 
+  test("adding a course: only courses, one on the list cannot be added twice, a press gives the code back and closes", async ({ page }) => {
+    await page.goto("/styleguide");
+    const button = page.getByRole("button", { name: "Add a course" }).first();
+    const dialog = page.getByRole("dialog", { name: "Add a course" });
+    const field = dialog.getByRole("combobox", { name: "Course code or name" });
+    const row = dialog.getByRole("option", { name: /Algorithms and Data Structures 1/ });
+    await page.evaluate(() => localStorage.setItem("searches", '["robots"]'));
+    await button.click();
+    await expect(field).toBeFocused();
+    await expect(dialog.getByRole("option")).toHaveCount(0); // no last searches, no examples
+    await field.fill("algorithms");
+    await expect(row).toHaveAttribute("aria-selected", "true"); // the first one is marked
+    await expect(dialog.getByRole("link")).toHaveCount(0);
+    await expect(dialog.getByText("to add")).toBeVisible();
+    expect(await axe(page, "[role=dialog]")).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("On the list: 00105").first()).toBeVisible();
+    await expect(page).toHaveURL(/\/styleguide$/);
+    await expect(button).toBeFocused();
+
+    await button.click();
+    await field.fill("algorithms");
+    await expect(row).toContainText("On the list");
+    await expect(row).toHaveAttribute("aria-disabled", "true");
+    await expect(row).toHaveAttribute("aria-selected", "false"); // the mark is on the next one
+    await row.click({ force: true });
+    await expect(dialog).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("searches"))).toBe('["robots"]'); // not kept as a search
+  });
+
   test("the menu from the keyboard: arrows, Theme in the same place, Esc, focus back", async ({ page }) => {
     await page.goto("/about");
     const button = page.getByRole("button", { name: "Menu" });
@@ -143,6 +174,14 @@ test.describe("search window", () => {
 
 test.describe("phones", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("the top bar has no search icon where the page has the field itself", async ({ page }) => {
+    const icon = page.getByRole("banner").getByRole("link", { name: "Search courses" });
+    for (const [path, n] of [["/", 0], ["/da", 0], ["/search", 0], ["/about", 1], ["/course/00105", 1]] as const) {
+      await page.goto(path);
+      await expect(path === "/da" ? page.getByRole("banner").getByRole("link", { name: "Søg i kurser" }) : icon, path).toHaveCount(n);
+    }
+  });
 
   test("the tab bar stands at the bottom of every page and hides nothing at its end", async ({ page }) => {
     const bar = page.locator("[data-tab-bar]");

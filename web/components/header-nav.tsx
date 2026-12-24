@@ -99,8 +99,8 @@ const Palette = dynamic(() => import("./command-palette"), { ssr: false });
 const prefetch = () => void import("./command-palette").catch(() => {});
 
 /**
- * Search in the header: from 1024 px it looks like a field (not on the home page and the results, which have their own),
- * below it is an icon. ⌘K / Ctrl+K, on every page, or a click opens the search window over the page. A plain link
+ * Search in the header: from 1024 px it looks like a field below it is an icon; neither on
+ * the home page and the results, which have a field of their own. ⌘K / Ctrl+K, on every page, or a click opens the search window over the page. A plain link
  * underneath, so without JS it still goes to /search. Opened with the pointer the window grows out of the field; opened
  * from the keyboard (the shortcut, or Enter) it appears at once (DESIGN.md: frequent, keyboard).
  */
@@ -136,7 +136,7 @@ export function SearchButton({ href, text, prefix, s }: { href: string; text: st
           setLoaded(true);
           setOpen(true);
         }}
-        className={`tactile inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-muted lg:h-10 lg:w-75 lg:min-w-0 lg:shrink lg:justify-start lg:gap-2 lg:border lg:border-input lg:bg-field lg:pr-2 lg:pl-3 lg:text-detail lg:text-muted-foreground ${own ? "lg:hidden" : ""}`}
+        className={`tactile inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-muted lg:h-10 lg:w-75 lg:min-w-0 lg:shrink lg:justify-start lg:gap-2 lg:border lg:border-input lg:bg-field lg:pr-2 lg:pl-3 lg:text-detail lg:text-muted-foreground ${own ? "hidden!" : ""}`}
       >
         <SearchIcon aria-hidden strokeWidth={1.75} className="size-6 shrink-0 lg:size-4" />
         <span className="max-lg:sr-only lg:min-w-0 lg:flex-1 lg:truncate">{text}</span>

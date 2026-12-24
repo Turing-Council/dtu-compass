@@ -279,7 +279,7 @@ export default function StyleguidePage() {
         </p>
         <div className="mt-6">
           <ThemePair>
-            <PartsDemo />
+            <PartsDemo search={EN.t.searchWindow} />
           </ThemePair>
         </div>
         <Toaster label="Messages" />

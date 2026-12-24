@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { ArrowRightIcon, HistoryIcon, SearchIcon, ThumbsUpIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, HistoryIcon, PlusIcon, SearchIcon, ThumbsUpIcon, XIcon } from "lucide-react";
 import { type Quick, quickSearch } from "@/app/(search)/search/actions";
 import { BASKET_KEY, basketCodes } from "@/lib/explore";
 import type { Dict } from "@/lib/i18n";
@@ -29,7 +29,9 @@ function remember(text: string) {
   }
 }
 
-type Options = { id: string; text: string; setText: (text: string) => void; s: SearchStrings; prefix: string };
+/** Adding a course to a list: a press gives back its code and opens no page. `has`: the codes that are on the list. */
+export type Pick = { has: readonly string[]; onPick: (code: string) => void };
+type Options = { id: string; text: string; setText: (text: string) => void; s: SearchStrings; prefix: string; pick?: Pick };
 
 /**
  * The search panel: what stands under a search field while you type (SRCH-01). Used by the search window (⌘K) and made
@@ -43,8 +45,10 @@ type Options = { id: string; text: string; setText: (text: string) => void; s: S
  * Nothing typed: last searches (this browser only), "More like" for the basket (REC-07), three examples. Typing: the
  * filters that were read (each can go back to plain words), five courses and a link to all of them. The same words and
  * filters are in that link, so the number is the same on /search.
+ * With `pick` it adds a course to a list: only courses, nothing before you type, and Enter takes the first one that is
+ * not on the list yet.
  */
-export function useSearchPanel({ id, text, setText, s, prefix }: Options) {
+export function useSearchPanel({ id, text, setText, s, prefix, pick }: Options) {
   const words = text.trim();
   const [before, setBefore] = useState(() => lastSearches(stored(SEARCHES_KEY)));
   const [basket] = useState(() => basketCodes(stored(BASKET_KEY)));
@@ -77,7 +81,7 @@ export function useSearchPanel({ id, text, setText, s, prefix }: Options) {
   const list = `${key} ${answer?.key}`;
   if (again !== list) {
     setAgain(list);
-    setActive(-1);
+    setActive(pick && answer?.key === key ? (answer?.res?.rows.findIndex((r) => !pick.has.includes(r.code)) ?? -1) : -1);
   }
 
   const ready = !!key && answer?.key === key;
@@ -114,7 +118,9 @@ export function useSearchPanel({ id, text, setText, s, prefix }: Options) {
 
   const ICON = "size-4 shrink-0 text-muted-foreground";
   let body: ReactNode;
-  if (!key) {
+  if (!key && pick) {
+    body = null;
+  } else if (!key) {
     const [a, b] = basket;
     const like = !b ? a : basket.length === 2 ? fill(s.and, { a, b }) : fill(s.andMore, { codes: `${a}, ${b}`, n: basket.length - 2 });
     body = (
@@ -160,6 +166,33 @@ export function useSearchPanel({ id, text, setText, s, prefix }: Options) {
           </button>
         )}
       </Message>
+    );
+  } else if (pick && res && res.total > 0) {
+    body = (
+      <ul id={`${id}-list`} role="listbox" aria-label={s.results} aria-busy={!ready} className={`py-2 ${ready ? "" : "opacity-60 transition-opacity delay-300"}`}>
+        {res.rows.map((r) => {
+          const i = count++;
+          const on = pick.has.includes(r.code);
+          return (
+            <li
+              key={r.code}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              aria-disabled={on || undefined}
+              onClick={on || !ready ? undefined : () => pick.onPick(r.code)}
+              className="relative flex min-h-13.5 cursor-pointer items-center gap-3.5 px-4 py-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary not-aria-selected:before:hidden hover:bg-muted aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent aria-selected:bg-muted lg:px-5"
+            >
+              <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-small font-semibold tabular-nums">{r.code}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block [overflow-wrap:anywhere] lg:truncate">{r.title}</span>
+                <span className="block text-detail text-muted-foreground lg:truncate">{r.when}</span>
+              </span>
+              {on ? <span className="shrink-0 text-detail">{s.add.onList}</span> : <PlusIcon aria-hidden strokeWidth={1.75} className="size-5 shrink-0 text-link" />}
+            </li>
+          );
+        })}
+      </ul>
     );
   } else if (res && res.total > 0) {
     // Also while the next answer is on its way: the last one stays, a step back.
@@ -219,7 +252,7 @@ export function useSearchPanel({ id, text, setText, s, prefix }: Options) {
       <p aria-live="polite" className="sr-only">
         {failed ? s.failed : ready && res ? (res.total ? fill(s.count[res.total === 1 ? 0 : 1], { n: res.total }) : fill(s.nothing, { words })) : ""}
       </p>
-      {!key && before.length > 0 && (
+      {!key && !pick && before.length > 0 && (
         // Outside the list (a listbox holds only its lines), drawn on the first heading's line.
         <div className="relative h-0">
           <button
@@ -288,6 +321,7 @@ export function useSearchPanel({ id, text, setText, s, prefix }: Options) {
     } as const,
     /** For the `<form>`: Enter opens the result page, with the filters that were read when the answer is here already. */
     submit: (e: FormEvent) => {
+      if (pick) return e.preventDefault(); // the marked course is added by the field's Enter
       remember(words);
       if (!ready || !res) return; // the plain form: /search?q=…
       e.preventDefault();

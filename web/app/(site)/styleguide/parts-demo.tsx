@@ -1,7 +1,9 @@
 "use client";
 
 import { ArrowLeft, ArrowUpRight, Bookmark, Flag, Languages, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { type ReactNode, useId, useState } from "react";
+import type { SearchStrings } from "@/components/search-panel";
 import { Banner } from "@/components/banner";
 import { Chip } from "@/components/chip";
 import { EmptyState } from "@/components/empty-state";
@@ -56,6 +58,20 @@ function Part({ name, children, wide }: { name: string; children: ReactNode; wid
   );
 }
 
+/** The search window's second job (components/command-palette.tsx, `pick`): loaded when it is first opened. */
+const SearchWindow = dynamic(() => import("@/components/command-palette"), { ssr: false });
+function AddCourseDemo({ s }: { s: SearchStrings }) {
+  const [codes, setCodes] = useState<string[]>([]);
+  const [open, setOpen] = useState<boolean | null>(null); // null: not loaded yet
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>{s.add.title}</Button>
+      <p role="status" className="text-detail text-muted-foreground">On the list: {codes.join(", ") || "none"}</p>
+      {open !== null && <SearchWindow open={open} onOpenChange={setOpen} origin={null} prefix="" s={s} pick={{ has: codes, onPick: (code) => setCodes([...codes, code]) }} />}
+    </>
+  );
+}
+
 function Loading() {
   const [busy, setBusy] = useState(false);
   return (
@@ -89,7 +105,7 @@ function Ranges() {
  * The plain parts with their states. Hover and focus are live: use the pointer and the Tab key. What opens over the page
  * (menus, lists, windows, messages) hangs on <body>, so it has the theme of the page, not of the box it stands in.
  */
-export function PartsDemo() {
+export function PartsDemo({ search }: { search: SearchStrings }) {
   const id = useId();
   const [sort, setSort] = useState("match");
   const [view, setView] = useState("Msc");
@@ -282,6 +298,9 @@ export function PartsDemo() {
         <Confirm open={deleting} onOpenChange={setDeleting} trigger={<Button variant="secondary">Confirm</Button>} title="Delete “Plan B”?" cancel="Keep it" action="Delete plan" onConfirm={() => toast({ kind: "done", text: "Plan B deleted" })}>
           The plan is only on this device, so it cannot be brought back.
         </Confirm>
+      </Part>
+      <Part name="Search window, adding a course">
+        <AddCourseDemo s={search} />
       </Part>
       <Part name="Signal">
         {(["problem", "warning", "tip", "good"] as const).flatMap((kind) => [<Signal key={kind} kind={kind} label={kind} />, <Signal key={`${kind}-sm`} kind={kind} size="sm" label={`${kind}, small`} />])}
