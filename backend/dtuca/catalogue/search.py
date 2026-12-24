@@ -36,6 +36,7 @@ import hashlib
 import json
 from bisect import bisect_left
 from collections.abc import Callable, Iterable
+from dataclasses import asdict
 from typing import Annotated, Literal
 
 import numpy as np
@@ -47,7 +48,14 @@ from rapidfuzz.utils import default_process
 from dtuca.catalogue.fit import PlanFit
 from dtuca.catalogue.snapshot import FACETS, Row, Snapshot
 from dtuca.domain.intent import LIGHT_WORKLOAD_MAX, WELL_RATED_MIN
-from dtuca.domain.metrics import GradeState, LevelMetric, SummaryStats, shown, summarise
+from dtuca.domain.metrics import (
+    GradeState,
+    LevelMetric,
+    SummaryStats,
+    shown,
+    sum_grade_counts,
+    summarise,
+)
 from dtuca.domain.slots import Weekday
 from dtuca.domain.terms import parse_term
 
@@ -267,6 +275,7 @@ class SearchRequest(BaseModel):
     cursor: str | None = Field(default=None, max_length=200)
     facets: bool = False
     summary: bool = False
+    grade_counts: bool = False
 
 
 class Reason(BaseModel):
@@ -286,6 +295,23 @@ class Reason(BaseModel):
     value: float | None = None
     votes: int | None = None
     similar_to: str | None = None
+
+
+class GradeCountsOut(BaseModel):
+    """Students per grade; JSON keys are the grade labels."""
+
+    model_config = ConfigDict(extra="forbid", serialize_by_alias=True, validate_by_name=True)
+
+    g12: int = Field(alias="12")
+    g10: int = Field(alias="10")
+    g7: int = Field(alias="7")
+    g4: int = Field(alias="4")
+    g02: int = Field(alias="02")
+    g00: int = Field(alias="00")
+    g_minus3: int = Field(alias="-3")
+    passed: int
+    failed: int
+    absent: int
 
 
 class CourseHit(BaseModel):
@@ -333,6 +359,12 @@ class CourseHit(BaseModel):
         description="Why it was picked, from the filter and sort that were asked for; empty for "
         "a plain listing.",
     )
+    grade_counts: GradeCountsOut | None = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="Students per grade over all terms, without the hidden ones. Only with "
+        "include=['grade_counts'], and only when there are grades.",
+    )
 
 
 class SearchPage(BaseModel):
@@ -371,12 +403,20 @@ def why(
     return out
 
 
+def _all_grades(snap: Snapshot, code: str) -> GradeCountsOut | None:
+    """The terms behind ``avg_grade`` and ``pass_pct``, added up; None without any grade."""
+    terms = (v for v in snap.term_stats.get(code, ()) if v.grade.state is GradeState.OK)
+    counts = sum_grade_counts(v.counts for v in terms if v.counts)
+    return GradeCountsOut(**asdict(counts)) if counts.total else None
+
+
 def hit(
     snap: Snapshot,
     code: str,
     fit: PlanFit | None = None,
     f: CourseFilter | None = None,
     sort: SortKey = "relevance",
+    grade_counts: bool = False,
 ) -> CourseHit:
     o, r = snap.latest[code], snap.rows[code]
     return CourseHit(
@@ -410,6 +450,7 @@ def hit(
         best_value=r.best_value,
         fits_terms=fit.fits(code) if fit else None,
         reasons=why(snap, code, f, sort, fit) if f is not None else [],
+        grade_counts=_all_grades(snap, code) if grade_counts else None,
     )
 
 
@@ -603,7 +644,7 @@ def _order(
 
 
 def _fingerprint(req: SearchRequest, fit: PlanFit | None) -> str:
-    raw = req.model_dump_json(exclude={"cursor", "limit", "facets", "summary"})
+    raw = req.model_dump_json(exclude={"cursor", "limit", "facets", "summary", "grade_counts"})
     raw += fit.key if fit else ""
     return hashlib.blake2s(raw.encode(), digest_size=6).hexdigest()
 
@@ -658,7 +699,7 @@ def search(
     return SearchPage(
         release_id=snap.release_id,
         total=len(ordered),
-        items=[hit(snap, c, fit, f, req.sort) for c in ordered[start:end]],
+        items=[hit(snap, c, fit, f, req.sort, req.grade_counts) for c in ordered[start:end]],
         next_cursor=encode_cursor(snap.release_id, fp, end) if end < len(ordered) else None,
         facets=_facet_counts(snap, f, base, facet_sets) if req.facets else None,
         summary=(
