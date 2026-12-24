@@ -144,7 +144,6 @@ const en = {
     passShare: "{n} pass",
     passFail: "Pass or fail",
     noGrades: "No grades yet",
-    noGradesLong: "No grades yet. They come after the first exam.",
     hidden: "Grades hidden",
     hiddenLong: "DTU hides these grades: 3 students or fewer.",
     few: "Too few grades",
@@ -175,7 +174,6 @@ const en = {
       hidden: "DTU hides these grades",
       hiddenWhy: "That happens when 3 students or fewer sat the exam.",
       none: "No grades yet",
-      noneWhy: "They come after the first exam.",
     },
     split: {
       passed: "passed",
@@ -1422,7 +1420,6 @@ const da: Dict = {
     passShare: "{n} består",
     passFail: "Bestået/ikke bestået",
     noGrades: "Ingen karakterer endnu",
-    noGradesLong: "Ingen karakterer endnu. De kommer efter den første eksamen.",
     hidden: "Skjulte karakterer",
     hiddenLong: "DTU skjuler karaktererne: 3 studerende eller færre.",
     few: "For få karakterer",
@@ -1453,7 +1450,6 @@ const da: Dict = {
       hidden: "DTU skjuler karaktererne",
       hiddenWhy: "Det sker, når 3 studerende eller færre var til eksamen.",
       none: "Ingen karakterer endnu",
-      noneWhy: "De kommer efter den første eksamen.",
     },
     split: {
       passed: "bestod",

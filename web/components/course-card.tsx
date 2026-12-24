@@ -108,7 +108,7 @@ function Numbers({ c, counts, limits, minStudents, labels }: { c: CourseHit; cou
   // On a phone the number of answers is not there, so "Small sample" would not say what it belongs to: left out.
   const few = level(limits, "workload", c.workload, c.votes) === "small_sample";
   const missing = view === "hidden" ? labels.hidden : view === "few" ? labels.few : labels.noGrades;
-  const why = view === "hidden" ? labels.hiddenLong : view === "few" ? labels.few : labels.noGradesLong;
+  const why = view === "hidden" ? labels.hiddenLong : view === "few" ? labels.few : labels.noGrades;
   return (
     <div className="mt-auto">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 lg:pt-3">

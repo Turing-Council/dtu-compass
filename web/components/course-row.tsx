@@ -56,7 +56,7 @@ export function CourseRow({
       aria-current={here ? "true" : undefined}
       className={cn(
         "relative bg-card has-[[data-row-link]:focus-visible]:z-1 has-[[data-row-link]:focus-visible]:ring-2 has-[[data-row-link]:focus-visible]:ring-ring max-lg:rounded-xl max-lg:border max-lg:px-3.5 max-lg:py-2.5 lg:px-5 lg:py-1.5 lg:not-last:border-b lg:hover:bg-accent",
-        here && "bg-background before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary max-lg:before:rounded-l-xl lg:hover:bg-background",
+        here && "bg-muted before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary max-lg:before:rounded-l-xl lg:hover:bg-muted",
       )}
     >
       <div className="flex items-center gap-3.5">

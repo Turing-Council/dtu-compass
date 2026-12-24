@@ -60,7 +60,7 @@ export function GradeChart({
     return <Note title={c.passFail} text={passPct != null && students != null ? fill(c.passFailWhy, { share: percent(passPct, labels.tag)!, n: countText(students, c.students, labels.tag) }) : null} className={className} />;
   if (view === "few") return <Note title={c.few} text={students != null ? countText(students, c.fewWhy, labels.tag) : null} className={className} />;
   if (view === "hidden") return <Note title={c.hidden} text={c.hiddenWhy} className={className} />;
-  if (view === "none" || !counts || gradeTotal(counts) === 0) return <Note title={c.none} text={c.noneWhy} className={className} />;
+  if (view === "none" || !counts || gradeTotal(counts) === 0) return <Note title={c.none} className={className} />;
 
   const n = GRADE_ORDER.map((g) => counts[g] ?? 0);
   const shares = percentShares(n);
@@ -96,7 +96,7 @@ export function GradeChart({
   );
 }
 
-function Note({ title, text, className }: { title: ReactNode; text: ReactNode; className?: string }) {
+function Note({ title, text, className }: { title: ReactNode; text?: ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col gap-1 rounded-lg bg-muted px-6 py-5", className)}>
       <p className="text-body font-semibold">{title}</p>

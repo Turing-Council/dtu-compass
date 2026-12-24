@@ -297,14 +297,14 @@ export function CoursePartsDemo({ labels, id }: { labels: PartLabels; /** Unique
           <CourseCard {...card} c={PASS_FAIL} corner={corner("00001")} status="In plan" />
           <CourseCard {...card} c={NEW} corner={corner("00002")} />
           <CourseCard {...card} c={HIDDEN} corner={corner("00003")} />
-          <CourseCard {...card} c={NORMAL} counts={{ "-3": 5, "00": 30, "02": 40, "4": 90, "7": 200, "10": 180, "12": 90 }} corner={corner("00004")} because="Because of 00001 60%, 00003 40%" />
+          <CourseCard {...card} c={NORMAL} counts={{ "-3": 5, "00": 30, "02": 40, "4": 90, "7": 200, "10": 180, "12": 90 }} corner={corner("00004")} because="Most like 00001" />
           <CourseCard {...card} c={FEW} corner={corner("00005")} foot={<span className="text-small">A row of buttons</span>} />
         </ul>
       </Part>
       <Part name="Course row">
         <ul className="max-lg:flex max-lg:flex-col max-lg:gap-2 lg:overflow-hidden lg:rounded-xl lg:border">
           <CourseRow {...card} c={HIT} here />
-          <CourseRow {...card} c={NORMAL} because="Because of 00001 60%, 00003 40%" />
+          <CourseRow {...card} c={NORMAL} because="Most like 00001" />
           <CourseRow {...card} c={PASS_FAIL} />
           <CourseRow {...card} c={NEW} />
           <CourseRow {...card} c={HIDDEN} />
