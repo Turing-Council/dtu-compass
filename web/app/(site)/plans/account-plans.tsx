@@ -36,12 +36,12 @@ const newPlan = () => document.getElementById("new-plan");
  * each plan's programme and sums follow (`get_plan`). Every change is one of the student's own tool calls, and the row changes only
  * after the account has said yes. Coming back to the tab, or an answer of the assistant that changed a plan, asks again.
  */
-export function AccountPlans({ first, max, title, lead, s, w, when, assistant, locale, programmes, children }: PlansProps & { first: PlanRow[]; max: number }) {
+export function AccountPlans({ first, max, title, lead, s, w, when, assistant, locale, programmes, children }: PlansProps & { first: Parameters<typeof rowsOf>[0]; max: number }) {
   const router = useRouter();
   const local = useLocalPlans();
   const prefix = locale === "da" ? "/da" : "";
   const [now] = useState(() => new Date());
-  const [rows, setRows] = useState(first);
+  const [rows, setRows] = useState(() => rowsOf(first));
   const [facts, setFacts] = useState<Record<string, Facts | null>>({}); // null: could not load
   const [busy, setBusy] = useState<string | null>(null); // the plan something is done with, one at a time
   const [failed, setFailed] = useState<string | null>(null); // a plan of this browser that could not be saved

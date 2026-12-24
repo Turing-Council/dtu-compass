@@ -8,7 +8,6 @@ import { NotLoaded, type PersonalStrings, usePersonal } from "@/components/perso
 import { Skeleton } from "@/components/skeleton";
 import { callTool } from "@/lib/call-tool";
 import type { Dict } from "@/lib/i18n";
-import { rowsOf } from "@/lib/my-plans";
 import type { S } from "@/lib/plan-text";
 import type { Programme } from "@/lib/programme";
 import type { WhenWords } from "@/lib/when";
@@ -20,7 +19,7 @@ const StillHere = dynamic(() => import("./browser-plans").then((m) => m.StillHer
 async function ask() {
   const [me, List] = await Promise.all([callTool("/api/v1/get_me"), load()]);
   if (me.status === 401) return "out";
-  return me.body?.plans && List ? { rows: rowsOf(me.body.plans), max: me.body.max_plans, List } : null;
+  return me.body?.plans && List ? { plans: me.body.plans, max: me.body.max_plans, List } : null;
 }
 
 export type PlansProps = {
@@ -52,8 +51,8 @@ export function MyPlans({ page, personal, ...props }: PlansProps & { page: Dict[
         {state !== "loading" && <StillHere s={props.s} w={props.w} locale={props.locale} programmes={props.programmes} />}
       </Frame>
     );
-  const { List, rows, max } = state.data;
-  return <List first={rows} max={max} {...props} />;
+  const { List, plans, max } = state.data;
+  return <List first={plans} max={max} {...props} />;
 }
 
 /** The page around the list: its title, and the card beside it. */
