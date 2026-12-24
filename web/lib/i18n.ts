@@ -16,6 +16,12 @@ export type ConnectClient = "claude" | "chatgpt" | "claudeCode" | "codex" | "cur
 export type ConnectStep = { title: string; text?: string; code?: true };
 export type ConnectSteps = { add: ConnectStep[]; open?: ConnectStep; signIn: ConnectStep; ask: ConnectStep };
 
+/** For components/signed-out.tsx: part of the words of each page that calls the api for a signed-in student. */
+const SIGNED_OUT = {
+  en: { signedOutNow: "You are signed out.", signInAgain: "Sign in again" },
+  da: { signedOutNow: "Du er logget ud.", signInAgain: "Log ind igen" },
+};
+
 const en = {
   htmlLang: "en",
   skip: "Skip to content",
@@ -1144,6 +1150,7 @@ const en = {
     },
     // The planner's windows (new frame): client strings like `client`, handed on as `w`.
     windows: {
+      ...SIGNED_OUT.en,
       close: "Close",
       cancel: "Cancel",
       undo: "Undo",
@@ -1406,6 +1413,7 @@ const en = {
       unavailableText: "They are safe in your account. Try again in a moment.",
     },
     client: {
+      ...SIGNED_OUT.en,
       open: "Open",
       share: "Share",
       more: "More for {name}",
@@ -1457,6 +1465,7 @@ const en = {
     },
     // One request (components/approval-card.tsx), also in the assistant. Client strings: `{x}` is filled in there.
     card: {
+      ...SIGNED_OUT.en,
       delete: "Delete “{title}”",
       edit: "Change the text of “{title}”",
       // Old requests from when plans could be public. The server refuses them and says why.
@@ -1482,7 +1491,6 @@ const en = {
       reauthDelete: "Sign in again to delete the plan",
       reauthApprove: "Sign in again to approve this",
       reauthText: "Your last sign-in was more than 10 minutes ago, so we check that it is you. You come back to this request. Nothing has changed yet.",
-      signInAgain: "Sign in again",
     },
   },
   account: {
@@ -1494,6 +1502,7 @@ const en = {
     deleted: "Your account is deleted.", // on Home, after deleting it
     // Client strings: `{x}` is filled in by app/(site)/account/*.tsx.
     client: {
+      ...SIGNED_OUT.en,
       profile: "Profile",
       displayName: "Display name",
       displayNameHelp: "Shown in your menu, not in a link to a plan. You can leave it empty.",
@@ -1548,7 +1557,6 @@ const en = {
       stored: "I stored it",
       reauthTitle: "Sign in again to make a token",
       reauthText: "A token works like a password, so we check that it is you. Your last sign-in was more than 10 minutes ago. You come back to this page.",
-      signInAgain: "Sign in again",
       more: "More",
       approvals: "Approvals",
       approvalsText: "Plans your assistants asked to delete.",
@@ -1956,6 +1964,7 @@ const en = {
       ] as Section[],
       // The rows under "Your account" and the window that deletes it (account-island-body.tsx). Plain strings: `{x}` is filled in there.
       account: {
+        ...SIGNED_OUT.en,
         signIn: "Download or delete your data",
         exportTitle: "Download my data",
         exportText: "Everything we keep about you, in one file, without the tokens.",
@@ -1976,7 +1985,6 @@ const en = {
         holdHint: "Press and hold to delete your account. This can’t be undone.",
         deleting: "Deleting…",
         reauth: "To delete your account you must have signed in within the last 10 minutes.",
-        reauthLink: "Sign in again",
         failed: "Your account could not be deleted. Load the page again and try once more.",
       },
     },
@@ -3113,6 +3121,7 @@ const da: Words = {
       startFromThis: "Start ud fra denne",
     },
     windows: {
+      ...SIGNED_OUT.da,
       close: "Luk",
       cancel: "Annuller",
       undo: "Fortryd",
@@ -3372,6 +3381,7 @@ const da: Words = {
       unavailableText: "De ligger trygt på din konto. Prøv igen om lidt.",
     },
     client: {
+      ...SIGNED_OUT.da,
       open: "Åbn",
       share: "Del",
       more: "Mere om {name}",
@@ -3422,6 +3432,7 @@ const da: Words = {
       notOpenText: "Den er besvaret eller udløbet.",
     },
     card: {
+      ...SIGNED_OUT.da,
       delete: "Slet “{title}”",
       edit: "Ændr teksten i “{title}”",
       publish: "Offentliggør “{title}”",
@@ -3446,7 +3457,6 @@ const da: Words = {
       reauthDelete: "Log ind igen for at slette planen",
       reauthApprove: "Log ind igen for at godkende",
       reauthText: "Det er mere end 10 minutter siden, du loggede ind, så vi tjekker, at det er dig. Du kommer tilbage til denne anmodning. Intet er ændret endnu.",
-      signInAgain: "Log ind igen",
     },
   },
   account: {
@@ -3457,6 +3467,7 @@ const da: Words = {
     unavailableText: "Intet er gået tabt. Prøv igen om et øjeblik.",
     deleted: "Din konto er slettet.",
     client: {
+      ...SIGNED_OUT.da,
       profile: "Profil",
       displayName: "Visningsnavn",
       displayNameHelp: "Vises i din menu, ikke i et link til en plan. Du kan lade feltet være tomt.",
@@ -3511,7 +3522,6 @@ const da: Words = {
       stored: "Jeg har gemt den",
       reauthTitle: "Log ind igen for at lave en nøgle",
       reauthText: "En nøgle virker som en adgangskode, så vi tjekker, at det er dig. Det er mere end 10 minutter siden, du loggede ind. Du kommer tilbage til denne side.",
-      signInAgain: "Log ind igen",
       more: "Mere",
       approvals: "Godkendelser",
       approvalsText: "Planer, dine assistenter har bedt om at slette.",
@@ -3911,6 +3921,7 @@ const da: Words = {
         { id: "questions", title: "Spørgsmål", paras: ["Spørg på GitHub, eller tal med et medlem af Turing Council."], link: ["https://github.com/Turing-Council/dtu-compass/issues", "Spørg på GitHub"] },
       ],
       account: {
+        ...SIGNED_OUT.da,
         signIn: "Hent eller slet dine data",
         exportTitle: "Hent mine data",
         exportText: "Alt, hvad vi gemmer om dig, i én fil, uden nøglerne.",
@@ -3931,7 +3942,6 @@ const da: Words = {
         holdHint: "Tryk og hold for at slette din konto. Det kan ikke fortrydes.",
         deleting: "Sletter…",
         reauth: "For at slette din konto skal du have logget ind inden for de sidste 10 minutter.",
-        reauthLink: "Log ind igen",
         failed: "Din konto kunne ikke slettes. Hent siden igen, og prøv en gang til.",
       },
     },

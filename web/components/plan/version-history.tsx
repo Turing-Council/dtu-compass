@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageCircle, Pencil } from "lucide-react";
+import type { ReactNode } from "react";
 import { Banner } from "@/components/banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,13 +19,15 @@ export type VersionHistoryProps = WindowProps & {
   name: string;
   /** Newest first (lib/plan-history.ts `localVersions`, `accountVersions`); null while they load, "failed" when they can't. */
   versions: VersionRow[] | "failed" | null;
+  /** Why they can't, when trying again would not help. */
+  failed?: ReactNode;
   onRetry?: () => void;
   /** "Go back to this": makes that version the newest one, so nothing is lost. `when`: its time in words. */
   onGoBack: (row: VersionRow, when: string) => void;
 };
 
 /** "Version history" (PLAN-10): what was changed, when and by whom, and a way back. */
-export function VersionHistory({ s, locale, name, versions, onRetry, onGoBack, ...props }: VersionHistoryProps) {
+export function VersionHistory({ s, locale, name, versions, failed, onRetry, onGoBack, ...props }: VersionHistoryProps) {
   const now = new Date().getTime();
   return (
     <Window kind="drawer" {...props} title={s.historyTitle} text={fill(s.historyText, { name })} closeLabel={s.close} contentClassName="gap-0">
@@ -36,8 +39,9 @@ export function VersionHistory({ s, locale, name, versions, onRetry, onGoBack, .
         <Banner
           tone="problem"
           role="alert"
-          title={s.historyFailed}
+          title={failed ?? s.historyFailed}
           action={
+            !failed &&
             onRetry && (
               <button type="button" onClick={onRetry} className="hit-pad font-semibold underline underline-offset-4">
                 {s.tryAgain}

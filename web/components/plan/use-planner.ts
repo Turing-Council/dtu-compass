@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/toast";
-import { canRedo, canUndo, commit, current, type LocalPlan, MAX_PLANS, type Plan, planChoices, redo, type Store, undo } from "@/lib/plan";
+import { canRedo, canUndo, commit, current, type Kept, type LocalPlan, MAX_PLANS, type Plan, planChoices, redo, type Store, undo } from "@/lib/plan";
 import type { Change } from "@/lib/plan-changes";
 import type { Check } from "@/lib/plan-checks";
 import { type S, type StoreFlags, type Sync, termIn, termName } from "@/lib/plan-text";
@@ -63,7 +63,7 @@ export type PlannerState = {
   addPlan: ReturnType<typeof useAddPlan>["addPlan"];
   claimTitle: () => boolean;
   /** Deletes the open plan, wherever it is stored. False when it is still there. */
-  deletePlan: () => Promise<boolean>;
+  deletePlan: () => Promise<Kept>;
   // Saving. `online`: a number that goes up when the browser is back online. `local`: deleting one that is not open.
   store: Store;
   flags: StoreFlags;

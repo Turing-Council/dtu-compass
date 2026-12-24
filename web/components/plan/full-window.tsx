@@ -7,11 +7,13 @@ import { FullList } from "./full-list";
 import type { WindowProps } from "./panel-window";
 import { usePlannerState } from "./planner-context";
 import { usePlanActions } from "./use-plan-actions";
+import { useSignedOut } from "./use-signed-out";
 
 /** "You already have 5 plans": `onRoom` goes on with what was started, once there is room for one more. */
 export default function FullWindow({ onRoom, ...props }: WindowProps & { onRoom: () => void }) {
   const { w, locale, store, info, programmes, account, active, max, full, choices } = usePlannerState();
   const { deleteOne } = usePlanActions();
+  const signedOut = useSignedOut();
   const [gone, setGone] = useState(false);
   const goOn = useEffectEvent(onRoom);
   useEffect(() => {
@@ -34,8 +36,9 @@ export default function FullWindow({ onRoom, ...props }: WindowProps & { onRoom:
       max={max}
       where={account ? "account" : "browser"}
       onDelete={async (key) => {
-        if (await deleteOne(key)) setGone(true);
-        else toast({ kind: "problem", text: w.deleteFailed });
+        const deleted = await deleteOne(key);
+        if (deleted === true) setGone(true);
+        else toast({ kind: "problem", text: deleted === "signedOut" ? signedOut() : w.deleteFailed });
       }}
     />
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { PAGE_BODY } from "@/components/page-body";
 import { PageHead } from "@/components/page-head";
 import type { SignalKind } from "@/components/signal";
@@ -15,10 +15,10 @@ import { CheckRow } from "./check-row";
 export type PreviewRow = { kind: SignalKind; title: string; text?: string };
 
 /**
- * "Is this your plan?" (ACC-01): what was read, before anything is saved. `rows`: what to look at, the worst first; `note`:
+ * "Is this your plan?" (ACC-01): what was read, before anything is saved. `rows`: what to look at, the worst first; `failed`: why it could not be added; `note`:
  * the check still runs or can't. `s`: t.plan.windows. The title takes the focus, because the form is gone.
  */
-export function ImportPreview({ s, locale, back, plan, info, rows, note, adding, failed, onAdd, onCancel }: { s: S; locale: Locale; back: string; plan: Plan; info: Info; rows: PreviewRow[]; note: string | null; adding: boolean; failed: boolean; onAdd: () => void; onCancel: () => void }) {
+export function ImportPreview({ s, locale, back, plan, info, rows, note, adding, failed, onAdd, onCancel }: { s: S; locale: Locale; back: string; plan: Plan; info: Info; rows: PreviewRow[]; note: string | null; adding: boolean; failed: ReactNode; onAdd: () => void; onCancel: () => void }) {
   const title = useRef<HTMLSpanElement>(null);
   useEffect(() => title.current?.focus(), []);
   const ects = planEcts(plan, info);
@@ -71,7 +71,7 @@ export function ImportPreview({ s, locale, back, plan, info, rows, note, adding,
           </Button>
         </div>
         <p role="alert" className="text-detail text-bad-text empty:hidden">
-          {failed ? s.notAdded : ""}
+          {failed}
         </p>
       </div>
     </div>

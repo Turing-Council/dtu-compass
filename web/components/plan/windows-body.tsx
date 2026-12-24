@@ -22,6 +22,7 @@ import { SharePanel } from "./share-panel";
 import { useAnswer } from "./use-answer";
 import { useConnected } from "./use-connected";
 import { usePlanActions } from "./use-plan-actions";
+import { useSignedOut } from "./use-signed-out";
 import { VersionHistory } from "./version-history";
 import type { PlanWindow } from "./windows";
 
@@ -132,10 +133,12 @@ function Calendar(props: OfPlan & { term?: string }) {
 
 function Versions({ plan, ...props }: OfPlan) {
   const { w, locale, active, account, apply } = usePlannerState();
+  const signedOut = useSignedOut();
   const open = account?.open;
   // An account plan's versions are the account's: also those of another day, and an assistant's.
-  const { last, again } = useAnswer<VersionRow[]>(open ? `${open.a.id} ${open.a.version}` : null, async () => {
+  const { last, again } = useAnswer<VersionRow[] | "signedOut">(open ? `${open.a.id} ${open.a.version}` : null, async () => {
     const r = await call("/api/v1/get_plan", { plan_id: open!.a.id, history: true });
+    if (r.status === 401) return "signedOut";
     return r.status === 200 ? accountVersions(w, r.body?.history, open!.a.version, locale) : { error: "unavailable" };
   });
   const versions = open ? (isFailed(last) ? "failed" : last) : active ? localVersions(w, active, locale) : [];
@@ -143,7 +146,7 @@ function Versions({ plan, ...props }: OfPlan) {
   async function restoreInAccount(id: string, version: number, seen: number): Promise<number | null> {
     const r = await call("/api/v1/restore_plan_version", { plan_id: id, version, expect_version: seen });
     if (r.status !== 200 || !Number.isInteger(r.body?.version)) {
-      toast({ kind: "problem", text: w.restoreFailed });
+      toast({ kind: "problem", text: r.status === 401 ? signedOut() : w.restoreFailed });
       return null;
     }
     await account?.load(id, undefined, true); // as a reload: this window stays
@@ -159,11 +162,12 @@ function Versions({ plan, ...props }: OfPlan) {
     const made = await restoreInAccount(id, Number(row.id), version);
     if (made !== null) toast({ kind: "done", text, action: { label: w.undo, onClick: () => void restoreInAccount(id, version, made) } });
   }
-  return <VersionHistory {...props} s={w} locale={locale} name={plan.title || w.untitled} versions={versions} onRetry={again} onGoBack={(row, when) => void goBack(row, when)} />;
+  return <VersionHistory {...props} s={w} locale={locale} name={plan.title || w.untitled} versions={versions === "signedOut" ? "failed" : versions} failed={versions === "signedOut" ? signedOut() : undefined} onRetry={again} onGoBack={(row, when) => void goBack(row, when)} />;
 }
 
 function Delete({ plan, ...props }: OfPlan) {
   const { w, account, deletePlan, windowFocus } = usePlannerState();
+  const signedOut = useSignedOut();
   // The last plan is gone: its name is no longer there, the first visit's title is.
   const focus = () => {
     const to = windowFocus();
@@ -180,7 +184,7 @@ function Delete({ plan, ...props }: OfPlan) {
       where={where}
       onDelete={async () => {
         const gone = await deletePlan();
-        toast(gone ? { kind: "done", text: fill(w.deleted, { name }) } : { kind: "problem", text: w.deleteFailed });
+        toast(gone === true ? { kind: "done", text: fill(w.deleted, { name }) } : { kind: "problem", text: gone === "signedOut" ? signedOut() : w.deleteFailed });
       }}
     />
   );

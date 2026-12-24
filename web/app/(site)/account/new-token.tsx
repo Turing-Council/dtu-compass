@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CodeBox } from "@/components/code-box";
 import { SignInAgain } from "@/components/sign-in-again";
+import { SignedOut } from "@/components/signed-out";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Window, WindowFooter } from "@/components/ui/dialog";
@@ -26,7 +27,7 @@ export default function NewToken({ start, s, max, onMade, finalFocus }: { start:
   const [scopes, setScopes] = useState<readonly Scope[]>(["plans:read"]);
   const [tried, setTried] = useState(false);
   const [making, setMaking] = useState(false);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<ReactNode>(null);
   const [made, setMade] = useState<{ row: Token; token: string } | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const first = useRef<HTMLInputElement>(null);
@@ -58,7 +59,7 @@ export default function NewToken({ start, s, max, onMade, finalFocus }: { start:
     if (nameError) return field.current?.focus();
     if (!scopes.length) return first.current?.focus();
     setMaking(true);
-    setProblem("");
+    setProblem(null);
     const r = await callTool("/api/v1/create_personal_token", { name: name.trim(), scopes });
     setMaking(false);
     if (r.body) {
@@ -66,6 +67,7 @@ export default function NewToken({ start, s, max, onMade, finalFocus }: { start:
       setMade({ row, token });
       onMade(row);
     } else if (r.code === "recent_sign_in_required") setReauth(true);
+    else if (r.status === 401) setProblem(<SignedOut s={s} />);
     else setProblem(r.code === "too_many_tokens" ? fill(s.max, { n: max }) : r.code === "token_rate_limited" ? s.perDay : s.failed);
   }
 

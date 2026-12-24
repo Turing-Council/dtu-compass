@@ -277,7 +277,7 @@ test("thesis: kept by storage, undo, JSON, links and the account; an invalid one
   assert.equal(timeline(p, ["2027-autumn"]).at(-1), "2029-spring"); // its term is drawn
 
   const sent = [];
-  await importToAccount(newLocal(p, "a", "new", 0), "Mine", async (path, body) => (sent.push(body), { plan_id: ACCT }));
+  await importToAccount(newLocal(p, "a", "new", 0), "Mine", async (path, body) => (sent.push(body), { status: 200, body: { plan_id: ACCT } }));
   assert.deepEqual(sent[0].from_plan_json.thesis, THESIS);
   assert.deepEqual(fromAccount({ ...getPlan(), thesis: THESIS }, new Date()).plan.thesis, THESIS);
   assert.equal("thesis" in fromAccount({ ...getPlan(), thesis: null }, new Date()).plan, false);
@@ -315,8 +315,8 @@ test("account import: a failed grades call keeps the account plan's id, and the 
   let editOk = false;
   const post = async (path, body) => {
     sent.push([path, body]);
-    if (path === "/api/v1/create_plan") return { plan_id: "00000000-0000-4000-8000-0000000000c1" };
-    return editOk ? { version: 2 } : null;
+    if (path === "/api/v1/create_plan") return { status: 200, body: { plan_id: "00000000-0000-4000-8000-0000000000c1" } };
+    return editOk ? { status: 200, body: { version: 2 } } : { status: 500, body: null };
   };
   assert.deepEqual(await importToAccount(local, "Mine", post), { accountId: "00000000-0000-4000-8000-0000000000c1", done: false });
   assert.ok(!JSON.stringify(sent[0][1]).includes("grade"));
@@ -328,7 +328,10 @@ test("account import: a failed grades call keeps the account plan's id, and the 
   const { store } = parseStore(JSON.stringify({ v: 1, active: "a", plans: [linked, { ...local, id: "b", account_id: "x'); drop" }] }));
   assert.deepEqual(store.plans.map((p) => p.account_id), ["00000000-0000-4000-8000-0000000000c1", undefined]);
   // create_plan failing: nothing exists yet, nothing to keep
-  assert.deepEqual(await importToAccount(local, "Mine", async () => null), { accountId: null, done: false });
+  assert.deepEqual(await importToAccount(local, "Mine", async () => ({ status: 500, body: null })), { accountId: null, done: false });
+  // the session ended meanwhile: it says so, because trying again can't work
+  assert.deepEqual(await importToAccount(local, "Mine", async () => ({ status: 401, body: null })), { accountId: null, done: "signedOut" });
+  assert.deepEqual(await importToAccount(linked, "Mine", async () => ({ status: 401, body: null })), { accountId: linked.account_id, done: "signedOut" });
 });
 
 const ACCT = "00000000-0000-4000-8000-0000000000c1";
@@ -426,7 +429,7 @@ test("limits as the api's: spans up to 6, targets up to 100, item ids up to 32; 
   assert.deepEqual(p.items.map((i) => [i.item_id, i.span_periods]), [["x".repeat(32), undefined], ["i2", 6]]);
   assert.equal(cleanPlan({ ...p, ects_target: 101 }).ects_target, 30);
   const sent = [];
-  await importToAccount(newLocal({ ...plan(), ects_target: 22.5 }, "a", "new", 0), "Mine", async (path, body) => (sent.push(body), { plan_id: ACCT }));
+  await importToAccount(newLocal({ ...plan(), ects_target: 22.5 }, "a", "new", 0), "Mine", async (path, body) => (sent.push(body), { status: 200, body: { plan_id: ACCT } }));
   assert.equal(sent[0].from_plan_json.ects_target, 23);
 });
 

@@ -5,7 +5,9 @@ import { ApprovalCard, type ApprovalStrings } from "@/components/approval-card";
 import { Banner } from "@/components/banner";
 import { EmptyState } from "@/components/empty-state";
 import { NotLoaded, type PersonalStrings, usePersonal } from "@/components/personal";
+import { SignedOut } from "@/components/signed-out";
 import { Skeleton } from "@/components/skeleton";
+import { toast } from "@/components/toast";
 import { type Approval, withNew } from "@/lib/approval";
 import { callTool } from "@/lib/call-tool";
 import type { Dict } from "@/lib/i18n";
@@ -37,10 +39,11 @@ function Requests({ s, card, locale, path, focus, first }: Omit<Props, "personal
   const [shown, setShown] = useState(() => [...first].sort((a, b) => Number(b.approval_id === focus) - Number(a.approval_id === focus)));
   const again = useCallback(async () => {
     const now = await openRequests();
-    if (!Array.isArray(now)) return; // what is on the page stays; an answer says it when the session ended
+    if (now === "out") toast({ kind: "problem", text: <SignedOut s={card} /> });
+    if (!Array.isArray(now)) return; // what is on the page stays
     setOpen(now);
     setShown((cards) => withNew(cards, now));
-  }, []);
+  }, [card]);
   // Back from the chat: a request may be new, or answered there.
   useEffect(() => {
     const look = () => document.visibilityState === "visible" && void again();

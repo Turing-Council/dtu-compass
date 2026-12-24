@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssistantEvent } from "@/components/assistant-launcher";
 import { undoTarget } from "@/lib/assistant";
 import { askedPlan, firstPlan } from "@/lib/my-plans";
-import { type AccountPlan, accountOps, current, fromAccount, loadStore, type LocalPlan, newLocal, saveToAccount } from "@/lib/plan";
+import { type AccountPlan, accountOps, current, fromAccount, type Kept, loadStore, type LocalPlan, newLocal, saveToAccount } from "@/lib/plan";
 import type { S, Sync, SyncState } from "@/lib/plan-text";
 import { type Account, call, readMe } from "./api";
 import { browserStorage } from "./storage";
@@ -51,7 +51,7 @@ export function useAccountPlans({ s, mode, online, say, onOpened }: { s: S; mode
     async (id: string, note?: SyncState, reload = !!note) => {
       const r = await call("/api/v1/get_plan", { plan_id: id, history: true });
       const a = r.status === 200 ? fromAccount(r.body, new Date()) : null;
-      if (!a) return setSync({ id: null, state: "unavailable" });
+      if (!a) return setSync({ id: null, state: r.status === 401 ? "signedOut" : "unavailable" });
       const fresh = { a, local: newLocal(a.plan, a.id, s.fromAccount, Date.now()) };
       setOpen((o) => (reload && o?.a.id !== id ? o : fresh));
       setSync(note ? { id, state: note } : null);
@@ -149,10 +149,11 @@ export function useAccountPlans({ s, mode, online, say, onOpened }: { s: S; mode
   const update = (fn: (p: LocalPlan) => LocalPlan) => setOpen((o) => o && { ...o, local: fn(o.local) });
   const close = () => setOpen(null);
 
-  /** Deletes the open account plan (delete_plan: the owner's own web call applies at once) and opens the next one. False when it is still there. */
-  async function remove(): Promise<boolean> {
+  /** Deletes the open account plan (delete_plan: the owner's own web call applies at once) and opens the next one. False when it is still there, "signedOut" when the session ended. */
+  async function remove(): Promise<Kept> {
     if (!open) return false;
     const r = await call("/api/v1/delete_plan", { plan_id: open.a.id });
+    if (r.status === 401) return "signedOut";
     if (r.status !== 200 && r.status !== 404) {
       setSync({ id: null, state: "unavailable" });
       return false;

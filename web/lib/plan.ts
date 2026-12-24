@@ -217,7 +217,8 @@ export const gradeOps = (plan: Plan) =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** A same-origin POST of a signed-in tool: its JSON answer, or null when it failed. */
-export type PostTool = (path: "/api/v1/create_plan" | "/api/v1/edit_plan", body: object) => Promise<Record<string, unknown> | null>;
+/** Whether a plan was kept in the account; "signedOut": the session ended, so trying again can't work. */
+export type Kept = boolean | "signedOut";
 
 /**
  * Imports a local plan into the signed-in account (PLAN-01): create_plan without grades, then the grades in one
@@ -227,18 +228,19 @@ export type PostTool = (path: "/api/v1/create_plan" | "/api/v1/edit_plan", body:
  * shortcut: a create_plan whose answer is lost still leaves the local plan without `account_id`, so a retry makes a
  * second account plan; an idempotency key on create_plan would close that.
  */
-export async function importToAccount(local: LocalPlan, title: string, post: PostTool): Promise<{ accountId: string | null; done: boolean }> {
+export async function importToAccount(local: LocalPlan, title: string, call: ToolCall): Promise<{ accountId: string | null; done: Kept }> {
   const plan = current(local);
   let accountId = local.account_id ?? null;
   if (!accountId) {
     // An account plan's target is whole ECTS (create_plan refuses 22.5).
-    const made = await post("/api/v1/create_plan", { title, from_plan_json: { ...stripGrades(plan), ects_target: Math.round(plan.ects_target) } });
-    if (typeof made?.plan_id !== "string") return { accountId: null, done: false };
-    accountId = made.plan_id;
+    const made = await call("/api/v1/create_plan", { title, from_plan_json: { ...stripGrades(plan), ects_target: Math.round(plan.ects_target) } });
+    if (made.status !== 200 || typeof made.body?.plan_id !== "string") return { accountId: null, done: made.status === 401 && "signedOut" };
+    accountId = made.body.plan_id;
   }
   const ops = gradeOps(plan);
-  const done = !ops.length || !!(await post("/api/v1/edit_plan", { plan_id: accountId, ops }));
-  return { accountId, done };
+  if (!ops.length) return { accountId, done: true };
+  const graded = await call("/api/v1/edit_plan", { plan_id: accountId, ops });
+  return { accountId, done: graded.status === 401 ? "signedOut" : graded.status === 200 };
 }
 
 // --- account plans in the planner (signed in; 02-architecture §3.2, §6) ------------------------

@@ -78,6 +78,24 @@ test("account: when saving fails the form says so above it and keeps what was ty
   await expect(name).toHaveValue("Grace");
 });
 
+test("account: when the session ended, each part says so and leads to signing in, not to trying again", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/account");
+  await expect(revoke(page)).toBeVisible();
+  await page.route(/\/api\/v1\/(update_display_name|list_personal_tokens|revoke_personal_token|create_personal_token)$/, (r) => r.fulfill({ status: 401, json: { code: "auth_required" } }));
+  const said = page.getByRole("alert").filter({ hasText: "You are signed out." });
+  await page.getByRole("textbox", { name: "Display name" }).fill("Grace");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(said).toHaveCount(1);
+  await expect(said.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Faccount");
+  await revoke(page).click();
+  await page.getByRole("button", { name: "Revoke token" }).click();
+  await expect(tokens(page).getByRole("alert")).toHaveText("You are signed out. Sign in again");
+  await tokens(page).getByRole("button", { name: "New token" }).click();
+  await expect(tokens(page).getByRole("alert")).toHaveText("You are signed out. Sign in again");
+  await expect(page.getByRole("dialog")).toHaveCount(0); // no form to fill in for nothing
+});
+
 test("account: the language changes at once, on the account and in this browser; the theme in this browser", async ({ page }) => {
   await signIn(page);
   const sent = await answer(page, "/api/v1/update_me", {});
