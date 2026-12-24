@@ -1,6 +1,8 @@
 // /compare?c=02105,01017 (PLAN-11). Pure (no framework imports), tested in tests/compare.test.mjs.
 
 export const MAX_COMPARE = 4;
+/** The localStorage key of the courses chosen to compare (also written by the search page's tray). */
+export const TRAY_KEY = "compare";
 // Same shape proxy.ts accepts for a course code.
 const CODE = /^[A-Z0-9]{1,10}$/;
 

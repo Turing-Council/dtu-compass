@@ -206,11 +206,12 @@ export function Answers({ terms, i18n, thresholds }: { terms: readonly Term[]; i
 export const answered = (terms: readonly Term[]) => Math.max(...QUESTIONS.map((q) => total(answersOf(terms, q))));
 
 /** "Average out of 5: learning 4.1, motivation 3.5, feedback 3.7." */
-export function Averages({ terms, i18n }: { terms: readonly Term[]; i18n: I18n }) {
+export function Averages({ terms, i18n, thresholds }: { terms: readonly Term[]; i18n: I18n; thresholds: Thresholds }) {
   const w = i18n.t.coursePage.averages;
   const known = QUESTIONS.flatMap((q) => {
-    const mean = averageAnswer(answersOf(terms, q));
-    return mean == null ? [] : [{ q, mean: fixed(mean, 1, i18n.tag) }];
+    const counts = answersOf(terms, q);
+    const mean = averageAnswer(counts);
+    return mean == null || total(counts) < thresholds.minShareN ? [] : [{ q, mean: fixed(mean, 1, i18n.tag) }];
   });
   if (known.length === 0) return null;
   return (

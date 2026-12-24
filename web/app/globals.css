@@ -482,7 +482,7 @@
 
 /* Phones: the planner's bottom bar sits where the assistant's dock button would; lift the dock above it. */
 #assistant-dock {
-  bottom: var(--tab-bar);
+  bottom: max(var(--tab-bar), var(--bottom-bar, 0px)); /* --bottom-bar: a page's own bar, or the compare bar */
 }
 @media (width < 48rem) {
   :root:has([data-plan-bar]) {

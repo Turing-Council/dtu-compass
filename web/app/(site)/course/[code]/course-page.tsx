@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { JsonLd } from "@/components/json-ld";
-import { CourseActions } from "@/components/course/course-actions";
+import { actionStrings } from "@/components/course/action-strings";
+import { CourseActions, CourseBottomBar } from "@/components/course/course-actions";
 import { CourseHead } from "@/components/course/course-head";
 import { type Others, othersFor, pick } from "@/components/course/course-info";
 import { CourseLinkCard } from "@/components/course/course-link-card";
@@ -12,6 +13,7 @@ import { OfficialTab } from "@/components/course/official";
 import { OverviewTab, SimilarCard, similarOnes } from "@/components/course/overview";
 import { codesOf, PrerequisitesTab, WhereItFits } from "@/components/course/prerequisites";
 import { ReportButton } from "@/components/course/report-button";
+import { AskIsland } from "./ask-island";
 import { AssistantIsland } from "./assistant-island";
 import { api, ApiError, type Course, getLimits, getThresholds, lookupCourse, type Recommendation } from "@/lib/api/client";
 import { yearText } from "@/lib/course";
@@ -82,7 +84,7 @@ export async function courseMetadata({ code, tab, year }: At): Promise<Metadata>
  */
 export async function CoursePage({ code, tab, year, term }: At & { term?: string }) {
   const i18n = await getI18n();
-  const { t, locale, href } = i18n;
+  const { t, locale, tag, href } = i18n;
   const similarCall = tab === "overview" ? similarTo(code) : null; // never rejects; runs beside the course lookup
   const c = await loadCourse(code, year);
   // The names of the other courses are a call of their own; on the overview they stream in (never rejects).
@@ -92,7 +94,13 @@ export async function CoursePage({ code, tab, year, term }: At & { term?: string
   const to = (x: CourseTab) => href(coursePath(c.code, x, older));
   const shared = { c, i18n, thresholds, limits };
   const name = title(c, locale);
-  const report = <ReportButton code={c.code} name={name} s={t.coursePage.report} />;
+  const report = <ReportButton code={c.code} name={name} s={t.coursePage.report} tag={tag} />;
+  const actions = {
+    course: { code: c.code, name, periods: c.offered_periods, overlaps: c.point_lock_codes, officialUrl: c.links.kurser_url, gone: c.discontinued },
+    s: actionStrings(i18n),
+    tag,
+    prefix: locale === "da" ? "/da" : "",
+  };
 
   let body: ReactNode;
   if (tab === "evaluations") body = <EvaluationsTab {...shared} term={term} base={to(tab)} />;
@@ -128,15 +136,16 @@ export async function CoursePage({ code, tab, year, term }: At & { term?: string
           ...(tab === "overview" ? [] : [{ name: t.coursePage.tabs[tab], path: coursePath(c.code, tab, older) }]),
         ])}
       />
-      <CourseHead c={c} tab={tab} year={older} i18n={i18n} actions={<CourseActions code={c.code} name={name} officialUrl={c.links.kurser_url} gone={c.discontinued} locale={locale} />} />
+      <CourseHead c={c} tab={tab} year={older} i18n={i18n} actions={<CourseActions {...actions} />} />
       <div className="relative flex-1">
         <div className="mx-auto grid w-full max-w-[calc(var(--container-content)+2*var(--gutter))] grid-cols-[minmax(0,1fr)] gap-6 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_18.5rem] lg:pt-7 lg:pb-18 xl:grid-cols-[minmax(0,1fr)_23.75rem]">
           <div className="flex min-w-0 flex-col gap-4 lg:gap-5">{body}</div>
-          <CourseFacts c={c} i18n={i18n} report={report} />
+          <CourseFacts c={c} i18n={i18n} report={report} ask={<AskIsland label={t.coursePage.ask} />} />
         </div>
         <TabSkeleton />
       </div>
       <AssistantIsland s={t.assistant} locale={locale} courseCode={c.code} />
+      {!c.discontinued && <CourseBottomBar {...actions} />}
     </article>
   );
 }

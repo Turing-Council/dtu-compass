@@ -145,8 +145,8 @@ function Part({ title, big, children }: { title: string; big?: boolean; children
   );
 }
 
-/** The card beside every tab, from 1024 px. `report` is the button that opens the report window. */
-export function CourseFacts({ c, i18n, report }: { c: Course; i18n: I18n; report: ReactNode }) {
+/** The card beside every tab, from 1024 px. `report` is the button that opens the report window, `ask` the one that opens the assistant (only for who has it). */
+export function CourseFacts({ c, i18n, report, ask }: { c: Course; i18n: I18n; report: ReactNode; ask: ReactNode }) {
   const w = i18n.t.coursePage;
   return (
     <aside aria-label={w.facts} className="self-start overflow-hidden rounded-xl border bg-card max-lg:hidden">
@@ -166,7 +166,10 @@ export function CourseFacts({ c, i18n, report }: { c: Course; i18n: I18n; report
       <Part title={w.sources}>
         <SourceLinks c={c} i18n={i18n} />
       </Part>
-      <div className="border-t px-6 py-4 text-detail text-muted-foreground">{report}</div>
+      <div className="border-t px-6 py-4 text-detail text-muted-foreground">
+        {report}
+        {ask}
+      </div>
     </aside>
   );
 }
