@@ -251,18 +251,6 @@ test.describe("courses like these", () => {
 });
 
 test.describe("the menu of a course", () => {
-  test("Add to plan… puts it in the plan in one press, and Undo takes it out", async ({ page }) => {
-    await hydrated(page, "/search?q=00105");
-    await press(page, "00105", "Add to plan…");
-    const items = () => page.evaluate(() => {
-      const plan = JSON.parse(localStorage.getItem("plans") ?? "{}").plans?.[0];
-      return plan?.versions[plan.cursor].plan.items.map((i: { code: string }) => i.code);
-    });
-    await expect.poll(items).toEqual(["00105"]);
-    await page.getByRole("button", { name: "Undo" }).click();
-    await expect.poll(items).toEqual([]);
-  });
-
   test("Compare: the bar stays after a reload, holds four, says each change, and opens /compare", async ({ page }) => {
     await hydrated(page, "/search");
     const codes = (await page.locator("[data-card-menu]").evaluateAll((all) => all.slice(0, 5).map((b) => b.getAttribute("data-card-menu")!)));

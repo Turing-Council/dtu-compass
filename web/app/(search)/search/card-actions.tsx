@@ -9,8 +9,8 @@ const links = () => document.querySelectorAll<HTMLElement>("#results [data-card-
 const title = () => document.getElementById("list-title");
 
 /** The corner of a card: the menu with everything you can do with a course, and the bookmark. */
-export function CardActions({ code, name, periods, official }: { code: string; name: string; periods: string[]; official: string }) {
-  const { s, menu, parts, state, change } = useLive();
+export function CardActions({ code, name, periods, gone, official }: { code: string; name: string; periods: string[]; gone: boolean; official: string }) {
+  const { menu, parts, state, change } = useLive();
   // The course that takes this place in the list gets the focus.
   const focus = (i: number) => (links()[Math.min(i, links().length - 1)] ?? title())?.focus({ preventScroll: true });
   const place = () => [...document.querySelectorAll<HTMLElement>("#results [data-card-menu]")].findIndex((b) => b.dataset.cardMenu === code);
@@ -33,7 +33,7 @@ export function CardActions({ code, name, periods, official }: { code: string; n
   return (
     <>
       <span data-js="" className="contents">
-        <CourseMenu code={code} title={name} periods={periods} official={official} s={menu} closeLabel={s.close} locale={parts.locale} base={parts.base} list={list} />
+        <CourseMenu code={code} title={name} periods={periods} gone={gone} official={official} s={menu} tag={parts.tag} base={parts.base} list={list} />
       </span>
       <SaveButton code={code} labels={parts} />
     </>

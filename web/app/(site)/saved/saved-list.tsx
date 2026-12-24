@@ -6,10 +6,9 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "@/components/banner";
 import { CompareTray } from "@/components/compare/compare-tray";
-import { Messages, say } from "@/components/compare/messages";
-import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
-import { usePlanCodes } from "@/components/compare/use-plan";
+import { say } from "@/components/compare/messages";
 import { storedTray, useTray, writeTray } from "@/components/compare/use-tray";
+import type { CourseMenuStrings } from "@/components/course-menu-strings";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/skeleton";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -27,8 +26,7 @@ import { SORT_BUTTON, type SortWords } from "./sort-button";
 type Props = {
   s: Dict["savedPage"];
   sorting: SortWords;
-  menuWords: Dict["courseMenu"];
-  pick: PickStrings;
+  menu: CourseMenuStrings;
   labels: CardContext["labels"];
   prefix: string;
   locale: Locale;
@@ -47,21 +45,17 @@ const never = () => () => {};
 const useInBrowser = () => useSyncExternalStore(never, () => true, () => false);
 
 const loadSortMenu = () => import("./menus").then((m) => ({ default: m.SortMenu }));
-const loadPlanPick = () => import("@/components/compare/plan-pick").then((m) => ({ default: m.PlanPick }));
 
-export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale, tag, head }: Props) {
+export function SavedList({ s, sorting, menu, labels, prefix, locale, tag, head }: Props) {
   const inBrowser = useInBrowser();
   const saved = useSaved();
   const tray = useTray();
-  const plan = usePlanCodes();
   const order = readSort(useSearchParams());
   const [cards, setCards] = useState<ReadonlyMap<string, SavedCard>>(new Map());
   const [unknown, setUnknown] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [said, setSaid] = useState("");
-  const [picking, setPicking] = useState<PlanCourse | null>(null);
-  const planPick = useLater(loadPlanPick);
   const sortMenu = useLater(loadSortMenu);
   const list = useRef<HTMLUListElement>(null);
   const before = useRef(saved);
@@ -131,11 +125,7 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
     setSaid(fill(countText(count, s.sorted, tag), { order: by.charAt(0).toLocaleLowerCase(tag) + by.slice(1) }));
   }
 
-  const addToPlan = (course: PlanCourse) => {
-    planPick.setOpen(true);
-    setPicking(course);
-  };
-  const context: CardContext = { s, words: menuWords, labels, prefix, tray, plan, onRemoved: remove, onNotSaved: notSaved, onCompare: compare, onAddToPlan: addToPlan };
+  const context: CardContext = { s, menu, labels, prefix, tag, tray, onRemoved: remove, onNotSaved: notSaved, onCompare: compare };
   const browse = (
     <Link href={`${prefix}/search`} className={buttonVariants()}>
       {s.browse}
@@ -266,9 +256,6 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
           onClear={() => void (writeTray([]) || notSaved())}
         />
       )}
-      {planPick.Part && <planPick.Part course={picking} onClose={() => setPicking(null)} s={pick} locale={locale} />}
-      {planPick.problem}
-      <Messages label={pick.messages} />
     </Cards>
   );
 }

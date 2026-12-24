@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRightIcon, BookmarkIcon, CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
+import { ArrowLeftRightIcon, BookmarkIcon, CheckIcon, EllipsisIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
@@ -9,9 +9,11 @@ import { BottomAction } from "@/components/bottom-action";
 import { useTray, writeTray } from "@/components/compare/use-tray";
 import type { TrayStrings } from "@/components/compare/compare-tray";
 import { useMedia, WIDE } from "@/components/motion/use-media";
+import { AddButton, quiet } from "@/components/plan/add-button";
 import type { AddCourse, AddStrings } from "@/components/plan/add-to-plan";
+import { activePlan, itemIn, useMyPlans } from "@/components/plan/use-my-plan";
 import { useLater } from "@/components/use-later";
-import { clearToast, toast } from "@/components/toast";
+import { toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useSaved } from "@/components/use-saved";
 import { addCompare } from "@/lib/compare";
@@ -19,7 +21,6 @@ import { fill } from "@/lib/format";
 import { setSavedHere } from "@/lib/saved";
 import type { MoreStrings } from "./more-sheet";
 import type { ReportStrings } from "./report-window";
-import { activePlan, itemIn, useMyPlans } from "./use-my-plan";
 
 // What you can do with a course: save it, compare it, add it to your plan. From 1024 px three buttons in the head; below,
 // icons in the top bar, a list behind "…", and "Add to plan" at the bottom. What they open is fetched when it is needed.
@@ -54,16 +55,6 @@ const loadReport = () => import("./report-window");
 // It has no button: when its file does not come, only the bar is missing.
 const CompareTray = dynamic(() => import("@/components/compare/compare-tray").then((m) => m.CompareTray).catch(() => () => null), { ssr: false });
 
-type Press = ReturnType<typeof useLater>["button"];
-/** The press takes the last message away, so that it does not lie on what opens. */
-const quiet = (button: Press): Press => ({
-  ...button,
-  onClick: (e) => {
-    clearToast();
-    button.onClick(e);
-  },
-});
-
 function useSave(code: string, s: ActionStrings) {
   const saved = useSaved().includes(code);
   const toggle = () => {
@@ -88,27 +79,7 @@ function useCompare(code: string, s: ActionStrings, prefix: string) {
 
 const icon = { "aria-hidden": true, strokeWidth: 1.75 } as const;
 
-function AddButton({ course, s, tag, prefix, look }: Props & { look: "head" | "bar" }) {
-  const inPlan = !!itemIn(activePlan(useMyPlans()), course.code);
-  const button = useRef<HTMLButtonElement>(null);
-  const add = useLater(loadAdd);
-  return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        aria-haspopup="dialog"
-        {...quiet(add.button)}
-        className={`${buttonVariants({ variant: inPlan ? "secondary" : "default", size: look === "bar" ? "lg" : "default" })} aria-expanded:outline-2 aria-expanded:outline-offset-2 aria-expanded:outline-ring`}
-      >
-        {inPlan ? <CheckIcon {...icon} /> : <PlusIcon {...icon} />}
-        {inPlan ? s.add.in : s.add.button}
-      </button>
-      {add.Part && <add.Part open={add.open} onOpenChange={add.setOpen} button={button} course={course} s={s.add} tag={tag} prefix={prefix} />}
-      {add.problem}
-    </>
-  );
-}
+const addLook = (size: "default" | "lg") => (inPlan: boolean) => `${buttonVariants({ variant: inPlan ? "secondary" : "default", size })} aria-expanded:outline-2 aria-expanded:outline-offset-2 aria-expanded:outline-ring`;
 
 /** The buttons in the head of the page, and what takes their place on a phone. */
 export function CourseActions(props: Props) {
@@ -128,7 +99,7 @@ export function CourseActions(props: Props) {
           {chosen ? <CheckIcon {...icon} /> : <ArrowLeftRightIcon {...icon} />}
           {chosen ? s.compared : s.compare}
         </button>
-        {!course.gone && <AddButton {...props} look="head" />}
+        {!course.gone && <AddButton course={course} s={s.add} tag={tag} prefix={prefix} className={addLook("default")} />}
       </div>
       {wide && tray.length > 0 && <CompareTray codes={tray} s={s.tray} prefix={prefix} tag={tag} onRemove={(code) => writeTray(tray.filter((c) => c !== code))} onClear={() => writeTray([])} />}
       <TopBar {...props} />
@@ -188,13 +159,13 @@ function TopBar({ course, s, tag, prefix }: Props) {
 }
 
 /** The one main action, at the bottom of a phone's screen in the place of the tab bar. The last thing in the page. */
-export function CourseBottomBar(props: Props) {
+export function CourseBottomBar({ course, s, tag, prefix }: Props) {
   const bar = useRef<HTMLDivElement>(null);
   useBottomBar(bar);
   return (
     <div ref={bar} data-page-bar="" className="sticky bottom-0 z-40 mt-auto lg:hidden print:hidden">
       <BottomAction>
-        <AddButton {...props} look="bar" />
+        <AddButton course={course} s={s.add} tag={tag} prefix={prefix} className={addLook("lg")} />
       </BottomAction>
     </div>
   );

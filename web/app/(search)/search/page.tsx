@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { courseMenuStrings } from "@/components/course-menu-strings";
 import { Banner } from "@/components/banner";
 import { Signal } from "@/components/signal";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -60,7 +61,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const { state, bad } = readKnownState(sp, info as Known);
   const { t, parts } = i18n;
   const f = t.find;
-  const base = { s: f, sorting: t.sorting, menu: t.courseMenu, parts, times: openTimes(info) };
+  const base = { s: f, sorting: t.sorting, menu: courseMenuStrings(i18n), parts, times: openTimes(info) };
 
   if (state.like) {
     const data = { ...base, groups: filterGroups(info, i18n), speech: speechOf(i18n, limits, null) };

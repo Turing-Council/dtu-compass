@@ -6,10 +6,9 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Banner } from "@/components/banner";
 import type { AddAt } from "@/components/compare/add-course";
-import { Messages } from "@/components/compare/messages";
-import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
-import { usePlanCodes } from "@/components/compare/use-plan";
 import { storedTray, writeTray } from "@/components/compare/use-tray";
+import { AddButton } from "@/components/plan/add-button";
+import type { AddStrings } from "@/components/plan/add-to-plan";
 import type { SearchStrings } from "@/components/search-panel";
 import { Skeleton } from "@/components/skeleton";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -19,7 +18,7 @@ import { useSaved } from "@/components/use-saved";
 import { addCompare, MAX_COMPARE, readTray } from "@/lib/compare";
 import { compareQuery, showCode, shownPair } from "@/lib/compare-view";
 import { countText, fill } from "@/lib/format";
-import type { Dict, Locale } from "@/lib/i18n";
+import type { Dict } from "@/lib/i18n";
 import { savedRows } from "./actions";
 import type { Group } from "./model";
 import { AddToCompare } from "./row-add";
@@ -41,7 +40,7 @@ export type Comparison = {
 };
 
 /** `head`: the page's title, drawn on the server. */
-type Props = Comparison & { head: ReactNode; s: Dict["compare"]; search: SearchStrings; pick: PickStrings; prefix: string; locale: Locale; tag: string };
+type Props = Comparison & { head: ReactNode; s: Dict["compare"]; search: SearchStrings; plan: AddStrings; prefix: string; tag: string };
 
 const never = () => () => {};
 /** False on the server and in the first render: the tray and the saved courses are in the browser. */
@@ -57,19 +56,15 @@ const NARROW_BUTTON = "max-[22.5rem]:px-2 max-[22.5rem]:[&_svg]:hidden";
 const TEXT_ACTION = "hit-pad inline-flex items-center gap-1.5 text-button text-link underline-offset-4 hover:underline";
 
 const loadAddCourse = () => import("@/components/compare/add-course").then((m) => ({ default: m.AddCourse }));
-const loadPlanPick = () => import("@/components/compare/plan-pick").then((m) => ({ default: m.PlanPick }));
 
-export function CompareView({ head, heads, groups, inShort, overlaps, unknown, tooMany, differs: asked, s, search, pick, prefix, locale, tag }: Props) {
+export function CompareView({ head, heads, groups, inShort, overlaps, unknown, tooMany, differs: asked, s, search, plan, prefix, tag }: Props) {
   const router = useRouter();
   const inBrowser = useInBrowser();
-  const plan = usePlanCodes();
   const addCourse = useLater(loadAddCourse);
-  const planPick = useLater(loadPlanPick);
   const codes = heads.map((h) => h.code);
   const [differs, setDiffers] = useState(asked);
   const [wanted, setWanted] = useState<string[]>([]);
   const [adding, setAdding] = useState<AddAt | null>(null);
-  const [planning, setPlanning] = useState<PlanCourse | null>(null);
   const [dismissed, setDismissed] = useState("");
   const [copied, setCopied] = useState(false);
   const [said, setSaid] = useState("");
@@ -263,20 +258,7 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
                       {h.title}
                     </Link>
                   </div>
-                  {plan.has(h.code) ? (
-                    <Link href={`${prefix}/plan`} aria-label={`${s.inPlan}: ${h.code}`} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
-                      <CheckIcon aria-hidden strokeWidth={1.75} />
-                      {s.inPlan}
-                    </Link>
-                  ) : h.stopped ? null : (
-                    <button type="button" aria-haspopup="dialog" aria-label={`${s.addToPlan}: ${h.code}`} {...planPick.soon} onClick={() => {
-                      planPick.setOpen(true);
-                      setPlanning({ code: h.code, periods: h.periods });
-                    }} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
-                      <PlusIcon aria-hidden strokeWidth={1.75} />
-                      {s.addToPlan}
-                    </button>
-                  )}
+                  <AddButton course={h} s={plan} tag={tag} prefix={prefix} gone={h.stopped} named className={() => `${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`} />
                 </div>
               ))}
               {Array.from({ length: MAX_COMPARE - codes.length }, (_, i) => (
@@ -342,9 +324,6 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
       </p>
       {addCourse.Part && <addCourse.Part at={adding} onClose={() => setAdding(null)} pick={{ has: codes, onPick: add, all: true }} s={search} prefix={prefix} closeLabel={s.close} />}
       {addCourse.problem}
-      {planPick.Part && <planPick.Part course={planning} onClose={() => setPlanning(null)} s={pick} locale={locale} />}
-      {planPick.problem}
-      <Messages label={pick.messages} />
     </div>
   );
 }

@@ -101,16 +101,6 @@ test.describe("computer", () => {
     await expect(page).toHaveURL(/c=00101/);
   });
 
-  test("a course goes into the plan from its column", async ({ page }) => {
-    await open(page, "/compare?c=00105,00101");
-    await main(page).getByRole("button", { name: "Add to plan: 00105" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add 00105 to your plan" });
-    await dialog.getByRole("button", { name: /20\d\d/ }).first().click();
-    await expect(dialog).toHaveCount(0);
-    await expect(main(page).getByRole("link", { name: "In your plan: 00105" })).toHaveAttribute("href", "/plan");
-    expect(await page.evaluate(() => localStorage.getItem("plans"))).toContain("00105");
-  });
-
   test("Danish", async ({ page }) => {
     await open(page, "/da/compare?c=00105,00101");
     await expect(page.getByRole("heading", { level: 1, name: "Sammenlign kurser" })).toBeVisible();

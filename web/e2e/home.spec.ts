@@ -221,11 +221,6 @@ test("sort and course menu: real addresses, and a saved course stays saved after
   await page.keyboard.press("Escape");
   const first = cards(page).first();
   await first.getByRole("button", { name: /^More for/ }).click();
-  await page.getByRole("menuitem", { name: "Add to plan…" }).click();
-  const planned = () => page.evaluate(() => JSON.parse(localStorage.getItem("plans") ?? "{}").plans?.length ?? 0);
-  await expect.poll(planned).toBe(1);
-  await expect(page.getByText(/ is in My plan, /)).toBeVisible();
-  await first.getByRole("button", { name: /^More for/ }).click();
   await expect(page.getByRole("menuitem", { name: "Open on kurser.dtu.dk" })).toHaveAttribute("target", "_blank");
   await page.getByRole("menuitem", { name: "Save", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveCount(0);

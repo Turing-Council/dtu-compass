@@ -69,7 +69,7 @@ test.describe("computer", () => {
     expect(await stored(page)).toBe('["00105"]');
   });
 
-  test("a card's menu: compare fills the tray, the plan gets the course, a report starts on the course page", async ({ page }) => {
+  test("a card's menu: compare fills the tray, and removing can be undone", async ({ page }) => {
     await saved(page, ["00105", "00101"]);
     await open(page);
     const menu = async (code: string, item: string) => {
@@ -82,16 +82,16 @@ test.describe("computer", () => {
     await expect(tray.getByRole("link", { name: "Compare 2 courses" })).toHaveAttribute("href", "/compare?c=00105,00101");
     await expect(main(page).getByText("Chosen")).toHaveCount(2);
 
-    await menu("00105", "Add to plan…");
-    await page.getByRole("dialog", { name: "Add 00105 to your plan" }).getByRole("button", { name: /20\d\d/ }).first().click();
-    await tray.getByRole("button", { name: "Empty the compare list" }).click(); // "Chosen" goes first on a card
-    await expect(tray).toHaveCount(0);
-    await expect(main(page).getByText("In plan")).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem("plans"))).toContain("00105");
+    await main(page).getByRole("button", { name: "More for 00105" }).click();
+    await page.getByRole("menuitemradio", { name: "In the compare bar" }).click(); // a second press takes it out
+    await expect(tray.getByRole("link", { name: "Compare 1 course" })).toBeVisible();
+    await menu("00101", "Remove from saved");
+    await expect(titles(page)).toHaveText([ALGORITHMS]);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(titles(page)).toHaveText([ALGORITHMS, PROGRAMMING]);
 
     await main(page).getByRole("button", { name: "More for 00105" }).click();
     await expect(page.getByRole("menuitem", { name: /^Open on kurser\.dtu\.dk/ })).toHaveAttribute("href", "https://kurser.dtu.dk/course/2026-2027/00105");
-    await expect(page.getByRole("menuitem", { name: "Report a problem" })).toHaveAttribute("href", "/course/00105#report");
   });
 
   test("a course saved in another tab arrives", async ({ page, context }) => {

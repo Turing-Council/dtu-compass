@@ -2,8 +2,8 @@
 // before you add; the planner's own check (validate_plan) has the last word. Pure: no framework, no clock.
 import { HALVES } from "./format.ts";
 import { addTerms, current, defaultStart, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, type Store, undo } from "./plan.ts";
-import { type Info, itemTerms, semesterEcts, semesterGroups, summary } from "./plan-view.ts";
-import { weekGrid } from "./plan-week.ts";
+import { type Info, itemTerms, semesterEcts, summary } from "./plan-view.ts";
+import { clashIn } from "./plan-week.ts";
 
 /** `fits`/`over`: the semester's ECTS with the course in it. `adds`: the plan gets one semester longer. `clash`: `at` is a slot's time, or null for a 3-week period. */
 export type Effect = { kind: "fits" | "over"; ects: number; goal: number } | { kind: "adds" } | { kind: "clash"; code: string; at: string | null };
@@ -29,21 +29,9 @@ export function effectOf(local: LocalPlan, code: string, term: string, info: Inf
   const plan = current(local);
   const item: Item = { item_id: newItemId(plan), code, start_term: term, status: "planned" };
   const after: Plan = { ...plan, items: [...plan.items, item] };
-  const mine = itemTerms(item, info);
-  const groups = semesterGroups(mine);
-  for (const group of groups) {
-    const main = mine.find((t) => isMain(t) && group.includes(t));
-    if (main) {
-      const { cells } = weekGrid(after, info, [main]);
-      for (const [key, codes] of cells) {
-        const other = codes.includes(code) && codes.find((c) => c !== code);
-        if (other) return { kind: "clash", code: other, at: timeOf(key, days) };
-      }
-    }
-    for (const t of group.filter((x) => !isMain(x))) {
-      const other = plan.items.find((i) => i.code !== code && i.status !== "failed" && itemTerms(i, info).includes(t) && itemTerms(i, info).every((x) => !isMain(x)));
-      if (other) return { kind: "clash", code: other.code, at: null };
-    }
+  for (const t of itemTerms(item, info)) {
+    const clash = clashIn(after, info, code, t);
+    if (clash) return { kind: "clash", code: clash.other, at: clash.at && timeOf(clash.at, days) };
   }
   const before = summary(plan, local, info, null);
   if (ordinal(term) > Math.max(...before.terms.map(ordinal))) return { kind: "adds" };

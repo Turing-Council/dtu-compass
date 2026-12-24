@@ -5,7 +5,6 @@ import { CheckIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { courseInfo } from "@/app/(site)/plan/actions";
 import { Banner } from "@/components/banner";
-import { activePlan, itemIn, type MyPlans, useMyPlans, writePlans } from "@/components/course/use-my-plan";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import { isFailed } from "@/components/plan/api";
 import { toast } from "@/components/toast";
@@ -20,13 +19,16 @@ import { addCourse, commit, current, loadStore, MAX_ITEMS, type Plan } from "@/l
 import { type Choice, type Effect, effectOf, notOfferedIn, takeBack, termsToChoose } from "@/lib/add-to-plan";
 import type { Info } from "@/lib/plan-view";
 import { setWish } from "@/lib/plan-wish";
+import { canKeep } from "@/lib/saved";
+import { browserStorage, tabStorage } from "./storage";
+import { activePlan, itemIn, type MyPlans, useMyPlans, writePlans } from "./use-my-plan";
 
-export type AddStrings = Dict["coursePage"]["add"] & { close: string; or: string; periods: Record<string, string>; periodsIn: Record<string, string>; days: readonly string[] };
-export type AddCourse = { code: string; periods: string[]; /** Codes you get no extra ECTS for (`point_lock_codes`). */ overlaps: string[] };
+export type AddStrings = Dict["coursePage"]["add"] & { close: string; or: string; periods: Record<string, string>; periodsIn: Record<string, string>; days: readonly string[]; blocked: string; blockedText: string };
+export type AddCourse = { code: string; periods: string[] };
 type Shared = { course: AddCourse; s: AddStrings; tag: string; prefix: string };
 
 /**
- * "Add to plan" (CRS-03): floating at its button, below 1024 px a sheet. Which plan and which semester, and what that means
+ * "Add to plan" (CRS-03), from every page: floating at the button that opened it (`button`), below 1024 px a sheet. Which plan and which semester, and what that means
  * for the plan; when the course is in the plan already, where it is; without a plan, the way to make one. The plan is in
  * this browser and changed with the planner's own functions (lib/plan.ts), so it is one undo step there too.
  */
@@ -35,11 +37,15 @@ export default function AddToPlan({ open, onOpenChange, button, ...shared }: Sha
   const plan = activePlan(mine);
   const wide = useMedia(WIDE);
   // What it shows stays while it closes: "In your plan" must not flash in the closing box after a course was added.
-  const [kind, setKind] = useState<"none" | "newer" | "in" | "add" | null>(null);
+  const [kind, setKind] = useState<"blocked" | "none" | "newer" | "in" | "add" | null>(null);
   const now = mine === undefined ? null : !plan || !mine ? (mine?.newer ? "newer" : "none") : itemIn(plan, shared.course.code) ? "in" : "add";
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) setWasOpen(open);
-  if (open && (!wasOpen || kind === null) && kind !== now) setKind(now);
+  if (open && (!wasOpen || kind === null)) {
+    // A browser that keeps nothing has no plan and would not keep a new one: say so before anything is chosen.
+    const next = (now === "none" || now === "add") && !canKeep(browserStorage) ? "blocked" : now;
+    if (next !== kind) setKind(next);
+  }
   const done = () => onOpenChange(false);
   const { course, s } = shared;
 
@@ -55,6 +61,15 @@ export default function AddToPlan({ open, onOpenChange, button, ...shared }: Sha
       </Window>
     );
 
+  if (kind === "blocked")
+    return frame(
+      <Banner tone="problem" title={s.blocked}>
+        {s.blockedText}
+      </Banner>,
+      <Button variant="secondary" onClick={done} className="w-full">
+        {s.close}
+      </Button>,
+    );
   if (kind === "newer") return frame(<Banner tone="problem" title={s.newer} />, <OpenPlan s={s} prefix={shared.prefix} />);
   if (kind === "none") return <NoPlan {...shared} frame={frame} />;
   if (kind === "in" && mine && plan && itemIn(plan, course.code)) return <InPlan {...shared} mine={mine} plan={plan} frame={frame} done={done} />;
@@ -88,7 +103,7 @@ function Floating({ open, onOpenChange, button, title, footer, children }: { ope
 function NoPlan({ course, s, prefix, frame }: Shared & { frame: Frame }) {
   return frame(
     <p className="text-detail text-muted-foreground">{s.noneText}</p>,
-    <Button nativeButton={false} render={<a href={`${prefix}/plan`} onClick={() => setWish(sessionStorage, course.code, course.periods, Date.now())} />} className="w-full">
+    <Button nativeButton={false} render={<a href={`${prefix}/plan`} onClick={() => setWish(tabStorage(), course.code, course.periods, Date.now())} />} className="w-full">
       {s.create}
     </Button>,
   );
@@ -106,7 +121,7 @@ function InPlan({ course, s, prefix, mine, plan, frame, done }: Shared & { mine:
   const item = itemIn(plan, course.code)!;
 
   async function remove() {
-    const { store, newer } = loadStore(localStorage); // the planner may have changed it in another tab
+    const { store, newer } = loadStore(browserStorage()); // the planner may have changed it in another tab
     const local = store.plans.find((p) => p.id === (mine.store.active ?? mine.store.plans[0]?.id));
     if (newer || !local) return toast({ kind: "problem", text: s.newer });
     const at = Date.now();
@@ -137,7 +152,7 @@ function InPlan({ course, s, prefix, mine, plan, frame, done }: Shared & { mine:
 
 /** Adds the course as one undo step, or says in words why it could not. */
 async function addTo(planId: string, code: string, term: string, s: AddStrings): Promise<{ planId: string; at: number } | string> {
-  const { store, newer } = loadStore(localStorage); // the planner may have changed it in another tab
+  const { store, newer } = loadStore(browserStorage()); // the planner may have changed it in another tab
   if (newer) return s.newer;
   const at = Date.now();
   const res = addCourse(store, planId, code, term, `+ ${code} · ${termLabel(term, s.periods)}`, { id: crypto.randomUUID(), title: s.untitled, label: s.create }, at);
@@ -145,7 +160,7 @@ async function addTo(planId: string, code: string, term: string, s: AddStrings):
 }
 
 async function undoAt(planId: string, at: number, s: AddStrings) {
-  const back = takeBack(loadStore(localStorage).store, planId, at);
+  const back = takeBack(loadStore(browserStorage()).store, planId, at);
   if (!back || !(await writePlans(back))) toast({ kind: "problem", text: s.failedRemove });
 }
 
@@ -187,7 +202,7 @@ function Choose({ course, s, tag, mine, open, frame, done }: Shared & { mine: My
   const choices: Choice[] = terms.map((t) => ({ term: t, effect: facts ? effectOf(local, course.code, t, facts, s.days) : null }));
   const chosen = choices.find((c) => c.term === term) ?? choices[0];
   const clash = chosen?.effect?.kind === "clash" ? chosen.effect : null;
-  const overlap = course.overlaps.find((code) => itemIn(plan, code));
+  const overlap = facts && facts[course.code]?.point_lock_codes?.find((code) => itemIn(plan, code));
   const already = itemIn(plan, course.code); // in a plan that is not the open one
   const full = plan.items.length >= MAX_ITEMS;
   const notIn = notOfferedIn(course.periods).map((p) => s.periodsIn[p]);
