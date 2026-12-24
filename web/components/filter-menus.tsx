@@ -1,18 +1,15 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { useState } from "react";
 import { Chip } from "@/components/chip";
 import { buttonVariants } from "@/components/ui/button-variants";
 import type { FilterMenuProps, MenuKind } from "./filter-menus-body";
+import { useLater } from "./use-later";
 
 export type { FilterMenuProps, MenuKind };
 
-// The menus are their own chunk (PERF-03), fetched when the pointer or the focus reaches a button.
-const Menu = dynamic(() => import("./filter-menus-body").then((m) => m.FilterMenu), { ssr: false });
-const Sheet = dynamic(() => import("./filter-menus-body").then((m) => m.FilterSheet), { ssr: false });
-const prefetch = () => void import("./filter-menus-body").catch(() => {});
+const loadMenu = () => import("./filter-menus-body").then((m) => ({ default: m.FilterMenu }));
+const loadSheet = () => import("./filter-menus-body").then((m) => ({ default: m.FilterSheet }));
 
 /**
  * The four quick filters over a list of courses, each with its menu, and "All filters" (SRCH-02). A menu says how many
@@ -38,37 +35,29 @@ export function FilterMenus(props: FilterMenuProps) {
 }
 
 function FilterChip({ kind, ...props }: FilterMenuProps & { kind: MenuKind }) {
-  const [asked, setAsked] = useState(false);
-  const chip = (
-    <Chip kind="choose" aria-haspopup="dialog" aria-expanded={false} onPointerEnter={prefetch} onFocus={prefetch} onClick={() => setAsked(true)}>
-      {props.s[kind]}
-    </Chip>
-  );
+  const menu = useLater(loadMenu);
   // Until the first press a plain button; then the menu brings the same button with it.
-  return asked ? <Menu kind={kind} {...props} /> : chip;
+  if (menu.Part) return <menu.Part kind={kind} {...props} />;
+  return (
+    <>
+      <Chip kind="choose" aria-haspopup="dialog" {...menu.button}>
+        {props.s[kind]}
+      </Chip>
+      {menu.problem}
+    </>
+  );
 }
 
 function PhoneButton(props: FilterMenuProps) {
-  const [open, setOpen] = useState(false);
-  const [asked, setAsked] = useState(false);
+  const sheet = useLater(loadSheet);
   return (
     <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onPointerEnter={prefetch}
-        onFocus={prefetch}
-        onClick={() => {
-          setAsked(true);
-          setOpen(true);
-        }}
-        className={`${buttonVariants({ variant: "secondary", size: "sm" })} lg:hidden`}
-      >
+      <button type="button" aria-haspopup="dialog" {...sheet.button} className={`${buttonVariants({ variant: "secondary", size: "sm" })} lg:hidden`}>
         <SlidersHorizontalIcon aria-hidden strokeWidth={1.75} />
         {props.s.allShort}
       </button>
-      {asked && <Sheet open={open} onOpenChange={setOpen} {...props} />}
+      {sheet.Part && <sheet.Part open={sheet.open} onOpenChange={sheet.setOpen} {...props} />}
+      {sheet.problem}
     </>
   );
 }

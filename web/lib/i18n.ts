@@ -105,6 +105,7 @@ const en = {
       evals: "Evaluations from evaluering.dtu.dk, updated {date}.",
       both: "Grades from karakterer.dtu.dk and evaluations from evaluering.dtu.dk, updated {date}.",
     },
+    sourcesOnly: "Courses from kurser.dtu.dk, grades from karakterer.dtu.dk and evaluations from evaluering.dtu.dk.",
     pages: { about: "About", methodology: "How it's calculated", data: "Data status", faq: "Questions and answers", help: "Help", privacy: "Privacy", connect: "Connect your AI" },
     groups: { use: "Use", about: "About", more: "More" },
   },
@@ -1451,7 +1452,7 @@ const en = {
       title: "Questions and answers",
       description: "Answers to common questions about DTU Compass: where the data comes from, what the numbers mean and how to report a mistake.",
       h1: "Questions and answers",
-      lead: "The short answers. How it's calculated explains every number.",
+      lead: "The short answers. “How it's calculated” explains every number.",
       groups: [
         {
           id: "site",
@@ -1500,7 +1501,7 @@ const en = {
             {
               id: "track",
               q: "Does it track me?",
-              a: "No. There are no ads and nothing follows what you do. Without signing in there are no cookies, and your plans, saved courses and choices are kept in this browser. If you sign in, we use two cookies to do that, and your plans are saved in your account. Privacy says what we send, and why.",
+              a: "No. There are no ads and nothing follows what you do. Without signing in there are no cookies, and your plans, saved courses and choices are kept in this browser. If you sign in, we use two cookies to do that, and your plans are saved in your account. “Privacy” says what we send, and why.",
               link: ["/privacy", "Read about privacy"],
             },
             {
@@ -1854,7 +1855,7 @@ const da: Dict = {
     failed: "Vi kunne ikke søge lige nu",
     failedHint: "Dine ord står her stadig.",
     again: "Prøv igen",
-    toMove: "for at flytte",
+    toMove: "for at vælge",
     toOpen: "for at åbne",
     toClose: "for at lukke",
     add: { title: "Tilføj et kursus", field: "Kursusnummer eller navn", onList: "På listen", toAdd: "tilføjer", toClose: "lukker" },
@@ -1880,7 +1881,7 @@ const da: Dict = {
   },
   footer: {
     nav: "Sidefod",
-    madeBy: "Lavet af Turing Council, de studerendes råd på DTU Compute.",
+    madeBy: "Lavet af Turing Council, studenterrådet på DTU Compute.",
     github: "Kildekode på GitHub",
     sources: {
       info: "Kurser fra kurser.dtu.dk, opdateret {date}.",
@@ -1888,6 +1889,7 @@ const da: Dict = {
       evals: "Evalueringer fra evaluering.dtu.dk, opdateret {date}.",
       both: "Karakterer fra karakterer.dtu.dk og evalueringer fra evaluering.dtu.dk, opdateret {date}.",
     },
+    sourcesOnly: "Kurser fra kurser.dtu.dk, karakterer fra karakterer.dtu.dk og evalueringer fra evaluering.dtu.dk.",
     pages: { about: "Om", methodology: "Sådan regner vi", data: "Datastatus", faq: "Spørgsmål og svar", help: "Hjælp", privacy: "Privatliv", connect: "Forbind din AI" },
     groups: { use: "Brug", about: "Om", more: "Mere" },
   },
@@ -3084,7 +3086,7 @@ const da: Dict = {
     description: "Brug DTU Compass fra Claude, ChatGPT, Claude Code, Codex, Cursor eller VS Code: kursusdata og dine egne planer, når du logger ind.",
     h1: "Forbind din AI",
     lead: "Spørg om DTU-kurser i den assistent, du allerede bruger. Den slår svaret op i DTU Compass.",
-    accessLabel: "Hvad din assistent kan nå",
+    accessLabel: "Hvad din assistent har adgang til",
     access: { public: "Kun kursusdata", account: "Med mine planer" },
     pick: "Din assistent",
     connected: "Din AI er forbundet til din konto.",
@@ -3214,7 +3216,7 @@ const da: Dict = {
       title: "Spørgsmål og svar",
       description: "Svar på almindelige spørgsmål om DTU Compass: hvor data kommer fra, hvad tallene betyder, og hvordan du melder en fejl.",
       h1: "Spørgsmål og svar",
-      lead: "De korte svar. Sådan regner vi forklarer hvert tal.",
+      lead: "De korte svar. “Sådan regner vi” forklarer hvert tal.",
       groups: [
         {
           id: "site",
@@ -3263,7 +3265,7 @@ const da: Dict = {
             {
               id: "track",
               q: "Sporer det mig?",
-              a: "Nej. Der er ingen reklamer, og intet følger, hvad du gør. Uden login er der ingen cookies, og dine planer, gemte kurser og valg bliver gemt i denne browser. Hvis du logger ind, bruger vi to cookies til det, og dine planer bliver gemt i din konto. Privatliv fortæller, hvad vi sender, og hvorfor.",
+              a: "Nej. Der er ingen reklamer, og intet følger, hvad du gør. Uden login er der ingen cookies, og dine planer, gemte kurser og valg bliver gemt i denne browser. Hvis du logger ind, bruger vi to cookies til det, og dine planer bliver gemt i din konto. “Privatliv” fortæller, hvad vi sender, og hvorfor.",
               link: ["/privacy", "Læs om privatliv"],
             },
             {

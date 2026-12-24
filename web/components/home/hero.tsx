@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { SearchIcon, XIcon } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { type Chosen, CompassIsland, type CompassLiveProps } from "@/components/compass/island";
@@ -8,11 +7,11 @@ import { NeedleText } from "@/components/compass/needle-text";
 import { WIDE } from "@/components/motion/use-media";
 import { type SearchStrings, useSearchPanel } from "@/components/search-panel";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { useLater } from "@/components/use-later";
 import { needleCourse } from "@/app/(home)/actions";
 
-// Below 1024 px the field opens the search window over the whole screen; its own chunk (PERF-03).
-const Palette = dynamic(() => import("@/components/command-palette"), { ssr: false });
-const prefetch = () => void import("@/components/command-palette").catch(() => {});
+// Below 1024 px the field opens the search window over the whole screen.
+const load = () => import("@/components/command-palette");
 const isWide = () => matchMedia(WIDE).matches;
 
 const FIELD = "home-search";
@@ -41,7 +40,7 @@ export type HeroProps = {
 export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProps) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
-  const [window_, setWindow] = useState<"none" | "open" | "closed">("none");
+  const palette = useLater(load);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [known, setKnown] = useState<Record<string, Omit<Needle, "title" | "code"> | null>>({});
   const search = useRef<HTMLDivElement>(null);
@@ -121,12 +120,12 @@ export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProp
                     setText(e.target.value);
                     if (isWide()) setOpen(true);
                   }}
-                  onPointerEnter={() => !isWide() && prefetch()}
+                  onPointerEnter={() => !isWide() && palette.soon.onPointerEnter()}
                   onFocus={() => isWide() && setOpen(true)}
                   onClick={(e) => {
                     if (isWide()) return setOpen(true);
                     e.currentTarget.blur(); // the window has the field now, and closing it must not open the keyboard again
-                    setWindow("open");
+                    palette.setOpen(true);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Escape") {
@@ -205,7 +204,8 @@ export function HomeHero({ head, legend, stills, compass, s, t, base }: HeroProp
           {legend}
         </div>
       )}
-      {window_ !== "none" && <Palette open={window_ === "open"} onOpenChange={(on) => setWindow(on ? "open" : "closed")} origin={null} prefix={base} s={s} />}
+      {palette.Part && <palette.Part open={palette.open} onOpenChange={palette.setOpen} origin={null} prefix={base} s={s} />}
+      {palette.problem}
     </div>
   );
 }

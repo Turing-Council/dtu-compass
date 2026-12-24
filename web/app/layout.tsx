@@ -1,6 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Outfit } from "next/font/google";
-import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { JsonLd } from "@/components/json-ld";
 import { THEME_COLORS, THEME_SCRIPT } from "@/components/theme-script";
@@ -8,37 +6,8 @@ import { getI18n } from "@/lib/i18n-server";
 import { organizationLd } from "@/lib/json-ld";
 import { OG_LOCALE, SITE } from "@/lib/seo";
 import { browserConfig } from "@/lib/sentry";
+import { FONTS } from "./fonts";
 import "./globals.css";
-
-// Text and numbers.
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin", "latin-ext"],
-});
-
-// Titles: one weight.
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin", "latin-ext"],
-  weight: ["600"],
-});
-
-// The thin "DTU" in the logo: Outfit Light with these three letters only (fonts.googleapis.com/css2?family=Outfit:wght@300&text=DTU),
-// 0.9 KB where the whole weight is 14.
-const outfitLight = localFont({
-  variable: "--font-outfit-light",
-  src: "../assets/fonts/outfit-light-dtu.woff2",
-  weight: "300",
-  adjustFontFallback: false,
-});
-
-// Code text only: addresses, commands, formulas, tokens. Few pages have any, so it is not preloaded.
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
-  subsets: ["latin"],
-  weight: ["400"],
-  preload: false,
-});
 
 // Every page renders per request; the CDN is the only page cache (02-architecture §4.6).
 export const dynamic = "force-dynamic";
@@ -73,7 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const { t } = await getI18n();
   const sentry = browserConfig();
   return (
-    <html lang={t.htmlLang} className={`${inter.variable} ${outfit.variable} ${outfitLight.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang={t.htmlLang} className={`${FONTS} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Static string, no user input: applies a saved theme before first paint. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
@@ -83,7 +52,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
-          className="sr-only z-50 rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+          className="sr-only z-50 rounded-md bg-primary font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-2"
         >
           {t.skip}
         </a>

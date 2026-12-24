@@ -387,8 +387,8 @@ class Camera {
 /** Width of a text in em, near enough to tell whether it fits (Inter, 400). */
 const em = (text: string) => [...text].reduce((s, c) => s + (/[ilIjtfr.,'’ ]/.test(c) ? 0.33 : /[mwMW&]/.test(c) ? 0.85 : /[A-ZÆØÅ]/.test(c) ? 0.68 : 0.57), 0);
 
-/** Where the department names stand on the inner ring: over their sector, clear of the four bearings and of each other. */
-export function ringNames(layout: Layout, size: number): { sector: number; az: number }[] {
+/** Where the department names stand on the inner ring: over their sector, clear of the four bearings and of each other. `half`: half the length of a name, as an angle. */
+export function ringNames(layout: Layout, size: number): { sector: number; az: number; half: number }[] {
   const placed: { sector: number; az: number; half: number }[] = [];
   const order = layout.sectors.map((s, i) => ({ s, i })).filter(({ s }) => s.name);
   for (const { s, i } of order.sort((a, b) => b.s.count - a.s.count || a.i - b.i)) {
@@ -402,7 +402,7 @@ export function ringNames(layout: Layout, size: number): { sector: number; az: n
     if (placed.some((p) => apart(p.az, az) < p.half + half + 0.03)) continue;
     placed.push({ sector: i, az, half });
   }
-  return placed.map(({ sector, az }) => ({ sector, az }));
+  return placed;
 }
 
 /** The part of a ring that lies in front of everything inside it, as [from, to]; null when all of it is behind. */
@@ -478,16 +478,18 @@ export function compassScene(layout: Layout, view: View, frame: Frame = FRAMES[v
     // The pins that carry the card, left and right.
     for (const az of [Math.PI / 2, Math.PI * 1.5]) if (inside(az, range)) bar(cam.line(cam.at(card, az, CARD.out, 0), cam.at(card, az, INNER.in, 0)), 12);
     ring(inner, INNER, range[0], range[1], front, "card");
+    // A name that reaches over the seam is drawn with the front half, which would cover its last letters.
+    const inFront = (n: { az: number; half: number }) => !!i.front && [-n.half, 0, n.half].some((d) => inside(n.az + d, i.front!));
     for (const n of names) {
-      if (!inside(n.az, range)) continue;
+      if (inFront(n) !== front) continue;
       const on = bandOf(n.sector) > 0.5;
       marks.push({
         kind: "text", m: cam.text(inner, n.az, NAMES, INNER.h), text: layout.sectors[n.sector].name!,
         size: look.name * cam.r, weight: on ? 600 : 400, fill: on ? "foreground" : "muted-foreground",
       });
     }
-    for (let i = 0; i < 4; i++) {
-      const az = (i * Math.PI) / 2;
+    for (let k = 0; k < 4; k++) {
+      const az = (k * Math.PI) / 2;
       if (!inside(az, range)) continue;
       const c = cam.at(inner, az, NAMES, INNER.h);
       const small = (r: number) => [...cam.arc([], { n: inner.n, x: inner.x, y: inner.y }, r, 0, 0, TAU), 3];
