@@ -517,6 +517,40 @@ test.describe("keeping the plan", () => {
     await other.close();
   });
 
+  test("two tabs: a change made while the second one is still opening is not written over", async ({ page }) => {
+    await page.addInitScript(() => {
+      // The other tab takes 00102 out just after this one has read the plans, and before it has drawn them.
+      const [get, listen] = [Storage.prototype.getItem, window.addEventListener];
+      let read = false;
+      Storage.prototype.getItem = function (key) {
+        const value = get.call(this, key);
+        if (key === "plans" && value) {
+          read = true;
+          queueMicrotask(() => (read = false));
+        }
+        return value;
+      };
+      window.addEventListener = function (this: Window, ...args: Parameters<typeof listen>) {
+        listen.apply(this, args);
+        if (args[0] !== "storage" || !read) return;
+        window.addEventListener = listen;
+        const all = JSON.parse(get.call(localStorage, "plans")!);
+        const [plan] = all.plans;
+        const now = plan.versions[plan.cursor].plan;
+        const items = now.items.filter((i: { code: string }) => i.code !== "00102");
+        all.plans = [{ ...plan, versions: [...plan.versions, { plan: { ...now, items }, label: "Removed 00102", at: Date.now() }], cursor: plan.cursor + 1 }];
+        const newValue = JSON.stringify(all);
+        localStorage.setItem("plans", newValue);
+        window.dispatchEvent(new StorageEvent("storage", { key: "plans", newValue }));
+        Object.assign(window, { changed: true });
+      } as typeof listen;
+    });
+    await openYear1(page);
+    expect(await page.evaluate(() => "changed" in window)).toBe(true);
+    await expect(dots(page, "00102")).toHaveCount(0);
+    expect((await kept(page))[0].items.map((i) => i.code)).toEqual(["00101", "00700", "00120", "00999", "00110"]);
+  });
+
   test("two tabs: a plan deleted in one is called deleted in the other", async ({ page, context }) => {
     await openPlans(page, [YEAR1, planOf("Second", [item("00102")])]);
     const other = await context.newPage();
