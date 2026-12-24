@@ -334,7 +334,7 @@ test.describe("the plans menu", () => {
     await expect(history.getByRole("listitem")).toHaveCount(3);
   });
 
-  test("switch and copy; the file on this device keeps the grades (PLAN-01)", async ({ page }) => {
+  test("switch and copy; the downloaded file says what is passed and holds no grade (PLAN-01)", async ({ page }) => {
     await openPlans(page, [planOf("First", [item("00101", AUTUMN, { status: "passed", grade: 7 })]), planOf("Second", [])]);
     await pressIn(page, "First", "Second");
     await expect(nameOf(page, "Second")).toBeVisible();
@@ -346,7 +346,8 @@ test.describe("the plans menu", () => {
     const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Download my plan" }).click()]);
     let text = "";
     for await (const part of await file.createReadStream()) text += part;
-    expect(JSON.parse(text).items[0]).toMatchObject({ status: "passed", grade: 7 });
+    expect(JSON.parse(text).items[0]).toMatchObject({ code: "00101", status: "passed" });
+    expect(text).not.toContain("grade");
   });
 
   test("deleting asks first and leaves no copy in the browser (PLAN-01)", async ({ page }) => {
