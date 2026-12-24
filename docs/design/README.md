@@ -73,7 +73,7 @@ The student's plan, semester by semester (`PLAN-01` to `PLAN-13`, `SHR-01`, `CAT
 - **What you look at is in the address:** `?view=timetable&term=autumn-2026`. `/plan#plan=<id>` opens one plan.
 - **Checks** come from `validate_plan`. The browser never repeats its rules; it only words the answer (`lib/plan-checks.ts`) and offers the fixes the API names. Before a course is added, a hint about times and ECTS is worked out here, because it must be there at once.
 - **Moving a course:** drag it with a mouse, or use "Move to…" in its menu, which does the same for fingers, keys and screen readers.
-- **Programme rules** are JSON files (`backend/dtuca/curricula/`, [how to add one](2026-12-14-msc-programme-rules.md)). The ring shows the parts of the degree in DTU's three colours; what is still open has the colour of its part, paler.
+- **Programme rules** are JSON files (`backend/dtuca/curricula/`, [how to add one](2026-12-14-msc-programme-rules.md#adding-or-changing-a-programme)). The ring shows the four parts of the degree, each in its own colour; what is still open has the colour of its part, paler. What the rules cannot say is a list to read under "Check yourself", never a tick or a cross.
 - **Sharing is a link** ([ADR-017](../decisions/017-plans-are-shared-by-link-only.md)). The plan is packed into the part of the address after `#`, which no server sees. Status and grades are two switches, both off at first. A copy starts with every course planned.
 
 ## Account, My plans and approvals

@@ -95,3 +95,5 @@ Any of these:
 - DTU publishes curricula in a machine-readable form.
 - More than about 10 programmes are covered and keeping the files by hand becomes the bottleneck.
 - The TC brand book defines its own category colours.
+
+2026-12-24: 32 programmes are covered, so the second one is close. The next step is the drift check, which tells us when DTU changes a page ([coverage](../design/2026-12-14-msc-programme-rules.md#coverage-2026-12-24)).

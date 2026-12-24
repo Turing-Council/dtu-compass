@@ -187,7 +187,7 @@ export function PartsDemo({ search }: { search: SearchStrings }) {
           <SelectField label="Term" placeholder="Choose" options={TERMS} closeLabel="Close" />
           <SelectField label="Start" placeholder="Choose" options={TERMS} closeLabel="Close" error="Pick a term first." />
           <SelectField label="End" placeholder="Choose" options={TERMS} defaultValue="s27" closeLabel="Close" disabled />
-          <SelectList label="What do you study?" placeholder="Choose a programme" options={PROGRAMMES} searchLabel="Search programmes" nothingFound="No programme with this name. We know the rules of five MSc programmes so far." closeLabel="Close" />
+          <SelectList label="What do you study?" placeholder="Choose a programme" options={PROGRAMMES} searchLabel="Search programmes" nothingFound="No programme matches. We know the rules of these only." closeLabel="Close" />
         </div>
       </Part>
       <Part name="Chip">
