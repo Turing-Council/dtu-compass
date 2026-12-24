@@ -40,11 +40,13 @@ export function useLocalPlans(onLoaded?: () => void) {
       // stop saving here, or the next save would overwrite it.
       if (next.unreadable || next.dropped) return setFlags((f) => ({ ...f, frozen: true }));
       const { store: merged, changed, kept } = mergeStore(latest.current, next.store);
+      const { active } = latest.current;
+      const deleted = !!active && !merged.plans.some((p) => p.id === active);
       const as = { ...next.store, active: merged.active };
       if (JSON.stringify(as) === JSON.stringify(merged)) theirs.current = merged; // nothing of ours in it: don't write it back
       latest.current = merged; // a second event may come before this one is drawn
       setStore(merged);
-      if (changed) setFlags((f) => ({ ...f, otherTab: kept ? "kept" : (f.otherTab ?? "changed") }));
+      if (changed) setFlags((f) => ({ ...f, otherTab: deleted ? "deleted" : kept ? "kept" : (f.otherTab ?? "changed") }));
     };
     addEventListener("storage", onStorage);
     return () => removeEventListener("storage", onStorage);

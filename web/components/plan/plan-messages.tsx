@@ -70,6 +70,7 @@ export function PlanMessages({ empty }: { empty?: boolean }) {
     if (key === "newer" || key === "frozen") return { text: s[`b_${key}Text`], action: button(s.reload, () => location.reload()) };
     if (key === "signedOut") return { text: s.b_signedOutText, action: link(s.signInAgain, signInUrl(backToPlan(open?.a.id))), other: download };
     if (key === "otherTab") return flags.otherTab === "kept" ? { text: s.b_otherTabText, action: button(s.openHistory, () => openWindow({ kind: "history" })), onClose: seen } : { text: s.b_otherTabPlain, onClose: seen };
+    if (key === "gone" && flags.otherTab === "deleted") return { text: s.b_goneText, onClose: seen };
     if (key === "offline") {
       const times = check.at && plan?.items.length ? fill(s.b_offlineChecks, { time: clock(check.at) }) : null;
       return { text: [open ? s.b_offlineAccount : s.b_offlineSafe, times, s.b_offlineNeeds].filter(Boolean).join(" ") };

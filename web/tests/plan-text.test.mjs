@@ -37,6 +37,8 @@ test("messages about keeping the plan: the most important first, each only where
   assert.deepEqual(keys({ addFailed: true }), ["notAdded"]);
   assert.deepEqual(keys({ otherTab: "kept", saveFailed: true }, null, "a"), []); // an account plan is open: it is not about it
   assert.deepEqual(keys({ otherTab: "changed" }, null, undefined, false), ["otherTab", "offline"]);
+  assert.deepEqual(keys({ otherTab: "deleted" }), ["gone"]);
+  assert.deepEqual(keys({ otherTab: "deleted" }, { id: null, state: "gone" }), ["gone"]); // said once
   assert.deepEqual(keys({}, { id: "a", state: "signedOut" }, "a"), ["signedOut"]);
   assert.deepEqual(keys({}, { id: "a", state: "conflict" }, "b"), []);
   assert.deepEqual(keys({}, { id: null, state: "gone" }, "b"), ["gone"]);

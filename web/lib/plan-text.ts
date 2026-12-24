@@ -60,9 +60,9 @@ export type SyncState = "saving" | "retry" | "signedOut" | "gone" | "refused" | 
 /**
  * How this browser keeps the plans. `saveFailed`: the last change is not kept; `blocked`: nothing ever was in this visit.
  * `frozen`: nothing is saved here, `newer`: because a newer version of the planner wrote the plans. `otherTab`: another
- * tab changed the open plan, "kept" when a change made here is now in the version history.
+ * tab changed the open plan, "kept" when a change made here is now in the version history, "deleted" when it is gone there.
  */
-export type StoreFlags = { unreadable: boolean; saveFailed: boolean; blocked: boolean; frozen: boolean; newer: boolean; addFailed: boolean; otherTab: "changed" | "kept" | null };
+export type StoreFlags = { unreadable: boolean; saveFailed: boolean; blocked: boolean; frozen: boolean; newer: boolean; addFailed: boolean; otherTab: "changed" | "kept" | "deleted" | null };
 export type Sync = { id: string | null; state: SyncState; tries?: number; wait?: number } | null;
 
 /** One message over the plan (components/plan/plan-messages.tsx): client strings `b_<key>` and `b_<key>Text`. */
@@ -93,7 +93,9 @@ export function planMessages(flags: StoreFlags, sync: Sync, openId: string | und
   if (flags.addFailed && !flags.frozen && !flags.saveFailed) out.push({ key: "notAdded", tone: "problem" });
   const about = sync && (sync.id === null || sync.id === openId) ? SYNC_MESSAGES[sync.state] : undefined;
   if (about && (connected || sync!.state !== "retry")) out.push(about);
-  if (!openId && flags.otherTab) out.push({ key: "otherTab", tone: "warning" });
+  if (!openId && flags.otherTab === "deleted") {
+    if (about?.key !== "gone") out.push({ key: "gone", tone: "warning" });
+  } else if (!openId && flags.otherTab) out.push({ key: "otherTab", tone: "warning" });
   if (!connected) out.push({ key: "offline", tone: "neutral" });
   return out;
 }

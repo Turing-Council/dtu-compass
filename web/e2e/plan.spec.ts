@@ -432,6 +432,20 @@ test.describe("keeping the plan", () => {
     await other.close();
   });
 
+  test("two tabs: a plan deleted in one is called deleted in the other", async ({ page, context }) => {
+    await openPlans(page, [YEAR1, planOf("Second", [item("00102")])]);
+    const other = await context.newPage();
+    await other.goto("/plan");
+    await other.evaluate(() => {
+      const all = JSON.parse(localStorage.getItem("plans")!);
+      localStorage.setItem("plans", JSON.stringify({ ...all, active: "p1", plans: all.plans.slice(1) }));
+    });
+    await expect(nameOf(page, "Second")).toBeVisible();
+    await expect(page.getByText("That plan was deleted somewhere else")).toBeVisible();
+    await expect(page.getByText("This plan was changed in another tab")).toHaveCount(0);
+    await other.close();
+  });
+
   test("a browser that keeps nothing says so at once, and the plan can be downloaded (PLAN-01)", async ({ page }) => {
     await page.addInitScript((plan) => {
       const seed = JSON.stringify({ v: 1, active: "p", plans: [{ id: "p", versions: [{ plan, label: "seed", at: 1 }], cursor: 0 }] });
