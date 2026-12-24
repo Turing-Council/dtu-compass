@@ -1,6 +1,6 @@
 // The planner's windows, first visit, import and shared plan (PLAN-01, PLAN-02, PLAN-07, PLAN-08, PLAN-10, SHR-01, SHR-03, ACC-01, UX-03).
 import { inflateSync } from "node:zlib";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { AUTUMN, item, kept, linkOf, nameOf, openPlans, planOf, SPRING, YEAR } from "./plan-helpers";
 
 const MINE = planOf("My plan", [item("00101"), item("00102")]);
@@ -18,6 +18,14 @@ async function hold(page: Page, matches: (body: string) => boolean) {
   });
   return release;
 }
+
+/** Two presses 60 ms apart, both on the button itself, whatever lies over it by then. */
+const twice = (button: Locator) =>
+  button.evaluate(async (b: HTMLElement) => {
+    b.click();
+    await new Promise((r) => setTimeout(r, 60));
+    b.click();
+  });
 
 test.describe("first visit", () => {
   test("shows an example that is only looked at; Start from this adds it (UX-03)", async ({ page }) => {
@@ -48,6 +56,17 @@ test.describe("first visit", () => {
     await form.getByRole("button", { name: "Create plan" }).click();
     await expect(nameOf(page, "Master")).toBeVisible();
     expect((await kept(page))[0].programme).toBe("msc-computer-science-and-engineering");
+  });
+
+  test("a second press on Create plan makes no second plan (PLAN-01)", async ({ page }) => {
+    await page.goto("/plan");
+    await page.getByRole("button", { name: "Create a plan" }).click();
+    const form = page.getByRole("dialog", { name: "New plan" });
+    await form.getByRole("combobox", { name: "What do you study?" }).click();
+    await page.getByRole("option", { name: /^Another programme or exchange/ }).click();
+    await twice(form.getByRole("button", { name: "Create plan" }));
+    await expect(form).toBeHidden();
+    expect(await kept(page)).toHaveLength(1);
   });
 
   test("another programme or exchange has as many semesters as asked for", async ({ page }) => {
@@ -303,6 +322,23 @@ test.describe("add courses", () => {
     first();
     await page.waitForResponse((r) => (r.request().postData() ?? "").includes('"q":"00102"'));
     await page.waitForTimeout(300); // time to be drawn
+  test("on a computer Tab stays in the panel, and Esc goes back to its button (UX-01)", async ({ page }) => {
+    await openPlans(page, [PASSED]);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Share this plan" });
+    await expect(panel).toBeVisible();
+    for (let n = 0; n < 6; n++) {
+      await page.keyboard.press("Tab");
+      await expect(panel.locator(":focus")).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Share", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(panel).toBeVisible();
+    await page.mouse.click(300, 700); // beside it
+    await expect(panel).toBeHidden();
+  });
+
     await expect(drawer.getByRole("checkbox", { name: /00102/ })).toHaveCount(0);
     second();
     await expect(drawer.getByRole("checkbox", { name: /00450/ })).toBeVisible();
