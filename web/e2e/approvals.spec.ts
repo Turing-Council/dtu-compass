@@ -18,7 +18,7 @@ const plan = (page: Page) => page.getByRole("article", { name: "Delete “<b>Pla
 
 test("approvals: a deletion needs holding; the card stays and says it is done", async ({ page }) => {
   await page.goto("/approvals");
-  await expect(page.getByRole("heading", { name: "A DELIBERATE MISTAKE" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to see your approvals" })).toBeVisible();
   await expect(page.locator("main").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fapprovals");
 
   await signIn(page);

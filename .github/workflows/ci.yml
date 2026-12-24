@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UV_LOCKED: "1" # fail if uv.lock is stale
+      RUFF_OUTPUT_FORMAT: github # marks the line in the PR
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-backend

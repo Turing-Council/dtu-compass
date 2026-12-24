@@ -426,5 +426,3 @@ if __name__ == "__main__":  # python -m dtuca.catalogue.embeddings fetch [model 
         sys.exit("usage: python -m dtuca.catalogue.embeddings fetch [model-key ...]")
     for key in sys.argv[2:] or [selected_spec().key]:
         print(ensure_model(SPECS[key]))
-
-import os
