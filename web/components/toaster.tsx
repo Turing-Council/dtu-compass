@@ -13,10 +13,13 @@ function show(message: Message | null) {
   manager.close(); // one at a time
   if (!message) return;
   const action = message.kind === "done" ? message.action : undefined;
+  const plain = typeof message.text === "string";
   const id = manager.add({
     title: message.text,
     data: { kind: message.kind },
-    priority: message.kind === "problem" ? "high" : "low",
+    // Base UI hides an urgent message from screen readers and reads out a copy of its words: with a link in it that would be two.
+    priority: message.kind === "problem" && plain ? "high" : "low",
+    timeout: plain ? undefined : 20_000, // time to reach the link
     actionProps: action && {
       children: action.label,
       onClick: () => {
