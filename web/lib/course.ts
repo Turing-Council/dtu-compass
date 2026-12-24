@@ -248,3 +248,11 @@ function lastTerm(academicYear: string, periods: readonly string[]): string {
 
 /** "2026-2027" → "2026–2027". */
 export const yearText = (year: string): string => year.replace("-", "–");
+
+/** About how many lines a text of DTU's takes when `width` characters fit on one: to know whether it starts short. */
+export function textLines(html: string, width: number): number {
+  return html
+    .split(/<br\s*\/?>|<\/(?:p|li|ul|ol)>|\n/i)
+    .map((line) => line.replace(/<[^>]*>/g, "").replace(/&\w+;/g, " ").trim().length)
+    .reduce((lines, n) => lines + Math.ceil(n / width), 0);
+}

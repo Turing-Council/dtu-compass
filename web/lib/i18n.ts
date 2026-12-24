@@ -430,6 +430,7 @@ const en = {
     },
     lineNew: "New course. Grades and answers come after the first exam.",
     how: "How it’s calculated",
+    what: "What “{name}” means",
     explain: {
       avg_grade: "The average of all grades on the 7-step scale, from −3 to 12. Students who only passed or failed are not in it.",
       pass_pct: "How many of everyone who signed up for the exam passed. Students who were absent count as not passed.",
@@ -498,6 +499,7 @@ const en = {
     inDanish: "in Danish",
     say: "What students say",
     allAnswers: "All answers",
+    seeAll: "See all {n}",
     questions: {
       learning: "I have learned a lot from this course",
       motivation: "The course motivated me to work with the material",
@@ -2103,6 +2105,7 @@ const da: Dict = {
       worseRated: "Lavere vurderet end normalt.",
     },
     lineNew: "Nyt kursus. Karakterer og svar kommer efter den første eksamen.",
+    what: "Hvad “{name}” betyder",
     how: "Sådan regner vi",
     explain: {
       avg_grade: "Gennemsnittet af alle karakterer på 7-trinsskalaen, fra −3 til 12. Studerende, der kun fik bestået eller ikke bestået, er ikke med.",
@@ -2172,6 +2175,7 @@ const da: Dict = {
     inDanish: "på dansk",
     say: "Hvad de studerende siger",
     allAnswers: "Alle svar",
+    seeAll: "Se alle {n}",
     questions: {
       learning: "Jeg har lært meget på dette kursus",
       motivation: "Kurset motiverede mig til at arbejde med stoffet",

@@ -11,7 +11,8 @@ import { readCodes } from "@/lib/compare";
 import { ects } from "@/lib/format";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
-import { AtAGlance, BeforeYouStart, title, titlesFor, Week } from "../course/[code]/course-page";
+import { BeforeYouStart, title, titlesFor } from "../course/[code]/before-you-start";
+import { AtAGlance, Week } from "../course/[code]/course-glance";
 
 // Static class names, so Tailwind sees them.
 const LARGE: Record<number, string> = { 1: "", 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" };
