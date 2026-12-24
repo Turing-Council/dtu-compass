@@ -116,14 +116,6 @@ FORMULAS: tuple[Formula, ...] = (
         ("SMALL_SAMPLE",),
     ),
     Formula(
-        "hidden.few_responses",
-        "Few answers",
-        "Få svar",
-        f"Under {m.FEW_RESPONSES} evaluation answers you see an extra warning.",
-        f"Under {m.FEW_RESPONSES} evalueringssvar ser du en ekstra advarsel.",
-        ("FEW_RESPONSES",),
-    ),
-    Formula(
         "hidden.no_data",
         "No data yet",
         "Ingen data endnu",

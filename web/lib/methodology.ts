@@ -93,7 +93,8 @@ export const METHODOLOGY_PROSE: Record<Locale, Section[]> = {
       id: "grades",
       title: "Grades",
       paras: [
-        "DTU publishes how many students got each grade in each exam term, on karakterer.dtu.dk. We add up the students from all terms first, then calculate. Sick, no-show and not approved are one group at DTU, called absent.",
+        "DTU publishes how many students got each grade in each exam term, on karakterer.dtu.dk. We add up the students from all terms first, then calculate.",
+        "Absent: signed up but got no grade. They did not come, were sick or were not approved for the exam.",
       ],
     },
     {
@@ -125,7 +126,8 @@ export const METHODOLOGY_PROSE: Record<Locale, Section[]> = {
       id: "grades",
       title: "Karakterer",
       paras: [
-        "DTU offentliggør på karakterer.dtu.dk, hvor mange studerende der fik hver karakter i hver eksamenstermin. Vi lægger de studerende fra alle terminer sammen først og regner bagefter. Syge, udeblevne og ikke godkendte er én gruppe hos DTU, der hedder fraværende.",
+        "DTU offentliggør på karakterer.dtu.dk, hvor mange studerende der fik hver karakter i hver eksamenstermin. Vi lægger de studerende fra alle terminer sammen først og regner bagefter.",
+        "Fraværende: tilmeldt, men uden karakter. De kom ikke, var syge eller blev ikke godkendt til eksamen.",
       ],
     },
     {

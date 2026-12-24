@@ -936,7 +936,7 @@ const en = {
         ["Course data", "The same as on this site."],
         ["See your profile and plans", "The first permission. It includes your grades. It never sees another person's private plans."],
         ["Make and change your plans", "The second permission. Earlier versions are kept, so you can go back."],
-        ["Ask you first", "We tell your assistant to ask you before it shares or deletes a plan in your account. You answer in the chat or on this site."],
+        ["Ask you first", "We tell your assistant to ask you before it deletes a plan in your account. You answer in the chat or on this site."],
       ],
     } as Record<"public" | "account", [title: string, text: string][]>,
     ask: "Things to ask",
@@ -1037,7 +1037,7 @@ const en = {
               a: "DTU hides the grades when 3 students or fewer took the exam. Under {n} students we show no average and no shares, because so few people say little about a course.",
               link: ["/methodology#hidden", "Hidden and too few"],
             },
-            { id: "no-average", q: "Why is there no average grade for a course?", a: "It is a pass or fail course. There are no grades on the 7-step scale, so you see how many passed and failed instead." },
+            { id: "no-average", q: "Why is there no average grade for a course?", a: "Some courses are pass or fail: then you see how many passed instead. A new course has no grades yet. Others are hidden by DTU or have too few grades, see the question above." },
             { id: "hard", q: "Do grades tell me how hard a course is?", a: "Only a little. Grades depend on who takes the course and how the exam is made. Read them together with the evaluations, and ask someone who took it." },
           ],
         },
@@ -1163,6 +1163,14 @@ const en = {
           ],
         },
         {
+          id: "your-account",
+          title: "Your account",
+          paras: [
+            "If you sign in, we store your name and an ID from your Turing Council account, but not your email address. We also store your programme, start semester and language, your plans, requests from assistants, your access tokens, when you signed in, and how much you used the assistant.",
+            "You can download your data or delete your account here. When you delete it, we delete this data. Only the numbers for how much the assistant was used stay, without your name.",
+          ],
+        },
+        {
           id: "visits",
           title: "Searches and visits",
           paras: [
@@ -1190,11 +1198,13 @@ const en = {
           title: "Your AI assistant",
           paras: [
             "You can connect your own assistant, for example Claude or ChatGPT. Without signing in, it reads public course data and can report a mistake in it. We don't know who you are.",
-            "If you connect it to your account, it can read and change your profile and your plans, with your grades, and export your data. It can also answer requests to share or delete a plan. We tell it to ask you first. It can't make access tokens or delete your account.",
+            "If you connect it to your account, it can read and change your profile and your plans, with your grades, and export your data. It can also answer requests to delete a plan. We tell it to ask you first. It can't make access tokens or delete your account.",
             "What the assistant does with your conversation is covered by its own privacy policy.",
           ],
         },
         {
+          // TO CONFIRM by a person before launch: which service runs the language model, in which country, how long it keeps what it
+          // gets, and that it does not train on it. Then name it here (PRIV-03).
           id: "assistant",
           title: "The assistant on this site",
           paras: [
@@ -1204,14 +1214,6 @@ const en = {
         },
         { id: "changes", title: "If this changes", paras: ["This page will say what we keep and why before anything new starts."] },
         { id: "questions", title: "Questions", paras: ["Ask on GitHub or talk to a Turing Council member."], link: ["https://github.com/Turing-Council/dtu-compass/issues", "Ask on GitHub"] },
-        {
-          id: "your-account",
-          title: "Your account",
-          paras: [
-            "If you sign in, we store your name and an ID from your Turing Council account, but not your email address. We also store your programme, start semester and language, your plans, requests from assistants, your access tokens, when you signed in, and how much you used the assistant.",
-            "You can download your data or delete your account here. When you delete it, we delete this data. Only the numbers for how much the assistant was used stay, without your name.",
-          ],
-        },
       ] as Section[],
       // The rows under "Your account" and the window that deletes it (account-island-body.tsx). Plain strings: `{x}` is filled in there.
       account: {
@@ -1359,12 +1361,12 @@ const en = {
     h1: "How to use DTU Compass",
     lead: "Seven short steps. Each one has a link to the right place.",
     sections: [
-      { id: "find", title: "1. Find a course", paras: ["Search for a topic, a course code or a teacher. Filters make the list shorter by time of year, level and language."], link: ["/search", "Find courses"] },
-      { id: "grades", title: "2. Read the grades", paras: ["A course page shows how many students got each grade. Every number says how many students it is based on. Be careful with small groups, they have a label."], link: ["/methodology#grades", "How grades are calculated"] },
+      { id: "find", title: "1. Find a course", paras: ["Search for a topic, a course name or a course code. Filters make the list shorter by time of year, level and language. A teacher's name on a course page opens their courses."], link: ["/search", "Find courses"] },
+      { id: "grades", title: "2. Read the grades", paras: ["A course page shows how many students got each grade. On a course page every number says how many students it is based on. Be careful with small groups, they have a label."], link: ["/methodology#grades", "How grades are calculated"] },
       { id: "evaluations", title: "3. Read the evaluations", paras: ["See what students said about learning, motivation, feedback and workload, and how many answered."], link: ["/methodology#evaluations", "How evaluations are counted"] },
       { id: "plan", title: "4. Plan your semesters", paras: ["Press “Add to plan” on a course. Or start in the planner with an empty plan, an example, or your courses pasted from studieplan.dtu.dk."], link: ["/plan", "Open the planner"] },
       { id: "checks", title: "5. Check your plan", paras: ["The planner looks for courses and exams at the same time, missing prerequisites and too many or too few ECTS points. It checks again each time you change something."], link: ["/plan", "See your plan"] },
-      { id: "assistant", title: "6. Ask the assistant", paras: ["Sign in, then choose “Ask the assistant” at the bottom of a course page, a search or the planner. It answers from the data in DTU Compass, and it can change your plan when you ask. Its answers can be wrong."], link: ["/search", "Find courses"] },
+      { id: "assistant", title: "6. Ask the assistant", paras: ["Sign in, then choose “Ask the assistant” at the bottom of a course page, a search or the planner. It answers from the data in DTU Compass, and it can change your plan when you ask. Its answers can be wrong."], link: ["/account#assistant", "See it on your account page"] },
       { id: "connect", title: "7. Connect your own AI", paras: ["Add DTU Compass to Claude, ChatGPT, Cursor or VS Code, and your assistant can look up courses for you. If you connect your account, it can also see and change your plans."], link: ["/connect", "Connect your AI"] },
     ] as Section[],
   },
@@ -2280,7 +2282,7 @@ const da: Dict = {
         ["Kursusdata", "Det samme som på denne side."],
         ["Se din profil og dine planer", "Den første tilladelse. Den omfatter dine karakterer. Den ser aldrig en anden persons private planer."],
         ["Lave og ændre dine planer", "Den anden tilladelse. Tidligere versioner bliver gemt, så du kan gå tilbage."],
-        ["Spørge dig først", "Vi beder din assistent om at spørge dig, før den deler eller sletter en plan i din konto. Du svarer i chatten eller på denne side."],
+        ["Spørge dig først", "Vi beder din assistent om at spørge dig, før den sletter en plan i din konto. Du svarer i chatten eller på denne side."],
       ],
     },
     ask: "Ting, du kan spørge om",
@@ -2381,7 +2383,7 @@ const da: Dict = {
               a: "DTU skjuler karaktererne, når 3 studerende eller færre var til eksamen. Under {n} studerende viser vi intet gennemsnit og ingen andele, fordi så få personer siger lidt om et kursus.",
               link: ["/methodology#hidden", "Skjult og for få"],
             },
-            { id: "no-average", q: "Hvorfor er der intet karaktergennemsnit for et kursus?", a: "Det er et kursus med bestået/ikke bestået. Der er ingen karakterer på 7-trinsskalaen, så du ser i stedet, hvor mange der bestod og ikke bestod." },
+            { id: "no-average", q: "Hvorfor er der intet karaktergennemsnit for et kursus?", a: "Nogle kurser er bestået/ikke bestået: så ser du, hvor mange der bestod. Et nyt kursus har ingen karakterer endnu. Andre er skjult af DTU eller har for få karakterer, se spørgsmålet ovenfor." },
             { id: "hard", q: "Fortæller karakterer, hvor svært et kursus er?", a: "Kun lidt. Karakterer afhænger af, hvem der tager kurset, og hvordan eksamen er lavet. Læs dem sammen med evalueringerne, og spørg en, der har taget det." },
           ],
         },
@@ -2504,6 +2506,14 @@ const da: Dict = {
           ],
         },
         {
+          id: "your-account",
+          title: "Din konto",
+          paras: [
+            "Hvis du logger ind, gemmer vi dit navn og et ID fra din Turing Council-konto, men ikke din e-mailadresse. Vi gemmer også din retning, dit startsemester og dit sprog, dine planer, anmodninger fra assistenter, dine adgangsnøgler, hvornår du loggede ind, og hvor meget du har brugt assistenten.",
+            "Du kan hente dine data eller slette din konto her. Når du sletter den, sletter vi disse data. Kun tallene for, hvor meget assistenten blev brugt, bliver, uden dit navn.",
+          ],
+        },
+        {
           id: "visits",
           title: "Søgninger og besøg",
           paras: [
@@ -2531,11 +2541,13 @@ const da: Dict = {
           title: "Din AI-assistent",
           paras: [
             "Du kan forbinde din egen assistent, for eksempel Claude eller ChatGPT. Uden login læser den offentlige kursusdata og kan melde en fejl i dem. Vi ved ikke, hvem du er.",
-            "Hvis du forbinder den til din konto, kan den læse og ændre din profil og dine planer, med dine karakterer, og hente dine data. Den kan også svare på anmodninger om at dele eller slette en plan. Vi beder den om at spørge dig først. Den kan ikke lave adgangsnøgler eller slette din konto.",
+            "Hvis du forbinder den til din konto, kan den læse og ændre din profil og dine planer, med dine karakterer, og hente dine data. Den kan også svare på anmodninger om at slette en plan. Vi beder den om at spørge dig først. Den kan ikke lave adgangsnøgler eller slette din konto.",
             "Hvad assistenten gør med din samtale, står i dens egen privatlivspolitik.",
           ],
         },
         {
+          // TO CONFIRM by a person before launch: which service runs the language model, in which country, how long it keeps what it
+          // gets, and that it does not train on it. Then name it here (PRIV-03).
           id: "assistant",
           title: "Assistenten på denne side",
           paras: [
@@ -2545,14 +2557,6 @@ const da: Dict = {
         },
         { id: "changes", title: "Hvis det ændrer sig", paras: ["Denne side vil fortælle, hvad vi gemmer og hvorfor, før noget nyt går i gang."] },
         { id: "questions", title: "Spørgsmål", paras: ["Spørg på GitHub, eller tal med et medlem af Turing Council."], link: ["https://github.com/Turing-Council/dtu-compass/issues", "Spørg på GitHub"] },
-        {
-          id: "your-account",
-          title: "Din konto",
-          paras: [
-            "Hvis du logger ind, gemmer vi dit navn og et ID fra din Turing Council-konto, men ikke din e-mailadresse. Vi gemmer også din retning, dit startsemester og dit sprog, dine planer, anmodninger fra assistenter, dine adgangsnøgler, hvornår du loggede ind, og hvor meget du har brugt assistenten.",
-            "Du kan hente dine data eller slette din konto her. Når du sletter den, sletter vi disse data. Kun tallene for, hvor meget assistenten blev brugt, bliver, uden dit navn.",
-          ],
-        },
       ],
       account: {
         signIn: "Hent eller slet dine data",
@@ -2695,12 +2699,12 @@ const da: Dict = {
     h1: "Sådan bruger du DTU Compass",
     lead: "Syv korte trin. Hvert trin har et link til det rigtige sted.",
     sections: [
-      { id: "find", title: "1. Find et kursus", paras: ["Søg efter et emne, et kursusnummer eller en underviser. Filtre gør listen kortere efter tid på året, niveau og sprog."], link: ["/search", "Find kurser"] },
-      { id: "grades", title: "2. Læs karaktererne", paras: ["En kursusside viser, hvor mange studerende der fik hver karakter. Hvert tal siger, hvor mange studerende det bygger på. Vær forsigtig med små grupper, de har et mærke."], link: ["/methodology#grades", "Sådan regnes karakterer ud"] },
+      { id: "find", title: "1. Find et kursus", paras: ["Søg efter et emne, et kursusnavn eller et kursusnummer. Filtre gør listen kortere efter årstid, niveau og sprog. En undervisers navn på en kursusside åbner deres kurser."], link: ["/search", "Find kurser"] },
+      { id: "grades", title: "2. Læs karaktererne", paras: ["En kursusside viser, hvor mange studerende der fik hver karakter. På en kursusside står der ved hvert tal, hvor mange studerende det bygger på. Vær forsigtig med små grupper, de har et mærke."], link: ["/methodology#grades", "Sådan regnes karakterer ud"] },
       { id: "evaluations", title: "3. Læs evalueringerne", paras: ["Se, hvad de studerende sagde om læring, motivation, feedback og arbejdsbyrde, og hvor mange der svarede."], link: ["/methodology#evaluations", "Sådan tælles evalueringerne"] },
       { id: "plan", title: "4. Planlæg dine semestre", paras: ["Tryk “Føj til plan” på et kursus. Eller start i planlæggeren med en tom plan, et eksempel eller dine kurser indsat fra studieplan.dtu.dk."], link: ["/plan", "Åbn planlæggeren"] },
       { id: "checks", title: "5. Tjek din plan", paras: ["Planlæggeren finder kurser og eksamener på samme tid, manglende forudsætninger og for mange eller for få ECTS-point. Den tjekker igen, hver gang du ændrer noget."], link: ["/plan", "Se din plan"] },
-      { id: "assistant", title: "6. Spørg assistenten", paras: ["Log ind, og vælg så “Spørg assistenten” nederst på en kursusside, en søgning eller i planlæggeren. Den svarer ud fra data i DTU Compass, og den kan ændre din plan, når du beder om det. Dens svar kan være forkerte."], link: ["/search", "Find kurser"] },
+      { id: "assistant", title: "6. Spørg assistenten", paras: ["Log ind, og vælg så “Spørg assistenten” nederst på en kursusside, en søgning eller i planlæggeren. Den svarer ud fra data i DTU Compass, og den kan ændre din plan, når du beder om det. Dens svar kan være forkerte."], link: ["/account#assistant", "Se den på din kontoside"] },
       { id: "connect", title: "7. Forbind din egen AI", paras: ["Tilføj DTU Compass i Claude, ChatGPT, Cursor eller VS Code, så kan din assistent slå kurser op for dig. Hvis du forbinder din konto, kan den også se og ændre dine planer."], link: ["/connect", "Forbind din AI"] },
     ],
   },
