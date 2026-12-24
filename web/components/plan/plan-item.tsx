@@ -1,5 +1,6 @@
 import { ArrowRight, BookOpen, Check, Clock, Info, Plus, X } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { keepTimes } from "@/components/keep-times";
 import { Signal } from "@/components/signal";
 import type { ItemNote, NoteKind } from "@/lib/plan-notes";
 import { cn } from "@/lib/utils";
@@ -65,7 +66,7 @@ export function PlanItem({
         {notes.map((n) => (
           <p key={n.kind} className={`flex items-start gap-1.5 pt-1 text-tiny font-semibold ${NOTE[n.kind][1]}`}>
             <span className="flex h-4 shrink-0 items-center">{NOTE[n.kind][0]}</span>
-            <span>{n.text}</span>
+            <span>{keepTimes(n.text)}</span>
           </p>
         ))}
         {keep && (

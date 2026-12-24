@@ -4,6 +4,7 @@ import { ArrowUpRight, Download, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { HoldButton } from "@/components/motion/hold-button";
 import { SettingsRow } from "@/components/settings-row";
+import { SignedOut } from "@/components/signed-out";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -68,7 +69,7 @@ export default function AccountIslandBody({ s }: { s: Strings }) {
 function DeleteAccount({ s }: { s: Strings }) {
   const [sure, setSure] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"reauth" | "failed" | null>(null);
+  const [error, setError] = useState<"reauth" | "signedOut" | "failed" | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
 
@@ -83,11 +84,13 @@ function DeleteAccount({ s }: { s: Strings }) {
     }).catch(() => null);
     if (r?.ok) {
       const home = ((await r.json()) as { redirect_to: string }).redirect_to;
-      location.assign(new URL("#account-deleted", new URL(home, location.origin))); // a full load: every part of the site depends on who is signed in
+      const to = new URL("#account-deleted", new URL(home, location.origin));
+      if (/^\/da(\/|$)/.test(location.pathname)) to.pathname = "/da"; // the server doesn't know the language of this page
+      location.assign(to); // a full load: every part of the site depends on who is signed in
       return;
     }
     const code = r ? ((await r.json().catch(() => null)) as { code?: string } | null)?.code : null;
-    setError(code === "reauth_required" ? "reauth" : "failed");
+    setError(code === "reauth_required" ? "reauth" : r?.status === 401 ? "signedOut" : "failed");
     setPending(false);
   }
 
@@ -124,9 +127,11 @@ function DeleteAccount({ s }: { s: Strings }) {
             <>
               {s.reauth}{" "}
               <TextLink href={signInUrl(back(), true)} prefetch={false} size="sm" kind="underlined">
-                {s.reauthLink}
+                {s.signInAgain}
               </TextLink>
             </>
+          ) : error === "signedOut" ? (
+            <SignedOut s={s} to={back()} />
           ) : (
             s.failed
           )}

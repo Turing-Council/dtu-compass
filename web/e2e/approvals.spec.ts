@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 import { nameOf } from "./plan-helpers";
 import { dots, pick, step } from "./plan-page";
@@ -90,6 +90,21 @@ test("approvals: a failure keeps the buttons; a request answered in the chat clo
   await expect(plan(page).getByText("This request was already answered.")).toBeFocused();
 });
 
+test("approvals: when the session ended, an answer and coming back to the tab say so and lead to signing in", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/approvals");
+  await expect(plan(page)).toBeVisible();
+  const gone = (r: Route) => r.fulfill({ status: 401, json: { code: "auth_required" } });
+  await page.route("**/api/v1/decide_approval", gone);
+  await page.route("**/api/v1/list_approvals", gone);
+  await plan(page).getByRole("button", { name: "Keep the plan" }).click();
+  await expect(plan(page).getByRole("alert")).toHaveText("You are signed out. Sign in again");
+  await expect(plan(page).getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", `/api/auth/login?return_to=${encodeURIComponent(`/approvals/${ID}`)}`);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("region", { name: "Messages" }).getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fapprovals");
+  await expect(plan(page)).toBeVisible(); // what is on the page stays
+});
+
 test("approvals: nothing waiting; coming back to the tab asks again", async ({ page }) => {
   await signIn(page);
   await page.route("**/api/v1/list_approvals", (r) => r.fulfill({ json: { approvals: [] } }));
@@ -107,6 +122,7 @@ test("signed in: the account's plan opens in the planner with the agent's change
   await expect(page.getByRole("main").getByText("Saved", { exact: true })).toBeVisible();
   await expect(page.getByText("A program you connected changed this plan")).toBeVisible();
   await expect(page.getByText("A request is waiting for your yes")).toBeVisible();
+  await expect(page.getByText("An assistant you connected wants to delete “Thesis track”.")).toBeVisible();
   await expect(page.getByRole("link", { name: "See the request" })).toHaveAttribute("href", "/approvals/00000000-0000-4000-8000-0000000000a1");
   const seen = (await calls(page)).length;
   const edits = async () => (await calls(page)).slice(seen).filter((c) => c.startsWith("/api/v1/edit_plan ")).map((c) => JSON.parse(c.slice(c.indexOf(" ") + 1)));
@@ -131,7 +147,7 @@ test("signed out while a plan of the account is open: it can only be looked at a
   const message = page.getByRole("status", { name: "Messages" });
   await expect(message.getByText("You were signed out")).toBeAttached();
   await expect(page.getByText("Add your first course.")).toHaveCount(0); // nothing can be added now
-  await expect(message.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fplan");
+  await expect(message.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Fplan%23plan%3Dacct%3A00000000-0000-4000-8000-0000000000c1"); // back to this plan
   await expect(message.getByRole("button", { name: "Download my plan" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Add course/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Share" })).toBeDisabled();

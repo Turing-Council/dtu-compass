@@ -16,6 +16,12 @@ export type ConnectClient = "claude" | "chatgpt" | "claudeCode" | "codex" | "cur
 export type ConnectStep = { title: string; text?: string; code?: true };
 export type ConnectSteps = { add: ConnectStep[]; open?: ConnectStep; signIn: ConnectStep; ask: ConnectStep };
 
+/** For components/signed-out.tsx: part of the words of each page that calls the api for a signed-in student. */
+const SIGNED_OUT = {
+  en: { signedOutNow: "You are signed out.", signInAgain: "Sign in again" },
+  da: { signedOutNow: "Du er logget ud.", signInAgain: "Log ind igen" },
+};
+
 const en = {
   htmlLang: "en",
   skip: "Skip to content",
@@ -519,7 +525,8 @@ const en = {
       inTitle: "{code} is in your plan",
       plan: "Plan",
       choosePlan: "Choose a plan",
-      untitled: "My plan",
+      newName: "My plan",
+      untitled: "Untitled plan",
       semester: "Semester",
       fits: "Fits, then {n} of {goal} ECTS",
       over: "Then {n} of {goal} ECTS",
@@ -1041,6 +1048,7 @@ const en = {
       b_request1: "A request is waiting for your yes",
       b_requestN: "{n} requests are waiting for your yes",
       b_requestText: "An assistant you connected wants to change this plan.",
+      b_requestDelete: "An assistant you connected wants to delete “{name}”.",
       seeRequest: "See the request",
       seeRequests: "See the requests",
       b_assistant: "Your assistant changed this plan",
@@ -1068,7 +1076,7 @@ const en = {
       saveFailed: "This browser won’t let us save (private mode or storage full). Copy the link or download the plan before you leave.",
       unreadable: "We couldn’t read the plans saved in this browser. We kept a copy and started fresh.",
       programme: "Programme",
-      untitled: "My plan",
+      untitled: "Untitled plan",
       create: "Create plan",
       cancel: "Cancel",
       assistant: "For power users:",
@@ -1142,6 +1150,7 @@ const en = {
     },
     // The planner's windows (new frame): client strings like `client`, handed on as `w`.
     windows: {
+      ...SIGNED_OUT.en,
       close: "Close",
       cancel: "Cancel",
       undo: "Undo",
@@ -1201,6 +1210,7 @@ const en = {
       planName: "Name of the plan",
       nameProgramme: "My {name} plan",
       nameOther: "My plan",
+      untitled: "Untitled plan",
       nameExchange: "My exchange at DTU",
       target: "ECTS per semester",
       targetNormal: "30 ECTS, the normal pace",
@@ -1403,6 +1413,7 @@ const en = {
       unavailableText: "They are safe in your account. Try again in a moment.",
     },
     client: {
+      ...SIGNED_OUT.en,
       open: "Open",
       share: "Share",
       more: "More for {name}",
@@ -1454,6 +1465,7 @@ const en = {
     },
     // One request (components/approval-card.tsx), also in the assistant. Client strings: `{x}` is filled in there.
     card: {
+      ...SIGNED_OUT.en,
       delete: "Delete “{title}”",
       edit: "Change the text of “{title}”",
       // Old requests from when plans could be public. The server refuses them and says why.
@@ -1467,6 +1479,7 @@ const en = {
       hold: "Hold to delete",
       holdHint: "Press and hold to delete the plan. It can’t be undone.",
       keep: "Keep the plan",
+      untitled: "Untitled plan",
       approve: "Approve",
       reject: "Reject",
       deleted: "Approved. The plan is deleted.",
@@ -1478,7 +1491,6 @@ const en = {
       reauthDelete: "Sign in again to delete the plan",
       reauthApprove: "Sign in again to approve this",
       reauthText: "Your last sign-in was more than 10 minutes ago, so we check that it is you. You come back to this request. Nothing has changed yet.",
-      signInAgain: "Sign in again",
     },
   },
   account: {
@@ -1490,6 +1502,7 @@ const en = {
     deleted: "Your account is deleted.", // on Home, after deleting it
     // Client strings: `{x}` is filled in by app/(site)/account/*.tsx.
     client: {
+      ...SIGNED_OUT.en,
       profile: "Profile",
       displayName: "Display name",
       displayNameHelp: "Shown in your menu, not in a link to a plan. You can leave it empty.",
@@ -1544,7 +1557,6 @@ const en = {
       stored: "I stored it",
       reauthTitle: "Sign in again to make a token",
       reauthText: "A token works like a password, so we check that it is you. Your last sign-in was more than 10 minutes ago. You come back to this page.",
-      signInAgain: "Sign in again",
       more: "More",
       approvals: "Approvals",
       approvalsText: "Plans your assistants asked to delete.",
@@ -1952,6 +1964,7 @@ const en = {
       ] as Section[],
       // The rows under "Your account" and the window that deletes it (account-island-body.tsx). Plain strings: `{x}` is filled in there.
       account: {
+        ...SIGNED_OUT.en,
         signIn: "Download or delete your data",
         exportTitle: "Download my data",
         exportText: "Everything we keep about you, in one file, without the tokens.",
@@ -1972,7 +1985,6 @@ const en = {
         holdHint: "Press and hold to delete your account. This can’t be undone.",
         deleting: "Deleting…",
         reauth: "To delete your account you must have signed in within the last 10 minutes.",
-        reauthLink: "Sign in again",
         failed: "Your account could not be deleted. Load the page again and try once more.",
       },
     },
@@ -2496,7 +2508,8 @@ const da: Words = {
       inTitle: "{code} er i din plan",
       plan: "Plan",
       choosePlan: "Vælg en plan",
-      untitled: "Min plan",
+      newName: "Min plan",
+      untitled: "Plan uden navn",
       semester: "Semester",
       fits: "Passer, så {n} af {goal} ECTS",
       over: "Så {n} af {goal} ECTS",
@@ -3007,6 +3020,7 @@ const da: Words = {
       b_request1: "En anmodning venter på dit ja",
       b_requestN: "{n} anmodninger venter på dit ja",
       b_requestText: "En assistent, du har forbundet, vil ændre denne plan.",
+      b_requestDelete: "En assistent, du har forbundet, vil slette “{name}”.",
       seeRequest: "Se anmodningen",
       seeRequests: "Se anmodningerne",
       b_assistant: "Din assistent har ændret planen",
@@ -3034,7 +3048,7 @@ const da: Words = {
       saveFailed: "Denne browser lader os ikke gemme (privat tilstand eller fuld lagerplads). Kopiér linket eller download planen, før du går.",
       unreadable: "Vi kunne ikke læse de planer, der var gemt i denne browser. Vi har gemt en kopi og startet forfra.",
       programme: "Uddannelse",
-      untitled: "Min plan",
+      untitled: "Plan uden navn",
       create: "Opret plan",
       cancel: "Annullér",
       assistant: "Til superbrugere:",
@@ -3107,6 +3121,7 @@ const da: Words = {
       startFromThis: "Start ud fra denne",
     },
     windows: {
+      ...SIGNED_OUT.da,
       close: "Luk",
       cancel: "Annuller",
       undo: "Fortryd",
@@ -3166,6 +3181,7 @@ const da: Words = {
       planName: "Navn på planen",
       nameProgramme: "Min {name}-plan",
       nameOther: "Min plan",
+      untitled: "Plan uden navn",
       nameExchange: "Min udveksling på DTU",
       target: "ECTS pr. semester",
       targetNormal: "30 ECTS, normalt tempo",
@@ -3365,6 +3381,7 @@ const da: Words = {
       unavailableText: "De ligger trygt på din konto. Prøv igen om lidt.",
     },
     client: {
+      ...SIGNED_OUT.da,
       open: "Åbn",
       share: "Del",
       more: "Mere om {name}",
@@ -3415,6 +3432,7 @@ const da: Words = {
       notOpenText: "Den er besvaret eller udløbet.",
     },
     card: {
+      ...SIGNED_OUT.da,
       delete: "Slet “{title}”",
       edit: "Ændr teksten i “{title}”",
       publish: "Offentliggør “{title}”",
@@ -3427,6 +3445,7 @@ const da: Words = {
       hold: "Hold for at slette",
       holdHint: "Tryk og hold for at slette planen. Det kan ikke fortrydes.",
       keep: "Behold planen",
+      untitled: "Plan uden navn",
       approve: "Godkend",
       reject: "Afvis",
       deleted: "Godkendt. Planen er slettet.",
@@ -3438,7 +3457,6 @@ const da: Words = {
       reauthDelete: "Log ind igen for at slette planen",
       reauthApprove: "Log ind igen for at godkende",
       reauthText: "Det er mere end 10 minutter siden, du loggede ind, så vi tjekker, at det er dig. Du kommer tilbage til denne anmodning. Intet er ændret endnu.",
-      signInAgain: "Log ind igen",
     },
   },
   account: {
@@ -3449,6 +3467,7 @@ const da: Words = {
     unavailableText: "Intet er gået tabt. Prøv igen om et øjeblik.",
     deleted: "Din konto er slettet.",
     client: {
+      ...SIGNED_OUT.da,
       profile: "Profil",
       displayName: "Visningsnavn",
       displayNameHelp: "Vises i din menu, ikke i et link til en plan. Du kan lade feltet være tomt.",
@@ -3503,7 +3522,6 @@ const da: Words = {
       stored: "Jeg har gemt den",
       reauthTitle: "Log ind igen for at lave en nøgle",
       reauthText: "En nøgle virker som en adgangskode, så vi tjekker, at det er dig. Det er mere end 10 minutter siden, du loggede ind. Du kommer tilbage til denne side.",
-      signInAgain: "Log ind igen",
       more: "Mere",
       approvals: "Godkendelser",
       approvalsText: "Planer, dine assistenter har bedt om at slette.",
@@ -3903,6 +3921,7 @@ const da: Words = {
         { id: "questions", title: "Spørgsmål", paras: ["Spørg på GitHub, eller tal med et medlem af Turing Council."], link: ["https://github.com/Turing-Council/dtu-compass/issues", "Spørg på GitHub"] },
       ],
       account: {
+        ...SIGNED_OUT.da,
         signIn: "Hent eller slet dine data",
         exportTitle: "Hent mine data",
         exportText: "Alt, hvad vi gemmer om dig, i én fil, uden nøglerne.",
@@ -3923,7 +3942,6 @@ const da: Words = {
         holdHint: "Tryk og hold for at slette din konto. Det kan ikke fortrydes.",
         deleting: "Sletter…",
         reauth: "For at slette din konto skal du have logget ind inden for de sidste 10 minutter.",
-        reauthLink: "Log ind igen",
         failed: "Din konto kunne ikke slettes. Hent siden igen, og prøv en gang til.",
       },
     },

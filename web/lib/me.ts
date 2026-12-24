@@ -32,6 +32,21 @@ export async function whoIsHere(): Promise<SignedIn | "out" | "none" | "failed">
   return status === 404 ? "none" : "failed";
 }
 
+// What the header shows of the student and what a page has just learnt: a new name, or how many requests wait now.
+const NEWS = "me-news";
+type News = { name?: string; waiting?: number };
+/** Tells the header, so that it does not wait for the next page load. A new name is also the answer from now on. */
+export function tellHeader(news: News) {
+  const { name } = news;
+  if (name !== undefined) asked = asked?.then((a) => (a.me?.user ? { ...a, me: { ...a.me, user: { ...a.me.user, display_name: name } } } : a));
+  window.dispatchEvent(new CustomEvent(NEWS, { detail: news }));
+}
+export function onNews(listen: (news: News) => void): () => void {
+  const hear = (e: Event) => listen((e as CustomEvent<News>).detail);
+  window.addEventListener(NEWS, hear);
+  return () => window.removeEventListener(NEWS, hear);
+}
+
 /** How many requests wait for the signed-in student's yes or no (list_approvals); 0 when it can't be read. */
 export async function getWaiting(): Promise<number> {
   try {

@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SettingsRow } from "@/components/settings-row";
+import { SignedOut } from "@/components/signed-out";
 import { Button } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/dialog";
 import { useLater } from "@/components/use-later";
@@ -31,7 +32,7 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
   const [all, setAll] = useState(false);
   const [asking, setAsking] = useState<Token | null>(null); // the window "Revoke …?"
   const [revoking, setRevoking] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ id: string | null; signedOut: boolean } | null>(null); // null: at "New token"
   const [checking, setChecking] = useState(false);
   const [making, setMaking] = useState<{ start: "new" | "reauth"; n: number } | null>(null); // a new window each time, empty again
   const [goTo, setGoTo] = useState<string | null>(null); // the row that gets the focus once it is there
@@ -45,6 +46,8 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
     setChecking(true);
     const r = await callTool("/api/v1/list_personal_tokens");
     setChecking(false);
+    setFailed(r.status === 401 ? { id: null, signedOut: true } : null);
+    if (r.status === 401) return;
     setMaking((m) => ({ start: r.body && !r.body.signed_in_recently ? "reauth" : "new", n: (m?.n ?? 0) + 1 })); // no answer: the server still checks at the end
     form.setOpen(true);
   }
@@ -66,7 +69,7 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
     setFailed(null);
     const r = await callTool("/api/v1/revoke_personal_token", { token_id: t.token_id });
     setRevoking(null);
-    if (!r.body && r.status !== 404) return setFailed(t.token_id); // 404: it was revoked already
+    if (!r.body && r.status !== 404) return setFailed({ id: t.token_id, signedOut: r.status === 401 }); // 404: it was revoked already
     setRevoked((ids) => new Set(ids).add(t.token_id));
     setGoTo(t.token_id);
   }
@@ -76,6 +79,11 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
     const day = (iso: string) => dayText(iso, now, locale, s);
     return `${can} ${t.last_used_at ? fill(s.madeUsed, { made: day(t.created_at), used: day(t.last_used_at) }) : fill(s.madeUnused, { made: day(t.created_at) })}`;
   };
+  const problem = (
+    <p role="alert" className="text-detail text-bad-text">
+      {failed?.signedOut ? <SignedOut s={s} /> : s.failed}
+    </p>
+  );
   const shown = all ? tokens : tokens.slice(0, FEW);
   return (
     <div className="flex flex-col gap-4">
@@ -92,11 +100,7 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
                       {revoking === t.token_id ? s.revoking : s.revoke}
                       <span className="sr-only"> {t.name_untrusted}</span>
                     </Button>
-                    {failed === t.token_id && (
-                      <p role="alert" className="text-detail text-bad-text">
-                        {s.failed}
-                      </p>
-                    )}
+                    {failed?.id === t.token_id && problem}
                   </div>
                 </SettingsRow>
               )}
@@ -131,6 +135,7 @@ export function Tokens({ list, s, locale }: { list: Loaded["tokens"]; s: Account
         >
           {s.newToken}
         </Button>
+        {failed?.id === null && problem}
         {full && (
           <p id="tokens-full" className="text-detail text-muted-foreground">
             {fill(s.max, { n: list.max_tokens })}

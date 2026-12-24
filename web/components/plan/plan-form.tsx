@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { SignedOut } from "@/components/signed-out";
 import { Button } from "@/components/ui/button";
 import { Window, WindowFooter } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
 import { SelectList } from "@/components/ui/select-list";
-import type { Plan } from "@/lib/plan";
+import type { Kept, Plan } from "@/lib/plan";
 import { type Change, targetOptions } from "@/lib/plan-changes";
 import { editChange, firstValues, formPlan, type FormValues, lengthOf, OTHER, programmeName, proposedName, startFor, startTerms, valuesOf } from "@/lib/plan-form";
 import { MAX_SEMESTERS } from "@/lib/plan-view";
@@ -22,9 +23,9 @@ export type PlanFormProps = WindowProps & {
   programmes: Programme[];
 } & (
     | {
-        /** Without a plan: "New plan". `until`: the last term to show. False: it could not be kept, and the form stays. */
+        /** Without a plan: "New plan". `until`: the last term to show. Not true: it could not be kept, and the form stays. */
         plan?: undefined;
-        onCreate: (plan: Plan, until: string) => boolean | Promise<boolean>;
+        onCreate: (plan: Plan, until: string) => boolean | Promise<Kept>;
       }
     | {
         /** The plan to edit. */
@@ -72,7 +73,7 @@ function Questions({ id, onBusy, toFirst, ...props }: PlanFormProps & { id: stri
   const { s, locale, programmes, plan } = props;
   const [now] = useState(() => new Date());
   const [v, setV] = useState<FormValues>(() => (plan ? valuesOf(plan, programmes) : firstValues(now)));
-  const [error, setError] = useState<"study" | "keep" | null>(null);
+  const [error, setError] = useState<"study" | "keep" | "signedOut" | null>(null);
   const set = (next: Partial<FormValues>) => setV((old) => ({ ...old, ...next }));
   const terms = startTerms(programmes, v.programme, now, plan?.start_term);
   const length = lengthOf(v);
@@ -90,7 +91,7 @@ function Questions({ id, onBusy, toFirst, ...props }: PlanFormProps & { id: stri
     onBusy(true);
     const kept = await props.onCreate(made.plan, made.until);
     onBusy(false);
-    if (!kept) setError("keep");
+    if (kept !== true) setError(kept || "keep");
   }
 
   return (
@@ -141,7 +142,7 @@ function Questions({ id, onBusy, toFirst, ...props }: PlanFormProps & { id: stri
       )}
       {length && (!plan || length.msc) && <Length s={s} locale={locale} {...length} />}
       <p role="alert" className="text-detail text-bad-text empty:hidden">
-        {error === "keep" ? s.notAdded : ""}
+        {error === "keep" ? s.notAdded : error === "signedOut" ? <SignedOut s={{ signedOutNow: s.signedOutNow, signInAgain: s.signInAgain }} /> : ""}
       </p>
     </form>
   );

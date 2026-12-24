@@ -414,6 +414,12 @@
 :root:has(#assistant-dock):has([data-compare-bar]) {
   --dock-room: 10rem;
 }
+/* The button stands on the course page's own bar, which is not under the footer. */
+@media (width < 64rem) {
+  :root:has(#assistant-dock):has([data-page-bar]) {
+    --dock-room: calc(5rem + var(--bottom-bar, 0px));
+  }
+}
 #assistant-dock > button {
   bottom: calc(1rem + var(--bottom-bar, var(--tab-bar)) + var(--toast-room, 0px));
 }

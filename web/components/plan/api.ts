@@ -2,7 +2,7 @@
 // action looks. No React.
 import type { Failed } from "@/app/(site)/plan/actions";
 import type { Me } from "@/lib/onboarding";
-import type { AccountSummary, PostTool, ToolCall } from "@/lib/plan";
+import type { AccountSummary, ToolCall } from "@/lib/plan";
 
 /** A same-origin POST with the session cookie (CSRF: the api checks Sec-Fetch-Site / Origin). */
 export const call: ToolCall = async (path, body) => {
@@ -23,10 +23,5 @@ export async function readMe(): Promise<Account | null> {
     ? { plans: r.body.plans as Account["plans"], max: Number(r.body.max_plans) || 20, agent_connected: r.body.agent_connected === true }
     : null;
 }
-/** The parsed answer, or null when it failed. */
-export const postJson: PostTool = async (path, body) => {
-  const r = await call(path, body);
-  return r.status === 200 ? r.body : null;
-};
 /** A server action (app/(site)/plan/actions.ts) answered with a failure. */
 export const isFailed = (x: unknown): x is Failed => !!x && typeof x === "object" && "error" in x;

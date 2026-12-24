@@ -178,7 +178,7 @@ async def test_streams_an_answer_with_page_context_and_rules(
     system, *rest = req["messages"]
     assert system["role"] == "system"
     for rule in ("02105", str(plan), "_untrusted", "[CODE](/course/CODE)", "tool results",
-                 datetime.now(UTC).date().isoformat(), "\"info\""):  # fmt: skip
+                 "No tables", datetime.now(UTC).date().isoformat(), "\"info\""):  # fmt: skip
         assert rule in system["content"], rule
     assert rest == [*history, {"role": "user", "content": "Is it hard?"}]
     # the assistant is offered what a signed-in web user may call, as strict function definitions,

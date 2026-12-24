@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react"
+import { keepTimes } from "@/components/keep-times"
 
 /**
  * One of a few choices that should all stay visible, with an optional second line. A native radio: give the rows of one
@@ -19,7 +20,7 @@ export function RadioRow({ label, detail, className = "", ...props }: Omit<Compo
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-body font-semibold">{label}</span>
-        {detail && <span className="text-detail text-muted-foreground">{detail}</span>}
+        {detail && <span className="text-detail text-muted-foreground">{keepTimes(detail)}</span>}
       </span>
     </label>
   )

@@ -4,12 +4,14 @@ import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { Banner } from "@/components/banner";
 import { useConfirm } from "@/components/motion/use-confirm";
+import { SignedOut } from "@/components/signed-out";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
 import { formOf, nameTooLong, type Profile, profileChanges, startTerms } from "@/lib/account";
 import { callTool } from "@/lib/call-tool";
 import { termLabel } from "@/lib/format";
+import { tellHeader } from "@/lib/me";
 import type { SelectOption } from "@/lib/select-options";
 import type { AccountStrings } from "./parts";
 
@@ -19,7 +21,7 @@ export function ProfileForm({ saved, s, periods, lines }: { saved: Profile; s: A
   const [form, setForm] = useState(() => formOf(saved));
   const [tried, setTried] = useState(false); // an error shows after the first try to save, and goes as soon as it is right
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"failed" | "signedOut" | null>(null);
   const [done, confirm] = useConfirm(2000);
   const name = useRef<HTMLInputElement>(null);
   const [year] = useState(() => new Date().getFullYear());
@@ -32,31 +34,32 @@ export function ProfileForm({ saved, s, periods, lines }: { saved: Profile; s: A
     setTried(true);
     if (tooLong) return name.current?.focus();
     setSaving(true);
-    setFailed(false);
+    setFailed(null);
     const change = profileChanges(profile, form);
     let next = profile;
-    let ok = true;
+    let status = 200;
     // One after the other: each answer is the whole profile, so the last one has both changes.
     if (change.display_name !== null) {
       const r = await callTool("/api/v1/update_display_name", { display_name: change.display_name });
       if (r.body) next = r.body;
-      ok = !!r.body;
+      if (r.body) tellHeader({ name: r.body.display_name_untrusted });
+      status = r.body ? 200 : r.status;
     }
-    if (ok && change.me) {
+    if (status === 200 && change.me) {
       const r = await callTool("/api/v1/update_me", change.me);
       if (r.body) next = r.body;
-      ok = !!r.body;
+      status = r.body ? 200 : r.status;
     }
     setSaving(false);
     setProfile(next);
-    if (!ok) return setFailed(true); // what was typed stays
+    if (status !== 200) return setFailed(status === 401 ? "signedOut" : "failed"); // what was typed stays
     setTried(false);
     confirm();
   }
 
   return (
     <>
-      {failed && <Banner role="alert" tone="problem" title={s.saveFailed} />}
+      {failed && <Banner role="alert" tone="problem" title={failed === "signedOut" ? <SignedOut s={s} /> : s.saveFailed} />}
       <form onSubmit={save} noValidate className="flex flex-col gap-5 rounded-xl border bg-card p-(--card-pad)">
         <Field ref={name} label={s.displayName} help={s.displayNameHelp} error={tried && tooLong ? s.nameTooLong : undefined} autoComplete="nickname" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <SelectField label={s.programme} placeholder={s.choose} closeLabel={s.close} options={programmes} value={form.programme || null} onValueChange={(programme) => setForm((f) => ({ ...f, programme }))} />

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { HoldButton } from "@/components/motion/hold-button";
 import { Signal } from "@/components/signal";
+import { SignedOut } from "@/components/signed-out";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useLater } from "@/components/use-later";
 import { type Approval, type Outcome, goneOutcome, onAnswered, programName, refusedOutcome, tellAnswered } from "@/lib/approval";
@@ -27,7 +28,7 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
   const [mine, setMine] = useState(false); // answered here: the focus was on a button that is gone now
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string>(); // the server's own words, when it will never do this
-  const [problem, setProblem] = useState(false);
+  const [problem, setProblem] = useState<"failed" | "signedOut">();
   const signIn = useLater(loadSignIn);
   const result = useRef<HTMLParagraphElement>(null);
   const buttons = useRef<HTMLDivElement>(null);
@@ -42,13 +43,13 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
   async function decide(decision: "approve" | "reject") {
     if (busy) return;
     setBusy(true);
-    setProblem(false);
+    setProblem(undefined);
     const r = await callTool("/api/v1/decide_approval", { approval_id: a.approval_id, decision });
     setBusy(false);
     if (r.code === "recent_sign_in_required") return signIn.setOpen(true);
     if (r.code === "shared_by_link_only") return setRefused(r.message ?? s.failed);
     const end = r.body?.status ?? refusedOutcome(r.code);
-    if (!end) return setProblem(true);
+    if (!end) return setProblem(r.status === 401 ? "signedOut" : "failed");
     setAnswered(end);
     setMine(true);
     tellAnswered({ id: a.approval_id, outcome: end });
@@ -64,7 +65,7 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
         <Signal kind={good ? "good" : outcome ? "tip" : deletes ? "problem" : "warning"} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Heading id={id} className="pt-px text-body font-semibold [overflow-wrap:anywhere]">
-            {fill(s[a.action], { title: a.plan_title_untrusted })}
+            {fill(s[a.action], { title: a.plan_title_untrusted || s.untitled })}
           </Heading>
           <p className="text-detail text-muted-foreground">{fill(by, { name: name ?? "", when: whenText(a.created_at, now, locale, s.when) })}</p>
           {!outcome && deletes && <p className="text-detail text-muted-foreground">{s.deleteText}</p>}
@@ -103,7 +104,7 @@ export function ApprovalCard({ a, gone, s, locale, path, heading: Heading = "h2"
           </div>
           {(problem || refused) && (
             <p role="alert" className="text-detail text-bad-text">
-              {refused ?? s.failed}
+              {refused ?? (problem === "signedOut" ? <SignedOut s={s} to={`${path}/${a.approval_id}`} /> : s.failed)}
             </p>
           )}
         </>

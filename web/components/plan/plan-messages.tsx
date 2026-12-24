@@ -3,10 +3,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Banner } from "@/components/banner";
 import { toast } from "@/components/toast";
+import { signInUrl } from "@/lib/call-tool";
 import { fill, type PlanMessage, planMessages, plural } from "@/lib/plan-text";
 import { usePlannerState } from "./planner-context";
 import { aimFocus, planName } from "./focus";
 import { downloadPlan } from "./use-share";
+import { backToPlan, useSignedOut } from "./use-signed-out";
 
 const LINK = "hit-pad min-h-6 rounded-xs text-left font-semibold underline underline-offset-4 hover:no-underline";
 const clock = (at: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(at);
@@ -23,6 +25,7 @@ export function PlanMessages({ empty }: { empty?: boolean }) {
   const { s, prefix, plan, flags, sync, account, connected, check, local, openWindow, dirty } = usePlannerState();
   const [closed, setClosed] = useState<string[]>([]);
   const open = account?.open ?? null;
+  const signedOut = useSignedOut();
   // A message that goes away takes the focus with it: on to the plan's name.
   const close = (key: string) => {
     setClosed([...closed, key]);
@@ -38,7 +41,7 @@ export function PlanMessages({ empty }: { empty?: boolean }) {
   const lost = messages.find((m) => LOST.includes(m.key))?.key;
   const box = useRef<HTMLDivElement>(null);
   const tell = useEffectEvent((key: string) => {
-    if ((box.current?.getBoundingClientRect().top ?? 0) < 0) toast({ kind: "problem", text: s[`b_${key}`] });
+    if ((box.current?.getBoundingClientRect().top ?? 0) < 0) toast({ kind: "problem", text: key === "signedOut" ? signedOut() : s[`b_${key}`] });
   });
   useEffect(() => {
     if (!lost) return;
@@ -65,7 +68,7 @@ export function PlanMessages({ empty }: { empty?: boolean }) {
     if (key === "notSaved") return { text: s.b_notSavedText, action: button(s.tryAgain, local.saveAgain), other: download };
     if (key === "noKeep") return { text: s.b_noKeepText, action: download };
     if (key === "newer" || key === "frozen") return { text: s[`b_${key}Text`], action: button(s.reload, () => location.reload()) };
-    if (key === "signedOut") return { text: s.b_signedOutText, action: link(s.signInAgain, `/api/auth/login?return_to=${encodeURIComponent(location.pathname)}`), other: download };
+    if (key === "signedOut") return { text: s.b_signedOutText, action: link(s.signInAgain, signInUrl(backToPlan(open?.a.id))), other: download };
     if (key === "otherTab") return flags.otherTab === "kept" ? { text: s.b_otherTabText, action: button(s.openHistory, () => openWindow({ kind: "history" })), onClose: seen } : { text: s.b_otherTabPlain, onClose: seen };
     if (key === "offline") {
       const times = check.at && plan?.items.length ? fill(s.b_offlineChecks, { time: clock(check.at) }) : null;
@@ -103,8 +106,8 @@ export function PlanMessages({ empty }: { empty?: boolean }) {
         />
       )}
       {pending.length > 0 && (
-        <Banner tone="info" title={plural(s, "b_request", pending.length)} action={link(pending.length === 1 ? s.seeRequest : s.seeRequests, `${prefix}/approvals${pending.length === 1 ? `/${pending[0]}` : ""}`)}>
-          {s.b_requestText}
+        <Banner tone="info" title={plural(s, "b_request", pending.length)} action={link(pending.length === 1 ? s.seeRequest : s.seeRequests, `${prefix}/approvals${pending.length === 1 ? `/${pending[0].id}` : ""}`)}>
+          {pending.some((p) => p.action === "delete") ? fill(s.b_requestDelete, { name: open?.a.plan.title || s.untitled }) : s.b_requestText}
         </Banner>
       )}
       {empty && !open && !messages.length && !closed.includes("empty") && (

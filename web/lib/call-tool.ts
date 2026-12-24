@@ -27,5 +27,17 @@ export const callTool = <P extends ToolPath>(path: P, input: object = {}, option
 /** A tool that only reads the public catalogue, as a GET the CDN can answer. */
 export const readTool = <P extends ReadPath>(path: P, query: [string, string][] = []): Promise<Answer<Read<P>>> => ask(query.length ? `${path}?${new URLSearchParams(query)}` : path, {});
 
-/** The council sign-in, and back to `to` (this page unless given). `fresh`: also when signed in, for what needs a sign-in from the last 10 minutes. */
-export const signInUrl = (to = location.pathname, fresh = false) => `/api/auth/login?${fresh ? "reauth=1&" : ""}return_to=${encodeURIComponent(to)}`;
+// The api leads back to `/` when the way back is longer (MAX_RETURN_TO, backend/dtuca/api/web_auth.py).
+const MAX_RETURN_TO = 512;
+// "#grades", "#plan=acct:<id>". Anything else can be a whole plan (lib/plan.ts, plan links), and that never reaches the server.
+const PLACE = /^#[\w-]{1,40}(=[\w:-]{1,64})?$/;
+
+/** The page as it stands, for coming back to it: its search and the part of the page too. */
+export function returnTo({ pathname, search, hash }: Pick<Location, "pathname" | "search" | "hash">): string {
+  const page = pathname + search;
+  const whole = PLACE.test(hash) ? page + hash : page;
+  return [whole, page].find((to) => to.length <= MAX_RETURN_TO) ?? pathname;
+}
+
+/** The council sign-in, and back to `to` (this page as it stands unless given). `fresh`: also when signed in, for what needs a sign-in from the last 10 minutes. */
+export const signInUrl = (to = returnTo(location), fresh = false) => `/api/auth/login?${fresh ? "reauth=1&" : ""}return_to=${encodeURIComponent(to)}`;

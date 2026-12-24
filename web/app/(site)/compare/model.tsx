@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { ComparedTag } from "@/components/compared-tag";
 import { GradeBars } from "@/components/grade-distribution";
+import { keepTimes } from "@/components/keep-times";
 import { WorkloadTag } from "@/components/workload-tag";
 import type { Course } from "@/lib/api/client";
 import { allSame } from "@/lib/compare-view";
@@ -53,7 +54,7 @@ export function compareGroups({ courses, s, labels, word, limits, minStudents, f
 
   /** Plain words; `null`: nothing to show. */
   const plain = (value: string | null | undefined, missing = s.notGiven, phrase?: string): Cell =>
-    value ? { key: value, node: <span className="text-body">{value}</span>, phrase: phrase ?? value } : quiet(missing);
+    value ? { key: value, node: <span className="text-body">{keepTimes(value)}</span>, phrase: phrase ?? value } : quiet(missing);
   const quiet = (text: string): Cell => ({ key: `~${text}`, node: <span className="text-detail text-muted-foreground">{text}</span> });
   const number = (value: string, extra?: ReactNode): Cell => ({
     key: value,

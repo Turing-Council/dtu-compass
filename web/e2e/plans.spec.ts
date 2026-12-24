@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
+import { nameOf } from "./plan-helpers";
 
 // /plans (PLAN-01): the plans of the account and of this browser. The account is answered here (page.route), so each test has its own.
 const signIn = (page: Page) => page.context().addCookies([{ name: "dtuca_session", value: "mock", url: `http://localhost:${PORTS.web}` }]);
@@ -8,14 +9,16 @@ const CSE = "msc-computer-science-and-engineering";
 type Plan = { id: string; title: string; version: number; updated: string };
 const plan = (n: number, title: string, updated = "2026-01-18T10:00:00Z"): Plan => ({ id: ID(n), title, version: 1, updated });
 
-/** An account that keeps what the page does to it. `sent`: every change, in order. `fail`: these paths answer 500. */
+/** An account that keeps what the page does to it. `sent`: every change, in order. `fail`: these paths answer 500; `out`: the session ended, every path answers 401. */
 async function account(page: Page, plans: Plan[]) {
   const sent: { tool: string; body: Record<string, unknown> }[] = [];
   const fail = new Set<string>();
+  const session = { out: false };
   const of = (p: Plan) => ({ plan_id: p.id, title_untrusted: p.title, version: p.version });
   await page.route(/\/api\/v1\/(get_me|get_plan|create_plan|edit_plan|delete_plan)$/, async (r) => {
     const tool = r.request().url().split("/").pop()!;
     const body = r.request().postDataJSON();
+    if (session.out) return r.fulfill({ status: 401, json: { code: "auth_required" } });
     if (fail.has(tool)) return r.fulfill({ status: 500, json: { code: "internal" } });
     if (tool === "get_me") return r.fulfill({ json: { display_name_untrusted: "Ada", max_plans: 20, plans: plans.map((p) => ({ ...of(p), visibility: "private", item_count: 1, updated_at: p.updated })) } });
     const mine = plans.find((p) => p.id === body.plan_id);
@@ -44,7 +47,7 @@ async function account(page: Page, plans: Plan[]) {
     else if (mine) mine.version += 1;
     return r.fulfill({ json: tool === "delete_plan" ? { status: "deleted", plan_id: body.plan_id } : { plan_id: body.plan_id, version: mine?.version ?? 2 } });
   });
-  return { sent, fail };
+  return { sent, fail, session };
 }
 
 /** Plans in this browser before the page opens; written once, so a reload keeps what the page did. */
@@ -155,6 +158,56 @@ test("plans: a copy is private, has the grades and stands first; the file has no
   await expect(page.getByRole("link", { name: "Plan C" })).toBeFocused();
   expect(sent.at(-1)).toMatchObject({ tool: "edit_plan", body: { plan_id: ID(2), expect_version: 1 } });
   expect(JSON.stringify(sent.at(-1)!.body.ops)).toContain("Plan C");
+});
+
+test("plans: when the session ended, every deed, Save and New plan say so and lead to signing in", async ({ page }) => {
+  await signIn(page);
+  await inBrowser(page, ["First idea"]);
+  const { session, sent } = await account(page, [plan(1, "My plan")]);
+  await page.goto("/plans");
+  await expect(row(page, "My plan")).toContainText("47.5");
+  session.out = true;
+  const message = page.getByRole("region", { name: "Messages" });
+  const link = message.getByRole("link", { name: "Sign in again" });
+  await menu(page, "My plan", "Make a copy");
+  await expect(message.getByText("You are signed out.")).toBeVisible();
+  await expect(link).toHaveAttribute("href", "/api/auth/login?return_to=%2Fplans");
+  await menu(page, "My plan", "Delete this plan");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete plan" }).click();
+  await expect(link).toBeVisible();
+  await expect(row(page, "My plan")).toBeVisible();
+  await page.getByRole("button", { name: "Save to my account First idea" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("You are signed out. Sign in again");
+  await page.getByRole("button", { name: "New plan" }).click();
+  const form = page.getByRole("dialog", { name: "New plan" });
+  await form.getByRole("combobox").first().click();
+  await page.getByRole("option", { name: "MSc in Computer Science and Engineering" }).click();
+  await form.getByRole("button", { name: "Create plan" }).click();
+  await expect(form.getByRole("link", { name: "Sign in again" })).toBeVisible();
+  expect(sent).toEqual([]);
+  expect(await kept(page)).toBe(1);
+});
+
+test("planner: when the session ended, its windows say so and signing in leads back to the open plan", async ({ page }) => {
+  await signIn(page);
+  const { session } = await account(page, [plan(1, "My plan"), plan(2, "Plan B")]);
+  await page.goto(`/plan#plan=acct:${ID(2)}`);
+  const open = nameOf(page, "Plan B");
+  await expect(open).toBeVisible();
+  session.out = true;
+  const back = `/api/auth/login?return_to=${encodeURIComponent(`/plan#plan=acct:${ID(2)}`)}`;
+  await open.click();
+  await page.getByRole("menuitem", { name: "Version history" }).click();
+  const history = page.getByRole("dialog", { name: "Version history" });
+  await expect(history.getByRole("alert")).toContainText("You are signed out.");
+  await expect(history.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", back);
+  await page.keyboard.press("Escape");
+  await expect(history).toBeHidden();
+  await open.click();
+  await page.getByRole("menuitem", { name: "Delete this plan" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete plan" }).click();
+  await expect(page.getByRole("region", { name: "Messages" }).getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", back);
+  await expect(open).toBeVisible();
 });
 
 test("plans: New plan makes it in the account and opens it", async ({ page }) => {

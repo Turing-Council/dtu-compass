@@ -64,6 +64,7 @@ test("account: a name that is too long is said at the field and sent nowhere; a 
   await name.press("Enter");
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
   expect(sent).toEqual([{ display_name: "Grace" }]);
+  await expect(page.getByRole("banner").getByRole("button", { name: /^Account, Grace/ })).toBeVisible(); // at once
   expect(rest).toEqual([]);
 });
 
@@ -76,6 +77,24 @@ test("account: when saving fails the form says so above it and keeps what was ty
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "That didn’t save. Try again." })).toBeVisible();
   await expect(name).toHaveValue("Grace");
+});
+
+test("account: when the session ended, each part says so and leads to signing in, not to trying again", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/account");
+  await expect(revoke(page)).toBeVisible();
+  await page.route(/\/api\/v1\/(update_display_name|list_personal_tokens|revoke_personal_token|create_personal_token)$/, (r) => r.fulfill({ status: 401, json: { code: "auth_required" } }));
+  const said = page.getByRole("alert").filter({ hasText: "You are signed out." });
+  await page.getByRole("textbox", { name: "Display name" }).fill("Grace");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(said).toHaveCount(1);
+  await expect(said.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/api/auth/login?return_to=%2Faccount");
+  await revoke(page).click();
+  await page.getByRole("button", { name: "Revoke token" }).click();
+  await expect(tokens(page).getByRole("alert")).toHaveText("You are signed out. Sign in again");
+  await tokens(page).getByRole("button", { name: "New token" }).click();
+  await expect(tokens(page).getByRole("alert")).toHaveText("You are signed out. Sign in again");
+  await expect(page.getByRole("dialog")).toHaveCount(0); // no form to fill in for nothing
 });
 
 test("account: the language changes at once, on the account and in this browser; the theme in this browser", async ({ page }) => {
@@ -224,6 +243,17 @@ test("privacy: holding Enter on Delete my account deletes it with the same reque
   await expect(page).toHaveURL(`http://localhost:${PORTS.web}/#account-deleted`);
   await expect(page.getByText("Your account is deleted.").first()).toBeVisible();
   expect(sent).toEqual([{ anonymise_plan_ids: [] }]);
+});
+
+test("privacy: who deletes the account on a Danish page stays in Danish", async ({ page }) => {
+  await signIn(page);
+  await answer(page, "/api/account/delete", { redirect_to: `http://localhost:${PORTS.web}/` });
+  await page.goto("/da/privacy");
+  await page.getByRole("button", { name: "Slet", exact: true }).click();
+  await page.getByRole("checkbox", { name: /^Jeg forstår/ }).check();
+  await hold(page, page.getByRole("button", { name: "Hold for at slette min konto" }));
+  await expect(page).toHaveURL(`http://localhost:${PORTS.web}/da#account-deleted`);
+  await expect(page.getByText("Din konto er slettet.").first()).toBeVisible();
 });
 
 test("privacy: signed out, one link signs in and comes back to Your account", async ({ page }) => {

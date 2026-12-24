@@ -1,5 +1,6 @@
 import { ArrowRight, ChevronRight, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { keepTimes } from "@/components/keep-times";
 import { Signal, type SignalKind } from "@/components/signal";
 
 /** One finding with room for it: the mark, what it is, and what can be done about it on the right (`children`, small buttons). */
@@ -8,8 +9,8 @@ export function CheckRow({ kind, title, text, children, ...props }: { kind: Sign
     <li {...props} className={`flex items-center gap-3.5 border-t px-4 py-3.5 lg:px-5 ${kind === "problem" ? "bg-bad-surface" : ""}`}>
       <Signal kind={kind} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 [overflow-wrap:anywhere]">
-        <p className="text-body font-semibold">{title}</p>
-        {text && <p className="text-detail text-muted-foreground">{text}</p>}
+        <p className="text-body font-semibold">{keepTimes(title)}</p>
+        {text && <p className="text-detail text-muted-foreground">{keepTimes(text)}</p>}
       </div>
       {children && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 max-xl:max-w-1/2">{children}</div>}
     </li>
@@ -21,7 +22,7 @@ export function ShortCheckRow({ kind, title, onOpen, action, ...props }: { kind:
   const inside = (
     <>
       <Signal kind={kind} />
-      <span className="min-w-0 flex-1 text-detail [overflow-wrap:anywhere]">{title}</span>
+      <span className="min-w-0 flex-1 text-detail [overflow-wrap:anywhere]">{keepTimes(title)}</span>
     </>
   );
   return (

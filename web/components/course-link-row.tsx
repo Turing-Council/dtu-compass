@@ -2,6 +2,7 @@ import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CourseCode } from "@/components/course-code";
+import { keepTimes } from "@/components/keep-times";
 import { cn } from "@/lib/utils";
 
 /** A course as one line that is a link: code, title and a short line below it. `newTab` ("opens in a new tab"): it opens there, and says so. */
@@ -14,7 +15,7 @@ export function CourseLinkRow({ code, title, detail, href, newTab, className }: 
           {title}
           {newTab && <span className="sr-only"> ({newTab})</span>}
         </span>
-        {detail && <span className="text-detail text-muted-foreground">{detail}</span>}
+        {detail && <span className="text-detail text-muted-foreground">{keepTimes(detail)}</span>}
       </span>
       <ChevronRightIcon aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-muted-foreground" />
     </Link>

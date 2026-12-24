@@ -217,7 +217,8 @@ export const gradeOps = (plan: Plan) =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** A same-origin POST of a signed-in tool: its JSON answer, or null when it failed. */
-export type PostTool = (path: "/api/v1/create_plan" | "/api/v1/edit_plan", body: object) => Promise<Record<string, unknown> | null>;
+/** Whether a plan was kept in the account; "signedOut": the session ended, so trying again can't work. */
+export type Kept = boolean | "signedOut";
 
 /**
  * Imports a local plan into the signed-in account (PLAN-01): create_plan without grades, then the grades in one
@@ -227,18 +228,19 @@ export type PostTool = (path: "/api/v1/create_plan" | "/api/v1/edit_plan", body:
  * shortcut: a create_plan whose answer is lost still leaves the local plan without `account_id`, so a retry makes a
  * second account plan; an idempotency key on create_plan would close that.
  */
-export async function importToAccount(local: LocalPlan, title: string, post: PostTool): Promise<{ accountId: string | null; done: boolean }> {
+export async function importToAccount(local: LocalPlan, title: string, call: ToolCall): Promise<{ accountId: string | null; done: Kept }> {
   const plan = current(local);
   let accountId = local.account_id ?? null;
   if (!accountId) {
     // An account plan's target is whole ECTS (create_plan refuses 22.5).
-    const made = await post("/api/v1/create_plan", { title, from_plan_json: { ...stripGrades(plan), ects_target: Math.round(plan.ects_target) } });
-    if (typeof made?.plan_id !== "string") return { accountId: null, done: false };
-    accountId = made.plan_id;
+    const made = await call("/api/v1/create_plan", { title, from_plan_json: { ...stripGrades(plan), ects_target: Math.round(plan.ects_target) } });
+    if (made.status !== 200 || typeof made.body?.plan_id !== "string") return { accountId: null, done: made.status === 401 && "signedOut" };
+    accountId = made.body.plan_id;
   }
   const ops = gradeOps(plan);
-  const done = !ops.length || !!(await post("/api/v1/edit_plan", { plan_id: accountId, ops }));
-  return { accountId, done };
+  if (!ops.length) return { accountId, done: true };
+  const graded = await call("/api/v1/edit_plan", { plan_id: accountId, ops });
+  return { accountId, done: graded.status === 401 ? "signedOut" : graded.status === 200 };
 }
 
 // --- account plans in the planner (signed in; 02-architecture §3.2, §6) ------------------------
@@ -246,21 +248,21 @@ export async function importToAccount(local: LocalPlan, title: string, post: Pos
 /** A plan in get_me's list. */
 export type AccountSummary = { plan_id: string; title_untrusted: string };
 /** An open account plan: the plan as the account has it (`version`), open requests and who changed it last. */
-export type AccountPlan = { id: string; version: number; plan: Plan; pending: string[]; by: "assistant" | "mcp" | null };
+export type AccountPlan = { id: string; version: number; plan: Plan; pending: { id: string; action: unknown }[]; by: "assistant" | "mcp" | null };
 
-/** One entry of the plan switcher: local plans first, then the account's (`key` "acct:<id>"), each labelled by where it lives. */
-export const planChoices = (local: LocalPlan[], account: AccountSummary[]) => [
-  ...local.map((p) => ({ key: p.id, title: current(p).title, account: false })),
-  ...account.map((p) => ({ key: `acct:${p.plan_id}`, title: p.title_untrusted, account: true })),
+/** One entry of the plan switcher: local plans first, then the account's (`key` "acct:<id>"), each labelled by where it lives. `untitled`: the words for a plan without a name. */
+export const planChoices = (local: LocalPlan[], account: AccountSummary[], untitled: string) => [
+  ...local.map((p) => ({ key: p.id, title: current(p).title || untitled, account: false })),
+  ...account.map((p) => ({ key: `acct:${p.plan_id}`, title: p.title_untrusted || untitled, account: true })),
 ];
 
 /**
  * get_plan(history=true)'s answer as the planner's plan (grades included: the owner's own, PLAN-03); null when it
- * isn't one. `pending`: open approval ids (AGT-08). `by`: who made the newest version, when not the student in the web.
+ * isn't one. `pending`: the open requests (AGT-08). `by`: who made the newest version, when not the student in the web.
  */
 export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
   if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown> & { history?: { actor_kind?: unknown }[]; pending_approvals?: { approval_id?: unknown }[] };
+  const r = raw as Record<string, unknown> & { history?: { actor_kind?: unknown }[]; pending_approvals?: { approval_id?: unknown; action?: unknown }[] };
   const items = Array.isArray(r.items) ? r.items : [];
   // An account plan may have no start term: the earliest item's, or the coming one for an empty plan.
   const plan = cleanPlan({ title: r.title_untrusted, programme: r.programme_untrusted, start_term: r.start_term ?? (items.length ? null : defaultStart(now)), ects_target: r.ects_target, items, thesis: r.thesis });
@@ -270,7 +272,7 @@ export function fromAccount(raw: unknown, now: Date): AccountPlan | null {
     id: r.plan_id,
     version: r.version as number,
     plan,
-    pending: (r.pending_approvals ?? []).map((a) => a.approval_id).filter((a): a is string => typeof a === "string" && UUID.test(a)),
+    pending: (r.pending_approvals ?? []).flatMap((a) => (typeof a.approval_id === "string" && UUID.test(a.approval_id) ? [{ id: a.approval_id, action: a.action }] : [])),
     by: by === "assistant" || by === "mcp" ? by : null,
   };
 }

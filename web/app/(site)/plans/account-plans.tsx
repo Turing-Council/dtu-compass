@@ -6,9 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AssistantIsland } from "@/components/assistant-island";
 import { EmptyState } from "@/components/empty-state";
 import { PageHead } from "@/components/page-head";
-import { call, postJson } from "@/components/plan/api";
+import { call } from "@/components/plan/api";
 import { useLocalPlans } from "@/components/plan/use-local-plans";
 import { downloadPlan } from "@/components/plan/use-share";
+import { SignedOut } from "@/components/signed-out";
 import { toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -44,7 +45,7 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
   const [rows, setRows] = useState(() => rowsOf(first));
   const [facts, setFacts] = useState<Record<string, Facts | null>>({}); // null: could not load
   const [busy, setBusy] = useState<string | null>(null); // the plan something is done with, one at a time
-  const [failed, setFailed] = useState<string | null>(null); // a plan of this browser that could not be saved
+  const [failed, setFailed] = useState<{ id: string; signedOut: boolean } | null>(null); // a plan of this browser that could not be saved
   const [goTo, setGoTo] = useState<{ id: string | null } | null>(null); // gets the focus once it is there; null: the button "New plan"
   const [on, setOn] = useState<{ id: string; facts: Facts } | null>(null); // the plan a window is about; null: a new one
   const [leaving, setLeaving] = useState<PlanRow | null>(null); // the plan "Delete …?" asks about
@@ -56,6 +57,10 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
 
   const look = useCallback(async (id: string) => {
     const r = await callTool("/api/v1/get_plan", { plan_id: id });
+    if (r.status === 401) {
+      setFacts((all) => ({ ...all, [id]: all[id] ?? null }));
+      return "signedOut";
+    }
     const f = r.body && factsOf(r.body, new Date());
     setFacts((all) => ({ ...all, [id]: f ?? all[id] ?? null }));
     return f;
@@ -71,7 +76,8 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
   const again = useCallback(async () => {
     const me = await callTool("/api/v1/get_me");
     if (me.body?.plans) setRows(rowsOf(me.body.plans)); // else what is on the page stays
-  }, []);
+    else if (me.status === 401) toast({ kind: "problem", text: <SignedOut s={s} /> });
+  }, [s]);
   useEffect(() => {
     const back = () => document.visibilityState === "visible" && void again();
     document.addEventListener("visibilitychange", back);
@@ -85,7 +91,7 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
     if (goTo) (goTo.id ? card(goTo.id)?.querySelector("a") : newPlan())?.focus();
   }, [goTo]);
 
-  const problem = (text: string) => toast({ kind: "problem", text });
+  const problem = (text: string, signedOut?: boolean) => toast({ kind: "problem", text: signedOut ? <SignedOut s={s} /> : text });
   function added(id: string, name: string, text: string) {
     setRows((all) => onTop(all, { id, name, changed: "now" }));
     setGoTo({ id });
@@ -94,8 +100,8 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
 
   /** "New plan": the account has it before it opens. */
   async function create(plan: Plan) {
-    const { accountId } = await importToAccount(newLocal(plan, "new", "", 0), plan.title, postJson);
-    if (!accountId) return false;
+    const { accountId, done } = await importToAccount(newLocal(plan, "new", "", 0), plan.title, call);
+    if (!accountId) return done;
     form.setOpen(false);
     router.push(`${prefix}/plan${openHash(`acct:${accountId}`)}`);
     return true;
@@ -115,28 +121,29 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
       setRows((all) => onTop(all, { id, name: next.title, changed: "now" }));
       return setGoTo({ id });
     }
-    problem(fill(saved === "conflict" ? s.editConflict : s.editFailed, { name: account.plan.title }));
+    problem(fill(saved === "conflict" ? s.editConflict : s.editFailed, { name: account.plan.title || s.untitled }), saved === "signedOut");
   }
 
   /** Private, with the grades, first in the list. */
   async function copy(id: string, { account: { plan } }: Facts) {
-    const name = fill(w.copyOf, { name: plan.title }).slice(0, 120);
+    const name = fill(w.copyOf, { name: plan.title || s.untitled }).slice(0, 120);
     const mine = newLocal({ ...plan, title: name }, "copy", "", 0);
     setBusy(id);
-    let made = await importToAccount(mine, name, postJson);
-    if (made.accountId && !made.done) made = await importToAccount({ ...mine, account_id: made.accountId }, name, postJson); // only the grades again
+    let made = await importToAccount(mine, name, call);
+    if (made.accountId && made.done !== true) made = await importToAccount({ ...mine, account_id: made.accountId }, name, call); // only the grades again
     setBusy(null);
-    if (!made.accountId) return problem(fill(s.copyFailed, { name: plan.title }));
+    if (!made.accountId) return problem(fill(s.copyFailed, { name: plan.title || s.untitled }), made.done === "signedOut");
     added(made.accountId, name, fill(s.inAccount, { name }));
-    if (!made.done) problem(fill(s.copyNoGrades, { name }));
+    if (made.done !== true) problem(fill(s.copyNoGrades, { name }));
   }
 
-  async function remove({ id, name }: PlanRow) {
+  async function remove({ id, ...row }: PlanRow) {
     if (busy) return;
+    const name = row.name || s.untitled;
     setBusy(id);
     const r = await callTool("/api/v1/delete_plan", { plan_id: id });
     setBusy(null);
-    if (!r.body && r.status !== 404) return problem(fill(s.deleteFailed, { name })); // 404: it was gone already
+    if (!r.body && r.status !== 404) return problem(fill(s.deleteFailed, { name }), r.status === 401); // 404: it was gone already
     setGoTo({ id: afterRow(rows, id) });
     setRows((all) => all.filter((p) => p.id !== id));
     toast({ kind: "done", text: fill(w.deleted, { name }) });
@@ -147,10 +154,10 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
     const name = current(p).title || s.untitled;
     setBusy(p.id);
     setFailed(null);
-    const { accountId, done } = await importToAccount(p, name, postJson);
+    const { accountId, done } = await importToAccount(p, name, call);
     setBusy(null);
-    if (accountId && !done) local.link(p.id, accountId); // the next press sends only the grades, and never makes a second plan
-    if (!accountId || !done) return setFailed(p.id);
+    if (accountId && done !== true) local.link(p.id, accountId); // the next press sends only the grades, and never makes a second plan
+    if (!accountId || done !== true) return setFailed({ id: p.id, signedOut: done === "signedOut" });
     local.drop(p.id); // only now: the account has all of it
     added(accountId, name, fill(s.inAccount, { name }));
   }
@@ -162,7 +169,7 @@ export function AccountPlans({ first, max, title, lead, s, w, when, assistant, l
       return ask.setOpen(true);
     }
     const f = facts[row.id] ?? (await look(row.id));
-    if (!f) return problem(fill(s.openFailed, { name: row.name }));
+    if (!f || f === "signedOut") return problem(fill(s.openFailed, { name: row.name || s.untitled }), f === "signedOut");
     if (what === "copy") return void copy(row.id, f);
     if (what === "download") return downloadPlan(f.account.plan);
     setOn({ id: row.id, facts: f });

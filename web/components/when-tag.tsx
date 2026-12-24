@@ -1,3 +1,4 @@
+import { keepTimes } from "@/components/keep-times";
 import { WeekMini } from "@/components/week-mini";
 import { type CourseTimes, weekCells, type WhenLabels, whenParts } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,7 @@ export function WhenTag({ course, labels, className }: { course: CourseTimes; la
   return (
     <span className={cn("inline-flex min-h-6.5 w-fit items-center gap-1.5 rounded-sm border border-border-strong px-2 py-[3px] text-small text-muted-foreground tabular-nums", className)}>
       <WeekMini cells={weekCells(course)} fullDays={short} />
-      <span>{time ? `${periods}, ${time}` : periods}</span>
+      <span>{keepTimes(time ? `${periods}, ${time}` : periods)}</span>
     </span>
   );
 }

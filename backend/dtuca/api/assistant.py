@@ -622,7 +622,8 @@ def system_prompt(today: date, data_as_of: str, inp: AssistantMessageIn) -> str:
         "- Deleting a plan, or changing the text of a shared plan, first creates a request. Ask "
         "the student to confirm; only on a clear yes, call decide_approval.\n"
         "- To share a plan, make its link with make_plan_link: there is no other way.\n"
-        "- Be brief."
+        "- Be brief. Write plain sentences, with **bold** and simple lists where they help. No "
+        "tables, headings or code: the panel is narrow and shows them as plain text."
     )
 
 

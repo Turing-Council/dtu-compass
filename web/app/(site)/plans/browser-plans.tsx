@@ -2,6 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import { SettingsRow } from "@/components/settings-row";
+import { SignedOut } from "@/components/signed-out";
 import { Button } from "@/components/ui/button";
 import { TextLink } from "@/components/ui/text-link";
 import { useCourseInfo } from "@/components/plan/use-course-info";
@@ -18,7 +19,7 @@ import type { Programme } from "@/lib/programme";
 type Props = {
   plans: LocalPlan[];
   /** Missing while the account can't take a plan: they open from here instead. `full`: why it can't take one more. */
-  save?: { onSave: (p: LocalPlan) => void; busy: string | null; failed: string | null; full: string | null };
+  save?: { onSave: (p: LocalPlan) => void; busy: string | null; failed: { id: string; signedOut: boolean } | null; full: string | null };
   s: Dict["plans"]["client"];
   w: S;
   locale: "en" | "da";
@@ -68,9 +69,9 @@ export function BrowserPlans({ plans, save, s, w, locale, programmes }: Props) {
                   </TextLink>
                 )}
               </SettingsRow>
-              {save?.failed === p.id && (
+              {save?.failed?.id === p.id && (
                 <p role="alert" className="pt-2 text-detail text-bad-text">
-                  {fill(s.saveFailed, { name })}
+                  {save.failed.signedOut ? <SignedOut s={s} /> : fill(s.saveFailed, { name })}
                 </p>
               )}
             </li>

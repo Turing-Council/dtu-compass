@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { type Failed, parsePaste } from "@/app/(site)/plan/actions";
 import { PAGE_BODY } from "@/components/page-body";
 import { Skeleton } from "@/components/skeleton";
@@ -21,6 +21,7 @@ import { usePlannerState } from "./planner-context";
 import { SharedPlan } from "./shared-plan";
 import { useCourseInfo } from "./use-course-info";
 import { usePlanCheck } from "./use-plan-check";
+import { useSignedOut } from "./use-signed-out";
 
 /** What was read. `link`: somebody's plan to look at; else the student's own, to add. `noTerm`: the codes that came without a semester. */
 type Incoming = { plan: Plan; link: boolean; noTerm: string[]; term: string };
@@ -137,7 +138,8 @@ function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () 
   const { check, sharedKey } = usePlanCheck(plan, online);
   const router = useRouter();
   const [adding, setAdding] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<ReactNode>(null);
+  const signedOut = useSignedOut();
   const list = useLater(loadFull); // "You already have 5 plans"
   const [waiting, setWaiting] = useState({ own: false, n: 0 }); // what goes on after it; `n`: a new list each time
   const checked = check.key === sharedKey ? check.result : null;
@@ -150,12 +152,13 @@ function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () 
     }
     list.setOpen(false);
     setAdding(true);
-    setFailed(false);
+    setFailed(null);
     const kept = await addPlan(takeOver(plan, own), own && !link ? s.didImport : s.didCopy);
-    if (!kept) {
+    if (kept !== true) {
+      const why = kept === "signedOut" ? signedOut() : s.notAdded;
       setAdding(false);
-      setFailed(true);
-      if (link) toast({ kind: "problem", text: s.notAdded });
+      setFailed(why);
+      if (link) toast({ kind: "problem", text: why });
       return;
     }
     const graded = plan.items.some((i) => i.grade != null);
