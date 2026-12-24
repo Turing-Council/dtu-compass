@@ -8,6 +8,7 @@ import type { Course } from "@/lib/api/client";
 import { afterCourse, beforeCourse, type Need, splitCodes } from "@/lib/course";
 import { fill } from "@/lib/format";
 import type { I18n } from "@/lib/i18n";
+import { textLang } from "@/lib/text-lang";
 import { Card, Quote } from "./card";
 import type { Others } from "./course-info";
 import { Passed } from "./my-plan";
@@ -89,7 +90,7 @@ function Needs({ list, required, rows, others, i18n }: { list: Need[]; required?
 /** DTU's own sentence about what you should know, with the codes in it as links. It is theirs: we did not check it. */
 function Words({ text, others, i18n }: { text: string; others: Others; i18n: I18n }) {
   return (
-    <Quote from={i18n.t.coursePage.dtuWords}>
+    <Quote from={i18n.t.coursePage.dtuWords} lang={textLang(text, i18n.locale)}>
       {splitCodes(text).map((piece, i) =>
         i % 2 && !(others && !others.has(piece)) ? (
           <TextLink key={i} prefetch={false} href={i18n.href(`/course/${piece}`)} kind="underlined">

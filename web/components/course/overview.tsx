@@ -12,6 +12,7 @@ import { countText, fill } from "@/lib/format";
 import { gradeView, percentShares } from "@/lib/grades";
 import type { I18n } from "@/lib/i18n";
 import { level, type MetricLimits } from "@/lib/levels";
+import { textLang } from "@/lib/text-lang";
 import type { Thresholds } from "@/lib/thresholds";
 import { AveragesByTerm } from "./averages-by-term";
 import { Card, Quote } from "./card";
@@ -103,7 +104,7 @@ export function OverviewTab({ term, base, links, fits, similar, ...shared }: Sha
       <BigLine {...shared} />
       {c.text?.highlighted_untrusted?.replace(/<[^>]*>|&nbsp;/g, "").trim() && (
         <Card id="notice" title={w.notice}>
-          <Quote from={w.dtuWords}>
+          <Quote from={w.dtuWords} lang={textLang(c.text.highlighted_untrusted, locale)}>
             <SafeHtml html={c.text.highlighted_untrusted} className="max-w-none" />
           </Quote>
         </Card>
