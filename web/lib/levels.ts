@@ -12,7 +12,7 @@ export type Level = "low" | "normal" | "high" | "small_sample";
  * `sample`: every grade of the course for avg_grade and pass_pct (`grade_students`, `stats.grade.students`),
  * evaluation answers (`votes`) for rating and workload.
  */
-export function level(limits: readonly MetricLimits[], metric: MetricLimits["metric"], value: number | null | undefined, sample: number | null | undefined): Level | null {
+export function level(limits: readonly Omit<MetricLimits, "usual">[], metric: MetricLimits["metric"], value: number | null | undefined, sample: number | null | undefined): Level | null {
   const l = limits.find((x) => x.metric === metric);
   if (value == null || !l) return null;
   if (sample == null || sample < l.min_sample) return "small_sample";

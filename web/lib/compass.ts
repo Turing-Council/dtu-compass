@@ -6,6 +6,8 @@
 // two hinges, the inner ring turns inside the outer one, the card turns inside the inner one, and a camera at `CAMERA`
 // makes the far side smaller.
 
+import { level } from "./levels.ts";
+
 /** An entry of get_dataset_info's `workloads`, as far as the picture needs it. */
 export type CompassCourse = {
   code: string;
@@ -77,12 +79,8 @@ export type Dot = { code: string; az: number; r: number; workload: number; load:
 export type Sector = { code: string; name: string | null; from: number; to: number; count: number };
 export type Layout = { sectors: Sector[]; dots: Dot[]; index: Map<string, number> };
 
-/** Low (light), normal or high (heavy): the number as shown (round half up first), then compare, as `level` in the API. */
-export function loadOf(workload: number, limits: WorkloadLimits): Load {
-  const f = 10 ** limits.decimals;
-  const shown = Math.round(workload * f + 1e-9) / f;
-  return shown <= limits.low_max ? "low" : shown >= limits.high_min ? "high" : "normal";
-}
+/** Light, normal or heavy by the one rule in lib/levels.ts. A dot with few answers has the colour too; it is small instead. */
+export const loadOf = (workload: number, limits: WorkloadLimits): Load => level([{ ...limits, metric: "workload" }], "workload", workload, limits.min_sample) as Load;
 
 /** How far a workload is from the middle; the few above 4.7 stay clear of the department numbers. */
 export const reach = (workload: number) => Math.max(0.06, 0.2397 + (Math.min(4.7, workload) - 2.5) * 0.2798);

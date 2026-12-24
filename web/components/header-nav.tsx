@@ -5,9 +5,9 @@ import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react
 import { usePathname } from "next/navigation";
 import { ArrowLeftIcon, BookmarkIcon, SearchIcon } from "lucide-react";
 import { Kbd } from "@/components/ui/kbd";
-import { savedCount, subscribeSaved } from "@/lib/saved-count";
 import { backOf, ownSearch, type Section, SECTION_PATH, sectionOf } from "@/lib/nav";
 import type { PaletteOrigin, SearchStrings } from "./command-palette";
+import { useSaved } from "./save-button";
 
 // Client components only because layouts persist across soft navigation, so the current path has to come from the router.
 const usePath = () => usePathname() || "/";
@@ -56,7 +56,7 @@ export function HeaderStart({ children, prefix, back, names }: { children: React
 
 /** Saved courses with their number, from 1024 px (below, the tab bar has the link). The number is this browser's, so it comes after hydration. */
 export function SavedLink({ prefix, text, units }: { prefix: string; text: string; units: readonly [string, string] }) {
-  const n = useSyncExternalStore(subscribeSaved, savedCount, () => 0);
+  const n = useSaved().length;
   const here = sectionOf(usePath()) === "saved";
   return (
     <a
