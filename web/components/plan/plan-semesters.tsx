@@ -1,10 +1,10 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { Issue } from "@/app/(site)/plan/actions";
 import { type Item, isMain, type Plan } from "@/lib/plan";
-import { itemNotes } from "@/lib/plan-notes";
 import { capital, ectsText, fill, type Locale, type S, termName } from "@/lib/plan-text";
-import { type Info, itemShares, itemTerms, MAX_SEMESTERS, planTerms, semesterEcts, semesterGroups, summary, teachingOver } from "@/lib/plan-view";
+import { type Info, itemTerms, MAX_SEMESTERS, planTerms, semesterEcts, semesterGroups, summary, teachingOver } from "@/lib/plan-view";
 import type { CategoryKind } from "@/lib/programme";
+import { CourseItem } from "./course-item";
 import { PlanItem } from "./plan-item";
 import { AddRow, SemesterCard, ShortPeriod } from "./semester-card";
 import { SemesterWeek } from "./semester-week";
@@ -66,27 +66,21 @@ export function PlanSemesters({
   const codeParts = new Map(plan.items.map((i) => [i.code, category[i.item_id]]));
   const many = groups.length > 4;
 
-  const course = (item: Item, term: string) => {
-    const c = info[item.code];
-    const parts = itemTerms(item, info);
-    const share = itemShares(item, info).get(term);
-    const size = c?.ects == null ? null : parts.length > 1 && share != null ? fill(s.shareOf, { n: ectsText(share, locale), total: ectsText(c.ects, locale) }) : fill(s.ects, { n: ectsText(c.ects, locale) });
-    const part = category[item.item_id];
-    return (
-      <PlanItem
-        key={item.item_id}
-        code={item.code}
-        detail={[size, part && s[`short_${part}`]].filter(Boolean).join(" · ")}
-        title={c?.title ?? ""}
-        part={part}
-        notes={itemNotes(item, term, info, issues, s, locale).slice(0, 2)}
-        look={item.suggested ? "suggested" : "plain"}
-        keep={item.suggested && own ? { label: s.addSuggestion, onKeep: () => own.onKeep(item) } : undefined}
-        menu={own?.menu(item, term)}
-        {...own?.itemProps?.(item, term)}
-      />
-    );
-  };
+  const course = (item: Item, term: string) => (
+    <CourseItem
+      key={item.item_id}
+      item={item}
+      term={term}
+      info={info}
+      issues={issues}
+      part={category[item.item_id]}
+      menu={own?.menu(item, term)}
+      onKeep={own && (() => own.onKeep(item))}
+      s={s}
+      locale={locale}
+      {...own?.itemProps?.(item, term)}
+    />
+  );
   const inTerm = (term: string) => plan.items.filter((i) => itemTerms(i, info).includes(term));
 
   return (

@@ -36,11 +36,35 @@ const SheetClose = createContext<(() => void) | null>(null)
 
 /**
  * A list of actions or choices. Arrow keys move, Enter chooses, Esc closes, and the focus goes back to the button.
- * Below 1024 px the same rows stand in a sheet from the bottom with `title` over them (a floating menu has it as its name).
+ * Below 1024 px the same rows stand in a sheet from the bottom with `title` over them (a floating menu has it as its name,
+ * and shows it too when it `asks` something: "Move 02561 to"). `text`: one line under that title. Rows that `stay` may put
+ * other rows in their place: move the focus to one of them then.
  */
-export function Menu({ trigger, title, closeLabel, align = "start", children }: { trigger: ReactElement; title: string; closeLabel: string; align?: "start" | "center" | "end"; children: ReactNode }) {
+export function Menu({
+  trigger,
+  title,
+  text,
+  asks,
+  closeLabel,
+  align = "start",
+  onOpenChange,
+  children,
+}: {
+  trigger: ReactElement
+  title: string
+  text?: string
+  asks?: boolean
+  closeLabel: string
+  align?: "start" | "center" | "end"
+  onOpenChange?: (open: boolean) => void
+  children: ReactNode
+}) {
   const wide = useMedia(WIDE)
-  const [open, setOpen] = useState(false)
+  const [open, set] = useState(false)
+  const setOpen = (next: boolean) => {
+    set(next)
+    onOpenChange?.(next)
+  }
   const button = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
   return (
@@ -50,6 +74,12 @@ export function Menu({ trigger, title, closeLabel, align = "start", children }: 
         <M.Portal>
           <M.Positioner align={align} sideOffset={6} collisionPadding={8} className="z-50 outline-none">
             <M.Popup aria-label={title} className={`${FLOAT} max-h-(--available-height) w-74 max-w-[calc(100vw-1rem)] p-2`}>
+              {asks && (
+                <div className="flex flex-col gap-0.5 px-2.5 pt-1.5 pb-2">
+                  <p className="text-detail font-semibold">{title}</p>
+                  {text && <p className="text-small text-muted-foreground">{text}</p>}
+                </div>
+              )}
               {children}
             </M.Popup>
           </M.Positioner>
@@ -60,6 +90,7 @@ export function Menu({ trigger, title, closeLabel, align = "start", children }: 
         open={open && !wide}
         onOpenChange={setOpen}
         title={title}
+        text={text}
         closeLabel={closeLabel}
         initialFocus={() => list.current?.querySelector<HTMLElement>("[role^=menuitem]")}
         finalFocus={button}
@@ -77,7 +108,8 @@ export function Menu({ trigger, title, closeLabel, align = "start", children }: 
 
 /**
  * One row. `selected` (true or false) makes it one of a set of choices, with a tick on the chosen one. A `disabled` row says
- * why in its `detail` instead of going silent. `danger` is only for deleting. `href` makes it a link.
+ * why in its `detail` instead of going silent. `danger` is only for deleting. `href` makes it a link. `stay`: the menu
+ * stays open after it.
  */
 export function MenuItem({
   icon,
@@ -88,6 +120,7 @@ export function MenuItem({
   disabled,
   danger,
   href,
+  stay,
   onSelect,
 }: {
   icon?: ReactNode
@@ -98,6 +131,7 @@ export function MenuItem({
   disabled?: boolean
   danger?: boolean
   href?: string
+  stay?: boolean
   onSelect?: () => void
 }) {
   const close = use(SheetClose)
@@ -115,7 +149,7 @@ export function MenuItem({
   if (close) {
     const press = () => {
       if (disabled) return
-      close()
+      if (!stay) close()
       onSelect?.()
     }
     const row = { ...shared, "aria-disabled": disabled || undefined, onClick: press, className: `${look} min-h-12` }
@@ -134,7 +168,7 @@ export function MenuItem({
       {inside}
     </M.LinkItem>
   ) : (
-    <M.Item {...shared} disabled={disabled} onClick={onSelect} className={look}>
+    <M.Item {...shared} disabled={disabled} closeOnClick={!stay} onClick={onSelect} className={look}>
       {inside}
     </M.Item>
   )

@@ -5,10 +5,9 @@ import { useId, useMemo, useRef, useState } from "react";
 import { Magnetic } from "@/components/motion/magnetic";
 import { ProgressButton } from "@/components/motion/progress-button";
 import { useLinkPlan, usePlanSource, usePreview, useTemplates } from "@/components/plan/use-new-plan";
-import { defaultStart, newLocal, type Plan } from "@/lib/plan";
-import { Board } from "./board";
-import { ProgrammeFields } from "./programme";
-import type { Programme } from "@/lib/programme";
+import { defaultStart, ordinal, type Plan } from "@/lib/plan";
+import { PlanSemesters } from "@/components/plan/plan-semesters";
+import { intakeName, intakeOf, intakeTerms, pickProgramme, type Programme } from "@/lib/programme";
 import { blankPlan, blankStart as startFor, exampleInfo, examplePlan, planTerms, startOptions } from "@/lib/plan-new";
 import { fill, issueText, plural, type S } from "@/lib/plan-text";
 import { BTN, BTN_PRIMARY, FIELD, SELECT } from "./shared";
@@ -191,16 +190,14 @@ type ExampleProps = { s: S; locale: "en" | "da"; tn: (t: string) => string; star
 // plan" and pushed it down the page after first paint (a layout shift, e2e plan.spec "nothing moves").
 const Example = (props: ExampleProps) => <ExampleBoard {...props} example={EXAMPLE} />;
 
-function ExampleBoard({ s, locale, tn, start, full, onCreate, example }: ExampleProps & { example: ExampleData }) {
+function ExampleBoard({ s, locale, start, full, onCreate, example }: ExampleProps & { example: ExampleData }) {
   const year = start.slice(0, 4); // only the year moves it: another term of the same year keeps the same plan
   const plan = useMemo(() => examplePlan(example, s.exampleTitle, year), [s.exampleTitle, year, example]);
   const info = useMemo(() => exampleInfo(example, locale), [locale, example]);
-  const local = useMemo(() => newLocal(plan, "example", s.exampleLabel, 0), [plan, s.exampleLabel]);
   const go = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault();
     document.getElementById(id)?.focus();
   };
-  const noop = () => {};
   return (
     <section aria-labelledby="example-h" className="mt-8">
       <p className="label-mono text-muted-foreground">{s.exampleLabel}</p>
@@ -223,7 +220,7 @@ function ExampleBoard({ s, locale, tn, start, full, onCreate, example }: Example
         </a>
       </div>
       <div className="mt-2 rounded-lg border border-dashed p-4 max-md:px-3">
-        <Board s={s} locale={locale} plan={plan} local={local} info={info} addInfo={noop} check={{ result: null, state: "idle" }} edit={noop} say={noop} setView={noop} tn={tn} readOnly />
+        <PlanSemesters plan={plan} info={info} s={s} locale={locale} />
       </div>
     </section>
   );
@@ -391,6 +388,48 @@ export function ImportLink({ s, locale, tn, prefix, full, onAdd, notes }: { s: S
       <a href={`${prefix}/plan`} className="mt-4 inline-flex min-h-11 items-center text-caption text-link underline">
         {s.openPlanner}
       </a>
+    </>
+  );
+}
+
+/** The MSc programme and its intake. */
+function ProgrammeFields({ s, programmes, programme, start, onChange, row }: { s: S; programmes: Programme[]; programme: string | null; start: string; onChange: (v: { programme: string | null; start_term: string }) => void; row?: boolean }) {
+  const chosen = programmes.find((p) => p.code === programme);
+  const label = row ? "flex w-48 min-w-0 flex-col gap-1 max-md:w-full" : "flex min-w-0 flex-col gap-1";
+  const other = programme && !chosen ? programme : null; // a programme that is not an MSc one (a BSc template's): shown, never wiped by "None"
+  const intake = intakeOf(start); // a first term in January or June to August belongs to an intake
+  const intakes = chosen ? [...new Set([...intakeTerms(chosen.intake_from, new Date()), intake])].sort((a, b) => ordinal(a) - ordinal(b)) : [];
+  return (
+    <>
+      <label className={label}>
+        <span className="label-mono text-muted-foreground">{s.prog_mscProgramme}</span>
+        <select className={`${SELECT} h-11`} value={chosen?.code ?? other ?? ""} onChange={(e) => onChange(pickProgramme(programmes, e.target.value, start, new Date()))}>
+          {other ? (
+            <option value={other} disabled>
+              {other}
+            </option>
+          ) : (
+            <option value="">{s.prog_noProgramme}</option>
+          )}
+          {programmes.map((p) => (
+            <option key={p.code} value={p.code}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {chosen && (
+        <label className={label}>
+          <span className="label-mono text-muted-foreground">{s.prog_intake}</span>
+          <select className={`${SELECT} h-11`} value={intake} onChange={(e) => onChange({ programme: chosen.code, start_term: e.target.value })}>
+            {intakes.map((t) => (
+              <option key={t} value={t}>
+                {intakeName(s, t)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </>
   );
 }

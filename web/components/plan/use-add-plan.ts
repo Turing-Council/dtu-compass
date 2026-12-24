@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { commit, importToAccount, current, MAX_PLANS, newLocal, type Plan, saveStore } from "@/lib/plan";
 import type { S } from "@/lib/plan-text";
 import { postJson } from "./api";
+import { browserStorage } from "./storage";
 import type { useAccountPlans } from "./use-account-plans";
 import type { useLocalPlans } from "./use-local-plans";
 
@@ -63,7 +64,7 @@ export function useAddPlan({ s, account, local: saved, onAdded }: { s: S; accoun
     }
     const local = newLocal(p, crypto.randomUUID(), label, Date.now());
     const next = { ...store, active: local.id, plans: [...store.plans, local] };
-    if (!saveStore(localStorage, next)) {
+    if (!saveStore(browserStorage(), next)) {
       setFlags((f) => ({ ...f, addFailed: true }));
       return false;
     }

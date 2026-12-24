@@ -22,11 +22,5 @@ export default async function PlanPage() {
     (d) => (d.programmes ?? []).map(({ code, name, intake_from }) => ({ code, name, intake_from })),
     () => [],
   );
-  return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-10">
-      <h1 className="text-h2">{t.plan.title}</h1>
-      <p className="mt-2 max-w-2xl text-muted-foreground max-md:hidden">{t.plan.client.lead}</p>
-      <PlanLoader s={t.plan.client} w={t.plan.windows} a={t.assistant} locale={locale} mode="plan" programmes={programmes} />
-    </div>
-  );
+  return <PlanLoader s={t.plan.client} w={t.plan.windows} a={t.assistant} locale={locale} mode="plan" programmes={programmes} />;
 }

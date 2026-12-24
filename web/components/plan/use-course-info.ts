@@ -11,10 +11,15 @@ const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still rea
 /**
  * The facts (title, ECTS, slots, periods) of the plan's courses, fetched once per code and kept for reading offline.
  * `addInfo` takes a course a search or suggestion has already brought. `online` (useOnline) retries what failed.
+ * `courseData` says when a plan can't be drawn: "loading" or "failed" while not one of its courses is known; `again` asks
+ * once more.
  */
 export function useCourseInfo(plan: Plan | null, online: number) {
   const [info, setInfo] = useState<Info>({});
   const fetched = useRef(new Set<string>());
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  const [asked, setAsked] = useState(false); // an answer came: a code that is still unknown is not in the catalogue
 
   // The course cache (localStorage is only readable after hydration).
   useEffect(() => {
@@ -35,8 +40,10 @@ export function useCourseInfo(plan: Plan | null, online: number) {
       (res) => {
         if (isFailed(res)) {
           list.forEach((c) => fetched.current.delete(c));
-          return;
+          return setFailed(true);
         }
+        setFailed(false);
+        setAsked(true);
         setInfo((old) => {
           const next = { ...old, ...Object.fromEntries(res.map((c) => [c.code, c])) };
           try {
@@ -47,10 +54,21 @@ export function useCourseInfo(plan: Plan | null, online: number) {
           return next;
         });
       },
-      () => list.forEach((c) => fetched.current.delete(c)),
+      () => {
+        list.forEach((c) => fetched.current.delete(c));
+        setFailed(true);
+      },
     );
-  }, [missing, online]);
+  }, [missing, online, tries]);
 
   const addInfo = (c: CourseInfo) => setInfo((old) => (old[c.code] ? old : { ...old, [c.code]: c }));
-  return { info, addInfo };
+  const none = !!plan?.items.length && plan.items.every((i) => !info[i.code]);
+  const courseData: { state: "ready" | "loading" | "failed"; again: () => void } = {
+    state: !none ? "ready" : failed ? "failed" : asked ? "ready" : "loading",
+    again: () => {
+      setFailed(false);
+      setTries((n) => n + 1);
+    },
+  };
+  return { info, addInfo, courseData };
 }

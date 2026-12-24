@@ -42,7 +42,7 @@ const LOOK = {
   /** A course is held over it and may be dropped */
   drop: "lg:border-primary lg:bg-accent lg:outline lg:outline-primary",
   /** A course is held that can't go here; `note` says why */
-  off: "[&>*]:opacity-50",
+  off: "[&>*:not([data-courses])]:opacity-50 [&>[data-courses]>*:not([data-notice])]:opacity-50",
 };
 
 /**
@@ -98,8 +98,8 @@ export function SemesterCard({
         <div className="flex min-h-11 items-center lg:hidden">{weekLink}</div>
       </div>
       {(notice || children || note || add) && (
-        <div className="flex flex-col gap-2">
-          {notice && <p className="text-detail text-muted-foreground">{notice}</p>}
+        <div data-courses="" className="flex flex-col gap-2">
+          {notice && <p data-notice="" className="text-detail text-muted-foreground">{notice}</p>}
           {children && <ul className="flex flex-col gap-2">{children}</ul>}
           {note && <p className="text-detail text-muted-foreground">{note}</p>}
           {add}

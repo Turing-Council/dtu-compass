@@ -4,8 +4,8 @@ import { ects } from "@/lib/format";
 import { type CategoryProgress, partState, say } from "@/lib/programme";
 import { PART_INK } from "./part-colours";
 
-/** One part of the degree with its bar: passed solid, planned striped. `action`: "Find courses", at the end of its last line. */
-export function PartRow({ part, status = true, action, s, locale }: { part: CategoryProgress; status?: boolean; action?: ReactNode; s: Record<string, string>; locale: string }) {
+/** One part of the degree with its bar: passed solid, planned striped. `action`: "Find courses", at the end of its last line; `children`: what is under it. */
+export function PartRow({ part, status = true, action, children, s, locale }: { part: CategoryProgress; status?: boolean; action?: ReactNode; children?: ReactNode; s: Record<string, string>; locale: string }) {
   const share = (v: number) => `${part.required_ects > 0 ? Math.min(100, (v / part.required_ects) * 100) : 0}%`;
   return (
     <div className="flex flex-col gap-2 border-b py-3.5">
@@ -25,6 +25,7 @@ export function PartRow({ part, status = true, action, s, locale }: { part: Cate
         <span>{partState(s, part, locale, status)}</span>
         {action}
       </div>
+      {children}
     </div>
   );
 }
