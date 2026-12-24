@@ -454,7 +454,7 @@ publish   → write release rows (candidate) → embeddings for changed text →
   - Assume about 60% course and template pages, served by the CDN, so about 400 requests/s reach the api (CDN misses add a few server renders per second on `web`).
   - Of those, the semantic share (submitted free-text search, recommend with text, MCP `search_courses` in semantic mode) is assumed at ≤ 15%, so ≤ 60 per second. At an assumed 20–35 ms per int8 e5 inference on one thread for short queries (search capped at 128 tokens), that needs about 2 vCPU. Long recommender texts (capped at 256 tokens) may take 80–150 ms each, so the M1 load test includes them. This is the real CPU driver.
 - **Throughput.**
-  - The rest is in-memory reads, about 400–800 requests/s per vCPU with orjson.
+  - The rest is in-memory reads, at an estimated 400–800 requests/s per vCPU (not measured yet; the M1 load test will check it).
   - Planner polling hits only the version check (one indexed integer), visible tabs only, with back-off (§6). Plan reads, writes and version checks stay under 100 requests/s, so one Postgres (2 vCPU) with a 20-connection pool per replica is enough. Add PgBouncer only beyond 4 replicas.
 - **Memory.** Measured (issue #47, Linux api image, int8 e5-small): about 650 MB per worker, i.e. Python 50 MB + model and tokenizer 420 MB (the 250k-token tokenizer alone is 282 MB) + snapshot with vectors 150 MB, so about 1.3 GB for 2 workers on a node. With `all-MiniLM-L6-v2` it is about 250 MB per worker. The model loads only when the release's vectors come from it. To be re-measured under load in M1; ADR-004 is proposed until a maintainer confirms the memory trade-off.
 
