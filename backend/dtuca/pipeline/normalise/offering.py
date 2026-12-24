@@ -194,7 +194,7 @@ def _study_lines(
                 )
             )
         elif canonical:  # "" = a name that is not a study line
-            row = study_line_row(canonical) | {"category": study_line_category(raw)}
+            row: Row = study_line_row(canonical) | {"category": study_line_category(raw)}
             # a course filed twice under one line keeps the heading that has a name
             if rows.get(row["code"], {}).get("category") is None:
                 rows[row["code"]] = row
