@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { courseMenuStrings } from "@/components/course-menu-strings";
 import { Banner } from "@/components/banner";
 import { Signal } from "@/components/signal";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -12,12 +13,13 @@ import { changed, chipsOf, waysOut } from "@/lib/search-filters";
 import { type Known, readKnownState, readState, searchHref, type SearchState } from "@/lib/search-params";
 import { alternates, pageMetadata } from "@/lib/seo";
 import { AssistantIsland } from "@/components/assistant-island";
+import { CompareBarIsland } from "@/components/compare-bar-island";
 import { Cards } from "./cards";
 import { confirmTeacher, countCourses, filterGroups, firstWord, type Found, leftOut, openTimes, popular, search, similar, speechOf } from "./data";
 import { SearchField } from "./field";
 import { FilterColumn } from "./filters";
 import { BasketHead, ListHead, OffLink } from "./head";
-import { BadFilter, BottomIsland, CourseList, LeftOut, Results, Unlocked } from "./list";
+import { BadFilter, CourseList, LeftOut, Results, Unlocked } from "./list";
 import { SearchLive } from "./live";
 
 /** "02451 and 02456", "these 3 courses" */
@@ -60,7 +62,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const { state, bad } = readKnownState(sp, info as Known);
   const { t, parts } = i18n;
   const f = t.find;
-  const base = { s: f, sorting: t.sorting, menu: t.courseMenu, parts, times: openTimes(info) };
+  const base = { s: f, sorting: t.sorting, menu: courseMenuStrings(i18n), parts, times: openTimes(info) };
 
   if (state.like) {
     const data = { ...base, groups: filterGroups(info, i18n), speech: speechOf(i18n, limits, null) };
@@ -135,13 +137,13 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
 type Data = Omit<Parameters<typeof SearchLive>[0], "children">;
 
 function Page({ data, bad, i18n, children }: { data: Data; bad: number; i18n: I18n; children: ReactNode }) {
-  const { t } = i18n;
+  const { t, parts, tag } = i18n;
   const f = t.find;
   return (
     <>
-      {/* Without scripts all filters are open, and what only works with them is not there. */}
+      {/* Without scripts all filters are open, and what only works with them is not there. `hidden` is important in Tailwind's base layer, and there only the same layer can win. */}
       <noscript>
-        <style>{"[data-nojs]{display:block!important}[data-js]{display:none!important}"}</style>
+        <style>{"@layer base{[data-nojs][data-nojs]{display:block!important}}[data-js]{display:none!important}"}</style>
       </noscript>
       <SearchLive {...data}>
         <div className="mx-auto flex w-full max-w-[calc(var(--container-content)+2*var(--gutter))] flex-col gap-4 px-(--gutter) pt-4 pb-6 lg:gap-6 lg:pt-7 lg:pb-(--page-end)">
@@ -152,7 +154,7 @@ function Page({ data, bad, i18n, children }: { data: Data; bad: number; i18n: I1
           <BadFilter key={searchHref(data.state)} n={bad} />
           {children}
         </div>
-        <BottomIsland />
+        <CompareBarIsland s={t.compareBar} prefix={parts.base} tag={tag} />
       </SearchLive>
       {/* Outside the search form: the panel has its own. */}
       <AssistantIsland s={t.assistant} locale={i18n.locale} />

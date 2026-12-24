@@ -42,11 +42,12 @@ export type Found = (CourseHit | Recommendation)[];
 /** A course with the most students each term: a way on when the words find nothing. */
 export const popular = () => search({}, 4).then((r) => r.items, () => []);
 
-/** The first word that finds something on its own, when all of them together find nothing. */
-export async function firstWord(words: string): Promise<string | null> {
+/** The first word that finds something on its own, when all of them together find nothing. `filtered`: nothing with filters, so all of them without filters come first. */
+export async function firstWord(words: string, filtered = false): Promise<string | null> {
   const single = [...new Set(words.split(/[\s,.;:!?]+/).filter((w) => w.length > 2))].filter((w) => w !== words).slice(0, 4);
-  const totals = await Promise.all(single.map((w) => countCourses({ q: [w] })));
-  return single[totals.findIndex((n) => n > 0)] ?? null;
+  const tries = filtered ? [words, ...single] : single;
+  const totals = await Promise.all(tries.map((q) => countCourses({ q: [q] })));
+  return tries[totals.findIndex((n) => n > 0)] ?? null;
 }
 
 /** Codes the recommender left out, and why: we do not know them, or they have no description to compare. */

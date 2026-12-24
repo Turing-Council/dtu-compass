@@ -4,7 +4,7 @@ import type { CourseInfo } from "../app/(site)/plan/actions.ts";
 import type { Change } from "./plan-changes.ts";
 import { type S, termName, type Locale } from "./plan-text.ts";
 import { type Info, itemTerms, offeredIn, semesterEcts, itemShares } from "./plan-view.ts";
-import { weekGrid } from "./plan-week.ts";
+import { clashIn, runIn, weekGrid } from "./plan-week.ts";
 import { type Cell } from "./plan-words.ts";
 import { isMain, MAX_ITEMS, newItemId, ordinal, type Plan, semesterOf, type Status, termAt, type Thesis } from "./plan.ts";
 
@@ -21,9 +21,6 @@ export const withInfo = (info: Info, picked: readonly Pick[]): Info => ({ ...Obj
 
 /** The main term of `term`'s semester, whose week is drawn, or null when `term` is a 3-week period. */
 const weekOf = (plan: Plan, info: Info, term: string) => (isMain(term) ? weekGrid(plan, info, [term]) : null);
-
-/** The other courses of a 3-week period. */
-const besides = (plan: Plan, info: Info, term: string, code: string) => plan.items.filter((i) => i.code !== code && i.status !== "failed" && itemTerms(i, info).includes(term)).map((i) => i.code);
 
 /**
  * What one row says. `out`: it can't be ticked (it runs in other periods, or the plan has it already, in `term`).
@@ -46,18 +43,12 @@ export function rowState(plan: Plan, info: Info, picked: readonly Pick[], c: Pic
   const all = [...picked.filter((p) => p.code !== c.code), c];
   const facts = withInfo(info, all);
   const next = withPicked(plan, all, term);
-  const week = weekOf(next, facts, term);
-  if (!week) {
-    const [other] = besides(next, facts, term, c.code);
-    if (other) return { kind: "clash", other, cell: null };
-    return c.missing?.length ? { kind: "builds", on: c.missing } : { kind: "fits", cells: [] };
-  }
-  const own = cellsOf([...week.cells].filter(([, codes]) => codes.includes(c.code)).map(([k]) => k));
-  for (const cell of own) {
-    const other = week.cells.get(`${cell.day}-${cell.half}`)!.find((x) => x !== c.code);
-    if (other) return { kind: "clash", other, cell };
-  }
+  const clash = clashIn(next, facts, c.code, term);
+  if (clash) return { kind: "clash", other: clash.other, cell: clash.at === null ? null : cellsOf([clash.at])[0] };
   if (c.missing?.length) return { kind: "builds", on: c.missing };
+  const week = weekOf(next, facts, term);
+  if (!week) return { kind: "fits", cells: [] };
+  const own = cellsOf([...week.cells].filter(([, codes]) => codes.includes(c.code)).map(([k]) => k));
   return own.length ? { kind: "fits", cells: own } : { kind: "none" };
 }
 
@@ -76,7 +67,7 @@ export function weekSoFar(plan: Plan, info: Info, picked: readonly Pick[], term:
   for (const i of next.items) for (const [t, n] of itemShares(i, facts)) ects.set(t, (ects.get(t) ?? 0) + n);
   const thesis = plan.thesis?.start_term === term ? plan.thesis.ects : 0;
   const pairs = new Set<string>();
-  const taken = week ? [...week.cells] : [["", next.items.filter((i) => i.status !== "failed" && itemTerms(i, facts).includes(term)).map((i) => i.code)] as const];
+  const taken = week ? [...week.cells] : [["", runIn(next, facts, term).map((i) => i.code)] as const];
   for (const [, all] of taken) for (const a of all) for (const b of all) if (a < b && (codes.has(a) || codes.has(b))) pairs.add(`${a} ${b}`);
   const mine = week ? [...week.cells].filter(([, all]) => all.some((c) => codes.has(c))) : [];
   return {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readCodes, readCompareHere, setCompareHere, subscribeCompare } from "../lib/compare.ts";
+import { readCodes, readCompareHere, setCompareHere, subscribeCompare, toggleCompare } from "../lib/compare.ts";
 
 test("readCodes accepts c or codes, commas, spaces and repeats; upper-cases and de-duplicates", () => {
   assert.deepEqual(readCodes({ c: "02105, 01017" }), { codes: ["02105", "01017"], invalid: [], extra: 0 });
@@ -41,4 +41,12 @@ test("the tray in this browser: kept, everyone who listens hears it, and a full 
   } finally {
     for (const [k, d] of before) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
   }
+});
+
+test("a press puts a course in or takes it out; a fifth one is refused, but any of the four can go", () => {
+  assert.deepEqual(toggleCompare(["1"], "2"), { codes: ["1", "2"], full: false });
+  assert.deepEqual(toggleCompare(["1", "2"], "1"), { codes: ["2"], full: false });
+  const four = ["1", "2", "3", "4"];
+  assert.deepEqual(toggleCompare(four, "5"), { codes: four, full: true });
+  assert.deepEqual(toggleCompare(four, "3"), { codes: ["1", "2", "4"], full: false });
 });

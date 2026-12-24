@@ -3,12 +3,13 @@
 import { ChevronDown, ChevronUp, SearchIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { CheckboxRow } from "@/components/filters";
+import { activePlan, useMyPlans } from "@/components/plan/use-my-plan";
 import { FIELD_BOX } from "@/components/ui/field-box";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { WeekGrid, WeekSlot, WeekSlotButton } from "@/components/week-grid";
 import { fill, HALVES } from "@/lib/format";
 import type { RangeValue } from "@/lib/range";
-import { changed, chipsOf, chosen, type Group, moreInUse, type Slider, sliderChange, SLIDERS, sliderScale, sliderText, sliderValue, stepText, toggled, WEEK } from "@/lib/search-filters";
+import { changed, chipsOf, chosen, type Group, moreInUse, type Slider, sliderChange, SLIDERS, sliderScale, sliderStops, sliderText, sliderValue, stepText, stopOf, toggled, WEEK } from "@/lib/search-filters";
 import { useLive } from "./live";
 import type { PlanCells } from "./plan-cells";
 
@@ -18,10 +19,10 @@ const SLIDER_MS = 350; // a slider is dragged over many values: ask for the last
 /** `without scripts everything is open`: page.tsx shows [data-nojs] in a <noscript> style. */
 const only = (shown: boolean) => (shown ? {} : { hidden: true, "data-nojs": "" });
 
-function Section({ title, children, shown = true, tight }: { title?: string; children: ReactNode; shown?: boolean; tight?: boolean }) {
+function Section({ title, children, shown = true, tight, live }: { title?: string; children: ReactNode; shown?: boolean; tight?: boolean; live?: boolean }) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={title && id} {...only(shown)} className="border-t px-4 py-4 lg:px-5">
+    <div role="group" aria-labelledby={title && id} {...only(shown)} data-js={live ? "" : undefined} className="border-t px-4 py-4 lg:px-5">
       {title && (
         <h3 id={id} className={`text-detail font-semibold ${tight ? "" : "mb-0.5 lg:mb-1"}`}>
           {title}
@@ -43,7 +44,8 @@ export function FilterSections({ inForm }: { inForm?: boolean }) {
   return (
     <>
       {early.map(group)}
-      <Section>
+      {/* A slider needs scripts. */}
+      <Section live>
         <div className="flex flex-col gap-5">
           {SLIDERS.map((x) => (
             <div key={x.id} hidden={x.more && !more}>
@@ -92,7 +94,7 @@ function Choices({ group, shown, inForm }: { group: Group; shown: boolean; inFor
               <CheckboxRow
                 name={inForm ? key : undefined}
                 form={inForm ? "search-form" : undefined}
-                value={o.values[0]}
+                value={o.values.join()}
                 checked={part === "all"}
                 mixed={part === "some"}
                 disabled={o.count === 0 && part === "none"}
@@ -100,6 +102,8 @@ function Choices({ group, shown, inForm }: { group: Group; shown: boolean; inFor
                 label={o.label}
                 count={o.count}
               />
+              {/* Half of a joined choice, from an old link: the box is not ticked, so the form sends it here. */}
+              {inForm && part === "some" && o.values.filter((v) => view[key]?.includes(v)).map((v) => <input key={v} type="hidden" form="search-form" name={key} value={v} />)}
             </li>
           );
         })}
@@ -124,7 +128,9 @@ function NumberFilter({ slider }: { slider: Slider }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const value = draft ?? sliderValue(slider, view);
-  const { min, max } = sliderScale(slider);
+  // Where steps share their words the handle goes from stop to stop, so its scale is their places.
+  const stops = slider.handles === "at-most" ? sliderStops(slider, speech) : null;
+  const { min, max } = stops ? { min: 0, max: stops.length - 1 } : sliderScale(slider);
   const { any, light, heavy } = s.speech;
   const [low, high] = slider.id === "workload" ? [light, heavy] : slider.id === "pass" ? [min, max].map((n) => stepText(slider, n, speech)) : [min, max].map((n) => n.toLocaleString(parts.tag).replace("-", "−"));
   return (
@@ -135,9 +141,10 @@ function NumberFilter({ slider }: { slider: Slider }) {
       handles={slider.handles}
       min={min}
       max={max}
-      step={slider.step}
-      value={value}
-      onValueChange={(next) => {
+      step={stops ? 1 : slider.step}
+      value={stops ? { min: null, max: value.max === null ? null : stopOf(stops, value.max) } : value}
+      onValueChange={(to) => {
+        const next = stops ? { min: null, max: to.max === null ? null : stops[to.max] } : to;
         setDraft(next);
         clearTimeout(timer.current);
         timer.current = setTimeout(() => {
@@ -146,7 +153,7 @@ function NumberFilter({ slider }: { slider: Slider }) {
         }, SLIDER_MS);
       }}
       valueText={sliderText(slider, value, speech)}
-      stepText={(n) => (n === (slider.handles === "at-least" ? min : max) && slider.handles !== "two" ? any : stepText(slider, n, speech))}
+      stepText={(n) => (n === (slider.handles === "at-least" ? min : max) && slider.handles !== "two" ? any : stepText(slider, stops ? stops[n] : n, speech))}
       handleLabels={s.handles[slider.id]}
     />
   );
@@ -155,18 +162,21 @@ function NumberFilter({ slider }: { slider: Slider }) {
 /** The week: press a time to see only courses then. The courses of the plan in this browser stand in it. */
 function Times() {
   const { s, view, change, times, parts } = useLive();
-  const [plan, setPlan] = useState<PlanCells | null>(null);
+  const [cells, setCells] = useState<PlanCells | null>(null);
+  const mine = activePlan(useMyPlans()); // follows what is added on this page and in other tabs
   const periods = view.period?.join() ?? "";
   useEffect(() => {
+    if (!mine) return;
     let here = true;
-    import("./plan-cells").then((m) => m.planCells(periods ? periods.split(",") : [])).then(
-      (cells) => here && setPlan(cells),
+    import("./plan-cells").then((m) => m.planCells(mine, periods ? periods.split(",") : [])).then(
+      (found) => here && setCells(found),
       () => {}, // the filter works without the plan
     );
     return () => {
       here = false;
     };
-  }, [periods]);
+  }, [mine, periods]);
+  const plan = mine ? cells : null;
   return (
     <div className="border-t px-4 py-4 lg:px-5" data-js="">
       <h3 className="text-detail font-semibold">{s.groups.time}</h3>

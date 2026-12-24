@@ -223,7 +223,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "about", run: (p) => p.goto("/about") },
   { name: "faq", run: (p) => p.goto("/faq") },
   { name: "methodology", run: (p) => p.goto("/methodology") },
-  { name: "methodology, API down", run: (p) => reach(p, `${DOWN}/methodology`, "How it's calculated") },
+  { name: "methodology, API down", run: (p) => reach(p, `${DOWN}/methodology`, "How it’s calculated") },
   { name: "data", run: (p) => p.goto("/data") },
   { name: "privacy", run: (p) => p.goto("/privacy") },
   { name: "help", run: (p) => p.goto("/help") },

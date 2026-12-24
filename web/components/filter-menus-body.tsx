@@ -13,7 +13,7 @@ import { WeekGrid, WeekSlotButton } from "@/components/week-grid";
 import { type Choice, choiceState, isTime, LEVELS, NOTHING, TERMS, toggle, WORKLOAD, workloadWords } from "@/lib/filter-menus";
 import { countText, HALVES } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
-import { searchHref } from "@/lib/search-params";
+import { oneTerm, searchHref } from "@/lib/search-params";
 
 export type MenuKind = "term" | "level" | "time" | "workload";
 export type FilterMenuProps = {
@@ -71,6 +71,7 @@ function Rows({ title, names, values, chosen, onToggle }: { title: string; names
 const Title = ({ children }: { children: ReactNode }) => <legend className="text-detail font-semibold text-muted-foreground max-lg:text-foreground">{children}</legend>;
 
 function Part({ kind, s, days, dayNames, tag, workload, choice, change }: PartProps & { kind: MenuKind }) {
+  const term = oneTerm(choice.terms);
   if (kind === "term") return <Rows title={s.term} names={s.terms} values={Object.keys(TERMS)} chosen={choice.terms} onToggle={(v) => change({ terms: toggle(choice.terms, v) })} />;
   if (kind === "level") return <Rows title={s.level} names={s.levels} values={LEVELS} chosen={choice.levels} onToggle={(v) => change({ levels: toggle(choice.levels, v) })} />;
   if (kind === "time")
@@ -99,7 +100,7 @@ function Part({ kind, s, days, dayNames, tag, workload, choice, change }: PartPr
             );
           }}
         />
-        <p className="mt-1.5 text-small text-muted-foreground">{s.timeHint}</p>
+        <p className="mt-1.5 text-small text-muted-foreground">{term ? s.timeHintIn[term] : s.timeHint}</p>
       </fieldset>
     );
   return (

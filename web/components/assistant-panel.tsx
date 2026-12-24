@@ -6,6 +6,7 @@ import { ApprovalCard } from "@/components/approval-card";
 import { CourseLinkRow } from "@/components/course-link-row";
 import { Signal } from "@/components/signal";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { useBackCloses } from "@/components/ui/use-back-closes";
 import type { components } from "@/lib/api/schema";
 import { type Approval, onAnswered } from "@/lib/approval";
 import { courseLine, namedCourses, newId, PLAN_WRITES, plainText, type Problem, problem, requestBody, segments, sseParser, toolStep, type Turn } from "@/lib/assistant";
@@ -143,6 +144,7 @@ export default function AssistantPanel({ s, locale, open, onClose, courseCode, p
       el?.style.removeProperty("--keyboard");
     };
   }, [sheet]);
+  useBackCloses(sheet, onClose);
   const announce = (text: string) => setSaid((x) => ({ text, n: x.n + 1 }));
 
   // Touch (T4): drag the header down to close; it follows the finger down, resists upwards (rubber band), and closes

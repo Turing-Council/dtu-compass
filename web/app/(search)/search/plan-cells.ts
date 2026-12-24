@@ -1,18 +1,14 @@
 import { courseInfo } from "@/app/(site)/plan/actions";
 import { isFailed } from "@/components/plan/api";
 import { slotCell } from "@/lib/format";
-import { addTerms, current, isMain, loadStore, period, termAt } from "@/lib/plan";
+import { addTerms, isMain, period, type Plan, termAt } from "@/lib/plan";
 import { type Info, itemTerms, seasonSlots } from "@/lib/plan-view";
 
 /** The codes of the plan's courses at a time of the week: "day-half" → codes. */
 export type PlanCells = Record<string, string[]>;
 
-/** The week of the active plan in this browser, in the next autumn or spring (the one of `periods`, when only one is chosen). Its own chunk: most visits have no plan. */
-export async function planCells(periods: string[]): Promise<PlanCells> {
-  const { store } = loadStore(localStorage);
-  const active = store.plans.find((p) => p.id === store.active);
-  if (!active) return {};
-  const plan = current(active);
+/** The week of a plan, in the next autumn or spring (the one of `periods`, when only one is chosen). Its own chunk: most visits have no plan. */
+export async function planCells(plan: Plan, periods: string[]): Promise<PlanCells> {
   const wanted = periods.filter((p) => p === "autumn" || p === "spring");
   const now = termAt(new Date());
   const next = [0, 1, 2, 3, 4, 5, 6].map((n) => addTerms(now, n)).filter((t) => isMain(t) && (wanted.length !== 1 || period(t) === wanted[0]));

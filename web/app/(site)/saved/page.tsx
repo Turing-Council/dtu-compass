@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { courseMenuStrings } from "@/components/course-menu-strings";
 import { PageHead } from "@/components/page-head";
 import { getI18n } from "@/lib/i18n-server";
 import { alternates } from "@/lib/seo";
@@ -15,7 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The courses bookmarked in this browser (SRCH-06). The server draws the frame; the list is read in the browser. */
 export default async function SavedPage() {
-  const { t, parts, locale, tag } = await getI18n();
+  const i18n = await getI18n();
+  const { t, parts, locale, tag } = i18n;
   const s = t.savedPage;
   const head = {
     full: (
@@ -27,7 +29,7 @@ export default async function SavedPage() {
   };
   return (
     <Suspense>
-      <SavedList s={s} sorting={{ ...t.sorting, names: { saved: s.savedSort, ...t.sorting.names } }} menuWords={t.courseMenu} pick={t.planPick} labels={{ save: parts.save, saveProblem: parts.saveProblem, chosen: parts.chosen }} prefix={parts.base} locale={locale} tag={tag} head={head} />
+      <SavedList s={s} sorting={{ ...t.sorting, names: { saved: s.savedSort, ...t.sorting.names } }} menu={courseMenuStrings(i18n)} bar={t.compareBar} labels={{ save: parts.save, saveProblem: parts.saveProblem, chosen: parts.chosen }} prefix={parts.base} locale={locale} tag={tag} head={head} />
     </Suspense>
   );
 }

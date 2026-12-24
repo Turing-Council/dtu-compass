@@ -103,7 +103,8 @@ const FACETS: [string, (h: S["CourseHit"]) => string[]][] = [
   ["within_codes", (h) => [h.code]],
   ["aids", (h) => [COURSES.find((c) => c.code === h.code)?.aids ?? ""]],
   ["examiners", (h) => [COURSES.find((c) => c.code === h.code)?.examiner ?? ""]],
-  ["durations_weeks", (h) => [String(COURSES.find((c) => c.code === h.code)?.duration_weeks ?? "")]],
+  ["campuses", (h) => (h.campus ? [h.campus].flat() : [])],
+  ["durations", (h) => [String(COURSES.find((c) => c.code === h.code)?.duration_weeks ?? "")]],
 ];
 
 /** `include: ["grade_counts"]`: students per grade over all terms, only for courses with grades. */
@@ -207,6 +208,7 @@ function intent(text: string): S["ParseSearchIntentOut"] {
     [/\bhighly rated\b/i, "rating_min", 4],
     [/\bautumn\b/i, "periods", "autumn"],
     [/\bspring\b/i, "periods", "spring"],
+    [/\bjanuary\b/i, "periods", "january"], // no course here runs in January
     [/\bin english\b/i, "languages", "English"],
     [/\bavoid fridays?\b/i, "exclude_days", "fri"],
   ];

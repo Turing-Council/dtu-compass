@@ -53,7 +53,7 @@ test("planner: the answer streams with only internal links, the plan reloads, an
   // The next message carries the first turn; a quota answer says so in words.
   await box.fill("[mock:429] and now?");
   await box.press("Enter");
-  await expect(box).toHaveAccessibleDescription("You've used today's questions. Everything else works as usual.");
+  await expect(box).toHaveAccessibleDescription("You’ve used today’s questions. Everything else works as usual.");
   await expect(box).toHaveAttribute("placeholder", "Back tomorrow");
   await expect(box).not.toBeEditable();
   await expect(box).toBeFocused();
@@ -195,13 +195,13 @@ test("Stop ends an answer; a question without an answer goes back into the field
 
   await box.fill("[mock:break]");
   await box.press("Enter");
-  await expect(panel.getByText("The assistant couldn't answer. Try again.")).toBeVisible();
+  await expect(panel.getByText("The assistant couldn’t answer. Try again.")).toBeVisible();
   await expect(box).toHaveValue("[mock:break]");
   await box.fill("And now?");
   await panel.getByRole("button", { name: "Send" }).click();
   await expect(panel.locator("strong")).toHaveText("done");
   await expect(panel.getByText("[mock:break]")).toHaveCount(0);
-  await expect(panel.getByText("The assistant couldn't answer. Try again.")).toHaveCount(0);
+  await expect(panel.getByText("The assistant couldn’t answer. Try again.")).toHaveCount(0);
 });
 
 test("signed out meanwhile: the panel asks to sign in again, without a field", async ({ page }) => {

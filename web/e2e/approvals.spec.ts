@@ -23,7 +23,7 @@ test("approvals: a deletion needs holding; the card stays and says it is done", 
   await signIn(page);
   await page.goto(`/approvals/${ID}`);
   await expect(plan(page).getByText(/^Asked by Claude, a program you connected, /)).toBeVisible();
-  await expect(plan(page).getByText("The plan and all its versions are deleted. It can't be undone.")).toBeVisible();
+  await expect(plan(page).getByText("The plan and all its versions are deleted. It can’t be undone.")).toBeVisible();
   const hold = plan(page).getByRole("button", { name: "Hold to delete" });
   await hold.click();
   await page.waitForTimeout(300);
@@ -83,7 +83,7 @@ test("approvals: a failure keeps the buttons; a request answered in the chat clo
   await expect(page.getByRole("status").filter({ hasText: "This request is no longer open." })).toBeVisible();
   const keep = plan(page).getByRole("button", { name: "Keep the plan" });
   await keep.click();
-  await expect(plan(page).getByRole("alert")).toHaveText("That didn't work, try again");
+  await expect(plan(page).getByRole("alert")).toHaveText("That didn’t work, try again");
   await page.unroute("**/api/v1/decide_approval");
   await page.route("**/api/v1/decide_approval", (r) => r.fulfill({ status: 409, json: { code: "approval_closed" } }));
   await keep.click();

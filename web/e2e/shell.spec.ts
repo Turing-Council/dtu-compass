@@ -211,6 +211,19 @@ test.describe("search window", () => {
     await expect(dialog.getByRole("option", { name: /Algorithms and Data Structures 1/ })).toBeVisible();
   });
 
+  test("nothing found with filters read from the words: the words without them, or the filters themselves (SRCH-07)", async ({ page }) => {
+    const dialog = await open(page);
+    await page.keyboard.type("algorithms january");
+    await expect(dialog.getByText("No course matches “algorithms january”").last()).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Search “algorithms”" })).toBeVisible();
+    await dialog.getByRole("combobox").fill("highly rated january");
+    await expect(dialog.getByText("Take away a filter to see courses again.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /^Search “/ })).toHaveCount(0); // not "Search “rated”"
+    await dialog.getByRole("link", { name: "Change the filters" }).click();
+    await expect(page).toHaveURL(/\/search\?.*period=january/);
+    await expect(page.getByRole("link", { name: /^Without January: / }).or(page.getByRole("button", { name: /^Without January: / }))).toBeVisible();
+  });
+
   test("the search fails: it says so and the words stay", async ({ page }) => {
     const dialog = await open(page, `http://localhost:${PORTS.downWeb}/about`);
     await page.keyboard.type("algorithms");
@@ -357,5 +370,30 @@ test.describe("a part that does not load", () => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Control+k");
     await expect(page.getByRole("dialog", { name: "Search courses" })).toBeVisible();
+  });
+});
+
+test.describe("an Android phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36" });
+
+  test("the back gesture closes the search window instead of leaving the page (UX-06)", async ({ page }) => {
+    // The gesture itself can't be made here: the page's last watcher is asked to close, as the browser does.
+    await page.addInitScript(() => {
+      const w = window as unknown as { CloseWatcher: new () => { requestClose(): void }; back?: () => void };
+      const Real = w.CloseWatcher;
+      w.CloseWatcher = class extends Real {
+        constructor() {
+          super();
+          w.back = () => this.requestClose();
+        }
+      };
+    });
+    await page.goto("/about", { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: /^Search/ }).filter({ visible: true }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Search courses" });
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => (window as unknown as { back: () => void }).back());
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/about$/);
   });
 });

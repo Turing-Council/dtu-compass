@@ -1,7 +1,7 @@
 // Explore (I-4): the intent box's chips in the URL state, the one-line "why", the basket and the compare tray.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyIntent, basketCodes, keepChips, whyLine, withBasket, withBasketCode } from "../lib/explore.ts";
+import { applyIntent, basketCodes, holds, keepChips, whyLine, withBasket, withBasketCode } from "../lib/explore.ts";
 import { addCompare, readTray } from "../lib/compare.ts";
 import { addCourse, emptyStore, current, nextOfferedTerm } from "../lib/plan.ts";
 import { activeFilters, readState, searchHref, toQuery, urlKey } from "../lib/search-params.ts";
@@ -19,6 +19,17 @@ test("reading the box again replaces what the old text set, never what the stude
   assert.deepEqual(first.fromText, [["period", "autumn"]]); // MSc was already there: the text didn't add it
   const second = applyIntent({ ...first.state, cursor: ["x"] }, first.fromText, { query: null, chips: [chip("periods", "spring")] });
   assert.deepEqual(second.state, { level: ["MSc"], period: ["spring"] });
+});
+
+test("a sentence holds as long as all it set is on: a chip taken away, Clear filters or Back ends it (SRCH-07)", () => {
+  const { state, said } = applyIntent({ level: ["MSc"] }, [], { query: "ml", chips: [chip("workload_max", "3"), chip("levels", "MSc"), chip("min_votes", "10")] });
+  assert.deepEqual(said, [["workload_max", "3"], ["level", "MSc"]]); // also what was on already; not what the page has no filter for
+  assert.equal(holds(state, said), true);
+  assert.equal(holds({ ...state, period: ["autumn"] }, said), true); // a filter by hand on top
+  assert.equal(holds({ q: ["ml"], level: ["MSc"] }, said), false);
+  assert.equal(holds({ ...state, workload_max: ["4"] }, said), false);
+  // Two numbers for one filter: the last one is what the sentence set.
+  assert.deepEqual(applyIntent({}, [], { query: null, chips: [chip("workload_max", "3"), chip("workload_max", "2")] }).said, [["workload_max", "2"]]);
 });
 
 test("a chip turned off, or without a filter on the page, goes back to plain words", () => {

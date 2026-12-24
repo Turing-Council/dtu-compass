@@ -97,7 +97,7 @@ export function InfoDemo() {
               Download
             </Button>
           </SettingsRow>
-          <SettingsRow title="Delete my account" text="This can't be undone.">
+          <SettingsRow title="Delete my account" text="This can’t be undone.">
             <Button variant="secondary" icon={<Trash2 aria-hidden strokeWidth={1.75} />}>
               Delete
             </Button>
@@ -109,7 +109,7 @@ export function InfoDemo() {
       </Part>
       <Part name="Point card">
         <PointCard id="sample-points" title="What your assistant can reach">
-          <Point icon={User} title="Nothing of yours" text="It can't see or change your plans." />
+          <Point icon={User} title="Nothing of yours" text="It can’t see or change your plans." />
           <Point icon={Lock} title="No account" text="There is no key to copy." />
         </PointCard>
       </Part>

@@ -100,6 +100,22 @@ export function stepText(s: Slider, n: number, speech: Speech): string {
   return ects(n, tag)!.replace("-", "−");
 }
 
+/**
+ * Where a slider stops: every step, but steps with the same words are one, at its top. "Light" is one stop with all the
+ * light courses, not one for each number under it.
+ */
+export function sliderStops(s: Slider, speech: Speech): number[] {
+  const { min, max } = sliderScale(s);
+  const steps = Array.from({ length: Math.round((max - min) / s.step) + 1 }, (_, i) => Number((min + i * s.step).toFixed(1)));
+  return steps.filter((n, i) => i === steps.length - 1 || stepText(s, n, speech) !== stepText(s, steps[i + 1], speech));
+}
+
+/** The place of a value among the stops; one between two of them (from a link or a sentence) stands at the upper one. Open is the last. */
+export const stopOf = (stops: readonly number[], value: number | null): number => {
+  const at = value === null ? -1 : stops.findIndex((n) => n >= value);
+  return at < 0 ? stops.length - 1 : at;
+};
+
 /** What a slider says beside its name: "Light", "7 to 10", "Any". */
 export function sliderText(s: Slider, value: { min: number | null; max: number | null }, speech: Speech): string {
   if (s.id === "workload") {
@@ -174,7 +190,8 @@ export function moreInUse(state: SearchState, groups: readonly Group[]): boolean
 }
 
 /** The name of an order, also turned around: "Best rated", "Lowest rated". */
-export const sortName = (key: SortKey, reversed: boolean, names: Record<string, readonly string[]>): string => names[key][reversed && SORTS[key] ? 1 : 0];
+export const sortName = (key: SortKey | "saved", reversed: boolean, names: Record<string, readonly string[]>): string =>
+  names[key][reversed && (key === "saved" || SORTS[key]) ? 1 : 0];
 
 export type WayOut = { label: string; off: SearchState; total: number };
 

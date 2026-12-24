@@ -1,34 +1,33 @@
 "use client";
 
-import { ArrowUpDown, ChevronDown, ThumbsUp } from "lucide-react";
+import { ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "@/components/banner";
-import { CompareTray } from "@/components/compare/compare-tray";
-import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
-import { usePlanCodes } from "@/components/compare/use-plan";
-import { storedTray, useTray, writeTray } from "@/components/compare/use-tray";
+import { CompareBarIsland } from "@/components/compare-bar-island";
+import type { CourseMenuStrings } from "@/components/course-menu-strings";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/skeleton";
+import { SortMenu } from "@/components/sort-menu";
 import { toast } from "@/components/toast";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { useLater } from "@/components/use-later";
+import { useCompared } from "@/components/use-compared";
 import { useSaved } from "@/components/use-saved";
-import { addCompare, MAX_COMPARE, readTray } from "@/lib/compare";
 import { countText, fill } from "@/lib/format";
+import { sortName } from "@/lib/search-filters";
 import type { Dict, Locale, PartLabels } from "@/lib/i18n";
 import { canKeep, parseSaved, putBackSavedHere, readSaved, setSavedHere } from "@/lib/saved";
-import { readSort, type SavedOrder, sortQuery, sortSaved } from "@/lib/saved-sort";
+import { readSort, type SavedOrder, type SavedSort, sortQuery, sortSaved } from "@/lib/saved-sort";
 import { savedCards, type SavedCard } from "./actions";
 import { Cards, type CardContext } from "./card-actions";
-import { SORT_BUTTON, type SortWords } from "./sort-button";
 
 type Props = {
   s: Dict["savedPage"];
-  sorting: SortWords;
-  menuWords: Dict["courseMenu"];
-  pick: PickStrings;
+  /** The sort menu's words, with "Last saved" among the names. */
+  sorting: Dict["sorting"];
+  bar: Dict["compareBar"];
+  menu: CourseMenuStrings;
   labels: CardContext["labels"];
   prefix: string;
   locale: Locale;
@@ -46,23 +45,16 @@ const never = () => () => {};
 /** False on the server and in the first render: the list is in the browser, so nothing is said about it before. */
 const useInBrowser = () => useSyncExternalStore(never, () => true, () => false);
 
-const loadSortMenu = () => import("./menus").then((m) => ({ default: m.SortMenu }));
-const loadPlanPick = () => import("@/components/compare/plan-pick").then((m) => ({ default: m.PlanPick }));
-
-export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale, tag, head }: Props) {
+export function SavedList({ s, sorting, bar, menu, labels, prefix, locale, tag, head }: Props) {
   const inBrowser = useInBrowser();
   const saved = useSaved();
-  const tray = useTray();
-  const plan = usePlanCodes();
+  const tray = useCompared();
   const order = readSort(useSearchParams());
   const [cards, setCards] = useState<ReadonlyMap<string, SavedCard>>(new Map());
   const [unknown, setUnknown] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [said, setSaid] = useState("");
-  const [picking, setPicking] = useState<PlanCourse | null>(null);
-  const planPick = useLater(loadPlanPick);
-  const sortMenu = useLater(loadSortMenu);
   const list = useRef<HTMLUListElement>(null);
   const before = useRef(saved);
   const focusNext = useRef<string | null>(null);
@@ -112,30 +104,13 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
     toast({ kind: "done", text: fill(s.removed, { code }), action: { label: s.undo, onClick: () => void (putBackSavedHere(code, Math.max(at, 0)) || notSaved()) } });
   }
 
-  function compare(code: string) {
-    const now = readTray(storedTray());
-    if (now.includes(code)) {
-      if (!writeTray(now.filter((c) => c !== code))) return notSaved();
-      return setSaid(fill(s.tray.removed, { code }));
-    }
-    const { codes, full } = addCompare(now, code);
-    if (full) return toast({ kind: "problem", text: s.tray.full });
-    if (!writeTray(codes)) return notSaved();
-    setSaid(fill(s.tray.added, { code, n: codes.length, max: MAX_COMPARE }));
-  }
-
-  const name = (o: SavedOrder) => sorting.names[o.sort][o.reversed ? 1 : 0];
   function sort(next: SavedOrder) {
     window.history.replaceState(null, "", window.location.pathname + sortQuery(next));
-    const by = name(next);
+    const by = sortName(next.sort, next.reversed, sorting.names);
     setSaid(fill(countText(count, s.sorted, tag), { order: by.charAt(0).toLocaleLowerCase(tag) + by.slice(1) }));
   }
 
-  const addToPlan = (course: PlanCourse) => {
-    planPick.setOpen(true);
-    setPicking(course);
-  };
-  const context: CardContext = { s, words: menuWords, labels, prefix, tray, plan, onRemoved: remove, onNotSaved: notSaved, onCompare: compare, onAddToPlan: addToPlan };
+  const context: CardContext = { s, menu, labels, prefix, tag, tray, onRemoved: remove, onNotSaved: notSaved };
   const browse = (
     <Link href={`${prefix}/search`} className={buttonVariants()}>
       {s.browse}
@@ -147,7 +122,7 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
 
   return (
     <Cards value={context}>
-      <div className={`mx-auto flex w-full max-w-360 flex-col px-(--gutter) pt-4 pb-6 lg:pt-7 lg:pb-(--page-end) ${nothing || blocked ? "gap-8" : "gap-4 lg:gap-5"} ${tray.length ? "max-lg:pb-28 lg:pb-32" : ""}`}>
+      <div className={`mx-auto flex w-full max-w-360 flex-col px-(--gutter) pt-4 pb-6 lg:pt-7 lg:pb-(--page-end) ${nothing || blocked ? "gap-8" : "gap-4 lg:gap-5"}`}>
         {blocked && !showList ? head.bare : head.full}
 
         {blocked && (
@@ -218,16 +193,16 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
               {inBrowser && (
                 <div className="flex items-center gap-2">
                   <span className="text-detail text-muted-foreground max-lg:hidden">{sorting.by}</span>
-                  {sortMenu.Part ? (
-                    <sortMenu.Part words={sorting} closeLabel={s.close} order={order} onSort={sort} />
-                  ) : (
-                    <button type="button" aria-haspopup="menu" aria-label={`${sorting.by}: ${name(order)}`} {...sortMenu.button} className={SORT_BUTTON}>
-                      <ArrowUpDown aria-hidden strokeWidth={1.75} className="size-4! lg:hidden" />
-                      {name(order)}
-                      <ChevronDown aria-hidden strokeWidth={1.75} className="size-4! max-lg:hidden" />
-                    </button>
-                  )}
-                  {sortMenu.problem}
+                  <SortMenu
+                    s={sorting}
+                    closeLabel={s.close}
+                    base={prefix}
+                    own="saved"
+                    sort={order.sort}
+                    reversed={order.reversed}
+                    // "Best match" is offered only for words, and this list has none.
+                    onPick={(key, reversed) => sort({ sort: key as SavedSort, reversed })}
+                  />
                 </div>
               )}
             </div>
@@ -256,18 +231,7 @@ export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale,
           {said}
         </p>
       </div>
-      {inBrowser && tray.length > 0 && (
-        <CompareTray
-          codes={tray}
-          s={s.tray}
-          prefix={prefix}
-          tag={tag}
-          onRemove={compare}
-          onClear={() => void (writeTray([]) || notSaved())}
-        />
-      )}
-      {planPick.Part && <planPick.Part course={picking} onClose={() => setPicking(null)} s={pick} locale={locale} />}
-      {planPick.problem}
+      <CompareBarIsland s={bar} prefix={prefix} tag={tag} />
     </Cards>
   );
 }

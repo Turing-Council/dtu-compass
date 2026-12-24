@@ -8,9 +8,10 @@ export type Pair = [key: string, value: string];
 /**
  * The URL state after the intent box was read again: the filters the previous text produced (`fromText`) come off, the
  * new chips go on, and `q` becomes the topic left over. Filters the student set by hand stay. Returns the new state
- * and the pairs this text added, for the next round. Chips for fields the page has no URL key for are skipped.
+ * and the pairs this text added, for the next round. Chips for fields the page has no URL key for are skipped. `said`:
+ * every filter the text asks for, also one that was on already (`holds`).
  */
-export function applyIntent(state: SearchState, fromText: Pair[], parsed: { query: string | null; chips: IntentChip[] }): { state: SearchState; fromText: Pair[] } {
+export function applyIntent(state: SearchState, fromText: Pair[], parsed: { query: string | null; chips: IntentChip[] }): { state: SearchState; fromText: Pair[]; said: Pair[] } {
   const next: SearchState = {};
   for (const [key, values] of Object.entries(state)) {
     if (key === "q" || key === "cursor") continue;
@@ -18,17 +19,22 @@ export function applyIntent(state: SearchState, fromText: Pair[], parsed: { quer
     if (kept.length) next[key] = kept;
   }
   const added: Pair[] = [];
+  const said: Pair[] = [];
   for (const chip of parsed.chips) {
     const key = urlKey(chip.field);
     if (!key) continue;
     const value = String(chip.value);
+    said.push([key, value]);
     if (next[key]?.includes(value)) continue; // already set by hand: not the text's to remove later
     next[key] = key in NUMBERS ? [value] : [...(next[key] ?? []), value];
     added.push([key, value]);
   }
   if (parsed.query?.trim()) next.q = [parsed.query.trim()];
-  return { state: next, fromText: added };
+  return { state: next, fromText: added, said: said.filter((pair) => holds(next, [pair])) };
 }
+
+/** Whether every filter a sentence set is still on. When one is gone, the sentence no longer says what is searched. */
+export const holds = (state: SearchState, said: readonly Pair[]): boolean => said.every(([key, value]) => state[key]?.includes(value));
 
 /** What was read from a text, without the chips in `off` (`field:value`): their words go back into the query. Chips the page has no filter for go back too. */
 export function keepChips(read: { query: string | null; chips: IntentChip[] }, off: string[]): { query: string | null; chips: IntentChip[] } {

@@ -1,12 +1,11 @@
 "use client";
 
-import { Check, Ellipsis } from "lucide-react";
+import { Check } from "lucide-react";
 import { createContext, use } from "react";
-import { useLater } from "@/components/use-later";
-import type { PlanCourse } from "@/components/compare/plan-pick";
+import { CourseMenu } from "@/components/course-menu";
+import type { CourseMenuStrings } from "@/components/course-menu-strings";
+import { activePlan, itemIn, useMyPlans } from "@/components/plan/use-my-plan";
 import { SaveButton } from "@/components/save-button";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { fill } from "@/lib/format";
 import type { Dict, PartLabels } from "@/lib/i18n";
 
 // The parts of a card on /saved that only the browser knows: what the list knows reaches them through this context,
@@ -15,26 +14,25 @@ import type { Dict, PartLabels } from "@/lib/i18n";
 export type CardContext = {
   s: Dict["savedPage"];
   /** The words of a course's "…" menu, the same as on Home. */
-  words: Dict["courseMenu"];
+  menu: CourseMenuStrings;
   labels: Pick<PartLabels, "save" | "saveProblem" | "chosen">;
   prefix: string;
+  tag: PartLabels["tag"];
   tray: readonly string[];
-  plan: ReadonlySet<string>;
   onRemoved: (code: string) => void;
   onNotSaved: () => void;
-  onCompare: (code: string) => void;
-  onAddToPlan: (course: PlanCourse) => void;
 };
 
 export const Cards = createContext<CardContext | null>(null);
 export const useCards = () => use(Cards)!;
 
-export type CardCourse = { code: string; title: string; periods: string[]; stopped: boolean; official?: string | null };
+export type CardCourse = { code: string; title: string; periods: string[]; gone: boolean; official?: string | null };
 
 /** "✓ Chosen" (to compare) or "✓ In plan" in the head of a card. */
 export function CardState({ code }: { code: string }) {
-  const { s, labels, tray, plan } = useCards();
-  const text = tray.includes(code) ? labels.chosen : plan.has(code) ? s.inPlan : null;
+  const { s, labels, tray } = useCards();
+  const inPlan = itemIn(activePlan(useMyPlans()), code);
+  const text = tray.includes(code) ? labels.chosen : inPlan ? s.inPlan : null;
   if (!text) return null;
   return (
     <span className="flex min-w-0 items-center gap-1 text-small font-semibold text-good-text">
@@ -44,23 +42,12 @@ export function CardState({ code }: { code: string }) {
   );
 }
 
-const loadMenu = () => import("./menus").then((m) => ({ default: m.CardMenu }));
-export const DOTS = buttonVariants({ variant: "ghost", size: "icon-sm" });
-
-/** The "…" menu and the bookmark in the corner of a card. The menu is loaded at the first press (PERF-03). */
+/** The "…" menu and the bookmark in the corner of a card. */
 export function CardActions({ code, ...course }: CardCourse) {
-  const { words, labels, onRemoved, onNotSaved } = useCards();
-  const menu = useLater(loadMenu);
+  const { menu, labels, tag, prefix, onRemoved, onNotSaved } = useCards();
   return (
     <>
-      {menu.Part ? (
-        <menu.Part code={code} {...course} />
-      ) : (
-        <button type="button" aria-haspopup="menu" aria-label={fill(words.open, { code })} {...menu.button} className={DOTS}>
-          <Ellipsis aria-hidden strokeWidth={1.75} />
-        </button>
-      )}
-      {menu.problem}
+      <CourseMenu code={code} {...course} s={menu} tag={tag} base={prefix} bar onRemove={() => onRemoved(code)} />
       <span data-bookmark={code} className="contents">
         <SaveButton code={code} labels={labels} onProblem={onNotSaved} onChange={(saved) => !saved && onRemoved(code)} />
       </span>

@@ -41,7 +41,7 @@ test("account: when it can't load it says so, and Try again loads it", async ({ 
   await signIn(page);
   await answer(page, "/api/v1/list_personal_tokens", { code: "internal" }, 500);
   await page.goto("/account");
-  await expect(page.getByRole("alert").filter({ hasText: "We can't load your account right now" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "We can’t load your account right now" })).toBeVisible();
   await page.unroute("**/api/v1/list_personal_tokens");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("textbox", { name: "Display name" })).toHaveValue("Ada");
@@ -74,7 +74,7 @@ test("account: when saving fails the form says so above it and keeps what was ty
   const name = page.getByRole("textbox", { name: "Display name" });
   await name.fill("Grace");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "That didn't save. Try again." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "That didn’t save. Try again." })).toBeVisible();
   await expect(name).toHaveValue("Grace");
 });
 
@@ -116,7 +116,7 @@ test("account: when revoking fails the token stays and its row says so", async (
   await page.goto("/account");
   await revoke(page).click();
   await page.getByRole("button", { name: "Revoke token" }).click();
-  await expect(tokens(page).getByRole("alert")).toHaveText("That didn't work, try again");
+  await expect(tokens(page).getByRole("alert")).toHaveText("That didn’t work, try again");
   await expect(revoke(page)).toBeVisible();
 });
 

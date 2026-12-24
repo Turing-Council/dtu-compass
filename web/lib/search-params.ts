@@ -23,6 +23,10 @@ export const FILTERS = {
 } as const;
 export type FilterKey = keyof typeof FILTERS;
 
+// Filters with choices of two values ("July and August", "01 and 02 Compute"). A form without scripts sends one value for a
+// ticked box: "jul,aug".
+const JOINED = ["period", "dept", "weeks"];
+
 // `tname` is display-only (the teacher's name for the filter chip); it is never sent to the API.
 const SINGLE = { q: "query", teacher: "teacher_id", tname: null, sort: "sort", order: "order", cursor: "cursor" } as const;
 
@@ -92,6 +96,7 @@ function readChecked(sp: Params): { state: SearchState; bad: number } {
   for (const key of [...Object.keys(SINGLE), ...inUrl, ...CODE_KEYS]) {
     const raw = key === "like" ? [sp.like ?? [], sp.add ?? []].flat() : sp[key];
     let values = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map((v) => v.trim()).filter(Boolean);
+    if (JOINED.includes(key)) values = values.flatMap((v) => v.split(",")).filter(Boolean);
     if (isCodeKey(key)) values = values.map((v) => v.toUpperCase()).filter((v) => CODE.test(v)).slice(0, MAX_LIKE);
     if (key in SINGLE || key in NUMBERS) values = values.slice(0, 1);
     if (key === "q") values = values.map(cutQuery);
@@ -192,6 +197,18 @@ export function sortChange(state: SearchState, key: SortKey, reversed = false): 
 /** The address of the list in another order: the words and filters stay. */
 export const sortHref = (state: SearchState, key: SortKey, reversed = false): string => searchHref({ ...state, ...sortChange(state, key, reversed), cursor: [] });
 
+/** Autumn or spring, when only one of the two is chosen: the times in the other one do not count then. */
+export function oneTerm(periods: readonly string[]): "autumn" | "spring" | null {
+  const [autumn, spring] = [periods.includes("autumn"), periods.includes("spring")];
+  return autumn === spring ? null : autumn ? "autumn" : "spring";
+}
+
+/** The letter of the season's slot codes, when only one of autumn and spring is chosen. */
+function oneSeason(state: SearchState): "E" | "F" | null {
+  const term = oneTerm(state.period ?? []);
+  return term && (term === "autumn" ? "E" : "F");
+}
+
 /** The search_courses query for a state. */
 export function toQuery(state: SearchState, limit = PAGE_SIZE): Record<string, unknown> {
   const q: Record<string, unknown> = { limit, include: ["facet_counts", "grade_counts"] };
@@ -206,8 +223,13 @@ export function toQuery(state: SearchState, limit = PAGE_SIZE): Record<string, u
   if (key !== "relevance") q.sort = key;
   if (direction(key, reversed) === "desc") q.order = "desc"; // ascending is the tool's own default
   // "Day and time" means all the teaching in the chosen times. The API's `slots` is "any of them", so the other times are
-  // left out too. The address keeps only what was chosen.
-  if (state.slot?.length) q.exclude_slots = [...new Set([...(state.xslot ?? []), ...otherSlots(state.slot)])];
+  // left out too. The address keeps only what was chosen. In a search for autumn alone the times in spring do not count.
+  if (state.slot?.length) {
+    const season = oneSeason(state);
+    const mine = state.slot.filter((s) => s[0] === season);
+    if (mine.length) q.slots = mine; // else both seasons, or a link with a time of the other one only
+    q.exclude_slots = [...new Set([...(state.xslot ?? []), ...otherSlots(state.slot).filter((s) => !mine.length || s[0] === season)])];
+  }
   // The search page is always an explicit search (Enter or the button): a long natural-language query may rank
   // by meaning (SRCH-01). Only autocomplete uses the default `auto`.
   if (q.query) q.mode = "submit";

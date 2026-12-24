@@ -199,6 +199,25 @@ test.describe("planner", () => {
     await expect(card(page, "12100", A)).toContainText("Foundation");
   });
 
+  test("a window opened from a row or from another window gives the focus back to what is still on the page (UX-04)", async ({ page }) => {
+    await openPlans(page, [planOf("Master", [item("00101")], { programme: "msc-computer-science-and-engineering" })]);
+    const add = page.getByRole("dialog", { name: /^Add to / });
+    const row = semester(page, A).getByRole("button", { name: "Add course", exact: true });
+    await row.click();
+    await expect(add).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(add).toBeHidden();
+    await expect(row).toBeFocused();
+    const all = page.getByRole("button", { name: "See all" });
+    await all.click();
+    await page.getByRole("dialog", { name: "Parts of your degree" }).getByRole("button", { name: /^Find courses/ }).first().click();
+    await expect(add).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Parts of your degree" })).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(add).toBeHidden();
+    await expect(all).toBeFocused();
+  });
+
   test("a programme or start without rules says so (PLAN-13)", async ({ page }) => {
     await openPlans(page, [planOf("Early", [item("00101", "2023-autumn")], { start_term: "2023-autumn", programme: "msc-computer-science-and-engineering" })]);
     await expect(page.getByText("We have no degree rules for this programme yet, so parts are not shown.")).toBeVisible();

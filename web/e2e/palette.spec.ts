@@ -38,8 +38,8 @@ test("Enter before the answer keeps the filters that are read from the words", a
 });
 
 test("the shortcut is left to a text field that isn't the page search", async ({ page }) => {
-  await page.goto("/plan", { waitUntil: "networkidle" });
-  await page.locator("#start-blank").press("Control+k"); // a plan's name
+  await page.goto("/plan/import", { waitUntil: "networkidle" });
+  await page.getByRole("textbox", { name: /^Plan link/ }).press("Control+k");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 

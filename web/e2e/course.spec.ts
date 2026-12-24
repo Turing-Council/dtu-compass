@@ -212,6 +212,15 @@ test("a window that does not load leaves the page in place, and the next press t
   await expect(page.getByRole("dialog", { name: "Add 00105 to your plan" })).toBeVisible();
 });
 
+test("the height of the bottom bar goes away with the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 1100 });
+  await open(page, "/course/00105");
+  const height = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--bottom-bar"));
+  await expect.poll(height).toMatch(/^[1-9]\d*px$/);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect.poll(height).toBe("");
+});
+
 test.describe("save, compare and the phone", () => {
   test("save stays after a reload", async ({ page }) => {
     await open(page, "/course/00105");

@@ -96,7 +96,7 @@ export async function CoursePage({ code, tab, year, term }: At & { term?: string
   const name = title(c, locale);
   const report = <ReportButton code={c.code} name={name} s={t.coursePage.report} tag={tag} />;
   const actions = {
-    course: { code: c.code, name, periods: c.offered_periods, overlaps: c.point_lock_codes, officialUrl: c.links.kurser_url, gone: c.discontinued },
+    course: { code: c.code, name, periods: c.offered_periods, officialUrl: c.links.kurser_url, gone: c.discontinued },
     s: actionStrings(i18n),
     tag,
     prefix: locale === "da" ? "/da" : "",

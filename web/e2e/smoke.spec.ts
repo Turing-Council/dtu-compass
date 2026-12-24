@@ -159,7 +159,7 @@ test("unknown course is a real 404 with suggestions", async ({ page }) => {
 
 test("a page that is not found says so in the title of the tab, once (UX-03)", async ({ page, request }) => {
   for (const [path, title] of [
-    ["/nope", "This page doesn't exist"],
+    ["/nope", "This page doesn’t exist"],
     ["/da/nope", "Denne side findes ikke"],
     ["/course/00199", "Course not found"],
     ["/da/course/00199", "Kurset findes ikke"],
@@ -509,7 +509,7 @@ test.describe("info pages and SEO files", () => {
     for (const [path, h1] of [
       ["/about", "About DTU Compass"],
       ["/faq", "Questions and answers"],
-      ["/methodology", "How it's calculated"],
+      ["/methodology", "How it’s calculated"],
       ["/data", "Data status"],
       ["/privacy", "Privacy"],
       ["/da/about", "Om DTU Compass"],
@@ -566,7 +566,7 @@ test.describe("info pages and SEO files", () => {
     await expect(page.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/methodology");
     await expect(page.locator("#grades")).toHaveCount(0);
     expect((await page.goto(`${DOWN}/data`))?.status()).toBe(200);
-    await expect(page.getByRole("alert").filter({ hasText: "We can't show the dates right now" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "We can’t show the dates right now" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "What is in it" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /karakterer\.dtu\.dk/ })).toBeVisible();
   });
@@ -581,7 +581,7 @@ test.describe("info pages and SEO files", () => {
   test("the footer links to every info page", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("navigation", { name: "Footer" });
-    for (const [name, href] of [["About", "/about"], ["Questions and answers", "/faq"], ["How it's calculated", "/methodology"], ["Data status", "/data"], ["Privacy", "/privacy"]]) {
+    for (const [name, href] of [["About", "/about"], ["Questions and answers", "/faq"], ["How it’s calculated", "/methodology"], ["Data status", "/data"], ["Privacy", "/privacy"]]) {
       await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
     }
   });
