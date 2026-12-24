@@ -2,6 +2,7 @@
 
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 import type { CompassDepartment, Load, WorkloadLimits } from "@/lib/compass";
+import { savesData, whenIdle } from "@/lib/when-idle";
 
 /** The course under the pointer. Title and average are null until they are fetched, or when there are none. */
 export type Chosen = { code: string; title: string | null; workload: number; average: number | null };
@@ -37,10 +38,10 @@ export function CompassIsland({ children, className, ...props }: CompassLiveProp
   const [first] = useState(state);
   const changed = state !== first;
   useEffect(() => {
-    const nav = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+    const nav = navigator as Navigator & { deviceMemory?: number };
     const lowEnd = (nav.hardwareConcurrency || 8) < 4 || (nav.deviceMemory ?? 8) < 4;
     const less = matchMedia("(prefers-reduced-motion: reduce)");
-    const calm = () => less.matches || !!nav.connection?.saveData || lowEnd;
+    const calm = () => less.matches || savesData() || lowEnd;
     const setting = () => setStill(calm());
     setting();
     less.addEventListener("change", setting);
@@ -49,22 +50,19 @@ export function CompassIsland({ children, className, ...props }: CompassLiveProp
   useEffect(() => {
     if (still && !changed) return;
     let live = true;
-    let id = 0;
+    let stop = () => {};
     const load = () => void import("./live").then((m) => live && setLive(() => m.CompassLive), () => {});
-    // Safari has no requestIdleCallback.
-    const idle = typeof requestIdleCallback === "function" && !changed;
     const seen = new IntersectionObserver(([e]) => {
       if (!e?.isIntersecting) return;
       seen.disconnect();
       if (changed) load();
-      else id = idle ? requestIdleCallback(load, { timeout: 3000 }) : window.setTimeout(load, 1200);
+      else stop = whenIdle(load);
     }, { rootMargin: "200px" });
     if (box.current) seen.observe(box.current);
     return () => {
       live = false;
       seen.disconnect();
-      if (idle) cancelIdleCallback(id);
-      else clearTimeout(id);
+      stop();
     };
   }, [still, changed]);
   return (

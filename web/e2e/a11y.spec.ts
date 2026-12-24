@@ -60,6 +60,14 @@ const signIn = (p: Page) => p.context().addCookies([{ name: "dtuca_session", val
 
 const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "home", run: (p) => p.goto("/") },
+  {
+    name: "home, results",
+    run: async (p) => {
+      await p.goto("/");
+      await p.getByRole("combobox", { name: "Search courses" }).fill("algorithms");
+      await expect(p.getByRole("option", { name: /00105/ })).toBeVisible();
+    },
+  },
   { name: "search", run: (p) => p.goto("/search?q=algorithms") },
   { name: "search, no results", run: (p) => p.goto("/search?q=nothing-matches") },
   { name: "course", run: (p) => p.goto("/course/00105") },
@@ -81,7 +89,7 @@ const PAGES: { name: string; run: (page: Page) => Promise<unknown> }[] = [
   { name: "saved", run: async (p) => {
       await compareSaved(p, "/saved", ["00105", "00700", "00999", "00199"]);
       await expect(p.getByRole("heading", { name: "3 courses" })).toBeVisible();
-      await p.getByRole("button", { name: "Actions for 00105" }).click();
+      await p.getByRole("button", { name: "More for 00105" }).click();
       await p.getByRole("menuitem", { name: "Compare" }).click();
       await expect(p.getByRole("region", { name: "Compare" })).toBeVisible();
     },
@@ -209,6 +217,24 @@ for (const scheme of ["light", "dark"] as const) {
         }
       });
     }
+
+    test("what opens over the home page", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 1200 });
+      await page.goto("/");
+      for (const [name, shown] of [
+        ["Term", page.getByRole("dialog", { name: "Term" })],
+        ["Day and time", page.getByRole("dialog", { name: "Day and time" })],
+        ["Workload", page.getByRole("dialog", { name: "Workload" })],
+        ["Sort by Most taken", page.getByRole("menu", { name: "Sort by" })],
+        [/^More for/, page.getByRole("menu")],
+      ] as const) {
+        await page.getByRole("button", { name, exact: true }).first().click();
+        await expect(shown).toBeVisible();
+        await scan(page, `${name} (${scheme})`, "[data-base-ui-focus-guard]");
+        await page.keyboard.press("Escape");
+        await expect(shown).toBeHidden();
+      }
+    });
 
     test("plan on a phone", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });

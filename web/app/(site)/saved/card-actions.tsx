@@ -2,7 +2,7 @@
 
 import { Check, Ellipsis } from "lucide-react";
 import { createContext, use } from "react";
-import { LaterMenu } from "@/components/compare/later";
+import { useLater } from "@/components/use-later";
 import type { PlanCourse } from "@/components/compare/plan-pick";
 import { SaveButton } from "@/components/save-button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -14,6 +14,8 @@ import type { Dict, PartLabels } from "@/lib/i18n";
 
 export type CardContext = {
   s: Dict["savedPage"];
+  /** The words of a course's "…" menu, the same as on Home. */
+  words: Dict["courseMenu"];
   labels: Pick<PartLabels, "save" | "saveProblem" | "chosen">;
   prefix: string;
   tray: readonly string[];
@@ -42,19 +44,23 @@ export function CardState({ code }: { code: string }) {
   );
 }
 
-/** The "…" menu and the bookmark in the corner of a card. */
+const loadMenu = () => import("./menus").then((m) => ({ default: m.CardMenu }));
+export const DOTS = buttonVariants({ variant: "ghost", size: "icon-sm" });
+
+/** The "…" menu and the bookmark in the corner of a card. The menu is loaded at the first press (PERF-03). */
 export function CardActions({ code, ...course }: CardCourse) {
-  const { s, labels, onRemoved, onNotSaved } = useCards();
+  const { words, labels, onRemoved, onNotSaved } = useCards();
+  const menu = useLater(loadMenu);
   return (
     <>
-      <LaterMenu
-        load={() => import("./menus")}
-        label={fill(s.actions, { code })}
-        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-        menu={(m, trigger, defaultOpen) => <m.CardMenu code={code} {...course} trigger={trigger} defaultOpen={defaultOpen} />}
-      >
-        <Ellipsis aria-hidden strokeWidth={1.75} />
-      </LaterMenu>
+      {menu.Part ? (
+        <menu.Part code={code} {...course} />
+      ) : (
+        <button type="button" aria-haspopup="menu" aria-label={fill(words.open, { code })} {...menu.button} className={DOTS}>
+          <Ellipsis aria-hidden strokeWidth={1.75} />
+        </button>
+      )}
+      {menu.problem}
       <span data-bookmark={code} className="contents">
         <SaveButton code={code} labels={labels} onProblem={onNotSaved} onChange={(saved) => !saved && onRemoved(code)} />
       </span>

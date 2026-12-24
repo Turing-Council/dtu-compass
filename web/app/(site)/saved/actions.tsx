@@ -4,7 +4,7 @@
 // dictionary and no number rule in the browser; AGT-13: the same registry tools as every page). The codes are input.
 import type { ReactNode } from "react";
 import { CourseCard, hitTitle } from "@/components/course-card";
-import { allowed } from "@/lib/action-limit";
+import { allowed } from "@/lib/allowed";
 import { api, type CourseHit, getLimits, getThresholds } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 import type { SortKeys } from "@/lib/saved-sort";

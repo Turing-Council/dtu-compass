@@ -5,17 +5,16 @@ import { useState } from "react";
 import { fill } from "@/lib/format";
 import type { PartLabels } from "@/lib/i18n";
 import { setSavedHere } from "@/lib/saved";
-import { cn } from "@/lib/utils";
 import { useSaved } from "./use-saved";
 
 export { useSaved };
 
 /** The bookmark of a course. Its name stays "Save 02451"; `aria-pressed` says whether it is saved. */
-export function SaveButton({ code, labels, onProblem, onChange, className }: { code: string; labels: Pick<PartLabels, "save" | "saveProblem">; /** The browser did not keep it: show it another way than the small text below the button. */ onProblem?: () => void; /** After the browser kept it. */ onChange?: (saved: boolean) => void; className?: string }) {
+export function SaveButton({ code, labels, onProblem, onChange, className = "" }: { code: string; labels: Pick<PartLabels, "save" | "saveProblem">; /** The browser did not keep it: show it another way than the small text below the button. */ onProblem?: () => void; /** After the browser kept it. */ onChange?: (saved: boolean) => void; className?: string }) {
   const saved = useSaved().includes(code);
   const [problem, setProblem] = useState(false);
   return (
-    <span className={cn("relative inline-flex", className)}>
+    <span className={`relative inline-flex ${className}`}>
       <button
         type="button"
         aria-pressed={saved}

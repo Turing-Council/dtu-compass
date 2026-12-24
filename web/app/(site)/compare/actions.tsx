@@ -4,7 +4,7 @@
 // and no number rule in the browser; AGT-13: the same registry tools as every page). The codes are input.
 import type { ReactNode } from "react";
 import { CourseRow } from "@/components/course-row";
-import { allowed } from "@/lib/action-limit";
+import { allowed } from "@/lib/allowed";
 import { api, getLimits, getThresholds } from "@/lib/api/client";
 import { getI18n } from "@/lib/i18n-server";
 import { RowAdd } from "./row-add";

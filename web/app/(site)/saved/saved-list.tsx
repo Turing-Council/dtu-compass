@@ -6,14 +6,15 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "@/components/banner";
 import { CompareTray } from "@/components/compare/compare-tray";
-import { LaterMenu, Messages, say, useLater } from "@/components/compare/later";
+import { Messages, say } from "@/components/compare/messages";
 import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
 import { usePlanCodes } from "@/components/compare/use-plan";
 import { storedTray, useTray, writeTray } from "@/components/compare/use-tray";
 import { EmptyState } from "@/components/empty-state";
-import { useSaved } from "@/components/save-button";
 import { Skeleton } from "@/components/skeleton";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { useLater } from "@/components/use-later";
+import { useSaved } from "@/components/use-saved";
 import { addCompare, MAX_COMPARE, readTray } from "@/lib/compare";
 import { countText, fill } from "@/lib/format";
 import type { Dict, Locale, PartLabels } from "@/lib/i18n";
@@ -21,9 +22,12 @@ import { canKeep, parseSaved, putBackSavedHere, readSaved, setSavedHere } from "
 import { readSort, type SavedOrder, sortQuery, sortSaved } from "@/lib/saved-sort";
 import { savedCards, type SavedCard } from "./actions";
 import { Cards, type CardContext } from "./card-actions";
+import { SORT_BUTTON, type SortWords } from "./sort-button";
 
 type Props = {
   s: Dict["savedPage"];
+  sorting: SortWords;
+  menuWords: Dict["courseMenu"];
   pick: PickStrings;
   labels: CardContext["labels"];
   prefix: string;
@@ -42,7 +46,10 @@ const never = () => () => {};
 /** False on the server and in the first render: the list is in the browser, so nothing is said about it before. */
 const useInBrowser = () => useSyncExternalStore(never, () => true, () => false);
 
-export function SavedList({ s, pick, labels, prefix, locale, tag, head }: Props) {
+const loadSortMenu = () => import("./menus").then((m) => ({ default: m.SortMenu }));
+const loadPlanPick = () => import("@/components/compare/plan-pick").then((m) => ({ default: m.PlanPick }));
+
+export function SavedList({ s, sorting, menuWords, pick, labels, prefix, locale, tag, head }: Props) {
   const inBrowser = useInBrowser();
   const saved = useSaved();
   const tray = useTray();
@@ -54,7 +61,8 @@ export function SavedList({ s, pick, labels, prefix, locale, tag, head }: Props)
   const [blocked, setBlocked] = useState(false);
   const [said, setSaid] = useState("");
   const [picking, setPicking] = useState<PlanCourse | null>(null);
-  const planPick = useLater(() => import("@/components/compare/plan-pick"));
+  const planPick = useLater(loadPlanPick);
+  const sortMenu = useLater(loadSortMenu);
   const list = useRef<HTMLUListElement>(null);
   const before = useRef(saved);
   const focusNext = useRef<string | null>(null);
@@ -116,14 +124,18 @@ export function SavedList({ s, pick, labels, prefix, locale, tag, head }: Props)
     setSaid(fill(s.tray.added, { code, n: codes.length, max: MAX_COMPARE }));
   }
 
-  const name = (o: SavedOrder) => s.sorts[o.sort][o.reversed ? 1 : 0];
+  const name = (o: SavedOrder) => sorting.names[o.sort][o.reversed ? 1 : 0];
   function sort(next: SavedOrder) {
     window.history.replaceState(null, "", window.location.pathname + sortQuery(next));
     const by = name(next);
     setSaid(fill(countText(count, s.sorted, tag), { order: by.charAt(0).toLocaleLowerCase(tag) + by.slice(1) }));
   }
 
-  const context: CardContext = { s, labels, prefix, tray, plan, onRemoved: remove, onNotSaved: notSaved, onCompare: compare, onAddToPlan: setPicking };
+  const addToPlan = (course: PlanCourse) => {
+    planPick.setOpen(true);
+    setPicking(course);
+  };
+  const context: CardContext = { s, words: menuWords, labels, prefix, tray, plan, onRemoved: remove, onNotSaved: notSaved, onCompare: compare, onAddToPlan: addToPlan };
   const browse = (
     <Link href={`${prefix}/search`} className={buttonVariants()}>
       {s.browse}
@@ -205,17 +217,17 @@ export function SavedList({ s, pick, labels, prefix, locale, tag, head }: Props)
               <h2 className="font-heading text-card-title lg:text-section">{inBrowser ? countText(count, s.count, tag) : ""}</h2>
               {inBrowser && (
                 <div className="flex items-center gap-2">
-                  <span className="text-detail text-muted-foreground max-lg:hidden">{s.sortBy}</span>
-                  <LaterMenu
-                    load={() => import("./menus")}
-                    label={`${s.sortBy}: ${name(order)}`}
-                    className={`${buttonVariants({ variant: "secondary" })} max-lg:h-(--control-md) max-lg:px-3 max-lg:text-detail lg:font-medium lg:text-detail lg:px-3.5`}
-                    menu={(m, trigger, defaultOpen) => <m.SortMenu s={s} order={order} onSort={sort} trigger={trigger} defaultOpen={defaultOpen} />}
-                  >
-                    <ArrowUpDown aria-hidden strokeWidth={1.75} className="size-4! lg:hidden" />
-                    {name(order)}
-                    <ChevronDown aria-hidden strokeWidth={1.75} className="size-4! max-lg:hidden" />
-                  </LaterMenu>
+                  <span className="text-detail text-muted-foreground max-lg:hidden">{sorting.by}</span>
+                  {sortMenu.Part ? (
+                    <sortMenu.Part words={sorting} closeLabel={s.close} order={order} onSort={sort} />
+                  ) : (
+                    <button type="button" aria-haspopup="menu" aria-label={`${sorting.by}: ${name(order)}`} {...sortMenu.button} className={SORT_BUTTON}>
+                      <ArrowUpDown aria-hidden strokeWidth={1.75} className="size-4! lg:hidden" />
+                      {name(order)}
+                      <ChevronDown aria-hidden strokeWidth={1.75} className="size-4! max-lg:hidden" />
+                    </button>
+                  )}
+                  {sortMenu.problem}
                 </div>
               )}
             </div>
@@ -254,7 +266,8 @@ export function SavedList({ s, pick, labels, prefix, locale, tag, head }: Props)
           onClear={() => void (writeTray([]) || notSaved())}
         />
       )}
-      {planPick && <planPick.PlanPick course={picking} onClose={() => setPicking(null)} s={pick} locale={locale} />}
+      {planPick.Part && <planPick.Part course={picking} onClose={() => setPicking(null)} s={pick} locale={locale} />}
+      {planPick.problem}
       <Messages label={pick.messages} />
     </Cards>
   );

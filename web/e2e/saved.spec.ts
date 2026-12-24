@@ -73,7 +73,7 @@ test.describe("computer", () => {
     await saved(page, ["00105", "00101"]);
     await open(page);
     const menu = async (code: string, item: string) => {
-      await main(page).getByRole("button", { name: `Actions for ${code}` }).click();
+      await main(page).getByRole("button", { name: `More for ${code}` }).click();
       await page.getByRole("menuitem", { name: item }).click();
     };
     await menu("00105", "Compare");
@@ -89,8 +89,8 @@ test.describe("computer", () => {
     await expect(main(page).getByText("In plan")).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("plans"))).toContain("00105");
 
-    await main(page).getByRole("button", { name: "Actions for 00105" }).click();
-    await expect(page.getByRole("menuitem", { name: "Open on kurser.dtu.dk" })).toHaveAttribute("href", "https://kurser.dtu.dk/course/2026-2027/00105");
+    await main(page).getByRole("button", { name: "More for 00105" }).click();
+    await expect(page.getByRole("menuitem", { name: /^Open on kurser\.dtu\.dk/ })).toHaveAttribute("href", "https://kurser.dtu.dk/course/2026-2027/00105");
     await expect(page.getByRole("menuitem", { name: "Report a problem" })).toHaveAttribute("href", "/course/00105#report");
   });
 
@@ -135,9 +135,19 @@ test.describe("phone", () => {
   test("one column, the menu is a sheet, and nothing sideways", async ({ page }) => {
     await saved(page, ["00105", "00701"]); // 00701 has a very long title
     await open(page);
-    await main(page).getByRole("button", { name: "Actions for 00701" }).click();
+    await main(page).getByRole("button", { name: "More for 00701" }).click();
     await page.getByRole("menuitem", { name: "Compare" }).click();
     await expect(page.getByRole("region", { name: "Compare" }).getByRole("link", { name: "Compare 1" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
+});
+
+test("a menu that does not load leaves the page as it is, and says so", async ({ page }) => {
+  await saved(page, ["00105"]);
+  await open(page);
+  await expect(titles(page)).toHaveCount(1);
+  await page.route("**/_next/static/chunks/**", (r) => r.abort());
+  await main(page).getByRole("button", { name: "More for 00105" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "This could not load" })).toBeVisible();
+  await expect(titles(page)).toHaveCount(1);
 });

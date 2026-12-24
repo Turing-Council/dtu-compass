@@ -1,6 +1,9 @@
 // The order of /saved (SRCH-06): the names, the address and the sorting. The list is the student's own, so it is sorted
 // here, with the server's rule for equal and missing values (search_courses): courses with no value come last, equal
 // values go by students per term, then course code. Pure (no framework imports), tested in tests/saved-sort.test.mjs.
+import { canReverse } from "./sorting.ts";
+
+export { canReverse };
 
 export const SAVED_SORTS = ["saved", "students_per_term", "avg_grade", "fail_pct", "rating", "workload", "best_value", "ects", "title", "code"] as const;
 export type SavedSort = (typeof SAVED_SORTS)[number];
@@ -18,9 +21,6 @@ const FIRST: Record<Exclude<SavedSort, "saved">, "asc" | "desc"> = {
   title: "asc",
   code: "asc",
 };
-
-/** "Best value" only reads one way; every other order can be turned round. */
-export const canReverse = (sort: SavedSort): boolean => sort !== "best_value";
 
 /** The order in the address (`?sort=avg_grade&order=asc`); anything unknown is "Last saved". */
 export function readSort(params: { get(name: string): string | null }): SavedOrder {

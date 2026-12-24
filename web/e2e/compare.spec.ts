@@ -133,3 +133,11 @@ test.describe("phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 });
+
+test("the search window that does not load leaves the comparison as it is, and says so", async ({ page }) => {
+  await open(page, "/compare?c=00105");
+  await page.route("**/_next/static/chunks/**", (r) => r.abort());
+  await main(page).getByRole("button", { name: "Add a course" }).first().click();
+  await expect(page.getByRole("alert").filter({ hasText: "This could not load" })).toBeVisible();
+  await expect(main(page).getByRole("button", { name: "Remove 00105" })).toBeVisible();
+});

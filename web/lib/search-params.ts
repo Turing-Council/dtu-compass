@@ -1,5 +1,6 @@
 // The whole /search state lives in the URL, readably (SRCH-07): ?q=algorithms&level=BSc&lang=English.
 // Pure functions (no framework imports), tested in tests/search-params.test.mjs.
+import { otherSlots } from "./format.ts";
 
 /** Multi-value filters: URL key → search_courses parameter. Values are the API's own strings; labels are in lib/i18n.ts. */
 export const FILTERS = {
@@ -35,6 +36,7 @@ export const SORTS = {
   fail_pct: "Fail rate",
   ects: "ECTS",
   best_value: "Best value",
+  students_per_term: "Most taken",
 } as const;
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
@@ -66,6 +68,9 @@ export function toQuery(state: SearchState, limit = 25): Record<string, unknown>
     else if (key in NUMBER) q[NUMBER[key as keyof typeof NUMBER]] = Number(values[0]);
     else if (SINGLE[key as keyof typeof SINGLE]) q[SINGLE[key as keyof typeof SINGLE]!] = values[0];
   }
+  // "Day and time" means all the teaching in the chosen times. The API's `slots` is "any of them", so the other times are
+  // left out too. The address keeps only what was chosen.
+  if (state.slot?.length) q.exclude_slots = [...new Set([...(state.xslot ?? []), ...otherSlots(state.slot)])];
   // The search page is always an explicit search (Enter or the button): a long natural-language query may rank
   // by meaning (SRCH-01). Only autocomplete uses the default `auto`.
   if (q.query) q.mode = "submit";

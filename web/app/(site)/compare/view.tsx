@@ -6,15 +6,16 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Banner } from "@/components/banner";
 import type { AddAt } from "@/components/compare/add-course";
-import { Messages, useLater } from "@/components/compare/later";
+import { Messages } from "@/components/compare/messages";
 import type { PickStrings, PlanCourse } from "@/components/compare/plan-pick";
 import { usePlanCodes } from "@/components/compare/use-plan";
 import { storedTray, writeTray } from "@/components/compare/use-tray";
-import { useSaved } from "@/components/save-button";
 import type { SearchStrings } from "@/components/search-panel";
 import { Skeleton } from "@/components/skeleton";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { SwitchRow } from "@/components/ui/switch-row";
+import { useLater } from "@/components/use-later";
+import { useSaved } from "@/components/use-saved";
 import { addCompare, MAX_COMPARE, readTray } from "@/lib/compare";
 import { compareQuery, showCode, shownPair } from "@/lib/compare-view";
 import { countText, fill } from "@/lib/format";
@@ -55,12 +56,15 @@ const PLACE =
 const NARROW_BUTTON = "max-[22.5rem]:px-2 max-[22.5rem]:[&_svg]:hidden";
 const TEXT_ACTION = "hit-pad inline-flex items-center gap-1.5 text-button text-link underline-offset-4 hover:underline";
 
+const loadAddCourse = () => import("@/components/compare/add-course").then((m) => ({ default: m.AddCourse }));
+const loadPlanPick = () => import("@/components/compare/plan-pick").then((m) => ({ default: m.PlanPick }));
+
 export function CompareView({ head, heads, groups, inShort, overlaps, unknown, tooMany, differs: asked, s, search, pick, prefix, locale, tag }: Props) {
   const router = useRouter();
   const inBrowser = useInBrowser();
   const plan = usePlanCodes();
-  const addCourse = useLater(() => import("@/components/compare/add-course"));
-  const planPick = useLater(() => import("@/components/compare/plan-pick"));
+  const addCourse = useLater(loadAddCourse);
+  const planPick = useLater(loadPlanPick);
   const codes = heads.map((h) => h.code);
   const [differs, setDiffers] = useState(asked);
   const [wanted, setWanted] = useState<string[]>([]);
@@ -157,8 +161,13 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
   const sameForAll = lines.flatMap((l) => (l.same && l.phrase ? [l.phrase] : [])).join(", ");
   const only = differs && codes.length > 1;
 
+  const openAdd = (at: AddAt) => {
+    addCourse.setOpen(true);
+    setAdding(at);
+  };
+
   const place = (className = "") => (
-    <button type="button" data-place aria-haspopup="dialog" onClick={(e) => setAdding({ element: e.currentTarget })} className={`${PLACE} ${className}`}>
+    <button type="button" data-place aria-haspopup="dialog" {...addCourse.soon} onClick={(e) => openAdd({ element: e.currentTarget })} className={`${PLACE} ${className}`}>
       <PlusIcon aria-hidden strokeWidth={1.75} className="size-5 text-link" />
       <span className="text-button text-link">{s.add}</span>
       <span className="text-detail text-muted-foreground">{s.upTo}</span>
@@ -202,7 +211,7 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
       )}
 
       {codes.length === 0 ? (
-        inBrowser && <NothingChosen s={s} search={search} prefix={prefix} tag={tag} onAdd={add} onOpen={setAdding} place={place} />
+        inBrowser && <NothingChosen s={s} search={search} prefix={prefix} tag={tag} onAdd={add} onOpen={openAdd} soon={addCourse.soon} place={place} />
       ) : (
         <>
           {codes.length === 1 && <p className="text-body">{s.oneMore}</p>}
@@ -260,7 +269,10 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
                       {s.inPlan}
                     </Link>
                   ) : h.stopped ? null : (
-                    <button type="button" aria-haspopup="dialog" aria-label={`${s.addToPlan}: ${h.code}`} onClick={() => setPlanning({ code: h.code, periods: h.periods })} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
+                    <button type="button" aria-haspopup="dialog" aria-label={`${s.addToPlan}: ${h.code}`} {...planPick.soon} onClick={() => {
+                      planPick.setOpen(true);
+                      setPlanning({ code: h.code, periods: h.periods });
+                    }} className={`${buttonVariants({ variant: "secondary", size: "sm" })} ${NARROW_BUTTON}`}>
                       <PlusIcon aria-hidden strokeWidth={1.75} />
                       {s.addToPlan}
                     </button>
@@ -328,15 +340,17 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
-      {addCourse && <addCourse.AddCourse at={adding} onClose={() => setAdding(null)} pick={{ has: codes, onPick: add, all: true }} s={search} prefix={prefix} closeLabel={s.close} />}
-      {planPick && <planPick.PlanPick course={planning} onClose={() => setPlanning(null)} s={pick} locale={locale} />}
+      {addCourse.Part && <addCourse.Part at={adding} onClose={() => setAdding(null)} pick={{ has: codes, onPick: add, all: true }} s={search} prefix={prefix} closeLabel={s.close} />}
+      {addCourse.problem}
+      {planPick.Part && <planPick.Part course={planning} onClose={() => setPlanning(null)} s={pick} locale={locale} />}
+      {planPick.problem}
       <Messages label={pick.messages} />
     </div>
   );
 }
 
 /** No course chosen yet: a field, four free places and the first saved courses. */
-function NothingChosen({ s, search, prefix, tag, onAdd, onOpen, place }: { s: Dict["compare"]; search: SearchStrings; prefix: string; tag: string; onAdd: (code: string) => void; onOpen: (at: AddAt) => void; place: (className?: string) => ReactNode }) {
+function NothingChosen({ s, search, prefix, tag, onAdd, onOpen, soon, place }: { s: Dict["compare"]; search: SearchStrings; prefix: string; tag: string; onAdd: (code: string) => void; onOpen: (at: AddAt) => void; /** Fetches the panel when the field is reached. */ soon: { onPointerEnter: () => void; onFocus: () => void }; place: (className?: string) => ReactNode }) {
   const saved = useSaved();
   const [rows, setRows] = useState<{ key: string; rows: ReactNode } | null>(null);
   const key = saved.slice(0, 12).join();
@@ -356,6 +370,7 @@ function NothingChosen({ s, search, prefix, tag, onAdd, onOpen, place }: { s: Di
       <button
         type="button"
         aria-haspopup="dialog"
+        {...soon}
         onClick={(e) => onOpen({ element: e.currentTarget, over: true })}
         onKeyDown={(e) => {
           if (e.key.length !== 1 || e.key === " " || e.metaKey || e.ctrlKey || e.altKey) return;
