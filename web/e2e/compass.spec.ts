@@ -62,13 +62,13 @@ test("the small card at the pointer is never cut off at the top, and few answers
   await expect(page.locator(live)).toBeVisible({ timeout: 10_000 });
   await page.locator(live).evaluate((el) => el.scrollIntoView({ block: "center" }));
   const dial = (await page.locator(live).locator("xpath=..").boundingBox())!;
-  const card = section.locator(".w-62");
   const texts = new Set<string>();
   let top = Infinity;
   for (let i = 0; i < 60; i++) {
     await page.mouse.move(dial.x + dial.width * (0.25 + 0.05 * (i % 11)), dial.y + dial.height * (0.15 + 0.06 * Math.floor(i / 11)), { steps: 2 });
     await page.waitForTimeout(70);
-    const now = await card.evaluateAll((els) => els.map((el) => [el.getBoundingClientRect().top, el.textContent] as const));
+    // In one step: a card found first and measured next may be gone by then, and measures 0.
+    const now = await section.evaluate((el) => [...el.querySelectorAll(".w-62")].map((card) => [card.getBoundingClientRect().top, card.textContent] as const));
     if (!now.length) continue; // between two courses
     top = Math.min(top, now[0][0]);
     texts.add(now[0][1]!);
