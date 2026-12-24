@@ -1,5 +1,6 @@
 // The whole /search state lives in the URL, readably (SRCH-07): ?q=algorithms&level=BSc&lang=English.
 // Pure functions (no framework imports), tested in tests/search-params.test.mjs.
+import { otherSlots } from "./format.ts";
 
 export const PAGE_SIZE = 24; // SRCH-08: never more than 50 per page
 
@@ -198,6 +199,9 @@ export function toQuery(state: SearchState, limit = PAGE_SIZE): Record<string, u
   const { key, reversed } = sortOf(state);
   if (key !== "relevance") q.sort = key;
   if (direction(key, reversed) === "desc") q.order = "desc"; // ascending is the tool's own default
+  // "Day and time" means all the teaching in the chosen times. The API's `slots` is "any of them", so the other times are
+  // left out too. The address keeps only what was chosen.
+  if (state.slot?.length) q.exclude_slots = [...new Set([...(state.xslot ?? []), ...otherSlots(state.slot)])];
   // The search page is always an explicit search (Enter or the button): a long natural-language query may rank
   // by meaning (SRCH-01). Only autocomplete uses the default `auto`.
   if (q.query) q.mode = "submit";

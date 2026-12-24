@@ -104,6 +104,8 @@ test("not available: Try again loads the same address, in the language of the pa
   const url = `http://localhost:${PORTS.downWeb}/da/course/00105`;
   await page.goto(url);
   await expect(page.getByRole("heading", { level: 1, name: "DTU Compass er ikke tilgængelig lige nu" })).toBeVisible();
+  // No dates now, and no gap in their place.
+  await expect(page.getByRole("contentinfo")).toContainText("Kurser fra kurser.dtu.dk, karakterer fra karakterer.dtu.dk og evalueringer fra evaluering.dtu.dk.");
   const again = page.waitForRequest((r) => r.url() === url && r.isNavigationRequest());
   await page.getByRole("link", { name: "Prøv igen" }).click();
   await again;
@@ -115,4 +117,35 @@ test("Your account shows its rows also when the api names no council account pag
   await page.goto("/privacy#your-account");
   await expect(page.getByRole("link", { name: "Download", exact: true })).toBeVisible();
   await expect(page.getByText("Disconnect AI assistants, or delete the council account itself.")).toHaveCount(0);
+});
+
+// The page for when the layout itself fails (app/global-error.tsx) draws its own document.
+test("Something went wrong: the site's fonts and the chosen theme", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+  await page.goto("/about");
+  // The menu is part of the layout and asks how wide the screen is: with that broken, the layout falls.
+  await page.evaluate(() => Object.assign(window, { matchMedia: () => { throw new Error("broken on purpose"); } }));
+  await page.getByRole("button", { name: "Menu" }).click();
+  const title = page.getByRole("heading", { name: "Something went wrong" });
+  await expect(title).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^outfit/i);
+  expect(await page.getByText("Nothing is wrong on your side.").evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^inter/i);
+});
+
+test("the header has no search field where the page has one: a page that does not exist", async ({ page }) => {
+  await page.goto("/nope");
+  await expect(page.getByRole("main").getByRole("searchbox")).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Search courses" })).toHaveCount(0);
+  await page.keyboard.press("Control+k"); // the shortcut works everywhere
+  await expect(page.getByRole("dialog", { name: "Search courses" })).toBeVisible();
+});
+
+test("the skip link is a button with room around its words", async ({ page }) => {
+  await page.goto("/about");
+  await page.keyboard.press("Tab");
+  const link = page.getByRole("link", { name: "Skip to content" });
+  await expect(link).toBeFocused();
+  expect(await link.evaluate((el) => getComputedStyle(el).padding)).toBe("8px 16px");
 });

@@ -4,37 +4,18 @@
 // only 'self'), so these call the registry tools from the web server, like every page does (AGT-13). POST bodies, so the
 // intent text, the plan and the basket never end up in URLs, CDN keys or logs (§5). Every input is untrusted.
 import type { ReactNode } from "react";
-import { headers } from "next/headers";
 import { hitTitle, whenLine } from "@/components/course-card";
 import { CourseRowBody } from "@/components/course-row";
+import { allowed } from "@/lib/allowed";
 import { api, type CourseHit, getLimits, getThresholds, type SearchQuery } from "@/lib/api/client";
 import { cleanBasket } from "@/lib/discover";
 import { applyIntent, type IntentChip, keepChips } from "@/lib/explore";
 import type { PartLabels } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import type { MetricLimits } from "@/lib/levels";
-import { type Bucket, clientKey, inCidrs, take } from "@/lib/rate-limit";
 import { readKnownState, searchHref, type SearchState, toQuery } from "@/lib/search-params";
 import { Cards, UnlockedRows } from "./cards";
 import { firstWord, search, similar } from "./data";
-
-// SEC-03, interim: the API sees only this server's address for these calls, so limit per client here (lib/rate-limit.ts;
-// forwarding a trusted client IP to the API instead: issue #74). Configuration:
-// - TRUSTED_CLIENT_IP_HEADER: production sets `cf-connecting-ip` (the origin is reachable through the tunnel only).
-//   TRUSTED_PROXY=1 instead trusts the X-Forwarded-For entry our own proxy appends. With neither, every caller shares
-//   one bucket (development, tests).
-// - DISCOVER_ALLOWLIST_CIDRS: DTU's egress ranges skip the limit. Campus NAT puts hundreds of students behind one
-//   address, so a per-IP cap there would block real use (SEC-03); the loose default below covers other shared networks.
-// - DISCOVER_RATE_PER_MINUTE: points per client per minute, default 600. Reading the intent box costs 1; the search
-//   panel 2 (read, then search); the next courses of a list 3 (up to three tool calls); "Show them" 1.
-const PER_MINUTE = Number(process.env.DISCOVER_RATE_PER_MINUTE) || 600;
-const bucket = new Map<string, Bucket>();
-async function allowed(cost: number): Promise<boolean> {
-  const h = await headers();
-  const key = clientKey((n) => h.get(n), process.env.TRUSTED_CLIENT_IP_HEADER, !!process.env.TRUSTED_PROXY);
-  if (inCidrs(key, process.env.DISCOVER_ALLOWLIST_CIDRS)) return true;
-  return take(bucket, key ?? "shared", cost, PER_MINUTE, Date.now());
-}
 
 export type Intent = { query: string | null; chips: IntentChip[]; unmatched: string[]; needsPlan: boolean };
 
@@ -100,8 +81,11 @@ export type Quick = {
   more: string;
   /** Nothing found: the first word that finds something on its own. */
   word: string | null;
+  /** The best matches, more than there are rows: the home page's compass marks them. */
+  codes: string[];
 };
 const QUICK_ROWS = 5;
+const QUICK_CODES = 10;
 
 function quickRow(c: CourseHit, labels: PartLabels, limits: readonly MetricLimits[], minStudents: number): QuickRow {
   const title = hitTitle(c, labels.locale);
@@ -139,13 +123,13 @@ export async function quickSearch(text: unknown, off: unknown): Promise<Quick | 
     );
     const { state } = applyIntent({}, [], intent);
     if (Object.keys(state).length === 0) state.q = [words];
-    const [res, thresholds, limits, { parts }] = await Promise.all([find(state, QUICK_ROWS), getThresholds(), getLimits(), getI18n()]);
+    const [res, thresholds, limits, { parts }] = await Promise.all([find(state, QUICK_CODES), getThresholds(), getLimits(), getI18n()]);
     let word: string | null = null;
     if (res.total === 0) {
       // A word that was read as a filter says nothing on its own ("light").
       word = await firstWord(intent.query ?? words);
     }
-    return { total: res.total, rows: res.items.map((c) => quickRow(c, parts, limits, thresholds.minShareN)), chips: intent.chips, more: searchHref(state), word };
+    return { total: res.total, rows: res.items.slice(0, QUICK_ROWS).map((c) => quickRow(c, parts, limits, thresholds.minShareN)), codes: res.items.map((c) => c.code), chips: intent.chips, more: searchHref(state), word };
   } catch {
     return null;
   }

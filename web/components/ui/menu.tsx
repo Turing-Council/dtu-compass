@@ -3,7 +3,7 @@
 import { Menu as M } from "@base-ui/react/menu"
 import { Check } from "lucide-react"
 import Link from "next/link"
-import { createContext, type ReactElement, type ReactNode, use, useId, useRef, useState } from "react"
+import { cloneElement, createContext, type ReactElement, type ReactNode, use, useId, useRef, useState } from "react"
 import { useMedia, WIDE } from "@/components/motion/use-media"
 import { Window } from "@/components/ui/dialog"
 import { moveFocus } from "@/lib/arrow-keys"
@@ -38,7 +38,7 @@ const SheetClose = createContext<(() => void) | null>(null)
  * A list of actions or choices. Arrow keys move, Enter chooses, Esc closes, and the focus goes back to the button.
  * Below 1024 px the same rows stand in a sheet from the bottom with `title` over them (a floating menu has it as its name).
  */
-export function Menu({ trigger, title, closeLabel, align = "start", defaultOpen = false, children }: { trigger: ReactElement; title: string; closeLabel: string; align?: "start" | "center" | "end"; /** Open from the start: for a menu that is loaded by the first press on its button. */ defaultOpen?: boolean; children: ReactNode }) {
+export function Menu({ trigger, title, closeLabel, align = "start", defaultOpen = false, children }: { trigger: ReactElement; title: string; closeLabel: string; align?: "start" | "center" | "end"; /** For a menu that is loaded at the first press of its button. */ defaultOpen?: boolean; children: ReactNode }) {
   const wide = useMedia(WIDE)
   const [open, setOpen] = useState(defaultOpen)
   const button = useRef<HTMLButtonElement>(null)
@@ -77,8 +77,8 @@ export function Menu({ trigger, title, closeLabel, align = "start", defaultOpen 
 
 /**
  * One row. `selected` (true or false) makes it one of a set of choices, with a tick on the chosen one. A `disabled` row says
- * why in its `detail` instead of going silent. `danger` is only for deleting. `href` makes it a link, `newTab` one to
- * another site (say so in `label`).
+ * why in its `detail` instead of going silent. `danger` is only for deleting. `href` makes it a link; with `newTab` to another
+ * site, in a new tab (say so in the label).
  */
 export function MenuItem({
   icon,
@@ -103,6 +103,8 @@ export function MenuItem({
   newTab?: boolean
   onSelect?: () => void
 }) {
+  // Another site is a plain link: next/link has nothing to fetch there.
+  const link = newTab ? <a href={href} target="_blank" rel="noopener" /> : <Link href={href ?? ""} />
   const close = use(SheetClose)
   const look = `${ROW} ${rowLook({ selected, danger, disabled })}`
   const inside = (
@@ -115,7 +117,6 @@ export function MenuItem({
   )
   const role = selected === undefined ? "menuitem" : "menuitemradio"
   const shared = { role, "aria-checked": selected }
-  const away = newTab ? { target: "_blank", rel: "noopener noreferrer" } : undefined
   if (close) {
     const press = () => {
       if (disabled) return
@@ -124,9 +125,7 @@ export function MenuItem({
     }
     const row = { ...shared, "aria-disabled": disabled || undefined, onClick: press, className: `${look} min-h-12` }
     return href && !disabled ? (
-      <Link href={href} {...away} {...row}>
-        {inside}
-      </Link>
+      cloneElement(link, row, inside)
     ) : (
       <button type="button" {...row}>
         {inside}
@@ -134,7 +133,7 @@ export function MenuItem({
     )
   }
   return href && !disabled ? (
-    <M.LinkItem closeOnClick render={<Link href={href} {...away} />} onClick={onSelect} className={look}>
+    <M.LinkItem closeOnClick render={link} onClick={onSelect} className={look}>
       {inside}
     </M.LinkItem>
   ) : (

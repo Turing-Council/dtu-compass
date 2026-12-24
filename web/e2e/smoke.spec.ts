@@ -8,8 +8,8 @@ const STRAY = `http://localhost:${PORTS.strayWeb}`;
 test("search, then open a course page", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Courses from kurser.dtu.dk, updated 20 November 2026.")).toBeVisible(); // footer: one date per source (CAT-12)
-  await page.getByRole("searchbox", { name: "Search courses" }).fill("algorithms");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("combobox", { name: "Search courses" }).fill("algorithms");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
 
   await expect(page).toHaveURL(/\/search\?q=algorithms/);
   await expect(page.getByRole("heading", { name: "2 courses" })).toBeVisible();
@@ -156,6 +156,20 @@ test("unknown course is a real 404 with suggestions", async ({ page }) => {
   expect(year?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "00105 wasn’t offered in 2019-2020" })).toBeVisible();
   await expect(page.getByRole("link", { name: "2025-2026" })).toBeVisible();
+});
+
+test("a page that is not found says so in the title of the tab, once (UX-03)", async ({ page, request }) => {
+  for (const [path, title] of [
+    ["/nope", "This page doesn't exist"],
+    ["/da/nope", "Denne side findes ikke"],
+    ["/course/00199", "Course not found"],
+    ["/da/course/00199", "Kurset findes ikke"],
+    ["/course/00105/2019-2020", "Course not found"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(`${title} · DTU Compass`);
+    expect((await (await request.get(path)).text()).match(/<title>/g), path).toHaveLength(1);
+  }
 });
 
 // #56: the 404 is server-rendered inside the root layout (not Next's empty client-side error shell).
@@ -482,8 +496,8 @@ test.describe("language", () => {
 
   test("the search form and links stay in the language", async ({ page }) => {
     await page.goto("/da");
-    await page.getByRole("searchbox", { name: "Søg i kurser" }).fill("algorithms");
-    await page.getByRole("button", { name: "Søg" }).click();
+    await page.getByRole("combobox", { name: "Søg i kurser" }).fill("algorithms");
+    await page.getByRole("button", { name: "Søg", exact: true }).click();
     await expect(page).toHaveURL(/\/da\/search\?q=algorithms/);
     await expect(page.getByRole("heading", { name: "2 kurser" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Algoritmer og datastrukturer 1/ })).toHaveAttribute("href", "/da/course/00105");

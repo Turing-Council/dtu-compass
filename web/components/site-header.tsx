@@ -10,8 +10,9 @@ import { HEADER_SECTIONS } from "@/lib/nav";
  * Top of every page, one row. From 1024 px: logo, the sections, search, Saved, language and the person button. Below:
  * logo (or a way back, HeaderStart), search and ☰; the sections are in the tab bar (site-footer.tsx renders it).
  * A course page can put its own buttons in `#top-bar-actions` (a portal) below 1024 px: search and ☰ then make room.
+ * `ownSearch`: the page has a search field, so the header shows none (lib/nav.ts knows it of the home page and the results).
  */
-export async function SiteHeader() {
+export async function SiteHeader({ ownSearch }: { ownSearch?: boolean }) {
   const i18n = await getI18n();
   const { t, locale, href } = i18n;
   const h = t.header;
@@ -28,7 +29,7 @@ export async function SiteHeader() {
         <div className="ml-auto" />
         <div id="top-bar-actions" className="peer/actions flex empty:hidden lg:hidden" />
         <div className="flex min-w-0 items-center peer-[:not(:empty)]/actions:max-lg:hidden lg:gap-2">
-          <SearchButton href={href("/search")} text={h.command} prefix={prefix} s={t.searchWindow} />
+          <SearchButton href={href("/search")} text={h.command} prefix={prefix} s={t.searchWindow} own={ownSearch} />
           <SavedLink prefix={prefix} text={h.saved} units={h.savedCourses} />
           <LocaleSwitch to={locale === "da" ? "en" : "da"} text={h.switchText} label={h.switchLabel} />
           <SiteMenu s={{ ...t.menu, menu: h.menu, close: h.close, compare: h.compare, github: t.footer.github, pages: t.footer.pages }} locale={locale} />

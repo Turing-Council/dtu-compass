@@ -10,7 +10,7 @@ import { useSaved } from "./use-saved";
 export { useSaved };
 
 /** The bookmark of a course. Its name stays "Save 02451"; `aria-pressed` says whether it is saved. */
-export function SaveButton({ code, labels, onProblem, className }: { code: string; labels: Pick<PartLabels, "save" | "saveProblem">; /** The browser did not keep it: show it another way than the small text below the button. */ onProblem?: () => void; className?: string }) {
+export function SaveButton({ code, labels, onProblem, className = "" }: { code: string; labels: Pick<PartLabels, "save" | "saveProblem">; /** The browser did not keep it: show it another way than the small text below the button. */ onProblem?: () => void; className?: string }) {
   const saved = useSaved().includes(code);
   const [problem, setProblem] = useState(false);
   return (

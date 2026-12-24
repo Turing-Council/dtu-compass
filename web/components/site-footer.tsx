@@ -7,12 +7,13 @@ import { type SourceDates, sourceLines } from "@/lib/sources";
 /**
  * Global footer, dark in both themes: who makes this, where the numbers come from with one date per source (CAT-12), and
  * every page of the site in three labelled columns. `dates` are the dataset's ISO dates (`get_dataset_info`); a source
- * without a date is left out.
+ * without a date is left out, and without any date the line only names the sources.
  * The tab bar comes after it. Below 1024 px the footer keeps its height free at the end (`--tab-bar`, globals.css), so nothing is under the bar.
  */
 export async function SiteFooter({ dates }: { dates: SourceDates }) {
   const { t, locale, href } = await getI18n();
   const f = t.footer;
+  const lines = sourceLines(dates);
   const long = new Intl.DateTimeFormat(locale === "da" ? "da-DK" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const page = (p: keyof typeof f.pages): [string, string] => [href(`/${p}`), f.pages[p]];
   const groups: [string, [string, string][]][] = [
@@ -31,7 +32,8 @@ export async function SiteFooter({ dates }: { dates: SourceDates }) {
           <div className="flex flex-col gap-3.5 max-lg:order-last">
             <p>{f.madeBy}</p>
             <p>
-              {sourceLines(dates).map(({ key, date }) => {
+              {lines.length === 0 && f.sourcesOnly /* the server is away */}
+              {lines.map(({ key, date }) => {
                 const [before, after] = f.sources[key].split("{date}");
                 return (
                   <span key={key}>
