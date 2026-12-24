@@ -276,9 +276,12 @@ test.describe("the menu of a course", () => {
     await press(page, codes[3], "Compare");
     await expect(bar.getByText("Four is the most").filter({ visible: true })).toBeVisible();
     await press(page, codes[4], "Compare");
-    await expect(page.getByText("You can compare 4 courses at a time. Take one out first.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Messages" }).getByText("You can compare 4 courses at a time. Take one out first.")).toBeVisible();
     for (const c of codes.slice(0, 4)) await bar.getByRole("button", { name: `Take ${c} out` }).click();
     await expect(bar).toHaveCount(0);
+    await press(page, codes[0], "Compare");
+    await bar.getByRole("link", { name: "Compare 1 course" }).click();
+    await expect(page).toHaveURL(new RegExp(`/compare\\?c=${codes[0]}$`));
   });
 
   test("More like this starts a list, and Esc gives the focus back", async ({ page }) => {
