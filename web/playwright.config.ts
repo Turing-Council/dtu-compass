@@ -21,11 +21,16 @@ const standalone = (port: number, api: number) => ({
 
 export default defineConfig({
   testDir: "e2e",
+  // CI splits the tests over several machines (.github/workflows/ci.yml), so a test can't count on the one before it.
+  // A file whose tests share something says so: `test.describe.configure({ mode: "default" })` runs them in order.
+  fullyParallel: true,
+  workers: process.env.CI ? 4 : undefined,
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? "github" : "list",
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: {
     baseURL: `http://localhost:${PORTS.web}`,
     browserName: "chromium",
+    screenshot: "only-on-failure",
   },
   webServer: [
     { command: `node e2e/mock-api.ts ${PORTS.api}`, port: PORTS.api, reuseExistingServer: !process.env.CI },
