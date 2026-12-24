@@ -1,7 +1,7 @@
 // "Add to plan" on a course page (CRS-03): the semesters to choose from and what each would mean for the plan. A hint
 // before you add; the planner's own check (validate_plan) has the last word. Pure: no framework, no clock.
 import { HALVES } from "./format.ts";
-import { addTerms, current, defaultStart, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, type Store, undo } from "./plan.ts";
+import { comingTerms, current, isMain, type Item, type LocalPlan, newItemId, ordinal, period, type Plan, type Store, undo } from "./plan.ts";
 import { type Info, itemTerms, semesterEcts, summary } from "./plan-view.ts";
 import { clashIn } from "./plan-week.ts";
 
@@ -9,14 +9,11 @@ import { clashIn } from "./plan-week.ts";
 export type Effect = { kind: "fits" | "over"; ects: number; goal: number } | { kind: "adds" } | { kind: "clash"; code: string; at: string | null };
 export type Choice = { term: string; effect: Effect | null };
 
-const YEARS = 2; // how far ahead
 const MOST = 4; // how many choices: the planner can move a course to any term
 
 /** The next terms the course runs in, never before the plan starts. When DTU does not say: the next autumns and springs. */
 export function termsToChoose(periods: readonly string[], now: Date, planStart?: string): string[] {
-  const coming = defaultStart(now);
-  const start = planStart && ordinal(planStart) > ordinal(coming) ? planStart : coming;
-  return Array.from({ length: YEARS * 6 }, (_, n) => addTerms(start, n))
+  return comingTerms(now, planStart)
     .filter((t) => (periods.length ? periods.includes(period(t)) : isMain(t)))
     .slice(0, MOST);
 }

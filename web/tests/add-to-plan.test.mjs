@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { effectOf, notOfferedIn, takeBack, termsToChoose } from "../lib/add-to-plan.ts";
 import { rowState } from "../lib/plan-add.ts";
-import { addCourse, commit, current, newLocal } from "../lib/plan.ts";
+import { addCourse, commit, current, newLocal, nextOfferedTerm } from "../lib/plan.ts";
 
 const NOV = new Date(2026, 10, 1); // the coming term is spring 2027
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -25,6 +25,31 @@ test("the choices are the next terms the course runs in, never before the plan s
   assert.deepEqual(notOfferedIn(["spring"]), ["autumn"]);
   assert.deepEqual(notOfferedIn(["jun"]), ["autumn", "spring"]);
   assert.deepEqual(notOfferedIn([]), []);
+});
+
+// The first term that has not begun (CRS-03), 3-week periods included. With a plan that began in autumn 2026.
+const SEASONS = [
+  ["24 December", new Date(2026, 11, 24), "2027-jan"],
+  ["1 October", new Date(2026, 9, 1), "2027-jan"],
+  ["1 March", new Date(2027, 2, 1), "2027-jun"],
+  ["10 June", new Date(2027, 5, 10), "2027-jul"],
+  ["1 August", new Date(2027, 7, 1), "2027-autumn"],
+];
+const EVERY = ["autumn", "jan", "spring", "jun", "jul", "aug"];
+for (const [day, now, first] of SEASONS)
+  test(`on ${day} the first choice is the next term, also a 3-week period`, () => {
+    assert.equal(termsToChoose(EVERY, now, "2026-autumn")[0], first);
+    assert.equal(nextOfferedTerm(EVERY, now, "2026-autumn"), first);
+    // A plan that starts later is still the limit: the student is not there before.
+    assert.equal(termsToChoose(EVERY, now, "2028-spring")[0], "2028-spring");
+    // DTU does not say when it runs: a semester, never a 3-week period.
+    assert.match(termsToChoose([], now)[0], /(autumn|spring)$/);
+    assert.equal(nextOfferedTerm([], now), termsToChoose([], now)[0]);
+  });
+test("a January, a June and an August course are offered in the coming period", () => {
+  assert.deepEqual(termsToChoose(["jan"], new Date(2026, 11, 24), "2026-autumn"), ["2027-jan", "2028-jan"]);
+  assert.deepEqual(termsToChoose(["jun"], new Date(2027, 2, 1), "2026-autumn"), ["2027-jun", "2028-jun"]);
+  assert.deepEqual(termsToChoose(["aug"], new Date(2027, 5, 10), "2026-autumn"), ["2027-aug", "2028-aug"]);
 });
 
 test("a free place in the week fits, and the ECTS count the course", () => {
