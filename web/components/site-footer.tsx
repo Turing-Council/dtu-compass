@@ -27,7 +27,7 @@ export async function SiteFooter({ dates }: { dates: SourceDates }) {
     <footer className="scheme-dark mt-auto border-t bg-footer pb-[var(--dock-room,0px)] text-detail text-footer-foreground">
       <div className="mx-auto flex max-w-[calc(var(--container-content)+2*var(--gutter))] flex-col gap-7 px-(--gutter) pt-8 pb-[calc(2.5rem+var(--tab-bar))] lg:flex-row lg:justify-between lg:gap-18 lg:pt-12 lg:pb-14">
         <div className="contents lg:flex lg:max-w-[26.25rem] lg:flex-col lg:gap-3.5">
-          <p className="flex items-center gap-2.5 text-footer-strong">
+          <p className="flex flex-wrap items-center gap-2.5 text-footer-strong">
             <Logo on="footer" />
             <BetaTag text={t.beta.tag} on="footer" />
           </p>

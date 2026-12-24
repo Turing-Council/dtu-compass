@@ -27,12 +27,15 @@ export function BetaTag({ text, on = "page", hidden }: { text: string; on?: "pag
   );
 }
 
-/** The header's tag: a press opens a small box that says what beta means. `id` must be unique on the page. */
+/**
+ * The header's tag: a press opens a small box that says what beta means. `id` must be unique on the page.
+ * With larger text on a phone (less than 20em wide) the header's buttons need its place.
+ */
 export function BetaButton({ id = "beta-box", i18n: { t, href } }: { id?: string; i18n: Pick<I18n, "t" | "href"> }) {
   if (!BETA) return null;
   const b = t.beta;
   return (
-    <InfoPopover id={id} label={b.title} aria={b.ask} trigger={<BetaTag text={b.tag} hidden />} triggerClassName="beta-button h-11 lg:h-10 lg:px-0.5">
+    <InfoPopover id={id} label={b.title} aria={b.ask} trigger={<BetaTag text={b.tag} hidden />} triggerClassName="beta-button h-11 max-[20em]:hidden lg:h-10 lg:px-0.5">
       <p>{b.text}</p>
       {/* A plain link, as in the rest of the header: the router does not scroll when the address already ends in #beta. */}
       <a href={href("/help#beta")} className="hit-pad mt-2 inline-flex items-center rounded-xs font-semibold text-link underline-offset-4 hover:underline">

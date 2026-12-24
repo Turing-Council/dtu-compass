@@ -24,7 +24,7 @@ export async function SiteHeader({ ownSearch }: { ownSearch?: boolean }) {
         <HeaderStart prefix={prefix} back={h.back} names={h.backTo}>
           <div className="flex shrink-0 items-center gap-1.5 lg:gap-2.5">
             <Link href={href("/")} className="-m-1 flex shrink-0 rounded-md p-1">
-              <Logo />
+              <Logo nameClassName="max-[17em]:sr-only" />
             </Link>
             <BetaButton i18n={i18n} />
           </div>

@@ -267,6 +267,22 @@ test.describe("phones", () => {
     await expect(page.getByRole("banner").getByRole("link", { name: "DTU Compass" })).toHaveCount(0);
   });
 
+  // The text size of the browser, as somebody with weak eyes sets it (WCAG 1.4.4 asks for twice the size). Not `zoom`: only what is in rem grows.
+  test("with larger text the menu stays on the screen, and the logo keeps its name", async ({ playwright, baseURL }) => {
+    for (const size of [20, 24, 32]) {
+      const browser = await playwright.chromium.launch({ args: [`--blink-settings=defaultFontSize=${size}`] });
+      const page = await browser.newPage({ baseURL });
+      for (const [path, width] of [["/about", 320], ["/about", 390], ["/da/about", 360]] as const) {
+        await page.setViewportSize({ width, height: 740 });
+        await page.goto(path);
+        const menu = (await page.getByRole("banner").getByRole("button", { name: "Menu" }).boundingBox())!;
+        expect(menu.x + menu.width, `${size} px text, ${path}, ${width} px`).toBeLessThanOrEqual(width);
+        await expect(page.getByRole("banner").getByRole("link", { name: "DTU Compass" })).toBeVisible();
+      }
+      await browser.close();
+    }
+  });
+
   test("the menu is a sheet with Sign in first; Theme is a sheet of its own", async ({ page }) => {
     await page.goto("/about");
     const burger = page.getByRole("button", { name: "Menu" });

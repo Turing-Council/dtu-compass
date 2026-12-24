@@ -25,7 +25,7 @@ export function CompassMark({ on = "page", title, className = "size-8", needleCl
   );
 }
 
-/** Mark and name, for the header and the footer. `nameClassName` styles the name (the header hides it on the smallest phones). */
+/** Mark and name, for the header and the footer. `nameClassName` styles the name (the header shows only the mark on a phone with much larger text). */
 export function Logo({ on, nameClassName = "" }: { on?: "page" | "footer"; nameClassName?: string }) {
   return (
     <span className="inline-flex items-center gap-2">
