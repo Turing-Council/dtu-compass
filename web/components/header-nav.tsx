@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } fro
 import { usePathname } from "next/navigation";
 import { MenuIcon, SearchIcon, XIcon } from "lucide-react";
 import { IconSwap } from "@/components/motion/icon-swap";
+import { Kbd } from "@/components/ui/kbd";
 import type { PaletteOrigin, PaletteStrings } from "./command-palette";
 
 const unprefixed = (path: string) => path.replace(/^\/da(?=\/|$)/, "") || "/";
@@ -132,7 +133,7 @@ const keyHint = () => (/Mac|iPhone|iPad/.test(navigator.platform || navigator.us
 /** The platform's shortcut as a keycap (⌘K or Ctrl K). Renders nothing on the server, so hydration matches. */
 export function KeyHint({ className }: { className?: string }) {
   const hint = useSyncExternalStore(noSubscribe, keyHint, () => null);
-  return hint && <kbd aria-hidden className={className}>{hint}</kbd>;
+  return hint && <Kbd aria-hidden className={className}>{hint}</Kbd>;
 }
 
 // Its own chunk, fetched when the pointer reaches the pill (or it gets focus) or else on first open, so no route's
@@ -181,7 +182,7 @@ export function CommandPill({ href, text, label, palette }: { href: string; text
         {/* Optical centre: the lens is heavier than the handle, so the icon alone (phones) sits half a pixel down-right. */}
         <SearchIcon aria-hidden className="size-4 shrink-0 max-lg:translate-x-[0.5px] max-lg:translate-y-[0.5px]" />
         <span className="hidden lg:inline">{text}</span>
-        <KeyHint className="hidden rounded-sm border px-2 py-0.5 text-label lg:inline" />
+        <KeyHint />
         <span className="sr-only">{label}</span>
       </a>
       {loaded && <Palette open={open} onOpenChange={setOpen} origin={origin} action={href} s={palette} />}

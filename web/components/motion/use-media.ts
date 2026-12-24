@@ -20,3 +20,6 @@ export function useMedia(query: string): boolean {
 
 /** For imperative motion (rAF, WAAPI): `motion`'s MotionConfig and the CSS media rule don't reach it. */
 export const useReducedMotion = () => useMedia(REDUCED);
+
+/** From 1024 px menus and windows float; below that they are sheets from the bottom. */
+export const WIDE = "(width >= 64rem)";

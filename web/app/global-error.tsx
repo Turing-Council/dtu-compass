@@ -26,6 +26,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
       <body className="flex min-h-full flex-col">
         <title>{`${h1} · DTU Compass`}</title>
         <EmptyState
+          page
           eyebrow="DTU Compass"
           title={h1}
           actions={

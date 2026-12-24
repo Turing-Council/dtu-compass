@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { DatasetInfo } from "@/lib/api/client";
 import { periodLabel } from "@/lib/format";
@@ -73,6 +75,20 @@ export function FilterFields({
   );
 }
 
+/**
+ * A filter value with how many courses it leaves; the whole row is the press target. `count` is `null` while it isn't known.
+ * A value that leaves no course is disabled and stays in its place.
+ */
+export function CheckboxRow({ label, count = null, ...props }: ComponentProps<typeof Checkbox> & { label: string; count?: number | null }) {
+  return (
+    <label className="group/row flex min-h-(--control-sm) cursor-pointer items-center gap-2.5 rounded-sm py-1 text-detail hover:not-has-disabled:bg-muted has-checked:font-semibold has-disabled:cursor-not-allowed">
+      <Checkbox {...props} />
+      <span className="min-w-0 flex-1 group-has-disabled/row:opacity-50">{label}</span>
+      {count !== null && <span className="font-normal text-muted-foreground tabular-nums group-has-disabled/row:opacity-50">{count}</span>}
+    </label>
+  );
+}
+
 function Facet({
   title,
   field,
@@ -98,26 +114,14 @@ function Facet({
   return (
     <fieldset className="border-t py-4">
       <legend className="label-mono float-left mb-3 w-full text-muted-foreground">{title}</legend>
-      {/* Each value is a pill. The checkbox is an empty ring laid over it (so it keeps its native role, keyboard and
-          focus ring); a checked pill gets a tick as well as a tint (a glyph, not an icon component, so it stays plain markup), so colour is never the only signal. The padding
-          cancelled by a negative margin leaves room for the focus ring inside a scrolling list. */}
-      <ul className={`clear-left -m-1.5 flex flex-wrap gap-2 p-1.5 ${scroll ? "edge-fade-y max-h-64 overflow-y-auto" : ""}`}>
+      {/* The padding cancelled by a negative margin leaves room for the focus ring inside a scrolling list. */}
+      <ul className={`clear-left -m-1.5 p-1.5 ${columns ? "grid grid-cols-2 gap-x-4" : ""} ${scroll ? "edge-fade-y max-h-64 overflow-y-auto" : ""}`}>
         {values.map((v) => {
           const n = known ? (known[v] ?? 0) : null;
           const on = chosen.includes(v);
           return (
-            <li key={v} className={scroll ? "w-full" : "max-w-full"}>
-              {/* Long names (departments, in the scrolling list) get full-width rows: a wrapped pill reads as a blob. */}
-              <label className={`group/pill relative min-h-9 max-w-full items-center gap-1.5 border px-3 text-caption pointer-coarse:min-h-11 ${scroll ? "flex w-full rounded-lg py-1.5" : "inline-flex rounded-md"} has-checked:border-primary has-checked:bg-accent ${n === 0 && !on ? "border-border text-muted-foreground opacity-60" : `cursor-pointer border-input hover:bg-glass-hover ${scroll ? "transition-colors" : "tactile-sm"}`}`}>
-                <input type="checkbox" name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} className={`absolute inset-0 size-full cursor-[inherit] appearance-none ${scroll ? "rounded-lg" : "rounded-md"}`} />
-                {/* T3: once the island is live, a tick fades in (120 ms: filters are frequent) when the pill is checked; it is new to
-                    the layout, hence @starting-style. Server-rendered ticks never animate. */}
-                <span aria-hidden className="hidden shrink-0 group-has-checked/pill:inline [[data-live]_&]:transition-opacity [[data-live]_&]:duration-120 [[data-live]_&]:starting:opacity-0">
-                  ✓
-                </span>
-                <span className={`min-w-0 ${columns ? "tabular-nums" : ""}`}>{label(v)}</span>
-                {n !== null && !columns && <span className="ml-auto pl-2 text-label text-muted-foreground tabular-nums">{n}</span>}
-              </label>
+            <li key={v}>
+              <CheckboxRow name={field} value={v} defaultChecked={on} disabled={n === 0 && !on} label={label(v)} count={columns ? null : n} />
             </li>
           );
         })}
@@ -132,7 +136,7 @@ function Range({ name, label, value, options, any }: { name: string; label: stri
   return (
     <label className="flex min-w-0 flex-col gap-1">
       <span className="label-mono text-muted-foreground">{label}</span>
-      <select name={name} defaultValue={value ?? ""} data-default="" className="h-11 rounded-md border border-input bg-transparent px-3 text-caption text-foreground sm:pointer-fine:h-9">
+      <select name={name} defaultValue={value ?? ""} data-default="" className="h-(--control-md) rounded-md border border-input bg-field px-3 text-control text-foreground">
         <option value="">{any}</option>
         {all.map((v) => (
           <option key={v} value={v}>
@@ -148,7 +152,7 @@ function NumberInput({ name, label, value, placeholder }: { name: string; label:
   return (
     <label className="min-w-0 flex-1">
       <span className="sr-only">{label}</span>
-      <Input type="number" name={name} min={0} step={0.5} inputMode="decimal" defaultValue={value} placeholder={placeholder} className="h-9 px-3 pointer-coarse:h-11" />
+      <Input type="number" name={name} min={0} step={0.5} inputMode="decimal" defaultValue={value} placeholder={placeholder} />
     </label>
   );
 }

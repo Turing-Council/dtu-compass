@@ -2,7 +2,8 @@ import { InfoIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 /**
- * Explanation toggletip for a metric (CRS-11): formula and data source. A native `popover` opened by
+ * Opens from the small i next to a number (CRS-11): two or three sentences that explain it, and a small `TextLink` to the
+ * full method. A native `popover` opened by
  * its button, so it works on tap, with the keyboard (Esc closes, focus returns) and with screen
  * readers, and ships no client JS (PERF-03). Styles: `.info-popover` in globals.css.
  * `id` must be unique on the page.
@@ -16,16 +17,16 @@ export function InfoPopover({ id, label, aria, children }: { id: string; label: 
         aria-label={aria ?? `What "${label}" means`}
         className="-m-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
       >
-        <InfoIcon aria-hidden className="size-3.5" />
+        <InfoIcon aria-hidden strokeWidth={1.75} className="size-4" />
       </button>
       <div
         id={id}
         popover="auto"
         role="note"
         aria-label={label}
-        className="info-popover w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border-float bg-popover p-3 text-caption font-normal text-popover-foreground"
+        className="info-popover w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border-float bg-popover p-4 text-detail font-normal text-muted-foreground shadow-mid"
       >
-        <p className="mb-1 font-medium">{label}</p>
+        <p className="mb-2 text-body font-semibold text-popover-foreground">{label}</p>
         {children}
       </div>
     </>
