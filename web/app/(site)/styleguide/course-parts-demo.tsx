@@ -270,7 +270,7 @@ export function CoursePartsDemo({ labels, id }: { labels: PartLabels; /** Unique
           className="max-w-[21.5rem]"
           days={labels.days}
           slot={(day, half) => (
-            <WeekSlotButton kind={day === 1 && half === 1 ? "chosen" : "free"} aria-pressed={day === 1 && half === 1} aria-label={`${labels.days[day]}, ${half ? "13–17" : "8–12"}`}>
+            <WeekSlotButton kind={day === 1 && half === 1 ? "chosen" : "free"} aria-pressed={day === 1 && half === 1} aria-label={`${labels.days[day]}, ${half ? "13–17" : "8–12"}${day === 1 && half === 1 ? ", On" : ""}`}>
               {day === 1 && half === 1 ? "On" : null}
             </WeekSlotButton>
           )}

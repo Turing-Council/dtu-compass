@@ -42,7 +42,7 @@ export function WeekSlot({ kind, children, className, ...props }: { kind: SlotKi
   );
 }
 
-/** The same place as a button: to pick a time or open what is there. Give it a name with the day and the time. */
+/** The same place as a button: to pick a time or open what is there. Give it a name with the day, the time and the text it shows. */
 export function WeekSlotButton({ kind, children, className, ...props }: { kind: SlotKind; "aria-label": string } & ComponentProps<"button">) {
   return (
     <button type="button" {...props} className={cn(slotClass(kind), "hover:outline hover:outline-input pointer-coarse:h-11", className)}>
