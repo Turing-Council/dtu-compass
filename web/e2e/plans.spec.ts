@@ -174,7 +174,7 @@ test("plans: when the session ended, every deed, Save and New plan say so and le
   await expect(link).toHaveAttribute("href", "/api/auth/login?return_to=%2Fplans");
   await menu(page, "My plan", "Delete this plan");
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete plan" }).click();
-  await expect(link).toBeVisible();
+  await expect(link.last()).toBeVisible(); // the last message may still be fading out
   await expect(row(page, "My plan")).toBeVisible();
   await page.getByRole("button", { name: "Save to my account First idea" }).click();
   await expect(page.locator("main").getByRole("alert")).toHaveText("You are signed out. Sign in again");
