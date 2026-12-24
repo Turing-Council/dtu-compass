@@ -17,3 +17,13 @@ export function getMe(): Promise<Me | undefined> {
     });
   return mine;
 }
+
+/** How many requests wait for the signed-in student's yes or no (list_approvals); 0 when it can't be read. */
+export async function getWaiting(): Promise<number> {
+  try {
+    const r = await fetch("/api/v1/list_approvals", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    return r.ok ? ((await r.json()) as { approvals: unknown[] }).approvals.length : 0;
+  } catch {
+    return 0;
+  }
+}
