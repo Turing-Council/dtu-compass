@@ -67,14 +67,11 @@ export function ImportPlan() {
     },
     [ask, s.nameOther],
   );
-  // The plan in the address, also when the browser goes back.
+  // The plan in the address, also when the browser goes back. Another # there ("Skip to content", pressed before the page was ready) is no plan.
   useEffect(() => {
     function follow() {
       const hash = location.hash.slice(1);
-      if (!hash || isPlanHash(hash)) return void open(hash);
-      // "Skip to content" (#main): the page stays as it is, and the plan is in the address again, for a reload.
-      history.replaceState(history.state, "", location.pathname + location.search + (at.current && `#${at.current}`));
-      setOpening(false);
+      void open(isPlanHash(hash) ? hash : "");
     }
     follow();
     addEventListener("hashchange", follow);

@@ -14,6 +14,7 @@ import { type Known, readKnownState, readState, searchHref, type SearchState } f
 import { alternates, pageMetadata } from "@/lib/seo";
 import { AssistantIsland } from "@/components/assistant-island";
 import { CompareBarIsland } from "@/components/compare-bar-island";
+import { SkipLink } from "@/components/skip-link";
 import { Cards } from "./cards";
 import { confirmTeacher, countCourses, filterGroups, firstWord, type Found, leftOut, openTimes, popular, search, similar, speechOf } from "./data";
 import { SearchField } from "./field";
@@ -120,7 +121,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           )}
         </div>
         {courses.length > 0 && (
-          <section aria-labelledby="popular" id="results" className="@container/list flex flex-col gap-3 lg:gap-5">
+          <section aria-labelledby="popular" id="results" tabIndex={-1} className="@container/list flex flex-col gap-3 outline-none lg:gap-5">
             <h2 id="popular" className="text-card-title">
               {f.popular}
             </h2>
@@ -148,9 +149,9 @@ function Page({ data, bad, i18n, children }: { data: Data; bad: number; i18n: I1
       <SearchLive {...data}>
         <div className="mx-auto flex w-full max-w-[calc(var(--container-content)+2*var(--gutter))] flex-col gap-4 px-(--gutter) pt-4 pb-6 lg:gap-6 lg:pt-7 lg:pb-(--page-end)">
           <SearchField label={t.searchWindow.title} placeholder={t.searchWindow.placeholder} placeholderShort={t.searchWindow.placeholderShort} clear={t.searchWindow.clearField} />
-          <a href="#results" className="sr-only rounded-md text-detail text-link underline focus:not-sr-only focus:inline-flex focus:min-h-11 focus:items-center">
+          <SkipLink to="results" className="sr-only rounded-md text-detail text-link underline focus:not-sr-only focus:inline-flex focus:min-h-11 focus:items-center">
             {f.skipFilters}
-          </a>
+          </SkipLink>
           <BadFilter key={searchHref(data.state)} n={bad} />
           {children}
         </div>

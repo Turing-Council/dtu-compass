@@ -17,7 +17,7 @@ export const CARDS = "grid gap-3 lg:gap-5 @min-[37.5rem]/list:grid-cols-2 @min-[
 export function Results({ children }: { children: ReactNode }) {
   const { slow } = useLive();
   return (
-    <section id="results" aria-labelledby="list-title" aria-busy={slow} className="@container/list min-w-0 flex-1 max-lg:w-full">
+    <section id="results" tabIndex={-1} aria-labelledby="list-title" aria-busy={slow} className="@container/list min-w-0 flex-1 outline-none max-lg:w-full">
       {slow ? (
         <div className={CARDS}>
           {Array.from({ length: 9 }, (_, i) => (

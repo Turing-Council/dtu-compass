@@ -3,7 +3,7 @@
 import { CheckIcon, LinkIcon, PlusIcon, SearchIcon, Share2Icon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Banner } from "@/components/banner";
 import type { AddAt } from "@/components/compare/add-course";
 import { AddButton } from "@/components/plan/add-button";
@@ -15,7 +15,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { SwitchRow } from "@/components/ui/switch-row";
 import { useLater } from "@/components/use-later";
 import { useSaved } from "@/components/use-saved";
-import { addCompare, MAX_COMPARE, readCompareHere, readTray, setCompareHere } from "@/lib/compare";
+import { addCompare, MAX_COMPARE, readCodes, readCompareHere, readTray, setCompareHere } from "@/lib/compare";
 import { compareQuery, showCode, shownPair } from "@/lib/compare-view";
 import { countText, fill } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
@@ -77,18 +77,25 @@ export function CompareView({ head, heads, groups, inShort, overlaps, unknown, t
     if (!pending) newest.current = null;
   }, [pending]);
 
-  // Back and Forward change the list this browser keeps, as a press does. A link that was just opened does not.
-  const byHistory = useRef(false);
-  useEffect(() => {
-    const note = () => void (byHistory.current = true);
-    addEventListener("popstate", note, true);
-    return () => removeEventListener("popstate", note, true);
-  }, []);
-  useEffect(() => {
-    if (!byHistory.current) return;
-    byHistory.current = false;
-    setCompareHere(codes);
+  // Back and Forward change the list this browser keeps, as a press does. A link that was just opened does not. The address
+  // is read at once: what is drawn next can be older.
+  const before = useRef(codes);
+  useLayoutEffect(() => {
+    before.current = codes;
   }, [codes.join()]); // eslint-disable-line react-hooks/exhaustive-deps -- the codes are what changes
+  useEffect(() => {
+    const follow = (e: PopStateEvent) => {
+      // Without a state it is a place on this page (#main), and Next does not follow it either.
+      if (!e.state || !location.pathname.endsWith("/compare")) return;
+      const asked = new URLSearchParams(location.search);
+      const now = readCodes({ c: asked.getAll("c"), codes: asked.getAll("codes") }).codes;
+      if (now.join() === before.current.join()) return;
+      before.current = now;
+      setCompareHere(now);
+    };
+    addEventListener("popstate", follow, true);
+    return () => removeEventListener("popstate", follow, true);
+  }, []);
 
   const shown = shownPair(wanted, codes);
   const phoneHidden = (i: number) => (shown.includes(codes[i]) ? "" : "max-lg:hidden");

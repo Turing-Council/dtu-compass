@@ -182,7 +182,10 @@ class ToolDef:
         return self.input_model.model_json_schema()
 
     def output_schema(self) -> dict[str, Any]:
-        return self.output_model.model_json_schema(mode="serialization")
+        """The published shape of an answer, open for new fields (``open_objects``); the model
+        itself stays closed, so the server cannot send an unknown field by accident."""
+        schema = self.output_model.model_json_schema(mode="serialization")
+        return open_objects(schema)  # type: ignore[no-any-return]
 
     def strict_input_schema(self) -> dict[str, Any]:
         return strictify(self.input_schema())
@@ -352,6 +355,20 @@ def validation_error(e: ValidationError) -> ToolError:
 
 # Keywords OpenAI strict mode rejects or ignores; the rest of the schema is kept as is.
 _STRICT_DROP = {"default", "title", "minLength", "maxLength", "examples"}
+
+
+def open_objects(node: Any) -> Any:
+    """``node`` without ``additionalProperties: false`` at any depth; a map keeps its value schema.
+
+    MCP clients read the tool list once and check every answer against it, so a closed object
+    would make them refuse a field that a later release adds."""
+    if isinstance(node, dict):
+        return {
+            k: open_objects(v)
+            for k, v in node.items()
+            if not (k == "additionalProperties" and v is False)
+        }
+    return [open_objects(v) for v in node] if isinstance(node, list) else node
 
 
 def strictify(schema: dict[str, Any]) -> dict[str, Any]:
