@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 import { createPlan, kept, linkOf, nameOf } from "./plan-helpers";
-import { A, AUTUMN, card, checked, checks, dots, item, message, openPlans, openYear1, pick, planOf, S, said, semester, SPRING, step, YEAR, YEAR1 } from "./plan-page";
+import { A, answered, AUTUMN, card, checked, checks, dots, item, message, openPlans, openYear1, pick, planOf, S, said, semester, SPRING, step, still, YEAR, YEAR1 } from "./plan-page";
 
 // The plan itself (PLAN-01, PLAN-02, PLAN-05…07, UX-01…04). Its windows, the first visit, import and sharing: plan-windows.spec.ts.
 const DOWN = `http://localhost:${PORTS.downWeb}`;
@@ -135,7 +135,7 @@ test.describe("planner", () => {
     await openPlans(page, [planOf("Periods", [item("00102")])]);
     const january = semester(page, A).getByRole("region", { name: "January, 3 weeks" });
     await expect(january.getByRole("button", { name: new RegExp(`^Add 3-week course ?, January ${YEAR + 1}$`) })).toBeVisible();
-    await expect(checks(page).getByRole("status")).not.toHaveText("Checking your plan…"); // its answer moves the page down
+    await answered(page);
     await expect(card(page, "00102", A)).toContainText("Discrete Mathematics");
     const drag = async (to: { x: number; y: number; width: number; height: number }) => {
       const a = (await page.getByRole("listitem").filter({ has: dots(page, "00102") }).last().boundingBox())!;
@@ -150,7 +150,7 @@ test.describe("planner", () => {
     await expect(january.getByRole("button", { name: "00102: move, status and more" })).toBeFocused();
     await expect(message(page)).toContainText(`00102 moved to January ${YEAR + 1}`);
     expect((await kept(page))[0].items[0].start_term).toBe(`${YEAR + 1}-jan`);
-    await expect(checks(page).getByRole("status")).not.toHaveText("Checking your plan…");
+    await answered(page);
     await drag((await semester(page, A).boundingBox())!);
     await expect(semester(page, A).getByRole("button", { name: "Drop here" })).toBeVisible();
     await page.mouse.up();
@@ -355,6 +355,31 @@ test.describe("planner", () => {
     await openPlans(page, [planOf("Early", [item("00101", "2023-autumn")], { start_term: "2023-autumn", programme: "msc-computer-science-and-engineering" })]);
     await expect(page.getByText("We have no degree rules for this programme yet, so parts are not shown.")).toBeVisible();
     await expect(page.getByRole("button", { name: "See all" })).toHaveCount(0);
+  });
+
+  test("the answer of the check waits while a menu is open: the rows stay under the pointer (PLAN-05)", async ({ page }) => {
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const isCheck = (r: Request) => !!r.postData()?.includes('"ects_target"');
+    await page.route("**/plan", async (route) => {
+      if (isCheck(route.request())) await held;
+      await route.fallback();
+    });
+    await openPlans(page, [YEAR1]);
+    await dots(page, "00102").click();
+    const row = page.getByRole("menuitem", { name: "Remove from plan" });
+    await still(row);
+    const at = (await row.boundingBox())!;
+    await page.mouse.move(at.x + 40, at.y + at.height / 2);
+    await page.mouse.down();
+    const came = page.waitForEvent("requestfinished", isCheck);
+    answer();
+    await came;
+    await page.waitForTimeout(300); // time to draw it
+    expect(await row.boundingBox()).toEqual(at);
+    await page.mouse.up();
+    await expect(dots(page, "00102")).toHaveCount(0);
+    await expect(checks(page).getByRole("status")).toContainText("2 problems");
   });
 
   test("nothing is said about degree rules while the check is on its way (PLAN-13)", async ({ page }) => {

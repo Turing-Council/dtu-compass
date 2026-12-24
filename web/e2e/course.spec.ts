@@ -1,6 +1,6 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
-import { createPlan } from "./plan-helpers";
+import { createPlan, still } from "./plan-helpers";
 
 // The course page: its four tabs, old addresses, and what you can do with a course (CRS-01, CRS-03, CRS-09, CMP-01).
 // The mock's day is fixed, so the semesters to choose from are always the same.
@@ -24,8 +24,6 @@ async function open(page: Page, path: string, storage: Record<string, string> = 
 }
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first();
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Parts of this course" }).getByRole("link", { name, exact: true });
-/** A box that opens has come to rest. On something that still moves Playwright scrolls the page to try again, the box goes along, and the press can miss. */
-const still = (box: Locator) => box.evaluate(async (el) => void (await Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished))));
 const itemsIn = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem("plans")!).plans[0];
