@@ -92,9 +92,14 @@ export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany
     if (bad || tooMany) window.history.replaceState(null, "", window.location.pathname + compareQuery(codes, differs));
   }, [bad, tooMany]); // eslint-disable-line react-hooks/exhaustive-deps -- once per bad address
 
-  // After a course left, the focus goes to the next one's remove button, or to the place that is free now.
+  // After a course left, the focus goes to the next one's remove button, or to the place that is free now. After one
+  // came, only when what was pressed to add it is gone.
+  const added = useRef<string | null>(null);
   useEffect(() => {
-    const next = focusAfter.current;
+    const came = added.current;
+    added.current = null;
+    const lost = came !== null && (document.activeElement === null || document.activeElement === document.body);
+    const next = lost ? came : focusAfter.current;
     if (next === null) return;
     focusAfter.current = null;
     const found = top.current?.querySelectorAll<HTMLElement>(next ? `[data-remove="${next}"]` : "[data-place]");
@@ -108,6 +113,7 @@ export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany
   function add(code: string) {
     const { codes: next, full } = addCompare(codes, code);
     if (full || next === codes) return;
+    added.current = code;
     setWanted(showCode(shown, code));
     setSaid(fill(s.added, { code, n: next.length }));
     go(next);
@@ -227,8 +233,8 @@ export function CompareView({ heads, groups, inShort, overlaps, unknown, tooMany
           {tools("max-lg:hidden")}
 
           <div className="flex flex-col">
-            {/* The heads stay at the top while the lines scroll under them. */}
-            <div className={`sticky top-0 z-20 bg-background ${COLUMNS}`}>
+            {/* The heads stay at the top while the lines scroll under them; not on a short screen, where they would fill it. */}
+            <div className={`top-0 z-20 bg-background [@media(min-height:37.5rem)]:sticky ${COLUMNS}`}>
               <div className="max-lg:hidden" />
               {heads.map((h, i) => (
                 <div key={h.code} className={`flex min-w-0 flex-col items-start gap-2.5 bg-card pt-2.5 pr-2 pb-4 pl-4 ${phoneHidden(i)}`}>

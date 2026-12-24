@@ -28,7 +28,7 @@ export function AddCourse({ at, onClose, pick, s, prefix, closeLabel }: Props) {
   };
   if (!wide)
     return (
-      <Window kind="sheet" open={at !== null} onOpenChange={(open) => !open && onClose()} title={s.add.title} closeLabel={closeLabel} initialFocus={input} contentClassName="h-[70dvh] gap-0 px-0 pb-4 lg:px-0">
+      <Window kind="sheet" open={at !== null} onOpenChange={(open) => !open && onClose()} title={s.add.title} closeLabel={closeLabel} initialFocus={input} contentClassName="min-h-[50dvh] gap-0 px-0 pb-4 lg:px-0">
         {at && <Search key={at.text} start={at.text} input={input} pick={picking} s={s} prefix={prefix} className="mx-4" />}
       </Window>
     );
