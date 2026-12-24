@@ -399,10 +399,15 @@ export function nextOfferedTerm(periods: string[], now: Date, from?: string): st
 export const undo = (p: LocalPlan): LocalPlan => (canUndo(p) ? { ...p, cursor: p.cursor - 1 } : p);
 export const redo = (p: LocalPlan): LocalPlan => (canRedo(p) ? { ...p, cursor: p.cursor + 1 } : p);
 
-/** "Restore version N" (PLAN-10): a copy of that version becomes the newest one, so nothing is lost. */
+/**
+ * "Go back to this" (PLAN-10): a copy of that version becomes the newest one. Nothing is lost: what was undone stays, before
+ * the version that was open, so Undo goes to that one.
+ */
 export function restore(p: LocalPlan, index: number, label: string, now: number): LocalPlan {
   const v = p.versions[index];
-  return v ? commit(p, v.plan, label, now) : p;
+  if (!v) return p;
+  const versions = [...p.versions.slice(0, p.cursor), ...p.versions.slice(p.cursor + 1), p.versions[p.cursor], { plan: v.plan, label, at: now }].slice(-MAX_VERSIONS);
+  return { ...p, versions, cursor: versions.length - 1 };
 }
 
 export const emptyStore = (): Store => ({ v: 1, active: null, plans: [] });

@@ -3,7 +3,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import { Window } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTitle } from "@/components/ui/popover";
+import { Popover, PopoverClose, PopoverContent, PopoverTitle } from "@/components/ui/popover";
 
 /** What every window of a plan takes. `finalFocus`: where the focus goes when it closes (use-planner.ts `windowFocus`). */
 export type WindowProps = { open: boolean; onOpenChange: (open: boolean) => void; finalFocus?: ComponentProps<typeof Window>["finalFocus"] };
@@ -20,8 +20,11 @@ export function PanelWindow({ open, onOpenChange, finalFocus, anchor, title, clo
         {children}
       </Window>
     );
+  // The focus stays inside: after the last button there is no trigger to go on to. Base UI asks for a button that closes it, for a
+  // screen reader on a touch screen; the keyboard has Esc, so Tab does not stop there.
   return (
     <Popover
+      modal="trap-focus"
       open={open}
       onOpenChange={(next, e) => {
         // A press on its own button: the button decides, or the panel would close and open again at once.
@@ -34,6 +37,9 @@ export function PanelWindow({ open, onOpenChange, finalFocus, anchor, title, clo
           {title}
         </PopoverTitle>
         {children}
+        <PopoverClose tabIndex={-1} className="sr-only">
+          {closeLabel}
+        </PopoverClose>
       </PopoverContent>
     </Popover>
   );

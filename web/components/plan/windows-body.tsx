@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "@/components/toast";
 import { isMain, type Plan } from "@/lib/plan";
 import { addCoursesChange, startStatus, thesisChange } from "@/lib/plan-add";
@@ -29,19 +29,19 @@ import type { PlanWindow } from "./windows";
 /**
  * Draws the open window: it reads `usePlannerState().window` and wires the window's part, which itself knows nothing of
  * the planner. In a file of its own (windows.tsx loads it). A window that closes stays drawn until it is out
- * of sight, with the plan it was opened for.
+ * of sight, with the plan it was opened for; a press on it then does nothing (`open` is false), so nothing is kept twice.
  */
 export default function PlanWindowsBody() {
-  const { window, closeWindow, windowFocus, plan } = usePlannerState();
-  const [shown, setShown] = useState<{ window: PlanWindow; n: number; plan: Plan | null } | null>(null);
-  if (window && window !== shown?.window) setShown({ window, n: (shown?.n ?? 0) + 1, plan });
+  const { window, closeWindow, windowFocus, plan, active } = usePlannerState();
+  const [shown, setShown] = useState<{ window: PlanWindow; n: number; plan: Plan | null; until?: string } | null>(null);
+  if (window && window !== shown?.window) setShown({ window, n: (shown?.n ?? 0) + 1, plan, until: active?.until ?? undefined });
   if (!shown) return null;
   const props: WindowProps = { open: !!window, onOpenChange: (open) => !open && closeWindow(), finalFocus: windowFocus };
   const what = shown.window;
   const now = window ? plan : shown.plan;
   const key = shown.n;
   if (what.kind === "create") return <Create key={key} {...props} />;
-  if (what.kind === "full") return <Full key={key} {...props} then={what.then} plan={shown.plan} />;
+  if (what.kind === "full") return <Full key={key} {...props} then={what.then} plan={shown.plan} until={shown.until} />;
   if (!now) return null;
   if (what.kind === "edit") return <Edit key={key} {...props} plan={now} />;
   if (what.kind === "add") return <Add key={key} {...props} plan={now} what={what} />;
@@ -57,7 +57,7 @@ function Create(props: WindowProps) {
   const { w, locale, programmes, addPlan, full } = usePlannerState();
   const [tooMany] = useState(full); // as it was when this opened: the new plan may be the fifth
   if (tooMany) return <Full {...props} then="create" plan={null} />;
-  return <PlanForm {...props} s={w} locale={locale} programmes={programmes} onCreate={(plan, until) => addPlan(plan, w.didCreate, until)} />;
+  return <PlanForm {...props} s={w} locale={locale} programmes={programmes} onCreate={(plan, until) => !props.open || addPlan(plan, w.didCreate, until)} />;
 }
 
 function Edit({ plan, ...props }: OfPlan) {
@@ -71,7 +71,7 @@ function Edit({ plan, ...props }: OfPlan) {
       plan={plan}
       account={!!account?.open}
       onSave={(change) => {
-        if (change) apply({ ...change, said: w.saved });
+        if (change && props.open) apply({ ...change, said: w.saved });
         props.onOpenChange(false);
       }}
     />
@@ -86,6 +86,7 @@ function Add({ plan, what, ...props }: OfPlan & { what: Extract<PlanWindow, { ki
   const codes = parts?.categories.filter((c) => c.kind === what.only).flatMap((c) => c.groups.flatMap((g) => g.codes)) ?? [];
   const term = termIn(what.term, locale);
   const add = (change: Change, said: string) => {
+    if (!props.open) return;
     apply({ ...change, said });
     props.onOpenChange(false);
   };
@@ -132,8 +133,9 @@ function Calendar(props: OfPlan & { term?: string }) {
 }
 
 function Versions({ plan, ...props }: OfPlan) {
-  const { w, locale, active, account, apply } = usePlannerState();
+  const { w, locale, active, account, goBack } = usePlannerState();
   const signedOut = useSignedOut();
+  const busy = useRef(false); // an account answers later: one press until then
   const open = account?.open;
   // An account plan's versions are the account's: also those of another day, and an assistant's.
   const { last, again } = useAnswer<VersionRow[] | "signedOut">(open ? `${open.a.id} ${open.a.version}` : null, async () => {
@@ -149,24 +151,30 @@ function Versions({ plan, ...props }: OfPlan) {
       toast({ kind: "problem", text: r.status === 401 ? signedOut() : w.restoreFailed });
       return null;
     }
-    await account?.load(id, undefined, true); // as a reload: this window stays
+    await account?.load(id, undefined, true);
     return r.body!.version as number;
   }
-  async function goBack(row: VersionRow, when: string) {
+  /** Then the window goes: every row stands somewhere else now, and a second press would hit another one. */
+  async function pressed(row: VersionRow, when: string) {
+    if (!props.open || busy.current) return;
     const text = when ? fill(w.wentBack, { when: when.charAt(0).toLowerCase() + when.slice(1) }) : fill(w.didBack, { what: row.text });
     if (!open) {
-      const then = active?.versions[Number(row.id)]?.plan;
-      return then && apply({ edit: () => then, label: fill(w.didBack, { what: row.text }), said: text });
+      goBack(Number(row.id), fill(w.didBack, { what: row.text }), text);
+      return props.onOpenChange(false);
     }
     const { id, version } = open.a;
+    busy.current = true;
     const made = await restoreInAccount(id, Number(row.id), version);
-    if (made !== null) toast({ kind: "done", text, action: { label: w.undo, onClick: () => void restoreInAccount(id, version, made) } });
+    busy.current = false;
+    if (made === null) return;
+    props.onOpenChange(false);
+    toast({ kind: "done", text, action: { label: w.undo, onClick: () => void restoreInAccount(id, version, made) } });
   }
-  return <VersionHistory {...props} s={w} locale={locale} name={plan.title || w.untitled} versions={versions === "signedOut" ? "failed" : versions} failed={versions === "signedOut" ? signedOut() : undefined} onRetry={again} onGoBack={(row, when) => void goBack(row, when)} />;
+  return <VersionHistory {...props} s={w} locale={locale} name={plan.title || w.untitled} versions={versions === "signedOut" ? "failed" : versions} failed={versions === "signedOut" ? signedOut() : undefined} onRetry={again} onGoBack={(row, when) => void pressed(row, when)} />;
 }
 
 function Delete({ plan, ...props }: OfPlan) {
-  const { w, account, deletePlan, windowFocus } = usePlannerState();
+  const { w, active, account, deletePlan, windowFocus } = usePlannerState();
   const signedOut = useSignedOut();
   // The last plan is gone: its name is no longer there, the first visit's title is.
   const focus = () => {
@@ -175,6 +183,7 @@ function Delete({ plan, ...props }: OfPlan) {
   };
   const [name] = useState(plan.title || w.untitled); // the next plan is open while this one goes away
   const [where] = useState<"account" | "browser">(account?.open ? "account" : "browser");
+  const [id] = useState(active?.id ?? "");
   return (
     <DeletePlan
       {...props}
@@ -183,22 +192,23 @@ function Delete({ plan, ...props }: OfPlan) {
       name={name}
       where={where}
       onDelete={async () => {
-        const gone = await deletePlan();
+        if (!props.open) return;
+        const gone = await deletePlan(id);
         toast(gone === true ? { kind: "done", text: fill(w.deleted, { name }) } : { kind: "problem", text: gone === "signedOut" ? signedOut() : w.deleteFailed });
       }}
     />
   );
 }
 
-/** `plan`: the one to copy, as it was: it may be the one that is deleted. */
-function Full({ then, plan, ...props }: WindowProps & { then: "create" | "import" | "copy"; plan: Plan | null }) {
+/** `plan` and `until`: the one to copy, as it was: it may be the one that is deleted. */
+function Full({ then, plan, until, ...props }: WindowProps & { then: "create" | "import" | "copy"; plan: Plan | null; until?: string }) {
   const { openWindow, closeWindow } = usePlannerState();
   const { copyNow, toImport } = usePlanActions();
   function goOn() {
     if (then === "create") return openWindow({ kind: "create" });
     closeWindow();
     if (then === "import") toImport();
-    else if (plan) void copyNow(plan);
+    else if (plan) void copyNow(plan, until);
   }
   return <FullWindow {...props} onRoom={goOn} />;
 }

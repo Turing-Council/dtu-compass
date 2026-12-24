@@ -142,11 +142,11 @@ export async function planLink(raw: unknown, choices?: LinkChoices): Promise<{ f
   });
 }
 
-/** REC-06 for plans: a studieplan.dtu.dk paste as plan items with their terms and statuses (parse_study_planner_text). */
-export async function parsePaste(text: unknown): Promise<{ items: { code: string; term: string | null; status: Plan["items"][number]["status"]; grade: number | null }[]; skipped: number } | Failed> {
-  if (typeof text !== "string" || !text.trim()) return { items: [], skipped: 0 };
+/** REC-06 for plans: a studieplan.dtu.dk paste as plan items with their terms and statuses, and the lines that could not be read (parse_study_planner_text). */
+export async function parsePaste(text: unknown): Promise<{ items: { code: string; term: string | null; status: Plan["items"][number]["status"]; grade: number | null }[]; unread_untrusted: string[] } | Failed> {
+  if (typeof text !== "string" || !text.trim()) return { items: [], unread_untrusted: [] };
   return guarded(2, async () => {
     const res = await api.parseStudyPlannerText(text.slice(0, 20000));
-    return { items: res.items.map((i) => ({ code: i.code, term: i.term, status: i.status ?? "planned", grade: i.grade })), skipped: res.unrecognised_lines_untrusted.length };
+    return { items: res.items.map((i) => ({ code: i.code, term: i.term, status: i.status ?? "planned", grade: i.grade })), unread_untrusted: res.unrecognised_lines_untrusted };
   });
 }

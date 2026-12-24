@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { EN, makeI18n } from "../lib/i18n.ts";
 import { latest } from "../lib/latest.ts";
 import { addCoursesChange, canAddThesis, rowState, sortPicks, startStatus, thesisChange, weekSoFar } from "../lib/plan-add.ts";
-import { calendarFileName, calendarPlan, calendarStart, calendarTerms } from "../lib/plan-calendar.ts";
+import { calendarFileName, calendarPlan, calendarStart, calendarTerms, onlyShort } from "../lib/plan-calendar.ts";
 import { aboutPlan, editChange, firstValues, formPlan, lengthOf, OTHER, proposedName, shortName, startFor, startTerms, valuesOf } from "../lib/plan-form.ts";
 import { accountVersions, localVersions, stepText } from "../lib/plan-history.ts";
 import { linkKey, linkNow, NOTHING_MORE, switchChoice } from "../lib/plan-share.ts";
@@ -123,6 +123,8 @@ test("the calendar file holds one semester, without grades and without what is o
   assert.ok(terms.every((t) => /autumn|spring/.test(t)) && terms.includes(T));
   assert.equal(calendarStart(plan([item("2", "Y", T)]), info, ["2027-spring", T]), T);
   assert.equal(calendarStart(plan(), info, ["2027-spring", T]), "2027-spring");
+  const january = plan([item("1", "A", "2028-jan")]);
+  assert.deepEqual([onlyShort(january, info, T), onlyShort(january, info, "2028-spring"), onlyShort(p, info, T)], [true, false, false]);
 });
 
 test("the plan form proposes a name, a start and a length", () => {

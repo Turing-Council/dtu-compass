@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Copy } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Checked } from "@/app/(site)/plan/actions";
 import { useMedia, WIDE } from "@/components/motion/use-media";
 import { Button } from "@/components/ui/button";
@@ -24,9 +24,14 @@ import { Timetable } from "./timetable";
  * Somebody's plan behind a link (SHR-01), to look at: nothing in it can be changed. What was passed shows only when the
  * link says it; then "This is my own plan" is there too. Clashes are marked, without a way to solve them. The semesters or,
  * as in the student's own plan, one semester's timetable.
- * `s`: t.plan.windows, `parts`: t.plan.client. `checked`: validate_plan's answer, null while it runs or can't.
+ * `focus`: it came from the form, which is gone, so its name takes the focus. `kept`: it is copied, and the planner can't be
+ * opened without a connection. `s`: t.plan.windows, `parts`: t.plan.client. `checked`: validate_plan's answer, null while it runs or can't.
  */
-export function SharedPlan({ s, parts, locale, plan, info, checked, programmes, busy, onCopy, onOwn }: { s: S; parts: S; locale: Locale; plan: Plan; info: Info; checked: Checked | null; programmes: Programme[]; busy: boolean; onCopy: () => void; onOwn: () => void }) {
+export function SharedPlan({ s, parts, locale, plan, info, checked, programmes, focus, busy, kept, onCopy, onOwn }: { s: S; parts: S; locale: Locale; plan: Plan; info: Info; checked: Checked | null; programmes: Programme[]; focus: boolean; busy: boolean; kept: boolean; onCopy: () => void; onOwn: () => void }) {
+  const title = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (focus) title.current?.focus();
+  }, [focus]);
   const results = hasResults(plan);
   const known = programmes.find((p) => p.code === plan.programme);
   const rules = checked?.requirements && checked.requirements.programme === plan.programme ? checked.requirements : null;
@@ -63,17 +68,21 @@ export function SharedPlan({ s, parts, locale, plan, info, checked, programmes, 
     <>
       <PlanHead
         shared
-        name={plan.title}
+        name={
+          <span ref={title} tabIndex={-1} className="rounded-xs outline-offset-4">
+            {plan.title}
+          </span>
+        }
         about={aboutPlan(parts, programmes, plan, now, locale)}
         actions={
           <>
-            {results && (
+            {results && !kept && (
               <Button variant="ghost" disabled={busy} onClick={onOwn} className="max-lg:order-1">
                 {s.ownPlan}
               </Button>
             )}
-            <Button loading={busy} icon={<Copy aria-hidden strokeWidth={1.75} />} onClick={onCopy}>
-              {s.copyToMine}
+            <Button loading={busy} icon={kept ? undefined : <Copy aria-hidden strokeWidth={1.75} />} onClick={onCopy}>
+              {kept ? s.openPlans : s.copyToMine}
             </Button>
           </>
         }

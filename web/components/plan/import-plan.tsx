@@ -1,30 +1,36 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Failed, parsePaste } from "@/app/(site)/plan/actions";
 import { PAGE_BODY } from "@/components/page-body";
 import { Skeleton } from "@/components/skeleton";
 import { toast } from "@/components/toast";
 import { useLater } from "@/components/use-later";
 import { latest } from "@/lib/latest";
-import { defaultStart, type Plan, readImport } from "@/lib/plan";
-import { freeTerm, hasResults, linkPart, noTermRow, takeOver } from "@/lib/plan-import";
+import { defaultStart, MAX_ITEMS, type Plan, readImport } from "@/lib/plan";
+import { brokenPlan, freeTerm, hasResults, isPlanHash, linkPart, noTermRow, overRow, takeOver, unreadRow } from "@/lib/plan-import";
 import { pastedPlan } from "@/lib/plan-new";
 import { planRows } from "@/lib/plan-rows";
 import { fill, plural } from "@/lib/plan-text";
 import { degreeTotal, planTerms } from "@/lib/plan-view";
+import { forgetWish, waitingCourse } from "@/lib/plan-wish";
 import { isFailed } from "./api";
 import { ImportForm, type ImportProblem } from "./import-form";
 import { ImportPreview, type PreviewRow } from "./import-preview";
 import { usePlannerState } from "./planner-context";
 import { SharedPlan } from "./shared-plan";
+import { tabStorage } from "./storage";
 import { useCourseInfo } from "./use-course-info";
 import { usePlanCheck } from "./use-plan-check";
 import { useSignedOut } from "./use-signed-out";
 
-/** What was read. `link`: somebody's plan to look at; else the student's own, to add. `noTerm`: the codes that came without a semester. */
-type Incoming = { plan: Plan; link: boolean; noTerm: string[]; term: string };
+/**
+ * What was read. `link`: somebody's plan to look at; else the student's own, to add. `noTerm`: the codes that came without
+ * a semester, and went in `term`. `unread`: the lines that could not be read. `courses`: how many the text has. `fromForm`: the link was pasted.
+ */
+type Incoming = { plan: Plan; link: boolean; noTerm?: string[]; term?: string; unread?: string[]; courses?: number; fromForm?: boolean };
+const NONE: string[] = [];
 const MOST_ROWS = 5;
 const loadFull = () => import("./full-window");
 
@@ -42,24 +48,38 @@ export function ImportPlan() {
   const [busy, setBusy] = useState(false);
   const [ask] = useState(latest);
   const field = useRef<HTMLTextAreaElement>(null);
+  const router = useRouter();
   const back = `${prefix}/plan`;
+  const at = useRef(""); // the plan part of the address
 
-  // The plan in the address, also when a link is pasted into the form or the browser goes back.
-  useEffect(() => {
-    async function follow() {
+  /** Shows the plan behind `hash`; without one, the form. */
+  const open = useCallback(
+    async (hash: string, fromForm = false) => {
       const isLast = ask();
-      const hash = location.hash.slice(1);
-      const plan = hash.length > 3 ? await readImport(hash).catch(() => null) : null;
+      at.current = hash;
+      const plan = hash ? await readImport(hash).catch(() => null) : null;
       if (!isLast()) return;
-      setRead(plan && { plan: { ...plan, title: plan.title || s.nameOther }, link: true, noTerm: [], term: "" });
-      setProblem(hash.length > 3 && !plan ? "importNoPlan" : null);
+      setRead(plan && { plan: { ...plan, title: plan.title || s.nameOther }, link: true, fromForm });
+      setProblem(hash && !plan ? "importNoPlan" : null);
       setBusy(false);
       setOpening(false);
+      return !!plan;
+    },
+    [ask, s.nameOther],
+  );
+  // The plan in the address, also when the browser goes back.
+  useEffect(() => {
+    function follow() {
+      const hash = location.hash.slice(1);
+      if (!hash || isPlanHash(hash)) return void open(hash);
+      // "Skip to content" (#main): the page stays as it is, and the plan is in the address again, for a reload.
+      history.replaceState(history.state, "", location.pathname + location.search + (at.current && `#${at.current}`));
+      setOpening(false);
     }
-    void follow();
+    follow();
     addEventListener("hashchange", follow);
     return () => removeEventListener("hashchange", follow);
-  }, [ask, s.nameOther]);
+  }, [open]);
 
   function fail(why: ImportProblem) {
     setProblem(why);
@@ -70,8 +90,10 @@ export function ImportPlan() {
     if (!input.trim()) return fail(file ? "importNotFile" : "importEmpty");
     const link = file ? null : linkPart(input);
     if (link) {
-      if (location.hash.slice(1) === link) return fail("importNoPlan"); // tried already
-      location.hash = link; // `follow` goes on
+      if (at.current === link) return fail("importNoPlan"); // tried already
+      setBusy(true);
+      router.push(`${prefix}/plan/import#${link}`); // by the router, so that Back finds its way
+      if ((await open(link, true)) === false) field.current?.focus();
       return;
     }
     const isLast = ask();
@@ -81,9 +103,10 @@ export function ImportPlan() {
     if (!isLast()) return;
     if (own) {
       setBusy(false);
-      return setRead({ plan: { ...own, title: own.title || s.nameOther }, link: false, noTerm: [], term: "" });
+      return setRead({ plan: { ...own, title: own.title || s.nameOther }, link: false });
     }
-    if (file) return fail("importNotFile");
+    const broken = file ? "importNotFile" : brokenPlan(input);
+    if (broken) return fail(broken);
     const res = await parsePaste(input).catch((): Failed => ({ error: "unavailable" }));
     if (!isLast()) return;
     if (isFailed(res)) return fail("importLater");
@@ -91,7 +114,7 @@ export function ImportPlan() {
     const pasted = res.items.length ? pastedPlan(res.items, s.nameOther, term) : null;
     if (!pasted) return fail("importUnreadable");
     setBusy(false);
-    setRead({ plan: pasted.plan, link: false, noTerm: res.items.filter((i) => !i.term).map((i) => i.code), term });
+    setRead({ plan: pasted.plan, link: false, noTerm: res.items.slice(0, MAX_ITEMS).filter((i) => !i.term).map((i) => i.code), term, unread: res.unread_untrusted, courses: res.items.length });
   }
 
   if (opening)
@@ -132,12 +155,13 @@ export function ImportPlan() {
 }
 
 /** A plan that was read, with its courses' facts and its check, and the way into the student's plans. */
-function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () => void }) {
-  const { s: parts, w: s, locale, prefix, programmes, online, full, addPlan } = usePlannerState();
+function Read({ plan, link, noTerm = NONE, term = "", unread = NONE, courses = 0, fromForm = false, onCancel }: Incoming & { onCancel: () => void }) {
+  const { s: parts, w: s, locale, prefix, programmes, account, online, connected, full, addPlan } = usePlannerState();
   const { info } = useCourseInfo(plan, online);
   const { check, sharedKey } = usePlanCheck(plan, online);
   const router = useRouter();
   const [adding, setAdding] = useState(false);
+  const [kept, setKept] = useState(false); // and still here: the planner can't be opened without a connection
   const [failed, setFailed] = useState<ReactNode>(null);
   const signedOut = useSignedOut();
   const list = useLater(loadFull); // "You already have 5 plans"
@@ -145,7 +169,11 @@ function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () 
   const checked = check.key === sharedKey ? check.result : null;
   const stuck = !checked && check.state !== "busy" && check.state !== "idle";
 
+  /** Without a connection the page would be gone, and nothing in its place. */
+  const goOn = () => (connected ? router.push(`${prefix}/plan`) : toast({ kind: "problem", text: s.openLater }));
+
   async function add(own: boolean) {
+    if (kept) return goOn();
     if (full) {
       setWaiting({ own, n: waiting.n + 1 });
       return list.setOpen(true);
@@ -153,26 +181,32 @@ function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () 
     list.setOpen(false);
     setAdding(true);
     setFailed(null);
-    const kept = await addPlan(takeOver(plan, own), own && !link ? s.didImport : s.didCopy);
-    if (kept !== true) {
-      const why = kept === "signedOut" ? signedOut() : s.notAdded;
+    // The course that led to "Create a plan" comes into a plan of one's own, and the message names it. Somebody's plan stays as it is.
+    if (link) forgetWish(tabStorage());
+    const extra = account ? null : waitingCourse(tabStorage(), plan, Date.now());
+    const added = await addPlan(takeOver(plan, own), own && !link ? s.didImport : s.didCopy);
+    if (added !== true) {
+      const why = added === "signedOut" ? signedOut() : s.notAdded;
       setAdding(false);
       setFailed(why);
       if (link) toast({ kind: "problem", text: why });
       return;
     }
     const graded = plan.items.some((i) => i.grade != null);
-    toast({ kind: "done", text: !link ? fill(s.importDone, { name: plan.title }) : !own ? s.copiedToMine : graded ? s.ownAdded : s.ownAddedStatus });
-    router.push(`${prefix}/plan`);
+    const text = !link ? fill(extra ? s.importDoneWith : s.importDone, { name: plan.title, code: extra ?? "" }) : !own ? s.copiedToMine : graded ? s.ownAdded : s.ownAddedStatus;
+    toast({ kind: "done", text: connected ? text : `${text} ${s.openLater}` });
+    if (connected) return goOn();
+    setKept(true);
+    setAdding(false);
   }
 
   const rows = useMemo(() => {
     const terms = planTerms(plan, info, { total: degreeTotal(plan, checked?.requirements) });
     const found = planRows(checked?.issues ?? [], new Set(), { s: parts, locale, plan, info, terms, now: new Date() }).filter((r) => r.kind !== "tip");
-    const extra = noTermRow(s, noTerm, term, locale);
+    const about = [overRow(s, courses), noTermRow(s, noTerm, term, locale), unreadRow(s, unread, locale)].filter((r) => r !== null);
     const all: PreviewRow[] = found.map((r, n) => ({ kind: r.kind, title: r.title, text: n === 0 ? `${r.text} ${s.fixLater}`.trim() : r.text }));
-    return [...all.slice(0, MOST_ROWS), ...(all.length > MOST_ROWS ? [{ kind: "tip" as const, title: plural(s, "previewMore", all.length - MOST_ROWS) }] : []), ...(extra ? [{ kind: "warning" as const, ...extra }] : [])];
-  }, [checked, noTerm, term, s, parts, locale, plan, info]);
+    return [...all.slice(0, MOST_ROWS), ...(all.length > MOST_ROWS ? [{ kind: "tip" as const, title: plural(s, "previewMore", all.length - MOST_ROWS) }] : []), ...about.map((r) => ({ kind: "warning" as const, ...r }))];
+  }, [checked, noTerm, term, unread, courses, s, parts, locale, plan, info]);
 
   const known = plan.items.every((i) => info[i.code]) || !!checked || stuck;
   if (link && !known)
@@ -193,7 +227,7 @@ function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () 
   return (
     <>
       {link ? (
-        <SharedPlan s={s} parts={parts} locale={locale} plan={plan} info={info} checked={checked} programmes={programmes} busy={adding} onCopy={() => void add(false)} onOwn={() => void add(hasResults(plan))} />
+        <SharedPlan s={s} parts={parts} locale={locale} plan={plan} info={info} checked={checked} programmes={programmes} focus={fromForm} busy={adding} kept={kept} onCopy={() => void add(false)} onOwn={() => void add(hasResults(plan))} />
       ) : (
         <ImportPreview
           s={s}
@@ -204,6 +238,7 @@ function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () 
           rows={rows}
           note={checked ? null : stuck ? s.previewUnchecked : s.previewChecking}
           adding={adding}
+          kept={kept}
           failed={failed}
           onAdd={() => void add(true)}
           onCancel={onCancel}

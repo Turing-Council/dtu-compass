@@ -34,9 +34,12 @@ export function stepText(s: S, label: string, locale: Locale): string {
 /** One row of the version history, newest first. `id`: what "Go back to this" gets. */
 export type VersionRow = { id: string; text: string; at: number; by: "you" | "assistant" | "agent"; current: boolean };
 
-/** The versions of a plan kept in this browser. */
+/** The versions of a plan kept in this browser, by time: going back puts what was undone before what was open (`restore`). */
 export const localVersions = (s: S, p: LocalPlan, locale: Locale): VersionRow[] =>
-  p.versions.map((v, i) => ({ id: String(i), text: stepText(s, v.label, locale), at: v.at, by: "you" as const, current: i === p.cursor })).reverse();
+  p.versions
+    .map((v, i) => ({ id: String(i), text: stepText(s, v.label, locale), at: v.at, by: "you" as const, current: i === p.cursor }))
+    .reverse()
+    .sort((a, b) => b.at - a.at);
 
 /** get_plan(history=true)'s versions of an account plan; what is not one is left out. */
 export function accountVersions(s: S, history: unknown, version: number, locale: Locale): VersionRow[] {
