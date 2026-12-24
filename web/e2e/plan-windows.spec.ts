@@ -384,7 +384,9 @@ test.describe("add courses", () => {
   const open = async (page: Page) => {
     await openPlans(page, [planOf("My plan", [item("00101")])]);
     await page.getByRole("button", { name: /^Add course .*Autumn/ }).first().click();
-    return page.getByRole("dialog", { name: `Add to autumn ${YEAR}` });
+    const drawer = page.getByRole("dialog", { name: `Add to autumn ${YEAR}` });
+    await expect(drawer.getByRole("heading", { name: `Add to autumn ${YEAR}` })).toBeFocused(); // before that, typing can go to the button behind
+    return drawer;
   };
 
   test("a clash is said before a course is added; ticks stay over searches; one button adds them (PLAN-02, PLAN-04)", async ({ page }) => {
