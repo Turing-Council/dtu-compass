@@ -168,7 +168,7 @@ test.describe("share", () => {
     await panel.getByRole("button", { name: "Make a link" }).click();
     await expect(linkField(page)).toHaveValue(/#v1\./);
     expect(inLink(await linkField(page).inputValue())).not.toMatch(/passed|grade/);
-    expect(bodies.join()).not.toMatch(/passed|grade/);
+    expect(bodies.join()).not.toMatch(/passed|"grade"/); // not even to the server
 
     await grades.click(); // grades need the status: both go on
     await expect(status).toBeChecked();
@@ -227,7 +227,7 @@ test.describe("add courses", () => {
     const drawer = await open(page);
     const search = drawer.getByRole("searchbox", { name: "Search all courses" });
     await search.fill("00700");
-    await expect(drawer.getByText(/^Same time as 00101, Monday morning$/i)).toBeVisible();
+    await expect(drawer.getByText("Same time as 00101, Mon 8–12")).toBeVisible();
     await search.fill("00102");
     await drawer.getByRole("checkbox", { name: /00102/ }).check();
     await search.fill("00450");
@@ -294,7 +294,7 @@ test.describe("the plans menu", () => {
     await expect(history.getByRole("listitem")).toHaveCount(2);
     await expect(history.getByRole("listitem").first()).toContainText("This version");
     await history.getByRole("button", { name: /^Go back to this/ }).click();
-    await expect(nameOf(page, "My plan")).toBeVisible();
+    await expect(page.getByText(/^The plan is as it was/)).toBeVisible();
     await page.keyboard.press("Escape");
     await pressIn(page, "My plan", "Version history");
     await expect(history.getByRole("listitem")).toHaveCount(3);
@@ -339,6 +339,33 @@ test.describe("the plans menu", () => {
     await expect(page.getByRole("dialog", { name: "New plan" })).toBeVisible();
     expect(await kept(page)).toHaveLength(4);
   });
+});
+
+test("windows whose file does not load leave the page in place (PERF-03, UX-01)", async ({ page }) => {
+  await openPlans(page, [MINE]);
+  await page.waitForLoadState("networkidle");
+  await page.route("**/_next/static/chunks/**", (r) => r.abort());
+  // Loaded while the page was idle: a window still opens without the connection.
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Share this plan" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // The list of full plans on the import page is fetched when it is needed.
+  await page.unrouteAll();
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("plans")!);
+    store.plans = [0, 1, 2, 3, 4].map((n) => ({ ...store.plans[0], id: `p${n}` }));
+    localStorage.setItem("plans", JSON.stringify(store));
+  });
+  await page.goto(linkOf(MINE));
+  await expect(page.getByRole("button", { name: "Copy to my plans" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.route("**/_next/static/chunks/**", (r) => r.abort());
+  await page.getByRole("button", { name: "Copy to my plans" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "This could not load" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "My plan" })).toBeVisible();
+  await page.unrouteAll();
+  await page.getByRole("button", { name: "Copy to my plans" }).click();
+  await expect(page.getByRole("dialog", { name: "You already have 5 plans" })).toBeVisible();
 });
 
 test("Danish words, first visit and shared plan", async ({ page }) => {

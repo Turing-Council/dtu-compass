@@ -9,7 +9,7 @@ import { editChange, firstValues, formPlan, lengthOf, OTHER, proposedName, short
 import { accountVersions, localVersions, stepText } from "../lib/plan-history.ts";
 import { linkKey, linkNow, NOTHING_MORE, switchChoice } from "../lib/plan-share.ts";
 import { cellTime, freeText, onlyIn, planEcts, planSumText, whenText } from "../lib/plan-words.ts";
-import { commit, DELETED_KEY, forgetDeleted, newLocal } from "../lib/plan.ts";
+import { commit, COURSES_KEY, DELETED_KEY, forgetCourses, forgetDeleted, newLocal } from "../lib/plan.ts";
 
 const en = EN.t.plan.windows;
 const da = makeI18n("da").t.plan.windows;
@@ -103,6 +103,16 @@ test("a deleted plan leaves no copy: an old one is emptied on opening", () => {
   assert.deepEqual([...kept.keys()], ["other"]);
 });
 
+test("the kept course facts name no course of a deleted plan (PLAN-01)", () => {
+  const kept = new Map([[COURSES_KEY, JSON.stringify({ A: {}, B: {}, C: {} })]]);
+  const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  const left = commit(newLocal(plan([item("1", "A", T)]), "x", "l", 0), plan([item("2", "B", T)]), "l", 1);
+  forgetCourses(storage, [left]);
+  assert.deepEqual(Object.keys(JSON.parse(kept.get(COURSES_KEY))), ["A", "B"]); // A is in an earlier version
+  forgetCourses(storage, []);
+  assert.equal(kept.size, 0);
+});
+
 test("the calendar file holds one semester, without grades and without what is over", () => {
   const info = { A: course("A", ["E1A"]), Y: course("Y", ["E2A"], { span: 3, weeks: 26 }) };
   const p = plan([item("1", "A", T, { status: "passed", grade: 12 }), item("2", "Y", T, { status: "enrolled", grade: 7 }), item("3", "A", "2026-autumn")]);
@@ -142,6 +152,8 @@ test("editing: nothing new is no change, and a programme we have no rules for st
   const v = valuesOf(p, PROGRAMMES);
   assert.equal(v.programme, OTHER);
   assert.equal(editChange(en, PROGRAMMES, p, { ...v, title: " " }), null);
+  assert.equal(editChange(en, PROGRAMMES, p, { ...v, title: "New" }).label, "Named the plan “New”");
+  assert.equal(editChange(en, PROGRAMMES, p, { ...v, target: 32.5 }).label, "Set 32.5 ECTS per semester");
   const next = editChange(en, PROGRAMMES, p, { ...v, title: "New", target: 32.5 }).edit(p);
   assert.deepEqual([next.title, next.programme, next.ects_target, next.items], ["New", "bsc-x", 32.5, p.items]);
 });

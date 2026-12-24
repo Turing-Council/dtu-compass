@@ -81,5 +81,9 @@ export function editChange(s: S, programmes: readonly Programme[], plan: Plan, v
   const programme = v.programme === OTHER ? (known ? null : (plan.programme ?? null)) : v.programme;
   const next = { title: v.title?.trim().slice(0, 120) || plan.title, programme, start_term: v.start, ects_target: v.target };
   const same = next.title === plan.title && next.programme === (plan.programme ?? null) && next.start_term === plan.start_term && next.ects_target === plan.ects_target;
-  return same ? null : { edit: (p) => ({ ...p, ...next }), label: s.didEdit };
+  if (same) return null;
+  const rest = next.programme === (plan.programme ?? null) && next.start_term === plan.start_term;
+  const named = rest && next.ects_target === plan.ects_target;
+  const label = named ? fill(s.didRename, { name: next.title }) : rest && next.title === plan.title ? fill(s.didTarget, { n: next.ects_target }) : s.didEdit;
+  return { edit: (p) => ({ ...p, ...next }), label };
 }

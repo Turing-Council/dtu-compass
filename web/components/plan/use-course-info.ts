@@ -2,11 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { courseInfo, type CourseInfo } from "@/app/(site)/plan/actions";
-import type { Plan } from "@/lib/plan";
+import { COURSES_KEY, type Plan } from "@/lib/plan";
 import type { Info } from "@/lib/plan-view";
 import { isFailed } from "./api";
 
-const INFO_KEY = "plan-courses"; // course titles and slots, so a plan still reads well offline
+/** What this browser keeps: course titles and slots, so a plan still reads well offline. A broken cache is only a cache. */
+function keptInfo(): Info {
+  try {
+    return JSON.parse(localStorage.getItem(COURSES_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
 
 /**
  * The facts (title, ECTS, slots, periods) of the plan's courses, fetched once per code and kept for reading offline.
@@ -18,11 +25,7 @@ export function useCourseInfo(plan: Plan | null, online: number) {
 
   // The course cache (localStorage is only readable after hydration).
   useEffect(() => {
-    try {
-      setInfo(JSON.parse(localStorage.getItem(INFO_KEY) ?? "{}") ?? {}); // eslint-disable-line react-hooks/set-state-in-effect
-    } catch {
-      // a broken cache is only a cache
-    }
+    setInfo(keptInfo()); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
 
   // Course details for codes we don't know yet (once per code per visit).
@@ -37,15 +40,14 @@ export function useCourseInfo(plan: Plan | null, online: number) {
           list.forEach((c) => fetched.current.delete(c));
           return;
         }
-        setInfo((old) => {
-          const next = { ...old, ...Object.fromEntries(res.map((c) => [c.code, c])) };
-          try {
-            localStorage.setItem(INFO_KEY, JSON.stringify(Object.fromEntries(Object.entries(next).slice(-300))));
-          } catch {
-            // cache only
-          }
-          return next;
-        });
+        const found = Object.fromEntries(res.map((c) => [c.code, c]));
+        setInfo((old) => ({ ...old, ...found }));
+        try {
+          // On top of what is kept, not of `info`: that still has the courses of a plan deleted in this visit.
+          localStorage.setItem(COURSES_KEY, JSON.stringify(Object.fromEntries(Object.entries({ ...keptInfo(), ...found }).slice(-300))));
+        } catch {
+          // cache only
+        }
       },
       () => list.forEach((c) => fetched.current.delete(c)),
     );

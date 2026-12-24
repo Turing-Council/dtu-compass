@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
-import { backup, DELETED_KEY, forgetDeleted, KEY, type LocalPlan, loadStore, parseStore, saveStore, type Store } from "@/lib/plan";
+import { backup, DELETED_KEY, forgetCourses, forgetDeleted, KEY, type LocalPlan, loadStore, parseStore, saveStore, type Store } from "@/lib/plan";
 import type { StoreFlags } from "@/lib/plan-text";
 
 /**
@@ -45,11 +45,16 @@ export function useLocalPlans(onLoaded?: () => void) {
   const update = (fn: (p: LocalPlan) => LocalPlan) => setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === st.active ? fn(p) : p)) } : st));
   const activate = (id: string) => setStore((st) => st && { ...st, active: id });
   const link = (id: string, accountId: string) => setStore((st) => (st ? { ...st, plans: st.plans.map((p) => (p.id === id ? { ...p, account_id: accountId } : p)) } : st));
-  const drop = (id: string) => setStore((st) => (st ? { ...st, plans: st.plans.filter((p) => p.id !== id), active: st.active === id ? (st.plans.find((p) => p.id !== id)?.id ?? null) : st.active } : st));
+  const without = (id: string) => store?.plans.filter((p) => p.id !== id) ?? [];
+  const drop = (id: string) => {
+    forgetCourses(localStorage, without(id));
+    setStore((st) => (st ? { ...st, plans: st.plans.filter((p) => p.id !== id), active: st.active === id ? (st.plans.find((p) => p.id !== id)?.id ?? null) : st.active } : st));
+  };
   const discardBackup = () => backup(localStorage, JSON.stringify(store), DELETED_KEY);
   function deletePlan(id: string) {
     if (!store) return;
-    const plans = store.plans.filter((p) => p.id !== id);
+    const plans = without(id);
+    forgetCourses(localStorage, plans);
     setStore({ ...store, plans, active: plans[0]?.id ?? null });
   }
 

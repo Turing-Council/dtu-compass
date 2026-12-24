@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Failed, parsePaste } from "@/app/(site)/plan/actions";
-import { PAGE_BODY } from "@/components/info-page";
+import { PAGE_BODY } from "@/components/page-body";
 import { Skeleton } from "@/components/skeleton";
 import { toast } from "@/components/toast";
+import { useLater } from "@/components/use-later";
 import { latest } from "@/lib/latest";
 import { defaultStart, type Plan, readImport } from "@/lib/plan";
 import { previewFindings } from "@/lib/plan-checks";
@@ -19,11 +20,11 @@ import { usePlannerState } from "./planner-context";
 import { SharedPlan } from "./shared-plan";
 import { useCourseInfo } from "./use-course-info";
 import { usePlanCheck } from "./use-plan-check";
-import { FullWindow } from "./windows";
 
 /** What was read. `link`: somebody's plan to look at; else the student's own, to add. `noTerm`: the codes that came without a semester. */
 type Incoming = { plan: Plan; link: boolean; noTerm: string[]; term: string };
 const MOST_ROWS = 5;
+const loadFull = () => import("./full-window");
 
 /**
  * /plan/import (ACC-01, SHR-01, SHR-03). With a plan link in the address it shows that plan, view only; else a paste or a
@@ -136,13 +137,17 @@ function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () 
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [waiting, setWaiting] = useState<boolean | null>(null); // the list is full: whether it goes in as the student's own
+  const list = useLater(loadFull); // "You already have 5 plans"
+  const [waiting, setWaiting] = useState({ own: false, n: 0 }); // what goes on after it; `n`: a new list each time
   const checked = check.key === sharedKey ? check.result : null;
   const stuck = !checked && check.state !== "busy" && check.state !== "idle";
 
   async function add(own: boolean) {
-    if (full) return setWaiting(own);
-    setWaiting(null);
+    if (full) {
+      setWaiting({ own, n: waiting.n + 1 });
+      return list.setOpen(true);
+    }
+    list.setOpen(false);
     setAdding(true);
     setFailed(false);
     const kept = await addPlan(takeOver(plan, own), own && !link ? s.didImport : s.didCopy);
@@ -199,7 +204,8 @@ function Read({ plan, link, noTerm, term, onCancel }: Incoming & { onCancel: () 
           onCancel={onCancel}
         />
       )}
-      <FullWindow key={String(waiting)} open={waiting !== null} onOpenChange={(open) => !open && setWaiting(null)} onRoom={() => void add(!!waiting)} />
+      {list.Part && <list.Part key={waiting.n} open={list.open} onOpenChange={list.setOpen} onRoom={() => void add(waiting.own)} />}
+      {list.problem}
     </>
   );
 }

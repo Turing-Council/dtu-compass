@@ -4,12 +4,12 @@ import { useRef, useState } from "react";
 import { type Failed, planLink } from "@/app/(site)/plan/actions";
 import { useConfirm } from "@/components/motion/use-confirm";
 import { latest } from "@/lib/latest";
-import type { LinkChoices, Plan } from "@/lib/plan";
+import { forLink, type LinkChoices, type Plan } from "@/lib/plan";
 import { linkKey, linkNow, type MadeLink, NOTHING_MORE, switchChoice } from "@/lib/plan-share";
 import { isFailed } from "./api";
 
 /**
- * The link of "Share this plan" (SHR-01, PLAN-01). Nothing is sent before `make`; both switches are off at first. `link` is
+ * The link of "Share this plan" (SHR-01, PLAN-01). Nothing is sent before `make`, and then only what the link may hold; both switches are off at first. `link` is
  * the answer for the plan and the switches as they are now, so a link to an earlier state is never shown or copied. Once
  * a link was asked for, a switch makes a new one (`renewing`). `copied` for two seconds. `prefix`: the page language's path prefix.
  */
@@ -27,7 +27,7 @@ export function useShareLink(plan: Plan, prefix: string) {
     const key = linkKey(plan, next);
     const isLast = ask();
     setAsked(key);
-    const res = await planLink(plan, next).catch((): Failed => ({ error: "unavailable" }));
+    const res = await planLink(forLink(plan, next), next).catch((): Failed => ({ error: "unavailable" }));
     if (!isLast()) return;
     setAsked(null);
     if (isFailed(res)) setMade({ key, failed: res.error === "invalid" ? "too-big" : "again" });

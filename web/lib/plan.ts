@@ -472,6 +472,21 @@ export function forgetDeleted(storage: Pick<Storage, "getItem" | "removeItem">):
   }
 }
 
+/** Facts of the plans' courses (title, slots) kept for reading a plan offline. */
+export const COURSES_KEY = "plan-courses";
+
+/** After a deletion: the kept facts name no course that is in none of the plans left (nor in their earlier versions). */
+export function forgetCourses(storage: Pick<Storage, "getItem" | "setItem" | "removeItem">, left: readonly LocalPlan[]): void {
+  const codes = new Set(left.flatMap((p) => p.versions.flatMap((v) => v.plan.items.map((i) => i.code))));
+  try {
+    const kept = Object.entries(JSON.parse(storage.getItem(COURSES_KEY) ?? "{}") ?? {}).filter(([code]) => codes.has(code));
+    if (kept.length) storage.setItem(COURSES_KEY, JSON.stringify(Object.fromEntries(kept)));
+    else storage.removeItem(COURSES_KEY);
+  } catch {
+    // storage blocked, or a broken cache: the next answer writes it anew
+  }
+}
+
 /** Written by a newer planner than this code (a `v` above STORE_VERSION): read-only here, never written over. */
 export function isNewer(raw: string | null): boolean {
   try {
