@@ -68,7 +68,8 @@ def results(out: dict[str, Any]) -> list[tuple[str, str, int | None]]:
 async def test_a_plan_from_a_link_starts_as_planned(me: Me) -> None:
     link = await me.link(RESULTS, include_status=True)
     out = await me.new(from_plan_link=link)
-    assert results(out) == [("a", "planned", None), ("c", "planned", None)]
+    assert results(out) == [("i1", "planned", None), ("i2", "planned", None)]
+    assert [i["start_term"] for i in out["items"]] == ["2027-autumn", "2029-spring"]
     assert out["items"][0]["suggested"] is True
 
 
@@ -203,6 +204,19 @@ async def test_a_bachelor_plan_cannot_hold_a_thesis(me: Me) -> None:
         assert e.value.code == "thesis_not_allowed"
 
 
+async def test_a_year_that_cannot_be_read_again_is_refused(me: Me) -> None:
+    """It was stored as "0-spring", and then no tool could read the plan any more."""
+    pid = (await me.new())["plan_id"]
+    for op in (
+        {"type": "set_thesis", "start_term": "0000-spring", "ects": 30},
+        {"type": "add", "code": "01001", "start_term": "0999-spring"},
+    ):
+        with pytest.raises(ToolError) as e:
+            await me("edit_plan", plan_id=pid, ops=[op])
+        assert e.value.code == "invalid_ops"
+    assert (await me("get_plan", plan_id=pid))["version"] == 1
+
+
 async def test_random_plans_survive_json_database_and_link_unchanged(me: Me) -> None:
     """JSON -> database -> link -> database, as the student's own plan: the same plan each time."""
     rng = random.Random(5)  # noqa: S311
@@ -241,12 +255,14 @@ async def test_random_plans_survive_json_database_and_link_unchanged(me: Me) -> 
 # --- set_sharing --------------------------------
 
 
-async def test_set_sharing_says_that_no_page_opens_the_plan(me: Me) -> None:
-    assert "use make_plan_link" in " ".join(reg.REGISTRY.tools["set_sharing"].description.split())
-    pid = (await me.new())["plan_id"]
-    asked = await me("set_sharing", plan_id=pid, visibility="unlisted")
-    assert asked["status"] == "pending_approval"
-    assert "decide_approval" in asked["next_steps"][1]
-    assert "no page" in asked["next_steps"][-1]
-    private = await me("set_sharing", plan_id=pid, visibility="private")
-    assert not any("no page" in s for s in private["next_steps"])
+def test_set_sharing_can_only_close_a_plan_and_its_schema_says_so() -> None:
+    """ADR-017: a value an agent cannot send cannot fail."""
+    d = reg.REGISTRY.tools["set_sharing"]
+    assert "make_plan_link" in d.description and "approval" not in d.description
+    fields = d.input_schema()["properties"]
+    allowed = {f: [x for x in fields[f]["anyOf"] if x != {"type": "null"}] for f in
+               ("visibility", "share_grades")}  # fmt: skip
+    assert [x["const"] for x in allowed["visibility"]] == ["private"]
+    assert [x["const"] for x in allowed["share_grades"]] == [False]
+    assert set(d.output_model.model_fields) == {
+        "status", "plan_id", "visibility", "share_grades", "next_steps"}  # fmt: skip

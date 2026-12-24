@@ -159,6 +159,17 @@ async def test_validate_plan_returns_requirements_and_appends_programme_issues(
     assert req["notes_untrusted"]
 
 
+async def test_thesis_too_early_leaves_out_what_the_programme_does_not_count(
+    cse: Snapshot,
+) -> None:
+    items = plan(("31001", "2025-autumn"), ("02266", "2025-autumn"), start_term="2025-autumn")
+    items["thesis"] = {"start_term": "2026-autumn", "ects": 30}
+    for programme, still_open in ((CSE, 85), (None, 80)):  # BEng: not in an MSc, else unknown
+        out = await call(cse, "validate_plan", plan_json={**items, "programme": programme})
+        (early,) = [i for i in out["issues"] if i["code"] == "thesis_too_early"]
+        assert early["ects"] == still_open
+
+
 async def test_requirements_follow_the_plan_start_term_not_a_default(cse: Snapshot) -> None:
     out = await call(cse, "validate_plan", plan_json=plan(("38400", "2026-spring"), programme=CSE))
     assert out["requirements"]["intake"] == "2026-spring"  # no start_term: the earliest item

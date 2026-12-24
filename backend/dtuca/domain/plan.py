@@ -210,9 +210,10 @@ def extras_from_json(raw: Mapping[str, Any] | None) -> Extras:
 def without_results(items: Sequence[PlanItem]) -> tuple[PlanItem, ...]:
     """``items`` with nothing about how the courses went: all planned, no grades (SHR-01, SHR-03).
     A failed attempt at a course that is in the plan again is left out: the same course twice would
-    say that it was failed. ``suggested`` stays: it is about the plan, not the student."""
-    return tuple(
-        replace(i, status=Status.PLANNED, grade=None)
+    say that it was failed. Numbered afresh (``i1``, ``i2``, ...), because a gap in the ids would
+    say it too. ``suggested`` stays: it is about the plan, not the student."""
+    kept = (
+        i
         for n, i in enumerate(items)
         if i.status is not Status.FAILED
         or not any(
@@ -220,6 +221,10 @@ def without_results(items: Sequence[PlanItem]) -> tuple[PlanItem, ...]:
             for k, o in enumerate(items)
             if k != n
         )
+    )
+    return tuple(
+        replace(i, item_id=f"i{n}", status=Status.PLANNED, grade=None)
+        for n, i in enumerate(kept, start=1)
     )
 
 
