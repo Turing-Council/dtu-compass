@@ -14,7 +14,7 @@ const Planner = dynamic(() => import("./planner"), { ssr: false, loading: () => 
  * read the plans, a skeleton of its header card and first semesters holds the space (T15, server-rendered, no JS), and
  * the planner fades in over it in the same commit that removes it: never a blank frame.
  */
-export function PlanLoader({ s, a, locale, mode, programmes = [] }: { s: Record<string, string>; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; programmes?: Programme[] }) {
+export function PlanLoader({ s, w, a, locale, mode, programmes = [] }: { s: Record<string, string>; w: Record<string, string>; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; programmes?: Programme[] }) {
   const [ready, setReady] = useState(false);
   const onReady = useCallback(() => setReady(true), []);
   // A WAAPI fade with no fill, not a class: once it ends nothing stays applied, so the planner's fixed and sticky parts
@@ -48,7 +48,7 @@ export function PlanLoader({ s, a, locale, mode, programmes = [] }: { s: Record<
         </div>
       )}
       <div ref={box}>
-        <Planner s={s} a={a} locale={locale} mode={mode} programmes={programmes} onReady={onReady} />
+        <Planner s={s} w={w} a={a} locale={locale} mode={mode} programmes={programmes} onReady={onReady} />
       </div>
     </>
   );

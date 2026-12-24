@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dictionaries } from "../lib/i18n.ts";
-import { addCourseChange, fixChange, gradeChange, keepChange, moveChange, patch, programmeChange, removeChange, renameChange, statusChange, targetChange, targetOptions } from "../lib/plan-changes.ts";
+import { addCourseChange, applyChange, fixChange, gradeChange, keepChange, moveChange, patch, programmeChange, removeChange, renameChange, statusChange, targetChange, targetOptions } from "../lib/plan-changes.ts";
 import { termName } from "../lib/plan-text.ts";
 
 const s = dictionaries.en.plan.client;
@@ -61,4 +61,14 @@ test("a fix applies the check's ops in one step and follows the moved item", () 
   assert.equal(fix.label, fix.what);
   assert.equal(fix.said, `Done: ${fix.what}.`);
   assert.equal(fix.moved, "i1");
+});
+
+test("applyChange makes one history step and says it only when there is something to say", () => {
+  const steps = [];
+  const said = [];
+  const edit = (p) => p;
+  applyChange({ edit, label: "+ 00105", said: "Added" }, (fn, label) => steps.push([fn, label]), (t) => said.push(t));
+  applyChange({ edit, label: "ECTS 30" }, (fn, label) => steps.push([fn, label]), (t) => said.push(t));
+  assert.deepEqual(steps, [[edit, "+ 00105"], [edit, "ECTS 30"]]);
+  assert.deepEqual(said, ["Added"]);
 });

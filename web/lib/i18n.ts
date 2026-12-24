@@ -832,6 +832,8 @@ const en = {
       setupCopy: "Copy prompt",
       setupCopied: "Copied",
     },
+    // The planner's windows (new frame): client strings like `client`, handed on as `w`.
+    windows: {},
     inPlan: "✓ in your plan",
     passedChip: "✓ passed",
   },
@@ -2260,6 +2262,7 @@ const da: Dict = {
       setupCopy: "Kopiér prompt",
       setupCopied: "Kopieret",
     },
+    windows: {},
     inPlan: "✓ i din plan",
     passedChip: "✓ bestået",
   },
