@@ -46,7 +46,7 @@ export function PlanLoader({ s, w, a, locale, mode, programmes = [] }: { s: Reco
               <div className="border-b bg-card">
                 <Skeleton of="plan-head" className="mx-auto w-full max-w-360 px-(--gutter)" />
               </div>
-              <div className="mx-auto grid w-full max-w-360 gap-4 px-(--gutter) pt-4 lg:grid-cols-2 lg:pt-6 xl:grid-cols-4">
+              <div className="mx-auto grid w-full max-w-360 gap-4 px-(--gutter) pt-4 lg:grid-cols-2 lg:pt-6">
                 {[0, 1, 2, 3].map((i) => (
                   <Skeleton key={i} of="semester" className={i ? "max-lg:hidden" : ""} />
                 ))}

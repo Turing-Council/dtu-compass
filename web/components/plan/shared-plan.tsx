@@ -12,7 +12,7 @@ import { aboutPlan } from "@/lib/plan-form";
 import { hasResults } from "@/lib/plan-import";
 import { fill, type Locale, type S, termIn, termName, termShort } from "@/lib/plan-text";
 import { degreeTotal, type Info, passedEcts, planTerms, semesterEcts, semesterGroups, summary } from "@/lib/plan-view";
-import { itemCategories, type Programme } from "@/lib/programme";
+import { itemParts, type Programme } from "@/lib/programme";
 import { aimFocus } from "./focus";
 import { PartsWindow } from "./parts-window";
 import { PlanHead } from "./plan-head";
@@ -41,7 +41,7 @@ export function SharedPlan({ s, parts, locale, plan, info, checked, programmes, 
   const groups = semesterGroups(terms);
   const mains = groups.map((g) => g.find(isMain) ?? g[0]);
   const issues = clashesIn(checked?.issues ?? []);
-  const category = itemCategories(rules);
+  const category = itemParts(plan, rules);
   const wide = useMedia(WIDE);
   const [now] = useState(() => new Date());
   const [picked, setPicked] = useState<string | null>(null);

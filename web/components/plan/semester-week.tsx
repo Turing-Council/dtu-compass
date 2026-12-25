@@ -26,7 +26,7 @@ export function SemesterWeek({ plan, info, group, partOf, s, locale }: { plan: P
           );
         const part = partOf(codes[0]);
         return (
-          <WeekSlot kind={part && part !== "thesis" ? part : "planned"} className="max-lg:min-h-11">
+          <WeekSlot kind={part === undefined ? "planned" : part && part !== "thesis" ? part : "other"} className="max-lg:min-h-11">
             {codes[0]}
           </WeekSlot>
         );

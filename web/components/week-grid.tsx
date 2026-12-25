@@ -1,14 +1,18 @@
 import type { ComponentProps, ReactNode } from "react";
+import { PartMark } from "@/components/plan/part-mark";
 import { Signal } from "@/components/signal";
 import { HALVES } from "@/lib/format";
 
 const SLOT = {
   free: "bg-muted",
   // A course of the plan, by its part of the degree
-  programme: "border-b-[3px] border-cat-programme bg-muted",
-  foundation: "border-b-[3px] border-cat-foundation bg-muted",
-  elective: "border-b-[3px] border-cat-elective bg-muted",
-  planned: "border-b-[3px] border-input bg-muted",
+  programme: "bg-muted",
+  foundation: "bg-muted",
+  elective: "bg-muted",
+  /** Its part is not known yet, or it counts in none */
+  other: "bg-muted",
+  /** The plan has no parts */
+  planned: "bg-muted",
   /** The course this page is about */
   course: "bg-inverse text-inverse-foreground",
   clash: "border-[1.5px] border-bad bg-bad-surface text-bad-text",
@@ -18,15 +22,18 @@ const SLOT = {
   chosen: "bg-inverse text-inverse-foreground",
 };
 export type SlotKind = keyof typeof SLOT;
+const PART = { programme: "programme", foundation: "foundation", elective: "elective", other: null } as const;
 
 /** Joined, not merged: this grid is also in the browser (/search), and the class merger is 27 KB (PERF-03). */
 const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" ");
-const slotClass = (kind: SlotKind) => join("flex h-full min-h-9 w-full min-w-0 items-center justify-center gap-1 rounded-sm px-0.5 py-1 text-tiny font-semibold tabular-nums", SLOT[kind]);
+// The square of a part stands before the number, and under it where the place is too narrow for both.
+const slotClass = (kind: SlotKind) => join("flex h-full min-h-9 w-full min-w-0 flex-wrap-reverse content-center items-center justify-center gap-x-1 gap-y-0.5 rounded-sm px-0.5 py-1 text-tiny font-semibold tabular-nums", SLOT[kind]);
 
 function SlotContent({ kind, children }: { kind: SlotKind; children?: ReactNode }) {
   return (
     <>
       {kind === "clash" && <Signal kind="problem" size="sm" />}
+      {kind in PART && <PartMark part={PART[kind as keyof typeof PART]} className="size-2" />}
       {children}
     </>
   );

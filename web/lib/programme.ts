@@ -140,3 +140,7 @@ export const intakeOf = (term: string) => (term.endsWith("-autumn") ? term : ter
 
 /** Each plan item's category, by item id (`POLY` / `PROG` / `ELEC` on the board). */
 export const itemCategories = (r: Requirements | null | undefined): Record<string, CategoryKind> => Object.fromEntries((r?.item_category ?? []).map((x) => [x.item_id, x.category]));
+
+/** The same for drawing a plan: null for a course whose part is not known yet (`rules` undefined) or that counts in none, and nothing at all for a plan without rules. */
+export const itemParts = (plan: { programme?: string | null; items: readonly { item_id: string }[] }, rules: Requirements | null | undefined): Record<string, CategoryKind | null> =>
+  rules === null || !plan.programme ? {} : { ...Object.fromEntries(plan.items.map((i) => [i.item_id, null])), ...itemCategories(rules) };

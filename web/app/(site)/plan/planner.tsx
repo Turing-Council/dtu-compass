@@ -38,7 +38,7 @@ import { aboutPlan } from "@/lib/plan-form";
 import type { CheckRow } from "@/lib/plan-rows";
 import { ectsText, fill, type S, termShort } from "@/lib/plan-text";
 import { itemTerms, MAX_SEMESTERS, nextSemesterEnd, passedEcts, semesterEcts, semesterGroups, summary } from "@/lib/plan-view";
-import { itemCategories, type Programme } from "@/lib/programme";
+import { itemParts, type Programme } from "@/lib/programme";
 
 const PAGE = "mx-auto w-full max-w-360 px-(--gutter)";
 
@@ -146,7 +146,7 @@ function OpenPlan() {
   const fresh = check.key === sharedKey ? check.result : null;
   const { ects, total: planned, goal } = summary(plan, active, info, fresh);
   const passed = passedEcts(plan, info);
-  const category = itemCategories(rules);
+  const category = itemParts(plan, rules);
   const groups = semesterGroups(terms);
   const isEmpty = !plan.items.length && !plan.thesis;
 
@@ -255,7 +255,7 @@ function OpenPlan() {
         <PlanMessages empty={isEmpty} />
         {isEmpty && canChange && <p className="text-body text-muted-foreground">{s.firstCourse}</p>}
         {loading ? (
-          <div aria-busy="true" data-loading-page className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
+          <div aria-busy="true" data-loading-page className="grid gap-4 lg:grid-cols-2">
             <p className="sr-only" role="status">
               {s.loadingPlan}
             </p>

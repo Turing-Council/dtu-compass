@@ -1,4 +1,4 @@
-import { expect, type Page, type Request, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Request, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 import { createPlan, kept, linkOf, nameOf, secondTab } from "./plan-helpers";
 import { A, answered, AUTUMN, card, checked, checks, dots, item, message, openPlans, openYear1, pick, planOf, S, said, semester, SPRING, step, still, YEAR, YEAR1 } from "./plan-page";
@@ -355,6 +355,43 @@ test.describe("planner", () => {
     await openPlans(page, [planOf("Early", [item("00101", "2023-autumn")], { start_term: "2023-autumn", programme: "msc-computer-science-and-engineering" })]);
     await expect(page.getByText("We have no degree rules for this programme yet, so parts are not shown.")).toBeVisible();
     await expect(page.getByRole("button", { name: "See all" })).toHaveCount(0);
+  });
+
+  test("two semesters stand in a row on a computer, and a course number stays inside its place in the week (PLAN-04)", async ({ page }) => {
+    await openPlans(page, [planOf("Master", YEAR1.items, { programme: "msc-computer-science-and-engineering" })]); // four semesters
+    await checked(page);
+    for (const [width, inRow] of [[320, 1], [390, 1], [1024, 2], [1280, 2], [1920, 2]]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.locator("#plan-semesters section > div > h2").evaluateAll((titles) => titles.filter((t) => t.checkVisibility()).filter((t, _, all) => t.getBoundingClientRect().top === all[0].getBoundingClientRect().top).length), `${width} px`).toBe(inRow);
+      const outside = await page.locator("#plan-semesters td > div").evaluateAll((places) =>
+        places.filter((place) => {
+          if (!place.checkVisibility() || !/^\d{5}$/.test(place.textContent)) return false;
+          const text = document.createRange();
+          text.selectNodeContents(place);
+          const [t, p] = [text.getBoundingClientRect(), place.getBoundingClientRect()];
+          return t.left < p.left || t.right > p.right || t.top < p.top || t.bottom > p.bottom;
+        }).map((place) => place.textContent),
+      );
+      expect(outside, `${width} px`).toEqual([]);
+    }
+  });
+
+  test("a course has the square of its part from the list at the top; without a programme there is none (PLAN-13)", async ({ page }) => {
+    await openPlans(page, [planOf("Master", YEAR1.items, { programme: "msc-computer-science-and-engineering" }), YEAR1]);
+    await checked(page);
+    const square = (el: Locator) => el.locator("[data-part]");
+    const colour = (el: Locator) => el.evaluate((x) => getComputedStyle(x).backgroundColor);
+    const key = page.getByText("Programme-specific", { exact: true }).locator("xpath=ancestor::*[*[@aria-hidden]][1]/*[@aria-hidden]");
+    const blue = await colour(key);
+    await expect(square(card(page, "00101", A))).toHaveCSS("background-color", blue);
+    await expect(square(card(page, "00700", A))).not.toHaveCSS("background-color", blue);
+    await expect(square(semester(page, A).getByRole("cell", { name: "00102" }))).toHaveCSS("background-color", blue);
+    await page.getByRole("tab", { name: "Timetable" }).click();
+    await expect(square(page.getByRole("cell", { name: /00102/ }))).toHaveCSS("background-color", blue);
+    await nameOf(page, "Master").click();
+    await pick(page, "First year");
+    await expect(nameOf(page, "First year")).toBeVisible();
+    await expect(square(page.locator("main"))).toHaveCount(0);
   });
 
   test("the answer of the check waits while a menu is open: the rows stay under the pointer (PLAN-05)", async ({ page }) => {
