@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
 import { linkOf, nameOf } from "./plan-helpers";
-import { A, checked, checks, item, openPlans, openYear1, pick, planOf, semester, step, YEAR1 } from "./plan-page";
+import { A, checked, checks, dots, item, openPlans, openYear1, pick, planOf, semester, step, YEAR1 } from "./plan-page";
 
 // What moves when a plan opens (PLAN-05): the findings stand over the semesters, so an answer that comes late pushes them down.
 const MSC = planOf("Master", YEAR1.items, { programme: "msc-computer-science-and-engineering" });
@@ -138,6 +138,56 @@ for (const { name, ...use } of SIZES)
       await expect(checks(page).getByText("No problems found")).toHaveCount(0);
     });
 
+    test("Try again: its row stays while the server is asked, and when it goes the focus is on the title of the checks (UX-01)", async ({ page }) => {
+      await openYear1(page);
+      await checked(page);
+      await noAnswer(page);
+      await page.reload();
+      const sorry = checks(page).getByRole("listitem").filter({ hasText: "We can’t check your plan right now" });
+      const button = sorry.getByRole("button");
+      await button.focus();
+      const { height } = (await sorry.boundingBox())!;
+      // Asked again, by the button and by itself with the connection, and again no answer.
+      for (const ask of [() => page.keyboard.press("Enter"), () => page.evaluate(() => dispatchEvent(new Event("online")))]) {
+        await page.unrouteAll();
+        let give!: () => void;
+        const held = new Promise<void>((resolve) => (give = resolve));
+        await page.route("**/plan*", async (r) => (isCheck(r.request().postData()) ? held.then(() => r.abort()) : r.fallback()));
+        await ask();
+        await expect(button).toHaveText("Checking…");
+        await expect(button).toBeFocused();
+        await expect(sorry).toContainText("These findings are from the last check, today");
+        expect((await sorry.boundingBox())!.height).toBe(height);
+        give();
+        await expect(button).toHaveText("Try again");
+        await expect(button).toBeFocused();
+      }
+      // And now with one, while the title is above what is on the screen.
+      await page.unrouteAll();
+      await page.setViewportSize({ width: page.viewportSize()!.width, height: 450 });
+      await button.evaluate((el) => el.scrollIntoView({ block: "start" }));
+      const title = page.getByRole("heading", { name: "Plan checks" });
+      await expect(title).not.toBeInViewport();
+      await page.keyboard.press("Enter");
+      await expect(sorry).toHaveCount(0);
+      await expect(title).toBeFocused();
+      await expect(title).toBeInViewport({ ratio: 1 });
+    });
+
+    test("Undo while the plan can't be checked: the focus goes to the course, not to the title of the checks (PLAN-10)", async ({ page }) => {
+      await openYear1(page);
+      await checked(page);
+      await noAnswer(page);
+      await step(page, "00102", "Remove from plan");
+      const button = checks(page).getByRole("button", { name: "Try again" });
+      await expect(button).toBeVisible();
+      await button.focus();
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(dots(page, "00102", A)).toBeFocused();
+      await expect(button).toBeVisible(); // asked again, and again no answer
+      await expect(dots(page, "00102", A)).toBeFocused();
+    });
+
     test("no answer the first time: the plan is there, and says that it is not checked", async ({ page }) => {
       await noAnswer(page);
       await openYear1(page);
@@ -209,6 +259,7 @@ test.describe("without scripts", () => {
     for (const url of ["/plan", "/plan/import"]) {
       await page.goto(url);
       await expect(page.getByText(/JavaScript/).first()).toBeVisible();
+      await expect(page.getByText(/JavaScript/).first()).toContainText("If you sign in, the plans in your account are stored on our server."); // as the privacy page says (PRIV-03)
       await expect(footer(page)).toBeVisible();
     }
   });

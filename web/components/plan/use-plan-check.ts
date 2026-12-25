@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkPlan, type Failed } from "@/app/(site)/plan/actions";
 import { type Plan, stripGrades } from "@/lib/plan";
-import { type Check, checkOf, keepCheck, keptCheck } from "@/lib/plan-checks";
+import { type Check, checkOf, keepCheck, keptCheck, notNow } from "@/lib/plan-checks";
 import { isFailed } from "./api";
 import { browserStorage } from "./storage";
 
@@ -20,7 +20,7 @@ async function menuClosed() {
  * `id`: the id of the plan. When another one opens, the result of the last one is gone at once.
  * `keep`: the plan is one of this browser. Its last answer is kept there and stands from the first drawing of the next opening until the server answers; when it can't, the answer stays and the page says from when it is (`check.at`).
  * `waiting`: a plan has just opened without a kept answer and the first one is on its way. Half a second at the most: what is drawn before it would be pushed down.
- * `plan` must keep its identity while unchanged. `online` (useOnline) runs a failed check again, and so does `checkAgain`.
+ * `plan` must keep its identity while unchanged. `online` (useOnline) runs a failed check again, and so does `checkAgain`. After a failure what the page says stays until there is an answer (`check.again`), and "Try again" with it: it may have the focus.
  */
 export function usePlanCheck(plan: Plan | null, online: number, id = "", keep = false) {
   const [check, setCheck] = useState<Check>({ result: null, state: "idle", of: id });
@@ -40,8 +40,9 @@ export function usePlanCheck(plan: Plan | null, online: number, id = "", keep = 
   useEffect(() => {
     if (!sharedKey) return;
     let stale = false;
-    const say = (state: Check["state"]) => setCheck((c) => ({ ...checkOf(c, id, opened), state }));
-    say("busy");
+    const say = (state: Check["state"]) => setCheck((c) => ({ ...checkOf(c, id, opened), state, again: false }));
+    const ask = () => setCheck((c) => (c.of === id && notNow(c) ? { ...c, again: true } : { ...checkOf(c, id, opened), state: "busy" }));
+    ask();
     const timer = setTimeout(
       async () => {
         asked.current = id;

@@ -5,8 +5,8 @@ import { cleanPlan, type LocalPlan, type Plan, semesterOf, stripGrades } from ".
 import { degreeTotal } from "./plan-view.ts";
 import type { Requirements } from "./programme.ts";
 
-/** `key`: the plan (as posted) the result is for, so a result is never taken for another version's. `of`: the id of that plan. `at`: when it came, which can be before the plan opened. "invalid": the server does not take this plan. */
-export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited" | "invalid"; key?: string; at?: number; of?: string };
+/** `key`: the plan (as posted) the result is for, so a result is never taken for another version's. `of`: the id of that plan. `at`: when it came, which can be before the plan opened. "invalid": the server does not take this plan. `again`: the server is asked once more after a failure; until it answers, `state` says what went wrong. */
+export type Check = { result: Checked | null; state: "idle" | "busy" | "paused" | "offline" | "limited" | "invalid"; key?: string; at?: number; of?: string; again?: boolean };
 
 /** The server could not say anything about the plan as it is now. What is still shown is from the last check. */
 export const notNow = (check: Check) => check.state === "paused" || check.state === "offline" || check.state === "limited";
