@@ -43,6 +43,8 @@ export type PlannerState = {
   addInfo: ReturnType<typeof useCourseInfo>["addInfo"];
   check: Check;
   checkAgain: () => void;
+  /** The plan has just opened and its first check is about to answer: not drawn yet, or the answer would push it down. */
+  waiting: boolean;
   sharedKey: string;
   /** Whether the courses of the plan could be loaded; `again` asks once more. */
   courseData: ReturnType<typeof useCourseInfo>["courseData"];
@@ -167,7 +169,7 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
   const stale = !!windows.window && ofPlan(windows.window) && windows.of !== active?.id;
   if (stale) windows.forget();
   const { info, addInfo, courseData } = useCourseInfo(plan, online, locale);
-  const { check, sharedKey, checkAgain } = usePlanCheck(plan, online, active?.id);
+  const { check, waiting, sharedKey, checkAgain } = usePlanCheck(plan, online, active?.id, !open); // an account plan leaves nothing in the browser
 
   const isOpen = !!open;
   const setActive = useCallback(
@@ -260,6 +262,7 @@ export function usePlanner({ s, w, locale, mode, programmes, onReady }: { s: S; 
     addInfo,
     check,
     checkAgain,
+    waiting,
     sharedKey,
     courseData,
     apply: (change) => apply(change),

@@ -32,6 +32,7 @@ export type Issue = {
 };
 /** `requirements`: progress in the plan's MSc programme (PLAN-13), null when the programme or intake has no rules. */
 /** `requirements`: the progress in `programme`, the one of the checked plan; null when we have no rules for it. */
+/** Browsers keep one per plan: a change of its shape needs a new KEPT_VERSION (lib/plan-checks.ts), or an old one is drawn. */
 export type Checked = { issues: Issue[]; ects: { term: string; ects: number }[]; truncated: boolean; programme: string | null; requirements: Requirements | null };
 
 /** PLAN-05: every check on the plan as it is now (validate_plan). Grades are never sent. */

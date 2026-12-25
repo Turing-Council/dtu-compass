@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { EN, makeI18n } from "../lib/i18n.ts";
-import { arcPath, groupRule, intakeOf, intakeTerms, itemCategories, partState, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
+import { arcPath, groupRule, intakeOf, intakeTerms, itemCategories, itemParts, partState, ringArcs, ringCategories, ringSummary, say } from "../lib/programme.ts";
 
 const en = EN.t.plan.client;
 const da = makeI18n("da").t.plan.client;
@@ -157,7 +157,7 @@ test("category tokens: four different colours, and each stands out from the card
   for (const i of [0, 1]) assert.equal(new Set(solids.map((s) => s[i])).size, 4);
 });
 
-// DESIGN.md / ADR-014: the category colours stand for a part of the degree and nothing else: the parts take them from part-colours.ts, key.tsx and week-grid.tsx.
+// DESIGN.md / ADR-014: the category colours stand for a part of the degree and nothing else: the parts take them from part-colours.ts, part-mark.tsx and key.tsx.
 test("--cat- tokens are used only in the token files and this test", () => {
   const root = new URL("../", import.meta.url);
   const allowed = ["app/tokens.css", "tests/programme.test.mjs"];
@@ -191,6 +191,11 @@ test("item tags come from the check's requirements", () => {
   const r = { categories: [], item_category: [{ item_id: "i1", category: "programme" }] };
   assert.deepEqual(itemCategories(r), { i1: "programme" });
   assert.deepEqual(itemCategories(null), {});
+  const plan = { programme: "msc-a", items: [{ item_id: "i1" }, { item_id: "i2" }] };
+  assert.deepEqual(itemParts(plan, r), { i1: "programme", i2: null }, "one that counts in none");
+  assert.deepEqual(itemParts(plan, undefined), { i1: null, i2: null }, "not known yet");
+  assert.deepEqual(itemParts(plan, null), {}, "a programme without rules");
+  assert.deepEqual(itemParts({ ...plan, programme: null }, undefined), {}, "no programme");
 });
 
 test("the two programme issues and the parts have words in English and Danish", () => {

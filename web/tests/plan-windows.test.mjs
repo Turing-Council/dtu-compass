@@ -8,7 +8,7 @@ import { calendarFileName, calendarPlan, calendarStart, calendarTerms, onlyShort
 import { aboutPlan, editChange, firstValues, formPlan, lengthOf, OTHER, proposedName, shortName, startFor, startTerms, valuesOf } from "../lib/plan-form.ts";
 import { accountVersions, localVersions, stepText } from "../lib/plan-history.ts";
 import { linkKey, linkNow, NOTHING_MORE, switchChoice } from "../lib/plan-share.ts";
-import { cellTime, freeText, onlyIn, planEcts, planSumText, whenText } from "../lib/plan-words.ts";
+import { cellTime, checkedWhen, freeText, onlyIn, planEcts, planSumText, whenText } from "../lib/plan-words.ts";
 import { commit, COURSES_KEY, DELETED_KEY, forgetCourses, forgetDeleted, newLocal } from "../lib/plan.ts";
 
 const en = EN.t.plan.windows;
@@ -40,6 +40,14 @@ test("when something was changed", () => {
   assert.equal(whenText(en, at("2026-12-12T14:05:00"), NOW.getTime(), "en"), "12 Dec 14:05");
   assert.equal(whenText(en, at("2025-12-12T14:05:00"), NOW.getTime(), "en"), "12 Dec 2025 14:05");
   assert.equal(whenText(en, 0, NOW.getTime(), "en"), "");
+});
+
+test("when a plan was last checked, inside a sentence: the time only while it is recent (PLAN-05)", () => {
+  const when = (t, s, locale) => checkedWhen(s, new Date(t).getTime(), NOW.getTime(), locale);
+  assert.equal(when("2026-12-24T09:05:00", en, "en"), "today 09:05");
+  assert.equal(when("2026-12-23T23:59:00", da, "da"), "i går 23:59");
+  assert.equal(when("2026-12-12T14:05:00", en, "en"), "12 December");
+  assert.equal(when("2025-12-12T14:05:00", da, "da"), "12. december 2025");
 });
 
 test("the ECTS of a plan: the thesis counts, a failed course does not, and an unknown one is not guessed", () => {

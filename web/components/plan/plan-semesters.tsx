@@ -31,10 +31,11 @@ export type OwnPlan = {
 export const semesterId = (term: string) => `semester-${term}`;
 
 /**
- * The semesters of any plan, also of one that is not open: up to four beside each other, more in rows of three, one under
- * the other below 1024 px. On a phone `term` shows only that one semester (the `SemesterTabs` pick it); without it all of
- * them stand under each other. `issues`: the plan's findings. `category`: the part of the degree by item id. `terms`:
- * the terms to show (`planTerms`). `ects`: the sums by term from the check, else our own. `own`: the student can change it.
+ * The semesters of any plan, also of one that is not open: two in a row, so a study year that starts in autumn is one row,
+ * and one under the other below 1024 px. On a phone `term` shows only that one semester (the `SemesterTabs` pick it);
+ * without it all of them stand under each other. `issues`: the plan's findings. `category`: the part of the degree by item
+ * id (`itemParts`). `terms`: the terms to show (`planTerms`). `ects`: the sums by term from the check, else our own.
+ * `own`: the student can change it.
  */
 export function PlanSemesters({
   plan,
@@ -53,7 +54,7 @@ export function PlanSemesters({
   plan: Plan;
   info: Info;
   issues?: Issue[];
-  category?: Record<string, CategoryKind>;
+  category?: Record<string, CategoryKind | null>;
   terms?: string[];
   ects?: Map<string, number>;
   term?: string;
@@ -65,7 +66,6 @@ export function PlanSemesters({
 }) {
   const groups = semesterGroups(terms);
   const codeParts = new Map(plan.items.map((i) => [i.code, category[i.item_id]]));
-  const many = groups.length > 4;
 
   const course = (item: Item, term: string) => (
     <CourseItem
@@ -85,7 +85,7 @@ export function PlanSemesters({
   const inTerm = (term: string) => plan.items.filter((i) => itemTerms(i, info).includes(term));
 
   return (
-    <div className={`grid gap-4 max-lg:gap-8 lg:grid-cols-2 ${many ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>
+    <div className="grid gap-4 max-lg:gap-8 lg:grid-cols-2">
       {groups.map((group) => {
         const main = group.find(isMain) ?? group[0];
         const over = teachingOver(main, now);
@@ -155,7 +155,7 @@ export function PlanSemesters({
         );
       })}
       {own?.onAddSemester && groups.length < MAX_SEMESTERS && (
-        <AddRow onClick={own.onAddSemester} className="self-start lg:col-span-1">
+        <AddRow onClick={own.onAddSemester} className="self-start">
           {s.addTerm}
         </AddRow>
       )}

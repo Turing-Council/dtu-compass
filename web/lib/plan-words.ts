@@ -4,6 +4,7 @@ import { HALVES } from "./format.ts";
 import { capital, dayNames, fill, type Locale, type S, termName } from "./plan-text.ts";
 import { itemShares, type Info } from "./plan-view.ts";
 import { current, type LocalPlan, type Plan } from "./plan.ts";
+import { dayText } from "./when.ts";
 
 /** "Autumn only" for a course that runs in none of the periods asked for. */
 export function onlyIn(s: S, periods: string[], locale: Locale): string {
@@ -50,6 +51,13 @@ export function whenText(s: S, at: number, now: number, locale: Locale): string 
   if (days === 1) return fill(s.yesterday, { time });
   const year = d.getFullYear() !== new Date(now).getFullYear();
   return `${new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) }).format(d)} ${time}`;
+}
+
+/** The same inside a sentence, for a check that can be old: "today 14:05", "yesterday 16:40", "12 December". `w`: t.plan.windows. */
+export function checkedWhen(w: S, at: number, now: number, locale: Locale): string {
+  const exact = whenText(w, at, now, locale);
+  const recent = exact.charAt(0).toLowerCase() + exact.slice(1);
+  return dayText(new Date(at).toISOString(), new Date(now), locale, { today: recent, yesterday: recent });
 }
 
 /** The ECTS of a whole plan, thesis included; null while a course's ECTS are not known here. Failed courses count nothing. */

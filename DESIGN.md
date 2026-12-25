@@ -98,7 +98,7 @@ Pick a colour by its job, never by how it looks. Most hues have a solid (marks),
 | Orange | `bad`, `bad-text`, `bad-surface` | Bad, or heavy | Decoration |
 | Yellow | `check`, `check-text`, `check-surface` | A warning you can live with. Rating stars have their own yellow, `star` | Errors |
 | Grey | `muted-foreground`, `chart-*` | Normal values, failed grades, text that matters less | Good or bad news |
-| Blue, green, pink, purple | `cat-programme`, `cat-foundation`, `cat-elective`, `cat-thesis` | The four parts of a degree, in the programme ring and its list | Anything that is not about a plan |
+| Blue, green, pink, purple | `cat-programme`, `cat-foundation`, `cat-elective`, `cat-thesis` | The four parts of a degree, in the programme ring, its list, and the small square before the number of a course | Anything that is not about a plan |
 
 - **Surfaces:** `background` behind everything, `card` for cards, menus, windows and the header, `muted` for quiet boxes inside a card (course codes, empty slots), `field` inside anything you fill in, `inverse` for black buttons and short messages, `footer` for the footer. The footer is dark in both themes.
 - **Text:** `foreground` for what you read first, `muted-foreground` for times, notes and sample sizes. On red use `primary-foreground`.
@@ -141,7 +141,7 @@ Pick a colour by its job, never by how it looks. Most hues have a solid (marks),
 - **Home:** one question, the search field and the compass: a tilted dial held by two hinges, every dot a real course. It stands still until you search, point or scroll. The rules of ADR-012 for 3D hold: not in first-load JS, a still server-drawn version first, real data only.
 - **Results:** filters beside the cards on desktop, in a sheet on phones. "Show 24 more" is a normal link; the page never loads more by itself.
 - **Course page:** four tabs (overview, student evaluations, prerequisites, official description), with cards at the side on desktop. Years and exam terms use one picker, never a row of chips.
-- **Planner:** semesters side by side on desktop, one at a time on phones, and the same plan as a timetable.
+- **Planner:** two semesters in a row on desktop, never more, so a course number fits in the week; one at a time on phones; and the same plan as a timetable.
 - Windows open in the middle on desktop and as sheets from below on phones. A sheet is at most 90% of the height and 640 px wide; its head and foot stay while it scrolls.
 
 ## Elevation & Depth

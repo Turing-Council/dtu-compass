@@ -116,7 +116,7 @@ export function ImportPlan() {
 
   if (opening)
     return (
-      <div className={PAGE_BODY}>
+      <div data-loading-page className={PAGE_BODY}>
         <h1 className="font-heading text-title">{s.importPlan}</h1>
         <p role="status" className="sr-only">
           {s.opening}
@@ -208,7 +208,7 @@ function Read({ plan, link, noTerm = NONE, term = "", unread = NONE, courses = 0
   const known = plan.items.every((i) => info[i.code]) || !!checked || stuck;
   if (link && !known)
     return (
-      <div className={`${PAGE_BODY} flex flex-col gap-6`}>
+      <div data-loading-page className={`${PAGE_BODY} flex flex-col gap-6`}>
         <h1 className="text-title [overflow-wrap:anywhere]">{plan.title}</h1>
         <p role="status" className="sr-only">
           {s.opening}

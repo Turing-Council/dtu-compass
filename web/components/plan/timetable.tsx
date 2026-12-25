@@ -10,7 +10,8 @@ import { weekGrid } from "@/lib/plan-week";
 import { listText } from "@/lib/plan-words";
 import type { CategoryKind } from "@/lib/programme";
 import { CourseItem } from "./course-item";
-import { type Part, partEdge } from "./part-colours";
+import type { Part } from "./part-colours";
+import { IN_TEXT, PartMark } from "./part-mark";
 import { AddRow, ShortPeriod } from "./semester-card";
 
 const hours = (half: number) => (half === 2 ? "18–22" : HALVES[half]);
@@ -18,9 +19,12 @@ const hours = (half: number) => (half === 2 ? "18–22" : HALVES[half]);
 /** One course at one time of the week. `clash`: another one stands there too. */
 function Block({ code, title, part, clash, s }: { code: string; title: string; part?: Part; clash: boolean; s: S }) {
   return (
-    <div className={`min-h-12 shrink-0 grow rounded-md border border-l-4 px-2 py-2 text-detail xl:px-2.5 ${clash ? "border-bad bg-bad-surface" : `bg-card ${partEdge(part)}`}`}>
+    <div className={`min-h-12 shrink-0 grow rounded-md border px-2 py-2 text-detail xl:px-2.5 ${clash ? "border-bad bg-bad-surface" : "bg-card"}`}>
       <p className="flex items-center justify-between gap-1.5 font-semibold tabular-nums">
-        {code}
+        <span>
+          <PartMark part={part} className={IN_TEXT} />
+          {code}
+        </span>
         {clash && <Signal kind="problem" size="sm" label={s.problemMark} />}
       </p>
       <p className="line-clamp-3 hyphens-auto break-words">{title}</p>
@@ -52,7 +56,7 @@ export function Timetable({
   /** ECTS of the semester's thirteen weeks */
   ects: number;
   issues?: Issue[];
-  category?: Record<string, CategoryKind>;
+  category?: Record<string, CategoryKind | null>;
   side?: ReactNode;
   own?: { onAdd: (term: string) => void; menu: (item: Item, term: string) => ReactNode };
   now?: Date;

@@ -14,7 +14,8 @@ const Planner = dynamic(() => import("./planner"), { ssr: false, loading: () => 
  * the browser (plans live in localStorage, so there is nothing to render on the server): the route's first-load JS
  * stays inside the PERF-03 budget (scripts/check-bundle.mjs). Until the planner has read the plans, the shape of its head
  * and its semesters holds the space (server-rendered, no JS, only seen when it takes longer than 300 ms), and the planner
- * fades in over it in the same commit that removes it: never a blank frame.
+ * fades in over it in the same commit that removes it: never a blank frame. The footer waits for that too
+ * (`data-loading-page`, app/globals.css), so it does not jump.
  */
 export function PlanLoader({ s, w, a, locale, mode, programmes = [] }: { s: Record<string, string>; w: Record<string, string>; a?: AssistantStrings; locale: "en" | "da"; mode: "plan" | "import"; programmes?: Programme[] }) {
   const [ready, setReady] = useState(false);
@@ -31,7 +32,7 @@ export function PlanLoader({ s, w, a, locale, mode, programmes = [] }: { s: Reco
         <p className={PAGE_BODY}>{s.noscript}</p>
       </noscript>
       {!ready && (
-        <div className="min-h-[60vh]">
+        <div data-loading-page className="min-h-[60vh]">
           <p className="sr-only" role="status">
             {s.loadingPlan}
           </p>
@@ -45,7 +46,7 @@ export function PlanLoader({ s, w, a, locale, mode, programmes = [] }: { s: Reco
               <div className="border-b bg-card">
                 <Skeleton of="plan-head" className="mx-auto w-full max-w-360 px-(--gutter)" />
               </div>
-              <div className="mx-auto grid w-full max-w-360 gap-4 px-(--gutter) pt-4 lg:grid-cols-2 lg:pt-6 xl:grid-cols-4">
+              <div className="mx-auto grid w-full max-w-360 gap-4 px-(--gutter) pt-4 lg:grid-cols-2 lg:pt-6">
                 {[0, 1, 2, 3].map((i) => (
                   <Skeleton key={i} of="semester" className={i ? "max-lg:hidden" : ""} />
                 ))}

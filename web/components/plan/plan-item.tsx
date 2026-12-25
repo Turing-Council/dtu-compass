@@ -4,7 +4,8 @@ import { keepTimes } from "@/components/keep-times";
 import { Signal } from "@/components/signal";
 import type { ItemNote, NoteKind } from "@/lib/plan-notes";
 import { cn } from "@/lib/utils";
-import { type Part, partEdge } from "./part-colours";
+import type { Part } from "./part-colours";
+import { IN_TEXT, PartMark } from "./part-mark";
 
 const icon = (Icon: typeof Check, look: string) => <Icon aria-hidden strokeWidth={1.75} className={`size-4 ${look}`} />;
 const NOTE: Record<NoteKind, [mark: ReactNode, words: string]> = {
@@ -21,16 +22,16 @@ const NOTE: Record<NoteKind, [mark: ReactNode, words: string]> = {
 const LOOK = {
   plain: "",
   /** Added by the assistant or a template, not the student's own yet */
-  suggested: "border-y-input border-r-input border-dashed [border-left-style:solid]",
+  suggested: "border-input border-dashed",
   /** Under the pointer while it is moved */
-  moving: "border-y-input border-r-input shadow-high",
+  moving: "border-input shadow-high",
   /** The place it was taken from: nothing to read or press there, the one under the pointer is the course */
   left: "opacity-50",
 };
 
 /**
- * One course (or the thesis) in a semester: code, ECTS and part of the degree, its name, and the notes that matter. Its left
- * edge has the colour of its part. `menu` is the button with the dots; a plan that can only be looked at has none.
+ * One course (or the thesis) in a semester: code, ECTS and part of the degree, its name, and the notes that matter. The
+ * square before the code has the colour of its part. `menu` is the button with the dots; a plan that can only be looked at has none.
  * `keep`: "Add this suggestion" (with `look="suggested"`). It is a list item: put it in a `<ul>`.
  */
 export function PlanItem({
@@ -56,10 +57,13 @@ export function PlanItem({
   look?: keyof typeof LOOK;
 } & Omit<ComponentProps<"li">, "title" | "part">) {
   return (
-    <li {...props} {...(look === "left" ? { "aria-hidden": true, inert: true } : {})} className={cn("flex items-start gap-2 rounded-md border border-l-4 bg-card p-3 text-body", partEdge(part), LOOK[look], className)}>
+    <li {...props} {...(look === "left" ? { "aria-hidden": true, inert: true } : {})} className={cn("flex items-start gap-2 rounded-md border bg-card p-3 text-body", LOOK[look], className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-detail font-semibold tabular-nums">{code}</span>
+          <span className="text-detail font-semibold tabular-nums">
+            <PartMark part={part} className={IN_TEXT} />
+            {code}
+          </span>
           <span className="text-small text-muted-foreground tabular-nums">{detail}</span>
         </p>
         <p className="line-clamp-2 [overflow-wrap:anywhere]">{title}</p>

@@ -4,7 +4,9 @@ import { ArrowUpRight } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Issue } from "@/app/(site)/plan/actions";
+import { notNow } from "@/lib/plan-checks";
 import { type CheckRow, groupKey, planRows, type RowAction } from "@/lib/plan-rows";
+import { checkedWhen } from "@/lib/plan-words";
 import { aimFocus, menuOf } from "./focus";
 import { MoveCourse, MoveThesis } from "./item-menu";
 import { semesterId } from "./plan-semesters";
@@ -21,9 +23,10 @@ const nextCheck = () => [...document.querySelectorAll<HTMLElement>("[data-check]
 /**
  * The findings of the open plan as rows, with their buttons (PLAN-05). `mine`: the plan can be changed. A fix takes its row
  * away at once; the next check of the server says whether it helped. `issues` leaves out what is about a course that is gone.
+ * `from`: the server can't check the plan now, and these are from the check of then ("today 14:05"); whoever shows them says so.
  */
 export function useCheckRows(mine: boolean) {
-  const { s, locale, info, check, sharedKey, apply, openWindow, place } = usePlannerState();
+  const { s, w, locale, info, check, sharedKey, apply, openWindow, place } = usePlannerState();
   const { plan, active } = useOpenPlan();
   const { terms, now, term } = usePlanTerms();
   const { taken, just, mark, unmark } = useTaken();
@@ -33,6 +36,8 @@ export function useCheckRows(mine: boolean) {
   const issues: Issue[] = (check.result?.issues ?? []).filter((i) => (!i.item_id || ids.has(i.item_id)) && i.related.every((id) => ids.has(id)));
   const hidden = solved && check.key === solved.of && sharedKey !== solved.of ? solved.row : null;
   const rows = planRows(issues, taken, { s, locale, plan, info, terms, now, versions: active.versions.slice(0, active.cursor + 1) }).filter((r) => r.key !== hidden);
+
+  const from = notNow(check) && check.result && check.at ? checkedWhen(w, check.at, new Date().getTime(), locale) : null;
 
   // The next finding has the focus after a fix, and may be gone with the new answer: on to the one that is next then.
   const waiting = useRef(false);
@@ -90,6 +95,7 @@ export function useCheckRows(mine: boolean) {
   return {
     rows,
     issues,
+    from,
     just,
     run,
     button,
