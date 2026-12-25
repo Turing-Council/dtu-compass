@@ -255,18 +255,18 @@ for (const scheme of ["light", "dark"] as const) {
     }
 
     for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
-      test(`what opens over the page, on a ${device}`, async ({ page }) => {
-        test.slow(); // six scans
-        await page.setViewportSize({ width, height: 800 });
-        await page.goto("/styleguide");
-        for (const [name, shown] of [
-          ["Actions", page.getByRole("menu", { name: "Example course" })],
-          ["Modal", page.getByRole("dialog", { name: "Name your plan" })],
-          ["Drawer", page.getByRole("dialog", { name: "Add courses" })],
-          ["Confirm", page.getByRole("alertdialog")],
-          ["What do you study? Choose a programme", page.getByRole("combobox", { name: "Search programmes" })],
-          ["Term Choose", page.getByRole("listbox", { name: "Term" })],
-        ] as const) {
+      for (const [name, role, title] of [
+        ["Actions", "menu", "Example course"],
+        ["Modal", "dialog", "Name your plan"],
+        ["Drawer", "dialog", "Add courses"],
+        ["Confirm", "alertdialog", undefined],
+        ["What do you study? Choose a programme", "combobox", "Search programmes"],
+        ["Term Choose", "listbox", "Term"],
+      ] as const) {
+        test(`what opens over the page, on a ${device}: ${name}`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 800 });
+          await page.goto("/styleguide");
+          const shown = page.getByRole(role, { name: title });
           const opener = page.getByRole("button", { name, exact: true }).or(page.getByRole("combobox", { name, exact: true })).first();
           // A press before hydration does nothing: press until it opened.
           await expect(async () => {
@@ -277,8 +277,8 @@ for (const scheme of ["light", "dark"] as const) {
           await scan(page, `${name}, ${width} px (${scheme})`, "[data-base-ui-focus-guard]");
           await page.keyboard.press("Escape");
           await expect(shown).toBeHidden();
-        }
-      });
+        });
+      }
     }
 
     for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {

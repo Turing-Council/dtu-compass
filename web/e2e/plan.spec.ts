@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 import { PORTS } from "../playwright.config";
-import { createPlan, kept, linkOf, nameOf } from "./plan-helpers";
-import { A, AUTUMN, card, checked, checks, dots, item, message, openPlans, openYear1, pick, planOf, S, said, semester, SPRING, step, YEAR, YEAR1 } from "./plan-page";
+import { createPlan, kept, linkOf, nameOf, secondTab } from "./plan-helpers";
+import { A, answered, AUTUMN, card, checked, checks, dots, item, message, openPlans, openYear1, pick, planOf, S, said, semester, SPRING, step, still, YEAR, YEAR1 } from "./plan-page";
 
 // The plan itself (PLAN-01, PLAN-02, PLAN-05…07, UX-01…04). Its windows, the first visit, import and sharing: plan-windows.spec.ts.
 const DOWN = `http://localhost:${PORTS.downWeb}`;
@@ -135,7 +135,7 @@ test.describe("planner", () => {
     await openPlans(page, [planOf("Periods", [item("00102")])]);
     const january = semester(page, A).getByRole("region", { name: "January, 3 weeks" });
     await expect(january.getByRole("button", { name: new RegExp(`^Add 3-week course ?, January ${YEAR + 1}$`) })).toBeVisible();
-    await expect(checks(page).getByRole("status")).not.toHaveText("Checking your plan…"); // its answer moves the page down
+    await answered(page);
     await expect(card(page, "00102", A)).toContainText("Discrete Mathematics");
     const drag = async (to: { x: number; y: number; width: number; height: number }) => {
       const a = (await page.getByRole("listitem").filter({ has: dots(page, "00102") }).last().boundingBox())!;
@@ -150,7 +150,7 @@ test.describe("planner", () => {
     await expect(january.getByRole("button", { name: "00102: move, status and more" })).toBeFocused();
     await expect(message(page)).toContainText(`00102 moved to January ${YEAR + 1}`);
     expect((await kept(page))[0].items[0].start_term).toBe(`${YEAR + 1}-jan`);
-    await expect(checks(page).getByRole("status")).not.toHaveText("Checking your plan…");
+    await answered(page);
     await drag((await semester(page, A).boundingBox())!);
     await expect(semester(page, A).getByRole("button", { name: "Drop here" })).toBeVisible();
     await page.mouse.up();
@@ -357,6 +357,50 @@ test.describe("planner", () => {
     await expect(page.getByRole("button", { name: "See all" })).toHaveCount(0);
   });
 
+  test("the answer of the check waits while a menu is open: the rows stay under the pointer (PLAN-05)", async ({ page }) => {
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const isCheck = (r: Request) => !!r.postData()?.includes('"ects_target"');
+    await page.route("**/plan", async (route) => {
+      if (isCheck(route.request())) await held;
+      await route.fallback();
+    });
+    await openPlans(page, [YEAR1]);
+    await dots(page, "00102").click();
+    const row = page.getByRole("menuitem", { name: "Remove from plan" });
+    await still(row);
+    const at = (await row.boundingBox())!;
+    await page.mouse.move(at.x + 40, at.y + at.height / 2);
+    await page.mouse.down();
+    const came = page.waitForEvent("requestfinished", isCheck);
+    answer();
+    await came;
+    await page.waitForTimeout(300); // time to draw it
+    expect(await row.boundingBox()).toEqual(at);
+    await page.mouse.up();
+    await expect(dots(page, "00102")).toHaveCount(0);
+    await expect(checks(page).getByRole("status")).toContainText("2 problems");
+  });
+
+  test("a menu that is opened right after \"Remove from plan\" keeps the focus (UX-01)", async ({ page }) => {
+    await openYear1(page);
+    const next = await dots(page, "00101", A).elementHandle();
+    await dots(page, "00102", A).click();
+    const row = page.getByRole("menuitem", { name: "Remove from plan" });
+    await still(row);
+    await row.evaluate((el, next) => {
+      (el as HTMLElement).click();
+      setTimeout(() => {
+        (next as HTMLElement).focus();
+        (next as HTMLElement).click();
+      }, 150);
+    }, next);
+    await expect(dots(page, "00102")).toHaveCount(0);
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.waitForTimeout(500); // the last try for the place of the focus after the removal is over
+    expect(await page.evaluate(() => !!document.activeElement?.closest("[role=menu]"))).toBe(true);
+  });
+
   test("nothing is said about degree rules while the check is on its way (PLAN-13)", async ({ page }) => {
     let answer!: () => void;
     const held = new Promise<void>((resolve) => (answer = resolve));
@@ -479,10 +523,10 @@ test.describe("keeping the plan", () => {
     expect(await store(page)).toBe(future);
   });
 
-  test("two tabs: a change in one shows in the other, and nothing of either is lost", async ({ page, context }) => {
+  test("two tabs: a change in one shows in the other, and nothing of either is lost", async ({ page }) => {
     await openYear1(page);
-    const other = await context.newPage();
-    await other.goto("/plan");
+    const other = await secondTab(page, "First year");
+    await answered(other);
     await step(page, "00102", "Remove from plan");
     await expect(dots(other, "00102")).toHaveCount(0);
     await expect(other.getByText("This plan was changed in another tab")).toBeVisible();
@@ -492,10 +536,43 @@ test.describe("keeping the plan", () => {
     await other.close();
   });
 
-  test("two tabs: a plan deleted in one is called deleted in the other", async ({ page, context }) => {
+  test("two tabs: a change made while the second one is still opening is not written over", async ({ page }) => {
+    await page.addInitScript(() => {
+      // The other tab takes 00102 out just after this one has read the plans, and before it has drawn them.
+      const [get, listen] = [Storage.prototype.getItem, window.addEventListener];
+      let read = false;
+      Storage.prototype.getItem = function (key) {
+        const value = get.call(this, key);
+        if (key === "plans" && value) {
+          read = true;
+          queueMicrotask(() => (read = false));
+        }
+        return value;
+      };
+      window.addEventListener = function (this: Window, ...args: Parameters<typeof listen>) {
+        listen.apply(this, args);
+        if (args[0] !== "storage" || !read) return;
+        window.addEventListener = listen;
+        const all = JSON.parse(get.call(localStorage, "plans")!);
+        const [plan] = all.plans;
+        const now = plan.versions[plan.cursor].plan;
+        const items = now.items.filter((i: { code: string }) => i.code !== "00102");
+        all.plans = [{ ...plan, versions: [...plan.versions, { plan: { ...now, items }, label: "Removed 00102", at: Date.now() }], cursor: plan.cursor + 1 }];
+        const newValue = JSON.stringify(all);
+        localStorage.setItem("plans", newValue);
+        window.dispatchEvent(new StorageEvent("storage", { key: "plans", newValue }));
+        Object.assign(window, { changed: true });
+      } as typeof listen;
+    });
+    await openYear1(page);
+    expect(await page.evaluate(() => "changed" in window)).toBe(true);
+    await expect(dots(page, "00102")).toHaveCount(0);
+    expect((await kept(page))[0].items.map((i) => i.code)).toEqual(["00101", "00700", "00120", "00999", "00110"]);
+  });
+
+  test("two tabs: a plan deleted in one is called deleted in the other", async ({ page }) => {
     await openPlans(page, [YEAR1, planOf("Second", [item("00102")])]);
-    const other = await context.newPage();
-    await other.goto("/plan");
+    const other = await secondTab(page, "First year");
     await other.evaluate(() => {
       const all = JSON.parse(localStorage.getItem("plans")!);
       localStorage.setItem("plans", JSON.stringify({ ...all, active: "p1", plans: all.plans.slice(1) }));

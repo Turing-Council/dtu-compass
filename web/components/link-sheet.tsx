@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type RefObject, useRef } from "react";
+import { goToPart, headingOf } from "@/components/go-to-part";
 import type { SheetLink } from "@/components/link-field";
 import { Window } from "@/components/ui/dialog";
 import { ROW, rowLook, RowWords } from "@/components/ui/menu";
@@ -35,12 +36,9 @@ export default function LinkSheet({
       closeLabel={closeLabel}
       initialFocus={() => list.current?.querySelector<HTMLElement>("[aria-current]") ?? list.current?.querySelector("a")}
       finalFocus={() => {
-        const heading = goTo.current && document.getElementById(`${goTo.current}-h`);
+        const heading = goTo.current && headingOf(goTo.current);
         goTo.current = null;
-        if (!heading) return field.current;
-        heading.tabIndex = -1;
-        heading.style.outline = "none";
-        return heading;
+        return heading || field.current;
       }}
       contentClassName="gap-0 px-2 lg:px-2"
     >
@@ -56,8 +54,9 @@ export default function LinkSheet({
               if (!l.href.startsWith("#")) return;
               // The page can't scroll while the sheet is open: close it first, then go there.
               e.preventDefault();
-              goTo.current = l.href.slice(1);
-              setTimeout(() => (location.hash = l.href), 50);
+              const id = l.href.slice(1);
+              goTo.current = id;
+              setTimeout(() => goToPart(id), 50);
             }}
             className={`${ROW} ${rowLook({ selected: l.current })} min-h-12`}
           >

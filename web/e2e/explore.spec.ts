@@ -250,12 +250,15 @@ test.describe("filters and order", () => {
     await page.getByRole("menuitem", { name: "Reverse the order" }).click();
     await expect(sort).toHaveAccessibleName("Sort by Lowest rated");
     await sort.click();
+    // A key in the same instant as the click is lost. Not toBeVisible: that is also true of the menu before, which still fades out.
+    await expect(page.getByRole("menu")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(sort).toBeFocused();
     // Best match is for words only.
     await hydrated(page, "/search?level=BSc");
     await expect(sort).toHaveAccessibleName("Sort by Most taken");
     await sort.click();
+    await expect(page.getByRole("menu")).toBeVisible();
     await expect(page.getByRole("menuitemradio", { name: "Best match" })).toHaveCount(0);
   });
 });

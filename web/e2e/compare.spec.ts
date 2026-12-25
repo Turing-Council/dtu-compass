@@ -151,6 +151,45 @@ test.describe("computer", () => {
     await expect.poll(() => kept(page)).toEqual(["00105", "00450"]);
   });
 
+  test("the kept list follows a Back that comes as soon as the page has changed", async ({ page }) => {
+    await open(page, "/compare?c=00105,00101,00450");
+    await page.evaluate(() => {
+      const main = document.querySelector("main")!;
+      const watch = new MutationObserver(() => {
+        if (main.querySelectorAll("[data-remove]").length !== 2) return;
+        watch.disconnect();
+        history.back();
+        for (const until = performance.now() + 150; performance.now() < until; ); // a busy computer: what follows the drawing waits
+      });
+      watch.observe(main, { childList: true, subtree: true });
+    });
+    await main(page).getByRole("button", { name: "Remove 00101" }).click();
+    await expect.poll(() => kept(page)).toEqual(["00105", "00101", "00450"]);
+    await expect(removers(page)).toHaveCount(3);
+  });
+
+  test("a place on a comparison that was just opened (# in the address), and Back from there, change no kept list", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("compare", '["00700"]'));
+    await open(page, "/compare?c=00105,00101");
+    await page.evaluate(() => void (location.hash = "main"));
+    await expect(page).toHaveURL(/#main$/);
+    expect(await kept(page)).toEqual(["00700"]);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/#main$/);
+    expect(await kept(page)).toEqual(["00700"]);
+  });
+
+  test("after \"Skip to content\" one Back puts the course back that was taken out (UX-01)", async ({ page }) => {
+    await open(page, "/compare?c=00105,00101,00450");
+    await page.getByRole("link", { name: "Skip to content" }).press("Enter");
+    await expect(main(page)).toBeFocused();
+    await main(page).getByRole("button", { name: "Remove 00101" }).click();
+    await expect(removers(page)).toHaveCount(2);
+    await page.goBack();
+    await expect(removers(page)).toHaveCount(3);
+    await expect.poll(() => kept(page)).toEqual(["00105", "00101", "00450"]);
+  });
+
   test("the switch stands as the address says, also after Back", async ({ page }) => {
     await open(page, "/compare?c=00105,00101");
     const differs = main(page).getByRole("switch", { name: "Only show what differs" });

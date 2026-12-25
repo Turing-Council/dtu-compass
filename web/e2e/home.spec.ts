@@ -90,7 +90,7 @@ test("on a phone, words typed before the scripts are ready go along into the sea
   go();
   const field = page.getByRole("dialog").getByRole("combobox");
   await expect(async () => {
-    await search(page).click({ timeout: 500 });
+    if (!(await field.isVisible())) await search(page).click({ timeout: 500 });
     await expect(field).toBeVisible({ timeout: 1000 });
   }).toPass();
   await expect(field).toHaveValue("algorithm");

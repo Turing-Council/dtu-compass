@@ -150,7 +150,7 @@ for (const { name, ...use } of SIZES)
     test("the first opening waits a moment for the answer, and draws the plan without it", async ({ page }) => {
       await watch(page);
       await delay(page, new Promise(() => {}));
-      await openYear1(page);
+      await openPlans(page, [YEAR1]); // not openYear1, which waits for the answer
       await expect(semester(page, A)).toBeVisible();
       await expect(checks(page).getByRole("status")).toHaveText("Checking your plan…");
       const { head, tops } = await seen(page);

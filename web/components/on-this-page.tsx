@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import { goToPart, headingOf } from "@/components/go-to-part";
 import { LinkField } from "@/components/link-field";
 import { currentPart } from "@/lib/on-this-page";
 
@@ -31,6 +32,13 @@ function useCurrent(parts: readonly Part[]) {
   return current;
 }
 
+function press(e: MouseEvent, id: string) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab or window: the browser's business
+  e.preventDefault();
+  goToPart(id);
+  headingOf(id)?.focus({ preventScroll: true });
+}
+
 /**
  * The parts of a long text as real links. On a computer the list stands beside the text, stays in view and marks the part you
  * read (`aria-current`). Below 1024 px it is a field that opens the same links in a sheet (`LinkField`).
@@ -48,6 +56,7 @@ export function OnThisPage({ parts, title, named, ...field }: { parts: readonly 
             <li key={p.id}>
               <a
                 href={`#${p.id}`}
+                onClick={(e) => press(e, p.id)}
                 aria-current={p.id === current ? "location" : undefined}
                 className="flex min-h-8 items-center border-l-2 px-3 py-1.5 text-detail text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2 aria-[current]:border-primary aria-[current]:font-semibold aria-[current]:text-link"
               >

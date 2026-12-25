@@ -10,6 +10,11 @@ import { browserStorage } from "./storage";
 const AFTER_CHANGE = 400; // ms without another change before the server is asked
 const FIRST_ANSWER = 500; // ms a plan that opens waits for its first answer, at the most
 
+/** Resolves when no menu is open. An answer adds and takes away rows over the semesters: an open menu there would move from under the pointer. */
+async function menuClosed() {
+  while (document.querySelector("[role=menu]")) await new Promise((done) => setTimeout(done, 100));
+}
+
 /**
  * validate_plan on the plan as it is now (PLAN-05): asked at once when a plan opens, and a moment after every change. `check` keeps the last result while one runs or fails; `sharedKey` is the plan as posted, without grades, so `check.key === sharedKey` means "for this plan".
  * `id`: the id of the plan. When another one opens, the result of the last one is gone at once.
@@ -41,6 +46,7 @@ export function usePlanCheck(plan: Plan | null, online: number, id = "", keep = 
       async () => {
         asked.current = id;
         const res = await checkPlan(JSON.parse(sharedKey)).catch((): Failed => ({ error: "unavailable" }));
+        await menuClosed();
         if (stale) return;
         if (!isFailed(res)) {
           const at = Date.now();

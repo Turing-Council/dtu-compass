@@ -1,11 +1,13 @@
 import {
-  blendView, calm, cardPoint, compassScene, type Device, FRAMES, type Layout, lean, nearestCourse, needleTo, pinPoint, restTilt, sameView, SCROLL_STAY,
+  blendView, calm, cardPoint, compassScene, type Device, FRAMES, type Layout, lean, nearestCourse, needleTo, pinPoint, restTilt, sameView, SCROLL_END,
   scrollScale, scrollShare, scrollTilt, shortest, stillView, type View,
 } from "@/lib/compass";
 import { type Colours, paint, readColours } from "./paint";
 
 const MOVE_MS = 260; // one movement to the best result or back from the pointer; half a turn of the needle takes twice that
 const FOLLOW_MS = 90; // how quickly the dial follows a pointer; it only ever comes closer, so it cannot swing past
+const TURN_PX = 6; // a finger that moves this far sideways turns the needle; until then it may be scrolling the page
+const SCROLL_MS = 120; // how quickly the rings follow the page: a flick or a turn of the wheel becomes one soft movement
 
 /** px of canvas around the picture: a hinge of a tipped dial goes 11 px outside. A phone's dial is cut by the screen. */
 export const CANVAS_ROOM: Record<Device, number> = { desktop: 16, phone: 0 };
@@ -42,7 +44,6 @@ export type EngineOptions = {
 export function startCompass(o: EngineOptions): Engine {
   const { box, canvas, hit, layout, device } = o;
   const frame = FRAMES[device];
-  const phone = device === "phone";
   const rest = restTilt(device);
   const pad = CANVAS_ROOM[device];
   const ctx = canvas.getContext("2d")!;
@@ -55,8 +56,7 @@ export function startCompass(o: EngineOptions): Engine {
   let pointer: { x: number; y: number; touch: boolean } | null = null; // on the screen: the dial may move under it
   let asked = home; // the last view a pointer asked for
   let chosen: string | null = null;
-  let scrolled = 0; // px, as drawn
-  let behind = true; // the first pictures ease from the still's pose to the page's scroll position
+  let scrolled = 0; // px, as drawn: it follows the page, also from the still's pose when the page opens further down
   let onScreen = true;
   let raf = 0;
   let last = 0;
@@ -68,21 +68,20 @@ export function startCompass(o: EngineOptions): Engine {
     o.onChoose(code, by);
   };
 
-  /** How far the page has scrolled past the compass, px; the picture changes no more after 380. */
+  /** How far the page has scrolled past the compass, px; the picture changes no more after SCROLL_END. */
   const scrollTarget = () => {
     if (o.still) return 0;
     const r = box.getBoundingClientRect();
     const top = r.top + scrollY;
     // In sight when the page opens: count from the first px. Further down: from when it reaches the top.
     const start = top + r.height * 0.6 < innerHeight ? 0 : top - 72;
-    return Math.min(phone ? 156 : 380, Math.max(0, scrollY - start));
+    return Math.min(SCROLL_END[device], Math.max(0, scrollY - start));
   };
 
   const draw = () => {
     if (!canvas.width) return;
     const css = box.clientWidth / frame.w;
     const scale = (canvas.width / (box.clientWidth + 2 * pad)) * css;
-    const stay = Math.round(scrolled * SCROLL_STAY[device]);
     if (scrolled) {
       const share = scrollShare(scrolled, device);
       const s = scrollTilt(share, device);
@@ -91,14 +90,11 @@ export function startCompass(o: EngineOptions): Engine {
         ...view,
         tilt: { outer: t.outer + s.outer - rest.outer, inner: t.inner + s.inner - rest.inner, card: t.card + s.card - rest.card },
         scale: scrollScale(share, device),
-        shift: { x: 0, y: phone ? stay / css : 0 },
       };
     } else drawn = view;
-    // The dial stays behind the page. A phone's moves inside its canvas, or the cut at the top would come into sight.
-    canvas.style.transform = hit.style.transform = stay && !phone ? `translateY(${stay}px)` : "";
     paint(ctx, compassScene(layout, drawn, frame), colours, font, scale, pad / css);
     const at = chosen ? pinPoint(layout, drawn, chosen, frame) : null;
-    o.onDraw(at && [at[0] * css, at[1] * css + (phone ? 0 : stay)]);
+    o.onDraw(at && [at[0] * css, at[1] * css]);
   };
 
   /** The view a pointer asks for: the dial leans towards it, the needle turns to the nearest course, dots stand up. */
@@ -143,13 +139,10 @@ export function startCompass(o: EngineOptions): Engine {
       }
     }
     const s = scrollTarget();
-    if (behind && Math.abs(s - scrolled) > 1) {
-      scrolled += (s - scrolled) * k;
+    if (Math.abs(s - scrolled) > 0.5) {
+      scrolled += (s - scrolled) * (1 - Math.exp(-dt / SCROLL_MS));
       busy = true;
-    } else {
-      scrolled = s;
-      behind = false;
-    }
+    } else scrolled = s;
     draw();
     raf = busy ? requestAnimationFrame(tick) : 0;
   };
@@ -194,26 +187,44 @@ export function startCompass(o: EngineOptions): Engine {
     return { x: (client.x - r.left - pad) / css, y: (client.y - r.top - pad) / css };
   };
   let wasChosen: string | null = null; // before this press: a finger chooses first, and opens with the second tap
+  let press: { x: number; y: number } | null = null; // a finger that has neither tapped nor moved sideways yet
   let entered = false;
   const over = (e: PointerEvent) => {
-    if (e.type === "pointerdown") wasChosen = chosen;
+    const touch = e.pointerType !== "mouse";
+    if (e.type === "pointerdown") {
+      wasChosen = chosen;
+      press = touch ? { x: e.clientX, y: e.clientY } : null;
+    }
     if (!entered) {
       entered = true;
       o.onEnter();
     }
-    const client = { x: e.clientX, y: e.clientY, touch: e.pointerType !== "mouse" };
+    if (press && e.type !== "pointerup") {
+      const across = Math.abs(e.clientX - press.x);
+      if (across < TURN_PX || across <= Math.abs(e.clientY - press.y)) return;
+    }
+    const starts = !!press || e.type === "pointerdown"; // a mouse press, a tap, or a finger that begins to turn the needle
+    press = null;
+    const client = { x: e.clientX, y: e.clientY, touch };
     const p = place(client);
     if (!pointer && !cardPoint(drawn, p.x, p.y, frame)) {
-      if (e.type === "pointerdown") release();
+      if (starts) release();
     } else {
       pointer = client;
       move = null;
       // At once, not with the next picture: a quick tap is over before that.
-      if (e.type === "pointerdown") asked = towards(client) ?? asked;
+      if (starts) asked = towards(client) ?? asked;
     }
     run();
   };
+  const tap = (e: PointerEvent) => {
+    if (press) over(e);
+  };
   const away = (e: PointerEvent) => {
+    if (press) {
+      press = null; // the finger scrolled the page: what was chosen stays
+      return;
+    }
     if (e.type !== "pointercancel" && e.pointerType !== "mouse") {
       // When a finger lifts, everything stays, so that its course can be read and tapped.
       if (pointer) go(asked);
@@ -232,6 +243,7 @@ export function startCompass(o: EngineOptions): Engine {
   if (!o.still) {
     hit.addEventListener("pointerdown", over, on);
     hit.addEventListener("pointermove", over, on);
+    hit.addEventListener("pointerup", tap, on);
     hit.addEventListener("pointerleave", away, on);
     hit.addEventListener("pointercancel", away, on);
     hit.addEventListener("click", click, on);

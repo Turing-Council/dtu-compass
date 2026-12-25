@@ -14,6 +14,7 @@ test("On this page on a computer: real links, the part you read is marked, also 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#errors$/);
   await expect(link).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("heading", { name: "Error reports" })).toBeFocused(); // the next Tab goes on from there
   await expect(list.locator("[aria-current]")).toHaveCount(1);
   expect(await top(page, "errors")).toBeGreaterThanOrEqual(0); // not under the header
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -26,7 +27,7 @@ test("On this page on a phone: a field opens the parts in a sheet, a choice goes
   const field = page.getByRole("button", { name: "On this page" });
   const sheet = page.getByRole("dialog", { name: "On this page" });
   await expect(async () => {
-    await field.click({ timeout: 1000 });
+    if (!(await sheet.isVisible())) await field.click({ timeout: 1000 });
     await expect(sheet).toBeVisible({ timeout: 1000 });
   }).toPass();
   await page.keyboard.press("Escape");
@@ -39,6 +40,33 @@ test("On this page on a phone: a field opens the parts in a sheet, a choice goes
   await expect(page.getByRole("heading", { name: "Best value" })).toBeInViewport();
   await expect(page.getByRole("heading", { name: "Best value" })).toBeFocused();
 });
+
+for (const [device, size] of [["computer", { width: 1280, height: 800 }], ["phone", { width: 390, height: 844 }]] as const)
+  for (const { lang, prefix, title, part } of [
+    { lang: "English", prefix: "", title: "On this page", part: "Best value" },
+    { lang: "Danish", prefix: "/da", title: "På denne side", part: "Bedste værdi" },
+  ])
+    test(`On this page: Back from the next page shows this one again, at that part, and Back once more its top (${device}, ${lang})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto(`${prefix}/methodology`, { waitUntil: "networkidle" });
+      const h1 = page.getByRole("heading", { level: 1 });
+      const words = await h1.innerText();
+      if (device === "phone") await page.getByRole("button", { name: title }).click();
+      await page.getByRole(device === "phone" ? "dialog" : "navigation", { name: title }).getByRole("link", { name: part }).click();
+      await expect(page).toHaveURL(/#best-value$/);
+      const heading = page.getByRole("heading", { name: part });
+      await expect(heading).toBeFocused();
+      await expect(heading).toBeInViewport();
+      await page.getByRole("banner").getByRole("link", { name: "DTU Compass" }).click();
+      await expect(h1).not.toHaveText(words);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/methodology#best-value$/);
+      await expect(h1).toHaveText(words);
+      await expect(heading).toBeInViewport();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/methodology$/);
+      await expect(h1).toBeInViewport();
+    });
 
 test("a question opens from its address", async ({ page }) => {
   await page.goto("/faq#track");
@@ -74,7 +102,7 @@ test("connect on a phone: the assistant is chosen from a list", async ({ page })
   await page.goto("/connect?access=plans");
   const list = page.getByRole("dialog", { name: "Your assistant" });
   await expect(async () => {
-    await page.getByRole("button", { name: "Your assistant Claude" }).click({ timeout: 1000 });
+    if (!(await list.isVisible())) await page.getByRole("button", { name: "Your assistant Claude" }).click({ timeout: 1000 });
     await expect(list).toBeVisible({ timeout: 1000 });
   }).toPass();
   await list.getByRole("link", { name: "Cursor" }).click();
@@ -135,7 +163,7 @@ test("Something went wrong: the site's fonts and the chosen theme", async ({ pag
 });
 
 test("the header has no search field where the page has one: a page that does not exist", async ({ page }) => {
-  await page.goto("/nope");
+  await page.goto("/nope", { waitUntil: "networkidle" }); // the shortcut listens once the scripts have run
   await expect(page.getByRole("main").getByRole("searchbox")).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "Search courses" })).toHaveCount(0);
   await page.keyboard.press("Control+k"); // the shortcut works everywhere
