@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Signal } from "@/components/signal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,13 +23,42 @@ function LastCheck({ from }: { from: string | null }) {
   return from && <p className="text-detail text-muted-foreground">{fill(s.lastCheck, { when: from })}</p>;
 }
 
+/** The server can't check the plan. `old`: from when the findings are. The row goes when it can again: the focus of its button goes to the title of the checks, not lost with it. */
+function CantCheck({ old }: { old: string | null }) {
+  const { s, check, checkAgain, connected } = usePlannerState();
+  const again = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = again.current;
+    return () => {
+      const title = document.getElementById("checks-title");
+      if (button !== document.activeElement || !title) return;
+      title.focus({ preventScroll: true });
+      title.scrollIntoView({ block: "nearest" });
+    };
+  }, []);
+  return (
+    <li className="flex flex-wrap items-center gap-3.5 max-lg:pb-3 lg:border-t lg:px-5 lg:py-3.5">
+      <Signal kind="warning" />
+      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
+        <p className="text-detail font-semibold lg:text-body">{s.cantCheck}</p>
+        <p className="text-detail text-muted-foreground">
+          {connected ? s.cantCheckServer : s.cantCheckText} {old}
+        </p>
+      </div>
+      <Button ref={again} variant="secondary" size="sm" loading={check.again} onClick={checkAgain} className="min-w-33">
+        {check.again ? s.checking : s.tryAgain}
+      </Button>
+    </li>
+  );
+}
+
 /**
  * "Plan checks" (PLAN-05): what the server found, the problems first, each with what can be done about it. One tip shows,
  * the others wait behind a button. On a phone a row is one line and opens a sheet (`onOpen`); what already stands over the
  * page there (`above`) is left out. `mine`: the plan can be changed.
  */
 export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks: CheckRows; wide: boolean; mine: boolean; above?: Row[]; onOpen: (row: Row) => void }) {
-  const { s, locale, check, sharedKey, checkAgain, connected } = usePlannerState();
+  const { s, locale, check, sharedKey } = usePlannerState();
   const { plan } = useOpenPlan();
   const [allTips, setAllTips] = useState(false);
   const [all, setAll] = useState(false);
@@ -80,7 +109,7 @@ export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks:
   return (
     <section aria-labelledby="checks-title" className="overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 lg:px-5">
-        <h2 id="checks-title" className="text-card-title">
+        <h2 id="checks-title" tabIndex={-1} className="scroll-mt-4 rounded-xs text-card-title outline-offset-4">
           {s.checksTitle}
         </h2>
         <p role="status" className="flex flex-wrap items-center gap-2">
@@ -96,20 +125,7 @@ export function PlanChecks({ checks, wide, mine, above = [], onOpen }: { checks:
         <div className="ml-auto flex gap-4 max-lg:hidden">{wide && toggles}</div>
       </div>
       <ul className="max-lg:px-4 max-lg:pb-2">
-        {failed && (
-          <li className="flex flex-wrap items-center gap-3.5 max-lg:pb-3 lg:border-t lg:px-5 lg:py-3.5">
-            <Signal kind="warning" />
-            <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
-              <p className="text-detail font-semibold lg:text-body">{s.cantCheck}</p>
-              <p className="text-detail text-muted-foreground">
-                {connected ? s.cantCheckServer : s.cantCheckText} {old}
-              </p>
-            </div>
-            <Button variant="secondary" size="sm" onClick={checkAgain}>
-              {s.tryAgain}
-            </Button>
-          </li>
-        )}
+        {failed && <CantCheck old={old} />}
         {invalid && <Item kind="warning" title={wide ? s.cantCheckThis : `${s.cantCheckThis}. ${s[notAccepted(plan)]}`} text={s[notAccepted(plan)]} />}
         {check.result && !main.length && !above.length && !failed && <Item kind="good" title={s.noProblems} text={s.noProblemsText} />}
         {shownMain.map(row)}
