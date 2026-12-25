@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>DTU Compass, five compasses</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F7F6">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--paper:#F5F7F6;--ink:#10171A;--ink2:#465257;--ink3:#5F6C71;--line:#D5DCDB;--edge:#A9B4B5;--red:#DE2C18;--head:72px;--out:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--paper);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+p,h1,h2,h3{margin:0}
+h1,h2,.code,.num b,.word{font-family:"Familjen Grotesk","Hanken Grotesk",sans-serif;font-weight:600;letter-spacing:-.03em}
+.small{font-size:13.5px;line-height:1.4;color:var(--ink2)}
+.off{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+button{font:600 15px/1 "Hanken Grotesk",sans-serif;color:inherit;background:none;border:0;border-radius:2px;cursor:pointer;min-height:44px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .12s var(--out)}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+input{flex:1;border:0;outline:0;background:none;font:inherit;font-size:17px;color:inherit;height:46px;padding:0}
+input::placeholder{color:var(--ink3);opacity:1}
+form{display:flex;align-items:center;gap:8px;border:1.5px solid var(--ink);border-radius:2px;background:#fff}
+form:focus-within{outline:2px solid var(--red);outline-offset:2px}
+
+header{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top,0px) max(20px,4.45vw,calc(50vw - 656px)) 0}
+.head{height:var(--head);display:flex;align-items:center;gap:10px}
+.word{font-size:21px;white-space:nowrap;letter-spacing:-.02em}.word i{font-style:normal;font-weight:500;color:var(--ink3)}
+.mark{flex:none}.mark g{transition:transform .45s var(--out)}
+.mini{margin-left:22px;width:min(420px,100%);height:44px;padding:0 14px;border-width:1px;opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .16s,transform .2s var(--out),visibility 0s .2s}
+.past .mini{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.mini input{font-size:16px;height:42px}
+
+.hero{position:sticky;top:calc(var(--head) + env(safe-area-inset-top,0px));z-index:0;width:min(100%,1440px);margin:0 auto;aspect-ratio:1440/744}
+canvas{position:absolute;top:0;left:calc(50% - 50vw);width:100vw;height:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.l{position:relative;width:37.5%;margin-left:4.45%;height:100%;display:flex;flex-direction:column;padding:3.4% 0 2.6%;pointer-events:none}.l>*{pointer-events:auto}
+h1{white-space:nowrap;margin:1.6% 0 5%;font-size:clamp(34px,6.1vw,88px);line-height:.94;letter-spacing:-.045em}
+#f{padding:7px 7px 7px 18px}#f button{background:var(--ink);color:#fff;padding:0 19px}
+.hint{margin-top:14px}.hint button{font:inherit;min-height:32px;padding:0 2px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.sp{flex:1}
+.read{border-top:1px solid var(--ink);margin-top:16px;padding-top:14px;position:relative}.read .code:empty,.read .code:empty~#open{display:none}
+#open{position:absolute;right:0;bottom:0;min-height:0;width:32px;height:32px;display:grid;place-items:center}#open::after{content:"";position:absolute;inset:0}
+.read .code{font-size:34px;line-height:1.15;margin:2px 0 3px;letter-spacing:-.02em}.read h2{font:600 15px/1.4 "Hanken Grotesk",sans-serif;letter-spacing:0}
+#tip{position:absolute;left:0;top:0;z-index:1;pointer-events:none;background:#fff;border:1px solid var(--ink);border-radius:2px;padding:8px 12px 9px;width:max-content;max-width:270px;font-size:14px;line-height:1.35;opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}#tip b{font:600 19px/1.2 "Familjen Grotesk";letter-spacing:-.02em;display:block}#tip span{color:var(--ink2);font-size:13px}
+
+.list{position:relative;z-index:1;background:var(--paper);border-top:1px solid var(--ink);padding:0 max(20px,4.45vw,calc(50vw - 656px)) 120px;min-height:calc(100svh - var(--head))}
+.lh{display:flex;align-items:baseline;gap:14px;padding:22px 0;border-bottom:1px solid var(--line)}.lh h2{font-size:24px;line-height:1.2}
+.cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.cell{padding:26px 28px 24px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;min-height:272px;position:relative}
+.cell:nth-child(3n+1){padding-left:0}.cell:nth-child(3n){border-right:0;padding-right:0}
+.cell .code{font-size:40px;line-height:1;letter-spacing:-.035em}
+.cell h3{font-weight:600;font-size:19px;line-height:25px;letter-spacing:-.01em;margin:12px 0 5px}
+.tag{position:absolute;right:28px;top:30px}
+.cell::before{content:"";position:absolute;left:0;right:0;top:-1px;height:3px;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .22s var(--out)}
+@media(hover:hover) and (pointer:fine){.cell:hover::before{transform:none}}
+.when{display:flex;align-items:center;gap:9px}.when svg{flex:none}
+.nums{display:flex;align-items:flex-end;gap:22px;margin-top:auto;padding-top:22px}.nums svg{flex:none}
+.num b{display:block;font-size:21px;line-height:1.2;letter-spacing:-.01em}.num b i{font:500 13px "Hanken Grotesk";color:var(--ink2)}.num{font-size:13.5px;line-height:1.3;color:var(--ink3);white-space:nowrap}.num b{color:var(--ink)}
+
+.bar{position:fixed;z-index:4;right:max(20px,4.45vw,calc(50vw - 656px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;background:var(--ink);color:#fff;border-radius:3px;padding:4px}
+.bar button{padding:0 15px;min-height:44px;font-weight:500;color:#C9D1D0;white-space:nowrap;display:flex;align-items:center;gap:7px}
+.bar button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}.bar button svg{display:none}.bar button[aria-pressed=true] svg{display:block}
+.bar #slow{border-left:1px solid #465257;border-radius:0;margin-left:4px}.bar #slow[aria-pressed=true]{border-radius:2px}
+.bar button:focus-visible{outline-color:#fff;outline-offset:-4px}
+
+@media(max-width:1100px){.nums .num:last-child{display:none}.cell{padding:22px 20px}}
+@media(max-width:900px),(max-width:1023px) and (max-height:767px){.key{display:none}}
+/* Phones and narrow windows: the compass hangs from the top, the title slides over it. */
+@media(max-width:760px),(max-width:900px) and (max-aspect-ratio:11/10){
+:root{--head:56px}
+.hero{display:contents}
+canvas{position:sticky;top:calc(var(--head) + env(safe-area-inset-top,0px));left:0;width:100%;z-index:0;display:block;height:clamp(202px,calc(100svh - var(--head) - 358px),430px)}.flow canvas{position:relative;top:0}
+.l{z-index:1;width:auto;margin:0;height:auto;padding:0 20px 18px;background:var(--paper);pointer-events:auto}
+h1{font-size:clamp(42px,12.6vw,60px);line-height:.93;margin:4px 0 14px}
+.by,.hint,.sp,#tip{display:none}
+#f{height:56px;padding:0 6px 0 16px}#f button{padding:0 16px;min-height:46px}
+.read{border:0;margin:12px 0 0;padding:0 34px 0 0;display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;min-height:62px}
+.read #n{grid-column:1/3}.read .code{font-size:30px;line-height:42px;margin:0;grid-row:2/4}.read .code:empty~*{grid-column:1/3}.read .code:empty~#open{display:none}#open{top:0;bottom:0;height:auto;right:-6px;width:44px;align-items:end;padding-bottom:12px}#open::after{left:-340px}.read h2,.read #meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.read h2{align-self:end}.read #meta{align-self:start}
+.word{transition:opacity .08s .1s}.mini{transition:opacity .08s,transform .2s var(--out),visibility 0s .08s}.past .mini{transition-delay:.08s}.tag{right:0;top:22px}.past .word{opacity:0;visibility:hidden;position:absolute;transition-delay:0s}
+.mini{margin-left:4px;width:100%;position:absolute;right:20px;left:62px;width:auto}
+.head{position:relative}.mini{left:42px;right:0}
+.lh{padding:16px 0}.lh h2{font-size:21px}.lh span{display:none}
+.cells{display:block}.cell{padding:18px 0!important;border-right:0;min-height:0}.cell .code{font-size:30px}.cell h3{font-size:17px;line-height:23px;margin:7px 0 4px}.nums{padding-top:16px;gap:16px}.nums svg{width:128px;height:51px}.nums .num:last-child{display:block}
+.bar{left:0;right:0;bottom:0;border-radius:0;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));justify-content:space-between}.bar button{flex:1 1 auto;justify-content:center;padding:0 6px;font-size:14px}.bar #slow{display:none}
+}
+@media(max-width:1279px){.hint{display:none}} /* it would wrap and push the reading under the list; the field already shows an example */
+/* A phone on its side: title, field and reading must fit in one low screen. */
+@media(max-height:500px) and (min-width:560px) and (min-aspect-ratio:11/10){
+:root{--head:48px}.hero{aspect-ratio:auto;height:calc(100svh - var(--head))}.l{padding:14px 0 12px;width:40%}
+.by,.hint,.key{display:none}h1{font-size:clamp(34px,5.2vw,48px);margin:0 0 12px}#f{height:48px;padding:0 5px 0 14px}#f button{min-height:38px;padding:0 14px}
+.read{border:0;margin:0;padding:0}.read .code{font-size:26px;margin:0}.bar{padding:2px;bottom:6px}.bar button{padding:0 9px;font-size:13px;min-height:38px}.bar #slow{display:none}
+}
+@media(prefers-reduced-motion:reduce){*,::before{transition-duration:.01s!important}.mark g{transition:none}}
+
+/* The switcher hides under the bottom edge (bar.js). */
+.bar,#tab{left:50%;right:auto;translate:-50% 0}
+.bar{transform:translateY(calc(100% + 40px + env(safe-area-inset-bottom,0px)));visibility:hidden;transition:transform .28s var(--out),visibility 0s .28s}
+.bar-open .bar{transform:none;visibility:visible;transition-delay:0s}
+#tab{position:fixed;z-index:4;bottom:0;min-height:44px;padding:16px 8px env(safe-area-inset-bottom,0px);display:flex;align-items:flex-end;transition:transform .2s var(--out)}
+#tab::before{content:"";position:absolute;inset:16px 0 0;background:var(--ink);border-radius:4px 4px 0 0}
+#tab>*{position:relative;color:#fff;margin:0 5px 8px}#tab span{font-size:13px;line-height:12px}
+#tab:active{transform:none}.bar-open #tab{transform:translateY(100%);visibility:hidden}
+@media(max-width:760px),(max-width:900px) and (max-aspect-ratio:11/10){.bar{left:0;right:0;translate:none}}
+</style></head><body>
+<header id="top"><div class="head"><svg class="mark" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6.4V3M21.6 6.3l.9-1.56M25.7 10.4l1.56-.9M25.6 16H29M25.7 21.6l1.56.9M21.6 25.7l.9 1.56M16 25.6V29M10.4 25.7l-.9 1.56M6.3 21.6l-1.56.9M6.4 16H3M6.3 10.4l-1.56-.9M10.4 6.3l-.9-1.56" stroke="#10171A" stroke-width="1.5" fill="none"/><g id="mark" style="transform-origin:16px 16px"><path d="M16 4.7l2.7 11.3h-5.4z" fill="#DE2C18"/><path d="M16 27.3L13.3 16h5.4z" fill="#10171A"/></g></svg><span class="word"><i>DTU</i> Compass</span>
+<form class="mini" id="f2"><input id="q2" type="search" enterkeyhint="search" aria-label="Search courses" placeholder="Search courses" autocomplete="off"></form></div></header>
+<main>
+<section class="hero" id="hero"><canvas id="stage" role="img" aria-label="Compass of all rated courses. The needle points at the course shown beside it."></canvas>
+<div class="l" id="intro"><p class="small by">Made by Turing Council</p><h1>What do you<br>want to study?</h1>
+<form id="f"><input id="q" type="search" enterkeyhint="search" aria-label="Search courses" placeholder="Code, name, or describe it" autocomplete="off"><button>Search</button></form>
+<p class="small hint">Try <button type="button" data-q="machine learning in spring">machine learning in spring</button>, <button type="button" data-q="light courses in spring">light courses in spring</button> or <button type="button" data-q="02105">02105</button></p>
+<span class="sp"></span><p class="small key" id="key"></p><div class="read"><p class="small" id="n">Pointing at</p><p class="code" id="code"></p><h2 id="title"></h2><p class="small" id="meta"></p><button type="button" id="open" aria-label="Show the course list"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 3v12M4 10l5 5 5-5"/></svg></button></div></div>
+<div id="tip" aria-hidden="true"></div></section>
+<section class="list" id="list"><div class="lh"><h2 id="count"></h2></div><div class="cells" id="cells"></div></section>
+</main>
+<nav class="bar" id="bar" aria-label="Choose a compass"></nav><p class="off" id="say" aria-live="polite"></p>
+<script type="module" src="bar.js?4864a9ec"></script>
+<script type="module" src="app.js?4864a9ec"></script></body></html>
